@@ -20,6 +20,13 @@ describe("instance", () => {
     });
   });
 
+  it("reports the sync formats before anyone signs in", async () => {
+    const { request } = createTestApp();
+    expect(await (await request("/api/v1/instance")).json()).toMatchObject({
+      syncFormats: [1],
+    });
+  });
+
   it("creates a signed-in admin once", async () => {
     const { request } = createTestApp();
     const body = {

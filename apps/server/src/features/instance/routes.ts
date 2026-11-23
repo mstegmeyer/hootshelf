@@ -3,6 +3,7 @@ import { ApiError } from "../../api/errors.ts";
 import { errors, json } from "../../api/openapi.ts";
 import { createPublicRouter } from "../../api/router.ts";
 import { version } from "../../config.ts";
+import { syncFormats } from "../sync/service.ts";
 import { NewUser } from "../users/routes.ts";
 import { countUsers, createUser } from "../users/service.ts";
 
@@ -35,14 +36,24 @@ export const instanceRoutes = createPublicRouter()
       summary: "Instance information",
       responses: {
         200: json(
-          z.object({ setupRequired: z.boolean(), version: z.string() }),
+          z.object({
+            setupRequired: z.boolean(),
+            version: z.string(),
+            syncFormats: z.array(z.number().int()).openapi({
+              description: "The formats `POST /sync/pull` supports",
+            }),
+          }),
           "Whether the first admin still has to be created",
         ),
       },
     }),
     async (c) =>
       c.json(
-        { setupRequired: (await countUsers(c.var.db)) === 0, version },
+        {
+          setupRequired: (await countUsers(c.var.db)) === 0,
+          version,
+          syncFormats,
+        },
         200,
       ),
   )
