@@ -11,6 +11,7 @@ export type ErrorCode =
   | "isbn_taken"
   | "same_book"
   | "copy_lent"
+  | "reading_changed"
   | "location_not_empty"
   | "location_cycle"
   | "genre_exists"

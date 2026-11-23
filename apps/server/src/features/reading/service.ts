@@ -33,7 +33,25 @@ export const today = () => isoDate(new Date());
 
 const bookNotFound = () => new ApiError(404, "not_found", "Book not found");
 
-function findBook(db: Db, bookId: string) {
+const readingChanged = () =>
+  new ApiError(409, "reading_changed", "The reading changed in the meantime");
+
+/**
+ * The current read-through a client saw when the user made a change, null for
+ * none. A change queued on a phone can arrive after the reading changed
+ * elsewhere.
+ */
+type SeenReading = {
+  id: string;
+  status: (typeof reading.$inferSelect)["status"];
+} | null;
+
+/** Lets a client send a queued change again without applying it twice. */
+type Replay = { id?: string; ifCurrent?: SeenReading };
+
+type Owner = { userId: string; bookId: string };
+
+function findBook(db: Db | Tx, bookId: string) {
   const found = db
     .select({ id: book.id, pageCount: book.pageCount })
     .from(book)
@@ -51,6 +69,46 @@ function readThroughs(db: Db | Tx, userId: string, bookId: string) {
     .where(and(eq(reading.userId, userId), eq(reading.bookId, bookId)))
     .orderBy(desc(reading.createdAt), desc(reading.id))
     .all();
+}
+
+const owner = { userId: reading.userId, bookId: reading.bookId };
+
+const readThroughOwner = (db: Db | Tx, id: string) =>
+  db.select(owner).from(reading).where(eq(reading.id, id)).get();
+
+const progressOwner = (db: Db | Tx, id: string) =>
+  db
+    .select(owner)
+    .from(readingProgress)
+    .innerJoin(reading, eq(reading.id, readingProgress.readingId))
+    .where(eq(readingProgress.id, id))
+    .get();
+
+const belongsTo = (found: Owner | undefined, userId: string, bookId: string) =>
+  found?.userId === userId && found.bookId === bookId;
+
+/**
+ * Whether the row with a client-made id already exists for this user and
+ * book, which makes the request that creates it a replay. The id on anyone
+ * else's row is a conflict.
+ */
+function isReplay(found: Owner | undefined, userId: string, bookId: string) {
+  if (!found) return false;
+  if (!belongsTo(found, userId, bookId)) {
+    throw new ApiError(409, "conflict", "The id is already taken");
+  }
+  return true;
+}
+
+/** Refuses a change the client made while another read-through was current. */
+function assertSeen(
+  current: { id: string; status: string } | undefined,
+  seen: SeenReading | undefined,
+) {
+  if (seen === undefined) return;
+  if (current?.id !== seen?.id || current?.status !== seen?.status) {
+    throw readingChanged();
+  }
 }
 
 // Written out with table names: Drizzle leaves columns unqualified in
@@ -106,40 +164,54 @@ export function setStatus(
   bookId: string,
   status: ActiveStatus,
   date = today(),
+  { id, ifCurrent }: Replay = {},
 ) {
-  findBook(db, bookId);
-  const [current] = readThroughs(db, userId, bookId);
-  if (!current || current.status === "read") {
-    if (current && status === "abandoned") {
-      throw new ApiError(
-        409,
-        "conflict",
-        "A finished book cannot be abandoned",
-      );
+  db.transaction((tx) => {
+    findBook(tx, bookId);
+    if (id && isReplay(readThroughOwner(tx, id), userId, bookId)) return;
+    const [current] = readThroughs(tx, userId, bookId);
+    // Already applied: the client sent the same change again.
+    if (
+      ifCurrent &&
+      current?.id === ifCurrent.id &&
+      current.status === status
+    ) {
+      return;
     }
-    db.insert(reading)
-      .values({
-        userId,
-        bookId,
-        status,
-        startedOn: status === "reading" ? date : null,
-        endedOn: status === "abandoned" ? date : null,
-        createdAt: nextCreatedAt(current),
-      })
-      .run();
-  } else if (current.status !== status) {
-    db.update(reading)
-      .set({
-        status,
-        startedOn:
-          status === "reading"
-            ? (current.startedOn ?? date)
-            : current.startedOn,
-        endedOn: status === "abandoned" ? date : null,
-      })
-      .where(eq(reading.id, current.id))
-      .run();
-  }
+    assertSeen(current, ifCurrent);
+    if (!current || current.status === "read") {
+      if (current && status === "abandoned") {
+        throw new ApiError(
+          409,
+          "conflict",
+          "A finished book cannot be abandoned",
+        );
+      }
+      tx.insert(reading)
+        .values({
+          id,
+          userId,
+          bookId,
+          status,
+          startedOn: status === "reading" ? date : null,
+          endedOn: status === "abandoned" ? date : null,
+          createdAt: nextCreatedAt(current),
+        })
+        .run();
+    } else if (current.status !== status) {
+      tx.update(reading)
+        .set({
+          status,
+          startedOn:
+            status === "reading"
+              ? (current.startedOn ?? date)
+              : current.startedOn,
+          endedOn: status === "abandoned" ? date : null,
+        })
+        .where(eq(reading.id, current.id))
+        .run();
+    }
+  });
 }
 
 /** Changes the start date of the current read-through; null forgets it. */
@@ -178,20 +250,37 @@ export function finish(
   db: Db,
   userId: string,
   bookId: string,
-  input: { date: string | null; pageCount?: number },
+  input: { date: string | null; pageCount?: number } & Replay,
 ) {
-  const pageCount = completePageCount(
-    db,
-    findBook(db, bookId),
-    input.pageCount,
-  );
   db.transaction((tx) => {
+    const found = findBook(tx, bookId);
+    if (input.id && isReplay(readThroughOwner(tx, input.id), userId, bookId)) {
+      return;
+    }
     const [current] = readThroughs(tx, userId, bookId);
+    const seen = input.ifCurrent;
+    // Already applied: the client sent the same change again.
+    if (
+      seen &&
+      current?.id === seen.id &&
+      current.status === "read" &&
+      current.endedOn === input.date
+    ) {
+      return;
+    }
+    assertSeen(current, seen);
+    const pageCount = completePageCount(db, found, input.pageCount);
     let id: string;
     if (!current) {
       id = tx
         .insert(reading)
-        .values({ userId, bookId, status: "read", endedOn: input.date })
+        .values({
+          id: input.id,
+          userId,
+          bookId,
+          status: "read",
+          endedOn: input.date,
+        })
         .returning({ id: reading.id })
         .get().id;
     } else {
@@ -231,21 +320,42 @@ export function addProgress(
   db: Db,
   userId: string,
   bookId: string,
-  input: { date: string; page: number; pageCount?: number },
+  input: {
+    date: string;
+    page: number;
+    pageCount?: number;
+    id?: string;
+    readingId?: string;
+  },
 ) {
-  const found = findBook(db, bookId);
-  const [current] = readThroughs(db, userId, bookId);
-  if (current?.status !== "reading") {
-    throw new ApiError(409, "conflict", "You are not reading this book");
-  }
-  const pageCount = found.pageCount ?? input.pageCount;
-  if (pageCount && input.page > pageCount) {
-    throw new ApiError(400, "bad_request", "The book has fewer pages");
-  }
-  completePageCount(db, found, input.pageCount);
-  db.insert(readingProgress)
-    .values({ readingId: current.id, date: input.date, page: input.page })
-    .run();
+  db.transaction((tx) => {
+    const found = findBook(tx, bookId);
+    if (input.id && isReplay(progressOwner(tx, input.id), userId, bookId)) {
+      return;
+    }
+    let readingId = input.readingId;
+    if (readingId) {
+      // A late entry still belongs to its read-through when that was finished
+      // or abandoned in the meantime.
+      if (!belongsTo(readThroughOwner(tx, readingId), userId, bookId)) {
+        throw readingChanged();
+      }
+    } else {
+      const [current] = readThroughs(tx, userId, bookId);
+      if (current?.status !== "reading") {
+        throw new ApiError(409, "conflict", "You are not reading this book");
+      }
+      readingId = current.id;
+    }
+    const pageCount = found.pageCount ?? input.pageCount;
+    if (pageCount && input.page > pageCount) {
+      throw new ApiError(400, "bad_request", "The book has fewer pages");
+    }
+    completePageCount(db, found, input.pageCount);
+    tx.insert(readingProgress)
+      .values({ id: input.id, readingId, date: input.date, page: input.page })
+      .run();
+  });
 }
 
 /**

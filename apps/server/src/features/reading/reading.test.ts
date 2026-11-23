@@ -1,5 +1,6 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { contact, loan } from "../../db/schema.ts";
+import { contact, loan, reading, readingProgress } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { today } from "./service.ts";
 
@@ -257,6 +258,172 @@ describe("reading status", () => {
       pageCount: 250,
     });
     expect((await call(`/books/${unknown}`)).body.pageCount).toBe(250);
+  });
+});
+
+describe("requests sent again or late", () => {
+  it("records a progress entry once when it is sent twice", async () => {
+    const { addBook, setStatus, call, db } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    const other = await addBook({ title: "Momo", copy: {} });
+    await setStatus(book, "reading");
+    await setStatus(other, "reading");
+    const entry = { id: crypto.randomUUID(), date: "2026-11-01", page: 120 };
+    const send = (bookId: string) =>
+      call(`/reading/books/${bookId}/progress`, "POST", entry);
+
+    expect((await send(book)).status).toBe(200);
+    expect((await send(book)).status).toBe(200);
+    expect(db.select().from(readingProgress).all()).toMatchObject([
+      { id: entry.id, page: 120 },
+    ]);
+    expect((await send(other)).body.error.code).toBe("conflict");
+  });
+
+  it("adds late progress to the read-through it names", async () => {
+    const { addBook, setStatus, finish, clear, addMember, call, state, db } =
+      await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    const readingId = (await setStatus(book, "reading")).body.current.id;
+    await finish(book, "2026-11-10");
+    const send = (id: string) =>
+      call(`/reading/books/${book}/progress`, "POST", {
+        date: "2026-11-05",
+        page: 300,
+        readingId: id,
+      });
+
+    expect((await send(readingId)).status).toBe(200);
+    expect((await state(book)).current).toMatchObject({ status: "read" });
+    expect(
+      db
+        .select({ page: readingProgress.page })
+        .from(readingProgress)
+        .where(eq(readingProgress.readingId, readingId))
+        .orderBy(readingProgress.page)
+        .all(),
+    ).toEqual([{ page: 300 }, { page: 600 }]);
+
+    const ben = await addMember("Ben", "ben@example.com");
+    const bens = (await ben.setStatus(book, "reading")).body.current.id;
+    const foreign = await send(bens);
+    expect(foreign.status).toBe(409);
+    expect(foreign.body.error.code).toBe("reading_changed");
+
+    await clear(book);
+    const cleared = await send(readingId);
+    expect(cleared.status).toBe(409);
+    expect(cleared.body.error.code).toBe("reading_changed");
+  });
+
+  it("creates a read-through once when a status with an id is sent again", async () => {
+    const { addBook, finish, call, state, db } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    const id = crypto.randomUUID();
+    const send = () =>
+      call(`/reading/books/${book}`, "PUT", {
+        status: "reading",
+        id,
+        ifCurrent: null,
+      });
+
+    expect((await send()).body.current).toMatchObject({
+      id,
+      status: "reading",
+    });
+    expect((await send()).status).toBe(200);
+    await finish(book, "2026-11-10");
+    expect((await send()).status).toBe(200);
+    expect(db.select().from(reading).all()).toHaveLength(1);
+    expect((await state(book)).current).toMatchObject({ status: "read" });
+  });
+
+  it("changes the status once when it is sent again with ifCurrent", async () => {
+    const { addBook, setStatus, call, state } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    const { id } = (await setStatus(book, "want")).body.current;
+    const send = () =>
+      call(`/reading/books/${book}`, "PUT", {
+        status: "reading",
+        date: "2026-11-01",
+        ifCurrent: { id, status: "want" },
+      });
+
+    expect((await send()).status).toBe(200);
+    expect((await send()).status).toBe(200);
+    expect(await state(book)).toMatchObject({
+      current: { status: "reading", startedOn: "2026-11-01" },
+      earlier: [],
+    });
+  });
+
+  it("refuses a status change made while another read-through was current", async () => {
+    const { addBook, setStatus, finish, call, state, db } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    const { id } = (await setStatus(book, "want")).body.current;
+    await finish(book, "2026-11-10");
+    const send = (body: object) =>
+      call(`/reading/books/${book}`, "PUT", { status: "reading", ...body });
+
+    const outdated = await send({ ifCurrent: { id, status: "want" } });
+    expect(outdated.status).toBe(409);
+    expect(outdated.body.error.code).toBe("reading_changed");
+    const none = await send({ ifCurrent: null });
+    expect(none.status).toBe(409);
+    expect(none.body.error.code).toBe("reading_changed");
+    expect(db.select().from(reading).all()).toHaveLength(1);
+
+    expect((await send({})).status).toBe(200);
+    expect(await state(book)).toMatchObject({
+      current: { status: "reading" },
+      earlier: [{ status: "read", endedOn: "2026-11-10" }],
+    });
+  });
+
+  it("finishes once when a finish is sent again", async () => {
+    const { addBook, setStatus, call, db } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    const { id } = (await setStatus(book, "reading")).body.current;
+    const send = () =>
+      call(`/reading/books/${book}/finish`, "POST", {
+        date: "2026-11-10",
+        ifCurrent: { id, status: "reading" },
+      });
+
+    expect((await send()).status).toBe(200);
+    expect((await send()).status).toBe(200);
+    expect(db.select().from(readingProgress).all()).toMatchObject([
+      { readingId: id, date: "2026-11-10", page: 600 },
+    ]);
+
+    const other = await addBook({ title: "Momo", copy: {} });
+    const created = {
+      date: "2026-11-10",
+      id: crypto.randomUUID(),
+      ifCurrent: null,
+    };
+    const create = () =>
+      call(`/reading/books/${other}/finish`, "POST", created);
+    expect((await create()).status).toBe(200);
+    expect((await create()).status).toBe(200);
+    expect(
+      db.select().from(reading).where(eq(reading.bookId, other)).all(),
+    ).toMatchObject([{ id: created.id, status: "read" }]);
+  });
+
+  it("refuses a finish made while the reading was different", async () => {
+    const { addBook, setStatus, call, state } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    const { id } = (await setStatus(book, "reading")).body.current;
+    await setStatus(book, "abandoned");
+
+    const res = await call(`/reading/books/${book}/finish`, "POST", {
+      date: "2026-11-10",
+      ifCurrent: { id, status: "reading" },
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("reading_changed");
+    expect((await state(book)).current).toMatchObject({ status: "abandoned" });
   });
 });
 

@@ -24,6 +24,15 @@ const PageCount = z.number().int().min(1).max(100_000).optional().openapi({
 
 const Status = z.enum(readingStatuses);
 
+const CurrentSeen = z
+  .object({ id: z.string(), status: Status })
+  .nullable()
+  .optional()
+  .openapi({
+    description:
+      "The current read-through the client saw when the user made the change; null for none",
+  });
+
 const ReadThrough = z.object({
   id: z.string(),
   status: Status,
@@ -179,13 +188,15 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Set the reading status",
       description:
-        "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. `date` is the reader's today and defaults to the server's. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409. Use `finish` to mark a book as read.",
+        "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. `date` is the reader's today and defaults to the server's. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409. Use `finish` to mark a book as read. `id` names the read-through if this creates one; when the user already has it on this book, the request changes nothing, and an `id` taken elsewhere is refused with 409 `conflict`. With `ifCurrent`, nothing changes when that read-through is current and already has `status`; when another one or none is current, or its status differs, the request is refused with 409 `reading_changed`.",
       request: {
         params: BookParams,
         ...jsonBody(
           z.object({
             status: z.enum(["want", "reading", "abandoned"]),
             date: IsoDate.optional(),
+            id: z.uuid().optional(),
+            ifCurrent: CurrentSeen,
           }),
         ),
       },
@@ -194,8 +205,8 @@ export const readingRoutes = createRouter()
     (c) => {
       const { bookId } = c.req.valid("param");
       const { id } = c.var.user;
-      const { status, date } = c.req.valid("json");
-      setStatus(c.var.db, id, bookId, status, date);
+      const { status, date, ...replay } = c.req.valid("json");
+      setStatus(c.var.db, id, bookId, status, date, replay);
       return c.json(getMyReading(c.var.db, id, bookId), 200);
     },
   )
@@ -224,7 +235,8 @@ export const readingRoutes = createRouter()
       path: "/books/{bookId}/progress",
       tags: ["Reading"],
       summary: "Record the page reached",
-      description: "Only while the status is `reading`, otherwise 409.",
+      description:
+        "Without `readingId` only while the status is `reading`, otherwise 409. `readingId` adds the entry to that read-through whatever its status; when it is not one of the user's for this book (any more), the request is refused with 409 `reading_changed`. `id` names the entry; when it is already recorded for this book, the request adds nothing, and an `id` taken elsewhere is refused with 409 `conflict`.",
       request: {
         params: BookParams,
         ...jsonBody(
@@ -232,6 +244,8 @@ export const readingRoutes = createRouter()
             date: IsoDate,
             page: z.number().int().min(0).max(100_000),
             pageCount: PageCount,
+            id: z.uuid().optional(),
+            readingId: z.string().optional(),
           }),
         ),
       },
@@ -251,11 +265,16 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Mark the book as read",
       description:
-        "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count the read-through gets a final progress entry on the last page.",
+        "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count the read-through gets a final progress entry on the last page. `id` names the read-through if this creates one; when the user already has it on this book, the request changes nothing, and an `id` taken elsewhere is refused with 409 `conflict`. With `ifCurrent`, nothing changes when that read-through is current and already read on `date`; when another one or none is current, or its status differs, the request is refused with 409 `reading_changed`.",
       request: {
         params: BookParams,
         ...jsonBody(
-          z.object({ date: IsoDate.nullable(), pageCount: PageCount }),
+          z.object({
+            date: IsoDate.nullable(),
+            pageCount: PageCount,
+            id: z.uuid().optional(),
+            ifCurrent: CurrentSeen,
+          }),
         ),
       },
       responses: { 200: json(MyReading, "The new state"), ...errors },
