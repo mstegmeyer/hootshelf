@@ -1,0 +1,31 @@
+const connect = {
+  title: "Connect to your library",
+  intro: "Enter the address of the server that hosts your library.",
+  address: "Server address",
+  addressPlaceholder: "books.example.net",
+  connect: "Connect",
+  tryAgain: "Try again",
+  found: "Server found · version {{version}}",
+  problems: {
+    invalidAddress:
+      "Enter the address of your server, for example books.example.net.",
+    needsHTTPS:
+      "This address is outside your home network, so the connection needs HTTPS. Use an address that starts with https://.",
+    unreachable:
+      "The server cannot be reached. Check the address and that the server is running.",
+    noAnswer: "No answer within {{seconds}} seconds.",
+    notHootshelf: "The server at this address is not a Hootshelf server.",
+    updateServer:
+      "This app needs a newer server. Update Hootshelf on your server, then try again.",
+    updateApp:
+      "This server needs a newer version of the app. Update the app, then try again.",
+  },
+};
+
+export default connect;
+
+declare module "../types.ts" {
+  interface Namespaces {
+    connect: typeof connect;
+  }
+}

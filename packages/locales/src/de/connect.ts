@@ -1,0 +1,25 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  title: "Mit deiner Bibliothek verbinden",
+  intro: "Gib die Adresse des Servers ein, auf dem deine Bibliothek läuft.",
+  address: "Serveradresse",
+  addressPlaceholder: "books.example.net",
+  connect: "Verbinden",
+  tryAgain: "Erneut versuchen",
+  found: "Server gefunden · Version {{version}}",
+  problems: {
+    invalidAddress:
+      "Gib die Adresse deines Servers ein, zum Beispiel books.example.net.",
+    needsHTTPS:
+      "Diese Adresse liegt außerhalb deines Heimnetzes, deshalb ist HTTPS nötig. Verwende eine Adresse, die mit https:// beginnt.",
+    unreachable:
+      "Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Server läuft.",
+    noAnswer: "Keine Antwort innerhalb von {{seconds}} Sekunden.",
+    notHootshelf: "Unter dieser Adresse läuft kein Hootshelf-Server.",
+    updateServer:
+      "Diese App braucht einen neueren Server. Aktualisiere Hootshelf auf deinem Server und versuche es dann erneut.",
+    updateApp:
+      "Dieser Server braucht eine neuere Version der App. Aktualisiere die App und versuche es dann erneut.",
+  },
+} satisfies Translation<"connect">;

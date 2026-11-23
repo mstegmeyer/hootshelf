@@ -37,7 +37,22 @@ const config: ExpoConfig = {
         "Hootshelf connects to your library's server when it runs in your home network.",
     },
   },
-  plugins: ["expo-router"],
+  plugins: [
+    "expo-router",
+    [
+      "expo-font",
+      {
+        ios: {
+          fonts: [
+            "./node_modules/@expo-google-fonts/literata/600SemiBold/Literata_600SemiBold.ttf",
+          ],
+        },
+      },
+    ],
+    // The languages of packages/locales, so that iOS shows its own texts in
+    // the app, such as menus and network errors, in the same language.
+    ["expo-localization", { supportedLocales: { ios: ["en", "de"] } }],
+  ],
   experiments: {
     typedRoutes: true,
     reactCompiler: true,
