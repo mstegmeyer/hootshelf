@@ -10,3 +10,6 @@ allowBuilds:
 # prebuilt binaries for both.
 supportedArchitectures:
   libc: [current, musl]
+
+overrides:
+  drizzle-orm>expo-sqlite: "-"
