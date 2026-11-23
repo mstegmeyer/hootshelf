@@ -1,0 +1,156 @@
+import { createTestApp } from "@hootshelf/server/test";
+import { describe, expect, test } from "vitest";
+import {
+  type BookDetail,
+  getBook,
+  type LibraryQuery,
+  librarySummary,
+  listLibrary,
+} from "./library.ts";
+import { applyPull } from "./pull.ts";
+import type { LocalDb } from "./schema.ts";
+import {
+  type Api,
+  allPages,
+  buildLibrary,
+  type Library,
+  largeLibrary,
+  localCopy,
+  ok,
+  pullInto,
+} from "./test/fixture.ts";
+
+async function setup() {
+  const library = await buildLibrary(createTestApp());
+  const db = localCopy();
+  await pullInto(db, library.admin.api);
+  return { ...library, db };
+}
+
+const fetchLibrary = (api: Api, query: LibraryQuery) =>
+  allPages((cursor) =>
+    ok(api.books.$get({ query: { ...query, cursor, limit: "4" } })),
+  );
+
+function queries({ locations, genres }: Library): LibraryQuery[] {
+  const filters: LibraryQuery[] = [
+    {},
+    ...[
+      "dune",
+      "DUNE",
+      "herbert",
+      "van",
+      "le guin",
+      "émile",
+      "9780441013593",
+      "978-0-441-01359-3",
+      "0441013597",
+      "0441",
+      "%",
+      "_",
+      '"',
+      "  ",
+      "nothing like this",
+    ].map((q) => ({ q })),
+    ...[...Object.values(locations), "unknown"].map((locationId) => ({
+      locationId,
+    })),
+    { availability: "shelf" },
+    { availability: "lent" },
+    { format: "print" },
+    { format: "ebook" },
+    ...(["want", "reading", "read", "abandoned", "none"] as const).map(
+      (reading) => ({ reading }),
+    ),
+    ...[...Object.values(genres), "none"].map((genre) => ({ genre })),
+    { q: "herbert", availability: "shelf", genre: genres.scienceFiction },
+  ];
+  return filters.flatMap((filter) =>
+    ([undefined, "added", "title", "author"] as const).map((sort) => ({
+      ...filter,
+      sort,
+    })),
+  );
+}
+
+const withoutMissing = (book: BookDetail) => ({
+  ...book,
+  files: book.files.map(({ missing: _, ...file }) => file),
+});
+
+describe("library parity", () => {
+  test("the list equals GET /books for every filter, sort and user", async () => {
+    const library = await setup();
+    const { db, admin, member } = library;
+    for (const user of [admin, member]) {
+      for (const query of queries(library)) {
+        const local = listLibrary(db, user.id, query);
+        const remote = await fetchLibrary(user.api, query);
+        expect(local, JSON.stringify(query)).toEqual(remote);
+      }
+    }
+    const all = listLibrary(db, admin.id);
+    expect(all.total).toBe(13);
+    expect(all.items.map((b) => b.reading?.progress ?? null)).toContain(28);
+  });
+
+  test("the summary equals GET /books/summary", async () => {
+    const { db, admin } = await setup();
+    expect(librarySummary(db)).toEqual(
+      await ok(admin.api.books.summary.$get()),
+    );
+    expect(librarySummary(db)).toEqual({ books: 13, places: 3, lentOut: 2 });
+  });
+
+  test("a book equals GET /books/{id}, apart from whether files are missing", async () => {
+    const { db, admin, books } = await setup();
+    for (const id of Object.values(books)) {
+      const remote = await ok(admin.api.books[":id"].$get({ param: { id } }));
+      const local = getBook(db, id);
+      if (!local) throw new Error(`${id} is not in the copy`);
+      expect(withoutMissing(local), remote.title).toEqual(
+        withoutMissing(remote),
+      );
+    }
+    expect(getBook(db, books.momo)?.coverUrl).toMatch(/cover\?v=/);
+    expect(getBook(db, books.ebook)?.files).toHaveLength(1);
+
+    const res = await admin.api.books[":id"].$get({
+      param: { id: "unknown" },
+    });
+    expect(res.status).toBe(404);
+    expect(getBook(db, "unknown")).toBeNull();
+  });
+});
+
+describe("library at the size of a real household", () => {
+  function copyOfSize(size: number) {
+    let statements = 0;
+    const db = localCopy({ logger: { logQuery: () => statements++ } });
+    applyPull(db, largeLibrary(size));
+    return (query: (db: LocalDb) => unknown) => {
+      statements = 0;
+      const start = performance.now();
+      query(db);
+      return { statements, ms: performance.now() - start };
+    };
+  }
+
+  test("answers with a fixed number of statements, quickly", () => {
+    const small = copyOfSize(30);
+    const large = copyOfSize(3000);
+    const queries = [
+      (db: LocalDb) => listLibrary(db, "user-1"),
+      (db: LocalDb) =>
+        listLibrary(db, "user-2", { q: "story 1", sort: "author" }),
+      (db: LocalDb) => listLibrary(db, "user-1", { reading: "none" }),
+      (db: LocalDb) => librarySummary(db),
+      (db: LocalDb) => getBook(db, "book-3"),
+    ];
+    for (const query of queries) {
+      const many = large(query);
+      expect(many.statements).toBe(small(query).statements);
+      expect(many.ms).toBeLessThan(250);
+    }
+  });
+});

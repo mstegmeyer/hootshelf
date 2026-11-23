@@ -1,0 +1,374 @@
+// The Library and Book screens' answers from the local copy, equal to what
+// GET /books, /books/summary and /books/{id} answer for the same data. The
+// rules mirror apps/server/src/features/books/service.ts; the parity tests in
+// library.test.ts compare the two.
+
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  not,
+  or,
+  type SQL,
+  type SQLWrapper,
+  sql,
+} from "drizzle-orm";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { InferRequestType, InferResponseType } from "hono/client";
+import type { createApi } from "./api.ts";
+import { normalizeIsbn } from "./isbn.ts";
+import { loadLocations, pathsOf, withDescendants } from "./locations.ts";
+import {
+  book,
+  bookFile,
+  bookIdentifier,
+  contact,
+  copy,
+  genre,
+  type LocalDb,
+  loan,
+  location,
+  member,
+  reading,
+  readingProgress,
+} from "./schema.ts";
+
+type Api = ReturnType<typeof createApi>;
+type LibraryPage = InferResponseType<Api["books"]["$get"], 200>;
+export type LibraryItem = LibraryPage["items"][number];
+export type LibrarySummary = InferResponseType<
+  Api["books"]["summary"]["$get"],
+  200
+>;
+export type BookDetail = InferResponseType<Api["books"][":id"]["$get"], 200>;
+/** The filters and sort of `GET /books`, without paging. */
+export type LibraryQuery = Omit<
+  InferRequestType<Api["books"]["$get"]>["query"],
+  "cursor" | "limit"
+>;
+
+const genreRef = { id: genre.id, key: genre.key, name: genre.name };
+
+const isActiveLend = and(eq(loan.direction, "lent"), isNull(loan.endedOn));
+
+const hasCopy = exists(
+  sql`(select 1 from ${copy} where ${copy.bookId} = ${book.id})`,
+);
+const hasFile = exists(
+  sql`(select 1 from ${bookFile} where ${bookFile.bookId} = ${book.id})`,
+);
+/** A copy or an e-book file: either puts the book in the Library. */
+const ownedBook = or(hasCopy, hasFile);
+
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+const contains = (column: SQLWrapper, value: string) =>
+  sql`${column} like ${`%${escapeLike(value)}%`} escape '\\'`;
+
+function searchCondition(q: string) {
+  const conditions = [contains(book.title, q), contains(book.authors, q)];
+  const compact = q.replace(/[\s-]/g, "").toUpperCase();
+  if (/^\d+X?$/.test(compact)) {
+    const isbn = normalizeIsbn(compact) ?? compact;
+    conditions.push(
+      exists(
+        sql`(select 1 from ${bookIdentifier} where ${bookIdentifier.bookId} = ${book.id} and ${contains(bookIdentifier.isbn13, isbn)})`,
+      ),
+    );
+  }
+  return or(...conditions);
+}
+
+const currentReadingStatus = (userId: string) =>
+  sql`(select ${reading.status} from ${reading} where ${reading.userId} = ${userId} and ${reading.bookId} = ${book.id} order by ${reading.createdAt} desc, ${reading.id} desc limit 1)`;
+
+const byTitle = sql`${book.title} collate nocase`;
+const orders = {
+  added: [desc(book.createdAt), desc(book.id)],
+  title: [asc(byTitle), asc(book.id)],
+  author: [
+    asc(sql`(${book.sortKey} = '')`),
+    asc(sql`${book.sortKey} collate nocase`),
+    asc(byTitle),
+    asc(book.id),
+  ],
+};
+
+/**
+ * The books the household owns, filtered and sorted for the Library, all at
+ * once. `userId` is whose reading status `reading` filters on and items show.
+ */
+export function listLibrary(
+  db: LocalDb,
+  userId: string,
+  query: LibraryQuery = {},
+): Omit<LibraryPage, "nextCursor"> {
+  const locations = loadLocations(db);
+  const conditions: (SQL | undefined)[] = [ownedBook];
+
+  const q = query.q?.trim();
+  if (q) conditions.push(searchCondition(q));
+  if (query.locationId) {
+    const ids = withDescendants(locations, query.locationId);
+    conditions.push(
+      exists(
+        db
+          .select({ id: copy.id })
+          .from(copy)
+          .where(and(eq(copy.bookId, book.id), inArray(copy.locationId, ids))),
+      ),
+    );
+  }
+  if (query.availability === "lent") {
+    conditions.push(
+      exists(
+        db
+          .select({ id: loan.id })
+          .from(loan)
+          .where(and(eq(loan.bookId, book.id), isActiveLend)),
+      ),
+    );
+  } else if (query.availability === "shelf") {
+    conditions.push(
+      exists(
+        db
+          .select({ id: copy.id })
+          .from(copy)
+          .where(
+            and(
+              eq(copy.bookId, book.id),
+              not(
+                exists(
+                  db
+                    .select({ id: loan.id })
+                    .from(loan)
+                    .where(and(eq(loan.copyId, copy.id), isActiveLend)),
+                ),
+              ),
+            ),
+          ),
+      ),
+    );
+  }
+  if (query.format === "print") conditions.push(hasCopy);
+  if (query.format === "ebook") conditions.push(hasFile);
+  if (query.reading === "none") {
+    conditions.push(sql`${currentReadingStatus(userId)} is null`);
+  } else if (query.reading) {
+    conditions.push(sql`${currentReadingStatus(userId)} = ${query.reading}`);
+  }
+  if (query.genre === "none") conditions.push(isNull(book.genreId));
+  else if (query.genre) conditions.push(eq(book.genreId, query.genre));
+
+  const rows = db
+    .select({
+      id: book.id,
+      title: book.title,
+      authors: book.authors,
+      pageCount: book.pageCount,
+      coverPath: book.coverPath,
+      // Correlated with book.id, which only works because of the join below:
+      // in a select from one table Drizzle leaves out the table names here.
+      ebook: sql`${hasFile}`.mapWith(Boolean),
+      genre: genreRef,
+    })
+    .from(book)
+    .leftJoin(genre, eq(genre.id, book.genreId))
+    .where(and(...conditions))
+    .orderBy(...orders[query.sort ?? "added"])
+    .all();
+
+  const copies = new Map<string, ReturnType<typeof copiesWithLoans>>();
+  for (const c of copiesWithLoans(db)) {
+    const own = copies.get(c.bookId);
+    if (own) own.push(c);
+    else copies.set(c.bookId, [c]);
+  }
+  const readings = currentReadings(db, userId);
+  const paths = pathsOf(locations);
+  const items = rows.map((row) => {
+    const own = copies.get(row.id) ?? [];
+    const available = own.find((c) => c.contactName === null);
+    const current = readings.get(row.id);
+    return {
+      id: row.id,
+      title: row.title,
+      authors: row.authors,
+      pageCount: row.pageCount,
+      ...coverUrls(row.id, row.coverPath),
+      copyCount: own.length,
+      ebook: row.ebook,
+      genre: row.genre,
+      availability:
+        own.length > 0 && !available ? ("lent" as const) : ("shelf" as const),
+      locationPath: available?.locationId
+        ? (paths.get(available.locationId) ?? [])
+        : [],
+      lentTo: available ? null : (own[0]?.contactName ?? null),
+      reading: current
+        ? {
+            status: current.status,
+            progress:
+              current.status === "reading" &&
+              current.page !== null &&
+              row.pageCount
+                ? Math.min(
+                    100,
+                    Math.round((current.page / row.pageCount) * 100),
+                  )
+                : null,
+          }
+        : null,
+    };
+  });
+  return { items, total: items.length };
+}
+
+/** Figures for the Library header. */
+export function librarySummary(db: LocalDb): LibrarySummary {
+  const countOf = (table: SQLiteTable, where: SQL | undefined) =>
+    db.select({ n: count() }).from(table).where(where).get()?.n ?? 0;
+  return {
+    books: countOf(book, ownedBook),
+    places: countOf(location, isNull(location.parentId)),
+    lentOut: countOf(loan, isActiveLend),
+  };
+}
+
+/** The book with its copies and files; null where the API answers 404. */
+export function getBook(db: LocalDb, id: string): BookDetail | null {
+  const row = db
+    .select({ book, createdByName: member.name, genre: genreRef })
+    .from(book)
+    .leftJoin(member, eq(member.id, book.createdBy))
+    .leftJoin(genre, eq(genre.id, book.genreId))
+    .where(eq(book.id, id))
+    .get();
+  if (!row) return null;
+  const identifiers = db
+    .select({ isbn13: bookIdentifier.isbn13 })
+    .from(bookIdentifier)
+    .where(eq(bookIdentifier.bookId, id))
+    .orderBy(asc(bookIdentifier.isbn13))
+    .all();
+  const copies = copiesWithLoans(db, id);
+  const paths = pathsOf(loadLocations(db));
+  const files = db
+    .select()
+    .from(bookFile)
+    .where(eq(bookFile.bookId, id))
+    .orderBy(asc(bookFile.format))
+    .all();
+  const b = row.book;
+  return {
+    id: b.id,
+    title: b.title,
+    subtitle: b.subtitle,
+    authors: b.authors,
+    sortAs: b.sortKey,
+    description: b.description,
+    pageCount: b.pageCount,
+    publishedYear: b.publishedYear,
+    language: b.language,
+    genre: row.genre,
+    isbns: identifiers.map((i) => i.isbn13),
+    ...coverUrls(b.id, b.coverPath),
+    metadataSource: b.metadataSource,
+    createdAt: b.createdAt,
+    createdBy:
+      b.createdBy && row.createdByName
+        ? { id: b.createdBy, name: row.createdByName }
+        : null,
+    copies: copies.map((c) => ({
+      id: c.id,
+      format: c.format,
+      note: c.note,
+      location: c.locationId
+        ? { id: c.locationId, path: paths.get(c.locationId) ?? [] }
+        : null,
+      loan:
+        c.contactName !== null && c.lentSince !== null
+          ? { contactName: c.contactName, startedOn: c.lentSince }
+          : null,
+    })),
+    files: files.map((f) => ({
+      id: f.id,
+      format: f.format,
+      size: f.size,
+      path: f.path,
+      isProtected: f.isProtected,
+      // Only the server can see whether the file is still in its library
+      // folder; the phone shows every file as present.
+      missing: false,
+    })),
+  };
+}
+
+/** Same addresses as the server's, relative to it. */
+export const coverUrls = (bookId: string, coverPath: string | null) =>
+  coverPath
+    ? {
+        coverUrl: `/api/v1/books/${bookId}/cover?v=${coverPath}`,
+        thumbnailUrl: `/api/v1/books/${bookId}/cover?size=thumb&v=${coverPath}`,
+      }
+    : { coverUrl: null, thumbnailUrl: null };
+
+/** Copies (of one book, or all) with the person each is lent to now. */
+function copiesWithLoans(db: LocalDb, bookId?: string) {
+  return db
+    .select({
+      id: copy.id,
+      bookId: copy.bookId,
+      locationId: copy.locationId,
+      format: copy.format,
+      note: copy.note,
+      contactName: contact.name,
+      lentSince: loan.startedOn,
+    })
+    .from(copy)
+    .leftJoin(loan, and(eq(loan.copyId, copy.id), isActiveLend))
+    .leftJoin(contact, eq(contact.id, loan.contactId))
+    .where(bookId === undefined ? undefined : eq(copy.bookId, bookId))
+    .orderBy(asc(copy.createdAt), asc(copy.id))
+    .all();
+}
+
+/** The user's latest reading of each book, with the last page reached. */
+function currentReadings(db: LocalDb, userId: string) {
+  const readings = db
+    .select({ id: reading.id, bookId: reading.bookId, status: reading.status })
+    .from(reading)
+    .where(eq(reading.userId, userId))
+    .orderBy(desc(reading.createdAt), desc(reading.id))
+    .all();
+  const progress = db
+    .select({
+      readingId: readingProgress.readingId,
+      page: readingProgress.page,
+    })
+    .from(readingProgress)
+    .innerJoin(reading, eq(reading.id, readingProgress.readingId))
+    .where(eq(reading.userId, userId))
+    .orderBy(desc(readingProgress.date), desc(readingProgress.page))
+    .all();
+  const lastPage = new Map<string, number>();
+  for (const { readingId, page } of progress) {
+    if (!lastPage.has(readingId)) lastPage.set(readingId, page);
+  }
+  const latest = new Map<
+    string,
+    { status: (typeof readings)[number]["status"]; page: number | null }
+  >();
+  for (const row of readings) {
+    if (latest.has(row.bookId)) continue;
+    latest.set(row.bookId, {
+      status: row.status,
+      page: lastPage.get(row.id) ?? null,
+    });
+  }
+  return latest;
+}

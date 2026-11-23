@@ -1,0 +1,81 @@
+import { getTableColumns } from "drizzle-orm";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { InferRequestType, InferResponseType } from "hono/client";
+import type { createApi } from "./api.ts";
+import { type LocalDb, meta, syncedTables, syncHash } from "./schema.ts";
+import { dataChanged } from "./version.ts";
+
+type Api = ReturnType<typeof createApi>;
+export type PullRequest = InferRequestType<
+  Api["sync"]["pull"]["$post"]
+>["json"];
+export type PullResponse = InferResponseType<Api["sync"]["pull"]["$post"], 200>;
+
+/** The sync format the local tables are made for. */
+export const syncFormat = 1;
+
+// The lowest limit on bound parameters any SQLite build has.
+const maxParameters = 999;
+
+const isSynced = (name: string): name is keyof typeof syncedTables =>
+  Object.hasOwn(syncedTables, name);
+
+/** The body of `POST /sync/pull`: the format and the hashes the copy holds. */
+export function pullRequest(db: LocalDb): PullRequest {
+  const have = db.select().from(syncHash).all();
+  return {
+    format: syncFormat,
+    have: Object.fromEntries(have.map((row) => [row.tableName, row.hash])),
+  };
+}
+
+/**
+ * Replaces every table that came with rows, in one transaction, and returns
+ * their names. Tables and columns the app does not know are ignored; a known
+ * column the response lacks is stored as null.
+ */
+export function applyPull(db: LocalDb, response: PullResponse) {
+  if (response.format !== syncFormat) {
+    throw new Error(
+      `Expected sync format ${syncFormat}, got ${response.format}`,
+    );
+  }
+  const changed = Object.entries(response.tables).flatMap(([name, table]) =>
+    isSynced(name) && table.columns && table.rows
+      ? [{ name, hash: table.hash, columns: table.columns, rows: table.rows }]
+      : [],
+  );
+  if (changed.length === 0) return [];
+
+  db.transaction((tx) => {
+    for (const { name, hash, columns, rows } of changed) {
+      const target: SQLiteTable = syncedTables[name];
+      const sources = Object.keys(getTableColumns(target)).map(
+        (key) => [key, columns.indexOf(key)] as const,
+      );
+      const records = rows.map((row) =>
+        Object.fromEntries(
+          sources.map(([key, i]) => [key, i < 0 ? null : row[i]]),
+        ),
+      );
+      tx.delete(target).run();
+      const perInsert = Math.floor(maxParameters / sources.length);
+      for (let start = 0; start < records.length; start += perInsert) {
+        tx.insert(target)
+          .values(records.slice(start, start + perInsert))
+          .run();
+      }
+      tx.insert(syncHash)
+        .values({ tableName: name, hash })
+        .onConflictDoUpdate({ target: syncHash.tableName, set: { hash } })
+        .run();
+    }
+    const format = String(syncFormat);
+    tx.insert(meta)
+      .values({ key: "format", value: format })
+      .onConflictDoUpdate({ target: meta.key, set: { value: format } })
+      .run();
+  });
+  dataChanged();
+  return changed.map(({ name }) => name);
+}

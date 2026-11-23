@@ -1,0 +1,514 @@
+// Shared by the data module's tests: a real server with a household library
+// built through its API, and local copies pulled from it. Tests only; it
+// runs on Node.
+
+import type { DrizzleConfig } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { createApi } from "../api.ts";
+import { applyPull, type PullResponse, pullRequest } from "../pull.ts";
+import { type LocalDb, prepareLocalDb } from "../schema.ts";
+
+export type Api = ReturnType<typeof createApi>;
+
+/**
+ * What the fixture uses of `createTestApp()` from `@hootshelf/server/test`.
+ * Tests pass it in because only they may import that module: the app's own
+ * typecheck, which also reads this file, cannot compile it.
+ */
+export type TestApp = {
+  app: {
+    request(
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ): Promise<Response> | Response;
+  };
+  setupAdmin(): Promise<string>;
+  signIn(email: string, password: string): Promise<{ token: string | null }>;
+};
+
+type Success<Res extends { json(): Promise<unknown> }> = Exclude<
+  Awaited<ReturnType<Res["json"]>>,
+  { error: unknown }
+>;
+
+/** The body of a successful response; throws with the error otherwise. */
+export async function ok<
+  Res extends { ok: boolean; status: number; json(): Promise<unknown> },
+>(request: Promise<Res>): Promise<Success<Res>> {
+  const res = await request;
+  const body = await res.json();
+  if (!res.ok) throw new Error(`${res.status}: ${JSON.stringify(body)}`);
+  return body as Success<Res>;
+}
+
+/** Every item of a paged list, fetched page by page. */
+export async function allPages<Item>(
+  fetchPage: (
+    cursor: string | undefined,
+  ) => Promise<{ items: Item[]; nextCursor: string | null; total: number }>,
+) {
+  const items: Item[] = [];
+  let cursor: string | undefined;
+  let total = 0;
+  do {
+    const page = await fetchPage(cursor);
+    items.push(...page.items);
+    total = page.total;
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return { items, total };
+}
+
+/** The test app's admin signed in, and a way to add members. */
+export async function signInAdmin(server: TestApp) {
+  const connect = (token: string) =>
+    createApi(
+      "http://server.test",
+      token,
+      async (input, init) => await server.app.request(input, init),
+    );
+  const api = connect(await server.setupAdmin());
+  const users = await ok(api.users.$get({ query: {} }));
+  const id = users.items[0]?.id ?? "";
+
+  /** Adds a member and returns them signed in. */
+  const addMember = async (name: string, email: string) => {
+    const password = "password123";
+    const created = await ok(
+      api.users.$post({ json: { name, email, password } }),
+    );
+    const { token } = await server.signIn(email, password);
+    if (!token) throw new Error(`${email} could not sign in`);
+    return { id: created.id, api: connect(token) };
+  };
+
+  return { admin: { id, api }, addMember };
+}
+
+/** An empty in-memory copy, as a freshly installed app has. */
+export function localCopy(config: DrizzleConfig = {}) {
+  const db: LocalDb = drizzle(":memory:", config);
+  prepareLocalDb(db);
+  return db;
+}
+
+/** Pulls from the server into `db` as the app does; returns the replaced tables. */
+export async function pullInto(db: LocalDb, api: Api) {
+  return applyPull(
+    db,
+    await ok(api.sync.pull.$post({ json: pullRequest(db) })),
+  );
+}
+
+let uploads = 0;
+const pdf = () =>
+  new File(
+    [`%PDF-1.4\n% Upload ${++uploads}\ntrailer<<>>\n%%EOF\n`],
+    "book.pdf",
+  );
+
+const png = () =>
+  new File(
+    [
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    ],
+    "cover.png",
+  );
+
+/**
+ * A household library with two users, nested places, built-in and custom
+ * genres, loans in both directions, readings in every status, and titles and
+ * authors that exercise the Library's search and sort rules.
+ */
+export async function buildLibrary(server: TestApp) {
+  const { admin, addMember } = await signInAdmin(server);
+  const member = await addMember("Ben", "ben@example.com");
+  const { api } = admin;
+
+  const place = async (name: string, parentId?: string) =>
+    (await ok(api.locations.$post({ json: { name, parentId } }))).id;
+  const home = await place("Living room");
+  const shelf = await place("Shelf A", home);
+  const topBoard = await place("Top board", shelf);
+  const study = await place("Study");
+  const attic = await place("Attic");
+
+  const genres = (await ok(api.genres.$get())).items;
+  const genreKeyed = (key: string) =>
+    genres.find((g) => g.key === key)?.id ?? "";
+  const scienceFiction = genreKeyed("science-fiction");
+  const fantasy = genreKeyed("fantasy");
+  await ok(
+    api.genres[":id"].$patch({
+      param: { id: fantasy },
+      json: { name: "Fantasy & fairy tales" },
+    }),
+  );
+  const boardGames = (
+    await ok(api.genres.$post({ json: { name: "Board games" } }))
+  ).id;
+
+  type NewBook = Parameters<Api["books"]["$post"]>[0]["json"];
+  const add = async (json: NewBook, by: Api = api) =>
+    await ok(by.books.$post({ json }));
+  const copyOf = (b: { copies: { id: string }[] }) => b.copies[0]?.id ?? "";
+
+  const dune = await add({
+    title: "Dune",
+    authors: ["Frank Herbert", "Brian Herbert"],
+    isbns: ["9780441013593"],
+    pageCount: 600,
+    genreId: scienceFiction,
+    copy: { locationId: topBoard, format: "paperback", note: "Signed" },
+  });
+  await ok(
+    api.books[":id"].copies.$post({
+      param: { id: dune.id },
+      json: { locationId: study, format: "hardcover" },
+    }),
+  );
+  const messiah = await add({
+    title: "dune messiah",
+    authors: ["Frank Herbert"],
+    genreId: scienceFiction,
+    copy: { locationId: shelf },
+  });
+  const hobbit = await add({
+    title: "The Hobbit",
+    authors: ["J. R. R. Tolkien"],
+    isbns: ["978-0-547-92822-7"],
+    pageCount: 310,
+    genreId: fantasy,
+    copy: {},
+  });
+  const earthsea = await add({
+    title: "A Wizard of Earthsea",
+    authors: ["Ursula K. Le Guin"],
+    genreId: fantasy,
+    copy: { locationId: home },
+  });
+  const letters = await add({
+    title: "Letters",
+    authors: ["Vincent van Gogh"],
+    genreId: boardGames,
+    copy: { locationId: study, format: "other" },
+  });
+  const poems = await add({ title: "anonymous poems", authors: [], copy: {} });
+  const apples = await add({
+    title: "Äpfel und Birnen",
+    authors: ["Émile Zola"],
+    copy: { locationId: topBoard },
+  });
+  const frankenstein = await add({
+    title: "Frankenstein",
+    authors: ["MARY SHELLEY"],
+    pageCount: 280,
+    copy: { locationId: study },
+  });
+  const quiz = await add({
+    title: "100% Fun_Facts",
+    authors: ["Quiz Master"],
+    copy: { locationId: shelf },
+  });
+  const emma = await add(
+    { title: "Emma", authors: ["Jane Austen"], pageCount: 400, copy: {} },
+    member.api,
+  );
+  const emmaShouting = await add({
+    title: "EMMA",
+    authors: ["Jane Austen"],
+    copy: {},
+  });
+
+  const momo = await add({
+    title: "Momo",
+    authors: ["Michael Ende"],
+    isbns: ["9783522202107"],
+    copy: { locationId: shelf, format: "hardcover" },
+  });
+  await ok(
+    api.books[":id"].files.$post({
+      param: { id: momo.id },
+      query: {},
+      form: { file: pdf() },
+    }),
+  );
+  await ok(
+    api.books[":id"].cover.$put({
+      param: { id: momo.id },
+      form: { file: png() },
+    }),
+  );
+  const staged = await ok(api.books.uploads.$post({ form: { file: pdf() } }));
+  const ebook = await add({
+    title: "Ebook Only",
+    authors: ["Cory Doctorow"],
+    pageCount: 200,
+    upload: staged.id,
+  });
+  const borrowed = await add({
+    title: "Borrowed Book",
+    authors: ["Someone Else"],
+    borrowedFrom: { name: "Marta" },
+    borrowedOn: "2026-10-01",
+  });
+  const wanted = await add(
+    { title: "Wish List Book", authors: ["Wanda Want"], wantToRead: true },
+    member.api,
+  );
+
+  const lent = await ok(
+    api.loans.lent.$post({
+      json: {
+        copyId: copyOf(dune),
+        contact: { name: "Lena" },
+        startedOn: "2026-11-05",
+      },
+    }),
+  );
+  await ok(
+    api.loans.lent.$post({
+      json: {
+        copyId: copyOf(messiah),
+        contact: { id: lent.contact.id },
+        startedOn: "2026-11-06",
+      },
+    }),
+  );
+  const returned = await ok(
+    api.loans.lent.$post({
+      json: {
+        copyId: copyOf(hobbit),
+        contact: { name: "Tom" },
+        startedOn: "2026-10-01",
+      },
+    }),
+  );
+  await ok(
+    api.loans[":id"].return.$post({
+      param: { id: returned.id },
+      json: { endedOn: "2026-10-15" },
+    }),
+  );
+
+  const setStatus = (
+    by: Api,
+    bookId: string,
+    status: "want" | "reading" | "abandoned",
+    date = "2026-11-01",
+  ) =>
+    ok(
+      by.reading.books[":bookId"].$put({
+        param: { bookId },
+        json: { status, date },
+      }),
+    );
+  const progress = (by: Api, bookId: string, date: string, page: number) =>
+    ok(
+      by.reading.books[":bookId"].progress.$post({
+        param: { bookId },
+        json: { date, page },
+      }),
+    );
+  const finish = (by: Api, bookId: string, date: string | null) =>
+    ok(
+      by.reading.books[":bookId"].finish.$post({
+        param: { bookId },
+        json: { date },
+      }),
+    );
+
+  await setStatus(api, dune.id, "reading");
+  await progress(api, dune.id, "2026-11-02", 150);
+  await progress(api, dune.id, "2026-11-03", 170);
+  await progress(api, dune.id, "2026-11-03", 165);
+  await setStatus(api, messiah.id, "reading");
+  await finish(api, hobbit.id, "2026-10-10");
+  await setStatus(api, hobbit.id, "reading", "2026-11-10");
+  await progress(api, hobbit.id, "2026-11-11", 300);
+  await ok(
+    api.books[":id"].$patch({
+      param: { id: hobbit.id },
+      json: { pageCount: 250 },
+    }),
+  );
+  await setStatus(api, earthsea.id, "want");
+  await setStatus(api, letters.id, "abandoned");
+  await finish(api, poems.id, null);
+  await setStatus(api, momo.id, "reading");
+  await progress(api, momo.id, "2026-11-04", 80);
+  await setStatus(api, ebook.id, "reading");
+  await progress(api, ebook.id, "2026-11-04", 0);
+  await setStatus(member.api, dune.id, "want");
+  await finish(member.api, hobbit.id, "2026-09-01");
+  await setStatus(member.api, emma.id, "reading");
+  await progress(member.api, emma.id, "2026-11-05", 50);
+
+  return {
+    admin,
+    member,
+    locations: { home, shelf, topBoard, study, attic },
+    genres: { scienceFiction, fantasy, boardGames },
+    books: {
+      dune: dune.id,
+      messiah: messiah.id,
+      hobbit: hobbit.id,
+      earthsea: earthsea.id,
+      letters: letters.id,
+      poems: poems.id,
+      apples: apples.id,
+      frankenstein: frankenstein.id,
+      quiz: quiz.id,
+      emma: emma.id,
+      emmaShouting: emmaShouting.id,
+      momo: momo.id,
+      ebook: ebook.id,
+      borrowed: borrowed.id,
+      wanted: wanted.id,
+    },
+  };
+}
+
+export type Library = Awaited<ReturnType<typeof buildLibrary>>;
+
+type Row = Record<string, string | number | boolean | null | string[]>;
+
+const tableOf = (records: Row[]) => ({
+  hash: `rows:${records.length}`,
+  columns: Object.keys(records[0] ?? {}),
+  rows: records.map((record) => Object.values(record)),
+});
+
+/**
+ * A pull bringing a household of `size` books, for measuring queries at the
+ * size of a real library: nested places, one or two copies per book, some
+ * e-books and loans, and readings with progress for both members.
+ */
+export function largeLibrary(size: number): PullResponse {
+  const users = ["user-1", "user-2"];
+  const genres = Array.from({ length: 12 }, (_, i) => ({
+    id: `genre-${i}`,
+    key: i < 8 ? `key-${i}` : null,
+    name: i < 8 ? null : `Genre ${i}`,
+  }));
+  const locations = Array.from({ length: 30 }, (_, i) => ({
+    id: `location-${i}`,
+    parentId: i < 5 ? null : `location-${Math.floor(i / 5) - 1}`,
+    name: `Place ${i}`,
+    position: i % 5,
+  }));
+  const contacts = Array.from({ length: 20 }, (_, i) => ({
+    id: `contact-${i}`,
+    name: `Friend ${i}`,
+  }));
+  const books: Row[] = [];
+  const identifiers: Row[] = [];
+  const copies: Row[] = [];
+  const files: Row[] = [];
+  const loans: Row[] = [];
+  const readings: Row[] = [];
+  const progress: Row[] = [];
+  const statuses = ["want", "reading", "read", "abandoned"] as const;
+  for (let i = 0; i < size; i++) {
+    const id = `book-${i}`;
+    books.push({
+      id,
+      title: `${["The", "A", "my", "Über"][i % 4]} Story ${i}`,
+      subtitle: null,
+      authors: [`Author${i % 97} Surname${i % 89}`],
+      sortKey: `Surname${i % 89}, Author${i % 97}`,
+      description: "A book",
+      pageCount: i % 10 === 0 ? null : 100 + (i % 500),
+      publishedYear: 1950 + (i % 70),
+      language: "en",
+      coverPath: i % 2 ? `${id}.jpg` : null,
+      metadataSource: null,
+      genreId: i % 5 === 0 ? null : `genre-${i % 12}`,
+      createdAt: 1_700_000_000_000 + i * 1000,
+      createdBy: users[i % 2] ?? null,
+    });
+    identifiers.push({
+      id: `isbn-${i}`,
+      bookId: id,
+      isbn13: `978${String(i).padStart(10, "0")}`,
+      label: null,
+    });
+    for (let c = 0; c < 1 + (i % 3 === 0 ? 1 : 0); c++) {
+      const copyId = `copy-${i}-${c}`;
+      copies.push({
+        id: copyId,
+        bookId: id,
+        locationId: i % 7 === 0 ? null : `location-${i % 30}`,
+        format: "paperback",
+        note: null,
+        createdAt: 1_700_000_000_000 + i * 1000 + c,
+        createdBy: null,
+      });
+      if (i % 20 === c) {
+        loans.push({
+          id: `loan-${i}-${c}`,
+          direction: "lent",
+          bookId: id,
+          copyId,
+          contactId: `contact-${i % 20}`,
+          startedOn: "2026-10-01",
+          endedOn: i % 40 === 0 ? "2026-10-20" : null,
+          note: null,
+        });
+      }
+    }
+    if (i % 10 === 3) {
+      files.push({
+        id: `file-${i}`,
+        bookId: id,
+        format: "epub",
+        path: `Books/${id}.epub`,
+        size: 1000,
+        isProtected: false,
+        createdAt: 1_700_000_000_000,
+        createdBy: null,
+      });
+    }
+    for (const [u, userId] of users.entries()) {
+      if ((i + u) % 3 !== 0) continue;
+      const readingId = `reading-${i}-${u}`;
+      const status = statuses[(i + u) % 4] ?? "want";
+      readings.push({
+        id: readingId,
+        userId,
+        bookId: id,
+        status,
+        startedOn: "2026-01-01",
+        endedOn: null,
+        createdAt: 1_700_000_000_000 + i,
+      });
+      for (let p = 0; p < 3; p++) {
+        progress.push({
+          id: `progress-${i}-${u}-${p}`,
+          readingId,
+          date: `2026-02-0${p + 1}`,
+          page: 10 * (p + 1),
+        });
+      }
+    }
+  }
+  return {
+    format: 1,
+    tables: {
+      member: tableOf(users.map((id, i) => ({ id, name: `Member ${i}` }))),
+      genre: tableOf(genres),
+      book: tableOf(books),
+      bookIdentifier: tableOf(identifiers),
+      location: tableOf(locations),
+      copy: tableOf(copies),
+      bookFile: tableOf(files),
+      contact: tableOf(contacts),
+      loan: tableOf(loans),
+      reading: tableOf(readings),
+      readingProgress: tableOf(progress),
+    },
+  };
+}
