@@ -1,0 +1,208 @@
+import { createTestApp } from "@hootshelf/server/test";
+import { describe, expect, test } from "vitest";
+import { applyPull } from "./pull.ts";
+import type { LocalDb } from "./schema.ts";
+import { listMembers, type Statistics, statistics } from "./statistics.ts";
+import {
+  type Api,
+  buildLibrary,
+  type Library,
+  largeLibrary,
+  localCopy,
+  ok,
+  pullInto,
+} from "./test/fixture.ts";
+
+/**
+ * Cases the shared fixture lacks: finished reads in 2025 and on several days
+ * of 2026, a page going back between entries, a dated read without entries
+ * whose book got its page count later, progress in a year without finished
+ * reads, a finished book the household does not own, genres finished equally
+ * often, and a member without reads who has the same name as another.
+ */
+async function addStatisticsCases({ admin, member, books }: Library) {
+  const { api } = admin;
+  const setStatus = (
+    by: Api,
+    bookId: string,
+    status: "want" | "reading" | "abandoned",
+    date: string,
+  ) =>
+    ok(
+      by.reading.books[":bookId"].$put({
+        param: { bookId },
+        json: { status, date },
+      }),
+    );
+  const progress = (by: Api, bookId: string, date: string, page: number) =>
+    ok(
+      by.reading.books[":bookId"].progress.$post({
+        param: { bookId },
+        json: { date, page },
+      }),
+    );
+  const finish = (by: Api, bookId: string, date: string | null) =>
+    ok(
+      by.reading.books[":bookId"].finish.$post({
+        param: { bookId },
+        json: { date },
+      }),
+    );
+
+  await setStatus(api, books.frankenstein, "reading", "2025-05-01");
+  await progress(api, books.frankenstein, "2025-05-10", 100);
+  await progress(api, books.frankenstein, "2025-05-20", 90);
+  await finish(api, books.frankenstein, "2025-06-01");
+  await finish(api, books.apples, "2025-06-01");
+  await ok(
+    api.books[":id"].$patch({
+      param: { id: books.apples },
+      json: { pageCount: 120 },
+    }),
+  );
+  await finish(api, books.quiz, "2026-03-15");
+  await finish(api, books.messiah, "2026-08-01");
+  await finish(api, books.letters, "2026-08-01");
+
+  await setStatus(member.api, books.letters, "reading", "2024-12-01");
+  await progress(member.api, books.letters, "2024-12-30", 50);
+  await finish(member.api, books.borrowed, "2026-11-20");
+  await finish(member.api, books.earthsea, null);
+
+  const namesake = await ok(
+    api.users.$post({
+      json: { name: "Ben", email: "ben2@example.com", password: "password123" },
+    }),
+  );
+  return { namesake: namesake.id };
+}
+
+async function setup() {
+  const library = await buildLibrary(createTestApp());
+  const extra = await addStatisticsCases(library);
+  const db = localCopy();
+  await pullInto(db, library.admin.api);
+  return { ...library, ...extra, db };
+}
+
+/** The server's today, computed as it does. */
+function serverToday() {
+  const now = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+/**
+ * The server leaves the order of genres finished equally often to the
+ * database, so both sides are compared with those in a fixed order.
+ */
+const withTiesSorted = (stats: Statistics | null) =>
+  stats && {
+    ...stats,
+    byGenre: [...stats.byGenre].sort(
+      (a, b) =>
+        Number(a.genre === null) - Number(b.genre === null) ||
+        b.books - a.books ||
+        (a.genre?.id ?? "").localeCompare(b.genre?.id ?? ""),
+    ),
+  };
+
+describe("statistics parity", () => {
+  test("equal GET /statistics for every member, the household and year", async () => {
+    const { db, admin, member, namesake } = await setup();
+    const today = serverToday();
+    const thisYear = Number(today.slice(0, 4));
+    const years = [2023, 2024, 2025, 2026, thisYear, thisYear + 1];
+    for (const userId of [admin.id, member.id, namesake, undefined]) {
+      for (const year of years) {
+        const remote = await ok(
+          member.api.statistics.$get({
+            query: { year: String(year), userId },
+          }),
+        );
+        const local = statistics(db, userId, year, today);
+        expect(withTiesSorted(local), `${userId} ${year}`).toEqual(
+          withTiesSorted(remote),
+        );
+      }
+    }
+
+    const res = await admin.api.statistics.$get({
+      query: { year: "2026", userId: "unknown" },
+    });
+    expect(res.status).toBe(404);
+    expect(statistics(db, "unknown", 2026, today)).toBeNull();
+  });
+
+  test("the data covers the rules", async () => {
+    const { db, admin, member, genres } = await setup();
+    const today = "2026-11-23";
+    const mine2025 = statistics(db, admin.id, 2025, today);
+    // Frankenstein: 100, then 0 going back to 90, then 190 on finishing at
+    // 280; Äpfel und Birnen: its 120 pages on the finish date.
+    expect(mine2025?.pagesPerMonth.slice(4, 6)).toEqual([100, 310]);
+    expect(mine2025?.pagesPerDay).toBe(Math.round(410 / 365));
+    // The Hobbit's 310 and 300 are capped at its later page count of 250.
+    const mine2026 = statistics(db, admin.id, 2026, today);
+    expect(mine2026?.pagesPerMonth.slice(9, 11)).toEqual([250, 420]);
+    expect(mine2026?.byGenre.map((g) => g.books)).toEqual([1, 1, 1, 1]);
+    expect(mine2026?.byGenre.at(-1)?.genre).toBeNull();
+
+    const household = statistics(db, undefined, 2026, today);
+    expect(household?.byGenre[0]).toMatchObject({
+      genre: { id: genres.fantasy },
+      books: 2,
+    });
+    expect(household?.notInLibrary).toBe(1);
+    expect(statistics(db, member.id, 2024, today)).toMatchObject({
+      booksFinished: 0,
+      pagesRead: 0,
+      years: [2024, 2026],
+      undated: 1,
+    });
+    expect(statistics(db, admin.id, 2027, today)?.pagesPerDay).toBe(0);
+    expect(statistics(db, admin.id, 2026, "2026-01-31")?.pagesPerDay).toBe(
+      Math.round(670 / 31),
+    );
+  });
+
+  test("the members equal GET /statistics/members", async () => {
+    const { db, admin, member, namesake } = await setup();
+    expect(listMembers(db)).toEqual(
+      await ok(admin.api.statistics.members.$get()),
+    );
+    expect(listMembers(db).map((m) => m.id)).toEqual([
+      admin.id,
+      ...[member.id, namesake].sort(),
+    ]);
+  });
+});
+
+describe("statistics at the size of a real household", () => {
+  function copyOfSize(size: number) {
+    let statements = 0;
+    const db = localCopy({ logger: { logQuery: () => statements++ } });
+    applyPull(db, largeLibrary(size));
+    return (query: (db: LocalDb) => unknown) => {
+      statements = 0;
+      const start = performance.now();
+      query(db);
+      return { statements, ms: performance.now() - start };
+    };
+  }
+
+  test("answers with a fixed number of statements, quickly", () => {
+    const small = copyOfSize(30);
+    const large = copyOfSize(3000);
+    const queries = [
+      (db: LocalDb) => statistics(db, "user-1", 2026, "2026-11-23"),
+      (db: LocalDb) => statistics(db, undefined, 2026, "2026-11-23"),
+      (db: LocalDb) => listMembers(db),
+    ];
+    for (const query of queries) {
+      const many = large(query);
+      expect(many.statements).toBe(small(query).statements);
+      expect(many.ms).toBeLessThan(250);
+    }
+  });
+});
