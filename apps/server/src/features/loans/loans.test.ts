@@ -90,7 +90,7 @@ describe("loans", () => {
     expect((await lend("missing")).status).toBe(404);
   });
 
-  it("returns a loan on a given day, not before it started", async () => {
+  it("returns a loan on a given day, not before it started, and keeps that day when returned again", async () => {
     const { addBook, lend, call, titles } = await setup();
     const book = await addBook("Dune");
     const loan = (await lend(book.copies[0]?.id ?? "")).body;
@@ -112,7 +112,37 @@ describe("loans", () => {
     const again = await call(`/loans/${loan.id}/return`, "POST", {
       endedOn: "2026-10-21",
     });
-    expect(again.status).toBe(409);
+    expect(again.status).toBe(200);
+    expect(again.body.endedOn).toBe("2026-10-20");
+  });
+
+  it("lends once when a lend with an id is sent again", async () => {
+    const { call, addBook } = await setup();
+    const dune = (await addBook("Dune")).copies[0]?.id;
+    const momo = (await addBook("Momo")).copies[0]?.id;
+    const id = crypto.randomUUID();
+    const lend = (copyId: string | undefined, loanId: string) =>
+      call("/loans/lent", "POST", {
+        id: loanId,
+        copyId,
+        contact: { name: "Lena" },
+        startedOn: "2026-10-02",
+      });
+
+    const first = await lend(dune, id);
+    expect(first.status).toBe(201);
+    expect(first.body.id).toBe(id);
+    expect(await lend(dune, id)).toEqual(first);
+    const lent = (await call("/loans/lent")).body;
+    expect(lent.items.map((l: { id: string }) => l.id)).toEqual([id]);
+
+    const elsewhere = await lend(momo, id);
+    expect(elsewhere.status).toBe(409);
+    expect(elsewhere.body.error.code).toBe("conflict");
+    const fresh = await lend(dune, crypto.randomUUID());
+    expect(fresh.status).toBe(409);
+    expect(fresh.body.error.code).toBe("copy_lent");
+    expect((await lend(dune, "not-a-uuid")).status).toBe(400);
   });
 
   it("records borrowed books without a copy, outside the library", async () => {

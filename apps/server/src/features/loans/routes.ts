@@ -117,12 +117,15 @@ export const loansRoutes = createRouter()
       tags: ["Loans"],
       summary: "Lend a copy",
       description:
-        "Refused with 409 `copy_lent` while the copy is lent out. Pass `contact.name` to add a new person.",
+        "Refused with 409 `copy_lent` while the copy is lent out. Pass `contact.name` to add a new person. `id` names the new loan; when a loan of this copy already has it, the request creates nothing and answers with that loan, and an `id` taken elsewhere is refused with 409 `conflict`.",
       request: {
         body: {
           content: {
             "application/json": {
-              schema: NewLoan.extend({ copyId: z.string() }),
+              schema: NewLoan.extend({
+                copyId: z.string(),
+                id: z.uuid().optional(),
+              }),
             },
           },
         },
@@ -166,7 +169,8 @@ export const loansRoutes = createRouter()
       path: "/{id}/return",
       tags: ["Loans"],
       summary: "Mark a loan returned",
-      description: "Refused with 409 `conflict` if it was already returned.",
+      description:
+        "A loan that was already returned keeps its return date; the request changes nothing.",
       request: {
         params: LoanParams,
         body: {

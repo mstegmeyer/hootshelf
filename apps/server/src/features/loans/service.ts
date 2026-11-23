@@ -173,38 +173,57 @@ function contactIdOf(tx: Pick<Db, "insert" | "select">, input: ContactInput) {
   return tx.insert(contact).values({ name: input.name }).returning().get().id;
 }
 
-/** Lends one of our copies. A copy can only be lent to one person at a time. */
-export function lendCopy(db: Db, copyId: string, input: LoanInput) {
-  const found = db
-    .select({ bookId: copy.bookId })
-    .from(copy)
-    .where(eq(copy.id, copyId))
-    .get();
-  if (!found) throw new ApiError(404, "not_found", "Copy not found");
-  const active = db
-    .select({ id: loan.id })
-    .from(loan)
-    .where(and(eq(loan.copyId, copyId), isNull(loan.endedOn)))
-    .get();
-  if (active) {
-    throw new ApiError(409, "copy_lent", "The copy is lent out");
-  }
-  assertContact(db, input.contact);
-  return db.transaction(
-    (tx) =>
-      tx
-        .insert(loan)
-        .values({
-          direction: "lent",
-          bookId: found.bookId,
-          copyId,
-          contactId: contactIdOf(tx, input.contact),
-          startedOn: input.startedOn,
-          note: input.note,
-        })
-        .returning({ id: loan.id })
-        .get().id,
-  );
+/**
+ * Lends one of our copies. A copy can only be lent to one person at a time.
+ * A loan `id` the client made that already exists for this copy means the
+ * request is sent again, so it returns that loan instead of a new one.
+ */
+export function lendCopy(
+  db: Db,
+  copyId: string,
+  input: LoanInput & { id?: string },
+) {
+  return db.transaction((tx) => {
+    if (input.id) {
+      const existing = tx
+        .select({ copyId: loan.copyId })
+        .from(loan)
+        .where(eq(loan.id, input.id))
+        .get();
+      if (existing?.copyId === copyId) return input.id;
+      if (existing) {
+        throw new ApiError(409, "conflict", "The loan id is already taken");
+      }
+    }
+    const found = tx
+      .select({ bookId: copy.bookId })
+      .from(copy)
+      .where(eq(copy.id, copyId))
+      .get();
+    if (!found) throw new ApiError(404, "not_found", "Copy not found");
+    const active = tx
+      .select({ id: loan.id })
+      .from(loan)
+      .where(and(eq(loan.copyId, copyId), isNull(loan.endedOn)))
+      .get();
+    if (active) {
+      throw new ApiError(409, "copy_lent", "The copy is lent out");
+    }
+    assertContact(db, input.contact);
+    return tx
+      .insert(loan)
+      .values({
+        id: input.id,
+        direction: "lent",
+        bookId: found.bookId,
+        copyId,
+        contactId: contactIdOf(tx, input.contact),
+        startedOn: input.startedOn,
+        note: input.note,
+      })
+      .returning({ id: loan.id })
+      .get().id;
+  });
 }
 
 /** Records a book someone lent us. It has no copy: it is not ours. */
@@ -238,13 +257,17 @@ function findLoan(db: Db, id: string) {
   return found;
 }
 
+/**
+ * Returning a returned loan changes nothing, so a request sent again cannot
+ * move the date; correcting it is `updateLoan`'s job.
+ */
 export function returnLoan(db: Db, id: string, endedOn: string) {
-  const found = findLoan(db, id);
-  if (found.endedOn !== null) {
-    throw new ApiError(409, "conflict", "The loan has already been returned");
-  }
-  assertOrder(found.startedOn, endedOn);
-  db.update(loan).set({ endedOn }).where(eq(loan.id, id)).run();
+  db.transaction(() => {
+    const found = findLoan(db, id);
+    if (found.endedOn !== null) return;
+    assertOrder(found.startedOn, endedOn);
+    db.update(loan).set({ endedOn }).where(eq(loan.id, id)).run();
+  });
 }
 
 /** Corrects the person, dates or note of a loan, active or finished. */
