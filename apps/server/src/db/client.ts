@@ -3,6 +3,7 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { migrationsFolder } from "../config.ts";
+import { refoldBooks } from "../features/books/fold.ts";
 import * as schema from "./schema.ts";
 
 export function openDatabase(dataDir: string, migrations = migrationsFolder) {
@@ -18,6 +19,9 @@ export function openDatabase(dataDir: string, migrations = migrationsFolder) {
     throw new Error("A migration left rows that break a foreign key");
   }
   sqlite.pragma("foreign_keys = ON");
+  // Tests build databases of the past with fewer migrations, which lack the
+  // folded columns.
+  if (migrations === migrationsFolder) refoldBooks(db);
   return db;
 }
 

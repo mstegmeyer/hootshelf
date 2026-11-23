@@ -40,6 +40,7 @@ import {
   locationWithDescendants,
 } from "../locations/service.ts";
 import { coverUrls, deleteCoverFiles } from "./covers.ts";
+import { fold, withFolded } from "./fold.ts";
 import { normalizeIsbn } from "./isbn.ts";
 import { guessSortKey } from "./sort-key.ts";
 
@@ -102,7 +103,11 @@ const contains = (column: SQLWrapper, value: string) =>
   sql`${column} like ${`%${escapeLike(value)}%`} escape '\\'`;
 
 function searchCondition(q: string) {
-  const conditions = [contains(book.title, q), contains(book.authors, q)];
+  const folded = fold(q);
+  // A query of nothing but marks folds to "", which would match every book.
+  const conditions = [
+    folded ? contains(book.foldedSearchText, folded) : sql`0`,
+  ];
   const compact = q.replace(/[\s-]/g, "").toUpperCase();
   if (/^\d+X?$/.test(compact)) {
     const isbn = normalizeIsbn(compact) ?? compact;
@@ -124,15 +129,14 @@ type SortKey = {
 };
 type SortRow = {
   id: string;
-  title: string;
   sortKey: string;
+  foldedTitle: string;
+  foldedSortKey: string;
   createdAt: number;
 };
 
-const byTitle = sql`${book.title} collate nocase`;
 // Parenthesised because `after` appends comparisons to it.
 const withoutAuthor = sql`(${book.sortKey} = '')`;
-const bySortKey = sql`${book.sortKey} collate nocase`;
 
 const sorts: Record<LibrarySort, { dir: "asc" | "desc"; keys: SortKey[] }> = {
   added: {
@@ -145,7 +149,7 @@ const sorts: Record<LibrarySort, { dir: "asc" | "desc"; keys: SortKey[] }> = {
   title: {
     dir: "asc",
     keys: [
-      { expr: byTitle, of: (r) => r.title },
+      { expr: book.foldedTitle, of: (r) => r.foldedTitle },
       { expr: book.id, of: (r) => r.id },
     ],
   },
@@ -153,8 +157,8 @@ const sorts: Record<LibrarySort, { dir: "asc" | "desc"; keys: SortKey[] }> = {
     dir: "asc",
     keys: [
       { expr: withoutAuthor, of: (r) => Number(r.sortKey === "") },
-      { expr: bySortKey, of: (r) => r.sortKey },
-      { expr: byTitle, of: (r) => r.title },
+      { expr: book.foldedSortKey, of: (r) => r.foldedSortKey },
+      { expr: book.foldedTitle, of: (r) => r.foldedTitle },
       { expr: book.id, of: (r) => r.id },
     ],
   },
@@ -248,6 +252,8 @@ export async function listLibrary(db: Db, userId: string, query: LibraryQuery) {
       title: book.title,
       authors: book.authors,
       sortKey: book.sortKey,
+      foldedTitle: book.foldedTitle,
+      foldedSortKey: book.foldedSortKey,
       pageCount: book.pageCount,
       coverPath: book.coverPath,
       createdAt: book.createdAt,
@@ -484,10 +490,9 @@ export function assertLocationExists(
   if (!found) throw new ApiError(400, "bad_request", "Unknown location");
 }
 
+/** The book's columns apart from title and authors, which `withFolded` writes. */
 const bookFields = (input: Partial<BookInput>) => ({
-  title: input.title,
   subtitle: input.subtitle,
-  authors: input.authors,
   description: input.description,
   pageCount: input.pageCount,
   publishedYear: input.publishedYear,
@@ -512,8 +517,11 @@ export function createBook(
       .insert(book)
       .values({
         ...bookFields(input),
-        title: input.title,
-        sortKey: guessSortKey(input.authors ?? []),
+        ...withFolded({
+          title: input.title,
+          authors: input.authors ?? [],
+          sortKey: guessSortKey(input.authors ?? []),
+        }),
         metadataSource: input.metadataSource,
         createdBy: userId,
       })
@@ -543,7 +551,7 @@ export function updateBook(
   input: Partial<BookInput> & { sortAs?: string },
 ) {
   const current = db
-    .select({ title: book.title, authors: book.authors })
+    .select({ title: book.title, authors: book.authors, sortKey: book.sortKey })
     .from(book)
     .where(eq(book.id, id))
     .get();
@@ -556,12 +564,23 @@ export function updateBook(
   if (isbns) assertIsbnsFree(db, isbns, id);
   assertGenreExists(db, input.genreId);
   db.transaction((tx) => {
+    const sortKey =
+      input.sortAs === undefined && input.authors === undefined
+        ? current.sortKey
+        : input.sortAs || guessSortKey(input.authors ?? current.authors);
+    const textSent =
+      input.title !== undefined ||
+      input.authors !== undefined ||
+      input.sortAs !== undefined;
     const fields = {
       ...bookFields(input),
-      sortKey:
-        input.sortAs === undefined && input.authors === undefined
-          ? undefined
-          : input.sortAs || guessSortKey(input.authors ?? current.authors),
+      ...(textSent
+        ? withFolded({
+            title: input.title ?? current.title,
+            authors: input.authors ?? current.authors,
+            sortKey,
+          })
+        : {}),
     };
     if (Object.values(fields).some((value) => value !== undefined)) {
       tx.update(book).set(fields).where(eq(book.id, id)).run();

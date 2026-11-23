@@ -118,3 +118,62 @@ it("adds the built-in genres to a library that already has books", () => {
   expect(genres.map((genre) => genre.key)).toContain("travel-guide");
   sqlite.close();
 });
+
+const foldedColumns =
+  "select id, folded_title, folded_sort_key, folded_search_text from book order by id";
+
+it("fills in the folded text of a library from before it was stored", () => {
+  const dataDir = tempDir();
+  const old = openDatabase(
+    dataDir,
+    migrationsUpTo("0004_keen_firebird"),
+  ).$client;
+  old.exec(`
+    insert into book (id, title, authors, sort_key, created_at, updated_at)
+      values ('b1', 'Äpfel', '["Émile Zola"]', 'Zola, Émile', 0, 0);
+  `);
+  old.close();
+
+  const sqlite = openDatabase(dataDir).$client;
+
+  expect(sqlite.prepare(foldedColumns).all()).toEqual([
+    {
+      id: "b1",
+      folded_title: "apfel",
+      folded_sort_key: "zola, emile",
+      folded_search_text: "apfel\nemile zola",
+    },
+  ]);
+  sqlite.close();
+});
+
+it("repairs folded text that is empty or stale when the database is opened", () => {
+  const dataDir = tempDir();
+  const first = openDatabase(dataDir).$client;
+  first.exec(`
+    insert into book (id, title, authors, sort_key, created_at, updated_at)
+      values ('b1', 'Straße', '["Hans Müller"]', 'Müller, Hans', 0, 0),
+             ('b2', 'Dune', '[]', '', 0, 0);
+    update book set folded_title = 'strasse', folded_sort_key = 'mueller, hans',
+      folded_search_text = 'old' where id = 'b1';
+  `);
+  first.close();
+
+  const sqlite = openDatabase(dataDir).$client;
+
+  expect(sqlite.prepare(foldedColumns).all()).toEqual([
+    {
+      id: "b1",
+      folded_title: "strasse",
+      folded_sort_key: "muller, hans",
+      folded_search_text: "strasse\nhans muller",
+    },
+    {
+      id: "b2",
+      folded_title: "dune",
+      folded_sort_key: "",
+      folded_search_text: "dune",
+    },
+  ]);
+  sqlite.close();
+});

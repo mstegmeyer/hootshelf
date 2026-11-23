@@ -47,9 +47,12 @@ export const book = sqliteTable(
     id: text("id").primaryKey(),
     title: text("title").notNull(),
     subtitle: text("subtitle"),
-    // Kept as the server keeps it, JSON text, because search matches that text.
+    // Kept as the server keeps it, JSON text.
     authors: text("authors", { mode: "json" }).$type<string[]>().notNull(),
     sortKey: text("sort_key").notNull(),
+    foldedTitle: text("folded_title").notNull(),
+    foldedSortKey: text("folded_sort_key").notNull(),
+    foldedSearchText: text("folded_search_text").notNull(),
     description: text("description"),
     pageCount: integer("page_count"),
     publishedYear: integer("published_year"),

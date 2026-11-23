@@ -36,6 +36,13 @@
       "when": 1794682418164,
       "tag": "0004_keen_firebird",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795423934940,
+      "tag": "0005_steady_nehzno",
+      "breakpoints": true
     }
   ]
 }

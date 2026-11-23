@@ -1,7 +1,10 @@
+import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { book } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
+import { withFolded } from "./fold.ts";
 
 async function setup() {
   const app = createTestApp();
@@ -156,6 +159,39 @@ describe("updating a book from the catalogues", () => {
       authors: ["Elisabeth Herrmann"],
       sortAs: "Herrmann, Elisabeth",
     });
+  });
+
+  it("keeps the folded title, sort key and search text in step", async () => {
+    const { call, db } = await setup();
+    const created = (
+      await call("/books", "POST", {
+        title: "Teepalast",
+        authors: ["E. Herrmann"],
+        isbns: ["9783442492114"],
+        copy: {},
+      })
+    ).body;
+    await stubCatalogues();
+
+    await call(`/books/${created.id}/lookup`, "POST");
+
+    const row = db
+      .select({
+        title: book.title,
+        authors: book.authors,
+        sortKey: book.sortKey,
+        foldedTitle: book.foldedTitle,
+        foldedSortKey: book.foldedSortKey,
+        foldedSearchText: book.foldedSearchText,
+      })
+      .from(book)
+      .where(eq(book.id, created.id))
+      .get();
+    expect(row).toMatchObject({
+      title: "Der Teepalast",
+      authors: ["Elisabeth Herrmann"],
+    });
+    expect(row).toEqual(row && withFolded(row));
   });
 
   it("changes nothing when no catalogue knows the book", async () => {

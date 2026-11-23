@@ -1,9 +1,10 @@
 // The people list from the local copy, equal to GET /contacts. The rules
 // mirror apps/server/src/features/contacts/service.ts.
 
-import { asc, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
+import { fold } from "./fold.ts";
 import { contact, type LocalDb, loan } from "./schema.ts";
 
 type Api = ReturnType<typeof createApi>;
@@ -17,7 +18,12 @@ const activeLoans = (direction: "lent" | "borrowed") =>
     Number,
   );
 
-/** Everyone, by name, with how many active loans they have in each direction. */
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Everyone, by name, with how many active loans they have in each direction.
+ * Sorted here because SQLite cannot fold accents; the list is never long.
+ */
 export function listContacts(db: LocalDb): ContactItem[] {
   return db
     .select({
@@ -29,6 +35,6 @@ export function listContacts(db: LocalDb): ContactItem[] {
     .from(contact)
     .leftJoin(loan, eq(loan.contactId, contact.id))
     .groupBy(contact.id)
-    .orderBy(asc(sql`${contact.name} collate nocase`), asc(contact.id))
-    .all();
+    .all()
+    .sort((a, b) => compare(fold(a.name), fold(b.name)) || compare(a.id, b.id));
 }

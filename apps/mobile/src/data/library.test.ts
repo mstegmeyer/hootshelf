@@ -8,11 +8,12 @@ import {
   listLibrary,
 } from "./library.ts";
 import { applyPull } from "./pull.ts";
-import type { LocalDb } from "./schema.ts";
+import { book, type LocalDb } from "./schema.ts";
 import {
   type Api,
   allPages,
   buildLibrary,
+  foldedColumns,
   type Library,
   largeLibrary,
   localCopy,
@@ -42,6 +43,24 @@ function queries({ locations, genres }: Library): LibraryQuery[] {
       "van",
       "le guin",
       "émile",
+      "emile",
+      "ÉMILE",
+      "e\u0301mile",
+      "muller",
+      "MÜLLER",
+      "mueller",
+      "strauss",
+      "STRAUẞ",
+      "apfel",
+      "ÄPFEL",
+      "Düne",
+      "encyclopaedia",
+      "ENCYCLOPÆDIA OF ŒUVRES",
+      "soren alund",
+      "Søren Ålund",
+      "stanislaw duric",
+      "Stanisław Đurić",
+      "\u0301",
       "9780441013593",
       "978-0-441-01359-3",
       "0441013597",
@@ -90,8 +109,41 @@ describe("library parity", () => {
       }
     }
     const all = listLibrary(db, admin.id);
-    expect(all.total).toBe(13);
+    expect(all.total).toBe(16);
     expect(all.items.map((b) => b.reading?.progress ?? null)).toContain(28);
+  });
+
+  test("the phone folds text as the server folded the copy's columns", async () => {
+    const { db } = await setup();
+    const rows = db.select().from(book).all();
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(
+        {
+          foldedTitle: row.foldedTitle,
+          foldedSortKey: row.foldedSortKey,
+          foldedSearchText: row.foldedSearchText,
+        },
+        row.title,
+      ).toEqual(foldedColumns(row.title, row.authors, row.sortKey));
+    }
+  });
+
+  test("searches and sorts with accents and case folded", async () => {
+    const { db, admin } = await setup();
+    const titles = (query: LibraryQuery) =>
+      listLibrary(db, admin.id, query).items.map((b) => b.title);
+    expect(titles({ q: "emile" })).toEqual(["Äpfel und Birnen"]);
+    expect(titles({ q: "muller" })).toEqual(["Apfel"]);
+    expect(titles({ q: "strauss" })).toEqual(["Zebra"]);
+    expect(titles({ q: "mueller" })).toEqual([]);
+    expect(titles({ q: "\u0301" })).toEqual([]);
+    const byTitle = titles({ sort: "title" });
+    expect(byTitle.indexOf("Äpfel und Birnen")).toBe(
+      byTitle.indexOf("Apfel") + 1,
+    );
+    expect(byTitle.at(-1)).toBe("Zebra");
+    expect(titles({ sort: "author" })[0]).toBe("Encyclopædia of Œuvres");
   });
 
   test("the summary equals GET /books/summary", async () => {
@@ -99,7 +151,7 @@ describe("library parity", () => {
     expect(librarySummary(db)).toEqual(
       await ok(admin.api.books.summary.$get()),
     );
-    expect(librarySummary(db)).toEqual({ books: 13, places: 3, lentOut: 2 });
+    expect(librarySummary(db)).toEqual({ books: 16, places: 3, lentOut: 2 });
   });
 
   test("a book equals GET /books/{id}, apart from whether files are missing", async () => {

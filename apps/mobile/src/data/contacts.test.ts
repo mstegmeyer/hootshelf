@@ -15,6 +15,12 @@ test("the people equal GET /contacts, with counts of active loans", async () => 
 
   const remote = await ok(api.contacts.$get());
   expect(listContacts(db)).toEqual(remote.items);
+  // Accented names sort among their base letters, not after Z.
+  expect(
+    listContacts(db)
+      .map((c) => c.name)
+      .slice(2, -2),
+  ).toEqual(["Élodie", "Lena", "Marta", "Ömer", "Øystein", "Tom"]);
 
   const byName = new Map(listContacts(db).map((c) => [c.name, c]));
   expect(byName.get("Lena")).toMatchObject({ lent: 2, borrowed: 0 });

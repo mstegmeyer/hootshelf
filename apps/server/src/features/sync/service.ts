@@ -51,6 +51,11 @@ export const formats: Record<
       "subtitle",
       "authors",
       "sortKey",
+      // The phone's SQLite cannot fold text either, so it searches and sorts
+      // by the server's folded copies.
+      "foldedTitle",
+      "foldedSortKey",
+      "foldedSearchText",
       "description",
       "pageCount",
       "publishedYear",

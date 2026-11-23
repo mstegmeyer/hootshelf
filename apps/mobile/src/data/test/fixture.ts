@@ -5,6 +5,7 @@
 import type { DrizzleConfig } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { createApi } from "../api.ts";
+import { fold } from "../fold.ts";
 import { applyPull, type PullResponse, pullRequest } from "../pull.ts";
 import { type LocalDb, prepareLocalDb } from "../schema.ts";
 
@@ -120,8 +121,9 @@ const png = () =>
 
 /**
  * A household library with two users, nested places, built-in and custom
- * genres, loans in both directions, readings in every status, and titles and
- * authors that exercise the Library's search and sort rules.
+ * genres, loans in both directions, readings in every status, and titles,
+ * authors and people's names that exercise the search and sort rules, with
+ * accents, umlauts and every case.
  */
 export async function buildLibrary(server: TestApp) {
   const { admin, addMember } = await signInAdmin(server);
@@ -201,6 +203,22 @@ export async function buildLibrary(server: TestApp) {
     title: "Äpfel und Birnen",
     authors: ["Émile Zola"],
     copy: { locationId: topBoard },
+  });
+  const apfel = await add({
+    title: "Apfel",
+    authors: ["Hans Müller"],
+    copy: {},
+  });
+  const zebra = await add({
+    title: "Zebra",
+    authors: ["Johann Strauß"],
+    copy: {},
+  });
+  // Letters Unicode does not decompose, and an accented surname.
+  const encyclopaedia = await add({
+    title: "Encyclopædia of Œuvres",
+    authors: ["Søren Ålund", "Stanisław Đurić"],
+    copy: {},
   });
   const frankenstein = await add({
     title: "Frankenstein",
@@ -293,6 +311,9 @@ export async function buildLibrary(server: TestApp) {
       json: { endedOn: "2026-10-15" },
     }),
   );
+  for (const name of ["Élodie", "Ömer", "Øystein", "zoë"]) {
+    await ok(api.contacts.$post({ json: { name } }));
+  }
 
   const setStatus = (
     by: Api,
@@ -360,6 +381,9 @@ export async function buildLibrary(server: TestApp) {
       letters: letters.id,
       poems: poems.id,
       apples: apples.id,
+      apfel: apfel.id,
+      zebra: zebra.id,
+      encyclopaedia: encyclopaedia.id,
       frankenstein: frankenstein.id,
       quiz: quiz.id,
       emma: emma.id,
@@ -375,6 +399,20 @@ export async function buildLibrary(server: TestApp) {
 export type Library = Awaited<ReturnType<typeof buildLibrary>>;
 
 type Row = Record<string, string | number | boolean | null | string[]>;
+
+/**
+ * The folded columns the server stores with a book, made with the phone's
+ * `fold`: the parity tests compare them with the server's.
+ */
+export const foldedColumns = (
+  title: string,
+  authors: string[],
+  sortKey: string,
+) => ({
+  foldedTitle: fold(title),
+  foldedSortKey: fold(sortKey),
+  foldedSearchText: [title, ...authors].map(fold).join("\n"),
+});
 
 const tableOf = (records: Row[]) => ({
   hash: `rows:${records.length}`,
@@ -414,12 +452,16 @@ export function largeLibrary(size: number): PullResponse {
   const statuses = ["want", "reading", "read", "abandoned"] as const;
   for (let i = 0; i < size; i++) {
     const id = `book-${i}`;
+    const title = `${["The", "A", "my", "Über"][i % 4]} Story ${i}`;
+    const authors = [`Author${i % 97} Surname${i % 89}`];
+    const sortKey = `Surname${i % 89}, Author${i % 97}`;
     books.push({
       id,
-      title: `${["The", "A", "my", "Über"][i % 4]} Story ${i}`,
+      title,
       subtitle: null,
-      authors: [`Author${i % 97} Surname${i % 89}`],
-      sortKey: `Surname${i % 89}, Author${i % 97}`,
+      authors,
+      sortKey,
+      ...foldedColumns(title, authors, sortKey),
       description: "A book",
       pageCount: i % 10 === 0 ? null : 100 + (i % 500),
       publishedYear: 1950 + (i % 70),

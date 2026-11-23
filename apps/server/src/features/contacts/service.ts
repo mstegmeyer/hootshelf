@@ -1,7 +1,8 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import { contact, loan, type loanDirections } from "../../db/schema.ts";
+import { fold } from "../books/fold.ts";
 
 /** An existing person by id, or a new one by name. */
 export type ContactInput = { id: string } | { name: string };
@@ -13,9 +14,14 @@ const activeLoans = (direction: (typeof loanDirections)[number]) =>
     Number,
   );
 
-/** Everyone, by name, with how many active loans they have in each direction. */
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Everyone, by name, with how many active loans they have in each direction.
+ * Sorted here because SQLite cannot fold accents; the list is never long.
+ */
 export async function listContacts(db: Db) {
-  return db
+  const rows = await db
     .select({
       id: contact.id,
       name: contact.name,
@@ -24,8 +30,10 @@ export async function listContacts(db: Db) {
     })
     .from(contact)
     .leftJoin(loan, eq(loan.contactId, contact.id))
-    .groupBy(contact.id)
-    .orderBy(asc(sql`${contact.name} collate nocase`), asc(contact.id));
+    .groupBy(contact.id);
+  return rows.sort(
+    (a, b) => compare(fold(a.name), fold(b.name)) || compare(a.id, b.id),
+  );
 }
 
 async function getContact(db: Db, id: string) {

@@ -21,6 +21,7 @@ import {
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
+import { fold } from "./fold.ts";
 import { normalizeIsbn } from "./isbn.ts";
 import { loadLocations, pathsOf, withDescendants } from "./locations.ts";
 import {
@@ -70,7 +71,11 @@ const contains = (column: SQLWrapper, value: string) =>
   sql`${column} like ${`%${escapeLike(value)}%`} escape '\\'`;
 
 function searchCondition(q: string) {
-  const conditions = [contains(book.title, q), contains(book.authors, q)];
+  const folded = fold(q);
+  // A query of nothing but marks folds to "", which would match every book.
+  const conditions = [
+    folded ? contains(book.foldedSearchText, folded) : sql`0`,
+  ];
   const compact = q.replace(/[\s-]/g, "").toUpperCase();
   if (/^\d+X?$/.test(compact)) {
     const isbn = normalizeIsbn(compact) ?? compact;
@@ -86,14 +91,13 @@ function searchCondition(q: string) {
 const currentReadingStatus = (userId: string) =>
   sql`(select ${reading.status} from ${reading} where ${reading.userId} = ${userId} and ${reading.bookId} = ${book.id} order by ${reading.createdAt} desc, ${reading.id} desc limit 1)`;
 
-const byTitle = sql`${book.title} collate nocase`;
 const orders = {
   added: [desc(book.createdAt), desc(book.id)],
-  title: [asc(byTitle), asc(book.id)],
+  title: [asc(book.foldedTitle), asc(book.id)],
   author: [
     asc(sql`(${book.sortKey} = '')`),
-    asc(sql`${book.sortKey} collate nocase`),
-    asc(byTitle),
+    asc(book.foldedSortKey),
+    asc(book.foldedTitle),
     asc(book.id),
   ],
 };

@@ -37,6 +37,37 @@ describe("contacts", () => {
     ).toBe(404);
   });
 
+  it("lists people with accents and any case among their base letters", async () => {
+    const { call } = await setup();
+    for (const name of [
+      "Zoë",
+      "Øystein",
+      "émile",
+      "Anton",
+      "Ömer",
+      "Oskar",
+      "Łukasz",
+      "lena",
+      "Ida",
+    ]) {
+      await call("/contacts", "POST", { name });
+    }
+    const names = (await call("/contacts")).body.items.map(
+      (c: { name: string }) => c.name,
+    );
+    expect(names).toEqual([
+      "Anton",
+      "émile",
+      "Ida",
+      "lena",
+      "Łukasz",
+      "Ömer",
+      "Oskar",
+      "Øystein",
+      "Zoë",
+    ]);
+  });
+
   it("counts the books each person has and has lent us", async () => {
     const { call, copyOf } = await setup();
     const lena = (await call("/contacts", "POST", { name: "Lena" })).body;

@@ -138,6 +138,10 @@ export const book = sqliteTable(
       .default(sql`'[]'`),
     // "Eco, Umberto": the first author as the Library sorts by author.
     sortKey: text("sort_key").notNull().default(""),
+    // Written only through `withFolded` in features/books/fold.ts.
+    foldedTitle: text("folded_title").notNull().default(""),
+    foldedSortKey: text("folded_sort_key").notNull().default(""),
+    foldedSearchText: text("folded_search_text").notNull().default(""),
     description: text("description"),
     pageCount: integer("page_count"),
     publishedYear: integer("published_year"),
