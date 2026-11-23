@@ -1,0 +1,87 @@
+import { createTestApp } from "@hootshelf/server/test";
+import { describe, expect, test } from "vitest";
+import { type LoanList, listLoans } from "./loans.ts";
+import { buildLibrary, localCopy, ok, pullInto } from "./test/fixture.ts";
+
+async function setup() {
+  const library = await buildLibrary(createTestApp());
+  const { api } = library.admin;
+  const book = (id: string) =>
+    ok(api.books[":id"].$get({ param: { id } })).then((b) => b.copies);
+
+  // Two loans that start and end on the same day exercise the id tie-break,
+  // and a finished borrowing shows history of both directions.
+  const [duneCopy, studyCopy] = await book(library.books.dune);
+  const quizCopy = (await book(library.books.quiz))[0];
+  const frankCopy = (await book(library.books.frankenstein))[0];
+  if (!duneCopy || !studyCopy || !quizCopy || !frankCopy) {
+    throw new Error("the fixture lost a copy");
+  }
+  for (const copy of [quizCopy, frankCopy]) {
+    const made = await ok(
+      api.loans.lent.$post({
+        json: {
+          copyId: copy.id,
+          contact: { name: "Lena" },
+          startedOn: "2026-11-06",
+        },
+      }),
+    );
+    await ok(
+      api.loans[":id"].return.$post({
+        param: { id: made.id },
+        json: { endedOn: "2026-11-20" },
+      }),
+    );
+  }
+  const borrowedBack = await ok(
+    api.loans.borrowed.$post({
+      json: {
+        bookId: library.books.emma,
+        contact: { name: "Marta" },
+        startedOn: "2026-09-01",
+      },
+    }),
+  );
+  await ok(
+    api.loans[":id"].return.$post({
+      param: { id: borrowedBack.id },
+      json: { endedOn: "2026-09-20" },
+    }),
+  );
+
+  const db = localCopy();
+  await pullInto(db, api);
+  return { ...library, db, duneCopy, studyCopy, quizCopy };
+}
+
+const lists: LoanList[] = ["lent", "borrowed", "returned"];
+
+describe("loans parity", () => {
+  test("every list equals the API's, with and without the copy filter", async () => {
+    const { db, admin, duneCopy, studyCopy, quizCopy } = await setup();
+    const copyIds = [undefined, duneCopy.id, studyCopy.id, quizCopy.id, "x"];
+    for (const list of lists) {
+      for (const copyId of copyIds) {
+        const remote = await ok(
+          admin.api.loans[list].$get({ query: { copyId, limit: "100" } }),
+        );
+        expect(listLoans(db, list, { copyId }), `${list} ${copyId}`).toEqual({
+          items: remote.items,
+          total: remote.total,
+        });
+      }
+    }
+  });
+
+  test("the fixture covers active, returned and borrowed loans", async () => {
+    const { db, duneCopy } = await setup();
+    expect(listLoans(db, "lent").total).toBe(2);
+    expect(listLoans(db, "borrowed").items.map((l) => l.book.title)).toEqual([
+      "Borrowed Book",
+    ]);
+    expect(listLoans(db, "borrowed").items[0]?.copy).toBeNull();
+    expect(listLoans(db, "returned").total).toBe(4);
+    expect(listLoans(db, "lent", { copyId: duneCopy.id }).total).toBe(1);
+  });
+});
