@@ -300,6 +300,9 @@ importers:
       '@fontsource-variable/literata':
         specifier: 5.3.0
         version: 5.3.0
+      '@hootshelf/locales':
+        specifier: workspace:*
+        version: link:../../packages/locales
       '@tanstack/react-query':
         specifier: 5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.3.1)
@@ -385,6 +388,18 @@ importers:
       sharp:
         specifier: 0.35.4
         version: 0.35.4(@types/node@26.6.6)
+
+  packages/locales:
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+      i18next:
+        specifier: 27.1.1
+        version: 27.1.1(typescript@7.0.2)
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
 packages:
 

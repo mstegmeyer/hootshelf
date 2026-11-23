@@ -1,0 +1,18 @@
+{
+  "name": "@hootshelf/locales",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "i18next": "27.1.1",
+    "vitest": "5.1.0"
+  }
+}

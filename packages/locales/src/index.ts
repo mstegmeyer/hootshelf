@@ -1,0 +1,64 @@
+import deAccount from "./de/account.ts";
+import deAuth from "./de/auth.ts";
+import deBooks from "./de/books.ts";
+import deCommon from "./de/common.ts";
+import deContacts from "./de/contacts.ts";
+import deGenres from "./de/genres.ts";
+import deLibrary from "./de/library.ts";
+import deLoans from "./de/loans.ts";
+import deLocations from "./de/locations.ts";
+import deReading from "./de/reading.ts";
+import deScan from "./de/scan.ts";
+import deStatistics from "./de/statistics.ts";
+import deUsers from "./de/users.ts";
+import account from "./en/account.ts";
+import auth from "./en/auth.ts";
+import books from "./en/books.ts";
+import common from "./en/common.ts";
+import contacts from "./en/contacts.ts";
+import genres from "./en/genres.ts";
+import library from "./en/library.ts";
+import loans from "./en/loans.ts";
+import locations from "./en/locations.ts";
+import reading from "./en/reading.ts";
+import scan from "./en/scan.ts";
+import statistics from "./en/statistics.ts";
+import users from "./en/users.ts";
+
+export type { Namespaces, Translation } from "./types.ts";
+
+export const languages = { en: "English", de: "Deutsch" } as const;
+export type Language = keyof typeof languages;
+
+export const resources = {
+  en: {
+    account,
+    auth,
+    books,
+    common,
+    contacts,
+    genres,
+    library,
+    loans,
+    locations,
+    reading,
+    scan,
+    statistics,
+    users,
+  },
+  de: {
+    account: deAccount,
+    auth: deAuth,
+    books: deBooks,
+    common: deCommon,
+    contacts: deContacts,
+    genres: deGenres,
+    library: deLibrary,
+    loans: deLoans,
+    locations: deLocations,
+    reading: deReading,
+    scan: deScan,
+    statistics: deStatistics,
+    users: deUsers,
+  },
+};

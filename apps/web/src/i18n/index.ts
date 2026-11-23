@@ -1,20 +1,9 @@
+import { languages, resources } from "@hootshelf/locales";
 import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 
-export const languages = { en: "English", de: "Deutsch" } as const;
-export type Language = keyof typeof languages;
-
-// Every file in src/locales/<language>/<namespace>.ts is picked up here.
-const modules = import.meta.glob<{ default: object }>("../locales/*/*.ts", {
-  eager: true,
-});
-const resources: Record<string, Record<string, object>> = {};
-for (const [path, module] of Object.entries(modules)) {
-  const [, language = "", namespace = ""] =
-    path.match(/locales\/(\w+)\/(\w+)\.ts$/) ?? [];
-  resources[language] = { ...resources[language], [namespace]: module.default };
-}
+export { type Language, languages } from "@hootshelf/locales";
 
 i18n
   .use(LanguageDetector)
