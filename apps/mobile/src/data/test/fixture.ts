@@ -2,12 +2,13 @@
 // built through its API, and local copies pulled from it. Tests only; it
 // runs on Node.
 
-import type { DrizzleConfig } from "drizzle-orm";
+import { type DrizzleConfig, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
+import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { createApi } from "../api.ts";
 import { fold } from "../fold.ts";
 import { applyPull, type PullResponse, pullRequest } from "../pull.ts";
-import { type LocalDb, prepareLocalDb } from "../schema.ts";
+import { type LocalDb, prepareLocalDb, syncedTables } from "../schema.ts";
 
 export type Api = ReturnType<typeof createApi>;
 
@@ -68,7 +69,8 @@ export async function signInAdmin(server: TestApp) {
       token,
       async (input, init) => await server.app.request(input, init),
     );
-  const api = connect(await server.setupAdmin());
+  const adminToken = await server.setupAdmin();
+  const api = connect(adminToken);
   const users = await ok(api.users.$get({ query: {} }));
   const id = users.items[0]?.id ?? "";
 
@@ -80,10 +82,140 @@ export async function signInAdmin(server: TestApp) {
     );
     const { token } = await server.signIn(email, password);
     if (!token) throw new Error(`${email} could not sign in`);
-    return { id: created.id, api: connect(token) };
+    return { id: created.id, api: connect(token), token };
   };
 
-  return { admin: { id, api }, addMember };
+  return { admin: { id, api, token: adminToken }, addMember };
+}
+
+/**
+ * What the test transport does with a request instead of delivering it:
+ * fail as a network does before the server sees it (`fail`) or after the
+ * server handled it (`drop`), or answer with a status without reaching it.
+ */
+export type Fault = "fail" | "drop" | number;
+
+/**
+ * A `fetch` to the test app that fails where `fault` says and lists the
+ * requests that reached the server, as "METHOD /path".
+ */
+export function transport(server: TestApp) {
+  const control = {
+    reached: [] as string[],
+    fault: (
+      _request: Request,
+    ): Fault | undefined | Promise<Fault | undefined> => undefined,
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      // React Native's Request, which the app's typecheck sees, takes no URL.
+      const request = new Request(
+        input instanceof URL ? input.href : input,
+        init,
+      );
+      const fault = await control.fault(request.clone());
+      if (fault === "fail") throw new TypeError("Network request failed");
+      if (typeof fault === "number") {
+        return Response.json(
+          { error: { code: "test", message: "Answered by the test" } },
+          { status: fault },
+        );
+      }
+      const res = await server.app.request(request);
+      control.reached.push(
+        `${request.method} ${new URL(request.url).pathname}`,
+      );
+      if (fault === "drop") throw new TypeError("Network request failed");
+      return res;
+    },
+  };
+  return control;
+}
+
+/**
+ * Where the queue's tests start: the admin reading Dune (600 pages, at page
+ * 100), Momo without a page count, The Hobbit lent to Lena, Letters with
+ * nothing but its copy, and a member, Ben; pulled into a local copy that
+ * syncs through a transport the test controls.
+ */
+export async function queueHousehold(server: TestApp) {
+  const { admin, addMember } = await signInAdmin(server);
+  const member = await addMember("Ben", "ben@example.com");
+  const { api } = admin;
+  const add = (title: string, pageCount?: number) =>
+    ok(api.books.$post({ json: { title, authors: [], pageCount, copy: {} } }));
+  const dune = await add("Dune", 600);
+  const momo = await add("Momo");
+  const hobbit = await add("The Hobbit", 310);
+  const letters = await add("Letters");
+  const copyOf = (b: { copies: { id: string }[] }) => b.copies[0]?.id ?? "";
+
+  await ok(
+    api.reading.books[":bookId"].$put({
+      param: { bookId: dune.id },
+      json: { status: "reading", date: "2026-11-01" },
+    }),
+  );
+  await ok(
+    api.reading.books[":bookId"].progress.$post({
+      param: { bookId: dune.id },
+      json: { date: "2026-11-02", page: 100 },
+    }),
+  );
+  const lena = await ok(api.contacts.$post({ json: { name: "Lena" } }));
+  const lent = await ok(
+    api.loans.lent.$post({
+      json: {
+        copyId: copyOf(hobbit),
+        contact: { id: lena.id },
+        startedOn: "2026-11-01",
+      },
+    }),
+  );
+
+  const db = localCopy();
+  await pullInto(db, api);
+  const net = transport(server);
+  return {
+    admin,
+    member,
+    db,
+    net,
+    actor: { userId: admin.id, newId: () => crypto.randomUUID() },
+    server: {
+      baseUrl: "http://server.test",
+      token: admin.token,
+      fetch: net.fetch,
+    },
+    books: {
+      dune: dune.id,
+      momo: momo.id,
+      hobbit: hobbit.id,
+      letters: letters.id,
+    },
+    copies: {
+      dune: copyOf(dune),
+      momo: copyOf(momo),
+      hobbit: copyOf(hobbit),
+      letters: copyOf(letters),
+    },
+    lena: lena.id,
+    hobbitLoan: lent.id,
+    /** The tables a fresh install would pull from the server now. */
+    serverTables: async () => {
+      const fresh = localCopy();
+      await pullInto(fresh, api);
+      return tablesOf(fresh);
+    },
+  };
+}
+
+/** Every synced table's rows by id, for comparing whole copies. */
+export function tablesOf(db: LocalDb) {
+  return Object.fromEntries(
+    Object.values(syncedTables).map((table) => {
+      const { name } = getTableConfig(table);
+      return [name, db.all(sql.raw(`select * from "${name}" order by "id"`))];
+    }),
+  );
 }
 
 /** An empty in-memory copy, as a freshly installed app has. */

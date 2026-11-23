@@ -1,0 +1,568 @@
+import { createTestApp } from "@hootshelf/server/test";
+import { asc, eq } from "drizzle-orm";
+import { describe, expect, test } from "vitest";
+import { listContacts } from "./contacts.ts";
+import { librarySummary } from "./library.ts";
+import { listLoans } from "./loans.ts";
+import { pullRequest } from "./pull.ts";
+import {
+  discardRefused,
+  finishBook,
+  lendCopy,
+  listRefused,
+  logProgress,
+  returnLoan,
+  setReadingStatus,
+  waitingCount,
+} from "./queue.ts";
+import { getMyReading, householdReading } from "./reading.ts";
+import { meta, prepareLocalDb, queuedChange } from "./schema.ts";
+import { sync, wipe } from "./sync.ts";
+import { ok, queueHousehold, tablesOf } from "./test/fixture.ts";
+
+const setup = () => queueHousehold(createTestApp());
+type Household = Awaited<ReturnType<typeof setup>>;
+
+const pathOf = (request: Request) => new URL(request.url).pathname;
+const isQueued = (request: Request) =>
+  !["/api/v1/instance", "/api/v1/sync/pull"].includes(pathOf(request));
+const queuedReached = (h: Household) =>
+  h.net.reached.filter(
+    (r) => !r.endsWith("/api/v1/instance") && !r.endsWith("/api/v1/sync/pull"),
+  );
+
+async function expectSynced(h: Household) {
+  h.net.fault = () => undefined;
+  expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+  expect(tablesOf(h.db)).toEqual(await h.serverTables());
+  expect(waitingCount(h.db)).toBe(0);
+}
+
+const queue = (h: Household) =>
+  h.db
+    .select({ kind: queuedChange.kind, state: queuedChange.state })
+    .from(queuedChange)
+    .orderBy(asc(queuedChange.seq))
+    .all();
+
+describe("a lost answer", () => {
+  test("sends the change again and the server keeps it once", async () => {
+    const h = await setup();
+    const { db, actor, books } = h;
+    setReadingStatus(db, actor, {
+      bookId: books.momo,
+      status: "reading",
+      date: "2026-11-10",
+    });
+    logProgress(db, actor, {
+      bookId: books.momo,
+      date: "2026-11-11",
+      page: 50,
+      pageCount: 300,
+    });
+    finishBook(db, actor, { bookId: books.momo, date: "2026-11-12" });
+    finishBook(db, actor, { bookId: books.letters, date: null });
+    setReadingStatus(db, actor, {
+      bookId: books.dune,
+      status: "abandoned",
+      date: "2026-11-12",
+    });
+    const loanId = lendCopy(db, actor, {
+      copyId: h.copies.dune,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-10",
+    });
+    returnLoan(db, actor, { loanId, endedOn: "2026-11-12" });
+    const shown = tablesOf(db);
+
+    const answered = new Set<string>();
+    h.net.fault = async (request) => {
+      if (!isQueued(request)) return undefined;
+      const key = `${request.method} ${request.url} ${await request.text()}`;
+      if (answered.has(key)) return undefined;
+      answered.add(key);
+      return "drop";
+    };
+    for (let run = 0; run < 7; run++) {
+      expect(await sync(db, h.server)).toEqual({ status: "offline" });
+      expect(waitingCount(db)).toBe(7 - run);
+    }
+    expect(tablesOf(db)).toEqual(shown);
+
+    await expectSynced(h);
+    expect(queuedReached(h)).toHaveLength(14);
+    const rows = tablesOf(db) as Record<string, Record<string, unknown>[]>;
+    const of = (table: string, column: string, value: unknown) =>
+      rows[table]?.filter((row) => row[column] === value) ?? [];
+    expect(of("reading", "book_id", books.momo)).toHaveLength(1);
+    expect(of("reading", "book_id", books.letters)).toHaveLength(1);
+    expect(of("reading", "book_id", books.dune)).toEqual([
+      expect.objectContaining({ status: "abandoned" }),
+    ]);
+    expect(of("loan", "copy_id", h.copies.dune)).toHaveLength(1);
+    expect(of("contact", "name", "Nina")).toHaveLength(1);
+    const momoReading = getMyReading(db, h.admin.id, books.momo)?.current;
+    expect(
+      of("reading_progress", "reading_id", momoReading?.id).map((p) => p.page),
+    ).toEqual(expect.arrayContaining([50, 300]));
+    expect(of("reading_progress", "reading_id", momoReading?.id)).toHaveLength(
+      2,
+    );
+  });
+});
+
+describe("a refused change", () => {
+  test("of a copy lent by someone else meanwhile", async () => {
+    const h = await setup();
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.dune,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-20",
+    });
+    logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 200,
+    });
+    await ok(
+      h.member.api.loans.lent.$post({
+        json: {
+          copyId: h.copies.dune,
+          contact: { name: "Tom" },
+          startedOn: "2026-11-19",
+        },
+      }),
+    );
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([
+      {
+        id: expect.any(Number),
+        kind: "lend",
+        book: { id: h.books.dune, title: "Dune" },
+        contactName: "Nina",
+        date: "2026-11-20",
+        queuedAt: expect.any(Number),
+        error: { code: "copy_lent", message: "The copy is lent out" },
+      },
+    ]);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current?.page).toBe(
+      200,
+    );
+    expect(listContacts(h.db).map((c) => c.name)).toEqual(["Lena", "Tom"]);
+    expect(queue(h)).toEqual([{ kind: "lend", state: "refused" }]);
+
+    const [refused] = listRefused(h.db);
+    discardRefused(h.db, refused?.id ?? 0);
+    expect(listRefused(h.db)).toEqual([]);
+    expect(queue(h)).toEqual([]);
+  });
+
+  test("of a book removed meanwhile", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.letters,
+      status: "want",
+      date: "2026-11-20",
+    });
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-20" });
+    await ok(
+      h.admin.api.books[":id"].copies[":copyId"].$delete({
+        param: { id: h.books.letters, copyId: h.copies.letters },
+      }),
+    );
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({
+        kind: "status",
+        status: "want",
+        book: { id: h.books.letters, title: "Letters" },
+        error: { code: "not_found", message: "Book not found" },
+      }),
+    ]);
+    expect(getMyReading(h.db, h.admin.id, h.books.letters)).toBeNull();
+    expect(listLoans(h.db, "returned").items.map((l) => l.id)).toEqual([
+      h.hobbitLoan,
+    ]);
+  });
+
+  test("of a reading finished elsewhere meanwhile", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.dune,
+      status: "abandoned",
+      date: "2026-11-20",
+    });
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.letters,
+      contact: { id: h.lena },
+      startedOn: "2026-11-20",
+    });
+    await ok(
+      h.admin.api.reading.books[":bookId"].finish.$post({
+        param: { bookId: h.books.dune },
+        json: { date: "2026-11-18" },
+      }),
+    );
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({
+        kind: "status",
+        status: "abandoned",
+        error: expect.objectContaining({ code: "reading_changed" }),
+      }),
+    ]);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ status: "read", endedOn: "2026-11-18" }),
+    );
+    expect(listLoans(h.db, "lent").total).toBe(2);
+  });
+});
+
+describe("changes overtaken elsewhere", () => {
+  test("late progress joins the read-through finished elsewhere", async () => {
+    const h = await setup();
+    const progressId = logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-15",
+      page: 300,
+    });
+    const readingId = getMyReading(h.db, h.admin.id, h.books.dune)?.current?.id;
+    await ok(
+      h.admin.api.reading.books[":bookId"].finish.$post({
+        param: { bookId: h.books.dune },
+        json: { date: "2026-11-18" },
+      }),
+    );
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([]);
+    expect(
+      (tablesOf(h.db).reading_progress as { id: string }[]).find(
+        (p) => p.id === progressId,
+      ),
+    ).toEqual(expect.objectContaining({ reading_id: readingId, page: 300 }));
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ status: "read", page: 600 }),
+    );
+  });
+
+  test("a return of a loan returned elsewhere on another day counts as done", async () => {
+    const h = await setup();
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-20" });
+    await ok(
+      h.admin.api.loans[":id"].return.$post({
+        param: { id: h.hobbitLoan },
+        json: { endedOn: "2026-11-10" },
+      }),
+    );
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([]);
+    expect(listLoans(h.db, "returned").items).toEqual([
+      expect.objectContaining({ id: h.hobbitLoan, endedOn: "2026-11-10" }),
+    ]);
+  });
+});
+
+describe("a pull while changes wait", () => {
+  test("keeps showing them on top of what it brought", async () => {
+    const h = await setup();
+    let loanId = "";
+    h.net.fault = async (request) => {
+      if (pathOf(request) !== "/api/v1/sync/pull") return undefined;
+      h.net.fault = () => undefined;
+      // Made while the pull was on its way, so it cannot contain them.
+      setReadingStatus(h.db, h.actor, {
+        bookId: h.books.momo,
+        status: "want",
+        date: "2026-11-20",
+      });
+      loanId = lendCopy(h.db, h.actor, {
+        copyId: h.copies.letters,
+        contact: { name: "Nina" },
+        startedOn: "2026-11-20",
+      });
+      await ok(
+        h.member.api.reading.books[":bookId"].$put({
+          param: { bookId: h.books.dune },
+          json: { status: "want" },
+        }),
+      );
+      return undefined;
+    };
+
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(waitingCount(h.db)).toBe(2);
+    expect(getMyReading(h.db, h.admin.id, h.books.momo)?.current).toEqual(
+      expect.objectContaining({ status: "want" }),
+    );
+    expect(householdReading(h.db, h.admin.id, h.books.dune)).toEqual([
+      expect.objectContaining({ status: "want", user: expect.anything() }),
+    ]);
+    expect(
+      listLoans(h.db, "lent").items.filter((l) => l.id === loanId),
+    ).toHaveLength(1);
+    expect(listContacts(h.db).filter((c) => c.name === "Nina")).toHaveLength(1);
+
+    await expectSynced(h);
+  });
+
+  test("leaves a change that no longer fits for the server to judge", async () => {
+    const h = await setup();
+    h.net.fault = async (request) => {
+      if (pathOf(request) !== "/api/v1/sync/pull") return undefined;
+      h.net.fault = () => undefined;
+      setReadingStatus(h.db, h.actor, {
+        bookId: h.books.letters,
+        status: "want",
+        date: "2026-11-20",
+      });
+      await ok(
+        h.admin.api.books[":id"].copies[":copyId"].$delete({
+          param: { id: h.books.letters, copyId: h.copies.letters },
+        }),
+      );
+      return undefined;
+    };
+
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(getMyReading(h.db, h.admin.id, h.books.letters)).toBeNull();
+    expect(queue(h)).toEqual([{ kind: "status", state: "waiting" }]);
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({
+        book: { id: h.books.letters, title: "Letters" },
+        error: expect.objectContaining({ code: "not_found" }),
+      }),
+    ]);
+  });
+});
+
+describe("a run that stops", () => {
+  test("on a network failure, 401, 429 or 503 keeps the queue in order", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    setReadingStatus(db, actor, {
+      bookId: h.books.momo,
+      status: "want",
+      date: "2026-11-20",
+    });
+    logProgress(db, actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 200,
+    });
+    lendCopy(db, actor, {
+      copyId: h.copies.letters,
+      contact: { id: h.lena },
+      startedOn: "2026-11-20",
+    });
+
+    h.net.fault = (request) =>
+      pathOf(request).endsWith("/progress") ? "fail" : undefined;
+    expect(await sync(db, h.server)).toEqual({ status: "offline" });
+    const left = [
+      { kind: "progress", state: "waiting" },
+      { kind: "lend", state: "waiting" },
+    ];
+    expect(queue(h)).toEqual(left);
+
+    const answers = [
+      [401, { status: "signed-out" }],
+      [429, { status: "server-error", httpStatus: 429 }],
+      [503, { status: "server-error", httpStatus: 503 }],
+    ] as const;
+    for (const [status, result] of answers) {
+      h.net.fault = (request) => (isQueued(request) ? status : undefined);
+      expect(await sync(db, h.server)).toEqual(result);
+      expect(queue(h)).toEqual(left);
+    }
+    expect(queuedReached(h)).toHaveLength(1);
+    expect(getMyReading(db, h.admin.id, h.books.dune)?.current?.page).toBe(200);
+    expect(
+      db.select({ attempts: queuedChange.attempts }).from(queuedChange).all(),
+    ).toEqual([{ attempts: 4 }, { attempts: 0 }]);
+
+    await expectSynced(h);
+  });
+
+  test("when the server is unreachable or its pull fails, sends what it can", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "want",
+      date: "2026-11-20",
+    });
+    h.net.fault = (request) =>
+      pathOf(request) === "/api/v1/instance" ? "fail" : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    expect(h.net.reached).toEqual([]);
+
+    h.net.fault = (request) =>
+      pathOf(request) === "/api/v1/sync/pull" ? 500 : undefined;
+    expect(await sync(h.db, h.server)).toEqual({
+      status: "server-error",
+      httpStatus: 500,
+    });
+    expect(waitingCount(h.db)).toBe(0);
+    expect(getMyReading(h.db, h.admin.id, h.books.momo)?.current).toEqual(
+      expect.objectContaining({ status: "want" }),
+    );
+
+    await expectSynced(h);
+  });
+});
+
+describe("sync formats", () => {
+  test("sends and pulls nothing when the server does not offer the app's format", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "want",
+      date: "2026-11-20",
+    });
+    const offering = (syncFormats?: number[]) => ({
+      ...h.server,
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        return pathOf(request) === "/api/v1/instance"
+          ? Response.json({
+              setupRequired: false,
+              version: "1.0.0",
+              syncFormats,
+            })
+          : h.net.fetch(request);
+      },
+    });
+
+    expect(await sync(h.db, offering([2]))).toEqual({
+      status: "unsupported",
+      update: "app",
+    });
+    expect(await sync(h.db, offering(undefined))).toEqual({
+      status: "unsupported",
+      update: "server",
+    });
+    expect(await sync(h.db, offering([]))).toEqual({
+      status: "unsupported",
+      update: "server",
+    });
+    expect(h.net.reached).toEqual([]);
+
+    logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 200,
+    });
+    expect(waitingCount(h.db)).toBe(2);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current?.page).toBe(
+      200,
+    );
+    await expectSynced(h);
+  });
+});
+
+describe("the queue and the copy", () => {
+  test("the queue survives when a new app drops the copy", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.momo,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-20",
+    });
+    h.db
+      .update(meta)
+      .set({ value: "tables of an older app" })
+      .where(eq(meta.key, "schema"))
+      .run();
+
+    prepareLocalDb(h.db);
+    expect(librarySummary(h.db).books).toBe(0);
+    expect(waitingCount(h.db)).toBe(2);
+
+    await expectSynced(h);
+    expect(getMyReading(h.db, h.admin.id, h.books.momo)?.current).toEqual(
+      expect.objectContaining({ status: "reading", startedOn: "2026-11-20" }),
+    );
+  });
+
+  test("a wipe empties the queue and the copy", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "want",
+      date: "2026-11-20",
+    });
+
+    wipe(h.db);
+    expect(queue(h)).toEqual([]);
+    expect(Object.values(tablesOf(h.db)).flat()).toEqual([]);
+    expect(pullRequest(h.db).have).toEqual({});
+
+    prepareLocalDb(h.db);
+    await expectSynced(h);
+  });
+
+  test("a wipe during a run stops it before it writes", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "want",
+      date: "2026-11-20",
+    });
+    h.net.fault = (request) => {
+      if (isQueued(request)) wipe(h.db);
+      return undefined;
+    };
+
+    expect(await sync(h.db, h.server)).toEqual({ status: "signed-out" });
+    expect(queue(h)).toEqual([]);
+    expect(Object.values(tablesOf(h.db)).flat()).toEqual([]);
+  });
+});
+
+describe("overlapping runs", () => {
+  test("send nothing twice", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "want",
+      date: "2026-11-20",
+    });
+    logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 200,
+    });
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.letters,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-20",
+    });
+
+    const runs = await Promise.all([
+      sync(h.db, h.server),
+      sync(h.db, h.server),
+      sync(h.db, h.server),
+    ]);
+    expect(runs).toEqual(Array(3).fill({ status: "synced" }));
+    expect(queuedReached(h)).toEqual([
+      `PUT /api/v1/reading/books/${h.books.momo}`,
+      `POST /api/v1/reading/books/${h.books.dune}/progress`,
+      "POST /api/v1/loans/lent",
+    ]);
+    expect(h.net.reached.filter((r) => r.endsWith("/sync/pull"))).toHaveLength(
+      1,
+    );
+    await expectSynced(h);
+  });
+});

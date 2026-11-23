@@ -1,0 +1,198 @@
+// One run against the server: check that it speaks the app's sync format,
+// send the queued changes in order, pull, and put the changes still waiting
+// back on top of what the pull brought.
+
+import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import { createApi } from "./api.ts";
+import { applyPull, pullRequest, syncFormat } from "./pull.ts";
+import { reapplyWaiting } from "./queue.ts";
+import {
+  emptyLocalDb,
+  type LocalDb,
+  queuedChange,
+  syncHash,
+} from "./schema.ts";
+import { dataChanged } from "./version.ts";
+
+/** Where the server is and who is signed in, as `createApi` takes them. */
+export type Server = { baseUrl: string; token: string; fetch?: typeof fetch };
+
+export type SyncResult =
+  /** Everything waiting was sent, refused or not, and the copy pulled. */
+  | { status: "synced" }
+  /** The server could not be reached. */
+  | { status: "offline" }
+  | { status: "signed-out" }
+  /** The server answered 408, 429, 5xx or something the app cannot read. */
+  | { status: "server-error"; httpStatus: number }
+  /** Nothing was sent or pulled; `update` names the side that is too old. */
+  | { status: "unsupported"; update: "app" | "server" };
+
+const signedOut: SyncResult = { status: "signed-out" };
+const offline: SyncResult = { status: "offline" };
+
+const runs = new WeakMap<LocalDb, Promise<SyncResult>>();
+const wipes = new WeakMap<LocalDb, number>();
+
+/**
+ * Sends the waiting changes and refreshes the copy. A call while a run is in
+ * progress gets that run's result instead of starting another.
+ */
+export function sync(db: LocalDb, server: Server): Promise<SyncResult> {
+  const running = runs.get(db);
+  if (running) return running;
+  const run = runOnce(db, server).finally(() => {
+    if (runs.get(db) === run) runs.delete(db);
+  });
+  runs.set(db, run);
+  return run;
+}
+
+/**
+ * Empties the queue and the copy, for signing out. A run in progress stops
+ * at its next answer without writing anything.
+ */
+export function wipe(db: LocalDb) {
+  wipes.set(db, (wipes.get(db) ?? 0) + 1);
+  runs.delete(db);
+  emptyLocalDb(db);
+  dataChanged();
+}
+
+/** The answer, or undefined when the request did not get one. */
+async function reach<Res>(request: () => Promise<Res>) {
+  try {
+    return await request();
+  } catch {
+    return undefined;
+  }
+}
+
+const failed = (res: { status: number }): SyncResult =>
+  res.status === 401
+    ? signedOut
+    : { status: "server-error", httpStatus: res.status };
+
+/** Whether the change may succeed when sent again later. */
+const isTransient = (status: number) =>
+  status === 401 || status === 408 || status === 429 || status >= 500;
+
+type Queued = typeof queuedChange.$inferSelect;
+
+const send = (server: Server, change: Queued) =>
+  (server.fetch ?? fetch)(`${server.baseUrl}/api/v1${change.path}`, {
+    method: change.method,
+    headers: {
+      Authorization: `Bearer ${server.token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(change.body),
+    credentials: "omit",
+  });
+
+async function errorOf(res: Response) {
+  const body: unknown = await res.json().catch(() => undefined);
+  const error =
+    body && typeof body === "object" && "error" in body
+      ? (body.error as { code?: unknown; message?: unknown })
+      : undefined;
+  return typeof error?.code === "string"
+    ? { code: error.code, message: String(error.message ?? "") }
+    : { code: `http_${res.status}`, message: res.statusText };
+}
+
+/**
+ * Takes a change out of the waiting ones: gone when sent, kept with the
+ * server's error when refused. Either way the next pull brings the tables it
+ * touched as the server has them, whatever the server made of it.
+ */
+function settle(
+  db: LocalDb,
+  change: Queued,
+  error?: { code: string; message: string },
+) {
+  db.transaction((tx) => {
+    tx.delete(syncHash).where(inArray(syncHash.tableName, change.tables)).run();
+    const row = eq(queuedChange.seq, change.seq);
+    if (error) {
+      tx.update(queuedChange)
+        .set({
+          state: "refused",
+          errorCode: error.code,
+          errorMessage: error.message,
+        })
+        .where(row)
+        .run();
+    } else {
+      tx.delete(queuedChange).where(row).run();
+    }
+  });
+  dataChanged();
+}
+
+async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
+  const wipesBefore = wipes.get(db) ?? 0;
+  const wiped = () => (wipes.get(db) ?? 0) !== wipesBefore;
+  const api = createApi(server.baseUrl, server.token, server.fetch);
+
+  const instance = await reach(() => api.instance.$get());
+  if (wiped()) return signedOut;
+  if (!instance) return offline;
+  if (!instance.ok) return failed(instance);
+  const info = await reach(() => instance.json());
+  if (wiped()) return signedOut;
+  // Servers from before the phone app do not list sync formats at all.
+  const formats: unknown = info?.syncFormats;
+  if (!Array.isArray(formats) || !formats.includes(syncFormat)) {
+    const newer = Array.isArray(formats) && formats.some((f) => f > syncFormat);
+    return { status: "unsupported", update: newer ? "app" : "server" };
+  }
+
+  let after = 0;
+  for (;;) {
+    const change = db
+      .select()
+      .from(queuedChange)
+      .where(
+        and(eq(queuedChange.state, "waiting"), gt(queuedChange.seq, after)),
+      )
+      .orderBy(asc(queuedChange.seq))
+      .limit(1)
+      .get();
+    if (!change) break;
+    after = change.seq;
+    db.update(queuedChange)
+      .set({ attempts: change.attempts + 1, lastAttemptAt: Date.now() })
+      .where(eq(queuedChange.seq, change.seq))
+      .run();
+    const res = await reach(() => send(server, change));
+    if (wiped()) return signedOut;
+    if (!res) return offline;
+    if (res.ok) {
+      settle(db, change);
+      continue;
+    }
+    if (isTransient(res.status) || res.status < 400) return failed(res);
+    const error = await errorOf(res);
+    if (wiped()) return signedOut;
+    settle(db, change, error);
+  }
+
+  const pulled = await reach(() =>
+    api.sync.pull.$post({ json: pullRequest(db) }),
+  );
+  if (wiped()) return signedOut;
+  if (!pulled) return offline;
+  if (!pulled.ok) return failed(pulled);
+  const response = await reach(() => pulled.json());
+  if (wiped()) return signedOut;
+  if (!response) return { status: "server-error", httpStatus: pulled.status };
+  const replaced = db.transaction((tx) => {
+    const names = applyPull(tx, response);
+    if (names.length > 0) reapplyWaiting(tx);
+    return names;
+  });
+  // applyPull told subscribers before the waiting changes were back on top.
+  if (replaced.length > 0) dataChanged();
+  return { status: "synced" };
+}

@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, ne, sql } from "drizzle-orm";
 import {
   type BaseSQLiteDatabase,
   getTableConfig,
@@ -195,6 +195,36 @@ export const meta = sqliteTable("meta", {
   value: text("value").notNull(),
 });
 
+/** The kinds of change the phone can make while offline. */
+export type ChangeKind = "status" | "progress" | "finish" | "lend" | "return";
+
+/**
+ * Changes made on the phone that the server has not accepted yet, one API
+ * request each, sent in `seq` order. `body` and `refs` are typed per kind in
+ * queue.ts.
+ */
+export const queuedChange = sqliteTable("queued_change", {
+  seq: integer("seq").primaryKey(),
+  kind: text("kind").$type<ChangeKind>().notNull(),
+  method: text("method").$type<"PUT" | "POST">().notNull(),
+  /** Below `/api/v1`. */
+  path: text("path").notNull(),
+  body: text("body", { mode: "json" }).$type<unknown>().notNull(),
+  userId: text("user_id").notNull(),
+  /** The synced tables the change writes to, by their name in a pull. */
+  tables: text("tables", { mode: "json" })
+    .$type<(keyof typeof syncedTables)[]>()
+    .notNull(),
+  /** What the change is about, kept for describing it after a refusal. */
+  refs: text("refs", { mode: "json" }).$type<unknown>().notNull(),
+  state: text("state").$type<"waiting" | "refused">().notNull(),
+  errorCode: text("error_code"),
+  errorMessage: text("error_message"),
+  queuedAt: integer("queued_at").notNull(),
+  attempts: integer("attempts").notNull(),
+  lastAttemptAt: integer("last_attempt_at"),
+});
+
 /**
  * Everything that is dropped when the local schema changes. It is all a cache
  * of the server, refilled by the next pull; anything that must survive an app
@@ -205,6 +235,12 @@ const copyTables: SQLiteTable[] = [
   syncHash,
   meta,
 ];
+
+/**
+ * What only the phone knows, so it is never dropped. Created when missing
+ * and otherwise left alone: a change to these columns needs a migration.
+ */
+const keptTables: SQLiteTable[] = [queuedChange];
 
 function definitionOf(table: SQLiteTable) {
   const { name, columns, indexes } = getTableConfig(table);
@@ -232,10 +268,13 @@ const schemaVersion = statements.join(";\n");
 
 /**
  * Creates the tables of the copy when missing, after dropping them all when
- * they were made by a different version of this file.
+ * they were made by a different version of this file, and the kept tables.
  */
 export function prepareLocalDb(db: LocalDb) {
   db.transaction((tx) => {
+    for (const statement of keptTables.flatMap(definitionOf)) {
+      tx.run(sql.raw(statement));
+    }
     for (const statement of definitionOf(meta)) tx.run(sql.raw(statement));
     const stored = tx
       .select({ value: meta.value })
@@ -248,5 +287,16 @@ export function prepareLocalDb(db: LocalDb) {
     }
     for (const statement of statements) tx.run(sql.raw(statement));
     tx.insert(meta).values({ key: "schema", value: schemaVersion }).run();
+  });
+}
+
+/** Empties the copy and the kept tables, as signing out does. */
+export function emptyLocalDb(db: LocalDb) {
+  db.transaction((tx) => {
+    for (const table of [...copyTables, ...keptTables]) {
+      tx.delete(table)
+        .where(table === meta ? ne(meta.key, "schema") : undefined)
+        .run();
+    }
   });
 }
