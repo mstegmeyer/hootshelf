@@ -30,6 +30,19 @@ describe("auth", () => {
     ).toBe(200);
   });
 
+  it("keeps a session for 90 days", async () => {
+    const { db, setupAdmin, signIn } = createTestApp();
+    await setupAdmin("admin@example.com");
+    db.delete(session).run();
+    const signedInAt = Date.now();
+    expect((await signIn("admin@example.com", "password123")).res.status).toBe(
+      200,
+    );
+    const expiresAt = db.select().from(session).get()?.expiresAt.getTime();
+    const day = 24 * 60 * 60 * 1000;
+    expect(((expiresAt ?? 0) - signedInAt) / day).toBeCloseTo(90, 2);
+  });
+
   it("rejects /api/v1 requests without a session", async () => {
     const { request } = createTestApp();
     const res = await request("/api/v1/users");

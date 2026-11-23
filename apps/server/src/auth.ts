@@ -44,6 +44,9 @@ export function createAuth(db: Db, config: Config) {
     basePath: "/api/auth",
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
     emailAndPassword: { enabled: true, disableSignUp: true },
+    // A phone that is opened only now and then should not have to sign in
+    // again; using the session extends it.
+    session: { expiresIn: 60 * 60 * 24 * 90 },
     // The users API replaces the admin plugin's HTTP endpoints: it guards the
     // last admin and ends the sessions of a user whose password was reset.
     // The server still calls some of them through auth.api, which this list
