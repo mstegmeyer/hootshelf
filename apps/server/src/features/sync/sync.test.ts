@@ -1,0 +1,291 @@
+import { gunzipSync } from "node:zlib";
+import { getTableColumns, is } from "drizzle-orm";
+import { SQLiteTable } from "drizzle-orm/sqlite-core";
+import { describe, expect, it } from "vitest";
+import * as schema from "../../db/schema.ts";
+import { createTestApp } from "../../test/app.ts";
+import { buildPdf } from "../../test/epub.ts";
+import { formats, neverExported } from "./service.ts";
+
+type SyncTable = { hash: string; columns?: string[]; rows?: unknown[][] };
+type Pull = { format: number; tables: Record<string, SyncTable> };
+type Book = { id: string; copies: { id: string }[] };
+
+async function setup() {
+  const app = createTestApp();
+  const token = await app.setupAdmin();
+  const call = async (path: string, method = "GET", body?: unknown) => {
+    const res = await app.request(`/api/v1${path}`, { method, token, body });
+    return {
+      status: res.status,
+      body: res.status === 204 ? null : await res.json(),
+    };
+  };
+  const addBook = async (input: object) => {
+    const res = await call("/books", "POST", input);
+    if (res.status !== 201) throw new Error(JSON.stringify(res.body));
+    return res.body as Book;
+  };
+  const addFile = async (bookId: string) => {
+    const form = new FormData();
+    form.append("file", new Blob([buildPdf()]), "book.pdf");
+    const res = await app.app.request(`/api/v1/books/${bookId}/files`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: form,
+    });
+    if (res.status !== 201) throw new Error(await res.text());
+  };
+  const pull = async (have?: Record<string, string>) => {
+    const res = await call("/sync/pull", "POST", { format: 1, have });
+    expect(res.status).toBe(200);
+    return res.body as Pull;
+  };
+  return { ...app, token, call, addBook, addFile, pull };
+}
+
+const hashes = (pulled: Pull) =>
+  Object.fromEntries(
+    Object.entries(pulled.tables).map(([name, { hash }]) => [name, hash]),
+  );
+
+/** The tables that came with their content. */
+const sent = (pulled: Pull) =>
+  Object.keys(pulled.tables).filter((name) => pulled.tables[name]?.rows);
+
+/** A table's rows as objects, for readable expectations. */
+const records = (table: SyncTable | undefined) =>
+  (table?.rows ?? []).map((row) =>
+    Object.fromEntries(
+      (table?.columns ?? []).map((column, i) => [column, row[i]]),
+    ),
+  );
+
+const dune = {
+  title: "Dune",
+  authors: ["Frank Herbert", "Brian Herbert"],
+  isbns: ["9780441013593"],
+};
+
+describe("sync", () => {
+  it("sends every table once and nothing while nothing changed", async () => {
+    const { call, addBook, addFile, pull } = await setup();
+    const shelf = (await call("/locations", "POST", { name: "Shelf A" })).body;
+    const book = await addBook({
+      ...dune,
+      copy: { locationId: shelf.id, format: "paperback" },
+    });
+    await addFile(book.id);
+    await call("/loans/lent", "POST", {
+      copyId: book.copies[0]?.id,
+      contact: { name: "Lena" },
+      startedOn: "2026-11-01",
+    });
+    await call(`/reading/books/${book.id}`, "PUT", {
+      status: "reading",
+      date: "2026-11-01",
+    });
+    await call(`/reading/books/${book.id}/progress`, "POST", {
+      date: "2026-11-02",
+      page: 50,
+    });
+
+    const first = await pull();
+    expect(first.format).toBe(1);
+    expect(Object.keys(first.tables)).toEqual(Object.keys(formats[1] ?? {}));
+    for (const [name, table] of Object.entries(first.tables)) {
+      expect(table.hash, name).toMatch(/^[0-9a-f]{64}$/);
+      expect(table.rows?.length, name).toBeGreaterThan(0);
+    }
+    expect(records(first.tables.book)).toEqual([
+      expect.objectContaining({
+        id: book.id,
+        title: "Dune",
+        authors: ["Frank Herbert", "Brian Herbert"],
+      }),
+    ]);
+    expect(first.tables.member?.columns).toEqual(["id", "name"]);
+    expect(records(first.tables.member)).toEqual([
+      { id: expect.any(String), name: "Admin" },
+    ]);
+    expect(first.tables.book?.columns).not.toContain("updatedAt");
+    expect(first.tables.bookFile?.columns).not.toContain("sha256");
+
+    const again = await pull(hashes(first));
+    expect(Object.values(again.tables)).toEqual(
+      Object.values(first.tables).map(({ hash }) => ({ hash })),
+    );
+  });
+
+  it("changes only loan and contact when a copy is lent to someone new", async () => {
+    const { call, addBook, pull } = await setup();
+    const book = await addBook({ ...dune, copy: {} });
+    const before = await pull();
+
+    const lent = await call("/loans/lent", "POST", {
+      copyId: book.copies[0]?.id,
+      contact: { name: "Lena" },
+      startedOn: "2026-11-01",
+    });
+
+    const after = await pull(hashes(before));
+    expect(sent(after)).toEqual(["contact", "loan"]);
+    expect(records(after.tables.loan)).toEqual([
+      {
+        id: lent.body.id,
+        direction: "lent",
+        bookId: book.id,
+        copyId: book.copies[0]?.id,
+        contactId: lent.body.contact.id,
+        startedOn: "2026-11-01",
+        endedOn: null,
+        note: null,
+      },
+    ]);
+  });
+
+  it("drops a book and its identifiers once its last copy is removed", async () => {
+    const { call, addBook, pull } = await setup();
+    const book = await addBook({ ...dune, copy: {} });
+    const momo = await addBook({
+      title: "Momo",
+      isbns: ["9783522202107"],
+      copy: {},
+    });
+    const before = await pull();
+
+    const removed = await call(
+      `/books/${book.id}/copies/${book.copies[0]?.id}`,
+      "DELETE",
+    );
+    expect(removed.body).toEqual({ bookKept: false });
+
+    const after = await pull(hashes(before));
+    expect(sent(after)).toEqual(["book", "bookIdentifier", "copy"]);
+    expect(records(after.tables.book).map((b) => b.id)).toEqual([momo.id]);
+    expect(records(after.tables.bookIdentifier)).toEqual([
+      expect.objectContaining({ bookId: momo.id, isbn13: "9783522202107" }),
+    ]);
+    expect(records(after.tables.copy).map((c) => c.bookId)).toEqual([momo.id]);
+  });
+
+  it("drops a reading's progress when the status is cleared", async () => {
+    const { call, addBook, pull } = await setup();
+    const book = await addBook({ ...dune, copy: {} });
+    await call(`/reading/books/${book.id}`, "PUT", {
+      status: "reading",
+      date: "2026-11-01",
+    });
+    await call(`/reading/books/${book.id}/progress`, "POST", {
+      date: "2026-11-02",
+      page: 50,
+    });
+    const before = await pull();
+    expect(before.tables.readingProgress?.rows).toHaveLength(1);
+
+    await call(`/reading/books/${book.id}`, "DELETE");
+
+    const after = await pull(hashes(before));
+    expect(sent(after)).toEqual(["reading", "readingProgress"]);
+    expect(after.tables.reading?.rows).toEqual([]);
+    expect(after.tables.readingProgress?.rows).toEqual([]);
+  });
+
+  it("never sends email addresses, password hashes or session tokens", async () => {
+    const { db, call, addBook, signIn, token } = await setup();
+    await call("/users", "POST", {
+      name: "Ben",
+      email: "ben@example.com",
+      password: "password123",
+    });
+    await signIn("ben@example.com", "password123");
+    await addBook({ ...dune, copy: {} });
+
+    const res = await call("/sync/pull", "POST", { format: 1 });
+    const body = JSON.stringify(res.body);
+    expect(records(res.body.tables.member)).toHaveLength(2);
+
+    const emails = db.select({ value: schema.user.email }).from(schema.user);
+    const passwords = db
+      .select({ value: schema.account.password })
+      .from(schema.account);
+    const tokens = db
+      .select({ value: schema.session.token })
+      .from(schema.session);
+    const secrets = [...emails.all(), ...passwords.all(), ...tokens.all()].map(
+      ({ value }) => value ?? "",
+    );
+    expect(secrets).toHaveLength(6);
+    for (const secret of [...secrets, token]) {
+      expect(secret).not.toBe("");
+      expect(body).not.toContain(secret);
+    }
+  });
+
+  it("has decided for every table and column whether phones get it", () => {
+    const syncTables = Object.values(formats).flatMap(Object.values);
+    const undecided: string[] = [];
+    const contradictory: string[] = [];
+    for (const [name, table] of Object.entries(schema)) {
+      if (!is(table, SQLiteTable)) continue;
+      const columns = Object.keys(getTableColumns(table));
+      const sentColumns = syncTables
+        .filter((t) => t.source === table)
+        .flatMap((t) => t.columns);
+      const hiddenColumns = neverExported
+        .filter((t) => t.source === table)
+        .flatMap((t) => (t.columns === "all" ? columns : t.columns));
+      for (const column of columns) {
+        const isSent = sentColumns.includes(column);
+        const isHidden = hiddenColumns.includes(column);
+        if (!isSent && !isHidden) undecided.push(`${name}.${column}`);
+        if (isSent && isHidden) contradictory.push(`${name}.${column}`);
+      }
+    }
+    expect(undecided).toEqual([]);
+    expect(contradictory).toEqual([]);
+  });
+
+  it("refuses a format it does not know", async () => {
+    const { call } = await setup();
+    const res = await call("/sync/pull", "POST", { format: 2 });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      error: { code: "sync_format_unsupported" },
+    });
+  });
+
+  it("requires a signed-in user", async () => {
+    const { request } = createTestApp();
+    const res = await request("/api/v1/sync/pull", {
+      method: "POST",
+      body: { format: 1 },
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("gzips the pull, and only the pull, when the client accepts it", async () => {
+    const { request, token, addBook } = await setup();
+    await addBook({ ...dune, copy: {} });
+    const pullWith = (headers: Record<string, string>) =>
+      request("/api/v1/sync/pull", {
+        method: "POST",
+        token,
+        headers,
+        body: { format: 1 },
+      });
+
+    const plain = await pullWith({});
+    expect(plain.headers.get("content-encoding")).toBeNull();
+    const zipped = await pullWith({ "accept-encoding": "gzip" });
+    expect(zipped.headers.get("content-encoding")).toBe("gzip");
+    const decoded = gunzipSync(Buffer.from(await zipped.arrayBuffer()));
+    expect(JSON.parse(decoded.toString())).toEqual(await plain.json());
+
+    const other = await request("/api/v1/genres", {
+      token,
+      headers: { "accept-encoding": "gzip" },
+    });
+    expect(other.headers.get("content-encoding")).toBeNull();
+  });
+});

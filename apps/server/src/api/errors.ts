@@ -21,7 +21,8 @@ export type ErrorCode =
   | "unsupported_file"
   | "duplicate_file"
   | "format_exists"
-  | "file_too_large";
+  | "file_too_large"
+  | "sync_format_unsupported";
 
 export class ApiError extends Error {
   readonly status: ContentfulStatusCode;

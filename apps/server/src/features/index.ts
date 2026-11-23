@@ -7,6 +7,7 @@ import { locationsRoutes } from "./locations/routes.ts";
 import { metadataRoutes } from "./metadata/routes.ts";
 import { readingRoutes } from "./reading/routes.ts";
 import { statisticsRoutes } from "./statistics/routes.ts";
+import { syncRoutes } from "./sync/routes.ts";
 import { usersRoutes } from "./users/routes.ts";
 
 // Every feature that needs a signed-in user is mounted here, under /api/v1.
@@ -19,4 +20,5 @@ export const features = createRouter()
   .route("/contacts", contactsRoutes)
   .route("/loans", loansRoutes)
   .route("/reading", readingRoutes)
-  .route("/statistics", statisticsRoutes);
+  .route("/statistics", statisticsRoutes)
+  .route("/sync", syncRoutes);
