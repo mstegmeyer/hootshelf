@@ -12,6 +12,10 @@ const pad = (value: number) => String(value).padStart(2, "0");
 export const toIsoDate = (date: Date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
+/** Whether a moment falls on the phone's today. */
+export const isToday = (value: number) =>
+  new Date(value).toDateString() === new Date().toDateString();
+
 /**
  * Formatters for the interface language, as the web's `useFormat`. Hermes
  * has no `Intl.DisplayNames` and no `Intl.ListFormat`, and its NumberFormat
@@ -37,6 +41,13 @@ export function useFormat() {
       ),
     /** A `YYYY-MM-DD` day. */
     day: (value: string) => date(fromIsoDate(value)),
+    time: (value: number | Date) =>
+      new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(value),
+    dateTime: (value: number | Date) =>
+      new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(value),
     /** A `YYYY-MM-DD` day as month and year ("March 2019"). */
     monthYear: (value: string) =>
       new Intl.DateTimeFormat(locale, {

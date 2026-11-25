@@ -1,14 +1,32 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
-import { sync } from "../../data/sync.ts";
+import { type SyncState, sync, syncState } from "../../data/sync.ts";
+import { subscribe as subscribeToData } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { downloadThumbnails } from "../books/thumbnails.ts";
 import { getSession, sessionExpired } from "../session/session.ts";
 
-// Until the first refresh says otherwise the server counts as reachable, so
-// that nothing waits for it before trying the server.
-let reachable = true;
+// Read from the copy, so that a relaunch while offline shows what the last
+// run found before the first refresh ends. A copy that never synced counts
+// the server as reachable, so that nothing waits for it before trying.
+let found = syncState(localDb);
 const listeners = new Set<() => void>();
+
+function readState() {
+  const next = syncState(localDb);
+  if (
+    next.offline === found.offline &&
+    next.update === found.update &&
+    next.syncedAt === found.syncedAt
+  ) {
+    return;
+  }
+  found = next;
+  for (const listener of listeners) listener();
+}
+
+// Emptying the copy on signing out forgets what the runs found too.
+subscribeToData(readState);
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -17,9 +35,14 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** What the last refreshes found out about the server. */
+export function useSyncState(): SyncState {
+  return useSyncExternalStore(subscribe, () => found);
+}
+
 /** Whether the server answered the last refresh. */
 export function useServerReachable() {
-  return useSyncExternalStore(subscribe, () => reachable);
+  return !useSyncState().offline;
 }
 
 /**
@@ -30,10 +53,7 @@ export async function refresh(): Promise<void> {
   const { server, token } = getSession();
   if (server === null || token === null) return;
   const result = await sync(localDb, { baseUrl: server, token });
-  if (reachable !== (result.status !== "offline")) {
-    reachable = !reachable;
-    for (const listener of listeners) listener();
-  }
+  readState();
   // A run that outlived signing out reports the same; the session is gone then.
   if (result.status === "signed-out" && getSession().token === token) {
     sessionExpired();

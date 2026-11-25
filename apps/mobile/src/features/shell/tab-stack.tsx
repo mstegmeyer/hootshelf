@@ -1,12 +1,18 @@
 import { Stack } from "expo-router";
 import type { ReactNode } from "react";
 import { colors, fonts } from "../../theme.ts";
+import { useAccountMenu } from "../sync/account-menu.tsx";
 
 /**
- * The navigation stack inside each tab, with a large title. `children` are
- * the tab's `Stack.Screen` options that must be known before a screen opens.
+ * The navigation stack inside each tab, with a large title and the avatar
+ * button on the tab's first screen. `children` are the tab's `Stack.Screen`
+ * options that must be known before a screen opens. A first screen with
+ * buttons of its own replaces the toolbar, so it puts `useAccountMenu()`
+ * among them.
  */
 export function TabStack({ children }: { children?: ReactNode }) {
+  const accountMenu = useAccountMenu();
+
   return (
     <Stack
       screenOptions={{
@@ -17,6 +23,9 @@ export function TabStack({ children }: { children?: ReactNode }) {
         contentStyle: { backgroundColor: colors.ground },
       }}
     >
+      <Stack.Screen name="index">
+        <Stack.Toolbar placement="right">{accountMenu}</Stack.Toolbar>
+      </Stack.Screen>
       {children}
     </Stack>
   );

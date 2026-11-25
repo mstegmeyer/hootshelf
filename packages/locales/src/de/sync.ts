@@ -1,0 +1,66 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  status: {
+    offline: "Offline",
+    refreshedToday: "Zuletzt aktualisiert heute um {{time}}",
+    refreshedOn: "Zuletzt aktualisiert am {{date}}",
+    waiting_one: "{{count}} Änderung wird noch gesendet",
+    waiting_other: "{{count}} Änderungen werden noch gesendet",
+    notSent: "Nicht gesendet",
+    notSentCount_one: "{{count}} Änderung, die der Server abgelehnt hat",
+    notSentCount_other: "{{count}} Änderungen, die der Server abgelehnt hat",
+    updateApp: "App aktualisieren",
+    updateAppHint: "Der Server braucht zum Abgleichen eine neuere App.",
+    updateServer: "Server aktualisieren",
+    updateServerHint: "Diese App braucht zum Abgleichen einen neueren Server.",
+  },
+  notSent: {
+    title: "Nicht gesendet",
+    intro:
+      "Der Server hat diese Änderungen abgelehnt. Sie bleiben hier, bis du sie verwirfst.",
+    empty: "Nichts mehr übrig. Jede Änderung wurde gesendet oder verworfen.",
+    done: "Fertig",
+    discard: "Verwerfen",
+    madeToday: "Erstellt heute um {{time}}",
+    madeOn: "Erstellt am {{date}}",
+    attempts: {
+      want: "Am {{date}} als „Will ich lesen“ markiert",
+      reading: "Am {{date}} mit dem Lesen begonnen",
+      abandoned: "Am {{date}} abgebrochen",
+      progress: "Am {{date}} Seite {{page}} erreicht",
+      finish: "Am {{date}} beendet",
+      finishUndated: "Beendet, Datum unbekannt",
+      lend: "Am {{date}} an {{name}} verliehen",
+      return: "Am {{date}} als zurückgegeben markiert, Ausleihe mit {{name}}",
+    },
+    reasons: {
+      copy_lent: "Jemand anderes hat dieses Exemplar inzwischen verliehen.",
+      reading_changed:
+        "Dein Lesestatus für dieses Buch hat sich inzwischen geändert, auf einem anderen Gerät oder durch eine Änderung, die nicht gesendet wurde.",
+      notFound: {
+        book: "Das Buch ist nicht mehr in der Bibliothek.",
+        copy: "Dieses Exemplar ist nicht mehr in der Bibliothek.",
+        loan: "Diese Ausleihe gibt es nicht mehr, oder sie hat den Server nie erreicht.",
+      },
+      conflict: "Sie passt nicht mehr zu dem, was der Server hat.",
+      badRequest: {
+        pages: "Das Buch hat inzwischen weniger Seiten.",
+        person: "Die Person wurde inzwischen gelöscht.",
+        returnDate: "Die Ausleihe beginnt inzwischen nach diesem Datum.",
+        other: "Der Server hat die Angaben nicht angenommen.",
+      },
+      other: "Der Server hat sie nicht angenommen ({{code}}).",
+    },
+  },
+  signOut: {
+    title: "{{name}} abmelden?",
+    message:
+      "Dadurch wird die Bibliothek von diesem Gerät entfernt. Beim nächsten Anmelden wird sie neu geladen.",
+    messageUnsent_one:
+      "Dadurch wird die Bibliothek von diesem Gerät entfernt, zusammen mit {{count}} Änderung, die noch nicht gesendet wurde. Sie geht verloren.",
+    messageUnsent_other:
+      "Dadurch wird die Bibliothek von diesem Gerät entfernt, zusammen mit {{count}} Änderungen, die noch nicht gesendet wurden. Sie gehen verloren.",
+  },
+  expired: "Deine Sitzung ist abgelaufen.",
+} satisfies Translation<"sync">;

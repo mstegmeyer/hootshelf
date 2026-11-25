@@ -1,0 +1,163 @@
+import { router, Stack } from "expo-router";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  discardRefused,
+  listRefused,
+  type RefusedChange,
+} from "../../data/queue.ts";
+import { isToday, useFormat } from "../../format.ts";
+import { localDb } from "../../local-db.ts";
+import { colors, fonts } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { NoneBox } from "../books/section.tsx";
+
+/** The changes the server refused, each with why, until they are discarded. */
+export function NotSentScreen() {
+  const { t } = useTranslation("sync");
+  const refused = useLocalData(listRefused);
+
+  return (
+    <>
+      <Stack.Screen options={{ title: t("notSent.title") }} />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button variant="done" onPress={() => router.back()}>
+          {t("notSent.done")}
+        </Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+      >
+        {refused.length === 0 ? (
+          <NoneBox text={t("notSent.empty")} />
+        ) : (
+          <>
+            <Text style={styles.intro}>{t("notSent.intro")}</Text>
+            {refused.map((change) => (
+              <Refused key={change.id} change={change} />
+            ))}
+          </>
+        )}
+      </ScrollView>
+    </>
+  );
+}
+
+function Refused({ change }: { change: RefusedChange }) {
+  const { t } = useTranslation("sync");
+  const format = useFormat();
+  const made = isToday(change.queuedAt)
+    ? t("notSent.madeToday", { time: format.time(change.queuedAt) })
+    : t("notSent.madeOn", { date: format.dateTime(change.queuedAt) });
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.details}>
+        <Text style={styles.title}>{change.book.title}</Text>
+        <Text style={styles.attempt}>{attempt(t, format.day, change)}</Text>
+        <Text style={styles.made}>{made}</Text>
+      </View>
+      <Text style={styles.reason}>{reason(t, change)}</Text>
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={12}
+        onPress={() => discardRefused(localDb, change.id)}
+        style={({ pressed }) => [styles.discard, pressed && styles.pressed]}
+      >
+        <Text style={styles.discardLabel}>{t("notSent.discard")}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function attempt(
+  t: TFunction<"sync">,
+  day: (value: string) => string,
+  change: RefusedChange,
+) {
+  switch (change.kind) {
+    case "status":
+      return t(`notSent.attempts.${change.status}`, { date: day(change.date) });
+    case "progress":
+      return t("notSent.attempts.progress", {
+        page: change.page,
+        date: day(change.date),
+      });
+    case "finish":
+      return change.date === null
+        ? t("notSent.attempts.finishUndated")
+        : t("notSent.attempts.finish", { date: day(change.date) });
+    case "lend":
+    case "return":
+      return t(`notSent.attempts.${change.kind}`, {
+        name: change.contactName,
+        date: day(change.date),
+      });
+  }
+}
+
+// The codes the server answers these five requests with. Where one code has
+// several causes, the kind of change tells which it was.
+function reason(t: TFunction<"sync">, change: RefusedChange) {
+  const { code } = change.error;
+  switch (code) {
+    case "copy_lent":
+    case "reading_changed":
+    case "conflict":
+      return t(`notSent.reasons.${code}`);
+    case "not_found":
+      return t(
+        change.kind === "lend"
+          ? "notSent.reasons.notFound.copy"
+          : change.kind === "return"
+            ? "notSent.reasons.notFound.loan"
+            : "notSent.reasons.notFound.book",
+      );
+    case "bad_request":
+      return t(
+        change.kind === "progress"
+          ? "notSent.reasons.badRequest.pages"
+          : change.kind === "lend"
+            ? "notSent.reasons.badRequest.person"
+            : change.kind === "return"
+              ? "notSent.reasons.badRequest.returnDate"
+              : "notSent.reasons.badRequest.other",
+      );
+    default:
+      return t("notSent.reasons.other", { code });
+  }
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, paddingBottom: 32, gap: 12 },
+  intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
+  card: {
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+  },
+  details: { gap: 2 },
+  title: {
+    fontFamily: fonts.title,
+    fontSize: 17,
+    lineHeight: 22,
+    color: colors.ink,
+  },
+  attempt: { fontSize: 15, lineHeight: 20, color: colors.ink },
+  made: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  reason: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "500",
+    color: colors.danger,
+  },
+  discard: { alignSelf: "flex-end", paddingVertical: 4 },
+  pressed: { opacity: 0.5 },
+  discardLabel: { fontSize: 15, fontWeight: "600", color: colors.danger },
+});

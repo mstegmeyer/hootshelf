@@ -1,0 +1,72 @@
+const sync = {
+  status: {
+    offline: "Offline",
+    refreshedToday: "Last refreshed today at {{time}}",
+    refreshedOn: "Last refreshed {{date}}",
+    waiting_one: "{{count}} change waiting to be sent",
+    waiting_other: "{{count}} changes waiting to be sent",
+    notSent: "Not sent",
+    notSentCount_one: "{{count}} change the server refused",
+    notSentCount_other: "{{count}} changes the server refused",
+    updateApp: "Update the app",
+    updateAppHint: "The server needs a newer app to sync.",
+    updateServer: "Update the server",
+    updateServerHint: "This app needs a newer server to sync.",
+  },
+  notSent: {
+    title: "Not sent",
+    intro:
+      "The server refused these changes. They stay here until you discard them.",
+    empty: "Nothing left. Every change was sent or discarded.",
+    done: "Done",
+    discard: "Discard",
+    madeToday: "Made today at {{time}}",
+    madeOn: "Made {{date}}",
+    attempts: {
+      want: "Marked “Want to read” on {{date}}",
+      reading: "Started reading on {{date}}",
+      abandoned: "Abandoned on {{date}}",
+      progress: "Reached page {{page}} on {{date}}",
+      finish: "Finished on {{date}}",
+      finishUndated: "Finished, date not known",
+      lend: "Lent to {{name}} on {{date}}",
+      return: "Marked returned on {{date}}, loan with {{name}}",
+    },
+    reasons: {
+      copy_lent: "Someone else lent this copy out in the meantime.",
+      reading_changed:
+        "Your reading status of this book changed in the meantime, on another device or through a change that was not sent.",
+      notFound: {
+        book: "The book is no longer in the library.",
+        copy: "This copy is no longer in the library.",
+        loan: "This loan no longer exists, or it never reached the server.",
+      },
+      conflict: "It no longer fits what the server has.",
+      badRequest: {
+        pages: "The book has fewer pages now.",
+        person: "The person was deleted in the meantime.",
+        returnDate: "The loan now starts after this date.",
+        other: "The server did not accept the details.",
+      },
+      other: "The server did not accept it ({{code}}).",
+    },
+  },
+  signOut: {
+    title: "Sign out {{name}}?",
+    message:
+      "This removes the library from this device. It is downloaded again when you sign in.",
+    messageUnsent_one:
+      "This removes the library from this device, together with {{count}} change that has not been sent. It will be lost.",
+    messageUnsent_other:
+      "This removes the library from this device, together with {{count}} changes that have not been sent. They will be lost.",
+  },
+  expired: "Your session has expired.",
+};
+
+export default sync;
+
+declare module "../types.ts" {
+  interface Namespaces {
+    sync: typeof sync;
+  }
+}

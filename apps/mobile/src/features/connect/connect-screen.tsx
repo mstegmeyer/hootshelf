@@ -10,7 +10,14 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts } from "../../theme.ts";
-import { getSession, signedIn } from "../session/session.ts";
+import { unsentCount, useConfirmSignOut } from "../session/confirm-sign-out.ts";
+import {
+  endServerSession,
+  getSession,
+  replacesCopy,
+  signedIn,
+  useSession,
+} from "../session/session.ts";
 import { Field, PrimaryButton } from "./form-controls.tsx";
 import {
   checkServer,
@@ -37,8 +44,9 @@ async function startCheck(
 
 /** Follows docs/design/AppConnect.dc.html. */
 export function ConnectScreen() {
-  const { t } = useTranslation(["connect", "common"]);
+  const { t } = useTranslation(["connect", "common", "sync"]);
   const insets = useSafeAreaInsets();
+  const { token, user } = useSession();
   const [storedServer] = useState(() => getSession().server ?? "");
   const [address, setAddress] = useState(storedServer);
   const [check, setCheck] = useState<Check>();
@@ -83,6 +91,9 @@ export function ConnectScreen() {
             {t("title")}
           </Text>
           <Text style={styles.intro}>{t("intro")}</Text>
+          {user !== null && token === null && (
+            <Text style={styles.expired}>{t("sync:expired")}</Text>
+          )}
         </View>
         <View style={styles.addressGroup}>
           <Field
@@ -151,6 +162,7 @@ function useStartSession(server: Found) {
   const { t } = useTranslation(["auth", "common"]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const confirmSignOut = useConfirmSignOut();
 
   const start = async (request: () => Promise<SignInResult>) => {
     setBusy(true);
@@ -158,6 +170,19 @@ function useStartSession(server: Found) {
     const result = await request();
     setBusy(false);
     if (result.ok) {
+      // Changes of the person before that never reached the server would go
+      // with their copy of the library, so they are only dropped on request.
+      const previous = getSession().user;
+      const unsent = unsentCount();
+      if (
+        previous !== null &&
+        unsent > 0 &&
+        replacesCopy(server.origin, result.user) &&
+        !(await confirmSignOut(previous.name, unsent))
+      ) {
+        endServerSession(server.origin, result.token);
+        return;
+      }
       signedIn(server.origin, result.token, result.user);
     } else {
       setError(
@@ -331,6 +356,12 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
+  expired: {
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: "500",
+    color: colors.ink,
+  },
   addressGroup: { gap: 8 },
   found: { flexDirection: "row", alignItems: "center", gap: 8 },
   checkMark: {

@@ -46,15 +46,19 @@ export function useSession() {
 }
 
 /**
- * Starts the session. The phone's copy is kept when the same person signs in
- * again on the same server after their session expired, and emptied otherwise.
+ * Whether signing in as `user` on `server` empties the phone's copy: it is
+ * kept when the same person signs in again on the same server after their
+ * session expired.
  */
-export function signedIn(server: string, token: string, user: User) {
+export function replacesCopy(server: string, user: User) {
   const previous = session.user;
-  if (
-    previous !== null &&
-    (previous.id !== user.id || session.server !== server)
-  ) {
+  return (
+    previous !== null && (previous.id !== user.id || session.server !== server)
+  );
+}
+
+export function signedIn(server: string, token: string, user: User) {
+  if (replacesCopy(server, user)) {
     wipe(localDb);
     clearThumbnails();
   }
@@ -66,21 +70,25 @@ export function sessionExpired() {
   update({ ...session, token: null });
 }
 
+/**
+ * Ends a session on the server when it can be reached; the phone does not
+ * wait for it.
+ */
+export function endServerSession(server: string, token: string) {
+  fetch(`${server}/api/auth/sign-out`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+    credentials: "omit",
+  }).catch(() => {});
+}
+
 export function signOut() {
   const { server, token } = session;
-  if (server !== null && token !== null) {
-    // Ends the session on the server too when it can be reached; signing out
-    // on the phone does not wait for it.
-    fetch(`${server}/api/auth/sign-out`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: "{}",
-      credentials: "omit",
-    }).catch(() => {});
-  }
+  if (server !== null && token !== null) endServerSession(server, token);
   wipe(localDb);
   clearThumbnails();
   update({ server, token: null, user: null });

@@ -22,7 +22,8 @@ import { listLocations } from "../../data/locations.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
-import { signOut, useSession } from "../session/session.ts";
+import { useSession } from "../session/session.ts";
+import { useAccountMenu } from "../sync/account-menu.tsx";
 import { refresh } from "../sync/refresh.ts";
 import { GridBook } from "./grid-book.tsx";
 import {
@@ -48,6 +49,7 @@ export function LibraryScreen() {
   const coverWidth = (useWindowDimensions().width - 2 * margin - 2 * gap) / 3;
   const searchBar = useRef<SearchBarCommands>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const accountMenu = useAccountMenu();
 
   const pullToRefresh = async () => {
     setRefreshing(true);
@@ -86,19 +88,7 @@ export function LibraryScreen() {
         onCancelButtonPress={() => changeLibraryQuery({ q: undefined })}
       />
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Menu
-          icon="person.crop.circle"
-          accessibilityLabel={t("common:account.menu", { name: user?.name })}
-          title={user?.name}
-        >
-          <Stack.Toolbar.MenuAction
-            icon="rectangle.portrait.and.arrow.right"
-            destructive
-            onPress={signOut}
-          >
-            {t("common:account.signOut")}
-          </Stack.Toolbar.MenuAction>
-        </Stack.Toolbar.Menu>
+        {accountMenu}
         <Stack.Toolbar.Button
           icon="line.3.horizontal.decrease"
           accessibilityLabel={t("sheet.title")}

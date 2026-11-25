@@ -9,6 +9,7 @@ import { reapplyWaiting } from "./queue.ts";
 import {
   emptyLocalDb,
   type LocalDb,
+  meta,
   queuedChange,
   syncHash,
 } from "./schema.ts";
@@ -30,6 +31,50 @@ export type SyncResult =
 
 const signedOut: SyncResult = { status: "signed-out" };
 const offline: SyncResult = { status: "offline" };
+
+/**
+ * What the runs found out about the server. It is kept with the copy, so it
+ * outlives a relaunch and goes when the copy is emptied.
+ */
+export type SyncState = {
+  /** The last run could not reach the server. */
+  offline: boolean;
+  /** The side to update, as the server's last answer about formats said. */
+  update: "app" | "server" | null;
+  /** When a run last brought the copy up to date, in milliseconds. */
+  syncedAt: number | null;
+};
+
+const stateKey = "sync";
+const unknownState: SyncState = {
+  offline: false,
+  update: null,
+  syncedAt: null,
+};
+
+export function syncState(db: LocalDb): SyncState {
+  const stored = db
+    .select({ value: meta.value })
+    .from(meta)
+    .where(eq(meta.key, stateKey))
+    .get();
+  return stored
+    ? { ...unknownState, ...(JSON.parse(stored.value) as Partial<SyncState>) }
+    : unknownState;
+}
+
+function remember(db: LocalDb, found: Partial<SyncState>) {
+  const value = JSON.stringify({ ...syncState(db), ...found });
+  db.insert(meta)
+    .values({ key: stateKey, value })
+    .onConflictDoUpdate({ target: meta.key, set: { value } })
+    .run();
+}
+
+function unreachable(db: LocalDb): SyncResult {
+  remember(db, { offline: true });
+  return offline;
+}
 
 const runs = new WeakMap<LocalDb, Promise<SyncResult>>();
 const wipes = new WeakMap<LocalDb, number>();
@@ -137,7 +182,8 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
 
   const instance = await reach(() => api.instance.$get());
   if (wiped()) return signedOut;
-  if (!instance) return offline;
+  if (!instance) return unreachable(db);
+  remember(db, { offline: false });
   if (!instance.ok) return failed(instance);
   const info = await reach(() => instance.json());
   if (wiped()) return signedOut;
@@ -145,8 +191,11 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
   const formats: unknown = info?.syncFormats;
   if (!Array.isArray(formats) || !formats.includes(syncFormat)) {
     const newer = Array.isArray(formats) && formats.some((f) => f > syncFormat);
-    return { status: "unsupported", update: newer ? "app" : "server" };
+    const update = newer ? "app" : "server";
+    remember(db, { update });
+    return { status: "unsupported", update };
   }
+  remember(db, { update: null });
 
   let after = 0;
   for (;;) {
@@ -167,7 +216,7 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
       .run();
     const res = await reach(() => send(server, change));
     if (wiped()) return signedOut;
-    if (!res) return offline;
+    if (!res) return unreachable(db);
     if (res.ok) {
       settle(db, change);
       continue;
@@ -182,7 +231,7 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
     api.sync.pull.$post({ json: pullRequest(db) }),
   );
   if (wiped()) return signedOut;
-  if (!pulled) return offline;
+  if (!pulled) return unreachable(db);
   if (!pulled.ok) return failed(pulled);
   const response = await reach(() => pulled.json());
   if (wiped()) return signedOut;
@@ -190,6 +239,7 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
   const replaced = db.transaction((tx) => {
     const names = applyPull(tx, response);
     if (names.length > 0) reapplyWaiting(tx);
+    remember(tx, { syncedAt: Date.now() });
     return names;
   });
   // applyPull told subscribers before the waiting changes were back on top.

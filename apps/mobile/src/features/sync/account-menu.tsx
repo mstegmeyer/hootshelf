@@ -1,0 +1,123 @@
+import { router, Stack } from "expo-router";
+import type { ComponentProps } from "react";
+import { useTranslation } from "react-i18next";
+import { listRefused, waitingCount } from "../../data/queue.ts";
+import { isToday, useFormat } from "../../format.ts";
+import { colors } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { unsentCount, useConfirmSignOut } from "../session/confirm-sign-out.ts";
+import { signOut, useSession } from "../session/session.ts";
+import { useSyncState } from "./refresh.ts";
+
+type Line = Pick<
+  ComponentProps<typeof Stack.Toolbar.MenuAction>,
+  "icon" | "subtitle" | "onPress"
+> & { key: string; title: string };
+
+/**
+ * The avatar button and its menu, as an element for a `Stack.Toolbar`: the
+ * toolbar reads its children's props instead of rendering them, so it takes
+ * no component of ours. The badge and the first lines say whether the phone
+ * is offline or holds changes the server does not have yet.
+ */
+export function useAccountMenu() {
+  const { t } = useTranslation(["sync", "common"]);
+  const format = useFormat();
+  const user = useSession().user;
+  const { offline, update, syncedAt } = useSyncState();
+  const waiting = useLocalData(waitingCount);
+  const refused = useLocalData(listRefused).length;
+  const confirmSignOut = useConfirmSignOut();
+
+  const lines: Line[] = [];
+  if (offline) {
+    lines.push({
+      key: "offline",
+      icon: "wifi.slash",
+      title: t("status.offline"),
+      subtitle:
+        syncedAt === null
+          ? undefined
+          : isToday(syncedAt)
+            ? t("status.refreshedToday", { time: format.time(syncedAt) })
+            : t("status.refreshedOn", { date: format.dateTime(syncedAt) }),
+    });
+  }
+  if (waiting > 0) {
+    lines.push({
+      key: "waiting",
+      icon: "clock.arrow.circlepath",
+      title: t("status.waiting", { count: waiting }),
+    });
+  }
+  if (refused > 0) {
+    lines.push({
+      key: "refused",
+      icon: "exclamationmark.triangle",
+      title: t("status.notSent"),
+      subtitle: t("status.notSentCount", { count: refused }),
+      onPress: () => router.push("/not-sent"),
+    });
+  }
+  if (update) {
+    lines.push({
+      key: "update",
+      icon: "arrow.down.circle",
+      title:
+        update === "app" ? t("status.updateApp") : t("status.updateServer"),
+      subtitle:
+        update === "app"
+          ? t("status.updateAppHint")
+          : t("status.updateServerHint"),
+    });
+  }
+
+  const badgeColor =
+    refused > 0 || update !== null
+      ? colors.danger
+      : offline || waiting > 0
+        ? colors.inkMuted
+        : undefined;
+
+  const askToSignOut = async () => {
+    if (user && (await confirmSignOut(user.name, unsentCount()))) signOut();
+  };
+
+  return (
+    <Stack.Toolbar.Menu
+      icon="person.crop.circle"
+      accessibilityLabel={t("common:account.menu", { name: user?.name })}
+      accessibilityHint={
+        lines.map((line) => line.title).join(", ") || undefined
+      }
+    >
+      {badgeColor && (
+        <Stack.Toolbar.Badge style={{ backgroundColor: badgeColor }} />
+      )}
+      {lines.length > 0 && (
+        <Stack.Toolbar.Menu inline>
+          {lines.map(({ key, title, onPress, ...line }) => (
+            <Stack.Toolbar.MenuAction
+              key={key}
+              {...line}
+              // A line that only informs cannot be chosen.
+              disabled={!onPress}
+              onPress={onPress}
+            >
+              {title}
+            </Stack.Toolbar.MenuAction>
+          ))}
+        </Stack.Toolbar.Menu>
+      )}
+      <Stack.Toolbar.Menu inline title={user?.name}>
+        <Stack.Toolbar.MenuAction
+          icon="rectangle.portrait.and.arrow.right"
+          destructive
+          onPress={askToSignOut}
+        >
+          {t("common:account.signOut")}
+        </Stack.Toolbar.MenuAction>
+      </Stack.Toolbar.Menu>
+    </Stack.Toolbar.Menu>
+  );
+}

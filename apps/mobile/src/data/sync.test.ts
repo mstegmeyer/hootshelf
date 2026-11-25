@@ -17,7 +17,7 @@ import {
 } from "./queue.ts";
 import { getMyReading, householdReading } from "./reading.ts";
 import { meta, prepareLocalDb, queuedChange } from "./schema.ts";
-import { sync, wipe } from "./sync.ts";
+import { sync, syncState, wipe } from "./sync.ts";
 import { ok, queueHousehold, tablesOf } from "./test/fixture.ts";
 
 const setup = () => queueHousehold(createTestApp());
@@ -527,6 +527,73 @@ describe("the queue and the copy", () => {
     expect(await sync(h.db, h.server)).toEqual({ status: "signed-out" });
     expect(queue(h)).toEqual([]);
     expect(Object.values(tablesOf(h.db)).flat()).toEqual([]);
+  });
+});
+
+describe("what the runs found", () => {
+  test("is kept with the copy until the copy is emptied", async () => {
+    const h = await setup();
+    const unknown = { offline: false, update: null, syncedAt: null };
+    expect(syncState(h.db)).toEqual(unknown);
+
+    const before = Date.now();
+    await expectSynced(h);
+    const { syncedAt } = syncState(h.db);
+    expect(syncedAt).toBeGreaterThanOrEqual(before);
+    expect(syncState(h.db)).toEqual({ offline: false, update: null, syncedAt });
+
+    h.net.fault = () => "fail";
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    expect(syncState(h.db)).toEqual({ offline: true, update: null, syncedAt });
+    prepareLocalDb(h.db);
+    expect(syncState(h.db)).toEqual({ offline: true, update: null, syncedAt });
+
+    const offeringFormat2 = {
+      ...h.server,
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        return pathOf(request) === "/api/v1/instance"
+          ? Response.json({
+              setupRequired: false,
+              version: "2.0.0",
+              syncFormats: [2],
+            })
+          : h.net.fetch(request);
+      },
+    };
+    await sync(h.db, offeringFormat2);
+    expect(syncState(h.db)).toEqual({
+      offline: false,
+      update: "app",
+      syncedAt,
+    });
+    await sync(h.db, h.server);
+    expect(syncState(h.db)).toEqual({ offline: true, update: "app", syncedAt });
+
+    h.net.fault = (request) =>
+      pathOf(request) === "/api/v1/sync/pull" ? 500 : undefined;
+    await sync(h.db, h.server);
+    expect(syncState(h.db)).toEqual({ offline: false, update: null, syncedAt });
+
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "want",
+      date: "2026-11-20",
+    });
+    h.net.fault = (request) => (isQueued(request) ? "fail" : undefined);
+    await sync(h.db, h.server);
+    expect(syncState(h.db)).toEqual({ offline: true, update: null, syncedAt });
+
+    await expectSynced(h);
+    expect(syncState(h.db)).toEqual({
+      offline: false,
+      update: null,
+      syncedAt: expect.any(Number),
+    });
+    expect(syncState(h.db).syncedAt).toBeGreaterThanOrEqual(syncedAt ?? 0);
+
+    wipe(h.db);
+    expect(syncState(h.db)).toEqual(unknown);
   });
 });
 
