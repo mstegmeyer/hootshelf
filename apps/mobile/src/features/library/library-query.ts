@@ -1,0 +1,41 @@
+import { useSyncExternalStore } from "react";
+import type { LibraryQuery } from "../../data/library.ts";
+
+// The Library's search, filters and sort, shared with its sort-and-filter
+// sheet, which is a screen of its own. They last until the app is closed.
+let query: LibraryQuery = {};
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useLibraryQuery() {
+  return useSyncExternalStore(subscribe, () => query);
+}
+
+export function changeLibraryQuery(changes: Partial<LibraryQuery>) {
+  query = { ...query, ...changes };
+  for (const listener of listeners) listener();
+}
+
+/** Anything the sheet sets; the filter button shows a dot for it. */
+export const hasSortOrFilters = (q: LibraryQuery) =>
+  Boolean(q.sort || q.format || q.availability || q.reading || q.genre);
+
+export const hasSearchOrFilters = (q: LibraryQuery) =>
+  Boolean(q.q?.trim() || q.locationId || hasSortOrFilters(q));
+
+export const sorts = ["added", "title", "author"] as const;
+export const formats = ["print", "ebook"] as const;
+export const availabilities = ["shelf", "lent"] as const;
+export const readingFilters = [
+  "want",
+  "reading",
+  "read",
+  "abandoned",
+  "none",
+] as const;

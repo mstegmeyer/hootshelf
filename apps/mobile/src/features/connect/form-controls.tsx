@@ -69,6 +69,29 @@ export function PrimaryButton({
   );
 }
 
+export function SecondaryButton({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        styles.secondary,
+        pressed && styles.secondaryPressed,
+      ]}
+    >
+      <Text style={[styles.buttonLabel, styles.secondaryLabel]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   field: { gap: 6 },
   label: {
@@ -99,4 +122,11 @@ const styles = StyleSheet.create({
   buttonPressed: { backgroundColor: colors.accentHover },
   buttonDisabled: { opacity: 0.6 },
   buttonLabel: { fontSize: 16, fontWeight: "600", color: colors.white },
+  secondary: {
+    borderWidth: 1,
+    borderColor: colors.control,
+    backgroundColor: colors.surface,
+  },
+  secondaryPressed: { backgroundColor: colors.ground },
+  secondaryLabel: { fontWeight: "500", color: colors.ink },
 });

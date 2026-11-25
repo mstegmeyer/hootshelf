@@ -1,1 +1,25 @@
-export { TabStack as default } from "../../../features/shell/tab-stack.tsx";
+import { Stack } from "expo-router";
+import { TabStack } from "../../../features/shell/tab-stack.tsx";
+import { colors } from "../../../theme.ts";
+
+export default function LibraryLayout() {
+  return (
+    <TabStack>
+      <Stack.Screen
+        name="books/[id]"
+        options={{ title: "", headerLargeTitle: false }}
+      />
+      <Stack.Screen
+        name="sort-and-filter"
+        options={{
+          presentation: "formSheet",
+          // Its own header would overlap the sheet's content.
+          headerShown: false,
+          sheetGrabberVisible: true,
+          sheetAllowedDetents: [0.7, 1],
+          contentStyle: { backgroundColor: colors.ground },
+        }}
+      />
+    </TabStack>
+  );
+}

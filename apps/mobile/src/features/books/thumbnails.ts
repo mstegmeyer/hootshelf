@@ -1,0 +1,103 @@
+import { isNotNull } from "drizzle-orm";
+import { Directory, File, Paths } from "expo-file-system";
+import { getNetworkStateAsync, NetworkStateType } from "expo-network";
+import { coverUrls } from "../../data/library.ts";
+import { book } from "../../data/schema.ts";
+import { localDb } from "../../local-db.ts";
+
+// Cover thumbnails live in the documents folder rather than in expo-image's
+// cache, which iOS may empty and which forgets files after a week: offline,
+// the Library shows only what is here.
+const folder = new Directory(Paths.document, "thumbnails");
+
+// Every address carries the cover's version, so a file never goes stale.
+const fileName = (thumbnailUrl: string) =>
+  thumbnailUrl.replace(/[^\w.-]+/g, "_");
+
+let names: Set<string> | undefined;
+let generation = 0;
+
+function downloaded() {
+  if (names === undefined) {
+    folder.create({ idempotent: true });
+    // Records rather than `list()`, which makes a native object per file and
+    // takes most of a second for a few thousand.
+    names = new Set(
+      folder
+        .listAsRecords()
+        .map(({ uri }) => uri.slice(uri.lastIndexOf("/") + 1)),
+    );
+  }
+  return names;
+}
+
+/** The thumbnail's file on the phone, or null when it is not downloaded. */
+export function thumbnailFile(thumbnailUrl: string): string | null {
+  const name = fileName(thumbnailUrl);
+  return downloaded().has(name) ? new File(folder, name).uri : null;
+}
+
+const parallelDownloads = 6;
+let running = false;
+
+/**
+ * Downloads the thumbnails of every book that has a cover and deletes those
+ * no book uses any more. Only on Wi-Fi (thousands of covers are 50 to 100
+ * MB); a call while a run is in progress does nothing.
+ */
+export async function downloadThumbnails(server: string, token: string) {
+  if (running) return;
+  running = true;
+  const started = generation;
+  try {
+    const wanted = new Map<string, string>();
+    for (const row of localDb
+      .select({ id: book.id, coverPath: book.coverPath })
+      .from(book)
+      .where(isNotNull(book.coverPath))
+      .all()) {
+      const url = coverUrls(row.id, row.coverPath).thumbnailUrl;
+      if (url) wanted.set(fileName(url), url);
+    }
+    const have = downloaded();
+    for (const name of have) {
+      if (wanted.has(name)) continue;
+      new File(folder, name).delete();
+      have.delete(name);
+    }
+
+    const missing = [...wanted].filter(([name]) => !have.has(name));
+    for (let i = 0; i < missing.length; i += parallelDownloads) {
+      if (generation !== started || !(await onWifi())) return;
+      const results = await Promise.allSettled(
+        missing.slice(i, i + parallelDownloads).map(async ([name, url]) => {
+          await File.downloadFileAsync(
+            `${server}${url}`,
+            new File(folder, name),
+            {
+              headers: { Authorization: `Bearer ${token}` },
+              idempotent: true,
+            },
+          );
+          have.add(name);
+        }),
+      );
+      // The server stopped answering; the next refresh tries again.
+      if (results.every((result) => result.status === "rejected")) return;
+    }
+  } finally {
+    running = false;
+  }
+}
+
+async function onWifi() {
+  const { type } = await getNetworkStateAsync();
+  return type === NetworkStateType.WIFI;
+}
+
+/** Deletes every thumbnail, with the rest of the phone's copy. */
+export function clearThumbnails() {
+  generation++;
+  if (folder.exists) folder.delete();
+  names = undefined;
+}

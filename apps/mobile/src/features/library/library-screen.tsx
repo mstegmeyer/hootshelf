@@ -1,18 +1,52 @@
-import { Stack } from "expo-router";
+import { FlashList } from "@shopify/flash-list";
+import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { RefreshControl, ScrollView, StyleSheet, Text } from "react-native";
-import { type LibrarySummary, librarySummary } from "../../data/library.ts";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import type { SearchBarCommands } from "react-native-screens";
+import {
+  type LibraryQuery,
+  type LibrarySummary,
+  librarySummary,
+  listLibrary,
+} from "../../data/library.ts";
+import { listLocations } from "../../data/locations.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { formatPath } from "../locations/path.ts";
 import { signOut, useSession } from "../session/session.ts";
 import { refresh } from "../sync/refresh.ts";
+import { GridBook } from "./grid-book.tsx";
+import {
+  changeLibraryQuery,
+  hasSearchOrFilters,
+  hasSortOrFilters,
+  useLibraryQuery,
+} from "./library-query.ts";
+import { Pill } from "./pill.tsx";
+
+// The grid's outer margin and the space between its columns, as on the web.
+const margin = 16;
+const gap = 12;
 
 export function LibraryScreen() {
   const { t } = useTranslation(["library", "common"]);
-  const name = useSession().user?.name ?? "";
+  const user = useSession().user;
+  const query = useLibraryQuery();
+  const { items } = useLocalData((db) =>
+    listLibrary(db, user?.id ?? "", query),
+  );
   const summary = useLocalData(librarySummary);
+  const coverWidth = (useWindowDimensions().width - 2 * margin - 2 * gap) / 3;
+  const searchBar = useRef<SearchBarCommands>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const pullToRefresh = async () => {
@@ -24,14 +58,38 @@ export function LibraryScreen() {
     }
   };
 
+  const clearSearchAndFilters = () => {
+    searchBar.current?.clearText();
+    changeLibraryQuery({
+      q: undefined,
+      locationId: undefined,
+      availability: undefined,
+      format: undefined,
+      reading: undefined,
+      genre: undefined,
+      sort: undefined,
+    });
+  };
+
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.library") }} />
+      <Stack.SearchBar
+        ref={searchBar}
+        placeholder={t("searchPlaceholder")}
+        // iOS would hide it until the list is pulled down; the board and the
+        // web show it from the start.
+        hideWhenScrolling={false}
+        onChangeText={(event) =>
+          changeLibraryQuery({ q: event.nativeEvent.text })
+        }
+        onCancelButtonPress={() => changeLibraryQuery({ q: undefined })}
+      />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Menu
           icon="person.crop.circle"
-          accessibilityLabel={t("common:account.menu", { name })}
-          title={name}
+          accessibilityLabel={t("common:account.menu", { name: user?.name })}
+          title={user?.name}
         >
           <Stack.Toolbar.MenuAction
             icon="rectangle.portrait.and.arrow.right"
@@ -42,20 +100,120 @@ export function LibraryScreen() {
           </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
         <Stack.Toolbar.Button
+          icon="line.3.horizontal.decrease"
+          accessibilityLabel={t("sheet.title")}
+          accessibilityHint={
+            hasSortOrFilters(query) ? t("sheet.active") : undefined
+          }
+          onPress={() => router.push("/sort-and-filter")}
+        >
+          {hasSortOrFilters(query) && (
+            <Stack.Toolbar.Badge style={styles.dot} />
+          )}
+        </Stack.Toolbar.Button>
+        <Stack.Toolbar.Button
           icon="plus"
           accessibilityLabel={t("common:nav.addBook")}
         />
       </Stack.Toolbar>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />
+      <FlashList
+        data={items}
+        numColumns={3}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <View style={styles.cell}>
+            <GridBook item={item} width={coverWidth} />
+          </View>
+        )}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.summary}>{summaryText(t, summary)}</Text>
+            <Pills query={query} total={summary.books} />
+          </View>
         }
-      >
-        <Text style={styles.summary}>{summaryText(t, summary)}</Text>
-      </ScrollView>
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            {hasSearchOrFilters(query) ? (
+              <>
+                <Text style={styles.emptyText}>{t("noMatches")}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={clearSearchAndFilters}
+                  style={styles.emptyAction}
+                >
+                  <Text style={styles.emptyActionText}>
+                    {t("clearFilters")}
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
+              <Text style={styles.emptyText}>{t("empty")}</Text>
+            )}
+          </View>
+        }
+        contentInsetAdjustmentBehavior="automatic"
+        // Otherwise a changed filter scrolls to wherever the first book
+        // shown before is now.
+        maintainVisibleContentPosition={{ disabled: true }}
+        contentContainerStyle={styles.grid}
+        keyboardDismissMode="on-drag"
+        refreshing={refreshing}
+        onRefresh={pullToRefresh}
+      />
     </>
+  );
+}
+
+/** "All", the top-level places, the nested place chosen, "Lent out", "E-books". */
+function Pills({ query, total }: { query: LibraryQuery; total: number }) {
+  const { t } = useTranslation("library");
+  const locations = useLocalData(listLocations);
+  const selected = locations.find((node) => node.id === query.locationId);
+  const toggle = <K extends "availability" | "format">(
+    key: K,
+    value: NonNullable<LibraryQuery[K]>,
+  ) => changeLibraryQuery({ [key]: query[key] === value ? undefined : value });
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.pills}
+    >
+      <Pill
+        label={t("all")}
+        count={total}
+        pressed={!query.locationId}
+        onPress={() => changeLibraryQuery({ locationId: undefined })}
+      />
+      {locations
+        .filter((node) => node.parentId === null)
+        .map((place) => (
+          <Pill
+            key={place.id}
+            label={place.name}
+            pressed={query.locationId === place.id}
+            onPress={() => changeLibraryQuery({ locationId: place.id })}
+          />
+        ))}
+      {selected?.parentId && (
+        <Pill
+          label={formatPath(selected.path)}
+          pressed
+          onPress={() => changeLibraryQuery({ locationId: undefined })}
+        />
+      )}
+      <Pill
+        label={t("lentOutFilter")}
+        pressed={query.availability === "lent"}
+        onPress={() => toggle("availability", "lent")}
+      />
+      <Pill
+        label={t("ebooksFilter")}
+        pressed={query.format === "ebook"}
+        onPress={() => toggle("format", "ebook")}
+      />
+    </ScrollView>
   );
 }
 
@@ -70,6 +228,35 @@ function summaryText(t: TFunction<"library">, summary: LibrarySummary) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingBottom: 24 },
-  summary: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
+  grid: { paddingHorizontal: margin - gap / 2, paddingBottom: 24 },
+  cell: { paddingHorizontal: gap / 2, paddingBottom: 16 },
+  header: { marginHorizontal: gap / 2 - margin, marginBottom: 4 },
+  summary: {
+    paddingHorizontal: margin,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.inkMuted,
+  },
+  pills: { paddingHorizontal: margin, gap: 8 },
+  dot: { backgroundColor: colors.accent },
+  empty: {
+    marginTop: 8,
+    marginHorizontal: gap / 2,
+    paddingHorizontal: 24,
+    paddingVertical: 48,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+  },
+  emptyText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.inkMuted,
+    textAlign: "center",
+  },
+  emptyAction: { minHeight: 44, justifyContent: "center" },
+  emptyActionText: { fontSize: 14, fontWeight: "600", color: colors.accent },
 });

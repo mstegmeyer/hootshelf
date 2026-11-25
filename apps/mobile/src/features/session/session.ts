@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { wipe } from "../../data/sync.ts";
 import { localDb } from "../../local-db.ts";
+import { clearThumbnails } from "../books/thumbnails.ts";
 
 export type User = { id: string; name: string; role: string };
 
@@ -55,6 +56,7 @@ export function signedIn(server: string, token: string, user: User) {
     (previous.id !== user.id || session.server !== server)
   ) {
     wipe(localDb);
+    clearThumbnails();
   }
   update({ server, token, user });
 }
@@ -80,5 +82,6 @@ export function signOut() {
     }).catch(() => {});
   }
   wipe(localDb);
+  clearThumbnails();
   update({ server, token: null, user: null });
 }
