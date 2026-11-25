@@ -16,7 +16,15 @@ import {
 import { dataChanged } from "./version.ts";
 
 /** Where the server is and who is signed in, as `createApi` takes them. */
-export type Server = { baseUrl: string; token: string; fetch?: typeof fetch };
+export type Server = {
+  baseUrl: string;
+  token: string;
+  fetch?: typeof fetch;
+  /** How long one request, answer included, may take; 30 seconds if absent. */
+  timeoutMs?: number;
+};
+
+const defaultTimeoutMs = 30_000;
 
 export type SyncResult =
   /** Everything waiting was sent, refused or not, and the copy pulled. */
@@ -104,12 +112,33 @@ export function wipe(db: LocalDb) {
   dataChanged();
 }
 
-/** The answer, or undefined when the request did not get one. */
-async function reach<Res>(request: () => Promise<Res>) {
+/**
+ * What `request` found out, or undefined when it got no answer in time. The
+ * request gets a `fetch` that is aborted when the limit passes, and a server
+ * that never answers is treated like one that cannot be reached. Reading the
+ * answer's body belongs inside `request`, so that it is limited too.
+ */
+async function reach<Res>(
+  server: Server,
+  request: (fetchLimited: typeof fetch) => Promise<Res>,
+) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(undefined);
+    }, server.timeoutMs ?? defaultTimeoutMs);
+  });
+  const fetchLimited: typeof fetch = (input, init) =>
+    (server.fetch ?? fetch)(input, { ...init, signal: controller.signal });
   try {
-    return await request();
+    const answer = await Promise.race([request(fetchLimited), expired]);
+    return controller.signal.aborted ? undefined : answer;
   } catch {
     return undefined;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -124,8 +153,8 @@ const isTransient = (status: number) =>
 
 type Queued = typeof queuedChange.$inferSelect;
 
-const send = (server: Server, change: Queued) =>
-  (server.fetch ?? fetch)(`${server.baseUrl}/api/v1${change.path}`, {
+const send = (fetchLimited: typeof fetch, server: Server, change: Queued) =>
+  fetchLimited(`${server.baseUrl}/api/v1${change.path}`, {
     method: change.method,
     headers: {
       Authorization: `Bearer ${server.token}`,
@@ -178,15 +207,19 @@ function settle(
 async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
   const wipesBefore = wipes.get(db) ?? 0;
   const wiped = () => (wipes.get(db) ?? 0) !== wipesBefore;
-  const api = createApi(server.baseUrl, server.token, server.fetch);
+  const apiOver = (fetchLimited: typeof fetch) =>
+    createApi(server.baseUrl, server.token, fetchLimited);
 
-  const instance = await reach(() => api.instance.$get());
+  const checked = await reach(server, async (fetchLimited) => {
+    const res = await apiOver(fetchLimited).instance.$get();
+    const info = res.ok ? await res.json().catch(() => undefined) : undefined;
+    return { res, info };
+  });
   if (wiped()) return signedOut;
-  if (!instance) return unreachable(db);
+  if (!checked) return unreachable(db);
   remember(db, { offline: false });
-  if (!instance.ok) return failed(instance);
-  const info = await reach(() => instance.json());
-  if (wiped()) return signedOut;
+  if (!checked.res.ok) return failed(checked.res);
+  const { info } = checked;
   // Servers from before the phone app do not list sync formats at all.
   const formats: unknown = info?.syncFormats;
   if (!Array.isArray(formats) || !formats.includes(syncFormat)) {
@@ -214,27 +247,35 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
       .set({ attempts: change.attempts + 1, lastAttemptAt: Date.now() })
       .where(eq(queuedChange.seq, change.seq))
       .run();
-    const res = await reach(() => send(server, change));
+    const sent = await reach(server, async (fetchLimited) => {
+      const res = await send(fetchLimited, server, change);
+      const refusal =
+        !res.ok && !isTransient(res.status) && res.status >= 400
+          ? await errorOf(res)
+          : undefined;
+      return { res, refusal };
+    });
     if (wiped()) return signedOut;
-    if (!res) return unreachable(db);
+    if (!sent) return unreachable(db);
+    const { res, refusal } = sent;
     if (res.ok) {
       settle(db, change);
       continue;
     }
-    if (isTransient(res.status) || res.status < 400) return failed(res);
-    const error = await errorOf(res);
-    if (wiped()) return signedOut;
-    settle(db, change, error);
+    if (!refusal) return failed(res);
+    settle(db, change, refusal);
   }
 
-  const pulled = await reach(() =>
-    api.sync.pull.$post({ json: pullRequest(db) }),
-  );
+  const request = pullRequest(db);
+  const answer = await reach(server, async (fetchLimited) => {
+    const res = await apiOver(fetchLimited).sync.pull.$post({ json: request });
+    const body = res.ok ? await res.json().catch(() => undefined) : undefined;
+    return { res, body };
+  });
   if (wiped()) return signedOut;
-  if (!pulled) return unreachable(db);
+  if (!answer) return unreachable(db);
+  const { res: pulled, body: response } = answer;
   if (!pulled.ok) return failed(pulled);
-  const response = await reach(() => pulled.json());
-  if (wiped()) return signedOut;
   if (!response) return { status: "server-error", httpStatus: pulled.status };
   const replaced = db.transaction((tx) => {
     const names = applyPull(tx, response);

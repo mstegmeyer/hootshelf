@@ -417,6 +417,42 @@ describe("a run that stops", () => {
   });
 });
 
+describe("a server that never answers", () => {
+  const stalls: [string, (request: Request) => boolean, boolean][] = [
+    ["the instance check", (r) => pathOf(r) === "/api/v1/instance", true],
+    ["a queued change", (r) => isQueued(r), true],
+    ["the pull", (r) => pathOf(r) === "/api/v1/sync/pull", false],
+  ];
+
+  test.each(stalls)(
+    "on %s ends the run offline and keeps the queue",
+    async (_name, stalled, keepsQueue) => {
+      const h = await setup();
+      setReadingStatus(h.db, h.actor, {
+        bookId: h.books.momo,
+        status: "want",
+        date: "2026-11-20",
+      });
+      logProgress(h.db, h.actor, {
+        bookId: h.books.dune,
+        date: "2026-11-20",
+        page: 200,
+      });
+      const waiting = queue(h);
+      const server = { ...h.server, timeoutMs: 50 };
+
+      h.net.fault = (request) => (stalled(request) ? "hang" : undefined);
+      const started = Date.now();
+      expect(await sync(h.db, server)).toEqual({ status: "offline" });
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(syncState(h.db).offline).toBe(true);
+      expect(queue(h)).toEqual(keepsQueue ? waiting : []);
+
+      await expectSynced(h);
+    },
+  );
+});
+
 describe("sync formats", () => {
   test("sends and pulls nothing when the server does not offer the app's format", async () => {
     const h = await setup();

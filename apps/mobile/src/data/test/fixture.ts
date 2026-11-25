@@ -91,9 +91,10 @@ export async function signInAdmin(server: TestApp) {
 /**
  * What the test transport does with a request instead of delivering it:
  * fail as a network does before the server sees it (`fail`) or after the
- * server handled it (`drop`), or answer with a status without reaching it.
+ * server handled it (`drop`), answer with a status without reaching it, or
+ * never answer at all (`hang`) until the request is aborted.
  */
-export type Fault = "fail" | "drop" | number;
+export type Fault = "fail" | "drop" | "hang" | number;
 
 /**
  * A `fetch` to the test app that fails where `fault` says and lists the
@@ -112,6 +113,13 @@ export function transport(server: TestApp) {
         init,
       );
       const fault = await control.fault(request.clone());
+      if (fault === "hang") {
+        await new Promise<never>((_, reject) => {
+          const abort = () => reject(new DOMException("Aborted", "AbortError"));
+          if (request.signal.aborted) abort();
+          request.signal.addEventListener("abort", abort);
+        });
+      }
       if (fault === "fail") throw new TypeError("Network request failed");
       if (typeof fault === "number") {
         return Response.json(
