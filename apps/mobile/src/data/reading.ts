@@ -64,7 +64,7 @@ const activeBorrow = and(
 const borrowed = sql`exists (select 1 from ${loan} where ${activeBorrow})`;
 const borrowedFrom = sql<
   string | null
->`(select ${contact.name} from ${loan} join ${contact} on ${contact.id} = ${loan.contactId} where ${activeBorrow} order by ${loan.startedOn} desc limit 1)`;
+>`(select ${contact.name} from ${loan} join ${contact} on ${contact.id} = ${loan.contactId} where ${activeBorrow} order by ${loan.startedOn} desc, ${loan.id} limit 1)`;
 
 const listColumns = {
   id: reading.id,

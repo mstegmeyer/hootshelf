@@ -76,7 +76,7 @@ function daysPassed(year: number) {
   return days(end) - days(`${year}-01-01`) + 1;
 }
 
-/** Books per genre, most first; books without a genre last. */
+/** Books per genre, most first, equal counts by genre id; books without a genre last. */
 function perGenre(reads: { genre: GenreRef | null }[]) {
   const counts = new Map<
     string | null,
@@ -90,7 +90,9 @@ function perGenre(reads: { genre: GenreRef | null }[]) {
   }
   return [...counts.values()].sort(
     (a, b) =>
-      Number(a.genre === null) - Number(b.genre === null) || b.books - a.books,
+      Number(a.genre === null) - Number(b.genre === null) ||
+      b.books - a.books ||
+      (a.genre?.id ?? "").localeCompare(b.genre?.id ?? ""),
   );
 }
 

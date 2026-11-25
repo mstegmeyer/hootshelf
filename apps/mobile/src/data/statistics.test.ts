@@ -2,7 +2,7 @@ import { createTestApp } from "@hootshelf/server/test";
 import { describe, expect, test } from "vitest";
 import { applyPull } from "./pull.ts";
 import type { LocalDb } from "./schema.ts";
-import { listMembers, type Statistics, statistics } from "./statistics.ts";
+import { listMembers, statistics } from "./statistics.ts";
 import {
   type Api,
   buildLibrary,
@@ -92,21 +92,6 @@ function serverToday() {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
-/**
- * The server leaves the order of genres finished equally often to the
- * database, so both sides are compared with those in a fixed order.
- */
-const withTiesSorted = (stats: Statistics | null) =>
-  stats && {
-    ...stats,
-    byGenre: [...stats.byGenre].sort(
-      (a, b) =>
-        Number(a.genre === null) - Number(b.genre === null) ||
-        b.books - a.books ||
-        (a.genre?.id ?? "").localeCompare(b.genre?.id ?? ""),
-    ),
-  };
-
 describe("statistics parity", () => {
   test("equal GET /statistics for every member, the household and year", async () => {
     const { db, admin, member, namesake } = await setup();
@@ -121,9 +106,7 @@ describe("statistics parity", () => {
           }),
         );
         const local = statistics(db, userId, year, today);
-        expect(withTiesSorted(local), `${userId} ${year}`).toEqual(
-          withTiesSorted(remote),
-        );
+        expect(local, `${userId} ${year}`).toEqual(remote);
       }
     }
 

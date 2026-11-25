@@ -27,8 +27,8 @@ import {
  * Cases the shared fixture lacks: a book wanted while only borrowed (from two
  * people), one wanted after its loan was returned, one wanted again after
  * being finished, finished reads in several years and on the same day, more
- * undated and abandoned reads, and a third member with the same name as the
- * second.
+ * undated and abandoned reads, a book borrowed from two people on the same
+ * day, and a third member with the same name as the second.
  */
 async function addReadingCases(server: TestApp, library: Library) {
   const { admin, member, books } = library;
@@ -89,6 +89,27 @@ async function addReadingCases(server: TestApp, library: Library) {
   await setStatus(member.api, books.ebook, "want");
   await setStatus(member.api, books.hobbit, "want");
 
+  const sameDayBorrow = await ok(
+    api.books.$post({
+      json: {
+        title: "Two Lenders",
+        authors: [],
+        borrowedFrom: { name: "Anna" },
+        borrowedOn: "2026-10-25",
+      },
+    }),
+  );
+  await ok(
+    api.loans.borrowed.$post({
+      json: {
+        bookId: sameDayBorrow.id,
+        contact: { name: "Zoe" },
+        startedOn: "2026-10-25",
+      },
+    }),
+  );
+  await setStatus(member.api, sameDayBorrow.id, "reading");
+
   await setStatus(api, books.frankenstein, "reading", "2025-05-01");
   await finish(api, books.frankenstein, "2025-06-01");
   await finish(api, books.apples, "2025-06-01");
@@ -115,7 +136,11 @@ async function addReadingCases(server: TestApp, library: Library) {
   await setStatus(namesake.api, books.dune, "reading");
   await finish(namesake.api, books.momo, "2026-11-02");
 
-  return { namesake, returnedBorrow: returnedBorrow.id };
+  return {
+    namesake,
+    returnedBorrow: returnedBorrow.id,
+    sameDayBorrow: sameDayBorrow.id,
+  };
 }
 
 async function setup() {
@@ -165,7 +190,8 @@ describe("reading parity", () => {
   });
 
   test("the lists cover the cases they are meant to", async () => {
-    const { db, admin, member, books, returnedBorrow } = await setup();
+    const { db, admin, member, books, returnedBorrow, sameDayBorrow } =
+      await setup();
     const bookIds = (list: { items: { book: { id: string } }[] }) =>
       list.items.map((item) => item.book.id);
 
@@ -183,6 +209,15 @@ describe("reading parity", () => {
       books.wanted,
     ]);
     expect(bookIds(listWanted(db, member.id, "within"))).toContain(books.ebook);
+
+    const lenders = await ok(admin.api.loans.borrowed.$get({ query: {} }));
+    const firstLoan = lenders.items
+      .filter((l) => l.book.id === sameDayBorrow)
+      .sort((a, b) => a.id.localeCompare(b.id))[0];
+    expect(
+      listCurrent(db, member.id).items.find((i) => i.book.id === sameDayBorrow)
+        ?.borrowedFrom,
+    ).toBe(firstLoan?.contact.name);
 
     const sameDay = listFinished(db, admin.id, 2025);
     expect(bookIds(sameDay).sort()).toEqual(

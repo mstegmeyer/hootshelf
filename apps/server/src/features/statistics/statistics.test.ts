@@ -205,6 +205,23 @@ describe("statistics", () => {
     expect(breakdown(await stats(2023))).toEqual([]);
   });
 
+  it("orders genres finished equally often by genre id", async () => {
+    const { call, mara, readThrough, stats } = await setup();
+    const genres: { id: string }[] = (await call("/genres")).body.items;
+    const tied = genres.slice(0, 2).map((g) => g.id);
+    for (const genreId of [...tied].reverse()) {
+      const book = (
+        await call("/books", "POST", { title: "Book", genreId, copy: {} })
+      ).body.id as string;
+      readThrough(mara, book, "read", "2025-01-01");
+    }
+
+    const result = await stats(2025, mara);
+    expect(
+      result.byGenre.map((g: { genre: { id: string } }) => g.genre.id),
+    ).toEqual([...tied].sort());
+  });
+
   it("lists the members and rejects an unknown user", async () => {
     const { call } = await setup();
     expect((await call("/statistics/members")).body).toMatchObject([

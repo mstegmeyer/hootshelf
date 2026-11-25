@@ -121,7 +121,7 @@ export const owned = sql`(exists (select 1 from "copy" where "copy"."book_id" = 
 const borrowed = sql`exists (select 1 from "loan" where "loan"."book_id" = "reading"."book_id" and "loan"."direction" = 'borrowed' and "loan"."ended_on" is null)`;
 const borrowedFrom = sql<
   string | null
->`(select "contact"."name" from "loan" join "contact" on "contact"."id" = "loan"."contact_id" where "loan"."book_id" = "reading"."book_id" and "loan"."direction" = 'borrowed' and "loan"."ended_on" is null order by "loan"."started_on" desc limit 1)`;
+>`(select "contact"."name" from "loan" join "contact" on "contact"."id" = "loan"."contact_id" where "loan"."book_id" = "reading"."book_id" and "loan"."direction" = 'borrowed' and "loan"."ended_on" is null order by "loan"."started_on" desc, "loan"."id" limit 1)`;
 
 /** The signed-in user's reading of a book with their earlier read-throughs. */
 export function getMyReading(db: Db, userId: string, bookId: string) {
