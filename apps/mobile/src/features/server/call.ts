@@ -66,6 +66,8 @@ export async function callServer<
     } = body?.error ?? {};
     throw new ApiError(res.status, code, message, details);
   }
+  // A delete answers 204 without a body to read.
+  if (res.status === 204) return undefined as Success<Res>;
   return (await res.json()) as Success<Res>;
 }
 
