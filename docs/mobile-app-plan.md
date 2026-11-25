@@ -19,6 +19,8 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - Signing out with unsent changes warns, then discards them and the phone's copy.
 - Places, Genres, Account and Users become native screens, built last.
 - Every member's reading entries are on every phone.
+- Search and sorting treat umlauts and accents like their base letters and ignore case for all letters (server and phone; "Mueller" does not find "Müller").
+- Being offline or having unsent changes shows as a badge on the avatar button, with the details in its menu; no line under the screen titles.
 
 ## Behaviour I assumed (say if any should differ)
 
@@ -34,6 +36,12 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 10. Native controls replace drawn ones: system tab bar with four tabs and "+" in the Library's navigation bar (the board has a centre button), large titles, header search, system sheets, system font for interface text with Literata for titles. To be revisited on the device after Phase 2.
 11. Sign-in as on the `AppConnect` board (address, email, password in the app); first-run setup is a small native form.
 12. Until cutover the new app installs next to the current one under a temporary bundle id.
+13. The avatar's menu lists what the badge stands for: offline with the time of the last refresh, the number of changes waiting, the "Not sent" list, and "update the app" or "update the server" when the two share no sync format. Refused changes and a format mismatch use an attention colour; offline and waiting changes a neutral one.
+14. Connecting takes two steps: the address is checked first, and the email and password fields appear once the server is found. There is no "Read the setup guide" link.
+15. Signing out always asks for confirmation, because it removes the copy from the phone, and names the unsent changes if there are any.
+16. After an expired session the sign-in screen says so in one line.
+17. Navigation bar buttons keep the system's colour.
+18. A queued change that depends on a refused one is refused too, and each is discarded separately in "Not sent".
 
 ## Stack
 
