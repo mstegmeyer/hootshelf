@@ -77,6 +77,10 @@ const loans = {
     submit: "Delete loan",
   },
   endBeforeStart: "A loan cannot end before it starts.",
+  refused: {
+    returned: "This loan has already been returned.",
+    invalid: "Check the name and the note.",
+  },
 };
 
 export default loans;

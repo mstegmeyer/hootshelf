@@ -63,4 +63,5 @@ export default {
       "Dadurch wird die Bibliothek von diesem Gerät entfernt, zusammen mit {{count}} Änderungen, die noch nicht gesendet wurden. Sie gehen verloren.",
   },
   expired: "Deine Sitzung ist abgelaufen.",
+  waitingMark: "Wird noch gesendet",
 } satisfies Translation<"sync">;

@@ -1,0 +1,71 @@
+import { Image } from "expo-image";
+import { useTranslation } from "react-i18next";
+import { StyleSheet, Text, View } from "react-native";
+import { waitingIds } from "../../data/queue.ts";
+import { colors } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
+
+/** The read-throughs, progress entries and loans whose changes wait to be sent. */
+export const useWaitingIds = () => useLocalData(waitingIds);
+
+/**
+ * Says that a change shown here has not reached the server yet. `iconOnly`
+ * is for places too narrow for the words, such as a cover.
+ */
+export function WaitingMark({ iconOnly = false }: { iconOnly?: boolean }) {
+  const { t } = useTranslation("sync");
+  const icon = (
+    <Image
+      source="sf:clock.arrow.circlepath"
+      tintColor={colors.inkMuted}
+      style={styles.icon}
+    />
+  );
+  if (iconOnly) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={t("waitingMark")}
+        style={styles.badge}
+      >
+        {icon}
+      </View>
+    );
+  }
+  return (
+    <View style={styles.mark}>
+      {icon}
+      <Text style={styles.text}>{t("waitingMark")}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  mark: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: "#e6e9e3",
+  },
+  icon: { width: 12, height: 12 },
+  text: {
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: "500",
+    color: colors.inkNav,
+  },
+  badge: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

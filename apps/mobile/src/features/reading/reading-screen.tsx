@@ -1,12 +1,19 @@
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { listFinished } from "../../data/reading.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useSession } from "../session/session.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { usePullToRefresh } from "../sync/refresh.ts";
 import { AbandonedReads } from "./abandoned-reads.tsx";
 import { CurrentReading } from "./current-reading.tsx";
 import { FinishedReads } from "./finished-reads.tsx";
@@ -15,7 +22,7 @@ import { UpNext, WantSection } from "./want-to-read.tsx";
 const segments = ["reading", "want", "finished", "abandoned"] as const;
 type Segment = (typeof segments)[number];
 
-/** The four reading lists of the web's Reading page at phone width, read only. */
+/** The four reading lists of the web's Reading page at phone width. */
 export function ReadingScreen() {
   const { t } = useTranslation(["reading", "common"]);
   const user = useSession().user;
@@ -24,6 +31,7 @@ export function ReadingScreen() {
     listFinished(db, user?.id ?? "", year),
   ).total;
   const [segment, setSegment] = useState<Segment>("reading");
+  const { refreshing, onRefresh } = usePullToRefresh();
 
   return (
     <>
@@ -31,6 +39,9 @@ export function ReadingScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         <View style={styles.header}>
           {user && (

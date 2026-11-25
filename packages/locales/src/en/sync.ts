@@ -61,6 +61,7 @@ const sync = {
       "This removes the library from this device, together with {{count}} changes that have not been sent. They will be lost.",
   },
   expired: "Your session has expired.",
+  waitingMark: "Waiting to send",
 };
 
 export default sync;

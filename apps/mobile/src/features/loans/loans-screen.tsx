@@ -1,29 +1,40 @@
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { type LoanItem, type LoanList, listLoans } from "../../data/loans.ts";
 import { fromIsoDate, toIsoDate, useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { NoneBox, Rows, Section } from "../books/section.tsx";
+import { RowButton } from "../connect/form-controls.tsx";
 import { PeopleCard } from "../contacts/people-card.tsx";
 import { formatPath } from "../locations/path.ts";
 import { Chevron } from "../shell/chevron.tsx";
+import { usePullToRefresh } from "../sync/refresh.ts";
+import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 
 const daysBetween = (from: string, to: string) =>
   Math.round(
     (fromIsoDate(to).getTime() - fromIsoDate(from).getTime()) / 86_400_000,
   );
 
-/** Lent out, borrowed and returned loans, and the people, read only. */
+/** Lent out, borrowed and returned loans, and the people. */
 export function LoansScreen() {
   const { t } = useTranslation(["loans", "common"]);
   const lent = useLocalData((db) => listLoans(db, "lent"));
   const borrowed = useLocalData((db) => listLoans(db, "borrowed"));
   const returned = useLocalData((db) => listLoans(db, "returned"));
   const [showReturned, setShowReturned] = useState(false);
+  const { refreshing, onRefresh } = usePullToRefresh();
 
   return (
     <>
@@ -31,6 +42,9 @@ export function LoansScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         <Text style={styles.summary}>
           {[
@@ -91,6 +105,7 @@ function LoanRow({
 }) {
   const { t } = useTranslation(["loans", "books"]);
   const format = useFormat();
+  const waiting = useWaitingIds().loans.has(loan.id);
   const open = () =>
     router.push({
       pathname: "/loans/books/[id]",
@@ -130,37 +145,45 @@ function LoanRow({
   ).filter((line) => line !== false);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[loan.book.title, ...lines]
-        .filter(Boolean)
-        .join(", ")}
-      onPress={open}
-      style={({ pressed }) => [
-        styles.row,
-        !first && styles.line,
-        pressed && styles.pressed,
-      ]}
-    >
-      <BookCover
-        id={loan.book.id}
-        title={loan.book.title}
-        authors={loan.book.authors}
-        thumbnailUrl={loan.book.thumbnailUrl}
-        size="spine"
-        width={36}
-      />
-      <View style={styles.text}>
-        <Text style={styles.title} numberOfLines={1}>
-          {loan.book.title}
-        </Text>
-        {lines.filter(Boolean).map((line) => (
-          <Text key={line} style={styles.note} numberOfLines={1}>
-            {line}
+    <View style={[styles.row, !first && styles.line]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[loan.book.title, ...lines]
+          .filter(Boolean)
+          .join(", ")}
+        onPress={open}
+        style={({ pressed }) => [styles.book, pressed && styles.pressed]}
+      >
+        <BookCover
+          id={loan.book.id}
+          title={loan.book.title}
+          authors={loan.book.authors}
+          thumbnailUrl={loan.book.thumbnailUrl}
+          size="spine"
+          width={36}
+        />
+        <View style={styles.text}>
+          <Text style={styles.title} numberOfLines={1}>
+            {loan.book.title}
           </Text>
-        ))}
-      </View>
-    </Pressable>
+          {lines.filter(Boolean).map((line) => (
+            <Text key={line} style={styles.note} numberOfLines={1}>
+              {line}
+            </Text>
+          ))}
+          {waiting && <WaitingMark />}
+        </View>
+      </Pressable>
+      {list !== "returned" && (
+        <RowButton
+          label={t("returnedShort")}
+          accessibilityLabel={t("markReturned")}
+          onPress={() =>
+            router.push({ pathname: "/return", params: { loanId: loan.id } })
+          }
+        />
+      )}
+    </View>
   );
 }
 
@@ -170,10 +193,12 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 14,
+    gap: 8,
+    paddingLeft: 14,
+    paddingRight: 8,
     paddingVertical: 10,
   },
+  book: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
   line: { borderTopWidth: 1, borderTopColor: colors.border },
   pressed: { opacity: 0.7 },
   text: { flex: 1, gap: 2 },

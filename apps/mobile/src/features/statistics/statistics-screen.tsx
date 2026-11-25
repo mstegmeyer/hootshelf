@@ -1,7 +1,14 @@
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { listMembers, statistics } from "../../data/statistics.ts";
 import { toIsoDate, useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
@@ -10,6 +17,7 @@ import { useGenreName } from "../genres/genre-name.ts";
 import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { usePullToRefresh } from "../sync/refresh.ts";
 import { BarRows } from "./bar-rows.tsx";
 import { Card } from "./card.tsx";
 import { MonthChart } from "./month-chart.tsx";
@@ -29,6 +37,7 @@ export function StatisticsScreen() {
   const [chosen, setChosen] = useState<string>();
   const members = useLocalData(listMembers);
   const who = chosen ?? userId ?? household;
+  const { refreshing, onRefresh } = usePullToRefresh();
   const stats = useLocalData((db) =>
     statistics(db, who === household ? undefined : who, year, todayIso),
   );
@@ -50,6 +59,9 @@ export function StatisticsScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         <Text style={styles.subtitle}>
           {name

@@ -13,6 +13,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
+import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { openBook } from "./open-book.ts";
 
 // The screen's margin and the web's grid: columns at least as wide as a
@@ -31,8 +32,9 @@ function useColumns() {
 }
 
 function CoverGrid({ items }: { items: ReadingItem[] }) {
-  const { t } = useTranslation("reading");
+  const { t } = useTranslation(["reading", "sync"]);
   const { coverWidth } = useColumns();
+  const waiting = useWaitingIds();
   return (
     <View style={styles.grid}>
       {items.map((item) => (
@@ -44,7 +46,10 @@ function CoverGrid({ items }: { items: ReadingItem[] }) {
             item.borrowedFrom && !item.inLibrary
               ? t("want.borrowed")
               : item.book.authors.join(", "),
-          ].join(", ")}
+            waiting.readings.has(item.id) && t("sync:waitingMark"),
+          ]
+            .filter(Boolean)
+            .join(", ")}
           onPress={() => openBook(item.book.id)}
           style={({ pressed }) => [
             { width: Math.floor(coverWidth * 100) / 100 },
@@ -58,7 +63,9 @@ function CoverGrid({ items }: { items: ReadingItem[] }) {
             thumbnailUrl={item.book.thumbnailUrl}
             size="grid"
             width={Math.floor(coverWidth * 100) / 100}
-          />
+          >
+            {waiting.readings.has(item.id) && <WaitingMark iconOnly />}
+          </BookCover>
           <Text style={styles.title} numberOfLines={1}>
             {item.book.title}
           </Text>

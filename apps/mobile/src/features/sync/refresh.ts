@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { type SyncState, sync, syncState } from "../../data/sync.ts";
 import { subscribe as subscribeToData } from "../../data/version.ts";
@@ -59,6 +59,20 @@ export async function refresh(): Promise<void> {
     sessionExpired();
   }
   if (result.status === "synced") downloadThumbnails(server, token);
+}
+
+/** A screen's pull to refresh: whether it runs, and what starts it. */
+export function usePullToRefresh() {
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+  return { refreshing, onRefresh };
 }
 
 /** Refreshes when the signed-in app starts and whenever it comes back to the foreground. */

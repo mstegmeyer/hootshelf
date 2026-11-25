@@ -1,7 +1,7 @@
 import { FlashList } from "@shopify/flash-list";
 import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pressable,
@@ -24,7 +24,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
 import { useSession } from "../session/session.ts";
 import { useAccountMenu } from "../sync/account-menu.tsx";
-import { refresh } from "../sync/refresh.ts";
+import { usePullToRefresh } from "../sync/refresh.ts";
 import { GridBook } from "./grid-book.tsx";
 import {
   changeLibraryQuery,
@@ -48,17 +48,8 @@ export function LibraryScreen() {
   const summary = useLocalData(librarySummary);
   const coverWidth = (useWindowDimensions().width - 2 * margin - 2 * gap) / 3;
   const searchBar = useRef<SearchBarCommands>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, onRefresh } = usePullToRefresh();
   const accountMenu = useAccountMenu();
-
-  const pullToRefresh = async () => {
-    setRefreshing(true);
-    try {
-      await refresh();
-    } finally {
-      setRefreshing(false);
-    }
-  };
 
   const clearSearchAndFilters = () => {
     searchBar.current?.clearText();
@@ -79,9 +70,6 @@ export function LibraryScreen() {
       <Stack.SearchBar
         ref={searchBar}
         placeholder={t("searchPlaceholder")}
-        // iOS would hide it until the list is pulled down; the board and the
-        // web show it from the start.
-        hideWhenScrolling={false}
         onChangeText={(event) =>
           changeLibraryQuery({ q: event.nativeEvent.text })
         }
@@ -148,7 +136,7 @@ export function LibraryScreen() {
         contentContainerStyle={styles.grid}
         keyboardDismissMode="on-drag"
         refreshing={refreshing}
-        onRefresh={pullToRefresh}
+        onRefresh={onRefresh}
       />
     </>
   );

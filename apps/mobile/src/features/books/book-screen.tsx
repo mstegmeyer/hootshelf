@@ -3,12 +3,15 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type BookDetail, getBook } from "../../data/library.ts";
+import { listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { RowButton } from "../connect/form-controls.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
 import { formatPath } from "../locations/path.ts";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
+import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BookCover } from "./book-cover.tsx";
 import { NoneBox, Rows, Section } from "./section.tsx";
 
@@ -18,7 +21,8 @@ type Source = keyof typeof resources.en.books.sources;
 
 /**
  * A book of the Library, read from the phone's copy, in the order of the
- * web's book page at phone width. Nothing on it changes anything yet.
+ * web's book page at phone width. Only the changes that work offline are
+ * offered: reading status and progress, lending and returning.
  */
 export function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -105,7 +109,12 @@ function Copies({ book }: { book: BookDetail }) {
       ) : (
         <Rows>
           {book.copies.map((copy, index) => (
-            <CopyRow key={copy.id} copy={copy} first={index === 0} />
+            <CopyRow
+              key={copy.id}
+              bookId={book.id}
+              copy={copy}
+              first={index === 0}
+            />
           ))}
         </Rows>
       )}
@@ -113,9 +122,28 @@ function Copies({ book }: { book: BookDetail }) {
   );
 }
 
-function CopyRow({ copy, first }: { copy: Copy; first: boolean }) {
-  const { t } = useTranslation("books");
+function CopyRow({
+  bookId,
+  copy,
+  first,
+}: {
+  bookId: string;
+  copy: Copy;
+  first: boolean;
+}) {
+  const { t } = useTranslation(["books", "loans"]);
   const format = useFormat();
+  const waiting = useWaitingIds();
+  const lentLoan = useLocalData(
+    (db) => listLoans(db, "lent", { copyId: copy.id }).items[0],
+  );
+  const returned = useLocalData(
+    (db) => listLoans(db, "returned", { copyId: copy.id }).items,
+  );
+  const pending = [lentLoan, ...returned].some(
+    (loan) => loan && waiting.loans.has(loan.id),
+  );
+
   return (
     <View style={[styles.row, !first && styles.rowLine]}>
       <View style={styles.rowText}>
@@ -136,7 +164,30 @@ function CopyRow({ copy, first }: { copy: Copy; first: boolean }) {
               : t("copies.noLocation")}
           </Text>
         )}
+        {pending && <WaitingMark />}
       </View>
+      {lentLoan ? (
+        <RowButton
+          label={t("loans:returnedShort")}
+          accessibilityLabel={t("loans:markReturned")}
+          onPress={() =>
+            router.push({
+              pathname: "/return",
+              params: { loanId: lentLoan.id },
+            })
+          }
+        />
+      ) : (
+        <RowButton
+          label={t("loans:lend.submit")}
+          onPress={() =>
+            router.push({
+              pathname: "/lend",
+              params: { bookId, copyId: copy.id },
+            })
+          }
+        />
+      )}
     </View>
   );
 }

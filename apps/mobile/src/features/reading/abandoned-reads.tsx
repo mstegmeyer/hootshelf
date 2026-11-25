@@ -1,18 +1,30 @@
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text } from "react-native";
+import { setReadingStatus } from "../../data/queue.ts";
 import { listAbandoned, type ReadingItem } from "../../data/reading.ts";
-import { useFormat } from "../../format.ts";
+import { toIsoDate, useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Rows, Section } from "../books/section.tsx";
+import { RowButton } from "../connect/form-controls.tsx";
 import { useSession } from "../session/session.ts";
 import { ReadRow } from "./read-row.tsx";
+import { useSaveFromList } from "./refusal.ts";
 
 export function AbandonedReads() {
   const { t } = useTranslation("reading");
   const format = useFormat();
   const userId = useSession().user?.id ?? "";
   const { items, total } = useLocalData((db) => listAbandoned(db, userId));
+  const save = useSaveFromList();
+  const pickUp = (bookId: string) =>
+    save((db, actor) =>
+      setReadingStatus(db, actor, {
+        bookId,
+        status: "reading",
+        date: toIsoDate(new Date()),
+      }),
+    );
 
   const gotTo = ({ page, book }: ReadingItem) => {
     if (page === null) return null;
@@ -39,6 +51,12 @@ export function AbandonedReads() {
               ]
                 .filter(Boolean)
                 .join(" · ")}
+              action={
+                <RowButton
+                  label={t("abandoned.pickUp")}
+                  onPress={() => pickUp(item.book.id)}
+                />
+              }
             />
           ))}
         </Rows>

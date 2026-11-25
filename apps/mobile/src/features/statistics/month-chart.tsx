@@ -61,7 +61,12 @@ export function MonthChart({
               return (
                 <View key={month} style={styles.column}>
                   {labelled(value, month) && (
-                    <Text style={styles.value} numberOfLines={1}>
+                    <Text
+                      style={styles.value}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.6}
+                    >
                       {format.number(value)}
                     </Text>
                   )}
@@ -109,7 +114,11 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     gap: 3,
   },
+  // As wide as its month, so that the numbers of neighbouring months never
+  // overlap; a four-digit one shrinks to fit rather than being cut.
   value: {
+    alignSelf: "stretch",
+    textAlign: "center",
     fontSize: 11,
     lineHeight: 14,
     fontWeight: "600",

@@ -1,7 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../theme.ts";
 
-/** A few exclusive choices side by side, as the web's segmented buttons. */
+/**
+ * A few exclusive choices side by side, as the web's segmented buttons.
+ * `value` is undefined while none is chosen.
+ */
 export function SegmentedControl<T extends string>({
   label,
   options,
@@ -9,19 +12,21 @@ export function SegmentedControl<T extends string>({
   onChange,
 }: {
   label: string;
-  options: { value: T; label: string }[];
-  value: T;
+  options: { value: T; label: string; disabled?: boolean }[];
+  value: T | undefined;
   onChange: (value: T) => void;
 }) {
   return (
     <View accessibilityLabel={label} style={styles.track}>
       {options.map((option) => {
         const selected = option.value === value;
+        const disabled = option.disabled ?? false;
         return (
           <Pressable
             key={option.value}
             accessibilityRole="button"
-            accessibilityState={{ selected }}
+            accessibilityState={{ selected, disabled }}
+            disabled={disabled}
             onPress={() => onChange(option.value)}
             style={[styles.segment, selected && styles.selected]}
           >
@@ -29,7 +34,11 @@ export function SegmentedControl<T extends string>({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
-              style={[styles.label, selected && styles.labelSelected]}
+              style={[
+                styles.label,
+                selected && styles.labelSelected,
+                disabled && styles.labelDisabled,
+              ]}
             >
               {option.label}
             </Text>
@@ -65,4 +74,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   labelSelected: { fontWeight: "600", color: colors.ink },
+  labelDisabled: { color: colors.control },
 });

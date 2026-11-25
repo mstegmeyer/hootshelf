@@ -83,4 +83,8 @@ export default {
     submit: "Ausleihe löschen",
   },
   endBeforeStart: "Eine Ausleihe kann nicht vor ihrem Beginn enden.",
+  refused: {
+    returned: "Diese Ausleihe ist bereits zurückgegeben.",
+    invalid: "Prüf den Namen und die Notiz.",
+  },
 } satisfies Translation<"loans">;

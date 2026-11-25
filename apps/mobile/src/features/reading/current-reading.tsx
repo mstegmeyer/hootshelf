@@ -1,14 +1,22 @@
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { finishBook } from "../../data/queue.ts";
 import { listCurrent, type ReadingItem } from "../../data/reading.ts";
-import { useFormat } from "../../format.ts";
+import { toIsoDate, useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
+import { RowButton } from "../connect/form-controls.tsx";
 import { useSession } from "../session/session.ts";
+import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { PageReached } from "./book-reading.tsx";
 import { openBook } from "./open-book.ts";
+import { useSaveFromList } from "./refusal.ts";
+
+const coverWidth = 64;
+const cardGap = 14;
 
 /** What the book is when it is not on a shelf of the household. */
 function OutsideBadge({ item }: { item: ReadingItem }) {
@@ -26,7 +34,6 @@ function OutsideBadge({ item }: { item: ReadingItem }) {
 
 export function CurrentReading() {
   const { t } = useTranslation("reading");
-  const format = useFormat();
   const userId = useSession().user?.id ?? "";
   const { items } = useLocalData((db) => listCurrent(db, userId));
 
@@ -37,43 +44,7 @@ export function CurrentReading() {
       ) : (
         <View style={styles.list}>
           {items.map((item) => (
-            <Pressable
-              key={item.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.book.title}, ${item.book.authors.join(", ")}`}
-              onPress={() => openBook(item.book.id)}
-              style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-            >
-              <BookCover
-                id={item.book.id}
-                title={item.book.title}
-                authors={item.book.authors}
-                thumbnailUrl={item.book.thumbnailUrl}
-                size="small"
-                width={64}
-              />
-              <View style={styles.text}>
-                <Text style={styles.title}>{item.book.title}</Text>
-                <Text style={styles.author}>
-                  {[
-                    item.book.authors.join(", "),
-                    item.startedOn &&
-                      t("current.started", {
-                        date: format.day(item.startedOn),
-                      }),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </Text>
-                {!item.inLibrary && <OutsideBadge item={item} />}
-                <View style={styles.progress}>
-                  <PageReached
-                    page={item.page}
-                    pageCount={item.book.pageCount}
-                  />
-                </View>
-              </View>
-            </Pressable>
+            <CurrentCard key={item.id} item={item} />
           ))}
         </View>
       )}
@@ -81,17 +52,81 @@ export function CurrentReading() {
   );
 }
 
+function CurrentCard({ item }: { item: ReadingItem }) {
+  const { t } = useTranslation("reading");
+  const format = useFormat();
+  const waiting = useWaitingIds();
+  const save = useSaveFromList();
+  const finish = () =>
+    save((db, actor) =>
+      finishBook(db, actor, {
+        bookId: item.book.id,
+        date: toIsoDate(new Date()),
+      }),
+    );
+
+  return (
+    <View style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${item.book.title}, ${item.book.authors.join(", ")}`}
+        onPress={() => openBook(item.book.id)}
+        style={({ pressed }) => [styles.book, pressed && styles.pressed]}
+      >
+        <BookCover
+          id={item.book.id}
+          title={item.book.title}
+          authors={item.book.authors}
+          thumbnailUrl={item.book.thumbnailUrl}
+          size="small"
+          width={coverWidth}
+        />
+        <View style={styles.text}>
+          <Text style={styles.title}>{item.book.title}</Text>
+          <Text style={styles.author}>
+            {[
+              item.book.authors.join(", "),
+              item.startedOn &&
+                t("current.started", { date: format.day(item.startedOn) }),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+          {!item.inLibrary && <OutsideBadge item={item} />}
+          <View style={styles.progress}>
+            <PageReached page={item.page} pageCount={item.book.pageCount} />
+          </View>
+          {waiting.readings.has(item.id) && <WaitingMark />}
+        </View>
+      </Pressable>
+      <View style={styles.actions}>
+        <RowButton
+          primary
+          label={t("book.updateProgress")}
+          onPress={() =>
+            router.push({
+              pathname: "/progress",
+              params: { bookId: item.book.id },
+            })
+          }
+        />
+        <RowButton label={t("book.finished")} onPress={finish} />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   list: { gap: 12 },
   card: {
-    flexDirection: "row",
-    gap: 14,
+    gap: 12,
     padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 12,
     backgroundColor: colors.surface,
   },
+  book: { flexDirection: "row", gap: cardGap },
   pressed: { opacity: 0.7 },
   text: { flex: 1, gap: 2 },
   title: {
@@ -114,6 +149,13 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: colors.inkNav,
   },
-  progress: { marginTop: "auto", paddingTop: 10 },
+  progress: { marginTop: "auto", paddingTop: 10, paddingBottom: 2 },
+  // Lined up with the text, as on the web.
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginLeft: coverWidth + cardGap,
+  },
   empty: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
 });

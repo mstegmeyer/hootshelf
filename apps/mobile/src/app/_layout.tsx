@@ -3,6 +3,15 @@ import { Stack } from "expo-router";
 import { isSignedIn, useSession } from "../features/session/session.ts";
 import { colors, fonts } from "../theme.ts";
 
+// The sheets that change something draw their own title, as the boards show.
+const changeSheet = {
+  presentation: "formSheet",
+  headerShown: false,
+  sheetGrabberVisible: true,
+  sheetAllowedDetents: "fitToContents",
+  contentStyle: { backgroundColor: colors.surface },
+} as const;
+
 export default function RootLayout() {
   const signedIn = isSignedIn(useSession());
 
@@ -20,6 +29,10 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: colors.ground },
           }}
         />
+        <Stack.Screen name="progress" options={changeSheet} />
+        <Stack.Screen name="finish-date" options={changeSheet} />
+        <Stack.Screen name="lend" options={changeSheet} />
+        <Stack.Screen name="return" options={changeSheet} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="connect" />

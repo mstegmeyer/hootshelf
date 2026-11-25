@@ -67,6 +67,13 @@ const reading = {
     date: "Finished on",
     unknown: "I do not remember the date",
   },
+  refused: {
+    notReading: "You are not reading this book any more.",
+    beyondLastPage_one: "The book has only {{count}} page.",
+    beyondLastPage_other: "The book has only {{count}} pages.",
+    finished: "A finished book cannot be abandoned.",
+    invalid: "Check the page numbers.",
+  },
   tabs: {
     label: "Reading lists",
     reading: "Reading",

@@ -1,0 +1,80 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { StyleSheet, Switch, Text, View } from "react-native";
+import { finishBook, type RefusalCode } from "../../data/queue.ts";
+import { getMyReading } from "../../data/reading.ts";
+import { toIsoDate } from "../../format.ts";
+import { colors } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { PrimaryButton } from "../connect/form-controls.tsx";
+import { useSession } from "../session/session.ts";
+import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
+import { saveChange } from "../sync/save-change.ts";
+import { useReadingRefusal } from "./refusal.ts";
+
+/** Changes the finish date of a finished book, or forgets it, as the web's date dialog. */
+export function FinishDateSheet() {
+  const { bookId } = useLocalSearchParams<{ bookId: string }>();
+  const { t } = useTranslation(["reading", "common"]);
+  const refusalMessage = useReadingRefusal();
+  const userId = useSession().user?.id ?? "";
+  const endedOn =
+    useLocalData((db) => getMyReading(db, userId, bookId))?.current?.endedOn ??
+    null;
+  const [date, setDate] = useState(() => endedOn ?? toIsoDate(new Date()));
+  const [unknown, setUnknown] = useState(endedOn === null);
+  const [refusal, setRefusal] = useState<RefusalCode | null>(null);
+
+  const save = () => {
+    const refused = saveChange((db, actor) =>
+      finishBook(db, actor, { bookId, date: unknown ? null : date }),
+    );
+    if (refused) setRefusal(refused);
+    else router.back();
+  };
+
+  return (
+    <SheetContent
+      title={t("finishDate.title")}
+      footer={
+        <>
+          <RefusalText message={refusal && refusalMessage(refusal)} />
+          <PrimaryButton label={t("common:form.save")} onPress={save} />
+        </>
+      }
+    >
+      <DateField
+        label={t("finishDate.date")}
+        value={date}
+        onChange={setDate}
+        disabled={unknown}
+      />
+      <View style={styles.unknown}>
+        <Text style={styles.unknownLabel}>{t("finishDate.unknown")}</Text>
+        <Switch
+          accessibilityLabel={t("finishDate.unknown")}
+          value={unknown}
+          onValueChange={setUnknown}
+          trackColor={{ true: colors.accent }}
+        />
+      </View>
+    </SheetContent>
+  );
+}
+
+const styles = StyleSheet.create({
+  unknown: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    minHeight: 44,
+  },
+  unknownLabel: {
+    flexShrink: 1,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.ink,
+  },
+});

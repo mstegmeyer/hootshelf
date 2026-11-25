@@ -92,6 +92,58 @@ export function SecondaryButton({
   );
 }
 
+/** A small button in a row or card, as the web's buttons at phone width. */
+export function RowButton({
+  label,
+  accessibilityLabel = label,
+  primary = false,
+  onPress,
+}: {
+  label: string;
+  accessibilityLabel?: string;
+  primary?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.rowButton,
+        primary ? styles.rowPrimary : styles.secondary,
+        pressed && (primary ? styles.buttonPressed : styles.secondaryPressed),
+      ]}
+    >
+      <Text
+        style={[styles.rowButtonLabel, primary && styles.rowPrimaryLabel]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** A button that is only its words in the accent colour. */
+export function TextButton({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}
+    >
+      <Text style={styles.textButtonLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   field: { gap: 6 },
   label: {
@@ -129,4 +181,17 @@ const styles = StyleSheet.create({
   },
   secondaryPressed: { backgroundColor: colors.ground },
   secondaryLabel: { fontWeight: "500", color: colors.ink },
+  rowButton: {
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rowPrimary: { backgroundColor: colors.accent },
+  rowButtonLabel: { fontSize: 15, fontWeight: "500", color: colors.ink },
+  rowPrimaryLabel: { fontWeight: "600", color: colors.white },
+  textButton: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  pressed: { opacity: 0.5 },
+  textButtonLabel: { fontSize: 15, fontWeight: "600", color: colors.accent },
 });

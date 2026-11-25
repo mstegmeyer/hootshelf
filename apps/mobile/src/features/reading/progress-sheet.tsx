@@ -1,0 +1,151 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { StyleSheet, Text, TextInput, View } from "react-native";
+import { getBook } from "../../data/library.ts";
+import { finishBook, logProgress } from "../../data/queue.ts";
+import { getMyReading } from "../../data/reading.ts";
+import { toIsoDate } from "../../format.ts";
+import { colors, fonts } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import {
+  Field,
+  PrimaryButton,
+  SecondaryButton,
+} from "../connect/form-controls.tsx";
+import { useSession } from "../session/session.ts";
+import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
+import { saveChange } from "../sync/save-change.ts";
+import { ProgressBar, percent } from "./book-reading.tsx";
+import { useReadingRefusal } from "./refusal.ts";
+
+/** Follows docs/design/AppProgress.dc.html and the web's progress dialog. */
+export function ProgressSheet() {
+  const { bookId } = useLocalSearchParams<{ bookId: string }>();
+  const { t } = useTranslation(["reading", "common"]);
+  const refusalMessage = useReadingRefusal();
+  const userId = useSession().user?.id ?? "";
+  const book = useLocalData((db) => getBook(db, bookId));
+  const page =
+    useLocalData((db) => getMyReading(db, userId, bookId))?.current?.page ??
+    null;
+  // As it was when the sheet opened, so saving does not change what it says.
+  const [lastPage] = useState(page);
+  const [newPage, setNewPage] = useState(
+    lastPage === null ? "" : String(lastPage),
+  );
+  const [totalPages, setTotalPages] = useState("");
+  const [date, setDate] = useState(() => toIsoDate(new Date()));
+  const [refusal, setRefusal] = useState<string | null>(null);
+  if (!book) return null;
+
+  const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
+  const added = book.pageCount ? undefined : pageCount;
+  const reached = Number(newPage);
+  const since = reached - (lastPage ?? 0);
+
+  const save = (finished: boolean) => {
+    const refused = saveChange((db, actor) =>
+      finished
+        ? finishBook(db, actor, { bookId, date, pageCount: added })
+        : logProgress(db, actor, {
+            bookId,
+            date,
+            page: reached,
+            pageCount: added,
+          }),
+    );
+    if (refused) setRefusal(refusalMessage(refused, pageCount));
+    else router.back();
+  };
+
+  return (
+    <SheetContent
+      title={t("progress.title")}
+      subtitle={book.title}
+      footer={
+        <>
+          <RefusalText message={refusal} />
+          <PrimaryButton
+            label={t("common:form.save")}
+            disabled={newPage === ""}
+            onPress={() => save(false)}
+          />
+          <SecondaryButton
+            label={t("progress.finished")}
+            onPress={() => save(true)}
+          />
+        </>
+      }
+    >
+      <View style={styles.pageGroup}>
+        <Text style={styles.label}>{t("progress.page")}</Text>
+        <View style={styles.pageLine}>
+          <TextInput
+            accessibilityLabel={t("progress.page")}
+            value={newPage}
+            onChangeText={setNewPage}
+            keyboardType="number-pad"
+            maxLength={6}
+            selectTextOnFocus
+            style={styles.pageInput}
+          />
+          {book.pageCount ? (
+            <Text style={styles.of}>
+              {t("progress.of", { total: book.pageCount })}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      {book.pageCount ? null : (
+        <Field
+          label={t("progress.totalPages")}
+          hint={t("progress.totalPagesHint")}
+          value={totalPages}
+          onChangeText={setTotalPages}
+          keyboardType="number-pad"
+          maxLength={6}
+        />
+      )}
+      {pageCount && newPage !== "" && reached <= pageCount ? (
+        <View style={styles.progress}>
+          <ProgressBar value={percent(reached, pageCount)} />
+          <Text style={styles.progressText}>
+            {t("progress.percent", { percent: percent(reached, pageCount) })}
+            {lastPage !== null &&
+              since > 0 &&
+              ` · ${t("progress.since", { count: since })}`}
+          </Text>
+        </View>
+      ) : null}
+      <DateField label={t("progress.date")} value={date} onChange={setDate} />
+    </SheetContent>
+  );
+}
+
+const styles = StyleSheet.create({
+  pageGroup: { gap: 8 },
+  label: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+  pageLine: { flexDirection: "row", alignItems: "baseline", gap: 12 },
+  pageInput: {
+    width: 132,
+    height: 64,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: colors.control,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    fontFamily: fonts.title,
+    fontSize: 36,
+    color: colors.ink,
+    fontVariant: ["tabular-nums"],
+  },
+  of: { fontSize: 18, lineHeight: 24, color: colors.inkMuted },
+  progress: { gap: 8 },
+  progressText: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+});

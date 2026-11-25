@@ -71,6 +71,13 @@ export default {
     date: "Beendet am",
     unknown: "Ich weiß das Datum nicht mehr",
   },
+  refused: {
+    notReading: "Du liest dieses Buch nicht mehr.",
+    beyondLastPage_one: "Das Buch hat nur {{count}} Seite.",
+    beyondLastPage_other: "Das Buch hat nur {{count}} Seiten.",
+    finished: "Ein beendetes Buch kann nicht abgebrochen werden.",
+    invalid: "Prüf die Seitenzahlen.",
+  },
   tabs: {
     label: "Leselisten",
     reading: "Lese ich",
