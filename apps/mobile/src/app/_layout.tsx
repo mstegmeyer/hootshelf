@@ -37,6 +37,15 @@ export default function RootLayout() {
           <Stack.Screen name="finish-date" options={changeSheet} />
           <Stack.Screen name="lend" options={changeSheet} />
           <Stack.Screen name="return" options={changeSheet} />
+          <Stack.Screen name="edit-loan" options={changeSheet} />
+          <Stack.Screen name="person" options={changeSheet} />
+          <Stack.Screen
+            name="lend-book"
+            options={{
+              ...modal,
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
           <Stack.Screen
             name="scan"
             // The scanner is dark, with or without the camera.

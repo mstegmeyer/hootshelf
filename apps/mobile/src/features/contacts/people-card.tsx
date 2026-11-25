@@ -1,14 +1,22 @@
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 import { type ContactItem, listContacts } from "../../data/contacts.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { sectionTitle } from "../books/section.tsx";
+import { RowButton } from "../connect/form-controls.tsx";
+import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
+import { NeedsServerHint } from "../server/needs-server.tsx";
+import { showActionMenu } from "../shell/action-menu.ts";
+import { MoreButton } from "../shell/more-button.tsx";
+import { refresh, useServerReachable } from "../sync/refresh.ts";
 
 /** The "People" card of the Loans page: everyone lent to or borrowed from. */
 export function PeopleCard() {
   const { t } = useTranslation("contacts");
   const contacts = useLocalData(listContacts);
+  const reachable = useServerReachable();
 
   return (
     <View style={styles.card}>
@@ -21,12 +29,20 @@ export function PeopleCard() {
         contacts.map((contact) => <Person key={contact.id} contact={contact} />)
       )}
       <Text style={styles.explain}>{t("explain")}</Text>
+      <RowButton
+        label={t("add")}
+        disabled={!reachable}
+        onPress={() => router.push("/person")}
+      />
+      {!reachable && <NeedsServerHint />}
     </View>
   );
 }
 
 function Person({ contact }: { contact: ContactItem }) {
-  const { t } = useTranslation("contacts");
+  const { t } = useTranslation(["contacts", "sync", "common"]);
+  const reachable = useServerReachable();
+  const errorMessage = useErrorMessage();
   const lentYou = { count: contact.borrowed };
   const summary =
     contact.lent > 0
@@ -39,6 +55,56 @@ function Person({ contact }: { contact: ContactItem }) {
       : contact.borrowed > 0
         ? t("onlyLentYou", lentYou)
         : t("noLoans");
+
+  const remove = async () => {
+    try {
+      await callServer((api) =>
+        api.contacts[":id"].$delete({ param: { id: contact.id } }),
+      );
+    } catch (error) {
+      Alert.alert(
+        t("deleteTitle", { name: contact.name }),
+        errorCode(error as Error) === "conflict"
+          ? t("inUse", { name: contact.name })
+          : errorMessage(error as Error),
+      );
+      return;
+    }
+    await refresh();
+  };
+
+  const openMenu = () =>
+    showActionMenu({
+      title: contact.name,
+      message: reachable ? undefined : t("sync:needsServer"),
+      cancel: t("common:form.cancel"),
+      actions: [
+        {
+          label: t("rename"),
+          disabled: !reachable,
+          onPress: () =>
+            router.push({ pathname: "/person", params: { id: contact.id } }),
+        },
+        {
+          label: t("delete"),
+          destructive: true,
+          disabled: !reachable,
+          onPress: () =>
+            Alert.alert(
+              t("deleteTitle", { name: contact.name }),
+              t("deleteText"),
+              [
+                { text: t("common:form.cancel"), style: "cancel" },
+                {
+                  text: t("delete"),
+                  style: "destructive",
+                  onPress: remove,
+                },
+              ],
+            ),
+        },
+      ],
+    });
 
   return (
     <View style={styles.person}>
@@ -53,6 +119,10 @@ function Person({ contact }: { contact: ContactItem }) {
         </Text>
         <Text style={styles.summary}>{summary}</Text>
       </View>
+      <MoreButton
+        label={t("menu", { name: contact.name })}
+        onPress={openMenu}
+      />
     </View>
   );
 }

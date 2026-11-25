@@ -15,12 +15,16 @@ import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { NoneBox, Rows, Section } from "../books/section.tsx";
-import { RowButton } from "../connect/form-controls.tsx";
+import { RowButton, TextButton } from "../connect/form-controls.tsx";
 import { PeopleCard } from "../contacts/people-card.tsx";
 import { formatPath } from "../locations/path.ts";
+import { NeedsServerHint } from "../server/needs-server.tsx";
 import { Chevron } from "../shell/chevron.tsx";
-import { usePullToRefresh } from "../sync/refresh.ts";
+import { MoreButton } from "../shell/more-button.tsx";
+import { useAccountMenu } from "../sync/account-menu.tsx";
+import { usePullToRefresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
+import { useLoanMenu } from "./loan-menu.ts";
 
 const daysBetween = (from: string, to: string) =>
   Math.round(
@@ -35,10 +39,19 @@ export function LoansScreen() {
   const returned = useLocalData((db) => listLoans(db, "returned"));
   const [showReturned, setShowReturned] = useState(false);
   const { refreshing, onRefresh } = usePullToRefresh();
+  const accountMenu = useAccountMenu();
 
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.loans") }} />
+      <Stack.Toolbar placement="right">
+        {accountMenu}
+        <Stack.Toolbar.Button
+          icon="plus"
+          accessibilityLabel={t("lendBook")}
+          onPress={() => router.push("/lend-book")}
+        />
+      </Stack.Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
@@ -72,10 +85,26 @@ export function LoansScreen() {
 
 function LoanSection({ list, items }: { list: LoanList; items: LoanItem[] }) {
   const { t } = useTranslation("loans");
+  const reachable = useServerReachable();
   return (
     <Section
       title={`${t(`sections.${list}`)}${list === "returned" ? "" : ` · ${items.length}`}`}
+      aside={
+        list === "borrowed" && (
+          <TextButton
+            label={t("add")}
+            disabled={!reachable}
+            onPress={() =>
+              router.push({
+                pathname: "/add-book",
+                params: { own: "borrowed" },
+              })
+            }
+          />
+        )
+      }
     >
+      {list === "borrowed" && !reachable && <NeedsServerHint />}
       {items.length === 0 ? (
         <NoneBox text={t(`empty.${list}`)} />
       ) : (
@@ -106,6 +135,7 @@ function LoanRow({
   const { t } = useTranslation(["loans", "books"]);
   const format = useFormat();
   const waiting = useWaitingIds().loans.has(loan.id);
+  const openMenu = useLoanMenu();
   const open = () =>
     router.push({
       pathname: "/loans/books/[id]",
@@ -167,7 +197,7 @@ function LoanRow({
             {loan.book.title}
           </Text>
           {lines.filter(Boolean).map((line) => (
-            <Text key={line} style={styles.note} numberOfLines={1}>
+            <Text key={line} style={styles.note} numberOfLines={2}>
               {line}
             </Text>
           ))}
@@ -183,6 +213,10 @@ function LoanRow({
           }
         />
       )}
+      <MoreButton
+        label={t("menu.label", { title: loan.book.title })}
+        onPress={() => openMenu(loan)}
+      />
     </View>
   );
 }
@@ -195,8 +229,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     paddingLeft: 14,
-    paddingRight: 8,
-    paddingVertical: 10,
+    paddingRight: 4,
+    paddingVertical: 8,
   },
   book: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
   line: { borderTopWidth: 1, borderTopColor: colors.border },

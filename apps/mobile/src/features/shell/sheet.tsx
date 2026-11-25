@@ -88,12 +88,14 @@ export function DateField({
   value,
   onChange,
   minimumDate,
+  maximumDate,
   disabled = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   minimumDate?: string;
+  maximumDate?: string;
   disabled?: boolean;
 }) {
   return (
@@ -105,6 +107,7 @@ export function DateField({
         display="compact"
         value={fromIsoDate(value)}
         minimumDate={minimumDate ? fromIsoDate(minimumDate) : undefined}
+        maximumDate={maximumDate ? fromIsoDate(maximumDate) : undefined}
         disabled={disabled}
         accentColor={colors.accent}
         onValueChange={(_, date) => onChange(toIsoDate(date))}

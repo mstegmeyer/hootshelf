@@ -31,19 +31,31 @@ import { reportAdded } from "./added.ts";
 import { BookCover } from "./book-cover.tsx";
 import { BookFormFields, useBookForm } from "./book-form.tsx";
 import { CandidateCard } from "./candidate.tsx";
-import { OwnershipFields } from "./ownership.tsx";
+import { type Ownership, OwnershipFields } from "./ownership.tsx";
 
 type Tab = "isbn" | "search" | "manual";
 type Intent = "add" | "next";
+
+const borrowed: Ownership = {
+  kind: "borrowed",
+  locationId: null,
+  format: null,
+  person: null,
+};
 
 /**
  * "Add a book" by ISBN, by a title search or by hand, as the web's Add
  * dialog without the e-book upload and the cover image. `isbn` opens manual
  * entry with it; `entry` is a book of the "To add" list, whose choice of
- * where it goes is filled in and which leaves the list once added.
+ * where it goes is filled in and which leaves the list once added; `own` is
+ * "borrowed" to start with a book someone lent us.
  */
 export function AddBookSheet() {
-  const params = useLocalSearchParams<{ isbn?: string; entry?: string }>();
+  const params = useLocalSearchParams<{
+    isbn?: string;
+    entry?: string;
+    own?: string;
+  }>();
   const { t } = useTranslation(["books", "common"]);
   const bookErrorMessage = useBookErrorMessage();
   const [entry] = useState(() =>
@@ -68,7 +80,11 @@ export function AddBookSheet() {
   };
 
   const flow = useAddBook({
-    initial: entry ? toOwnership(entry.destination) : undefined,
+    initial: entry
+      ? toOwnership(entry.destination)
+      : params.own === "borrowed"
+        ? borrowed
+        : undefined,
     onAdded: (message, known) => {
       reportAdded(message);
       if (entry && !unlisted.current) {

@@ -1,0 +1,224 @@
+import { router, Stack } from "expo-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { type BookDetail, getBook, listLibrary } from "../../data/library.ts";
+import { localDb } from "../../local-db.ts";
+import { colors } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { BookCover } from "../books/book-cover.tsx";
+import { NoneBox } from "../books/section.tsx";
+import { Field, TextButton } from "../connect/form-controls.tsx";
+import { formatPath } from "../locations/path.ts";
+import { useSession } from "../session/session.ts";
+
+const resultLimit = 8;
+
+/**
+ * "Lend a book": finds a book with a copy on the shelf in the phone's copy,
+ * then the copy to lend, which opens the lend sheet. As the web's dialog.
+ */
+export function LendBookSheet() {
+  const { t } = useTranslation(["loans", "common"]);
+  const [chosen, setChosen] = useState<BookDetail>();
+
+  const lend = (bookId: string, copyId: string) =>
+    router.replace({ pathname: "/lend", params: { bookId, copyId } });
+
+  const choose = (bookId: string) => {
+    const book = getBook(localDb, bookId);
+    const onShelf = book?.copies.filter((copy) => !copy.loan) ?? [];
+    if (book && onShelf.length === 1 && onShelf[0])
+      lend(book.id, onShelf[0].id);
+    else if (book) setChosen(book);
+  };
+
+  return (
+    <>
+      <Stack.Screen options={{ title: t("pick.title") }} />
+      <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Button onPress={() => router.back()}>
+          {t("common:form.cancel")}
+        </Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+      >
+        {chosen ? (
+          <CopyChoice
+            book={chosen}
+            onChange={() => setChosen(undefined)}
+            onChoose={(copyId) => lend(chosen.id, copyId)}
+          />
+        ) : (
+          <BookSearch onChoose={choose} />
+        )}
+      </ScrollView>
+    </>
+  );
+}
+
+function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
+  const { t } = useTranslation("loans");
+  const userId = useSession().user?.id ?? "";
+  const [q, setQ] = useState("");
+  const query = q.trim();
+  const items = useLocalData((db) =>
+    query === ""
+      ? []
+      : listLibrary(db, userId, {
+          q: query,
+          availability: "shelf",
+          sort: "title",
+        }).items.slice(0, resultLimit),
+  );
+
+  return (
+    <View style={styles.search}>
+      <Field
+        label={t("pick.search")}
+        placeholder={t("pick.placeholder")}
+        value={q}
+        onChangeText={setQ}
+        returnKeyType="search"
+        autoComplete="off"
+        autoCorrect={false}
+        autoFocus
+      />
+      {query !== "" && items.length === 0 && (
+        <NoneBox text={t("pick.noMatches")} />
+      )}
+      {items.length > 0 && (
+        <View style={styles.results} accessibilityLabel={t("pick.search")}>
+          {items.map((item, index) => (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel={[item.title, item.authors.join(", ")]
+                .filter(Boolean)
+                .join(", ")}
+              onPress={() => onChoose(item.id)}
+              style={({ pressed }) => [
+                styles.result,
+                index > 0 && styles.line,
+                pressed && styles.pressed,
+              ]}
+            >
+              <BookCover
+                id={item.id}
+                title={item.title}
+                authors={item.authors}
+                thumbnailUrl={item.thumbnailUrl}
+                size="spine"
+                width={28}
+              />
+              <View style={styles.text}>
+                <Text style={styles.title} numberOfLines={1}>
+                  {item.title}
+                </Text>
+                <Text style={styles.authors} numberOfLines={1}>
+                  {item.authors.join(", ")}
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** The copies of the chosen book that are on the shelf, to pick the one to lend. */
+function CopyChoice({
+  book,
+  onChange,
+  onChoose,
+}: {
+  book: BookDetail;
+  onChange: () => void;
+  onChoose: (copyId: string) => void;
+}) {
+  const { t } = useTranslation(["loans", "books"]);
+  const copies = book.copies.filter((copy) => !copy.loan);
+
+  return (
+    <View style={styles.search}>
+      <View style={styles.chosen}>
+        <Text style={[styles.title, styles.chosenTitle]}>{book.title}</Text>
+        <TextButton label={t("pick.change")} onPress={onChange} />
+      </View>
+      <Text style={styles.label}>{t("lend.copy")}</Text>
+      <View style={styles.results}>
+        {copies.map((copy, index) => {
+          const name = copy.format
+            ? t(`books:copies.formats.${copy.format}`)
+            : t("books:copies.copy");
+          const label = copy.location
+            ? `${name} · ${formatPath(copy.location.path)}`
+            : name;
+          return (
+            <Pressable
+              key={copy.id}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              onPress={() => onChoose(copy.id)}
+              style={({ pressed }) => [
+                styles.result,
+                index > 0 && styles.line,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.title}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 20, paddingBottom: 32 },
+  search: { gap: 16 },
+  results: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+  },
+  result: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  line: { borderTopWidth: 1, borderTopColor: colors.border },
+  pressed: { backgroundColor: colors.sidebar },
+  text: { flex: 1 },
+  title: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+  authors: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  chosen: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  chosenTitle: { flex: 1 },
+  label: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+});
