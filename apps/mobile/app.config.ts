@@ -109,6 +109,8 @@ const config: ExpoConfig = {
     // The languages of packages/locales, so that iOS shows its own texts in
     // the app, such as menus and network errors, in the same language.
     ["expo-localization", { supportedLocales: { ios: ["en", "de"] } }],
+    // Scanning records no sound, so the app does not ask for the microphone.
+    ["expo-camera", { microphonePermission: false, recordAudioAndroid: false }],
   ],
   experiments: {
     typedRoutes: true,

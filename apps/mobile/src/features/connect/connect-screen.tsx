@@ -10,7 +10,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts } from "../../theme.ts";
-import { unsentCount, useConfirmSignOut } from "../session/confirm-sign-out.ts";
+import {
+  hasUnsent,
+  unsent,
+  useConfirmSignOut,
+} from "../session/confirm-sign-out.ts";
 import {
   endServerSession,
   getSession,
@@ -173,12 +177,12 @@ function useStartSession(server: Found) {
       // Changes of the person before that never reached the server would go
       // with their copy of the library, so they are only dropped on request.
       const previous = getSession().user;
-      const unsent = unsentCount();
+      const lost = unsent();
       if (
         previous !== null &&
-        unsent > 0 &&
+        hasUnsent(lost) &&
         replacesCopy(server.origin, result.user) &&
-        !(await confirmSignOut(previous.name, unsent))
+        !(await confirmSignOut(previous.name, lost))
       ) {
         endServerSession(server.origin, result.token);
         return;

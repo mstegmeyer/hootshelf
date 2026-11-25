@@ -1,0 +1,61 @@
+// The "To add" list: books scanned while the server could not be reached,
+// each with where it goes. Only this phone knows them; once the server
+// answers, each is looked up and confirmed or discarded.
+
+import { asc, count, eq } from "drizzle-orm";
+import {
+  bookIdentifier,
+  type LocalDb,
+  type ToAddDestination,
+  toAdd,
+} from "./schema.ts";
+import { dataChanged } from "./version.ts";
+
+export type ToAddEntry = typeof toAdd.$inferSelect;
+
+/** Puts a scanned book on the list; returns the entry's id. */
+export function keepToAdd(
+  db: LocalDb,
+  entry: { isbn13: string; destination: ToAddDestination; scannedAt: number },
+) {
+  const { seq } = db
+    .insert(toAdd)
+    .values(entry)
+    .returning({ seq: toAdd.seq })
+    .get();
+  dataChanged();
+  return seq;
+}
+
+/** The entries in the order they were scanned. */
+export function listToAdd(db: LocalDb): ToAddEntry[] {
+  return db.select().from(toAdd).orderBy(asc(toAdd.seq)).all();
+}
+
+export function getToAdd(db: LocalDb, seq: number): ToAddEntry | null {
+  return db.select().from(toAdd).where(eq(toAdd.seq, seq)).get() ?? null;
+}
+
+export function toAddCount(db: LocalDb) {
+  return db.select({ n: count() }).from(toAdd).get()?.n ?? 0;
+}
+
+/** Takes an entry off the list once it was added or discarded. */
+export function removeToAdd(db: LocalDb, seq: number) {
+  db.delete(toAdd).where(eq(toAdd.seq, seq)).run();
+  dataChanged();
+}
+
+/**
+ * The book of the phone's copy that has this ISBN-13, owned or not, as the
+ * server's lookup names it in `bookId`; null when the copy has none.
+ */
+export function bookIdForIsbn(db: LocalDb, isbn13: string): string | null {
+  return (
+    db
+      .select({ bookId: bookIdentifier.bookId })
+      .from(bookIdentifier)
+      .where(eq(bookIdentifier.isbn13, isbn13))
+      .get()?.bookId ?? null
+  );
+}

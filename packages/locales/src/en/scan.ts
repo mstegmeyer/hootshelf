@@ -17,6 +17,30 @@ const scan = {
   denied:
     "Hootshelf may not use the camera. To scan, allow camera access for Hootshelf in the iOS Settings app.",
   unavailable: "This device has no camera to scan with.",
+  openSettings: "Open Settings",
+  offline: {
+    isbn: "ISBN {{isbn}}",
+    unknown:
+      "This book is not known on this device. Choose where it goes: it waits on the To add list until the server can be reached.",
+    keep: "Keep for later and scan next",
+    kept: "ISBN {{isbn}} is on the To add list.",
+  },
+  toAdd: {
+    title: "To add",
+    count_one: "{{count}} book scanned offline",
+    count_other: "{{count}} books scanned offline",
+    waiting_one: "{{count}} book scanned offline waits to be added.",
+    waiting_other: "{{count}} books scanned offline wait to be added.",
+    show: "Show",
+    intro:
+      "These books were scanned while the server could not be reached. Confirm each one against what the catalogues know, or discard it.",
+    empty: "Nothing left. Every book was added or discarded.",
+    confirm: "Confirm",
+    discard: "Discard",
+    scannedToday: "Scanned today at {{time}}",
+    scannedOn: "Scanned {{date}}",
+    borrowedFrom: "Borrowed from {{name}} since {{date}}",
+  },
 };
 
 export default scan;

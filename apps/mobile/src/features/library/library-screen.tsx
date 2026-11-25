@@ -92,6 +92,7 @@ export function LibraryScreen() {
         <Stack.Toolbar.Button
           icon="plus"
           accessibilityLabel={t("common:nav.addBook")}
+          onPress={() => router.push("/scan")}
         />
       </Stack.Toolbar>
       <FlashList

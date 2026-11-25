@@ -71,20 +71,25 @@ export function PrimaryButton({
 
 export function SecondaryButton({
   label,
+  disabled = false,
   onPress,
 }: {
   label: string;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         styles.secondary,
         pressed && styles.secondaryPressed,
+        disabled && styles.buttonDisabled,
       ]}
     >
       <Text style={[styles.buttonLabel, styles.secondaryLabel]}>{label}</Text>
@@ -97,22 +102,27 @@ export function RowButton({
   label,
   accessibilityLabel = label,
   primary = false,
+  disabled = false,
   onPress,
 }: {
   label: string;
   accessibilityLabel?: string;
   primary?: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.rowButton,
         primary ? styles.rowPrimary : styles.secondary,
         pressed && (primary ? styles.buttonPressed : styles.secondaryPressed),
+        disabled && styles.buttonDisabled,
       ]}
     >
       <Text
@@ -128,18 +138,32 @@ export function RowButton({
 /** A button that is only its words in the accent colour. */
 export function TextButton({
   label,
+  disabled = false,
+  danger = false,
   onPress,
 }: {
   label: string;
+  disabled?: boolean;
+  danger?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}
     >
-      <Text style={styles.textButtonLabel}>{label}</Text>
+      <Text
+        style={[
+          styles.textButtonLabel,
+          danger && styles.dangerLabel,
+          disabled && styles.textButtonDisabled,
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -194,4 +218,6 @@ const styles = StyleSheet.create({
   textButton: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.5 },
   textButtonLabel: { fontSize: 15, fontWeight: "600", color: colors.accent },
+  dangerLabel: { color: colors.danger },
+  textButtonDisabled: { color: colors.control },
 });

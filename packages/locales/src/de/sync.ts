@@ -61,7 +61,14 @@ export default {
       "Dadurch wird die Bibliothek von diesem Gerät entfernt, zusammen mit {{count}} Änderung, die noch nicht gesendet wurde. Sie geht verloren.",
     messageUnsent_other:
       "Dadurch wird die Bibliothek von diesem Gerät entfernt, zusammen mit {{count}} Änderungen, die noch nicht gesendet wurden. Sie gehen verloren.",
+    messageToAdd_one:
+      "Dadurch wird die Bibliothek von diesem Gerät entfernt, zusammen mit {{count}} Buch auf der Liste „Hinzuzufügen“. Es geht verloren.",
+    messageToAdd_other:
+      "Dadurch wird die Bibliothek von diesem Gerät entfernt, zusammen mit {{count}} Büchern auf der Liste „Hinzuzufügen“. Sie gehen verloren.",
+    messageUnsentAndToAdd:
+      "Dadurch wird die Bibliothek von diesem Gerät entfernt, zusammen mit Änderungen, die noch nicht gesendet wurden ({{changes}}), und Büchern auf der Liste „Hinzuzufügen“ ({{toAdd}}). Sie gehen verloren.",
   },
   expired: "Deine Sitzung ist abgelaufen.",
   waitingMark: "Wird noch gesendet",
+  needsServer: "Braucht eine Verbindung zum Server.",
 } satisfies Translation<"sync">;

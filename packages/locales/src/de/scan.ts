@@ -19,4 +19,30 @@ export default {
   denied:
     "Hootshelf darf die Kamera nicht verwenden. Um zu scannen, erlaube Hootshelf den Kamerazugriff in der Einstellungen-App von iOS.",
   unavailable: "Dieses Gerät hat keine Kamera zum Scannen.",
+  openSettings: "Einstellungen öffnen",
+  offline: {
+    isbn: "ISBN {{isbn}}",
+    unknown:
+      "Dieses Buch ist auf diesem Gerät nicht bekannt. Wähle, wohin es kommt: Es wartet auf der Liste „Hinzuzufügen“, bis der Server erreichbar ist.",
+    keep: "Für später merken und weiter scannen",
+    kept: "ISBN {{isbn}} steht auf der Liste „Hinzuzufügen“.",
+  },
+  toAdd: {
+    title: "Hinzuzufügen",
+    count_one: "{{count}} Buch offline gescannt",
+    count_other: "{{count}} Bücher offline gescannt",
+    waiting_one:
+      "{{count}} offline gescanntes Buch wartet darauf, hinzugefügt zu werden.",
+    waiting_other:
+      "{{count}} offline gescannte Bücher warten darauf, hinzugefügt zu werden.",
+    show: "Anzeigen",
+    intro:
+      "Diese Bücher wurden gescannt, während der Server nicht erreichbar war. Bestätige jedes mit dem, was die Kataloge wissen, oder verwirf es.",
+    empty: "Nichts mehr übrig. Jedes Buch wurde hinzugefügt oder verworfen.",
+    confirm: "Bestätigen",
+    discard: "Verwerfen",
+    scannedToday: "Heute um {{time}} gescannt",
+    scannedOn: "Gescannt am {{date}}",
+    borrowedFrom: "Geliehen von {{name}} seit {{date}}",
+  },
 } satisfies Translation<"scan">;

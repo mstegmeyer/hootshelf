@@ -226,6 +226,34 @@ export const queuedChange = sqliteTable("queued_change", {
 });
 
 /**
+ * Where a book scanned offline goes once it is added, chosen when it was
+ * scanned: a copy in the library, borrowed from a known or new person since
+ * `borrowedOn`, or the scanner's reading list.
+ */
+export type ToAddDestination =
+  | {
+      kind: "library";
+      locationId: string | null;
+      format: (typeof copy.$inferSelect)["format"];
+    }
+  | {
+      kind: "borrowed";
+      contact: { id: string } | { name: string };
+      borrowedOn: string;
+    }
+  | { kind: "reading-list" };
+
+/** Books scanned while the server could not be reached, until added or discarded. */
+export const toAdd = sqliteTable("to_add", {
+  seq: integer("seq").primaryKey(),
+  isbn13: text("isbn13").notNull(),
+  destination: text("destination", { mode: "json" })
+    .$type<ToAddDestination>()
+    .notNull(),
+  scannedAt: integer("scanned_at").notNull(),
+});
+
+/**
  * Everything that is dropped when the local schema changes. It is all a cache
  * of the server, refilled by the next pull; anything that must survive an app
  * update, such as unsent changes, does not belong here.
@@ -240,7 +268,7 @@ const copyTables: SQLiteTable[] = [
  * What only the phone knows, so it is never dropped. Created when missing
  * and otherwise left alone: a change to these columns needs a migration.
  */
-const keptTables: SQLiteTable[] = [queuedChange];
+const keptTables: SQLiteTable[] = [queuedChange, toAdd];
 
 function definitionOf(table: SQLiteTable) {
   const { name, columns, indexes } = getTableConfig(table);

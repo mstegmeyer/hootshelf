@@ -1,37 +1,49 @@
 import { useTranslation } from "react-i18next";
 import { Alert } from "react-native";
 import { listRefused, waitingCount } from "../../data/queue.ts";
+import { toAddCount } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 
-/** The changes that emptying the phone's copy would lose: waiting or refused. */
-export const unsentCount = () =>
-  waitingCount(localDb) + listRefused(localDb).length;
+/**
+ * What emptying the phone's copy would lose: changes waiting or refused, and
+ * the books on the "To add" list.
+ */
+export const unsent = () => ({
+  changes: waitingCount(localDb) + listRefused(localDb).length,
+  toAdd: toAddCount(localDb),
+});
+
+export type Unsent = ReturnType<typeof unsent>;
+
+export const hasUnsent = ({ changes, toAdd }: Unsent) => changes + toAdd > 0;
 
 /**
- * Asks before `name`'s copy of the library and unsent changes leave the
+ * Asks before `name`'s copy of the library and what was not sent leave the
  * phone; resolves to whether to go ahead.
  */
 export function useConfirmSignOut() {
   const { t } = useTranslation(["sync", "common"]);
-  return (name: string, unsent: number) =>
+  const message = ({ changes, toAdd }: Unsent) =>
+    changes > 0 && toAdd > 0
+      ? t("signOut.messageUnsentAndToAdd", { changes, toAdd })
+      : changes > 0
+        ? t("signOut.messageUnsent", { count: changes })
+        : toAdd > 0
+          ? t("signOut.messageToAdd", { count: toAdd })
+          : t("signOut.message");
+  return (name: string, lost: Unsent) =>
     new Promise<boolean>((resolve) => {
-      Alert.alert(
-        t("signOut.title", { name }),
-        unsent > 0
-          ? t("signOut.messageUnsent", { count: unsent })
-          : t("signOut.message"),
-        [
-          {
-            text: t("common:form.cancel"),
-            style: "cancel",
-            onPress: () => resolve(false),
-          },
-          {
-            text: t("common:account.signOut"),
-            style: "destructive",
-            onPress: () => resolve(true),
-          },
-        ],
-      );
+      Alert.alert(t("signOut.title", { name }), message(lost), [
+        {
+          text: t("common:form.cancel"),
+          style: "cancel",
+          onPress: () => resolve(false),
+        },
+        {
+          text: t("common:account.signOut"),
+          style: "destructive",
+          onPress: () => resolve(true),
+        },
+      ]);
     });
 }

@@ -2,10 +2,11 @@ import { router, Stack } from "expo-router";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { listRefused, waitingCount } from "../../data/queue.ts";
+import { toAddCount } from "../../data/to-add.ts";
 import { isToday, useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { unsentCount, useConfirmSignOut } from "../session/confirm-sign-out.ts";
+import { unsent, useConfirmSignOut } from "../session/confirm-sign-out.ts";
 import { signOut, useSession } from "../session/session.ts";
 import { useSyncState } from "./refresh.ts";
 
@@ -21,12 +22,13 @@ type Line = Pick<
  * is offline or holds changes the server does not have yet.
  */
 export function useAccountMenu() {
-  const { t } = useTranslation(["sync", "common"]);
+  const { t } = useTranslation(["sync", "scan", "common"]);
   const format = useFormat();
   const user = useSession().user;
   const { offline, update, syncedAt } = useSyncState();
   const waiting = useLocalData(waitingCount);
   const refused = useLocalData(listRefused).length;
+  const toAdd = useLocalData(toAddCount);
   const confirmSignOut = useConfirmSignOut();
 
   const lines: Line[] = [];
@@ -59,6 +61,15 @@ export function useAccountMenu() {
       onPress: () => router.push("/not-sent"),
     });
   }
+  if (toAdd > 0) {
+    lines.push({
+      key: "toAdd",
+      icon: "barcode.viewfinder",
+      title: t("scan:toAdd.title"),
+      subtitle: t("scan:toAdd.count", { count: toAdd }),
+      onPress: () => router.push("/to-add"),
+    });
+  }
   if (update) {
     lines.push({
       key: "update",
@@ -75,12 +86,12 @@ export function useAccountMenu() {
   const badgeColor =
     refused > 0 || update !== null
       ? colors.danger
-      : offline || waiting > 0
+      : offline || waiting > 0 || toAdd > 0
         ? colors.inkMuted
         : undefined;
 
   const askToSignOut = async () => {
-    if (user && (await confirmSignOut(user.name, unsentCount()))) signOut();
+    if (user && (await confirmSignOut(user.name, unsent()))) signOut();
   };
 
   return (

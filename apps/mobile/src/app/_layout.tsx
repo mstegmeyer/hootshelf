@@ -1,4 +1,5 @@
 import "../i18n.ts";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { isSignedIn, useSession } from "../features/session/session.ts";
 import { colors, fonts } from "../theme.ts";
@@ -12,31 +13,58 @@ const changeSheet = {
   contentStyle: { backgroundColor: colors.surface },
 } as const;
 
+// Sheets with a navigation bar of their own, for its title and buttons.
+const modal = {
+  presentation: "modal",
+  headerShown: true,
+  headerTitleStyle: { fontFamily: fonts.title, color: colors.ink },
+  headerTintColor: colors.accent,
+  contentStyle: { backgroundColor: colors.ground },
+} as const;
+
+const queryClient = new QueryClient();
+
 export default function RootLayout() {
   const signedIn = isSignedIn(useSession());
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="not-sent"
-          options={{
-            presentation: "modal",
-            headerShown: true,
-            headerTitleStyle: { fontFamily: fonts.title, color: colors.ink },
-            headerTintColor: colors.accent,
-            contentStyle: { backgroundColor: colors.ground },
-          }}
-        />
-        <Stack.Screen name="progress" options={changeSheet} />
-        <Stack.Screen name="finish-date" options={changeSheet} />
-        <Stack.Screen name="lend" options={changeSheet} />
-        <Stack.Screen name="return" options={changeSheet} />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="connect" />
-      </Stack.Protected>
-    </Stack>
+    <QueryClientProvider client={queryClient}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="not-sent" options={modal} />
+          <Stack.Screen name="progress" options={changeSheet} />
+          <Stack.Screen name="finish-date" options={changeSheet} />
+          <Stack.Screen name="lend" options={changeSheet} />
+          <Stack.Screen name="return" options={changeSheet} />
+          <Stack.Screen
+            name="scan"
+            // The scanner is dark, with or without the camera.
+            options={{
+              presentation: "fullScreenModal",
+              statusBarStyle: "light",
+            }}
+          />
+          <Stack.Screen
+            name="add-book"
+            options={{
+              ...modal,
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
+          <Stack.Screen name="to-add" options={modal} />
+          <Stack.Screen
+            name="confirm-to-add"
+            options={{
+              ...modal,
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="connect" />
+        </Stack.Protected>
+      </Stack>
+    </QueryClientProvider>
   );
 }

@@ -1,0 +1,122 @@
+import { useTranslation } from "react-i18next";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useFormat } from "../../format.ts";
+import { colors, fonts } from "../../theme.ts";
+import type { Candidate } from "./add-book-flow.ts";
+import { BookCover } from "./book-cover.tsx";
+
+function useSources(candidate: Candidate) {
+  const { t } = useTranslation("books");
+  const format = useFormat();
+  return format.list(candidate.sources.map((source) => t(`sources.${source}`)));
+}
+
+function Cover({ candidate }: { candidate: Candidate }) {
+  return (
+    <BookCover
+      id={candidate.isbn13 ?? candidate.title}
+      title={candidate.title}
+      authors={candidate.authors}
+      thumbnailUrl={null}
+      previewUrl={candidate.coverPreviewUrl}
+      size="small"
+      width={56}
+    />
+  );
+}
+
+/** The book a barcode found, as the scan board shows it. */
+export function ScannedBook({ candidate }: { candidate: Candidate }) {
+  const { t } = useTranslation(["scan", "books"]);
+  const sources = useSources(candidate);
+  const facts = [
+    candidate.pageCount &&
+      t("books:page.pages", { count: candidate.pageCount }),
+    t("foundOn", { sources }),
+  ].filter(Boolean);
+
+  return (
+    <View style={styles.book}>
+      <Cover candidate={candidate} />
+      <View style={styles.text}>
+        <Text style={styles.title}>{candidate.title}</Text>
+        {candidate.authors.length > 0 && (
+          <Text style={styles.authors}>{candidate.authors.join(", ")}</Text>
+        )}
+        <Text style={styles.facts}>{facts.join(" · ")}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** The book a lookup found, as the web's Add dialog shows it. */
+export function CandidateCard({
+  candidate,
+  onNotRight,
+}: {
+  candidate: Candidate;
+  onNotRight: () => void;
+}) {
+  const { t } = useTranslation("books");
+  const format = useFormat();
+  const sources = useSources(candidate);
+  const facts = [
+    candidate.publishedYear,
+    candidate.pageCount && t("page.pages", { count: candidate.pageCount }),
+    candidate.language && format.language(candidate.language),
+  ].filter(Boolean);
+
+  return (
+    <View style={[styles.book, styles.card]}>
+      <Cover candidate={candidate} />
+      <View style={styles.text}>
+        <Text style={styles.title}>{candidate.title}</Text>
+        {candidate.authors.length > 0 && (
+          <Text style={styles.authors}>{candidate.authors.join(", ")}</Text>
+        )}
+        {facts.length > 0 && (
+          <Text style={styles.facts}>{facts.join(" · ")}</Text>
+        )}
+        <Text style={[styles.facts, styles.found]}>
+          {t("lookup.foundOn", { sources })}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={onNotRight}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <Text style={styles.link}>{t("lookup.notRight")}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  book: { flexDirection: "row", gap: 14 },
+  card: {
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.ground,
+  },
+  text: { flex: 1, gap: 2 },
+  title: {
+    fontFamily: fonts.title,
+    fontSize: 18,
+    lineHeight: 23,
+    color: colors.ink,
+  },
+  authors: { fontSize: 14, lineHeight: 20, color: colors.ink },
+  facts: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  found: { marginTop: 4 },
+  pressed: { opacity: 0.5 },
+  link: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: colors.accent,
+  },
+});

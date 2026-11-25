@@ -109,6 +109,7 @@ export function BookCover({
   authors,
   thumbnailUrl,
   coverUrl,
+  previewUrl,
   size,
   width,
   children,
@@ -118,6 +119,8 @@ export function BookCover({
   authors: string[];
   thumbnailUrl: string | null;
   coverUrl?: string | null;
+  /** A full address outside the server, such as a catalogue's cover. */
+  previewUrl?: string | null;
   size: keyof typeof sizes;
   width: number;
   /** Badges drawn on top of the cover. */
@@ -139,7 +142,8 @@ export function BookCover({
       : null;
   const file = thumbnailUrl ? thumbnailFile(thumbnailUrl) : null;
   const thumbnail = file ? { uri: file } : fromServer(thumbnailUrl);
-  const source = [fromServer(coverUrl), thumbnail].find(
+  const preview = previewUrl ? { uri: previewUrl } : null;
+  const source = [preview, fromServer(coverUrl), thumbnail].find(
     (candidate) => candidate?.uri && !failed.includes(candidate.uri),
   );
 
