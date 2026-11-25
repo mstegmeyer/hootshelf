@@ -6,6 +6,12 @@ export function fromIsoDate(value: string) {
   return new Date(year, month - 1, day);
 }
 
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** A local date as `YYYY-MM-DD`. */
+export const toIsoDate = (date: Date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
 /**
  * Formatters for the interface language, as the web's `useFormat`. Hermes
  * has no `Intl.DisplayNames` and no `Intl.ListFormat`, and its NumberFormat
@@ -18,6 +24,17 @@ export function useFormat() {
     new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(value);
   return {
     date,
+    number: (value: number) => new Intl.NumberFormat(locale).format(value),
+    /** A date as day and month ("14 March"). */
+    dayMonth: (value: Date) =>
+      new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(
+        value,
+      ),
+    /** The name of a month, counted from 0. */
+    month: (month: number, style: "long" | "narrow") =>
+      new Intl.DateTimeFormat(locale, { month: style }).format(
+        new Date(2000, month),
+      ),
     /** A `YYYY-MM-DD` day. */
     day: (value: string) => date(fromIsoDate(value)),
     /** A `YYYY-MM-DD` day as month and year ("March 2019"). */

@@ -102,7 +102,7 @@ function StartDate({ startedOn }: { startedOn: string | null }) {
   );
 }
 
-function PageReached({
+export function PageReached({
   page,
   pageCount,
 }: {

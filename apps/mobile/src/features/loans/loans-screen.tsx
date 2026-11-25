@@ -1,0 +1,199 @@
+import { router, Stack } from "expo-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { type LoanItem, type LoanList, listLoans } from "../../data/loans.ts";
+import { fromIsoDate, toIsoDate, useFormat } from "../../format.ts";
+import { colors } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { BookCover } from "../books/book-cover.tsx";
+import { NoneBox, Rows, Section } from "../books/section.tsx";
+import { PeopleCard } from "../contacts/people-card.tsx";
+import { formatPath } from "../locations/path.ts";
+import { Chevron } from "../shell/chevron.tsx";
+
+const daysBetween = (from: string, to: string) =>
+  Math.round(
+    (fromIsoDate(to).getTime() - fromIsoDate(from).getTime()) / 86_400_000,
+  );
+
+/** Lent out, borrowed and returned loans, and the people, read only. */
+export function LoansScreen() {
+  const { t } = useTranslation(["loans", "common"]);
+  const lent = useLocalData((db) => listLoans(db, "lent"));
+  const borrowed = useLocalData((db) => listLoans(db, "borrowed"));
+  const returned = useLocalData((db) => listLoans(db, "returned"));
+  const [showReturned, setShowReturned] = useState(false);
+
+  return (
+    <>
+      <Stack.Screen options={{ title: t("common:nav.loans") }} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+      >
+        <Text style={styles.summary}>
+          {[
+            t("summary.lent", { count: lent.total }),
+            t("summary.borrowed", { count: borrowed.total }),
+          ].join(" · ")}
+        </Text>
+        <LoanSection list="lent" items={lent.items} />
+        <LoanSection list="borrowed" items={borrowed.items} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showReturned }}
+          onPress={() => setShowReturned(!showReturned)}
+          style={styles.toggle}
+        >
+          <Text style={styles.toggleText}>{t("showReturned")}</Text>
+          <Chevron direction={showReturned ? "down" : "right"} />
+        </Pressable>
+        {showReturned && <LoanSection list="returned" items={returned.items} />}
+        <PeopleCard />
+      </ScrollView>
+    </>
+  );
+}
+
+function LoanSection({ list, items }: { list: LoanList; items: LoanItem[] }) {
+  const { t } = useTranslation("loans");
+  return (
+    <Section
+      title={`${t(`sections.${list}`)}${list === "returned" ? "" : ` · ${items.length}`}`}
+    >
+      {items.length === 0 ? (
+        <NoneBox text={t(`empty.${list}`)} />
+      ) : (
+        <Rows>
+          {items.map((loan, index) => (
+            <LoanRow
+              key={loan.id}
+              list={list}
+              loan={loan}
+              first={index === 0}
+            />
+          ))}
+        </Rows>
+      )}
+    </Section>
+  );
+}
+
+function LoanRow({
+  list,
+  loan,
+  first,
+}: {
+  list: LoanList;
+  loan: LoanItem;
+  first: boolean;
+}) {
+  const { t } = useTranslation(["loans", "books"]);
+  const format = useFormat();
+  const open = () =>
+    router.push({
+      pathname: "/loans/books/[id]",
+      params: { id: loan.book.id },
+    });
+
+  const lines: string[] = (
+    list === "returned"
+      ? [
+          loan.direction === "lent"
+            ? t("lentToName", { name: loan.contact.name })
+            : t("borrowedFromName", { name: loan.contact.name }),
+          `${t("period", {
+            start: format.day(loan.startedOn),
+            end: format.day(loan.endedOn ?? ""),
+          })} · ${t("days", {
+            count: daysBetween(loan.startedOn, loan.endedOn ?? ""),
+          })}`,
+        ]
+      : [
+          [
+            list === "borrowed"
+              ? t("fromName", { name: loan.contact.name })
+              : loan.contact.name,
+            format.day(loan.startedOn),
+            t("days", {
+              count: daysBetween(loan.startedOn, toIsoDate(new Date())),
+            }),
+          ].join(" · "),
+          list === "lent" &&
+            `${t("columns.goesBackTo")} ${
+              loan.copy?.locationPath.length
+                ? formatPath(loan.copy.locationPath)
+                : t("noLocation")
+            }`,
+        ]
+  ).filter((line) => line !== false);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[loan.book.title, ...lines]
+        .filter(Boolean)
+        .join(", ")}
+      onPress={open}
+      style={({ pressed }) => [
+        styles.row,
+        !first && styles.line,
+        pressed && styles.pressed,
+      ]}
+    >
+      <BookCover
+        id={loan.book.id}
+        title={loan.book.title}
+        authors={loan.book.authors}
+        thumbnailUrl={loan.book.thumbnailUrl}
+        size="spine"
+        width={36}
+      />
+      <View style={styles.text}>
+        <Text style={styles.title} numberOfLines={1}>
+          {loan.book.title}
+        </Text>
+        {lines.filter(Boolean).map((line) => (
+          <Text key={line} style={styles.note} numberOfLines={1}>
+            {line}
+          </Text>
+        ))}
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, paddingBottom: 32, gap: 24 },
+  summary: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  line: { borderTopWidth: 1, borderTopColor: colors.border },
+  pressed: { opacity: 0.7 },
+  text: { flex: 1, gap: 2 },
+  title: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+  note: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  toggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+  },
+  toggleText: { fontSize: 15, fontWeight: "500", color: colors.ink },
+});

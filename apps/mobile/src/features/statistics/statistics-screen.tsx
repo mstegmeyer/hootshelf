@@ -1,0 +1,252 @@
+import { Stack } from "expo-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { listMembers, statistics } from "../../data/statistics.ts";
+import { toIsoDate, useFormat } from "../../format.ts";
+import { colors, fonts } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { useGenreName } from "../genres/genre-name.ts";
+import { useSession } from "../session/session.ts";
+import { Chevron } from "../shell/chevron.tsx";
+import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { BarRows } from "./bar-rows.tsx";
+import { Card } from "./card.tsx";
+import { MonthChart } from "./month-chart.tsx";
+
+const household = "household";
+
+/** One person's or the household's reading in a year, as the web's Statistics page at phone width. */
+export function StatisticsScreen() {
+  const { t, i18n } = useTranslation(["statistics", "genres", "common"]);
+  const format = useFormat();
+  const genreName = useGenreName();
+  const userId = useSession().user?.id;
+  const today = new Date();
+  const todayIso = toIsoDate(today);
+  const thisYear = today.getFullYear();
+  const [year, setYear] = useState(thisYear);
+  const [chosen, setChosen] = useState<string>();
+  const members = useLocalData(listMembers);
+  const who = chosen ?? userId ?? household;
+  const stats = useLocalData((db) =>
+    statistics(db, who === household ? undefined : who, year, todayIso),
+  );
+
+  const me = members.find((member) => member.id === userId);
+  const choices = [
+    ...(me ? [me] : []),
+    ...members.filter((member) => member !== me),
+    { id: household, name: t("household") },
+  ];
+  const name = members.find((member) => member.id === who)?.name;
+  const years = [thisYear, ...(stats?.years ?? [])];
+  const collator = new Intl.Collator(i18n.resolvedLanguage);
+  const currentMonth = year === thisYear ? today.getMonth() : null;
+
+  return (
+    <>
+      <Stack.Screen options={{ title: t("common:nav.statistics") }} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+      >
+        <Text style={styles.subtitle}>
+          {name
+            ? t("subtitle", { name, year })
+            : t("subtitleHousehold", { year })}
+        </Text>
+        <SegmentedControl
+          label={t("whose")}
+          value={who}
+          options={choices.map((choice) => ({
+            value: choice.id,
+            label: choice.name,
+          }))}
+          onChange={setChosen}
+        />
+        <View style={styles.stepper}>
+          <StepButton
+            label={t("previousYear")}
+            direction="left"
+            disabled={year <= Math.min(...years)}
+            onPress={() => setYear(year - 1)}
+          />
+          <Text style={styles.year} accessibilityLiveRegion="polite">
+            {year}
+          </Text>
+          <StepButton
+            label={t("nextYear")}
+            direction="right"
+            disabled={year >= Math.max(...years)}
+            onPress={() => setYear(year + 1)}
+          />
+        </View>
+        {stats && (
+          <>
+            <View style={styles.tiles}>
+              <Tile
+                label={t("tiles.booksFinished")}
+                value={format.number(stats.booksFinished)}
+              />
+              <Tile
+                label={t("tiles.pagesRead")}
+                value={format.number(stats.pagesRead)}
+              />
+              <Tile
+                label={t("tiles.pagesPerDay")}
+                value={format.number(stats.pagesPerDay)}
+              />
+              <Tile
+                label={t("tiles.outside")}
+                value={format.number(stats.notInLibrary)}
+              />
+            </View>
+            <MonthChart
+              title={t("charts.booksPerMonth")}
+              values={stats.booksPerMonth}
+              currentMonth={currentMonth}
+            />
+            <MonthChart
+              title={t("charts.pagesPerMonth")}
+              values={stats.pagesPerMonth}
+              currentMonth={currentMonth}
+            />
+            <Card title={t("perYear.title")}>
+              <BarRows
+                rows={[
+                  ...stats.booksPerYear.map((row) => ({
+                    label: String(row.year),
+                    books: row.books,
+                  })),
+                  ...(stats.undated
+                    ? [{ label: t("perYear.undated"), books: stats.undated }]
+                    : []),
+                ]}
+              />
+              <Text style={styles.note}>
+                {t("perYear.allTime", { count: stats.allTime })}
+                {stats.booksPerYear.some((row) => row.year === thisYear) &&
+                  ` ${t("perYear.untilToday", {
+                    year: thisYear,
+                    date: format.dayMonth(today),
+                  })}`}
+              </Text>
+            </Card>
+            <Card title={t("byGenre.title")}>
+              {stats.byGenre.length === 0 ? (
+                <Text style={styles.note}>{t("byGenre.none", { year })}</Text>
+              ) : (
+                <BarRows
+                  wideLabels
+                  // The server's order (most first, no genre last); ties
+                  // alphabetically by the names this language shows.
+                  rows={stats.byGenre
+                    .map((row) => ({
+                      id: row.genre?.id ?? "none",
+                      label: row.genre
+                        ? genreName(row.genre)
+                        : t("genres:none"),
+                      books: row.books,
+                      none: row.genre === null,
+                    }))
+                    .sort(
+                      (a, b) =>
+                        Number(a.none) - Number(b.none) ||
+                        b.books - a.books ||
+                        collator.compare(a.label, b.label),
+                    )}
+                />
+              )}
+            </Card>
+          </>
+        )}
+      </ScrollView>
+    </>
+  );
+}
+
+function StepButton({
+  label,
+  direction,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  direction: "left" | "right";
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={styles.step}
+    >
+      <Chevron
+        direction={direction}
+        color={disabled ? colors.control : colors.ink}
+      />
+    </Pressable>
+  );
+}
+
+function Tile({ label, value }: { label: string; value: string }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}, ${value}`}
+      style={styles.tile}
+    >
+      <Text style={styles.tileLabel}>{label}</Text>
+      <Text style={styles.tileValue}>{value}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, paddingBottom: 32, gap: 12 },
+  subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  stepper: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  step: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  year: {
+    minWidth: 44,
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.ink,
+    textAlign: "center",
+    fontVariant: ["tabular-nums"],
+  },
+  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tile: {
+    flexBasis: "48%",
+    flexGrow: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+  },
+  tileLabel: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
+  tileValue: {
+    fontFamily: fonts.title,
+    fontSize: 24,
+    lineHeight: 30,
+    color: colors.ink,
+    fontVariant: ["tabular-nums"],
+  },
+  note: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
+});

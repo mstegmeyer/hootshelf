@@ -65,29 +65,33 @@ function BookHeader({ book }: { book: BookDetail }) {
   ].filter(Boolean);
 
   return (
-    <View style={styles.header}>
-      <BookCover
-        id={book.id}
-        title={book.title}
-        authors={book.authors}
-        thumbnailUrl={book.thumbnailUrl}
-        coverUrl={book.coverUrl}
-        size="page"
-        width={108}
-      />
-      <View style={styles.headerText}>
-        <Text style={styles.title} accessibilityRole="header">
-          {book.title}
-        </Text>
-        {book.subtitle && <Text style={styles.subtitle}>{book.subtitle}</Text>}
-        <Text style={styles.authors}>{book.authors.join(", ")}</Text>
-        {facts.length > 0 && (
-          <Text style={styles.facts}>{facts.join(" · ")}</Text>
-        )}
-        {book.description && (
-          <Text style={styles.description}>{book.description}</Text>
-        )}
+    <View style={styles.headerBlock}>
+      <View style={styles.header}>
+        <BookCover
+          id={book.id}
+          title={book.title}
+          authors={book.authors}
+          thumbnailUrl={book.thumbnailUrl}
+          coverUrl={book.coverUrl}
+          size="page"
+          width={108}
+        />
+        <View style={styles.headerText}>
+          <Text style={styles.title} accessibilityRole="header">
+            {book.title}
+          </Text>
+          {book.subtitle && (
+            <Text style={styles.subtitle}>{book.subtitle}</Text>
+          )}
+          <Text style={styles.authors}>{book.authors.join(", ")}</Text>
+          {facts.length > 0 && (
+            <Text style={styles.facts}>{facts.join(" · ")}</Text>
+          )}
+        </View>
       </View>
+      {book.description && (
+        <Text style={styles.description}>{book.description}</Text>
+      )}
     </View>
   );
 }
@@ -225,6 +229,7 @@ function Details({ book }: { book: BookDetail }) {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, gap: 24 },
+  headerBlock: { gap: 16 },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
   headerText: { flex: 1, gap: 4, paddingTop: 4 },
   title: {
@@ -237,7 +242,6 @@ const styles = StyleSheet.create({
   authors: { fontSize: 16, lineHeight: 22, color: colors.ink },
   facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   description: {
-    marginTop: 6,
     fontSize: 15,
     lineHeight: 24,
     color: colors.ink,

@@ -1,0 +1,68 @@
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { colors } from "../../theme.ts";
+
+/** A few exclusive choices side by side, as the web's segmented buttons. */
+export function SegmentedControl<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View accessibilityLabel={label} style={styles.track}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(option.value)}
+            style={[styles.segment, selected && styles.selected]}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={[styles.label, selected && styles.labelSelected]}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  track: {
+    flexDirection: "row",
+    gap: 2,
+    padding: 3,
+    borderRadius: 11,
+    backgroundColor: "#eceee9",
+  },
+  segment: {
+    flex: 1,
+    minHeight: 44,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  selected: { backgroundColor: colors.surface },
+  label: {
+    fontSize: 13,
+    lineHeight: 16,
+    fontWeight: "500",
+    color: colors.inkNav,
+    textAlign: "center",
+  },
+  labelSelected: { fontWeight: "600", color: colors.ink },
+});

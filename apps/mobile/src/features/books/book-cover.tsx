@@ -63,6 +63,37 @@ const sizes = {
     title: { fontSize: 14, lineHeight: 17, paddingRight: 0 },
     author: { fontSize: 11, lineHeight: 14 },
   },
+  small: {
+    box: {
+      paddingTop: 8,
+      paddingRight: 6,
+      paddingBottom: 6,
+      paddingLeft: 10,
+      borderTopLeftRadius: 2,
+      borderBottomLeftRadius: 2,
+      borderTopRightRadius: 4,
+      borderBottomRightRadius: 4,
+    },
+    spine: 4,
+    title: { fontSize: 11, lineHeight: 13, paddingRight: 0 },
+    author: null,
+  },
+  // Too narrow for any text.
+  spine: {
+    box: {
+      paddingTop: 0,
+      paddingRight: 0,
+      paddingBottom: 0,
+      paddingLeft: 0,
+      borderTopLeftRadius: 2,
+      borderBottomLeftRadius: 2,
+      borderTopRightRadius: 3,
+      borderBottomRightRadius: 3,
+    },
+    spine: 3,
+    title: null,
+    author: null,
+  },
 } as const;
 
 /**
@@ -134,16 +165,18 @@ export function BookCover({
       ) : (
         <>
           <View style={[styles.spine, { width: style.spine }]} />
-          <FittedTitle
-            title={title}
-            font={style.title}
-            available={
-              width -
-              style.box.paddingLeft -
-              style.box.paddingRight -
-              style.title.paddingRight
-            }
-          />
+          {style.title && (
+            <FittedTitle
+              title={title}
+              font={style.title}
+              available={
+                width -
+                style.box.paddingLeft -
+                style.box.paddingRight -
+                style.title.paddingRight
+              }
+            />
+          )}
           {style.author && (
             <Text style={[styles.author, style.author]} numberOfLines={3}>
               {authors.join(", ")}

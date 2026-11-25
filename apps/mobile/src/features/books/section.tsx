@@ -14,16 +14,22 @@ export const sectionTitle = {
 /** A part of the book page under a small capitalised heading. */
 export function Section({
   title,
+  aside,
   children,
 }: {
   title: string;
+  /** Next to the heading, on the right where there is room. */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <View style={styles.section}>
-      <Text style={sectionTitle} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.heading}>
+        <Text style={sectionTitle} accessibilityRole="header">
+          {title}
+        </Text>
+        {aside}
+      </View>
       {children}
     </View>
   );
@@ -45,6 +51,13 @@ export function NoneBox({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   section: { gap: 8 },
+  heading: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: 12,
+  },
   rows: {
     borderWidth: 1,
     borderColor: colors.border,
