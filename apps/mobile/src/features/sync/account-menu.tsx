@@ -22,7 +22,7 @@ type Line = Pick<
  * is offline or holds changes the server does not have yet.
  */
 export function useAccountMenu() {
-  const { t } = useTranslation(["sync", "scan", "common"]);
+  const { t } = useTranslation(["sync", "scan", "common", "genres", "account"]);
   const format = useFormat();
   const user = useSession().user;
   const { offline, update, syncedAt } = useSyncState();
@@ -121,6 +121,32 @@ export function useAccountMenu() {
         </Stack.Toolbar.Menu>
       )}
       <Stack.Toolbar.Menu inline title={user?.name}>
+        <Stack.Toolbar.MenuAction
+          icon="mappin.and.ellipse"
+          onPress={() => router.push("/locations")}
+        >
+          {t("common:nav.locations")}
+        </Stack.Toolbar.MenuAction>
+        <Stack.Toolbar.MenuAction
+          icon="tag"
+          onPress={() => router.push("/genres")}
+        >
+          {t("genres:title")}
+        </Stack.Toolbar.MenuAction>
+        <Stack.Toolbar.MenuAction
+          icon="person.crop.circle"
+          onPress={() => router.push("/account")}
+        >
+          {t("account:title")}
+        </Stack.Toolbar.MenuAction>
+        {user?.role === "admin" && (
+          <Stack.Toolbar.MenuAction
+            icon="person.2"
+            onPress={() => router.push("/users")}
+          >
+            {t("common:account.users")}
+          </Stack.Toolbar.MenuAction>
+        )}
         <Stack.Toolbar.MenuAction
           icon="rectangle.portrait.and.arrow.right"
           destructive

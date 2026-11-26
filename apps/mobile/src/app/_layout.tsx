@@ -22,6 +22,18 @@ const modal = {
   contentStyle: { backgroundColor: colors.ground },
 } as const;
 
+// Management screens pushed over the tabs, with a large title as the tabs have.
+const screen = {
+  headerShown: true,
+  headerLargeTitle: true,
+  // The previous screen is the group "(tabs)", whose name would show.
+  headerBackButtonDisplayMode: "minimal",
+  headerLargeTitleStyle: { fontFamily: fonts.title, color: colors.ink },
+  headerTitleStyle: { fontFamily: fonts.title, color: colors.ink },
+  headerTintColor: colors.accent,
+  contentStyle: { backgroundColor: colors.ground },
+} as const;
+
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
@@ -79,6 +91,14 @@ export default function RootLayout() {
           <Stack.Screen name="add-copy" options={changeSheet} />
           <Stack.Screen name="move-copy" options={changeSheet} />
           <Stack.Screen name="start-date" options={changeSheet} />
+          <Stack.Screen name="locations" options={screen} />
+          <Stack.Screen name="location" options={changeSheet} />
+          <Stack.Screen name="genres" options={screen} />
+          <Stack.Screen name="genre" options={changeSheet} />
+          <Stack.Screen name="account" options={screen} />
+          <Stack.Screen name="users" options={screen} />
+          <Stack.Screen name="user" options={changeSheet} />
+          <Stack.Screen name="reset-password" options={changeSheet} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="connect" />

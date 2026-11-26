@@ -29,4 +29,6 @@ export default {
     "{{name}} kann sich dann nicht mehr anmelden, und der Leseverlauf wird gelöscht. Die hinzugefügten Bücher und Exemplare bleiben in der Bibliothek. Das lässt sich nicht rückgängig machen.",
   removeSubmit: "Benutzer entfernen",
   loadMore: "Mehr laden",
+  menu: "Mehr für {{name}}",
+  done: "Fertig",
 } satisfies Translation<"users">;

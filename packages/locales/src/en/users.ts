@@ -27,6 +27,8 @@ const users = {
     "{{name}} will no longer be able to sign in, and their reading history will be deleted. The books and copies they added stay in the library. This cannot be undone.",
   removeSubmit: "Remove user",
   loadMore: "Load more",
+  menu: "More for {{name}}",
+  done: "Done",
 };
 
 export default users;

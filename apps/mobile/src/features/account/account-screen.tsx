@@ -1,0 +1,187 @@
+import { useMutation } from "@tanstack/react-query";
+import { Stack } from "expo-router";
+import { type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { colors } from "../../theme.ts";
+import { sectionTitle } from "../books/section.tsx";
+import { Field, PrimaryButton } from "../connect/form-controls.tsx";
+import { errorCode, useErrorMessage } from "../server/call.ts";
+import { NeedsServerHint } from "../server/needs-server.tsx";
+import { useSession } from "../session/session.ts";
+import { RefusalText } from "../shell/sheet.tsx";
+import { useServerReachable } from "../sync/refresh.ts";
+import { postAuth, updateSession } from "./auth-call.ts";
+
+/** Your name and password, as the web's account page. */
+export function AccountScreen() {
+  const { t } = useTranslation("account");
+  const reachable = useServerReachable();
+
+  return (
+    <>
+      <Stack.Screen options={{ title: t("title") }} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+      >
+        <Text style={styles.subtitle}>{t("subtitle")}</Text>
+        <NameCard reachable={reachable} />
+        <PasswordCard reachable={reachable} />
+        {!reachable && <NeedsServerHint />}
+      </ScrollView>
+    </>
+  );
+}
+
+function Card({
+  title,
+  intro,
+  children,
+}: {
+  title: string;
+  intro?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.card}>
+      <View style={styles.heading}>
+        <Text style={sectionTitle} accessibilityRole="header">
+          {title}
+        </Text>
+        {intro && <Text style={styles.intro}>{intro}</Text>}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function Saved({ text }: { text: string }) {
+  return (
+    <Text style={styles.saved} accessibilityRole="alert">
+      {text}
+    </Text>
+  );
+}
+
+function NameCard({ reachable }: { reachable: boolean }) {
+  const { t } = useTranslation(["account", "common"]);
+  const errorMessage = useErrorMessage();
+  const current = useSession().user?.name ?? "";
+  const [name, setName] = useState(current);
+
+  const rename = useMutation({
+    mutationFn: async (next: string) => {
+      await postAuth("update-user", { name: next });
+      updateSession({ name: next });
+    },
+  });
+
+  return (
+    <Card title={t("nameTitle")}>
+      <Field
+        label={t("common:form.name")}
+        value={name}
+        onChangeText={(value) => {
+          setName(value);
+          rename.reset();
+        }}
+        maxLength={100}
+        autoComplete="name"
+      />
+      <RefusalText message={rename.error ? errorMessage(rename.error) : null} />
+      {rename.isSuccess && <Saved text={t("nameSaved")} />}
+      <PrimaryButton
+        label={t("common:form.save")}
+        busy={rename.isPending}
+        disabled={!name.trim() || !reachable}
+        onPress={() => rename.mutate(name.trim())}
+      />
+    </Card>
+  );
+}
+
+function PasswordCard({ reachable }: { reachable: boolean }) {
+  const { t } = useTranslation(["account", "common"]);
+  const errorMessage = useErrorMessage();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+
+  const change = useMutation({
+    mutationFn: async () => {
+      // Changing the password ends the other sessions; the server answers
+      // with the token of a fresh one for this phone.
+      const token = await postAuth("change-password", {
+        currentPassword,
+        newPassword,
+      });
+      updateSession({ token: token ?? undefined });
+    },
+    onSuccess: () => {
+      setCurrentPassword("");
+      setNewPassword("");
+    },
+  });
+
+  return (
+    <Card title={t("passwordTitle")} intro={t("passwordIntro")}>
+      <Field
+        label={t("currentPassword")}
+        value={currentPassword}
+        onChangeText={(value) => {
+          setCurrentPassword(value);
+          change.reset();
+        }}
+        secureTextEntry
+        autoComplete="current-password"
+      />
+      <Field
+        label={t("newPassword")}
+        hint={t("common:form.passwordHint")}
+        value={newPassword}
+        onChangeText={(value) => {
+          setNewPassword(value);
+          change.reset();
+        }}
+        secureTextEntry
+        maxLength={128}
+        autoComplete="new-password"
+      />
+      <RefusalText
+        message={
+          change.error
+            ? errorCode(change.error) === "INVALID_PASSWORD"
+              ? t("wrongPassword")
+              : errorMessage(change.error)
+            : null
+        }
+      />
+      {change.isSuccess && <Saved text={t("passwordSaved")} />}
+      <PrimaryButton
+        label={t("common:form.save")}
+        busy={change.isPending}
+        disabled={!currentPassword || newPassword.length < 8 || !reachable}
+        onPress={() => change.mutate()}
+      />
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, paddingBottom: 32, gap: 16 },
+  subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  card: {
+    gap: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+  },
+  heading: { gap: 4 },
+  intro: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  saved: { fontSize: 14, lineHeight: 20, color: colors.ink },
+});
