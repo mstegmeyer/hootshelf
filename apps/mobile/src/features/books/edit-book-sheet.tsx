@@ -16,7 +16,7 @@ import {
   View,
 } from "react-native";
 import { type BookDetail, getBook } from "../../data/library.ts";
-import { colors } from "../../theme.ts";
+import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { RowButton } from "../connect/form-controls.tsx";
 import { ApiError, callServer, sendFile } from "../server/call.ts";
@@ -123,7 +123,6 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
 
   return (
     <>
-      <Stack.Screen options={{ title: t("edit.title") }} />
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Button onPress={() => router.back()}>
           {t("common:form.cancel")}
@@ -150,6 +149,9 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
+        <Text style={styles.title} accessibilityRole="header">
+          {t("edit.title")}
+        </Text>
         {!reachable && <NeedsServerHint />}
         <BookFormFields form={form} withSortAs descriptionRef={description} />
         <View style={styles.cover}>
@@ -180,6 +182,12 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
 
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 32, gap: 16 },
+  title: {
+    fontFamily: fonts.title,
+    fontSize: 24,
+    lineHeight: 30,
+    color: colors.ink,
+  },
   cover: { flexDirection: "row", alignItems: "center", gap: 16 },
   coverText: { flex: 1, gap: 8, alignItems: "flex-start" },
   label: {
