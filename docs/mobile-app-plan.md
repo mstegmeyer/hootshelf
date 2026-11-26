@@ -21,6 +21,9 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - Every member's reading entries are on every phone.
 - Search and sorting treat umlauts and accents like their base letters and ignore case for all letters (server and phone; "Mueller" does not find "Müller").
 - Being offline or having unsent changes shows as a badge on the avatar button, with the details in its menu; no line under the screen titles.
+- The screen for rooms, shelves and boxes is called "Locations", as on the web.
+- Deleting a location always asks for confirmation, in the app and on the web.
+- Every password field supports password managers; none switches autofill off.
 
 ## Behaviour I assumed (say if any should differ)
 
