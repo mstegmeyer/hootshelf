@@ -3,18 +3,21 @@ import { colors } from "../../theme.ts";
 
 /**
  * A few exclusive choices side by side, as the web's segmented buttons.
- * `value` is undefined while none is chosen.
+ * `value` is undefined while none is chosen. `lines` lets labels too long
+ * for their share of the row wrap, as the web's four Add tabs do.
  */
 export function SegmentedControl<T extends string>({
   label,
   options,
   value,
   onChange,
+  lines = 1,
 }: {
   label: string;
   options: { value: T; label: string; disabled?: boolean }[];
   value: T | undefined;
   onChange: (value: T) => void;
+  lines?: number;
 }) {
   return (
     <View accessibilityLabel={label} style={styles.track}>
@@ -31,7 +34,7 @@ export function SegmentedControl<T extends string>({
             style={[styles.segment, selected && styles.selected]}
           >
             <Text
-              numberOfLines={1}
+              numberOfLines={lines}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
               style={[

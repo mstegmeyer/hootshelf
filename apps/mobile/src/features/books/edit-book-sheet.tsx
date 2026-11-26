@@ -1,0 +1,191 @@
+import { useMutation } from "@tanstack/react-query";
+import { File } from "expo-file-system";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  ActivityIndicator,
+  Alert,
+  Keyboard,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  TextInput,
+  type TextInputInstance,
+  View,
+} from "react-native";
+import { type BookDetail, getBook } from "../../data/library.ts";
+import { colors } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { RowButton } from "../connect/form-controls.tsx";
+import { ApiError, callServer, sendFile } from "../server/call.ts";
+import { NeedsServerHint } from "../server/needs-server.tsx";
+import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { useBookErrorMessage } from "./add-book-flow.ts";
+import { BookCover } from "./book-cover.tsx";
+import { BookFormFields, useBookForm } from "./book-form.tsx";
+import { bookHref } from "./book-href.ts";
+import { useChooseCover } from "./cover-picker.ts";
+
+/**
+ * "Edit details", as the web's edit dialog: the book's details, "Sort as"
+ * and the cover image. `from` is the pathname of the Book page it was
+ * opened from.
+ */
+export function EditBookSheet() {
+  const { bookId, from } = useLocalSearchParams<{
+    bookId: string;
+    from: string;
+  }>();
+  const book = useLocalData((db) => getBook(db, bookId));
+  // The form starts from the book as it was when the sheet opened.
+  const [initial] = useState(book);
+  if (!initial) return null;
+  return <EditBook book={initial} from={from} />;
+}
+
+function EditBook({ book, from }: { book: BookDetail; from: string }) {
+  const { t } = useTranslation(["books", "common"]);
+  const bookErrorMessage = useBookErrorMessage();
+  const reachable = useServerReachable();
+  const form = useBookForm({
+    title: book.title,
+    subtitle: book.subtitle,
+    authors: book.authors,
+    sortAs: book.sortAs,
+    description: book.description,
+    pageCount: book.pageCount,
+    publishedYear: book.publishedYear,
+    language: book.language,
+    genreId: book.genre?.id ?? null,
+    isbns: book.isbns,
+  });
+  const chooseCover = useChooseCover();
+  const [cover, setCover] = useState<string | null>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const description = useRef<TextInputInstance>(null);
+  // iOS keeps only the line with the cursor above the keyboard; the
+  // description is several lines tall and the last field, so it is shown
+  // whole, with the lines still to be written.
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", () => {
+      if (TextInput.State.currentlyFocusedInput() === description.current) {
+        scroll.current?.scrollToEnd();
+      }
+    });
+    return () => shown.remove();
+  }, []);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const values = form.payload();
+      const sortAs = form.values.sortAs.trim();
+      // Kept as shown, the key would still sort by the old author.
+      const staleSortAs =
+        values.authors?.[0] !== book.authors[0] && sortAs === book.sortAs;
+      await callServer((api) =>
+        api.books[":id"].$patch({
+          param: { id: book.id },
+          json: { ...values, sortAs: staleSortAs ? "" : sortAs },
+        }),
+      );
+      if (cover) {
+        await sendFile(
+          (api) => api.books[":id"].cover.$url({ param: { id: book.id } }),
+          new File(cover),
+          "PUT",
+        );
+      }
+      await refresh();
+    },
+    onSuccess: () => router.back(),
+    // Save is in the navigation bar, away from most fields, so the answer
+    // comes as an alert where an inline message could be scrolled away.
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "isbn_taken") {
+        const otherBookId = String(error.details.bookId);
+        Alert.alert(bookErrorMessage(error), undefined, [
+          { text: t("add.close"), style: "cancel" },
+          {
+            text: t("edit.openOther"),
+            onPress: () => {
+              router.back();
+              router.push(bookHref(from, otherBookId));
+            },
+          },
+        ]);
+      } else {
+        Alert.alert(bookErrorMessage(error));
+      }
+    },
+  });
+
+  return (
+    <>
+      <Stack.Screen options={{ title: t("edit.title") }} />
+      <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Button onPress={() => router.back()}>
+          {t("common:form.cancel")}
+        </Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.View hidden={!save.isPending}>
+          <ActivityIndicator color={colors.inkMuted} />
+        </Stack.Toolbar.View>
+        <Stack.Toolbar.Button
+          variant="done"
+          hidden={save.isPending}
+          disabled={!form.complete || !reachable}
+          onPress={() => save.mutate()}
+        >
+          {t("common:form.save")}
+        </Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <ScrollView
+        ref={scroll}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+      >
+        {!reachable && <NeedsServerHint />}
+        <BookFormFields form={form} withSortAs descriptionRef={description} />
+        <View style={styles.cover}>
+          <BookCover
+            id={book.id}
+            title={form.values.title}
+            authors={[]}
+            thumbnailUrl={book.thumbnailUrl}
+            previewUrl={cover}
+            size="small"
+            width={56}
+          />
+          <View style={styles.coverText}>
+            <Text style={styles.label}>{t("form.cover")}</Text>
+            <RowButton
+              label={t("form.chooseCover")}
+              onPress={async () => {
+                const uri = await chooseCover();
+                if (uri) setCover(uri);
+              }}
+            />
+          </View>
+        </View>
+      </ScrollView>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 20, paddingBottom: 32, gap: 16 },
+  cover: { flexDirection: "row", alignItems: "center", gap: 16 },
+  coverText: { flex: 1, gap: 8, alignItems: "flex-start" },
+  label: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+});

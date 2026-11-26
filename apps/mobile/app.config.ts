@@ -89,7 +89,7 @@ const config: ExpoConfig = {
         },
       },
       NSCameraUsageDescription:
-        "Hootshelf uses the camera to scan the barcodes on your books.",
+        "Hootshelf uses the camera to scan the barcodes on your books and to photograph their covers.",
       NSLocalNetworkUsageDescription:
         "Hootshelf connects to your library's server when it runs in your home network.",
     },
@@ -111,6 +111,15 @@ const config: ExpoConfig = {
     ["expo-localization", { supportedLocales: { ios: ["en", "de"] } }],
     // Scanning records no sound, so the app does not ask for the microphone.
     ["expo-camera", { microphonePermission: false, recordAudioAndroid: false }],
+    // Only still pictures are taken or chosen, as covers.
+    [
+      "expo-image-picker",
+      {
+        photosPermission:
+          "Hootshelf uses your photos when you choose a picture as a book's cover.",
+        microphonePermission: false,
+      },
+    ],
   ],
   experiments: {
     typedRoutes: true,

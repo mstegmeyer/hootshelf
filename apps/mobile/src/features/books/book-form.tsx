@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, type TextInputInstance, View } from "react-native";
 import { colors } from "../../theme.ts";
 import { Field } from "../connect/form-controls.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
@@ -16,13 +16,17 @@ const number = (value: string) => (value.trim() ? Number(value) : null);
 
 /**
  * The book's details as the web's book form has them, without the cover
- * image. Pass `initialValues` and a new `key` to start over.
+ * image. Pass `initialValues` and a new `key` to start over. `sortAs` is only
+ * edited, never given when adding.
  */
-export function useBookForm(initialValues: Partial<BookPayload>) {
+export function useBookForm(
+  initialValues: Partial<BookPayload> & { sortAs?: string },
+) {
   const [values, setValues] = useState(() => ({
     title: initialValues.title ?? "",
     subtitle: initialValues.subtitle ?? "",
     authors: initialValues.authors?.join(", ") ?? "",
+    sortAs: initialValues.sortAs ?? "",
     pageCount: initialValues.pageCount?.toString() ?? "",
     publishedYear: initialValues.publishedYear?.toString() ?? "",
     language: initialValues.language ?? "",
@@ -52,8 +56,12 @@ export function useBookForm(initialValues: Partial<BookPayload>) {
 
 export function BookFormFields({
   form,
+  withSortAs = false,
+  descriptionRef,
 }: {
   form: ReturnType<typeof useBookForm>;
+  withSortAs?: boolean;
+  descriptionRef?: Ref<TextInputInstance>;
 }) {
   const { t } = useTranslation("books");
   const { values, change } = form;
@@ -78,6 +86,16 @@ export function BookFormFields({
         onChangeText={(authors) => change({ authors })}
         autoCorrect={false}
       />
+      {withSortAs && (
+        <Field
+          label={t("form.sortAs")}
+          hint={t("form.sortAsHint")}
+          value={values.sortAs}
+          onChangeText={(sortAs) => change({ sortAs })}
+          maxLength={200}
+          autoCorrect={false}
+        />
+      )}
       <View style={styles.row}>
         <View style={styles.cell}>
           <Field
@@ -121,6 +139,7 @@ export function BookFormFields({
         autoCorrect={false}
       />
       <Field
+        ref={descriptionRef}
         label={t("form.description")}
         value={values.description}
         onChangeText={(description) => change({ description })}

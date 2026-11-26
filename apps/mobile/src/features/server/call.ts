@@ -1,3 +1,4 @@
+import { type File, UploadType } from "expo-file-system";
 import { useTranslation } from "react-i18next";
 import { createApi } from "../../data/api.ts";
 import { getSession } from "../session/session.ts";
@@ -35,6 +36,21 @@ type Success<Res extends { json(): Promise<unknown> }> = Exclude<
   { error: unknown }
 >;
 
+/** The error for a refused request, from the body it was answered with. */
+function refusal(status: number, body: unknown) {
+  if (status === 401) refresh();
+  const {
+    code = "internal",
+    message = String(status),
+    ...details
+  } = (
+    body as {
+      error?: { code?: string; message?: string } & Record<string, unknown>;
+    } | null
+  )?.error ?? {};
+  return new ApiError(status, code, message, details);
+}
+
 /**
  * Sends a request that needs the server, as the signed-in user, and returns
  * the body of its success. Throws `ApiError` when the server refuses it and
@@ -55,20 +71,51 @@ export async function callServer<
     throw new Unreachable();
   }
   if (!res.ok) {
-    if (res.status === 401) refresh();
-    const body = (await res.json().catch(() => null)) as {
-      error?: { code?: string; message?: string } & Record<string, unknown>;
-    } | null;
-    const {
-      code = "internal",
-      message = String(res.status),
-      ...details
-    } = body?.error ?? {};
-    throw new ApiError(res.status, code, message, details);
+    throw refusal(res.status, await res.json().catch(() => null));
   }
   // A delete answers 204 without a body to read.
   if (res.status === 204) return undefined as Success<Res>;
   return (await res.json()) as Success<Res>;
+}
+
+/**
+ * Sends a file of the phone as the form field `file` to the address `url`
+ * gives, and returns the body of the success, with the errors of
+ * `callServer`. The system reads the file from disk as it sends it: `fetch`
+ * with a form would hold all of it in memory, which a large e-book does not
+ * fit. `Success` is the route's answer, as `InferResponseType` gives it.
+ */
+export async function sendFile<Success>(
+  url: (api: Api) => URL,
+  file: File,
+  method: "POST" | "PUT" = "POST",
+): Promise<Success> {
+  const { server, token } = getSession();
+  if (server === null || token === null) throw new Unreachable();
+  let res: { status: number; body: string };
+  try {
+    res = await file.upload(url(createApi(server, token)).toString(), {
+      httpMethod: method,
+      uploadType: UploadType.MULTIPART,
+      fieldName: "file",
+      mimeType: file.type || undefined,
+      headers: { Authorization: `Bearer ${token}` },
+      sessionType: "foreground",
+    });
+  } catch {
+    refresh();
+    throw new Unreachable();
+  }
+  let body: unknown = null;
+  try {
+    body = JSON.parse(res.body);
+  } catch {
+    // An answer that is not JSON, such as from a proxy, is refused below.
+  }
+  if (res.status < 200 || res.status > 299 || body === null) {
+    throw refusal(res.status, body);
+  }
+  return body as Success;
 }
 
 export const errorCode = (error: Error | null) =>

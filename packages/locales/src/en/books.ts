@@ -12,6 +12,10 @@ const books = {
     description: "Description",
     cover: "Cover image",
     chooseCover: "Choose image",
+    coverFromPhotos: "Choose from photos",
+    coverFromCamera: "Take a photo",
+    cameraDenied:
+      "Hootshelf may not use the camera. Allow camera access for Hootshelf in the iOS Settings app.",
     isbnInvalid: "One of the ISBNs is not valid. Please check its digits.",
     imageInvalid: "This file is not an image we can read.",
     sortAs: "Sort as",
@@ -76,6 +80,7 @@ const books = {
   },
   upload: {
     choose: "EPUB or PDF file",
+    chooseFile: "Choose a file",
     hint: "The file goes into the library folder, named after the book.",
     reading: "Reading the file…",
     unsupported: "Only EPUB and PDF files can be added.",
@@ -157,6 +162,7 @@ const books = {
     move: "Move",
     moveTitle: "Move this copy",
     location: "Location",
+    note: "Note (optional)",
     save: "Save",
     addTitle: "Add a copy",
     addSubmit: "Add copy",
@@ -166,6 +172,7 @@ const books = {
       "It is the last copy, so the book leaves the library. If nobody has read or borrowed it, it is deleted.",
     removeOne: "The other copies stay in the library.",
     removeSubmit: "Remove copy",
+    removeLent: "This copy is lent out, so it cannot be removed.",
   },
   details: {
     title: "Details",

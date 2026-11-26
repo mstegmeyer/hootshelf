@@ -14,6 +14,10 @@ export default {
     description: "Beschreibung",
     cover: "Titelbild",
     chooseCover: "Bild auswählen",
+    coverFromPhotos: "Aus Fotos auswählen",
+    coverFromCamera: "Foto aufnehmen",
+    cameraDenied:
+      "Hootshelf darf die Kamera nicht verwenden. Erlaube Hootshelf den Kamerazugriff in der Einstellungen-App von iOS.",
     isbnInvalid: "Eine der ISBNs ist ungültig. Bitte prüfe die Ziffern.",
     imageInvalid: "Diese Datei ist kein lesbares Bild.",
     sortAs: "Sortieren als",
@@ -80,6 +84,7 @@ export default {
   },
   upload: {
     choose: "EPUB- oder PDF-Datei",
+    chooseFile: "Datei auswählen",
     hint: "Die Datei kommt in den Bibliotheksordner und wird nach dem Buch benannt.",
     reading: "Die Datei wird gelesen …",
     unsupported: "Nur EPUB- und PDF-Dateien können hinzugefügt werden.",
@@ -162,6 +167,7 @@ export default {
     move: "Verschieben",
     moveTitle: "Exemplar verschieben",
     location: "Ort",
+    note: "Notiz (optional)",
     save: "Speichern",
     addTitle: "Exemplar hinzufügen",
     addSubmit: "Hinzufügen",
@@ -171,6 +177,8 @@ export default {
       "Es ist das letzte Exemplar, das Buch verlässt also die Bibliothek. Wenn niemand es gelesen oder ausgeliehen hat, wird es gelöscht.",
     removeOne: "Die anderen Exemplare bleiben in der Bibliothek.",
     removeSubmit: "Exemplar entfernen",
+    removeLent:
+      "Dieses Exemplar ist verliehen und kann deshalb nicht entfernt werden.",
   },
   details: {
     title: "Angaben",

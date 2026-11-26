@@ -1,0 +1,292 @@
+import { useMutation } from "@tanstack/react-query";
+import { Directory, File, Paths } from "expo-file-system";
+import { router, usePathname } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { Alert, Share, StyleSheet, Text, View } from "react-native";
+import type { BookDetail } from "../../data/library.ts";
+import { useFormat } from "../../format.ts";
+import { colors } from "../../theme.ts";
+import { RowButton, TextButton } from "../connect/form-controls.tsx";
+import {
+  ApiError,
+  callServer,
+  errorCode,
+  sendFile,
+  Unreachable,
+  useErrorMessage,
+} from "../server/call.ts";
+import { NeedsServerHint } from "../server/needs-server.tsx";
+import { getSession } from "../session/session.ts";
+import { refresh, useServerReachable } from "../sync/refresh.ts";
+import {
+  discard,
+  formatOf,
+  pickEbook,
+  UploadError,
+} from "./add-book-upload.tsx";
+import { bookHref } from "./book-href.ts";
+import { NoneBox, Rows, Section } from "./section.tsx";
+
+type BookFile = BookDetail["files"][number];
+
+// Only the last download is kept: by the next one, the share sheet has
+// handed it on.
+const downloads = new Directory(Paths.cache, "downloads");
+
+/**
+ * Downloads an e-book file under the name the server gives it, as the web's
+ * download link, and hands it to the system's share sheet.
+ */
+async function shareFile(bookId: string, fileId: string) {
+  const { server, token } = getSession();
+  if (server === null || token === null) throw new Unreachable();
+  if (downloads.exists) downloads.delete();
+  downloads.create();
+  let file: File;
+  try {
+    file = await File.downloadFileAsync(
+      `${server}/api/v1/books/${bookId}/files/${fileId}`,
+      downloads,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+  } catch (error) {
+    // expo-file-system says only this much about an answer it refused.
+    const status = /status (\d+)/.exec(String(error))?.[1];
+    if (status) throw new ApiError(Number(status), "internal", status, {});
+    refresh();
+    throw new Unreachable();
+  }
+  await Share.share({ url: file.uri });
+}
+
+/** The book's e-book files, with upload, download and removal, as the web's section. */
+export function Ebooks({
+  book,
+  onLeave,
+}: {
+  book: BookDetail;
+  /** The book is gone from the library. */
+  onLeave: () => void;
+}) {
+  const { t } = useTranslation(["books", "common"]);
+  const pathname = usePathname();
+  const reachable = useServerReachable();
+  const upload = useMutation({
+    mutationFn: async ({ file, replace }: { file: File; replace: boolean }) => {
+      await sendFile(
+        (api) =>
+          api.books[":id"].files.$url({
+            param: { id: book.id },
+            query: { replace: String(replace) },
+          }),
+        file,
+      );
+      await refresh();
+    },
+    onSettled: (_, error, { file }) => {
+      if (errorCode(error) === "format_exists") askToReplace(file);
+      else discard(file);
+    },
+  });
+
+  // Also when the phone did not know of the book's file of that format yet.
+  const askToReplace = (file: File) =>
+    Alert.alert(
+      t("upload.replaceTitle", { format: formatOf(file).toUpperCase() }),
+      t("upload.replaceText"),
+      [
+        {
+          text: t("common:form.cancel"),
+          style: "cancel",
+          onPress: () => {
+            upload.reset();
+            discard(file);
+          },
+        },
+        {
+          text: t("upload.replace"),
+          onPress: () => upload.mutate({ file, replace: true }),
+        },
+      ],
+    );
+
+  const choose = async () => {
+    const file = await pickEbook();
+    if (!file) return;
+    if (book.files.some((f) => f.format === formatOf(file))) {
+      askToReplace(file);
+    } else {
+      upload.mutate({ file, replace: false });
+    }
+  };
+
+  return (
+    <Section
+      title={t("ebook.title")}
+      aside={
+        <TextButton
+          label={upload.isPending ? t("ebook.uploading") : t("ebook.upload")}
+          disabled={!reachable || upload.isPending}
+          onPress={choose}
+        />
+      }
+    >
+      {errorCode(upload.error) !== "format_exists" && (
+        <UploadError
+          error={upload.error}
+          onOpenBook={(id) => router.push(bookHref(pathname, id))}
+        />
+      )}
+      {book.files.length === 0 ? (
+        <NoneBox text={t("ebook.none")} />
+      ) : (
+        <Rows>
+          {book.files.map((file, index) => (
+            <FileRow
+              key={file.id}
+              book={book}
+              file={file}
+              first={index === 0}
+              reachable={reachable}
+              onLeave={onLeave}
+            />
+          ))}
+        </Rows>
+      )}
+      {!reachable && <NeedsServerHint />}
+    </Section>
+  );
+}
+
+function FileRow({
+  book,
+  file,
+  first,
+  reachable,
+  onLeave,
+}: {
+  book: BookDetail;
+  file: BookFile;
+  first: boolean;
+  reachable: boolean;
+  onLeave: () => void;
+}) {
+  const { t } = useTranslation(["books", "common"]);
+  const format = useFormat();
+  const errorMessage = useErrorMessage();
+  const showError = (error: Error) => Alert.alert(errorMessage(error));
+  const download = useMutation({
+    mutationFn: () => shareFile(book.id, file.id),
+    onError: showError,
+  });
+  const remove = useMutation({
+    mutationFn: () =>
+      callServer((api) =>
+        api.books[":id"].files[":fileId"].$delete({
+          param: { id: book.id, fileId: file.id },
+        }),
+      ),
+    onSuccess: ({ bookKept }) => {
+      if (!bookKept) onLeave();
+      refresh();
+    },
+    onError: showError,
+  });
+  const last = book.copies.length === 0 && book.files.length === 1;
+  const confirmRemove = () =>
+    Alert.alert(
+      t("ebook.removeTitle"),
+      last ? t("ebook.removeLast") : t("ebook.removeText"),
+      [
+        { text: t("common:form.cancel"), style: "cancel" },
+        {
+          text: t("ebook.removeSubmit"),
+          style: "destructive",
+          onPress: () => remove.mutate(),
+        },
+      ],
+    );
+
+  return (
+    <View style={[styles.row, !first && styles.rowLine]}>
+      <View style={styles.rowMain}>
+        <View style={styles.phone}>
+          <View style={styles.phoneButton} />
+        </View>
+        <View style={styles.rowText}>
+          <Text style={styles.rowTitle}>
+            {t("ebook.file", {
+              format: file.format.toUpperCase(),
+              size: format.fileSize(file.size),
+            })}
+          </Text>
+          <Text style={styles.rowDetail}>{file.path}</Text>
+          {file.isProtected && (
+            <Text style={styles.rowDetail}>{t("ebook.protected")}</Text>
+          )}
+        </View>
+      </View>
+      <View style={styles.actions}>
+        <RowButton
+          label={t("ebook.download")}
+          disabled={!reachable || download.isPending}
+          onPress={() => download.mutate()}
+        />
+        <RowButton
+          label={t("ebook.remove")}
+          disabled={!reachable || remove.isPending}
+          onPress={confirmRemove}
+        />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 16,
+    rowGap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
+  // As wide as the web's, so the buttons go below where they do not fit beside.
+  rowMain: {
+    flexGrow: 1,
+    flexBasis: 220,
+    minWidth: 220,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+  },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+  rowDetail: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  actions: { flexDirection: "row", gap: 8 },
+  // The outline of a phone, as the web's e-book icon.
+  phone: {
+    width: 14,
+    height: 20,
+    marginHorizontal: 4,
+    borderWidth: 1.75,
+    borderRadius: 3,
+    borderColor: colors.inkMuted,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    paddingBottom: 2,
+  },
+  phoneButton: {
+    width: 2,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: colors.inkMuted,
+  },
+});

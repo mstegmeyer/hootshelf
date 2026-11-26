@@ -69,6 +69,16 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: colors.surface },
             }}
           />
+          <Stack.Screen
+            name="edit-book"
+            options={{
+              ...modal,
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
+          <Stack.Screen name="add-copy" options={changeSheet} />
+          <Stack.Screen name="move-copy" options={changeSheet} />
+          <Stack.Screen name="start-date" options={changeSheet} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="connect" />

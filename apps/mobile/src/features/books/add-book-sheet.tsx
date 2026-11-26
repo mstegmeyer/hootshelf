@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { getToAdd, removeToAdd } from "../../data/to-add.ts";
+import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { colors } from "../../theme.ts";
 import {
@@ -11,6 +12,7 @@ import {
   PrimaryButton,
   RowButton,
   SecondaryButton,
+  TextButton,
 } from "../connect/form-controls.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { toOwnership } from "../scan/destination.ts";
@@ -22,18 +24,20 @@ import {
   type Candidate,
   fromCandidate,
   lookupIsbn,
+  type Staged,
   searchCatalogues,
   useAddBook,
   useBookErrorMessage,
 } from "./add-book-flow.ts";
-import { AddQuestion } from "./add-question.tsx";
+import { EbookUpload } from "./add-book-upload.tsx";
+import { AddQuestion, KnownBook } from "./add-question.tsx";
 import { reportAdded } from "./added.ts";
 import { BookCover } from "./book-cover.tsx";
 import { BookFormFields, useBookForm } from "./book-form.tsx";
 import { CandidateCard } from "./candidate.tsx";
 import { type Ownership, OwnershipFields } from "./ownership.tsx";
 
-type Tab = "isbn" | "search" | "manual";
+type Tab = "isbn" | "search" | "manual" | "upload";
 type Intent = "add" | "next";
 
 const borrowed: Ownership = {
@@ -44,10 +48,10 @@ const borrowed: Ownership = {
 };
 
 /**
- * "Add a book" by ISBN, by a title search or by hand, as the web's Add
- * dialog without the e-book upload and the cover image. `isbn` opens manual
- * entry with it; `entry` is a book of the "To add" list, whose choice of
- * where it goes is filled in and which leaves the list once added; `own` is
+ * "Add a book" by ISBN, by a title search, by hand or from an e-book file,
+ * as the web's Add dialog without the cover image. `isbn` opens manual entry
+ * with it; `entry` is a book of the "To add" list, whose choice of where it
+ * goes is filled in and which leaves the list once added; `own` is
  * "borrowed" to start with a book someone lent us.
  */
 export function AddBookSheet() {
@@ -57,6 +61,7 @@ export function AddBookSheet() {
     own?: string;
   }>();
   const { t } = useTranslation(["books", "common"]);
+  const format = useFormat();
   const bookErrorMessage = useBookErrorMessage();
   const [entry] = useState(() =>
     params.entry ? getToAdd(localDb, Number(params.entry)) : null,
@@ -68,6 +73,8 @@ export function AddBookSheet() {
     key: number;
     values: Partial<BookPayload>;
   }>(() => ({ key: 0, values: isbn ? { isbns: [isbn] } : {} }));
+  /** An e-book file the book is added with, instead of an ownership. */
+  const [ebook, setEbook] = useState<Staged>();
   const [intent, setIntent] = useState<Intent>("add");
   const [added, setAdded] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -75,6 +82,7 @@ export function AddBookSheet() {
 
   const startNext = () => {
     flow.skip();
+    setEbook(undefined);
     setTab("isbn");
     setIsbnKey((key) => key + 1);
   };
@@ -85,8 +93,10 @@ export function AddBookSheet() {
       : params.own === "borrowed"
         ? borrowed
         : undefined,
+    ebook,
     onAdded: (message, known) => {
       reportAdded(message);
+      setEbook(undefined);
       if (entry && !unlisted.current) {
         unlisted.current = true;
         removeToAdd(localDb, entry.seq);
@@ -110,7 +120,22 @@ export function AddBookSheet() {
 
   const footer = (payload: () => BookPayload, complete = true) => (
     <View style={styles.footer}>
-      <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
+      {ebook ? (
+        <View style={styles.withFile}>
+          <Text style={styles.text}>
+            {t("upload.withFile", {
+              name: ebook.name,
+              size: format.fileSize(ebook.size),
+            })}
+          </Text>
+          <TextButton
+            label={t("upload.removeFile")}
+            onPress={() => setEbook(undefined)}
+          />
+        </View>
+      ) : (
+        <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
+      )}
       <RefusalText
         message={flow.personMissing ? t("add.choosePerson") : null}
       />
@@ -142,6 +167,13 @@ export function AddBookSheet() {
     setManual((m) => ({ key: m.key + 1, values }));
     setTab("manual");
   };
+  /** The EPUB's own cover is used when the book is added without a URL. */
+  const fromEbook = (candidate: Candidate): BookPayload => ({
+    ...fromCandidate(candidate),
+    coverUrl: ebook?.fileCoverUrl
+      ? undefined
+      : (candidate.coverUrl ?? undefined),
+  });
   const lookupProps: LookupProps = {
     onNotRight: (candidate) => openManual(fromCandidate(candidate)),
     onManual: (isbn) => {
@@ -162,6 +194,31 @@ export function AddBookSheet() {
         <PrimaryButton label={t("add.close")} onPress={() => router.back()} />
       </>
     );
+  } else if (flow.question?.code === "format_exists" && ebook) {
+    const { question } = flow;
+    content = (
+      <KnownBook
+        bookId={question.bookId}
+        title={t("upload.replaceTitle", { format: ebook.format.toUpperCase() })}
+      >
+        <Text style={styles.text}>{t("upload.replaceText")}</Text>
+        <RefusalText
+          message={flow.error ? bookErrorMessage(flow.error) : null}
+        />
+        <View style={styles.footer}>
+          <PrimaryButton
+            label={t("upload.replace")}
+            busy={flow.isPending}
+            onPress={() => flow.answer({ replace: true })}
+          />
+          <SecondaryButton
+            label={t("upload.skip")}
+            disabled={flow.isPending}
+            onPress={skip}
+          />
+        </View>
+      </KnownBook>
+    );
   } else if (flow.question) {
     content = <AddQuestion flow={flow} onSkip={skip} />;
   } else {
@@ -174,8 +231,10 @@ export function AddBookSheet() {
             { value: "isbn", label: t("add.tabs.isbn") },
             { value: "search", label: t("add.tabs.search") },
             { value: "manual", label: t("add.tabs.manual") },
+            { value: "upload", label: t("add.tabs.upload") },
           ]}
           onChange={setTab}
+          lines={2}
         />
         {added && (
           <Text style={styles.added} accessibilityLiveRegion="polite">
@@ -188,6 +247,28 @@ export function AddBookSheet() {
           <ManualEntry key={manual.key} values={manual.values}>
             {(payload, complete) => footer(payload, complete)}
           </ManualEntry>
+        )}
+        {tab === "upload" && (
+          <EbookUpload
+            staged={ebook}
+            onStaged={setEbook}
+            onNotRight={(candidate) => openManual(fromEbook(candidate))}
+            onOpenBook={(bookId) => {
+              router.dismissAll();
+              router.push({ pathname: "/books/[id]", params: { id: bookId } });
+            }}
+          >
+            {(candidate) => (
+              <FoundFooter
+                key={`${candidate.isbn13}${candidate.title}`}
+                candidate={candidate}
+              >
+                {(genreId) =>
+                  footer(() => ({ ...fromEbook(candidate), genreId }))
+                }
+              </FoundFooter>
+            )}
+          </EbookUpload>
         )}
       </>
     );
@@ -476,6 +557,7 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 32, gap: 20 },
   tab: { gap: 20 },
   footer: { gap: 12 },
+  withFile: { gap: 4, alignItems: "flex-start" },
   searchRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   searchField: { flex: 1 },
   text: { fontSize: 14, lineHeight: 20, color: colors.ink },

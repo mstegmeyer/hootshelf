@@ -42,21 +42,32 @@ export type BookPayload = Pick<
   | "sources"
 >;
 
-/** The answer to "Same book?". */
-type Answer = { attachTo?: string; keepSeparate?: true };
+/** An e-book file uploaded to add a book with, and its name on the phone. */
+export type Staged = InferResponseType<
+  Api["books"]["uploads"]["$post"],
+  201
+> & { name: string };
+
+/** The answers to "Same book?" and to replacing the book's file. */
+type Answer = { attachTo?: string; keepSeparate?: true; replace?: true };
 
 type Save = { payload: BookPayload; answer?: Answer };
 
-/** The server asks first: the book is in the library, or the same book exists. */
+/**
+ * The server asks first: the book is in the library, the same book exists,
+ * or it has a file of this format already.
+ */
 type Question = {
-  code: "isbn_taken" | "same_book";
+  code: "isbn_taken" | "same_book" | "format_exists";
   bookId: string;
   save: Save;
 };
 
 const isQuestion = (error: Error | null) =>
   error instanceof ApiError &&
-  (error.code === "isbn_taken" || error.code === "same_book");
+  (error.code === "isbn_taken" ||
+    error.code === "same_book" ||
+    error.code === "format_exists");
 
 export const fromCandidate = (candidate: Candidate): BookPayload => ({
   title: candidate.title,
@@ -72,16 +83,20 @@ export const fromCandidate = (candidate: Candidate): BookPayload => ({
   sources: candidate.sources,
 });
 
-/** Messages for the errors adding a book can run into. */
+/** Messages for the errors adding or editing a book can run into. */
 export function useBookErrorMessage() {
   const { t } = useTranslation("books");
   const errorMessage = useErrorMessage();
-  return (error: Error) =>
-    error instanceof ApiError &&
-    error.code === "validation_failed" &&
-    error.message.includes("isbns")
-      ? t("form.isbnInvalid")
-      : errorMessage(error);
+  return (error: Error) => {
+    if (error instanceof ApiError) {
+      if (error.code === "validation_failed" && error.message.includes("isbns"))
+        return t("form.isbnInvalid");
+      if (error.code === "bad_request" && error.message.includes("image"))
+        return t("form.imageInvalid");
+      if (error.code === "isbn_taken") return t("edit.isbnTaken");
+    }
+    return errorMessage(error);
+  };
 }
 
 export const lookupIsbn = (isbn: string) =>
@@ -107,10 +122,13 @@ export type AddBookFlow = ReturnType<typeof useAddBook>;
  */
 export function useAddBook({
   initial,
+  ebook,
   onAdded,
 }: {
   /** Where the book goes to begin with; the remembered place otherwise. */
   initial?: Ownership;
+  /** An e-book file the book is added with, instead of an ownership. */
+  ebook?: Staged;
   /** `known` when the book was in the system already. */
   onAdded: (message: string, known: boolean) => void;
 }) {
@@ -138,7 +156,7 @@ export function useAddBook({
 
   /** Whether a borrowed book has its person; says so where it has not. */
   const ready = () => {
-    if (current.kind === "borrowed" && !personName) {
+    if (!ebook && current.kind === "borrowed" && !personName) {
       setPersonMissing(true);
       return false;
     }
@@ -156,7 +174,11 @@ export function useAddBook({
     mutationFn: ({ payload, answer }: Save) =>
       callServer((api) =>
         api.books.$post({
-          json: { ...payload, ...ownershipJson(current), ...answer },
+          json: {
+            ...payload,
+            ...(ebook ? { upload: ebook.id } : ownershipJson(current)),
+            ...answer,
+          },
         }),
       ),
     onSuccess: (book) => {
@@ -164,7 +186,9 @@ export function useAddBook({
       const message = book.statusKept
         ? t("add.statusKept", { title: book.title })
         : book.outcome === "known"
-          ? t(`add.known.${current.kind}`, { title: book.title })
+          ? t(`add.known.${ebook ? "ebook" : current.kind}`, {
+              title: book.title,
+            })
           : t("add.added", { title: book.title });
       finish(message, known);
     },

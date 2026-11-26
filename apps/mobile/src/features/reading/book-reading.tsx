@@ -1,7 +1,8 @@
+import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import {
   finishBook,
@@ -19,9 +20,12 @@ import { useLocalData } from "../../use-local-data.ts";
 import { coverColor } from "../books/book-cover.tsx";
 import { Section, sectionTitle } from "../books/section.tsx";
 import { RowButton, TextButton } from "../connect/form-controls.tsx";
+import { callServer, useErrorMessage } from "../server/call.ts";
+import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
+import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { useReadingRefusal } from "./refusal.ts";
@@ -42,14 +46,36 @@ export function ProgressBar({ value }: { value: number }) {
 const statuses = ["want", "reading", "read", "abandoned"] as const;
 type Status = (typeof statuses)[number];
 
-/** The "Your reading" card of the book page, as the web's at phone width. */
-export function YourReading({ book }: { book: BookDetail }) {
+/**
+ * The "Your reading" card of the book page, as the web's at phone width.
+ * `onLeave` is called when clearing the status took the book out of the
+ * library.
+ */
+export function YourReading({
+  book,
+  onLeave,
+}: {
+  book: BookDetail;
+  onLeave: () => void;
+}) {
   const { t } = useTranslation("reading");
   const refusalMessage = useReadingRefusal();
+  const errorMessage = useErrorMessage();
+  const reachable = useServerReachable();
   const userId = useSession().user?.id ?? "";
   const data = useLocalData((db) => getMyReading(db, userId, book.id));
   const waiting = useWaitingIds();
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
+  const clear = useMutation({
+    mutationFn: () =>
+      callServer((api) =>
+        api.reading.books[":bookId"].$delete({ param: { bookId: book.id } }),
+      ),
+    onSuccess: ({ bookKept }) => {
+      if (!bookKept) onLeave();
+      refresh();
+    },
+  });
   if (!data) return null;
   const { current } = data;
 
@@ -66,7 +92,18 @@ export function YourReading({ book }: { book: BookDetail }) {
   };
 
   return (
-    <Section title={t("book.title")}>
+    <Section
+      title={t("book.title")}
+      aside={
+        current && (
+          <ClearStatus
+            current={current}
+            disabled={!reachable || clear.isPending}
+            onClear={() => clear.mutate()}
+          />
+        )
+      }
+    >
       <SegmentedControl
         label={t("book.status")}
         value={current?.status}
@@ -78,28 +115,87 @@ export function YourReading({ book }: { book: BookDetail }) {
         onChange={choose}
       />
       <RefusalText message={refusal && refusalMessage(refusal)} />
+      <RefusalText message={clear.error && errorMessage(clear.error)} />
       {current && (
         <View style={styles.card}>
           <StatusBody
             book={book}
             current={current}
+            reachable={reachable}
             onFinish={() => choose("read")}
           />
           {waiting.readings.has(current.id) && <WaitingMark />}
           <History earlier={data.earlier} />
+          {!reachable && <NeedsServerHint />}
         </View>
       )}
     </Section>
   );
 }
 
+/**
+ * "Clear status", after the system's confirmation unless clearing loses no
+ * more than a plain status, as the web asks.
+ */
+function ClearStatus({
+  current,
+  disabled,
+  onClear,
+}: {
+  current: CurrentReading;
+  disabled: boolean;
+  onClear: () => void;
+}) {
+  const { t } = useTranslation(["reading", "common"]);
+  const format = useFormat();
+  const ask =
+    current.page !== null ||
+    current.startedOn !== null ||
+    current.status === "read" ||
+    current.status === "abandoned";
+
+  const confirm = () => {
+    const removed = [
+      t("book.clearStatus", { status: t(`statuses.${current.status}`) }),
+      current.startedOn &&
+        t("book.started", { date: format.day(current.startedOn) }),
+      current.page !== null && t("book.clearProgress", { page: current.page }),
+      current.status === "read" &&
+        (current.endedOn
+          ? t("book.finishedOn", { date: format.day(current.endedOn) })
+          : t("book.finishedUndated")),
+      current.status === "abandoned" &&
+        current.endedOn &&
+        t("book.stoppedOn", { date: format.day(current.endedOn) }),
+    ].filter((item) => typeof item === "string");
+    Alert.alert(
+      t("book.clearTitle"),
+      [t("book.clearText"), ...removed.map((item) => `• ${item}`)].join("\n"),
+      [
+        { text: t("common:form.cancel"), style: "cancel" },
+        { text: t("book.clear"), style: "destructive", onPress: onClear },
+      ],
+    );
+  };
+
+  return (
+    <TextButton
+      label={t("book.clear")}
+      disabled={disabled}
+      onPress={ask ? confirm : onClear}
+    />
+  );
+}
+
 function StatusBody({
   book,
   current,
+  reachable,
   onFinish,
 }: {
   book: BookDetail;
   current: CurrentReading;
+  reachable: boolean;
   onFinish: () => void;
 }) {
   const { t } = useTranslation("reading");
@@ -133,14 +229,18 @@ function StatusBody({
               <RowButton label={t("book.finished")} onPress={onFinish} />
             </View>
           </View>
-          <StartDate startedOn={current.startedOn} />
+          <StartDate
+            bookId={book.id}
+            startedOn={current.startedOn}
+            reachable={reachable}
+          />
         </>
       );
     case "read":
       return (
         <>
-          <View style={styles.finished}>
-            <Text style={[styles.strong, styles.finishedText]}>
+          <View style={styles.dateLine}>
+            <Text style={[styles.strong, styles.dateText]}>
               {current.endedOn
                 ? t("book.finishedOn", { date: format.day(current.endedOn) })
                 : t("book.finishedUndated")}
@@ -155,7 +255,11 @@ function StatusBody({
               }
             />
           </View>
-          <StartDate startedOn={current.startedOn} />
+          <StartDate
+            bookId={book.id}
+            startedOn={current.startedOn}
+            reachable={reachable}
+          />
         </>
       );
     case "abandoned":
@@ -172,15 +276,32 @@ function StatusBody({
   }
 }
 
-function StartDate({ startedOn }: { startedOn: string | null }) {
+function StartDate({
+  bookId,
+  startedOn,
+  reachable,
+}: {
+  bookId: string;
+  startedOn: string | null;
+  reachable: boolean;
+}) {
   const { t } = useTranslation("reading");
   const format = useFormat();
   return (
-    <Text style={styles.info}>
-      {startedOn
-        ? t("book.started", { date: format.day(startedOn) })
-        : t("book.startedUndated")}
-    </Text>
+    <View style={styles.dateLine}>
+      <Text style={[styles.info, styles.dateText]}>
+        {startedOn
+          ? t("book.started", { date: format.day(startedOn) })
+          : t("book.startedUndated")}
+      </Text>
+      <TextButton
+        label={t("book.changeStartDate")}
+        disabled={!reachable}
+        onPress={() =>
+          router.push({ pathname: "/start-date", params: { bookId } })
+        }
+      />
+    </View>
   );
 }
 
@@ -295,14 +416,14 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   mainAction: { flexGrow: 1, flexBasis: 140 },
   otherAction: { flexGrow: 1, flexBasis: 100 },
-  finished: {
+  dateLine: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     columnGap: 12,
   },
-  finishedText: { flexShrink: 1 },
+  dateText: { flexShrink: 1 },
   progress: { gap: 8 },
   progressLine: {
     flexDirection: "row",

@@ -1,28 +1,40 @@
 import type { resources } from "@hootshelf/locales";
-import { router, useLocalSearchParams } from "expo-router";
+import { useMutation } from "@tanstack/react-query";
+import { router, Stack, useLocalSearchParams, usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { type BookDetail, getBook } from "../../data/library.ts";
 import { listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { RowButton } from "../connect/form-controls.tsx";
+import { RowButton, TextButton } from "../connect/form-controls.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
 import { formatPath } from "../locations/path.ts";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
+import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
+import { NeedsServerHint } from "../server/needs-server.tsx";
+import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BookCover } from "./book-cover.tsx";
+import { Ebooks } from "./ebook-section.tsx";
 import { NoneBox, Rows, Section } from "./section.tsx";
 
 type Copy = BookDetail["copies"][number];
-type BookFile = BookDetail["files"][number];
 type Source = keyof typeof resources.en.books.sources;
 
 /**
  * A book of the Library, read from the phone's copy, in the order of the
- * web's book page at phone width. Only the changes that work offline are
- * offered: reading status and progress, lending and returning.
+ * web's book page at phone width. Reading status and progress, lending and
+ * returning work offline; editing, covers, copies, e-book files, the start
+ * date and clearing the status need the server.
  */
 export function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -44,24 +56,86 @@ export function BookScreen() {
     );
   }
 
+  // Before the refresh takes the book out of the phone's copy.
+  const leave = () => router.back();
+
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
-    >
-      <BookHeader book={book} />
-      <YourReading book={book} />
-      <Copies book={book} />
-      <Ebooks book={book} />
-      <Details book={book} />
-      <HouseholdReading book={book} />
-    </ScrollView>
+    <>
+      <BookToolbar book={book} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+      >
+        <BookHeader book={book} />
+        <YourReading book={book} onLeave={leave} />
+        <Copies book={book} onLeave={leave} />
+        <Ebooks book={book} onLeave={leave} />
+        <Details book={book} />
+        <HouseholdReading book={book} />
+      </ScrollView>
+    </>
+  );
+}
+
+/** "Update from the catalogue" and "Edit" in the navigation bar, as the web's top bar at phone width. */
+function BookToolbar({ book }: { book: BookDetail }) {
+  const { t } = useTranslation(["books", "common"]);
+  const pathname = usePathname();
+  const reachable = useServerReachable();
+  const errorMessage = useErrorMessage();
+  const update = useMutation({
+    mutationFn: async () => {
+      await callServer((api) =>
+        api.books[":id"].lookup.$post({ param: { id: book.id } }),
+      );
+      await refresh();
+    },
+    onError: (error) => {
+      const code = errorCode(error);
+      Alert.alert(
+        code === "metadata_not_found"
+          ? t("update.notFound")
+          : code === "metadata_unavailable"
+            ? t("lookup.unavailable")
+            : errorMessage(error),
+      );
+    },
+  });
+  // It replaces what people may have corrected by hand.
+  const confirmUpdate = () =>
+    Alert.alert(t("update.title"), t("update.text"), [
+      { text: t("common:form.cancel"), style: "cancel" },
+      { text: t("update.submit"), onPress: () => update.mutate() },
+    ]);
+
+  return (
+    <Stack.Toolbar placement="right">
+      <Stack.Toolbar.Button
+        icon="arrow.clockwise"
+        accessibilityLabel={t("update.action")}
+        hidden={book.isbns.length === 0}
+        disabled={!reachable || update.isPending}
+        onPress={confirmUpdate}
+      />
+      <Stack.Toolbar.Button
+        disabled={!reachable}
+        onPress={() =>
+          router.push({
+            pathname: "/edit-book",
+            params: { bookId: book.id, from: pathname },
+          })
+        }
+      >
+        {t("page.edit")}
+      </Stack.Toolbar.Button>
+    </Stack.Toolbar>
   );
 }
 
 function BookHeader({ book }: { book: BookDetail }) {
   const { t } = useTranslation("books");
   const format = useFormat();
+  const reachable = useServerReachable();
   const facts = [
     book.publishedYear,
     book.pageCount && t("page.pages", { count: book.pageCount }),
@@ -70,16 +144,22 @@ function BookHeader({ book }: { book: BookDetail }) {
 
   return (
     <View style={styles.headerBlock}>
+      {!reachable && <NeedsServerHint />}
       <View style={styles.header}>
-        <BookCover
-          id={book.id}
-          title={book.title}
-          authors={book.authors}
-          thumbnailUrl={book.thumbnailUrl}
-          coverUrl={book.coverUrl}
-          size="page"
-          width={108}
-        />
+        <View style={styles.coverColumn}>
+          <BookCover
+            id={book.id}
+            title={book.title}
+            authors={book.authors}
+            thumbnailUrl={book.thumbnailUrl}
+            coverUrl={book.coverUrl}
+            size="page"
+            width={108}
+          />
+          {!book.coverUrl && book.isbns.length > 0 && (
+            <CoverLookup bookId={book.id} reachable={reachable} />
+          )}
+        </View>
         <View style={styles.headerText}>
           <Text style={styles.title} accessibilityRole="header">
             {book.title}
@@ -100,10 +180,72 @@ function BookHeader({ book }: { book: BookDetail }) {
   );
 }
 
-function Copies({ book }: { book: BookDetail }) {
+/** "Look for a cover" under a book without one, as the web's. */
+function CoverLookup({
+  bookId,
+  reachable,
+}: {
+  bookId: string;
+  reachable: boolean;
+}) {
   const { t } = useTranslation("books");
+  const errorMessage = useErrorMessage();
+  const lookUp = useMutation({
+    mutationFn: async () => {
+      await callServer((api) =>
+        api.books[":id"].cover.lookup.$post({ param: { id: bookId } }),
+      );
+      await refresh();
+    },
+  });
+  const code = errorCode(lookUp.error);
   return (
-    <Section title={t("copies.title")}>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !reachable || lookUp.isPending }}
+        disabled={!reachable || lookUp.isPending}
+        onPress={() => lookUp.mutate()}
+        style={({ pressed }) => [styles.lookUp, pressed && styles.pressed]}
+      >
+        <Text
+          style={[
+            styles.lookUpLabel,
+            (!reachable || lookUp.isPending) && styles.lookUpDisabled,
+          ]}
+        >
+          {t("page.lookUpCover")}
+        </Text>
+      </Pressable>
+      {lookUp.error && (
+        <Text style={styles.lookUpStatus} accessibilityLiveRegion="polite">
+          {code === "cover_not_found"
+            ? t("page.coverNotFound")
+            : code === "metadata_unavailable"
+              ? t("lookup.unavailable")
+              : errorMessage(lookUp.error)}
+        </Text>
+      )}
+    </>
+  );
+}
+
+function Copies({ book, onLeave }: { book: BookDetail; onLeave: () => void }) {
+  const { t } = useTranslation("books");
+  const reachable = useServerReachable();
+  return (
+    <Section
+      title={t("copies.title")}
+      aside={
+        <TextButton
+          label={t("copies.add")}
+          disabled={!reachable}
+          onPress={() =>
+            router.push({ pathname: "/add-copy", params: { bookId: book.id } })
+          }
+        />
+      }
+    >
       {book.copies.length === 0 ? (
         <NoneBox text={t("copies.none")} />
       ) : (
@@ -111,28 +253,36 @@ function Copies({ book }: { book: BookDetail }) {
           {book.copies.map((copy, index) => (
             <CopyRow
               key={copy.id}
-              bookId={book.id}
+              book={book}
               copy={copy}
               first={index === 0}
+              reachable={reachable}
+              onLeave={onLeave}
             />
           ))}
         </Rows>
       )}
+      {!reachable && <NeedsServerHint />}
     </Section>
   );
 }
 
 function CopyRow({
-  bookId,
+  book,
   copy,
   first,
+  reachable,
+  onLeave,
 }: {
-  bookId: string;
+  book: BookDetail;
   copy: Copy;
   first: boolean;
+  reachable: boolean;
+  onLeave: () => void;
 }) {
-  const { t } = useTranslation(["books", "loans"]);
+  const { t } = useTranslation(["books", "loans", "common"]);
   const format = useFormat();
+  const errorMessage = useErrorMessage();
   const waiting = useWaitingIds();
   const lentLoan = useLocalData(
     (db) => listLoans(db, "lent", { copyId: copy.id }).items[0],
@@ -143,6 +293,42 @@ function CopyRow({
   const pending = [lentLoan, ...returned].some(
     (loan) => loan && waiting.loans.has(loan.id),
   );
+  const remove = useMutation({
+    mutationFn: () =>
+      callServer((api) =>
+        api.books[":id"].copies[":copyId"].$delete({
+          param: { id: book.id, copyId: copy.id },
+        }),
+      ),
+    onSuccess: ({ bookKept }) => {
+      if (!bookKept) onLeave();
+      refresh();
+    },
+    onError: (error) => {
+      // Lent out on another device since the last refresh, which shows it.
+      if (errorCode(error) === "copy_lent") {
+        refresh();
+        Alert.alert(t("copies.removeLent"));
+      } else {
+        Alert.alert(errorMessage(error));
+      }
+    },
+  });
+  const confirmRemove = () =>
+    Alert.alert(
+      t("copies.removeTitle"),
+      book.copies.length === 1 && book.files.length === 0
+        ? t("copies.removeLast")
+        : t("copies.removeOne"),
+      [
+        { text: t("common:form.cancel"), style: "cancel" },
+        {
+          text: t("copies.removeSubmit"),
+          style: "destructive",
+          onPress: () => remove.mutate(),
+        },
+      ],
+    );
 
   return (
     <View style={[styles.row, !first && styles.rowLine]}>
@@ -166,67 +352,47 @@ function CopyRow({
         )}
         {pending && <WaitingMark />}
       </View>
-      {lentLoan ? (
-        <RowButton
-          label={t("loans:returnedShort")}
-          accessibilityLabel={t("loans:markReturned")}
-          onPress={() =>
-            router.push({
-              pathname: "/return",
-              params: { loanId: lentLoan.id },
-            })
-          }
-        />
-      ) : (
-        <RowButton
-          label={t("loans:lend.submit")}
-          onPress={() =>
-            router.push({
-              pathname: "/lend",
-              params: { bookId, copyId: copy.id },
-            })
-          }
-        />
-      )}
-    </View>
-  );
-}
-
-function Ebooks({ book }: { book: BookDetail }) {
-  const { t } = useTranslation("books");
-  return (
-    <Section title={t("ebook.title")}>
-      {book.files.length === 0 ? (
-        <NoneBox text={t("ebook.none")} />
-      ) : (
-        <Rows>
-          {book.files.map((file, index) => (
-            <FileRow key={file.id} file={file} first={index === 0} />
-          ))}
-        </Rows>
-      )}
-    </Section>
-  );
-}
-
-function FileRow({ file, first }: { file: BookFile; first: boolean }) {
-  const { t } = useTranslation("books");
-  const format = useFormat();
-  return (
-    <View style={[styles.row, !first && styles.rowLine]}>
-      <View style={styles.phone}>
-        <View style={styles.phoneButton} />
-      </View>
-      <View style={styles.rowText}>
-        <Text style={styles.rowTitle}>
-          {t("ebook.file", {
-            format: file.format.toUpperCase(),
-            size: format.fileSize(file.size),
-          })}
-        </Text>
-        <Text style={styles.rowDetail}>{file.path}</Text>
-        {file.isProtected && (
-          <Text style={styles.rowDetail}>{t("ebook.protected")}</Text>
+      <View style={styles.actions}>
+        {lentLoan ? (
+          <RowButton
+            label={t("loans:returnedShort")}
+            accessibilityLabel={t("loans:markReturned")}
+            onPress={() =>
+              router.push({
+                pathname: "/return",
+                params: { loanId: lentLoan.id },
+              })
+            }
+          />
+        ) : (
+          <RowButton
+            label={t("loans:lend.submit")}
+            onPress={() =>
+              router.push({
+                pathname: "/lend",
+                params: { bookId: book.id, copyId: copy.id },
+              })
+            }
+          />
+        )}
+        {!copy.loan && (
+          <>
+            <RowButton
+              label={t("copies.move")}
+              disabled={!reachable}
+              onPress={() =>
+                router.push({
+                  pathname: "/move-copy",
+                  params: { bookId: book.id, copyId: copy.id },
+                })
+              }
+            />
+            <RowButton
+              label={t("copies.remove")}
+              disabled={!reachable || remove.isPending}
+              onPress={confirmRemove}
+            />
+          </>
         )}
       </View>
     </View>
@@ -282,6 +448,7 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, gap: 24 },
   headerBlock: { gap: 16 },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
+  coverColumn: { width: 108, alignItems: "center", gap: 2 },
   headerText: { flex: 1, gap: 4, paddingTop: 4 },
   title: {
     fontFamily: fonts.title,
@@ -297,15 +464,33 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: colors.ink,
   },
+  lookUp: { minHeight: 44, justifyContent: "center" },
+  pressed: { opacity: 0.5 },
+  lookUpLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.accent,
+    textAlign: "center",
+  },
+  lookUpDisabled: { color: colors.control },
+  lookUpStatus: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.inkMuted,
+    textAlign: "center",
+  },
   row: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    gap: 16,
+    columnGap: 16,
+    rowGap: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
-  rowText: { flex: 1, gap: 2 },
+  // As wide as the web's, so the buttons go below where they do not fit beside.
+  rowText: { flexGrow: 1, flexBasis: 220, minWidth: 220, gap: 2 },
   rowTitle: {
     fontSize: 15,
     lineHeight: 20,
@@ -319,24 +504,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: colors.lent,
   },
-  // The outline of a phone, as the web's e-book icon.
-  phone: {
-    width: 14,
-    height: 20,
-    marginHorizontal: 4,
-    borderWidth: 1.75,
-    borderRadius: 3,
-    borderColor: colors.inkMuted,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    paddingBottom: 2,
-  },
-  phoneButton: {
-    width: 2,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: colors.inkMuted,
-  },
+  actions: { flexDirection: "row", gap: 8 },
   details: { gap: 8 },
   detail: { flexDirection: "row", gap: 16 },
   detailLabel: {

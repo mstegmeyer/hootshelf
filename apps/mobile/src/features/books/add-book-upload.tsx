@@ -1,0 +1,178 @@
+import { useMutation } from "@tanstack/react-query";
+import { File } from "expo-file-system";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { StyleSheet, Text, View } from "react-native";
+import { colors } from "../../theme.ts";
+import { SecondaryButton, TextButton } from "../connect/form-controls.tsx";
+import {
+  ApiError,
+  errorCode,
+  sendFile,
+  useErrorMessage,
+} from "../server/call.ts";
+import { RefusalText } from "../shell/sheet.tsx";
+import type { Candidate, Staged } from "./add-book-flow.ts";
+import { CandidateCard } from "./candidate.tsx";
+
+/** Asks the system's document picker for an EPUB or PDF; null when cancelled. */
+export async function pickEbook() {
+  const picked = await File.pickFileAsync({
+    mimeTypes: ["application/epub+zip", "application/pdf"],
+  });
+  return picked.canceled ? null : picked.result;
+}
+
+export const formatOf = (file: File) =>
+  file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf"
+    ? "pdf"
+    : "epub";
+
+/**
+ * Deletes the picker's copy of a file once the server has it or the upload
+ * is given up: e-books can be large.
+ */
+export function discard(file: File) {
+  if (file.exists) file.delete();
+}
+
+/** Why an e-book file was not taken, with a way to the book that has it. */
+export function UploadError({
+  error,
+  onOpenBook,
+}: {
+  error: Error | null;
+  onOpenBook: (bookId: string) => void;
+}) {
+  const { t } = useTranslation("books");
+  const errorMessage = useErrorMessage();
+  if (!error) return null;
+  const code = errorCode(error);
+  if (code === "duplicate_file" && error instanceof ApiError) {
+    return (
+      <View style={styles.error}>
+        <RefusalText message={t("upload.duplicate")} />
+        <TextButton
+          label={t("upload.openBook")}
+          onPress={() => onOpenBook(String(error.details.bookId))}
+        />
+      </View>
+    );
+  }
+  return (
+    <RefusalText
+      message={
+        code === "unsupported_file"
+          ? t("upload.unsupported")
+          : code === "file_too_large"
+            ? t("upload.tooLarge")
+            : errorMessage(error)
+      }
+    />
+  );
+}
+
+/**
+ * "Upload e-book", as the web's: reads an EPUB and shows what it says about
+ * the book; for a PDF, or an EPUB without a title, the other tabs identify
+ * the book.
+ */
+export function EbookUpload({
+  staged,
+  onStaged,
+  onNotRight,
+  onOpenBook,
+  children,
+}: {
+  staged: Staged | undefined;
+  onStaged: (staged: Staged) => void;
+  onNotRight: (candidate: Candidate) => void;
+  onOpenBook: (bookId: string) => void;
+  /** The add buttons for the book the file describes. */
+  children: (candidate: Candidate) => ReactNode;
+}) {
+  const { t } = useTranslation("books");
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      try {
+        const sent = await sendFile<Omit<Staged, "name">>(
+          (api) => api.books.uploads.$url(),
+          file,
+        );
+        return { ...sent, name: file.name };
+      } finally {
+        discard(file);
+      }
+    },
+    onSuccess: onStaged,
+  });
+  const choose = async () => {
+    const file = await pickEbook();
+    if (file) upload.mutate(file);
+  };
+
+  return (
+    <View style={styles.tab}>
+      <View style={styles.choose}>
+        <Text style={styles.label}>{t("upload.choose")}</Text>
+        <SecondaryButton
+          label={t("upload.chooseFile")}
+          disabled={upload.isPending}
+          onPress={choose}
+        />
+        <Text style={styles.hint}>{t("upload.hint")}</Text>
+      </View>
+      {upload.isPending && (
+        <Text style={styles.muted} accessibilityLiveRegion="polite">
+          {t("upload.reading")}
+        </Text>
+      )}
+      <UploadError error={upload.error} onOpenBook={onOpenBook} />
+      {staged && !upload.isPending && (
+        <>
+          {staged.isProtected && (
+            <View style={styles.notice}>
+              <Text style={styles.noticeText}>{t("upload.protected")}</Text>
+            </View>
+          )}
+          {staged.candidate ? (
+            <>
+              <CandidateCard
+                candidate={staged.candidate}
+                fileCoverUrl={staged.fileCoverUrl}
+                onNotRight={() =>
+                  staged.candidate && onNotRight(staged.candidate)
+                }
+              />
+              {children(staged.candidate)}
+            </>
+          ) : (
+            <Text style={styles.text}>{t("upload.identify")}</Text>
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tab: { gap: 20 },
+  choose: { gap: 6 },
+  label: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+  hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  error: { gap: 4, alignItems: "flex-start" },
+  text: { fontSize: 14, lineHeight: 20, color: colors.ink },
+  muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  notice: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: colors.sidebar,
+  },
+  noticeText: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
+});

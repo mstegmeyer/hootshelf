@@ -11,14 +11,22 @@ function useSources(candidate: Candidate) {
   return format.list(candidate.sources.map((source) => t(`sources.${source}`)));
 }
 
-function Cover({ candidate }: { candidate: Candidate }) {
+/** `fileCoverUrl`, the cover inside an uploaded EPUB, wins over the catalogue's. */
+function Cover({
+  candidate,
+  fileCoverUrl,
+}: {
+  candidate: Candidate;
+  fileCoverUrl?: string | null;
+}) {
   return (
     <BookCover
       id={candidate.isbn13 ?? candidate.title}
       title={candidate.title}
       authors={candidate.authors}
       thumbnailUrl={null}
-      previewUrl={candidate.coverPreviewUrl}
+      coverUrl={fileCoverUrl}
+      previewUrl={fileCoverUrl ? null : candidate.coverPreviewUrl}
       size="small"
       width={56}
     />
@@ -49,12 +57,14 @@ export function ScannedBook({ candidate }: { candidate: Candidate }) {
   );
 }
 
-/** The book a lookup found, as the web's Add dialog shows it. */
+/** The book a lookup or an e-book file found, as the web's Add dialog shows it. */
 export function CandidateCard({
   candidate,
+  fileCoverUrl,
   onNotRight,
 }: {
   candidate: Candidate;
+  fileCoverUrl?: string | null;
   onNotRight: () => void;
 }) {
   const { t } = useTranslation("books");
@@ -68,7 +78,7 @@ export function CandidateCard({
 
   return (
     <View style={[styles.book, styles.card]}>
-      <Cover candidate={candidate} />
+      <Cover candidate={candidate} fileCoverUrl={fileCoverUrl} />
       <View style={styles.text}>
         <Text style={styles.title}>{candidate.title}</Text>
         {candidate.authors.length > 0 && (
