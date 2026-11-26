@@ -5,6 +5,12 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTrigger,
+} from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
@@ -135,15 +141,6 @@ function LocationPanel({
       unwrap(api.locations[":id"].$patch({ param: { id: node.id }, json })),
     onSuccess: refresh,
   });
-  const remove = useMutation({
-    mutationFn: () =>
-      unwrap(api.locations[":id"].$delete({ param: { id: node.id } })),
-    onSuccess: async () => {
-      onSelect(undefined);
-      await refresh();
-    },
-  });
-
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     save.mutate({
@@ -157,7 +154,7 @@ function LocationPanel({
     : node.bookCount > 0
       ? t("blockedByBooks", { count: node.bookCount })
       : undefined;
-  const error = save.error ?? remove.error;
+  const error = save.error;
 
   return (
     <>
@@ -217,15 +214,15 @@ function LocationPanel({
         </div>
       </form>
       <div className="flex flex-col gap-0.5 border-border border-t pt-3">
-        <Button
-          variant="danger"
-          className="self-start"
-          disabled={Boolean(blockedReason) || remove.isPending}
-          aria-describedby={blockedReason ? `${node.id}-blocked` : undefined}
-          onClick={() => remove.mutate()}
-        >
-          {t("delete")}
-        </Button>
+        <DeleteLocationDialog
+          node={node}
+          disabled={Boolean(blockedReason)}
+          describedBy={blockedReason ? `${node.id}-blocked` : undefined}
+          onDeleted={async () => {
+            onSelect(undefined);
+            await refresh();
+          }}
+        />
         {blockedReason && (
           <p
             id={`${node.id}-blocked`}
@@ -236,6 +233,67 @@ function LocationPanel({
         )}
       </div>
     </>
+  );
+}
+
+/** Only an empty location can be deleted, so the question is just whether to. */
+function DeleteLocationDialog({
+  node,
+  disabled,
+  describedBy,
+  onDeleted,
+}: {
+  node: LocationNode;
+  disabled: boolean;
+  describedBy: string | undefined;
+  onDeleted: () => Promise<void>;
+}) {
+  const { t } = useTranslation(["locations", "common"]);
+  const [open, setOpen] = useState(false);
+  const errorMessage = useErrorMessage();
+  const remove = useMutation({
+    mutationFn: () =>
+      unwrap(api.locations[":id"].$delete({ param: { id: node.id } })),
+    onSuccess: async () => {
+      setOpen(false);
+      await onDeleted();
+    },
+  });
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        remove.reset();
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button
+          variant="danger"
+          className="self-start"
+          disabled={disabled}
+          aria-describedby={describedBy}
+        >
+          {t("delete")}
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        title={t("deleteTitle", { name: node.name })}
+        closeLabel={t("common:form.cancel")}
+      >
+        <p className="text-sm">{t("deleteText")}</p>
+        <FormError>{remove.error && errorMessage(remove.error)}</FormError>
+        <div className="flex flex-wrap justify-end gap-2">
+          <DialogClose asChild>
+            <Button variant="secondary">{t("common:form.cancel")}</Button>
+          </DialogClose>
+          <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
+            {t("deleteSubmit")}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

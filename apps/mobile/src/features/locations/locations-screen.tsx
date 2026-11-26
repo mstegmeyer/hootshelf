@@ -164,7 +164,19 @@ function useLocationMenu(locations: LocationNode[]) {
           label: t("delete"),
           destructive: true,
           disabled: !reachable || blocked !== undefined,
-          onPress: () => remove(node),
+          onPress: () =>
+            Alert.alert(
+              t("deleteTitle", { name: node.name }),
+              t("deleteText"),
+              [
+                { text: t("common:form.cancel"), style: "cancel" },
+                {
+                  text: t("deleteSubmit"),
+                  style: "destructive",
+                  onPress: () => remove(node),
+                },
+              ],
+            ),
         },
       ],
     });

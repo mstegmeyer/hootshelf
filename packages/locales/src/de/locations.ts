@@ -18,6 +18,9 @@ export default {
   showBooks_one: "{{count}} Buch anzeigen",
   showBooks_other: "{{count}} Bücher anzeigen",
   delete: "Ort löschen",
+  deleteTitle: "{{name}} löschen?",
+  deleteText: "Hier ist nichts abgelegt. Der Ort wird entfernt.",
+  deleteSubmit: "Löschen",
   blockedByChildren:
     "Verschiebe oder lösche zuerst die Orte, die darin liegen.",
   blockedByBooks_one: "Stelle zuerst sein Buch an einen anderen Ort.",
