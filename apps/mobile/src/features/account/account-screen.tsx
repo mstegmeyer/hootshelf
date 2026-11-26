@@ -136,6 +136,7 @@ function PasswordCard({ reachable }: { reachable: boolean }) {
           change.reset();
         }}
         secureTextEntry
+        textContentType="password"
         autoComplete="current-password"
       />
       <Field
@@ -148,6 +149,7 @@ function PasswordCard({ reachable }: { reachable: boolean }) {
         }}
         secureTextEntry
         maxLength={128}
+        textContentType="newPassword"
         autoComplete="new-password"
       />
       <RefusalText

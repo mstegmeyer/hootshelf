@@ -81,9 +81,8 @@ export function UserSheet() {
         onChangeText={setPassword}
         secureTextEntry
         maxLength={128}
-        // It is somebody else's password: iOS must not offer to generate and
-        // save one in the admin's keychain.
-        autoComplete="off"
+        textContentType="newPassword"
+        autoComplete="new-password"
       />
     </SheetContent>
   );

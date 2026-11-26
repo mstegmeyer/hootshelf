@@ -226,7 +226,7 @@ function SignInForm({ server, firstField }: FormProps) {
         onChangeText={setEmail}
         keyboardType="email-address"
         textContentType="username"
-        autoComplete="email"
+        autoComplete="username"
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="next"
