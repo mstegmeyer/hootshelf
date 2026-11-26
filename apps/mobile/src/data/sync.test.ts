@@ -1,5 +1,5 @@
 import { createTestApp } from "@hootshelf/server/test";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { listContacts } from "./contacts.ts";
 import { librarySummary } from "./library.ts";
@@ -634,7 +634,7 @@ describe("what the runs found", () => {
 });
 
 describe("overlapping runs", () => {
-  test("send nothing twice", async () => {
+  test("send nothing twice and pull once more", async () => {
     const h = await setup();
     setReadingStatus(h.db, h.actor, {
       bookId: h.books.momo,
@@ -664,8 +664,107 @@ describe("overlapping runs", () => {
       "POST /api/v1/loans/lent",
     ]);
     expect(h.net.reached.filter((r) => r.endsWith("/sync/pull"))).toHaveLength(
-      1,
+      2,
     );
     await expectSynced(h);
+  });
+
+  /** Holds the first pull open; `release` lets it through. */
+  function holdFirstPull(h: Household) {
+    let release = () => {};
+    let reachPull = () => {};
+    const reached = new Promise<void>((resolve) => (reachPull = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = false;
+    h.net.fault = async (request) => {
+      if (pathOf(request) !== "/api/v1/sync/pull" || held) return undefined;
+      held = true;
+      reachPull();
+      await gate;
+      return undefined;
+    };
+    return { release, reached };
+  }
+
+  const instanceRequests = (h: Household) =>
+    h.net.reached.filter((r) => r.endsWith("/api/v1/instance")).length;
+
+  test("send a change queued during a run with a further run", async () => {
+    const h = await setup();
+    const pull = holdFirstPull(h);
+    const order: string[] = [];
+    const first = sync(h.db, h.server).then((r) => {
+      order.push("first");
+      return r;
+    });
+    await pull.reached;
+
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "want",
+      date: "2026-11-20",
+    });
+    const second = sync(h.db, h.server).then((r) => {
+      order.push("second");
+      return r;
+    });
+    expect(queuedReached(h)).toEqual([]);
+
+    pull.release();
+    expect(await first).toEqual({ status: "synced" });
+    expect(await second).toEqual({ status: "synced" });
+    expect(order).toEqual(["first", "second"]);
+    expect(queuedReached(h)).toEqual([
+      `PUT /api/v1/reading/books/${h.books.momo}`,
+    ]);
+    expect(waitingCount(h.db)).toBe(0);
+    await expectSynced(h);
+  });
+
+  test("share one further run between all calls during a run", async () => {
+    const h = await setup();
+    const pull = holdFirstPull(h);
+    const first = sync(h.db, h.server);
+    await pull.reached;
+    const during = [
+      sync(h.db, h.server),
+      sync(h.db, h.server),
+      sync(h.db, h.server),
+    ];
+    pull.release();
+
+    expect(await Promise.all([first, ...during])).toEqual(
+      Array(4).fill({ status: "synced" }),
+    );
+    expect(instanceRequests(h)).toBe(2);
+  });
+
+  test("do not start a further run asked for before a wipe", async () => {
+    const h = await setup();
+    const pull = holdFirstPull(h);
+    const first = sync(h.db, h.server);
+    await pull.reached;
+    const second = sync(h.db, h.server);
+    wipe(h.db);
+    pull.release();
+
+    expect(await first).toEqual({ status: "signed-out" });
+    expect(await second).toEqual({ status: "signed-out" });
+    expect(instanceRequests(h)).toBe(1);
+  });
+
+  test("do not stay stuck after a run that rejects", async () => {
+    const h = await setup();
+    const pull = holdFirstPull(h);
+    const first = sync(h.db, h.server);
+    first.catch(() => prepareLocalDb(h.db));
+    await pull.reached;
+    const second = sync(h.db, h.server);
+    h.db.run(sql`drop table meta`);
+    pull.release();
+
+    await expect(first).rejects.toThrow();
+    expect(await second).toEqual({ status: "synced" });
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
   });
 });

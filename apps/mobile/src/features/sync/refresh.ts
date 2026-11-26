@@ -47,7 +47,9 @@ export function useServerReachable() {
 
 /**
  * Sends the changes that are waiting and brings the phone's copy up to date.
- * Everything that starts a sync calls this; concurrent calls share one run.
+ * Everything that starts a sync calls this. A call while a run is in progress
+ * waits for one further run that starts when that run ends, so that a change
+ * made just before the call is sent; calls during the same run share it.
  */
 export async function refresh(): Promise<void> {
   const { server, token } = getSession();

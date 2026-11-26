@@ -84,21 +84,51 @@ function unreachable(db: LocalDb): SyncResult {
   return offline;
 }
 
-const runs = new WeakMap<LocalDb, Promise<SyncResult>>();
+type Slot = {
+  current: Promise<SyncResult>;
+  /** The one further run that every call during `current` shares. */
+  next?: Promise<SyncResult>;
+};
+
+const slots = new WeakMap<LocalDb, Slot>();
 const wipes = new WeakMap<LocalDb, number>();
 
+function startRun(db: LocalDb, server: Server): Slot {
+  const slot: Slot = { current: runOnce(db, server) };
+  slots.set(db, slot);
+  // The slot stays while a further run is queued, so that a call between the
+  // two runs joins it instead of starting a run that overlaps it.
+  const settle = () => {
+    if (slots.get(db) === slot && !slot.next) slots.delete(db);
+  };
+  slot.current.then(settle, settle);
+  return slot;
+}
+
 /**
- * Sends the waiting changes and refreshes the copy. A call while a run is in
- * progress gets that run's result instead of starting another.
+ * Sends the waiting changes and refreshes the copy. Runs never overlap. A
+ * call while a run is in progress gets the result of one further run that
+ * starts when that run ends, because the progressing run may be past sending
+ * or pulling what the caller just changed; all calls during the same run
+ * share that further run.
  */
 export function sync(db: LocalDb, server: Server): Promise<SyncResult> {
-  const running = runs.get(db);
-  if (running) return running;
-  const run = runOnce(db, server).finally(() => {
-    if (runs.get(db) === run) runs.delete(db);
-  });
-  runs.set(db, run);
-  return run;
+  const slot = slots.get(db);
+  if (!slot) return startRun(db, server).current;
+  if (slot.next) return slot.next;
+  const wipesWhenAsked = wipes.get(db) ?? 0;
+  slot.next = slot.current
+    .then(
+      () => undefined,
+      () => undefined,
+    )
+    .then(() =>
+      // The copy and the session this run was asked for are gone.
+      (wipes.get(db) ?? 0) !== wipesWhenAsked
+        ? signedOut
+        : startRun(db, server).current,
+    );
+  return slot.next;
 }
 
 /**
@@ -107,7 +137,7 @@ export function sync(db: LocalDb, server: Server): Promise<SyncResult> {
  */
 export function wipe(db: LocalDb) {
   wipes.set(db, (wipes.get(db) ?? 0) + 1);
-  runs.delete(db);
+  slots.delete(db);
   emptyLocalDb(db);
   dataChanged();
 }
