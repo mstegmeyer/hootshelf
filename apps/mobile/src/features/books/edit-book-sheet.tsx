@@ -123,6 +123,8 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
 
   return (
     <>
+      {/* The form's heading is the title; without one the bar shows the route's name. */}
+      <Stack.Screen options={{ title: "" }} />
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Button onPress={() => router.back()}>
           {t("common:form.cancel")}
