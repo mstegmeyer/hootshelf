@@ -8,3 +8,6 @@ dist/
 web-build/
 .metro-health-check*
 *.tsbuildinfo
+
+# Local settings such as APPLE_TEAM_ID.
+.env.local

@@ -58,7 +58,7 @@ const withAccentColor: ConfigPlugin<string> = (config, hex) => {
 };
 
 // Plain HTTP only to unqualified names, .local names, IP addresses and names
-// under these home network domains, as in apps/ios/Info.plist.
+// under these home network domains, as in src/data/server-address.ts.
 const homeDomain = {
   NSIncludesSubdomains: true,
   NSExceptionAllowsInsecureHTTPLoads: true,
@@ -73,9 +73,9 @@ const config: ExpoConfig = {
   userInterfaceStyle: "light",
   icon: "./assets/icon.png",
   ios: {
-    // Temporary, so the app installs next to the current one until cutover.
-    bundleIdentifier: "dev.stegmeyer.hootshelf.mobile",
-    // The team belongs to whoever builds, not to the repository.
+    bundleIdentifier: "dev.stegmeyer.hootshelf",
+    // The team belongs to whoever builds, not to the repository: set it in
+    // .env.local, which git ignores.
     appleTeamId: process.env.APPLE_TEAM_ID,
     infoPlist: {
       NSAppTransportSecurity: {
