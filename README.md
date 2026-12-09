@@ -156,29 +156,29 @@ network.
 
 The API is described by OpenAPI at `/api/v1/openapi.json`.
 
-## iOS app
+## iPhone app
 
-`apps/ios` is a thin native shell for iPhone. You enter your server's address
-once; the app then shows that server's own web interface, so it always matches
-the server's version and you sign in exactly as in the browser. The app adds a
-native barcode scanner that the web interface uses through
-`apps/web/src/lib/app-shell.ts`. If the server cannot be reached, the app shows
-its connect screen with the reason; "Change server" in the account menu returns
-there.
+`apps/mobile` is a native app for iPhone, built with React Native on Expo. It
+keeps a copy of the whole library on the phone, so you can read and search it
+without a connection. Reading status, progress, finishing a book, lending and
+returning work offline too: they wait on the phone and are sent once the
+server can be reached again. Everything else needs the server. The camera
+scans barcodes; an unknown ISBN scanned offline waits on a "To add" list.
 
-Addresses inside your home network may use plain HTTP: private IP addresses
-(such as `http://192.168.1.20:3000`), names without a dot, and names ending in
-`.local`, `.home.arpa`, `.fritz.box`, `.lan`, `.internal` or `.home` (such as
+You enter your server's address first, then your email and password. Addresses
+inside your home network may use plain HTTP: private IP addresses (such as
+`http://192.168.1.20:3000`), names without a dot, and names ending in `.local`,
+`.home.arpa`, `.fritz.box`, `.lan`, `.internal` or `.home` (such as
 `http://nas.fritz.box:3000`). Anything else needs HTTPS. Without a scheme the
-app assumes `https://`.
+app assumes `https://`. If the app and the server share no sync format, the
+app stays readable and says which of the two to update.
 
-You need Xcode 26 or later. To run it in the simulator, open
-`apps/ios/Hootshelf.xcodeproj`, choose an iPhone simulator and press Run, or
-build from the command line:
+You need Xcode 26 or later and CocoaPods. The `ios` folder is generated from
+`apps/mobile/app.config.ts` and not committed. To build the app and start it
+in the simulator:
 
 ```sh
-xcodebuild build -project apps/ios/Hootshelf.xcodeproj -scheme Hootshelf \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+LANG=en_US.UTF-8 pnpm --filter @hootshelf/mobile ios
 ```
 
 In the simulator, `http://localhost:3000` reaches a server started on the same
@@ -187,31 +187,43 @@ The simulator has no camera, so scanning only works on a device.
 
 To put the app on your iPhone, the build has to be signed with your own Apple
 developer team (a free Apple account works for personal use). Create
-`apps/ios/Local.xcconfig`, which git ignores, with your team's id:
+`apps/mobile/.env.local`, which git ignores, with your team's id:
 
 ```
-DEVELOPMENT_TEAM = ABCDE12345
+APPLE_TEAM_ID=ABCDE12345
 ```
 
-Choosing the team in Xcode under Signing & Capabilities works as well, but
-Xcode then writes it into `project.pbxproj`; move it to `Local.xcconfig` before
-committing. If the bundle identifier `dev.stegmeyer.hootshelf` is taken for
-your team, change it under Signing & Capabilities. Then connect your iPhone,
-choose it as the run destination and press Run; the first time, allow the
-developer in Settings → General → VPN & Device Management.
+If the bundle identifier `dev.stegmeyer.hootshelf` is taken for your team,
+change `ios.bundleIdentifier` in `app.config.ts`. Then connect your iPhone and,
+in `apps/mobile`, build and install a Release build, which carries its own
+JavaScript and so runs without your Mac:
+
+```sh
+LANG=en_US.UTF-8 pnpm exec expo prebuild --platform ios --clean
+pnpm exec xcodebuild -workspace ios/Hootshelf.xcworkspace -scheme Hootshelf \
+  -configuration Release -destination 'platform=iOS,name=My iPhone' \
+  -derivedDataPath ios/build -allowProvisioningUpdates
+xcrun devicectl device install app --device 'My iPhone' \
+  ios/build/Build/Products/Release-iphoneos/Hootshelf.app
+```
+
+The first time, allow the developer in Settings → General → VPN & Device
+Management.
 
 ## Project structure
 
 ```
-apps/server   Hono API, Better Auth, Drizzle schema and migrations (SQLite)
-apps/web      React single-page app (Vite, TanStack Router and Query, Tailwind)
-apps/ios      iOS app shell (SwiftUI, WKWebView)
-e2e           Playwright end-to-end tests
-docs/design   Exported design boards, the visual reference for the web app
+apps/server       Hono API, Better Auth, Drizzle schema and migrations (SQLite)
+apps/web          React single-page app (Vite, TanStack Router and Query, Tailwind)
+apps/mobile       iPhone app (React Native on Expo) with the library offline
+packages/locales  Translations shared by the web app and the iPhone app
+e2e               Playwright end-to-end tests
+docs/design       Exported design boards, the visual reference for both apps
 ```
 
-The logo is `apps/web/public/favicon.svg`. The iOS app icon is
-`docs/design/app-icon.svg`, exported as a 1024-pixel PNG without transparency.
+The logo is `apps/web/public/favicon.svg`. The app icon is
+`docs/design/app-icon.svg`, exported to `apps/mobile/assets/icon.png` as a
+1024-pixel PNG without transparency.
 
 ## Licence
 
