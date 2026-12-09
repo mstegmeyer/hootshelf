@@ -233,13 +233,7 @@ export function TitleSearch({
   );
 }
 
-export function Problem({
-  text,
-  children,
-}: {
-  text: string;
-  children: ReactNode;
-}) {
+function Problem({ text, children }: { text: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
       <p role="alert" className="text-sm">

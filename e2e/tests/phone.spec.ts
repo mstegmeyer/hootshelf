@@ -4,8 +4,8 @@ import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
 import { setStatus } from "../reading.ts";
 
 // What the iPhone needs from the layout, as far as a browser shows it. The
-// app's web view runs under the status bar and the home indicator, and iOS
-// zooms into a focused field whose text is smaller than 16px.
+// page can run under the status bar and the home indicator, and iOS zooms
+// into a focused field whose text is smaller than 16px.
 
 test.skip(({ isMobile }) => !isMobile, "phone layout");
 

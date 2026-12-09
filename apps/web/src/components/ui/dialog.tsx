@@ -7,8 +7,8 @@ export const Dialog = Primitive.Root;
 export const DialogTrigger = Primitive.Trigger;
 export const DialogClose = Primitive.Close;
 
-// In the iOS app the page runs under the status bar and the home indicator,
-// so every layout keeps clear of the safe areas.
+// With `viewport-fit=cover` the page can run under the status bar and the
+// home indicator, so every layout keeps clear of the safe areas.
 const layouts = {
   center: "",
   /** At phone width, a sheet at the bottom of the screen. */

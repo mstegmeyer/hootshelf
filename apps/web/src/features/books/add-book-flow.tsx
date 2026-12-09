@@ -22,8 +22,6 @@ import {
   uploadCover,
 } from "./queries";
 
-// Adding a book, shared by the Add dialog and the scan screen.
-
 const lastLocationKey = "books.lastLocation";
 
 /** The book as it is sent; `coverUrl` and `sources` come from a lookup. */

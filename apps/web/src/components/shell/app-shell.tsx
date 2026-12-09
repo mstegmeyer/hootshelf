@@ -5,7 +5,7 @@ import { TabBar } from "./tab-bar";
 export function AppShell() {
   return (
     <div className="min-h-dvh md:flex">
-      {/* In the iOS app the page scrolls under the status bar; keep it readable. */}
+      {/* Where the page scrolls under the status bar, keep it readable. */}
       <div
         aria-hidden
         className="fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-ground"
