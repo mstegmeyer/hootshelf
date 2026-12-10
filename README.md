@@ -8,7 +8,7 @@ they stand, who borrowed what, and what each of you is reading.
   <img src="docs/screenshots/library.webp" width="100%" alt="The library as a grid of book covers, with filters for place, format, availability, reading status and genre">
 </p>
 
-- **Add a book by its ISBN.** Scan the barcode with the iPhone app or type the
+- **Add a book by its ISBN.** Scan the barcode with the phone app or type the
   number. Title, authors, cover, genre and binding come from Open Library and
   the Deutsche Nationalbibliothek, and from Google Books if you set an API key.
 - **Know where every copy is.** Places can be nested as deep as you like (room,
@@ -20,7 +20,7 @@ they stand, who borrowed what, and what each of you is reading.
   you borrowed from whom.
 - **Keep e-books in order.** Upload EPUB and PDF files; they are stored as
   `<author>/<title>` in a folder you can sync to an e-reader.
-- **English and German**, in the browser and in the iPhone app.
+- **English and German**, in the browser and in the phone apps.
 
 <p align="center">
   <img src="docs/screenshots/book.webp" width="49%" alt="A book's page with its copies, the reader's progress and what the rest of the household read">
@@ -156,9 +156,9 @@ network.
 
 The API is described by OpenAPI at `/api/v1/openapi.json`.
 
-## iPhone app
+## Phone apps
 
-`apps/mobile` is a native app for iPhone, built with React Native on Expo. It
+`apps/mobile` is a native app for iPhone and Android, built with React Native on Expo. It
 keeps a copy of the whole library on the phone, so you can read and search it
 without a connection. Reading status, progress, finishing a book, lending and
 returning work offline too: they wait on the phone and are sent once the
@@ -172,6 +172,8 @@ inside your home network may use plain HTTP: private IP addresses (such as
 `http://nas.fritz.box:3000`). Anything else needs HTTPS. Without a scheme the
 app assumes `https://`. If the app and the server share no sync format, the
 app stays readable and says which of the two to update.
+
+### iPhone
 
 You need Xcode 26 or later and CocoaPods. The `ios` folder is generated from
 `apps/mobile/app.config.ts` and not committed. To build the app and start it
@@ -210,13 +212,49 @@ xcrun devicectl device install app --device 'My iPhone' \
 The first time, allow the developer in Settings → General → VPN & Device
 Management.
 
+### Android
+
+Download the APK from the latest
+[release](https://github.com/mstegmeyer/hootshelf/releases) on the phone and
+open it. Android asks once whether the browser may install apps. A later
+release installs over the one you have and keeps its data.
+
+To build the app yourself you need JDK 17 and the Android SDK, with
+`JAVA_HOME` and `ANDROID_HOME` pointing to them. The `android` folder is
+generated from `apps/mobile/app.config.ts` and not committed. To build the app
+and start it in a running emulator:
+
+```sh
+pnpm --filter @hootshelf/mobile android
+```
+
+In the emulator, `http://10.0.2.2:3000` reaches a server on the same computer.
+The emulator's camera shows a test scene, so scanning only works on a device.
+
+For an APK that carries its own JavaScript and so runs without your computer,
+in `apps/mobile`:
+
+```sh
+pnpm exec expo prebuild --platform android --no-install
+cd android
+pnpm exec ./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+That APK is signed with Android's debug key. For a release, push a tag that
+starts with `v`: GitHub builds the APK, signs it and attaches it to the tag's
+release. The key comes from two repository secrets, `ANDROID_KEYSTORE` (a
+PKCS12 keystore, base64-encoded) and `ANDROID_KEYSTORE_PASSWORD`. Keep the
+keystore: Android installs a new version over an old one only when both are
+signed with the same key.
+
 ## Project structure
 
 ```
 apps/server       Hono API, Better Auth, Drizzle schema and migrations (SQLite)
 apps/web          React single-page app (Vite, TanStack Router and Query, Tailwind)
-apps/mobile       iPhone app (React Native on Expo) with the library offline
-packages/locales  Translations shared by the web app and the iPhone app
+apps/mobile       iPhone and Android app (React Native on Expo) with the library offline
+packages/locales  Translations shared by the web app and the phone apps
 e2e               Playwright end-to-end tests
 docs/design       Exported design boards, the visual reference for both apps
 ```

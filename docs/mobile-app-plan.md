@@ -2,7 +2,7 @@
 
 ## Context
 
-The iPhone app (`apps/mobile`) is a React Native (Expo) app that keeps the whole library on the phone, readable and searchable offline, and queues a few kinds of changes until the server is reachable. It replaced a web view around the web interface, which had no native navigation or gestures, loaded slowly and did nothing without the server. Android comes later: an emulator run, the platform differences, a scanner engine and an APK.
+The phone app (`apps/mobile`), for iPhone and Android, is a React Native (Expo) app that keeps the whole library on the phone, readable and searchable offline, and queues a few kinds of changes until the server is reachable. It replaced a web view around the web interface, which had no native navigation or gestures, loaded slowly and did nothing without the server.
 
 ## The idea that explains the design
 
@@ -24,6 +24,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - The screen for rooms, shelves and boxes is called "Locations", as on the web.
 - Deleting a location always asks for confirmation, in the app and on the web.
 - Every password field supports password managers; none switches autofill off.
+- Android users install an APK from the GitHub release, signed with a key of yours kept as a repository secret. Checked on an emulator only; no Android phone was at hand.
 
 ## Behaviour I assumed (say if any should differ)
 
@@ -44,10 +45,13 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 15. After an expired session the sign-in screen says so in one line.
 16. Navigation bar buttons keep the system's colour.
 17. A queued change that depends on a refused one is refused too, and each is discarded separately in "Not sent".
+18. Android follows its own conventions where iOS follows its own: a Material tab bar, the app's own buttons in the navigation bar, a centred dialog for choice menus and the system's date dialog.
+19. Android cannot limit plain HTTP to local addresses, so its manifest allows it and the app's own address check is the only gate.
+20. On Android, downloading an e-book opens the "open with" chooser, and closing the Library's search clears the query.
 
 ## Stack
 
-- Expo SDK 58 (React Native 0.88, React 19.3), Expo Router with the system tab bar and native stack. Built locally with Xcode; the `ios/` folder is generated and not committed.
+- Expo SDK 58 (React Native 0.88, React 19.3), Expo Router with the system tab bar and native stack. Built locally with Xcode and with Gradle; the `ios/` and `android/` folders are generated and not committed.
 - Local data: expo-sqlite with Drizzle, same version as the server. Own queue; TanStack DB is still a release candidate.
 - Online-only calls: Hono's typed client inside TanStack Query, as `apps/web/src/lib/api.ts` does, with a bearer token from the keychain and no cookies. No Better Auth Expo plugin needed.
 - Plain StyleSheet with the tokens of `apps/web/src/styles.css` (NativeWind for Tailwind 4 is not production-ready).
