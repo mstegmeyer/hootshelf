@@ -14,6 +14,7 @@ import {
   Linking,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -328,6 +329,10 @@ export function ScanScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
+      {/* The screen option for this works only on iOS. */}
+      {process.env.EXPO_OS === "android" && (
+        <StatusBar barStyle="light-content" />
+      )}
       {permission?.granted && !unavailable && (
         <CameraView
           ref={cameraView}

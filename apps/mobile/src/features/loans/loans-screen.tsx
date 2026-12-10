@@ -21,6 +21,7 @@ import { formatPath } from "../locations/path.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
+import { Toolbar } from "../shell/toolbar";
 import { useAccountMenu } from "../sync/account-menu.tsx";
 import { usePullToRefresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
@@ -44,14 +45,14 @@ export function LoansScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.loans") }} />
-      <Stack.Toolbar placement="right">
+      <Toolbar placement="right">
         {accountMenu}
-        <Stack.Toolbar.Button
+        <Toolbar.Button
           icon="plus"
           accessibilityLabel={t("lendBook")}
           onPress={() => router.push("/lend-book")}
         />
-      </Stack.Toolbar>
+      </Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}

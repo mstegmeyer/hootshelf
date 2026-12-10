@@ -1,4 +1,4 @@
-import { router, Stack } from "expo-router";
+import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { listRefused, waitingCount } from "../../data/queue.ts";
@@ -8,15 +8,16 @@ import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { unsent, useConfirmSignOut } from "../session/confirm-sign-out.ts";
 import { signOut, useSession } from "../session/session.ts";
+import { Toolbar } from "../shell/toolbar";
 import { useSyncState } from "./refresh.ts";
 
 type Line = Pick<
-  ComponentProps<typeof Stack.Toolbar.MenuAction>,
+  ComponentProps<typeof Toolbar.MenuAction>,
   "icon" | "subtitle" | "onPress"
 > & { key: string; title: string };
 
 /**
- * The avatar button and its menu, as an element for a `Stack.Toolbar`: the
+ * The avatar button and its menu, as an element for a `Toolbar`: the
  * toolbar reads its children's props instead of rendering them, so it takes
  * no component of ours. The badge and the first lines say whether the phone
  * is offline or holds changes the server does not have yet.
@@ -95,20 +96,18 @@ export function useAccountMenu() {
   };
 
   return (
-    <Stack.Toolbar.Menu
+    <Toolbar.Menu
       icon="person.crop.circle"
       accessibilityLabel={t("common:account.menu", { name: user?.name })}
       accessibilityHint={
         lines.map((line) => line.title).join(", ") || undefined
       }
     >
-      {badgeColor && (
-        <Stack.Toolbar.Badge style={{ backgroundColor: badgeColor }} />
-      )}
+      {badgeColor && <Toolbar.Badge style={{ backgroundColor: badgeColor }} />}
       {lines.length > 0 && (
-        <Stack.Toolbar.Menu inline>
+        <Toolbar.Menu inline>
           {lines.map(({ key, title, onPress, ...line }) => (
-            <Stack.Toolbar.MenuAction
+            <Toolbar.MenuAction
               key={key}
               {...line}
               // A line that only informs cannot be chosen.
@@ -116,45 +115,42 @@ export function useAccountMenu() {
               onPress={onPress}
             >
               {title}
-            </Stack.Toolbar.MenuAction>
+            </Toolbar.MenuAction>
           ))}
-        </Stack.Toolbar.Menu>
+        </Toolbar.Menu>
       )}
-      <Stack.Toolbar.Menu inline title={user?.name}>
-        <Stack.Toolbar.MenuAction
+      <Toolbar.Menu inline title={user?.name}>
+        <Toolbar.MenuAction
           icon="mappin.and.ellipse"
           onPress={() => router.push("/locations")}
         >
           {t("common:nav.locations")}
-        </Stack.Toolbar.MenuAction>
-        <Stack.Toolbar.MenuAction
-          icon="tag"
-          onPress={() => router.push("/genres")}
-        >
+        </Toolbar.MenuAction>
+        <Toolbar.MenuAction icon="tag" onPress={() => router.push("/genres")}>
           {t("genres:title")}
-        </Stack.Toolbar.MenuAction>
-        <Stack.Toolbar.MenuAction
+        </Toolbar.MenuAction>
+        <Toolbar.MenuAction
           icon="person.crop.circle"
           onPress={() => router.push("/account")}
         >
           {t("account:title")}
-        </Stack.Toolbar.MenuAction>
+        </Toolbar.MenuAction>
         {user?.role === "admin" && (
-          <Stack.Toolbar.MenuAction
+          <Toolbar.MenuAction
             icon="person.2"
             onPress={() => router.push("/users")}
           >
             {t("common:account.users")}
-          </Stack.Toolbar.MenuAction>
+          </Toolbar.MenuAction>
         )}
-        <Stack.Toolbar.MenuAction
+        <Toolbar.MenuAction
           icon="rectangle.portrait.and.arrow.right"
           destructive
           onPress={askToSignOut}
         >
           {t("common:account.signOut")}
-        </Stack.Toolbar.MenuAction>
-      </Stack.Toolbar.Menu>
-    </Stack.Toolbar.Menu>
+        </Toolbar.MenuAction>
+      </Toolbar.Menu>
+    </Toolbar.Menu>
   );
 }

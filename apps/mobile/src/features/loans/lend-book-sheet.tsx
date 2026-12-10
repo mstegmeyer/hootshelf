@@ -11,6 +11,7 @@ import { NoneBox } from "../books/section.tsx";
 import { Field, TextButton } from "../connect/form-controls.tsx";
 import { formatPath } from "../locations/path.ts";
 import { useSession } from "../session/session.ts";
+import { Toolbar } from "../shell/toolbar";
 
 const resultLimit = 8;
 
@@ -36,11 +37,11 @@ export function LendBookSheet() {
   return (
     <>
       <Stack.Screen options={{ title: t("pick.title") }} />
-      <Stack.Toolbar placement="left">
-        <Stack.Toolbar.Button onPress={() => router.back()}>
+      <Toolbar placement="left">
+        <Toolbar.Button onPress={() => router.back()}>
           {t("common:form.cancel")}
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
+        </Toolbar.Button>
+      </Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}

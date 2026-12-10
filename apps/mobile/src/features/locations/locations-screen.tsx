@@ -16,8 +16,9 @@ import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox, Rows } from "../books/section.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
-import { showActionMenu } from "../shell/action-menu.ts";
+import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
+import { Toolbar } from "../shell/toolbar";
 import {
   refresh,
   usePullToRefresh,
@@ -35,14 +36,14 @@ export function LocationsScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t("title") }} />
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
+      <Toolbar placement="right">
+        <Toolbar.Button
           icon="plus"
           accessibilityLabel={t("add")}
           disabled={!reachable}
           onPress={() => router.push("/location")}
         />
-      </Stack.Toolbar>
+      </Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}

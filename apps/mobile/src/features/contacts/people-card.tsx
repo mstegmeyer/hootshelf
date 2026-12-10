@@ -8,7 +8,7 @@ import { sectionTitle } from "../books/section.tsx";
 import { RowButton } from "../connect/form-controls.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
-import { showActionMenu } from "../shell/action-menu.ts";
+import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 

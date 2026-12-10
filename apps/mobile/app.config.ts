@@ -2,8 +2,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ExpoConfig } from "expo/config";
 import {
+  AndroidConfig,
   type ConfigPlugin,
   IOSConfig,
+  withAndroidManifest,
+  withAndroidStyles,
   withDangerousMod,
   withXcodeProject,
 } from "expo/config-plugins";
@@ -57,6 +60,38 @@ const withAccentColor: ConfigPlugin<string> = (config, hex) => {
   });
 };
 
+/**
+ * Android's manifest cannot limit plain HTTP to local addresses, so it allows
+ * it for all hosts. The connect screen refuses plain HTTP to public hosts
+ * (addressProblem in src/data/server-address.ts).
+ */
+const withCleartextTraffic: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (config) => {
+    AndroidConfig.Manifest.getMainApplicationOrThrow(config.modResults).$[
+      "android:usesCleartextTraffic"
+    ] = "true";
+    return config;
+  });
+
+/**
+ * Makes the app's Android theme light, as `userInterfaceStyle` says (Android
+ * ignores it without expo-system-ui), and gives its dialogs and pickers the
+ * accent colour.
+ */
+const withLightAccentTheme: ConfigPlugin<string> = (config, accent) =>
+  withAndroidStyles(config, (config) => {
+    const theme = config.modResults.resources.style?.find(
+      (style) => style.$.name === "AppTheme",
+    );
+    if (!theme) throw new Error("The Android project has no AppTheme.");
+    theme.$.parent = "Theme.AppCompat.Light.NoActionBar";
+    theme.item = [
+      ...(theme.item ?? []).filter((item) => item.$.name !== "colorAccent"),
+      { $: { name: "colorAccent" }, _: accent },
+    ];
+    return config;
+  });
+
 // Plain HTTP only to unqualified names, .local names, IP addresses and names
 // under these home network domains, as in src/data/server-address.ts.
 const homeDomain = {
@@ -94,6 +129,26 @@ const config: ExpoConfig = {
         "Hootshelf connects to your library's server when it runs in your home network.",
     },
   },
+  android: {
+    package: "dev.stegmeyer.hootshelf",
+    // Android installs a build only over one with a lower or equal number;
+    // the GitHub workflow passes its run number.
+    versionCode: Number(process.env.ANDROID_VERSION_CODE ?? 1),
+    // The icon on 66% of the canvas, so that the launcher's mask, which shows
+    // about that much of it, cuts nothing off.
+    adaptiveIcon: {
+      foregroundImage: "./assets/adaptive-icon.png",
+      backgroundColor: colors.accent,
+    },
+    // The camera and the photo picker need no storage permission, and
+    // nothing records sound.
+    blockedPermissions: [
+      "android.permission.RECORD_AUDIO",
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+      "android.permission.SYSTEM_ALERT_WINDOW",
+    ],
+  },
   plugins: [
     "expo-router",
     [
@@ -104,11 +159,29 @@ const config: ExpoConfig = {
             "./node_modules/@expo-google-fonts/literata/600SemiBold/Literata_600SemiBold.ttf",
           ],
         },
+        // Android names a font by the family set here, as iOS by its
+        // PostScript name, which src/theme.ts uses on both.
+        android: {
+          fonts: [
+            {
+              fontFamily: "Literata-SemiBold",
+              fontDefinitions: [
+                {
+                  path: "./node_modules/@expo-google-fonts/literata/600SemiBold/Literata_600SemiBold.ttf",
+                  weight: 600,
+                },
+              ],
+            },
+          ],
+        },
       },
     ],
-    // The languages of packages/locales, so that iOS shows its own texts in
-    // the app, such as menus and network errors, in the same language.
-    ["expo-localization", { supportedLocales: { ios: ["en", "de"] } }],
+    // The languages of packages/locales, so that the system shows its own
+    // texts in the app, such as menus and network errors, in the same language.
+    [
+      "expo-localization",
+      { supportedLocales: { ios: ["en", "de"], android: ["en", "de"] } },
+    ],
     // Scanning records no sound, so the app does not ask for the microphone.
     ["expo-camera", { microphonePermission: false, recordAudioAndroid: false }],
     // Only still pictures are taken or chosen, as covers.
@@ -127,4 +200,7 @@ const config: ExpoConfig = {
   },
 };
 
-export default withAccentColor(config, colors.accent);
+export default withLightAccentTheme(
+  withCleartextTraffic(withAccentColor(config, colors.accent)),
+  colors.accent,
+);

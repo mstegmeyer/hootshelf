@@ -11,6 +11,7 @@ import { getAdded, useAdded } from "../books/added.ts";
 import { NoneBox } from "../books/section.tsx";
 import { RowButton, TextButton } from "../connect/form-controls.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
 import { useDescribeDestination } from "./destination.ts";
 
@@ -30,11 +31,11 @@ export function ToAddScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t("toAdd.title") }} />
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button variant="done" onPress={() => router.back()}>
+      <Toolbar placement="right">
+        <Toolbar.Button variant="done" onPress={() => router.back()}>
           {t("done")}
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
+        </Toolbar.Button>
+      </Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}

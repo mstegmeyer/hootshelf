@@ -23,6 +23,7 @@ import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
 import { useSession } from "../session/session.ts";
+import { Toolbar } from "../shell/toolbar";
 import { useAccountMenu } from "../sync/account-menu.tsx";
 import { usePullToRefresh } from "../sync/refresh.ts";
 import { GridBook } from "./grid-book.tsx";
@@ -74,10 +75,12 @@ export function LibraryScreen() {
           changeLibraryQuery({ q: event.nativeEvent.text })
         }
         onCancelButtonPress={() => changeLibraryQuery({ q: undefined })}
+        // Android has no cancel button: closing the search field ends it.
+        onClose={() => changeLibraryQuery({ q: undefined })}
       />
-      <Stack.Toolbar placement="right">
+      <Toolbar placement="right">
         {accountMenu}
-        <Stack.Toolbar.Button
+        <Toolbar.Button
           icon="line.3.horizontal.decrease"
           accessibilityLabel={t("sheet.title")}
           accessibilityHint={
@@ -85,16 +88,14 @@ export function LibraryScreen() {
           }
           onPress={() => router.push("/sort-and-filter")}
         >
-          {hasSortOrFilters(query) && (
-            <Stack.Toolbar.Badge style={styles.dot} />
-          )}
-        </Stack.Toolbar.Button>
-        <Stack.Toolbar.Button
+          {hasSortOrFilters(query) && <Toolbar.Badge style={styles.dot} />}
+        </Toolbar.Button>
+        <Toolbar.Button
           icon="plus"
           accessibilityLabel={t("common:nav.addBook")}
           onPress={() => router.push("/scan")}
         />
-      </Stack.Toolbar>
+      </Toolbar>
       <FlashList
         data={items}
         numColumns={3}

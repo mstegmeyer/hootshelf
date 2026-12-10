@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Alert } from "react-native";
 import type { LoanItem } from "../../data/loans.ts";
 import { callServer, useErrorMessage } from "../server/call.ts";
-import { showActionMenu } from "../shell/action-menu.ts";
+import { showActionMenu } from "../shell/action-menu";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 
 /** Who a loan is with, as "Lent to Anna" or "Borrowed from Anna". */

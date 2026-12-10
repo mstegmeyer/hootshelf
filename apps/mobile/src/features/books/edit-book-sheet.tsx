@@ -21,6 +21,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { RowButton } from "../connect/form-controls.tsx";
 import { ApiError, callServer, sendFile } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useBookErrorMessage } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
@@ -125,24 +126,24 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
     <>
       {/* The form's heading is the title; without one the bar shows the route's name. */}
       <Stack.Screen options={{ title: "" }} />
-      <Stack.Toolbar placement="left">
-        <Stack.Toolbar.Button onPress={() => router.back()}>
+      <Toolbar placement="left">
+        <Toolbar.Button onPress={() => router.back()}>
           {t("common:form.cancel")}
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.View hidden={!save.isPending}>
+        </Toolbar.Button>
+      </Toolbar>
+      <Toolbar placement="right">
+        <Toolbar.View hidden={!save.isPending}>
           <ActivityIndicator color={colors.inkMuted} />
-        </Stack.Toolbar.View>
-        <Stack.Toolbar.Button
+        </Toolbar.View>
+        <Toolbar.Button
           variant="done"
           hidden={save.isPending}
           disabled={!form.complete || !reachable}
           onPress={() => save.mutate()}
         >
           {t("common:form.save")}
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
+        </Toolbar.Button>
+      </Toolbar>
       <ScrollView
         ref={scroll}
         contentInsetAdjustmentBehavior="automatic"

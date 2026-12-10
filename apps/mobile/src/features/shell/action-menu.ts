@@ -1,9 +1,9 @@
 import {
-  // biome-ignore lint/correctness/useReactNativePlatformComponents: the app is iOS only until the plan's Android phase, which settles the platform differences
+  // biome-ignore lint/correctness/useReactNativePlatformComponents: Android has its own menu in action-menu.android.ts
   ActionSheetIOS,
 } from "react-native";
 
-type MenuAction = {
+export type MenuAction = {
   label: string;
   destructive?: boolean;
   disabled?: boolean;
@@ -19,11 +19,14 @@ export function showActionMenu({
   message,
   actions,
   cancel,
+  onCancel,
 }: {
   title: string;
   message?: string;
   actions: MenuAction[];
   cancel: string;
+  /** Called when the menu is dismissed without a choice. */
+  onCancel?: () => void;
 }) {
   ActionSheetIOS.showActionSheetWithOptions(
     {
@@ -36,6 +39,7 @@ export function showActionMenu({
         action.disabled ? [index] : [],
       ),
     },
-    (index) => actions[index]?.onPress(),
+    (index) =>
+      index === actions.length ? onCancel?.() : actions[index]?.onPress(),
   );
 }

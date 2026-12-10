@@ -24,7 +24,13 @@ export function TabStack({ children }: { children?: ReactNode }) {
       }}
     >
       <Stack.Screen name="index">
-        <Stack.Toolbar placement="right">{accountMenu}</Stack.Toolbar>
+        {/* Android draws the menu itself, which the toolbar must not read. */}
+        <Stack.Toolbar
+          placement="right"
+          asChild={process.env.EXPO_OS === "android"}
+        >
+          {accountMenu}
+        </Stack.Toolbar>
       </Stack.Screen>
       {children}
     </Stack>

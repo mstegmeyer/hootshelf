@@ -1,13 +1,7 @@
 import { useTranslation } from "react-i18next";
-import {
-  // biome-ignore lint/correctness/useReactNativePlatformComponents: the app is iOS only until the plan's Android phase, which settles the platform differences
-  ActionSheetIOS,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../theme.ts";
+import { showActionMenu } from "./action-menu";
 import { Chevron } from "./chevron.tsx";
 
 type Choice<T> = { value: T; label: string };
@@ -31,17 +25,14 @@ export function ChoiceRow<T>({
   const { t } = useTranslation("common");
   const chosen = choices.find((choice) => choice.value === value);
   const open = () =>
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: label,
-        options: [...choices.map((choice) => choice.label), t("form.cancel")],
-        cancelButtonIndex: choices.length,
-      },
-      (index) => {
-        const choice = choices[index];
-        if (choice) onChange(choice.value);
-      },
-    );
+    showActionMenu({
+      title: label,
+      actions: choices.map((choice) => ({
+        label: choice.label,
+        onPress: () => onChange(choice.value),
+      })),
+      cancel: t("form.cancel"),
+    });
 
   return (
     <Pressable

@@ -12,6 +12,7 @@ import { localDb } from "../../local-db.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox } from "../books/section.tsx";
+import { Toolbar } from "../shell/toolbar";
 
 /** The changes the server refused, each with why, until they are discarded. */
 export function NotSentScreen() {
@@ -21,11 +22,11 @@ export function NotSentScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t("notSent.title") }} />
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button variant="done" onPress={() => router.back()}>
+      <Toolbar placement="right">
+        <Toolbar.Button variant="done" onPress={() => router.back()}>
           {t("notSent.done")}
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
+        </Toolbar.Button>
+      </Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}

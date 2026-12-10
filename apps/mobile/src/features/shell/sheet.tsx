@@ -1,14 +1,17 @@
-import DateTimePicker from "@react-native-community/datetimepicker";
+import DateTimePicker, {
+  DateTimePickerAndroid,
+} from "@react-native-community/datetimepicker";
 import { type ReactNode, useEffect, useRef } from "react";
 import {
   Keyboard,
+  Pressable,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { fromIsoDate, toIsoDate } from "../../format.ts";
+import { fromIsoDate, toIsoDate, useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 
 /**
@@ -98,20 +101,47 @@ export function DateField({
   maximumDate?: string;
   disabled?: boolean;
 }) {
+  const format = useFormat();
+  const minimum = minimumDate ? fromIsoDate(minimumDate) : undefined;
+  const maximum = maximumDate ? fromIsoDate(maximumDate) : undefined;
+  const choose = (date: Date) => onChange(toIsoDate(date));
+
   return (
     <View style={[styles.date, disabled && styles.disabled]}>
       <Text style={styles.dateLabel}>{label}</Text>
-      <DateTimePicker
-        accessibilityLabel={label}
-        mode="date"
-        display="compact"
-        value={fromIsoDate(value)}
-        minimumDate={minimumDate ? fromIsoDate(minimumDate) : undefined}
-        maximumDate={maximumDate ? fromIsoDate(maximumDate) : undefined}
-        disabled={disabled}
-        accentColor={colors.accent}
-        onValueChange={(_, date) => onChange(toIsoDate(date))}
-      />
+      {process.env.EXPO_OS === "android" ? (
+        // Android's picker is a dialog that opens on request, not a control.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityValue={{ text: format.day(value) }}
+          disabled={disabled}
+          onPress={() =>
+            DateTimePickerAndroid.open({
+              mode: "date",
+              value: fromIsoDate(value),
+              minimumDate: minimum,
+              maximumDate: maximum,
+              onValueChange: (_, date) => choose(date),
+            })
+          }
+          style={styles.dateButton}
+        >
+          <Text style={styles.dateValue}>{format.day(value)}</Text>
+        </Pressable>
+      ) : (
+        <DateTimePicker
+          accessibilityLabel={label}
+          mode="date"
+          display="compact"
+          value={fromIsoDate(value)}
+          minimumDate={minimum}
+          maximumDate={maximum}
+          disabled={disabled}
+          accentColor={colors.accent}
+          onValueChange={(_, date) => choose(date)}
+        />
+      )}
     </View>
   );
 }
@@ -150,6 +180,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sidebar,
   },
   disabled: { opacity: 0.5 },
+  dateButton: {
+    minHeight: 40,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: colors.border,
+  },
+  dateValue: { fontSize: 15, lineHeight: 20, color: colors.ink },
   dateLabel: {
     flexShrink: 1,
     fontSize: 15,

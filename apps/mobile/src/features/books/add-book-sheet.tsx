@@ -19,6 +19,7 @@ import { toOwnership } from "../scan/destination.ts";
 import { errorCode, useErrorMessage } from "../server/call.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
+import { Toolbar } from "../shell/toolbar";
 import {
   type BookPayload,
   type Candidate,
@@ -277,11 +278,11 @@ export function AddBookSheet() {
   return (
     <>
       <Stack.Screen options={{ title: t("add.title") }} />
-      <Stack.Toolbar placement="left">
-        <Stack.Toolbar.Button onPress={() => router.back()}>
+      <Toolbar placement="left">
+        <Toolbar.Button onPress={() => router.back()}>
           {t("common:form.cancel")}
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
+        </Toolbar.Button>
+      </Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}

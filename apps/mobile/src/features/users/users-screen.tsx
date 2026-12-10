@@ -22,8 +22,9 @@ import {
 } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
-import { showActionMenu } from "../shell/action-menu.ts";
+import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
+import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
 
 type ListedUser = { id: string; name: string; role: "admin" | "member" };
@@ -56,14 +57,14 @@ export function UsersScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t("title") }} />
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
+      <Toolbar placement="right">
+        <Toolbar.Button
           icon="plus"
           accessibilityLabel={t("add")}
           disabled={!reachable}
           onPress={() => router.push("/user")}
         />
-      </Stack.Toolbar>
+      </Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}

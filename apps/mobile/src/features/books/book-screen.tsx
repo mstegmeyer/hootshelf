@@ -1,6 +1,6 @@
 import type { resources } from "@hootshelf/locales";
 import { useMutation } from "@tanstack/react-query";
-import { router, Stack, useLocalSearchParams, usePathname } from "expo-router";
+import { router, useLocalSearchParams, usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -21,6 +21,7 @@ import { formatPath } from "../locations/path.ts";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BookCover } from "./book-cover.tsx";
@@ -109,15 +110,15 @@ function BookToolbar({ book }: { book: BookDetail }) {
     ]);
 
   return (
-    <Stack.Toolbar placement="right">
-      <Stack.Toolbar.Button
+    <Toolbar placement="right">
+      <Toolbar.Button
         icon="arrow.clockwise"
         accessibilityLabel={t("update.action")}
         hidden={book.isbns.length === 0}
         disabled={!reachable || update.isPending}
         onPress={confirmUpdate}
       />
-      <Stack.Toolbar.Button
+      <Toolbar.Button
         disabled={!reachable}
         onPress={() =>
           router.push({
@@ -127,8 +128,8 @@ function BookToolbar({ book }: { book: BookDetail }) {
         }
       >
         {t("page.edit")}
-      </Stack.Toolbar.Button>
-    </Stack.Toolbar>
+      </Toolbar.Button>
+    </Toolbar>
   );
 }
 

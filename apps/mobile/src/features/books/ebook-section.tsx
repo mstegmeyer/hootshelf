@@ -35,7 +35,8 @@ const downloads = new Directory(Paths.cache, "downloads");
 
 /**
  * Downloads an e-book file under the name the server gives it, as the web's
- * download link, and hands it to the system's share sheet.
+ * download link, and hands it to the system's share sheet (on Android, to an
+ * app that opens it).
  */
 async function shareFile(bookId: string, fileId: string) {
   const { server, token } = getSession();
@@ -56,7 +57,10 @@ async function shareFile(bookId: string, fileId: string) {
     refresh();
     throw new Unreachable();
   }
-  await Share.share({ url: file.uri });
+  // Android's share sheet takes no files from React Native; its "open with"
+  // lists the readers that can take this one.
+  if (process.env.EXPO_OS === "android") await file.preview();
+  else await Share.share({ url: file.uri });
 }
 
 /** The book's e-book files, with upload, download and removal, as the web's section. */

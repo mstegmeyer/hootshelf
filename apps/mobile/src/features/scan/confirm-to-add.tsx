@@ -12,6 +12,7 @@ import { AddQuestion } from "../books/add-question.tsx";
 import { reportAdded } from "../books/added.ts";
 import { SecondaryButton, TextButton } from "../connect/form-controls.tsx";
 import { errorCode, useErrorMessage } from "../server/call.ts";
+import { Toolbar } from "../shell/toolbar";
 import { toOwnership } from "./destination.ts";
 import { FoundCard } from "./found-card.tsx";
 
@@ -107,11 +108,11 @@ export function ConfirmToAddSheet() {
       <Stack.Screen
         options={{ title: t("offline.isbn", { isbn: entry.isbn13 }) }}
       />
-      <Stack.Toolbar placement="left">
-        <Stack.Toolbar.Button onPress={() => router.back()}>
+      <Toolbar placement="left">
+        <Toolbar.Button onPress={() => router.back()}>
           {t("common:form.cancel")}
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
+        </Toolbar.Button>
+      </Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}

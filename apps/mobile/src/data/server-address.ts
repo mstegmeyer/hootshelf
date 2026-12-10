@@ -52,8 +52,9 @@ export const homeDomains = [
 
 /**
  * Plain HTTP is only allowed to these hosts: unqualified names, `.local`
- * names, private IP ranges and names under `homeDomains`. App Transport
- * Security enforces the same rule through the exceptions in app.config.ts.
+ * names, private IP ranges and names under `homeDomains`. On iOS, App
+ * Transport Security enforces the same rule through the exceptions in
+ * app.config.ts; Android allows all plain HTTP, so only this check does.
  */
 export function isLocalNetwork(host: string): boolean {
   const name = host.toLowerCase().replace(/^[[\]]+|[[\]]+$/g, "");

@@ -7,12 +7,8 @@ import {
   UIImagePickerPreferredAssetRepresentationMode,
 } from "expo-image-picker";
 import { useTranslation } from "react-i18next";
-import {
-  // biome-ignore lint/correctness/useReactNativePlatformComponents: the app is iOS only until the plan's Android phase, which settles the platform differences
-  ActionSheetIOS,
-  Alert,
-  Linking,
-} from "react-native";
+import { Alert, Linking } from "react-native";
+import { showActionMenu } from "../shell/action-menu";
 
 const options: ImagePickerOptions = {
   mediaTypes: ["images"],
@@ -45,28 +41,22 @@ export function useChooseCover() {
 
   return () =>
     new Promise<string | null>((resolve) => {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          title: t("form.cover"),
-          options: [
-            t("form.coverFromPhotos"),
-            t("form.coverFromCamera"),
-            t("common:form.cancel"),
-          ],
-          cancelButtonIndex: 2,
-        },
-        (index) => {
-          const pick =
-            index === 0
-              ? launchImageLibraryAsync(options).then(chosen)
-              : index === 1
-                ? fromCamera()
-                : Promise.resolve(null);
-          pick.then(resolve, () => {
-            Alert.alert(t("common:errors.generic"));
-            resolve(null);
-          });
-        },
-      );
+      const pick = (choose: () => Promise<string | null>) => () =>
+        choose().then(resolve, () => {
+          Alert.alert(t("common:errors.generic"));
+          resolve(null);
+        });
+      showActionMenu({
+        title: t("form.cover"),
+        actions: [
+          {
+            label: t("form.coverFromPhotos"),
+            onPress: pick(() => launchImageLibraryAsync(options).then(chosen)),
+          },
+          { label: t("form.coverFromCamera"), onPress: pick(fromCamera) },
+        ],
+        cancel: t("common:form.cancel"),
+        onCancel: () => resolve(null),
+      });
     });
 }

@@ -2,6 +2,7 @@ import "../i18n.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { isSignedIn, useSession } from "../features/session/session.ts";
+import { ActionMenuHost } from "../features/shell/action-menu-host";
 import { colors, fonts } from "../theme.ts";
 
 // The sheets that change something draw their own title, as the boards show.
@@ -41,6 +42,7 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ActionMenuHost />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />

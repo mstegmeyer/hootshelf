@@ -22,7 +22,8 @@ export const colors = {
 /**
  * Interface text uses the system font, which is React Native's default.
  * Titles use Literata, embedded by the expo-font plugin in app.config.ts and
- * named here by its PostScript name.
+ * named here by its PostScript name, which the plugin's Android family name
+ * repeats.
  */
 export const fonts = {
   title: "Literata-SemiBold",
