@@ -34,14 +34,15 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
+      # app.config.ts reads the version code here. A later build needs a higher
+      # one to install over an earlier build.
       - run: pnpm --filter @hootshelf/mobile exec expo prebuild --platform android --no-install
-      # Release, so the APK carries its JavaScript. Through pnpm exec, which
-      # puts the pinned Node on the PATH for the bundling step. A later build
-      # must have a higher version code to install over an earlier one.
-      - name: Build the APK for 64-bit and 32-bit ARM phones
-        working-directory: apps/mobile/android
         env:
           ANDROID_VERSION_CODE: ${{ github.run_number }}
+      # Release, so the APK carries its JavaScript. Through pnpm exec, which
+      # puts the pinned Node on the PATH for the bundling step.
+      - name: Build the APK for 64-bit and 32-bit ARM phones
+        working-directory: apps/mobile/android
         run: pnpm exec ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
       - uses: actions/upload-artifact@v7
         with:
