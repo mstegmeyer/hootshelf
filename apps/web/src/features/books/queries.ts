@@ -16,11 +16,14 @@ export const bookQuery = (id: string) =>
       !(error instanceof ApiError && error.status === 404) && failures < 3,
   });
 
-/** Refreshes everything that shows books, copies or location and genre counts. */
+/**
+ * Refreshes everything that shows books, copies or location and genre counts,
+ * and the reading lists, which depend on what the household owns.
+ */
 export const refreshCatalogue = (queryClient: QueryClient) =>
   Promise.all(
-    [["library"], ["books"], ["locations"], ["genres"]].map((queryKey) =>
-      queryClient.invalidateQueries({ queryKey }),
+    [["library"], ["books"], ["locations"], ["genres"], ["reading"]].map(
+      (queryKey) => queryClient.invalidateQueries({ queryKey }),
     ),
   );
 

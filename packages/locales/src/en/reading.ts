@@ -40,6 +40,12 @@ const reading = {
     history_other: "Read {{count}} times before",
     historyFinished: ", finished {{month}}",
   },
+  buy: {
+    link: "Buy this book",
+    note: "Opens stegmeyer.dev, which links to Amazon. Hootshelf’s developer earns a commission on purchases.",
+    // The one place the web app and the phones take the buy page's address from.
+    url: "https://stegmeyer.dev/en/hootshelf/buy/?isbn={{isbn}}",
+  },
   household: {
     title: "Household",
     readOn: "Read, finished {{month}}",

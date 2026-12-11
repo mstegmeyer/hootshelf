@@ -216,3 +216,37 @@ test("clearing the status of a book outside the library removes it", async ({
   const res = await page.request.get(`/api/v1/books/${book.id}`);
   expect(res.status()).toBe(404);
 });
+
+test("a wishlist book links to the buy page until the household owns it", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const wished = await createBook(page, {
+    title: "The Hobbit",
+    isbns: ["9780261102217"],
+  });
+  const noIsbn = await createBook(page, { title: "No ISBN" });
+  await setStatus(page.request, wished.id, "want");
+  await setStatus(page.request, noIsbn.id, "want");
+
+  await page.goto(`/books/${noIsbn.id}`);
+  await expect(yourReading(page)).toContainText("On your list since");
+  await expect(page.getByRole("link", { name: "Buy this book" })).toHaveCount(
+    0,
+  );
+
+  await page.goto(`/books/${wished.id}`);
+  const buy = yourReading(page).getByRole("link", { name: "Buy this book" });
+  await expect(buy).toHaveAttribute(
+    "href",
+    "https://stegmeyer.dev/en/hootshelf/buy/?isbn=9780261102217",
+  );
+  await expect(buy).toHaveAttribute("target", "_blank");
+  await expect(yourReading(page)).toContainText("earns a commission");
+
+  await page.getByRole("button", { name: "Add a copy" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a copy" });
+  await dialog.getByRole("button", { name: "Add copy" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(buy).toHaveCount(0);
+});

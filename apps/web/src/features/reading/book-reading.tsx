@@ -16,6 +16,7 @@ import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
 import { type BookDetail, fromIsoDate } from "../books/queries";
+import { BuyLink } from "./buy-link";
 import { DateDialog } from "./date-dialog";
 import { ProgressBar } from "./progress-bar";
 import { ProgressDialog } from "./progress-dialog";
@@ -136,6 +137,7 @@ export function YourReading({ book }: { book: BookDetail }) {
               </Button>
             }
           />
+          {data.onWishlist && <BuyLink book={book} />}
           <History earlier={data.earlier} />
         </div>
       )}
