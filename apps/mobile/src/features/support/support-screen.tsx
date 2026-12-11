@@ -24,9 +24,12 @@ const tipSkus: string[] = tipOptions.map((tip) => tip.sku);
 // How long the store may take to connect before the screen gives up waiting.
 const connectTimeout = 5000;
 
-/** Tips are consumables, so the store lets the same tip be given again. */
+/**
+ * Tips are consumables, so the store lets the same tip be given again.
+ * A tip that fails to finish is finished the next time the screen opens.
+ */
 const finishTip = (purchase: Purchase) =>
-  finishTransaction({ purchase, isConsumable: true });
+  finishTransaction({ purchase, isConsumable: true }).catch(() => {});
 
 const isPaidTip = (purchase: Purchase) =>
   tipSkus.includes(purchase.productId) &&
@@ -48,10 +51,11 @@ export function SupportScreen() {
 
   const { connected, products, fetchProducts, requestPurchase } = useIAP({
     onPurchaseSuccess: async (purchase) => {
+      if (isPaidTip(purchase)) {
+        setOutcome("thanks");
+        await finishTip(purchase);
+      }
       setBuying(null);
-      if (!isPaidTip(purchase)) return;
-      await finishTip(purchase);
-      setOutcome("thanks");
     },
     onPurchaseError: (error) => {
       setBuying(null);
@@ -70,9 +74,10 @@ export function SupportScreen() {
     fetchProducts({ skus: tipSkus, type: "in-app" })
       .catch(() => setLoadFailed(true))
       .finally(() => setLoaded(true));
-    // A tip paid for while the app was closed before it could be finished;
-    // Google refunds purchases that stay unfinished for three days.
-    getAvailablePurchases()
+    // Tips paid for but not finished: the app closed first, finishing failed
+    // or a parent approved one later. Google refunds purchases that stay
+    // unfinished for three days. On iOS only the full history holds them.
+    getAvailablePurchases({ onlyIncludeActiveItemsIOS: false })
       .then((purchases) => purchases.filter(isPaidTip).map(finishTip))
       .catch(() => {});
   }, [connected, fetchProducts]);
