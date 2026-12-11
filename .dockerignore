@@ -4,6 +4,7 @@
 data
 .git
 .github
+apps/mobile
 docs
 e2e/*
 !e2e/package.json
