@@ -28,6 +28,7 @@ import { RefusalText } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
+import { BuyLink } from "./buy-link.tsx";
 import { useReadingRefusal } from "./refusal.ts";
 
 type CurrentReading = NonNullable<MyReading["current"]>;
@@ -124,6 +125,7 @@ export function YourReading({
             reachable={reachable}
             onFinish={() => choose("read")}
           />
+          {data.onWishlist && <BuyLink book={book} />}
           {waiting.readings.has(current.id) && <WaitingMark />}
           <History earlier={data.earlier} />
           {!reachable && <NeedsServerHint />}
