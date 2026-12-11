@@ -14,7 +14,7 @@ export function BuyLink({ book }: { book: BookDetail }) {
       <a
         href={t("buy.url", { isbn })}
         target="_blank"
-        rel="noopener sponsored"
+        rel="noopener noreferrer sponsored"
         className="self-start font-semibold text-[13px] leading-5"
       >
         {t("buy.link")}

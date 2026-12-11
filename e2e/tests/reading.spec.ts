@@ -242,6 +242,7 @@ test("a wishlist book links to the buy page until the household owns it", async 
     "https://stegmeyer.dev/en/hootshelf/buy/?isbn=9780261102217",
   );
   await expect(buy).toHaveAttribute("target", "_blank");
+  await expect(buy).toHaveAttribute("rel", /\bnoreferrer\b/);
   await expect(yourReading(page)).toContainText("earns a commission");
   await expect(yourReading(page)).not.toContainText("stegmeyer.dev");
 
