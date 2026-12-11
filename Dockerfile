@@ -2,9 +2,12 @@
 ARG NODE_VERSION=26.13.1
 
 # glibc for the build: pnpm downloads the pinned Node runtime, which has no
-# official musl build. The runtime image is Alpine; better-sqlite3 ships
-# prebuilt binaries for both and picks the right one when it loads.
-FROM node:${NODE_VERSION}-trixie-slim AS build
+# official musl build. The build runs on the builder's own platform, so an ARM
+# image needs no emulated build; deploy installs the native modules for the
+# image's platform (Alpine, musl). better-sqlite3 ships prebuilt binaries for
+# all of them and picks the right one when it loads.
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-trixie-slim AS build
+ARG TARGETARCH
 RUN npm install --global pnpm@12.18.0
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -14,8 +17,10 @@ COPY e2e/package.json e2e/
 COPY packages/locales/package.json packages/locales/
 RUN pnpm install --frozen-lockfile
 COPY . .
+# Docker calls x64 amd64.
 RUN pnpm build \
-  && pnpm --filter @hootshelf/server deploy --prod /out/server
+  && pnpm --filter @hootshelf/server deploy --prod --os=linux --libc=musl \
+    --cpu="$(echo "$TARGETARCH" | sed s/amd64/x64/)" /out/server
 
 FROM node:${NODE_VERSION}-alpine
 ENV NODE_ENV=production \
