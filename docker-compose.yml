@@ -1,5 +1,8 @@
 services:
   hootshelf:
+    image: ghcr.io/mstegmeyer/hootshelf:latest
+    # In a checkout of the repository, `docker compose up --build` builds the
+    # image from the source instead.
     build: .
     ports:
       - "3000:3000"

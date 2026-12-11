@@ -45,9 +45,18 @@ publishers.
 
 ## Quick start with Docker Compose
 
+In an empty folder:
+
 ```sh
+curl -O https://raw.githubusercontent.com/mstegmeyer/hootshelf/main/docker-compose.yml
 docker compose up -d
 ```
+
+The image `ghcr.io/mstegmeyer/hootshelf` runs on x86 and 64-bit ARM. `latest`
+is the newest release; to update only when you choose, put a version such as
+`0.2` or `0.2.0` in place of `latest`. Run `docker compose pull` and
+`docker compose up -d` to update. In a checkout of this repository,
+`docker compose up -d --build` builds the image from the source instead.
 
 Open <http://localhost:3000>. The first visitor creates the admin account;
 after that there is no public sign-up, and the admin adds household members on
