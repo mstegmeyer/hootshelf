@@ -569,20 +569,40 @@ describe("the queue and the copy", () => {
 describe("what the runs found", () => {
   test("is kept with the copy until the copy is emptied", async () => {
     const h = await setup();
-    const unknown = { offline: false, update: null, syncedAt: null };
+    const unknown = {
+      offline: false,
+      update: null,
+      syncedAt: null,
+      buyLink: false,
+    };
     expect(syncState(h.db)).toEqual(unknown);
 
     const before = Date.now();
     await expectSynced(h);
     const { syncedAt } = syncState(h.db);
     expect(syncedAt).toBeGreaterThanOrEqual(before);
-    expect(syncState(h.db)).toEqual({ offline: false, update: null, syncedAt });
+    expect(syncState(h.db)).toEqual({
+      offline: false,
+      update: null,
+      syncedAt,
+      buyLink: true,
+    });
 
     h.net.fault = () => "fail";
     expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
-    expect(syncState(h.db)).toEqual({ offline: true, update: null, syncedAt });
+    expect(syncState(h.db)).toEqual({
+      offline: true,
+      update: null,
+      syncedAt,
+      buyLink: true,
+    });
     prepareLocalDb(h.db);
-    expect(syncState(h.db)).toEqual({ offline: true, update: null, syncedAt });
+    expect(syncState(h.db)).toEqual({
+      offline: true,
+      update: null,
+      syncedAt,
+      buyLink: true,
+    });
 
     const offeringFormat2 = {
       ...h.server,
@@ -602,14 +622,25 @@ describe("what the runs found", () => {
       offline: false,
       update: "app",
       syncedAt,
+      buyLink: true,
     });
     await sync(h.db, h.server);
-    expect(syncState(h.db)).toEqual({ offline: true, update: "app", syncedAt });
+    expect(syncState(h.db)).toEqual({
+      offline: true,
+      update: "app",
+      syncedAt,
+      buyLink: true,
+    });
 
     h.net.fault = (request) =>
       pathOf(request) === "/api/v1/sync/pull" ? 500 : undefined;
     await sync(h.db, h.server);
-    expect(syncState(h.db)).toEqual({ offline: false, update: null, syncedAt });
+    expect(syncState(h.db)).toEqual({
+      offline: false,
+      update: null,
+      syncedAt,
+      buyLink: true,
+    });
 
     setReadingStatus(h.db, h.actor, {
       bookId: h.books.momo,
@@ -618,18 +649,52 @@ describe("what the runs found", () => {
     });
     h.net.fault = (request) => (isQueued(request) ? "fail" : undefined);
     await sync(h.db, h.server);
-    expect(syncState(h.db)).toEqual({ offline: true, update: null, syncedAt });
+    expect(syncState(h.db)).toEqual({
+      offline: true,
+      update: null,
+      syncedAt,
+      buyLink: true,
+    });
 
     await expectSynced(h);
     expect(syncState(h.db)).toEqual({
       offline: false,
       update: null,
       syncedAt: expect.any(Number),
+      buyLink: true,
     });
     expect(syncState(h.db).syncedAt).toBeGreaterThanOrEqual(syncedAt ?? 0);
 
     wipe(h.db);
     expect(syncState(h.db)).toEqual(unknown);
+  });
+  test("leaves the buy link off when the server does not offer it", async () => {
+    const h = await setup();
+    const answering = (change: (info: object) => object) => ({
+      ...h.server,
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const res = await h.net.fetch(request);
+        if (pathOf(request) !== "/api/v1/instance") return res;
+        return Response.json(change(await res.json()));
+      },
+    });
+    await expectSynced(h);
+    expect(syncState(h.db).buyLink).toBe(true);
+
+    await sync(
+      h.db,
+      answering((info) => ({ ...info, buyLink: false })),
+    );
+    expect(syncState(h.db).buyLink).toBe(false);
+
+    await expectSynced(h);
+    // Servers from before the buy link do not report it at all.
+    await sync(
+      h.db,
+      answering(({ buyLink: _, ...info }: { buyLink?: boolean }) => info),
+    );
+    expect(syncState(h.db).buyLink).toBe(false);
   });
 });
 

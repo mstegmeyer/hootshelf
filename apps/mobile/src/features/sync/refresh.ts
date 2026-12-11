@@ -17,7 +17,8 @@ function readState() {
   if (
     next.offline === found.offline &&
     next.update === found.update &&
-    next.syncedAt === found.syncedAt
+    next.syncedAt === found.syncedAt &&
+    next.buyLink === found.buyLink
   ) {
     return;
   }

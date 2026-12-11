@@ -51,6 +51,8 @@ export type SyncState = {
   update: "app" | "server" | null;
   /** When a run last brought the copy up to date, in milliseconds. */
   syncedAt: number | null;
+  /** The server offers the buy link on wishlist books. */
+  buyLink: boolean;
 };
 
 const stateKey = "sync";
@@ -58,6 +60,7 @@ const unknownState: SyncState = {
   offline: false,
   update: null,
   syncedAt: null,
+  buyLink: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -258,7 +261,8 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
     remember(db, { update });
     return { status: "unsupported", update };
   }
-  remember(db, { update: null });
+  // Servers from before the buy link do not report it.
+  remember(db, { update: null, buyLink: info?.buyLink === true });
 
   let after = 0;
   for (;;) {
