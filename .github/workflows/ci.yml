@@ -15,7 +15,7 @@ permissions:
 # pnpm reads its own version from packageManager and installs the Node runtime
 # pinned in devEngines.runtime, so no separate Node setup is needed.
 jobs:
-  check:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -23,10 +23,71 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
+      # pnpm lint's checks, reported as annotations on the lines they concern.
+      - run: pnpm exec biome ci .
       - run: pnpm typecheck
+
+  # Unit and integration tests of every package: the server's API on a real
+  # database, the phone's queries against the real server, the web app's logic,
+  # and the migrations against schema.ts and against data of earlier versions.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
       - run: pnpm test
-      - run: pnpm build
+
+  migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # A database runs each migration once, so a migration that reached main
+      # must stay as it is: a fix needs a new one.
+      - name: Check that merged migrations are unchanged
+        run: >-
+          git diff --exit-code --diff-filter=DMR --name-status "$BASE" HEAD --
+          apps/server/drizzle ':!apps/server/drizzle/meta/_journal.json'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      # What an update of the Docker image does: this version opens a library
+      # that the latest release filled through its own API.
+      - name: Build the latest release and this version
+        run: |
+          release=$(git tag --list 'v*' --sort=-version:refname | head -n 1)
+          git archive "$release" | docker build --tag hootshelf:release -
+          docker build --tag hootshelf:head .
+      - name: Fill a library with the release
+        id: release
+        run: |
+          docker run --detach --name release --publish 3000:3000 --volume data:/data hootshelf:release
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
+            http://localhost:3000/api/v1/health
+          token=$(curl --fail --silent --show-error --dump-header - --output /dev/null \
+            --json '{"name":"Admin","email":"admin@example.com","password":"password123"}' \
+            http://localhost:3000/api/v1/setup | sed -n 's/^set-auth-token: *//Ip' | tr -d '\r')
+          curl --fail --silent --show-error --header "authorization: Bearer $token" \
+            --json '{"title":"Dune","authors":["Frank Herbert"],"copy":{}}' \
+            http://localhost:3000/api/v1/books
+          docker stop release
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+      - name: Open it with this version
+        run: |
+          docker run --detach --name head --publish 3000:3000 --volume data:/data hootshelf:head
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
+            http://localhost:3000/api/v1/health
+          curl --fail --silent --show-error --header "authorization: Bearer $TOKEN" \
+            http://localhost:3000/api/v1/books | grep '"title":"Dune"'
+        env:
+          TOKEN: ${{ steps.release.outputs.token }}
+      - if: failure()
+        run: |
+          docker logs release || true
+          docker logs head || true
 
   e2e:
     runs-on: ubuntu-latest
