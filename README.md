@@ -272,6 +272,13 @@ The logo is `apps/web/public/favicon.svg`. The app icon is
 `docs/design/app-icon.svg`, exported to `apps/mobile/assets/icon.png` as a
 1024-pixel PNG without transparency.
 
+## Support
+
+Hootshelf is free. If it is useful to you, you can support its development
+through [GitHub Sponsors](https://github.com/sponsors/mstegmeyer) or with a
+tip in the iOS and Android apps, under "Support Hootshelf" in the account
+menu.
+
 ## Licence
 
 [GNU Affero General Public License v3.0](LICENSE).

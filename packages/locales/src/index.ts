@@ -11,6 +11,7 @@ import deLocations from "./de/locations.ts";
 import deReading from "./de/reading.ts";
 import deScan from "./de/scan.ts";
 import deStatistics from "./de/statistics.ts";
+import deSupport from "./de/support.ts";
 import deSync from "./de/sync.ts";
 import deUsers from "./de/users.ts";
 import account from "./en/account.ts";
@@ -26,6 +27,7 @@ import locations from "./en/locations.ts";
 import reading from "./en/reading.ts";
 import scan from "./en/scan.ts";
 import statistics from "./en/statistics.ts";
+import support from "./en/support.ts";
 import sync from "./en/sync.ts";
 import users from "./en/users.ts";
 
@@ -49,6 +51,7 @@ export const resources = {
     reading,
     scan,
     statistics,
+    support,
     sync,
     users,
   },
@@ -66,6 +69,7 @@ export const resources = {
     reading: deReading,
     scan: deScan,
     statistics: deStatistics,
+    support: deSupport,
     sync: deSync,
     users: deUsers,
   },

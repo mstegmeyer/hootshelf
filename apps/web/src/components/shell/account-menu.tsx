@@ -2,6 +2,7 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ChevronsUpDown,
+  Heart,
   LogOut,
   MapPin,
   Tags,
@@ -39,7 +40,12 @@ function Avatar({ name, size }: { name: string; size: "sm" | "md" }) {
 
 /** The account menu: a full-width row in the sidebar, an avatar at phone width. */
 export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
-  const { t, i18n } = useTranslation(["common", "account", "genres"]);
+  const { t, i18n } = useTranslation([
+    "common",
+    "account",
+    "genres",
+    "support",
+  ]);
   const { data: session } = useSuspenseQuery(sessionQuery);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -125,6 +131,16 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
             </Link>
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem asChild>
+          <a
+            href="https://github.com/sponsors/mstegmeyer"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Heart aria-hidden size={16} />
+            {t("support:menu")}
+          </a>
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={signOut}>
           <LogOut aria-hidden size={16} />
           {t("account.signOut")}
