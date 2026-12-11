@@ -23,7 +23,14 @@ type Line = Pick<
  * is offline or holds changes the server does not have yet.
  */
 export function useAccountMenu() {
-  const { t } = useTranslation(["sync", "scan", "common", "genres", "account"]);
+  const { t } = useTranslation([
+    "sync",
+    "scan",
+    "common",
+    "genres",
+    "account",
+    "support",
+  ]);
   const format = useFormat();
   const user = useSession().user;
   const { offline, update, syncedAt } = useSyncState();
@@ -143,6 +150,12 @@ export function useAccountMenu() {
             {t("common:account.users")}
           </Toolbar.MenuAction>
         )}
+        <Toolbar.MenuAction
+          icon="heart"
+          onPress={() => router.push("/support")}
+        >
+          {t("support:menu")}
+        </Toolbar.MenuAction>
         <Toolbar.MenuAction
           icon="rectangle.portrait.and.arrow.right"
           destructive

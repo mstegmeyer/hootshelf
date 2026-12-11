@@ -2,7 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   menu: "Hootshelf unterstützen",
-  title: "Hootshelf unterstützen",
+  title: "Unterstützen",
   intro:
     "Hootshelf ist kostenlos. Wenn es dir nützt, hilft ein Trinkgeld, die Entwicklung und die Gebühren der App-Stores zu bezahlen.",
   tipSmall: "Kleines Trinkgeld",

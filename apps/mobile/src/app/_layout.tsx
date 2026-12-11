@@ -98,6 +98,7 @@ export default function RootLayout() {
           <Stack.Screen name="genres" options={screen} />
           <Stack.Screen name="genre" options={changeSheet} />
           <Stack.Screen name="account" options={screen} />
+          <Stack.Screen name="support" options={screen} />
           <Stack.Screen name="users" options={screen} />
           <Stack.Screen name="user" options={changeSheet} />
           <Stack.Screen name="reset-password" options={changeSheet} />

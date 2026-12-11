@@ -151,6 +151,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-router",
+    "expo-iap",
     [
       "expo-font",
       {

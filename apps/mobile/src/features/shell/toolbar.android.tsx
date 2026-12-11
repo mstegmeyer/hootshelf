@@ -26,6 +26,7 @@ const symbols: Record<string, AndroidSymbol> = {
   tag: "sell",
   "person.2": "group",
   "rectangle.portrait.and.arrow.right": "logout",
+  heart: "favorite",
 };
 
 const symbolFor = (icon: unknown) =>
