@@ -80,6 +80,7 @@ Back up both volumes.
 | `LIBRARY_DIR` | `./library` (`/library` in Docker) | Where the e-book files live; may be a synced or network folder                                                                                        |
 | `AUTH_SECRET` | generated into `DATA_DIR`          | Signs sessions                                                                                                                                        |
 | `BASE_URL`    | unset                              | Public address, such as `https://books.example.net`. Set it behind an HTTPS reverse proxy; then only that address is accepted and cookies are secure. |
+| `BUY_LINK`    | on                                 | `off` removes the buy link on wishlist books                                                                                                          |
 
 Sign-in and the other account requests are rate limited per client address.
 Without `BASE_URL` that is the address of the connection. With `BASE_URL` the
@@ -278,6 +279,10 @@ Hootshelf is free. If it is useful to you, you can support its development
 through [GitHub Sponsors](https://github.com/sponsors/mstegmeyer) or with a
 tip in the iOS and Android apps, under "Support Hootshelf" in the account
 menu.
+
+A book on your wishlist links to a page on stegmeyer.dev that links to Amazon;
+purchases there earn the developer a commission. `BUY_LINK=off` removes the
+link.
 
 ## Licence
 

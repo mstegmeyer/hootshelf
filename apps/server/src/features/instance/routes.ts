@@ -42,6 +42,10 @@ export const instanceRoutes = createPublicRouter()
             syncFormats: z.array(z.number().int()).openapi({
               description: "The formats `POST /sync/pull` supports",
             }),
+            buyLink: z.boolean().openapi({
+              description:
+                "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
+            }),
           }),
           "Whether the first admin still has to be created",
         ),
@@ -53,6 +57,7 @@ export const instanceRoutes = createPublicRouter()
           setupRequired: (await countUsers(c.var.db)) === 0,
           version,
           syncFormats,
+          buyLink: c.var.buyLink,
         },
         200,
       ),

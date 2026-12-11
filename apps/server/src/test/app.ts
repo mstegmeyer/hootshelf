@@ -13,11 +13,12 @@ afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
 });
 
-/** A fresh app on an empty temporary database. */
-export function createTestApp() {
+/** A fresh app on an empty temporary database, with `env` as its settings. */
+export function createTestApp(env: Record<string, string> = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-"));
   dirs.push(dataDir);
   const config = loadConfig({
+    ...env,
     DATA_DIR: dataDir,
     LIBRARY_DIR: join(dataDir, "library"),
   });
@@ -25,6 +26,7 @@ export function createTestApp() {
   const auth = createAuth(db, config);
   const app = createApp(db, auth, {
     libraryDir: config.libraryDir,
+    buyLink: config.buyLink,
   });
 
   const request = (

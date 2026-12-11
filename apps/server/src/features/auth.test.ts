@@ -120,6 +120,7 @@ describe("auth", () => {
         libraryDir: "",
         authSecret: "a-test-secret-that-is-long-enough",
         baseUrl,
+        buyLink: true,
       });
       db.delete(session).run();
       const res = await handleAuthRequest(

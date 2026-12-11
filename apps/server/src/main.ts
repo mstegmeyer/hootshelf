@@ -13,6 +13,7 @@ const server = serve(
   {
     fetch: createApp(db, auth, {
       libraryDir: config.libraryDir,
+      buyLink: config.buyLink,
       webRoot: production ? webRoot : undefined,
     }).fetch,
     port: config.port,

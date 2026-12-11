@@ -17,6 +17,8 @@ export type Config = {
   libraryDir: string;
   authSecret: string;
   baseUrl: string | undefined;
+  /** The apps show a buy link on wishlist books unless `BUY_LINK=off`. */
+  buyLink: boolean;
 };
 
 export function loadConfig(env = process.env): Config {
@@ -30,6 +32,7 @@ export function loadConfig(env = process.env): Config {
     libraryDir,
     authSecret: env.AUTH_SECRET || persistedSecret(dataDir),
     baseUrl: env.BASE_URL || undefined,
+    buyLink: env.BUY_LINK !== "off",
   };
 }
 
