@@ -53,6 +53,10 @@ const MyReading = z
     earlier: z.array(ReadThrough).openapi({
       description: "Earlier (finished) read-throughs, newest first",
     }),
+    onWishlist: z.boolean().openapi({
+      description:
+        "The user wants to read the book and the household has no copy or e-book of it and has not borrowed it",
+    }),
   })
   .openapi("MyReading");
 

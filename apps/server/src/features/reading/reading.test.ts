@@ -12,6 +12,7 @@ type State = {
     page: number | null;
   } | null;
   earlier: { status: string; endedOn: string | null }[];
+  onWishlist: boolean;
 };
 
 async function setup() {
@@ -83,6 +84,7 @@ describe("reading status", () => {
     expect(await state(want as string)).toEqual({
       current: null,
       earlier: [],
+      onWishlist: false,
     });
     await setStatus(want as string, "want");
     await setStatus(reading as string, "reading");
@@ -499,6 +501,25 @@ describe("reading lists", () => {
         .map((i: { book: { title: string } }) => i.book.title)
         .sort(),
     ).toEqual(["Returned", "Wished"]);
+  });
+
+  it("says whether the book is on the user's wishlist", async () => {
+    const { addBook, setStatus, borrow, call, state } = await setup();
+    const wished = await addBook({ title: "Wished" });
+    const borrowed = await addBook({ title: "Borrowed" });
+    const reading = await addBook({ title: "Reading" });
+    const untouched = await addBook({ title: "Untouched" });
+    borrow(borrowed);
+    for (const book of [wished, borrowed]) await setStatus(book, "want");
+    await setStatus(reading, "reading");
+
+    expect((await state(wished)).onWishlist).toBe(true);
+    expect((await state(borrowed)).onWishlist).toBe(false);
+    expect((await state(reading)).onWishlist).toBe(false);
+    expect((await state(untouched)).onWishlist).toBe(false);
+
+    await call(`/books/${wished}/copies`, "POST", {});
+    expect((await state(wished)).onWishlist).toBe(false);
   });
 
   it("pages through finished reads of a year and the undated ones", async () => {

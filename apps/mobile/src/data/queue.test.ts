@@ -227,6 +227,7 @@ describe("chains made offline", () => {
         page: 300,
       },
       earlier: [],
+      onWishlist: false,
     };
     expect(getMyReading(db, h.admin.id, bookId)).toEqual(shown);
     expect(waitingCount(db)).toBe(4);

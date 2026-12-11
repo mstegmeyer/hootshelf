@@ -134,6 +134,13 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
         .where(eq(reading.id, current.id))
         .get()?.page ?? null)
     : null;
+  const onWishlist =
+    current?.status === "want" &&
+    db
+      .select({ id: reading.id })
+      .from(reading)
+      .where(and(eq(reading.id, current.id), not(or(owned, borrowed) as SQL)))
+      .get() !== undefined;
   return {
     current: current
       ? {
@@ -151,6 +158,7 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
       startedOn: r.startedOn,
       endedOn: r.endedOn,
     })),
+    onWishlist,
   };
 }
 

@@ -245,6 +245,8 @@ describe("reading parity", () => {
         expect(getMyReading(db, user.id, bookId), bookId).toEqual(remote);
       }
     }
+    expect(getMyReading(db, member.id, books.wanted)?.onWishlist).toBe(true);
+    expect(getMyReading(db, admin.id, books.earthsea)?.onWishlist).toBe(false);
     const hobbit = getMyReading(db, admin.id, books.hobbit);
     expect(hobbit?.current).toMatchObject({ status: "reading", page: 300 });
     expect(hobbit?.earlier).toEqual([

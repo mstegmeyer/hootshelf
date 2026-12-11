@@ -189,7 +189,7 @@ export function getMyReading(
     .where(and(eq(reading.userId, userId), eq(reading.bookId, bookId)))
     .orderBy(desc(reading.createdAt), desc(reading.id))
     .all();
-  if (!current) return { current: null, earlier: [] };
+  if (!current) return { current: null, earlier: [], onWishlist: false };
   const latest = db
     .select({ page: readingProgress.page })
     .from(readingProgress)
@@ -197,9 +197,19 @@ export function getMyReading(
     .orderBy(desc(readingProgress.date), desc(readingProgress.page))
     .limit(1)
     .get();
+  const onWishlist =
+    current.status === "want" &&
+    db
+      .select({ id: reading.id })
+      .from(reading)
+      .where(
+        and(eq(reading.id, current.id), not(sql`(${owned} or ${borrowed})`)),
+      )
+      .get() !== undefined;
   return {
     current: { ...current, page: latest?.page ?? null },
     earlier: earlier.map(({ createdAt: _, ...readThrough }) => readThrough),
+    onWishlist,
   };
 }
 
