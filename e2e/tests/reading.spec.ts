@@ -243,6 +243,7 @@ test("a wishlist book links to the buy page until the household owns it", async 
   );
   await expect(buy).toHaveAttribute("target", "_blank");
   await expect(yourReading(page)).toContainText("earns a commission");
+  await expect(yourReading(page)).not.toContainText("stegmeyer.dev");
 
   await page.getByRole("button", { name: "Add a copy" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a copy" });

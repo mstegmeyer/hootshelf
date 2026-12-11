@@ -42,7 +42,7 @@ const reading = {
   },
   buy: {
     link: "Buy this book",
-    note: "Opens stegmeyer.dev, which links to Amazon. Hootshelf’s developer earns a commission on purchases.",
+    note: "Opens a web page that links to Amazon. The developer earns a commission on purchases.",
     // The one place the web app and the phones take the buy page's address from.
     url: "https://stegmeyer.dev/en/hootshelf/buy/?isbn={{isbn}}",
   },

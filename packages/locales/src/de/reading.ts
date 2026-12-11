@@ -45,7 +45,7 @@ export default {
   },
   buy: {
     link: "Dieses Buch kaufen",
-    note: "Öffnet stegmeyer.dev mit einem Link zu Amazon. Der Entwickler von Hootshelf erhält eine Provision für Käufe.",
+    note: "Öffnet eine Webseite mit einem Link zu Amazon. Der Entwickler erhält eine Provision für Käufe.",
     url: "https://stegmeyer.dev/hootshelf/buy/?isbn={{isbn}}",
   },
   household: {
