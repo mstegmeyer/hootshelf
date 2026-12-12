@@ -65,12 +65,16 @@ export async function refresh(): Promise<void> {
   }
   if (result.status === "synced") {
     downloadThumbnails(server, token);
-    // Positions decide which file of a book the automatic pass fetches.
-    await syncPositions(localDb, { baseUrl: server, token });
-    const { token: current, user } = getSession();
-    if (current === token && user !== null) {
-      downloadAutomatically(server, token, user.id);
-    }
+    // Positions decide which file of a book the automatic pass fetches; a
+    // save does not wait for them.
+    void syncPositions(localDb, { baseUrl: server, token })
+      .then(() => {
+        const { token: current, user } = getSession();
+        if (current === token && user !== null) {
+          downloadAutomatically(server, token, user.id);
+        }
+      })
+      .catch(() => {});
   }
 }
 
