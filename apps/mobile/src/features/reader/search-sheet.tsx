@@ -93,7 +93,7 @@ export function SearchSheet() {
       ) : answered ? (
         count !== null && (
           <Text style={[styles.note, { color: palette.muted }]}>
-            {t("results", { count })}
+            {t("results", { count, formatted: number(count) })}
           </Text>
         )
       ) : search ? (

@@ -140,7 +140,7 @@ export function ScrubPanel({
             </Text>
             {left !== null && (
               <Text style={[styles.small, { color: palette.muted }]}>
-                {t("leftInChapter", { count: left })}
+                {t("leftInChapter", { count: left, formatted: number(left) })}
               </Text>
             )}
           </View>

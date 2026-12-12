@@ -55,7 +55,9 @@ export function ReaderFooter({
       style={[styles.row, { bottom: footerBottom(insets.bottom) }]}
     >
       <Text style={[styles.text, { color: palette.muted }]}>
-        {left === null ? "" : t("pagesLeft", { count: left })}
+        {left === null
+          ? ""
+          : t("pagesLeft", { count: left, formatted: number(left) })}
       </Text>
       <Text style={[styles.text, { color: palette.muted }]}>{right}</Text>
     </Animated.View>
