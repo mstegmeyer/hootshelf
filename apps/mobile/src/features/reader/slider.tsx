@@ -1,10 +1,5 @@
 import { useRef } from "react";
-import {
-  type HostInstance,
-  PanResponder,
-  StyleSheet,
-  View,
-} from "react-native";
+import { PanResponder, StyleSheet, View } from "react-native";
 import type { Palette } from "./palette.ts";
 import { valueAt as sliderValueAt, thumbGrip } from "./slider-math.ts";
 
@@ -31,7 +26,7 @@ export function ReaderSlider({
   onChange(value: number): void;
   onRelease(value: number): void;
 }) {
-  const track = useRef<HostInstance>(null);
+  const touchWidth = useRef(1);
   const geometry = useRef({ left: 0, width: 1 });
   const latest = useRef({ min, max, step, onChange, onRelease });
   latest.current = { min, max, step, onChange, onRelease };
@@ -55,26 +50,26 @@ export function ReaderSlider({
       onMoveShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (event) => {
-        const pageX = event.nativeEvent.pageX;
-        grip.current = null;
+        const { pageX, locationX } = event.nativeEvent;
+        geometry.current = {
+          left: pageX - locationX + thumb / 2,
+          width: Math.max(1, touchWidth.current - thumb),
+        };
+        grip.current = thumbGrip(
+          pageX,
+          geometry.current.left,
+          geometry.current.width,
+          current.current,
+          latest.current,
+        );
         travelled.current = false;
-        track.current?.measureInWindow((left, _top, width) => {
-          geometry.current = { left, width: Math.max(1, width) };
-          grip.current = thumbGrip(
-            pageX,
-            left,
-            geometry.current.width,
-            current.current,
-            latest.current,
-          );
-          if (grip.current === null) {
-            travelled.current = true;
-            latest.current.onChange(valueAt(pageX));
-          }
-        });
+        if (grip.current === null) {
+          travelled.current = true;
+          latest.current.onChange(valueAt(pageX));
+        }
       },
       onPanResponderMove: (event, gesture) => {
-        if (grip.current !== null && gesture.dx === 0) return;
+        if (!travelled.current && gesture.dx === 0) return;
         travelled.current = true;
         latest.current.onChange(valueAt(event.nativeEvent.pageX));
       },
@@ -103,10 +98,12 @@ export function ReaderSlider({
           Math.min(max, Math.max(min, value + direction * nudge)),
         );
       }}
+      onLayout={(event) => {
+        touchWidth.current = event.nativeEvent.layout.width;
+      }}
       style={styles.touch}
     >
       <View
-        ref={track}
         style={[styles.track, { backgroundColor: palette.track }]}
         pointerEvents="none"
       >
