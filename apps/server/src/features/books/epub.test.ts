@@ -54,6 +54,7 @@ describe.each([2, 3] as const)("EPUB %i", (version) => {
       publishedYear: 1983,
       cover,
       isProtected: false,
+      characters: 17,
     });
   });
 
@@ -169,4 +170,24 @@ it("recognises copy protection and refuses to write", async () => {
 it("tells EPUBs from other files", () => {
   expect(isEpub(buildEpub({ title: "A" }))).toBe(true);
   expect(isEpub(new TextEncoder().encode("%PDF-1.4"))).toBe(false);
+});
+
+it("counts the characters of the text, without markup or the head", () => {
+  const text = `<h1>One</h1><p>${"a".repeat(2990)}</p>`;
+  expect(readEpub(buildEpub({ text })).characters).toBe(2994); // "One " + 2990
+});
+
+it("has no count for a copy-protected EPUB", () => {
+  expect(readEpub(buildEpub({ encryption: "drm" })).characters).toBeNull();
+  expect(readEpub(buildEpub({ encryption: "fonts" })).characters).toBe(17);
+});
+
+it("counts text that is not well-formed XHTML", () => {
+  expect(
+    readEpub(buildEpub({ text: "<p>unclosed <br> text" })).characters,
+  ).toBe(13);
+});
+
+it("skips spine entries that have no file", () => {
+  expect(readEpub(buildEpub({ spine: ["missing"] })).characters).toBe(17);
 });

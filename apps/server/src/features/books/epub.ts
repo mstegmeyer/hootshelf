@@ -37,6 +37,8 @@ export type EpubMetadata = {
   publishedYear: number | null;
   cover: Uint8Array | null;
   isProtected: boolean;
+  /** Characters of text in the reading order; null when copy-protected. */
+  characters: number | null;
 };
 
 type Entry = { data: Uint8Array; stored: boolean };
@@ -167,6 +169,31 @@ const resolve = (epub: Epub, href: string) =>
     posix.join(posix.dirname(epub.opfPath), decodeURIComponent(href)),
   );
 
+/**
+ * Counts with text operations rather than the XML parser, so chapters that
+ * are not well-formed still count.
+ */
+function countCharacters(epub: Epub) {
+  const manifest = new Map(
+    elements(epub.opf, ns.opf, "item").map((item) => [
+      item.getAttribute("id"),
+      item.getAttribute("href"),
+    ]),
+  );
+  let characters = 0;
+  for (const itemref of elements(epub.opf, ns.opf, "itemref")) {
+    const href = manifest.get(itemref.getAttribute("idref"));
+    const entry = href ? epub.entries.get(resolve(epub, href)) : undefined;
+    if (!entry) continue;
+    characters += strFromU8(entry.data)
+      .replace(/<(head|script|style)\b[\s\S]*?<\/\1\s*>/gi, " ")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim().length;
+  }
+  return characters;
+}
+
 /** Reads what the package document says about the book. */
 export function readEpub(bytes: Uint8Array): EpubMetadata {
   const epub = open(bytes);
@@ -209,6 +236,7 @@ export function readEpub(bytes: Uint8Array): EpubMetadata {
     publishedYear: yearOf(textOf(dc("date")[0]) ?? undefined),
     cover,
     isProtected: epub.isProtected,
+    characters: epub.isProtected ? null : countCharacters(epub),
   };
 }
 

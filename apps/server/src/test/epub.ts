@@ -30,6 +30,10 @@ export function buildEpub(
     date?: string;
     cover?: { data: Uint8Array; type: "image/png" | "image/jpeg" };
     encryption?: "fonts" | "drm";
+    /** The chapter's body markup, inserted unescaped. */
+    text?: string;
+    /** Spine entries without a manifest item or file. */
+    spine?: string[];
   } = {},
 ) {
   const version = options.version ?? 3;
@@ -64,7 +68,7 @@ ${options.cover && version === 2 ? `<meta name="cover" content="cover-img"/>` : 
 <item id="font" href="fonts/serif.otf" media-type="font/otf"/>
 ${options.cover ? `<item id="cover-img" href="images/cover.${coverExt}" media-type="${options.cover.type}"${version === 3 ? ` properties="cover-image"` : ""}/>` : ""}
 </manifest>
-<spine><itemref idref="text"/></spine>
+<spine><itemref idref="text"/>${(options.spine ?? []).map((idref) => `<itemref idref="${idref}"/>`).join("")}</spine>
 </package>`;
 
   const encryptedFile =
@@ -88,7 +92,7 @@ ${options.cover ? `<item id="cover-img" href="images/cover.${coverExt}" media-ty
     }),
     "OEBPS/content.opf": strToU8(opf),
     "OEBPS/text/chapter.xhtml": strToU8(
-      `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body><p>Once upon a time.</p></body></html>`,
+      `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body>${options.text ?? "<p>Once upon a time.</p>"}</body></html>`,
     ),
     "OEBPS/fonts/serif.otf": strToU8("not really a font"),
     ...(options.cover && {
