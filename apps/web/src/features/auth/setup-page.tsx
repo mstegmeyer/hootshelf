@@ -49,7 +49,7 @@ export function SetupPage() {
         label={t("common:form.email")}
         name="email"
         type="email"
-        autoComplete="email"
+        autoComplete="username"
         required
         className={authInputClass}
       />
@@ -59,6 +59,7 @@ export function SetupPage() {
         name="password"
         type="password"
         autoComplete="new-password"
+        passwordrules="minlength: 8;"
         minLength={8}
         required
         className={authInputClass}

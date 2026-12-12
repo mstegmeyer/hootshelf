@@ -63,6 +63,7 @@ export function ResetPasswordDialog({
               name="password"
               type="password"
               autoComplete="new-password"
+              passwordrules="minlength: 8;"
               minLength={8}
               required
             />

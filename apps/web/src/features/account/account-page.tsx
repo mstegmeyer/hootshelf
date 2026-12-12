@@ -139,6 +139,7 @@ function PasswordForm() {
           name="newPassword"
           type="password"
           autoComplete="new-password"
+          passwordrules="minlength: 8; maxlength: 128;"
           minLength={8}
           maxLength={128}
           required
