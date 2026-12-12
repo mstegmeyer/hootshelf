@@ -81,3 +81,16 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..309e8cf47b5d596cb26d3d733e020301
  
  extension EPUBViewController: UIGestureRecognizerDelegate {
  
+diff --git a/nitrogen/generated/ios/c++/views/HybridReadiumViewComponent.mm b/nitrogen/generated/ios/c++/views/HybridReadiumViewComponent.mm
+index 3e287fa8138260f9931a329dcc560fc112cfeacb..5a95ff79812a549d0d140a0d2eb25ba41088c11c 100644
+--- a/nitrogen/generated/ios/c++/views/HybridReadiumViewComponent.mm
++++ b/nitrogen/generated/ios/c++/views/HybridReadiumViewComponent.mm
+@@ -43,6 +43,8 @@ using namespace margelo::nitro::readium::views;
+ 
+ - (instancetype) init {
+   if (self = [super init]) {
++    static const auto defaultProps = std::make_shared<const HybridReadiumViewProps>();
++    _props = defaultProps;
+     std::shared_ptr<HybridReadiumViewSpec> hybridView = NitroReadium::NitroReadiumAutolinking::createReadiumView();
+     _hybridView = std::dynamic_pointer_cast<HybridReadiumViewSpecSwift>(hybridView);
+     [self updateView];
