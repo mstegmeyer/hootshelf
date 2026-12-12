@@ -67,16 +67,16 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 30. The mobile-data switch belongs to the device and goes back to off when signing out.
 31. Downloaded e-books are kept out of iCloud and Android backups.
 32. An e-book row's actions are in one "…" menu: download or remove the download, share (iOS) or open with (Android), and delete the file from the library.
-33. The reader slides up as a full-screen sheet and closes with its back button; there is no swipe to close it.
-34. A page turn hides the controls; a jump from the scrubber keeps them; choosing a chapter or a search hit closes the sheet and hides them.
+33. The reader slides up as a full-screen sheet and closes with its back button, or with VoiceOver's two-finger escape; there is no swipe to close it.
+34. A page turn hides the controls; a jump from the scrubber keeps them; choosing a chapter or a search hit closes the sheet and hides them. While a screen reader is on, nothing hides them.
 35. With two pages, the footer shows the range of visible pages ("212–213 of 480"); with one, the first.
 36. "Pages left in chapter" counts the page being read ("1 page left" on the chapter's last page) and, in the last chapter, runs to the book's last page. Contents entries that point inside a chapter file show no page; in the part of a chapter before such an entry the footer shows only the page.
-37. "Back to page N" leads to where reading was before the first of several jumps in a row; using it leaves no way back.
+37. "Back to page N" leads to where reading was before the first of several jumps in a row; it appears when the jump arrives, not when it is asked for, and a jump that goes nowhere leaves none. Using it leaves no way back.
 38. A search runs when Return is pressed; the search and its hits stay until the reader closes.
 39. Text size runs from 80 % to 200 % in steps of 10 % and applies when the slider is let go. The reader starts light, at 100 %, in the book's own typeface, and returns to that when signing out.
-40. "Automatic" follows the device's appearance when the reader opens and when the app comes back to the front.
+40. "Automatic" follows the device's appearance when the reader opens and when the app comes back to the front. The app itself stays light: iOS is not forced light in Info.plist (or the device's appearance would be hidden from the reader), the app holds its own windows light from JavaScript at start-up. The reader's controls are drawn on the system's glass, with a plain translucent fallback where there is none.
 41. On the Reading tab, "Continue" becomes the card's main button and "Update progress" a secondary one.
-42. "Read" or "Continue" on a file not on the device downloads it as a download by hand, so it stays after the book is finished; the reader opens when it is complete if that page is still in front.
+42. "Read" or "Continue" on a file not on the device downloads it as a download by hand, so it stays after the book is finished; the reader opens when it is complete if that page is still in front. While it downloads, "Read" or "Continue" stays in place, disabled, with "Cancel" beside it. An update of a file that is already on the device runs without a progress display, "Read" works meanwhile, and "Cancel" only stops the transfer: the copy stays.
 43. Contents leave out entries without a title.
 44. Android shows no "Read" and no "Continue" until it has a reader.
 
