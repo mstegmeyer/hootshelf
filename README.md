@@ -175,6 +175,13 @@ returning work offline too: they wait on the phone and are sent once the
 server can be reached again. Everything else needs the server. The camera
 scans barcodes; an unknown ISBN scanned offline waits on a "To add" list.
 
+<p align="center">
+  <img src="docs/screenshots/app-android-library.webp" width="24%" alt="The library in the Android app">
+  <img src="docs/screenshots/app-android-book.webp" width="24%" alt="A book's page in the Android app">
+  <img src="docs/screenshots/app-android-progress.webp" width="24%" alt="Logging reading progress in the Android app">
+  <img src="docs/screenshots/app-android-loans.webp" width="24%" alt="Loans in the Android app">
+</p>
+
 You enter your server's address first, then your email and password. Addresses
 inside your home network may use plain HTTP: private IP addresses (such as
 `http://192.168.1.20:3000`), names without a dot, and names ending in `.local`,

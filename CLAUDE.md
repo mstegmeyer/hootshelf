@@ -51,7 +51,7 @@ React Native on Expo with Expo Router, for iPhone and Android. Every decided beh
 - Import `test` from `e2e/fixtures.ts`: each test gets its own production server with an empty `DATA_DIR`, so tests must not depend on each other.
 - `setupAdmin(page)` creates the admin through the API and leaves the page signed in; `createMember(page)` adds a member.
 - Every spec runs in two projects: desktop Chromium and an iPhone-sized WebKit. Use role-based locators; hidden duplicates (sidebar vs. tab bar) are then ignored.
-- `pnpm screenshots` retakes the README's screenshots (`e2e/screenshots/`, written to `docs/screenshots/`). It is not a test: it asks the real catalogues for covers. Run it after a change that shows on the Library, book, Reading, Statistics or Loans pages.
+- `pnpm screenshots` retakes the README's screenshots (`e2e/screenshots/`, written to `docs/screenshots/`). It is not a test: it asks the real catalogues for covers. The phone apps' screenshots (`docs/screenshots/app-*.webp`) are taken by hand from the same demo library (`e2e/screenshots/demo-library.ts`). Run it after a change that shows on the Library, book, Reading, Statistics or Loans pages.
 
 ## Commits
 
