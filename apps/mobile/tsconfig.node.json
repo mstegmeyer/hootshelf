@@ -12,6 +12,8 @@
     "src/features/shell/layout.test.ts",
     "src/features/reader/moves.ts",
     "src/features/reader/moves.test.ts",
+    "src/features/reader/search-store.ts",
+    "src/features/reader/search-store.test.ts",
     "vitest.config.mts"
   ]
 }

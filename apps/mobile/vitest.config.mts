@@ -7,6 +7,7 @@ export default defineConfig({
       "src/features/demo/demo.test.ts",
       "src/features/shell/layout.test.ts",
       "src/features/reader/moves.test.ts",
+      "src/features/reader/search-store.test.ts",
     ],
     environment: "node",
   },
