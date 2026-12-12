@@ -34,6 +34,8 @@ export function buildEpub(
     text?: string;
     /** Spine entries without a manifest item or file. */
     spine?: string[];
+    /** Hrefs of manifest items that are also in the spine, without a file. */
+    spineHrefs?: string[];
   } = {},
 ) {
   const version = options.version ?? 3;
@@ -66,9 +68,10 @@ ${options.cover && version === 2 ? `<meta name="cover" content="cover-img"/>` : 
 <manifest>
 <item id="text" href="text/chapter.xhtml" media-type="application/xhtml+xml"/>
 <item id="font" href="fonts/serif.otf" media-type="font/otf"/>
+${(options.spineHrefs ?? []).map((href, i) => `<item id="extra${i}" href="${href}" media-type="application/xhtml+xml"/>`).join("")}
 ${options.cover ? `<item id="cover-img" href="images/cover.${coverExt}" media-type="${options.cover.type}"${version === 3 ? ` properties="cover-image"` : ""}/>` : ""}
 </manifest>
-<spine><itemref idref="text"/>${(options.spine ?? []).map((idref) => `<itemref idref="${idref}"/>`).join("")}</spine>
+<spine><itemref idref="text"/>${[...(options.spine ?? []), ...(options.spineHrefs ?? []).map((_, i) => `extra${i}`)].map((idref) => `<itemref idref="${idref}"/>`).join("")}</spine>
 </package>`;
 
   const encryptedFile =

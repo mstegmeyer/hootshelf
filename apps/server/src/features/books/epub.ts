@@ -183,7 +183,12 @@ function countCharacters(epub: Epub) {
   let characters = 0;
   for (const itemref of elements(epub.opf, ns.opf, "itemref")) {
     const href = manifest.get(itemref.getAttribute("idref"));
-    const entry = href ? epub.entries.get(resolve(epub, href)) : undefined;
+    let entry: Entry | undefined;
+    try {
+      entry = href ? epub.entries.get(resolve(epub, href)) : undefined;
+    } catch {
+      continue;
+    }
     if (!entry) continue;
     characters += strFromU8(entry.data)
       .replace(/<(head|script|style)\b[\s\S]*?<\/\1\s*>/gi, " ")

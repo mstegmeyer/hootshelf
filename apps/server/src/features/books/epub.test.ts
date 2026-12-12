@@ -191,3 +191,15 @@ it("counts text that is not well-formed XHTML", () => {
 it("skips spine entries that have no file", () => {
   expect(readEpub(buildEpub({ spine: ["missing"] })).characters).toBe(17);
 });
+
+it("skips a spine entry whose href is not a valid URL path", () => {
+  const epub = buildEpub({ spineHrefs: ["bad%zz.xhtml"] });
+  expect(() => readEpub(epub)).not.toThrow();
+  expect(readEpub(epub).characters).toBe(17);
+});
+
+it("leaves out scripts and styles", () => {
+  const text =
+    "<script>var x = 1;</script><p>Hello</p><style>p { color: red }</style>";
+  expect(readEpub(buildEpub({ text })).characters).toBe(5);
+});
