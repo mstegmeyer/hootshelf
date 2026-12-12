@@ -168,8 +168,9 @@ The API is described by OpenAPI at `/api/v1/openapi.json`.
 
 ## Phone apps
 
-`apps/mobile` is a native app for iPhone and Android, built with React Native on Expo. It
-keeps a copy of the whole library on the phone, so you can read and search it
+`apps/mobile` is a native app for iPhone and Android, built with React Native on Expo. On
+an iPad, an Android tablet or an unfolded foldable it shows the chosen book
+beside the list. It keeps a copy of the whole library on the phone, so you can read and search it
 without a connection. Reading status, progress, finishing a book, lending and
 returning work offline too: they wait on the phone and are sent once the
 server can be reached again. Everything else needs the server. The camera

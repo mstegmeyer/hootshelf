@@ -26,6 +26,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - Deleting a location always asks for confirmation, in the app and on the web.
 - Every password field supports password managers; none switches autofill off.
 - Android users install an APK from the GitHub release, signed with a key of yours kept as a repository secret. Checked on an emulator only; no Android phone was at hand.
+- Larger screens (iPad, Android tablets, unfolded foldables): where the window is at least 660 points wide, Library, Reading and Loans keep their list on the left and show the chosen book on the right, and a book's page that has at least 720 points puts its sections in two columns. Narrower windows, such as a folded phone or a split-screen window, get the phone's layout. Checked on an iPad simulator and on Android emulators (tablet sizes and a foldable); no real tablet or foldable was at hand.
 
 ## Behaviour I assumed (say if any should differ)
 
@@ -49,6 +50,12 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 18. Android follows its own conventions where iOS follows its own: a Material tab bar, the app's own buttons in the navigation bar, a centred dialog for choice menus and the system's date dialog.
 19. Android cannot limit plain HTTP to local addresses, so its manifest allows it and the app's own address check is the only gate.
 20. On Android, downloading an e-book opens the "open with" chooser, and closing the Library's search clears the query.
+21. Phones stay upright; iPads, Android tablets and unfolded foldables (a smallest width of 600dp or more) rotate.
+22. Folding, unfolding or resizing the window with a book open keeps that book open: the book beside the list becomes a page of its own and back.
+23. With no book chosen, the right side says so. Each tab remembers its chosen book until the app closes.
+24. Beside a list, the book's "Update from the catalogue" and "Edit" sit in a row above the book and scroll with it. In two columns, "Household reading" follows "Your reading" on the left.
+25. Every other screen and every sheet keeps its content in a centred column of at most 640 points.
+26. The tab bar stays where the system puts it: at the top on iPad, at the bottom on Android tablets.
 
 ## Stack
 
