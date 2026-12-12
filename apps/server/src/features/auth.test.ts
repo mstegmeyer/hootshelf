@@ -121,6 +121,7 @@ describe("auth", () => {
         authSecret: "a-test-secret-that-is-long-enough",
         baseUrl,
         buyLink: true,
+        demo: false,
       });
       db.delete(session).run();
       const res = await handleAuthRequest(

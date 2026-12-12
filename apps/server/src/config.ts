@@ -9,6 +9,7 @@ export const version = packageJson.version;
 // as src/config.ts and inside the production bundle dist/main.js.
 export const migrationsFolder = join(import.meta.dirname, "../drizzle");
 export const webRoot = join(import.meta.dirname, "../../web/dist");
+export const demoFolder = join(import.meta.dirname, "../demo");
 
 export type Config = {
   port: number;
@@ -19,12 +20,23 @@ export type Config = {
   baseUrl: string | undefined;
   /** The apps show a buy link on wishlist books unless `BUY_LINK=off`. */
   buyLink: boolean;
+  /** `DEMO=on` empties both folders on every start and fills them with a demo household. */
+  demo: boolean;
 };
 
+export function folders(env = process.env): {
+  dataDir: string;
+  libraryDir: string;
+} {
+  return {
+    dataDir: resolve(env.DATA_DIR ?? "./data"),
+    libraryDir: resolve(env.LIBRARY_DIR ?? "./library"),
+  };
+}
+
 export function loadConfig(env = process.env): Config {
-  const dataDir = resolve(env.DATA_DIR ?? "./data");
+  const { dataDir, libraryDir } = folders(env);
   mkdirSync(dataDir, { recursive: true });
-  const libraryDir = resolve(env.LIBRARY_DIR ?? "./library");
   mkdirSync(libraryDir, { recursive: true });
   return {
     port: Number(env.PORT ?? 3000),
@@ -33,6 +45,7 @@ export function loadConfig(env = process.env): Config {
     authSecret: env.AUTH_SECRET || persistedSecret(dataDir),
     baseUrl: env.BASE_URL || undefined,
     buyLink: env.BUY_LINK !== "off",
+    demo: env.DEMO === "on",
   };
 }
 
