@@ -1,5 +1,6 @@
 const reader = {
   close: "Close",
+  contents: "Contents",
   cannotOpen: "This e-book cannot be opened on this device.",
   percent: "{{percent}}%",
   pageOf: "{{page}} of {{count}}",

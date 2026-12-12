@@ -15,6 +15,14 @@ const changeSheet = {
   contentStyle: { backgroundColor: colors.surface },
 } as const;
 
+// The reader's sheets colour themselves after the reader's theme.
+const readerSheet = {
+  presentation: "formSheet",
+  headerShown: false,
+  sheetGrabberVisible: true,
+  sheetAllowedDetents: [0.6, 1] as number[],
+} as const;
+
 // Sheets with a navigation bar of their own, for its title and buttons.
 const modal = {
   presentation: "modal",
@@ -81,6 +89,7 @@ export default function RootLayout() {
               autoHideHomeIndicator: true,
             }}
           />
+          <Stack.Screen name="reader-contents" options={readerSheet} />
           <Stack.Screen
             name="add-book"
             options={{

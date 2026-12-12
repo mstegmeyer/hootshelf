@@ -134,11 +134,14 @@ export function ReaderScreen() {
           style={StyleSheet.absoluteFill}
           pointerEvents="box-none"
         >
-          <TopBar
-            title={title}
-            palette={palette}
-            onClose={() => router.back()}
-          />
+          <TopBar title={title} palette={palette} onClose={() => router.back()}>
+            <ReaderButton
+              label={t("contents")}
+              palette={palette}
+              symbol="list.bullet"
+              onPress={() => router.push("/reader-contents")}
+            />
+          </TopBar>
           {session && <ScrubPanel session={session} palette={palette} />}
         </Animated.View>
       )}

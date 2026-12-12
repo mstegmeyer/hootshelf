@@ -2,6 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   close: "Schließen",
+  contents: "Inhalt",
   cannotOpen: "Dieses E-Book lässt sich auf diesem Gerät nicht öffnen.",
   percent: "{{percent}} %",
   pageOf: "{{page}} von {{count}}",
