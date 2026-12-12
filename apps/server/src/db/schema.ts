@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -331,4 +332,30 @@ export const readingProgress = sqliteTable(
     page: integer("page").notNull(),
   },
   (t) => [index("reading_progress_reading_id_idx").on(t.readingId, t.date)],
+);
+
+/** Where a person is in an e-book file. Theirs alone: phones never get it through sync. */
+export const readingPosition = sqliteTable(
+  "reading_position",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    fileId: text("file_id")
+      .notNull()
+      .references(() => bookFile.id, { onDelete: "cascade" }),
+    // The reader's own description of the place; the server never looks inside.
+    locator: text("locator").notNull(),
+    fraction: real("fraction").notNull(),
+    // On the device that reached it, never later than the server's now.
+    reachedAt: integer("reached_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("reading_position_user_file_idx").on(t.userId, t.fileId),
+    check(
+      "reading_position_fraction_check",
+      sql`${t.fraction} between 0 and 1`,
+    ),
+  ],
 );

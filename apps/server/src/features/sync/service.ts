@@ -14,6 +14,7 @@ import {
   loan,
   location,
   reading,
+  readingPosition,
   readingProgress,
   session,
   user,
@@ -151,6 +152,9 @@ export const neverExported = [
   hidden(book, ["updatedAt"]),
   hidden(reading, ["updatedAt"]),
   hidden(bookFile, ["sha256", "uploadSha256"]),
+  // Private to its owner and rewritten on every page turn; phones fetch
+  // their own through the reading routes.
+  hidden(readingPosition, "all"),
 ];
 
 export const syncFormats = Object.keys(formats).map(Number);

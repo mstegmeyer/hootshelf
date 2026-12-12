@@ -43,6 +43,13 @@
       "when": 1795423934940,
       "tag": "0005_steady_nehzno",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797091316027,
+      "tag": "0006_superb_natasha_romanoff",
+      "breakpoints": true
     }
   ]
 }
