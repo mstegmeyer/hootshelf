@@ -251,8 +251,8 @@ importers:
         specifier: 58.0.5
         version: 58.0.5(expo-font@58.0.12)(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       hono:
-        specifier: 4.13.18
-        version: 4.13.18
+        specifier: 5.0.0
+        version: 5.0.0
       i18next:
         specifier: 27.1.1
         version: 27.1.1(typescript@7.0.2)
@@ -311,10 +311,10 @@ importers:
     devDependencies:
       '@hono/node-server':
         specifier: 2.1.11
-        version: 2.1.11(hono@4.13.18)
+        version: 2.1.11(hono@5.0.0)
       '@hono/zod-openapi':
         specifier: 1.6.4
-        version: 1.6.4(hono@4.13.18)(zod@4.6.7)
+        version: 1.6.4(hono@5.0.0)(zod@4.6.7)
       '@types/better-sqlite3':
         specifier: 9.6.0
         version: 9.6.0
@@ -337,8 +337,8 @@ importers:
         specifier: 0.8.4
         version: 0.8.4
       hono:
-        specifier: 4.13.18
-        version: 4.13.18
+        specifier: 5.0.0
+        version: 5.0.0
       rolldown:
         specifier: 1.4.0
         version: 1.4.0
@@ -376,8 +376,8 @@ importers:
         specifier: 2.1.1
         version: 2.1.1
       hono:
-        specifier: 4.13.18
-        version: 4.13.18
+        specifier: 5.0.0
+        version: 5.0.0
       i18next:
         specifier: 27.1.1
         version: 27.1.1(typescript@7.0.2)
@@ -4203,9 +4203,9 @@ packages:
   hermes-parser@0.36.1:
     resolution: {integrity: sha512-GApNk4zLHi2UWoWZZkx7LNCOSzLSc5lB55pZ/PhK7ycFeg7u5LcF88p/WbpIi1XUDtE0MpHE3uRR3u3KB7TjSQ==}
 
-  hono@4.13.18:
-    resolution: {integrity: sha512-H9q/E1XizaWstJxUW881dmLxEj+t/TrGGnyxINkm4+sK0qUwsMtFdo2BWI9Vs3cIS19MU6b6iCijoUoEf4f3DA==}
-    engines: {node: '>=16.9.0'}
+  hono@5.0.0:
+    resolution: {integrity: sha512-+EP4+PFiq78pifh+iQKBQFkavoP37i+ZAPaV1cVdU+fpBRe25Sp1M2pwZb01Ixt5d3GL5Hndtv9V9pGHgw7hxw==}
+    engines: {node: '>=22.12.0'}
 
   hosted-git-info@7.0.2:
     resolution: {integrity: sha512-puUZAUKT5m8Zzvs72XWy3HtvVbTWljRE66cP60bxJzAqf2DgICo7lYTY2IHUmLnNpjYvw5bvmoHvPc0QO2a62w==}
@@ -6933,21 +6933,21 @@ snapshots:
 
   '@fontsource-variable/literata@5.3.0': {}
 
-  '@hono/node-server@2.1.11(hono@4.13.18)':
+  '@hono/node-server@2.1.11(hono@5.0.0)':
     dependencies:
-      hono: 4.13.18
+      hono: 5.0.0
 
-  '@hono/zod-openapi@1.6.4(hono@4.13.18)(zod@4.6.7)':
+  '@hono/zod-openapi@1.6.4(hono@5.0.0)(zod@4.6.7)':
     dependencies:
       '@asteasolutions/zod-to-openapi': 9.1.0(zod@4.6.7)
-      '@hono/zod-validator': 0.9.1(hono@4.13.18)(zod@4.6.7)
-      hono: 4.13.18
+      '@hono/zod-validator': 0.9.1(hono@5.0.0)(zod@4.6.7)
+      hono: 5.0.0
       openapi3-ts: 4.6.2
       zod: 4.6.7
 
-  '@hono/zod-validator@0.9.1(hono@4.13.18)(zod@4.6.7)':
+  '@hono/zod-validator@0.9.1(hono@5.0.0)(zod@4.6.7)':
     dependencies:
-      hono: 4.13.18
+      hono: 5.0.0
       zod: 4.6.7
 
   '@img/colour@1.1.0': {}
@@ -9398,7 +9398,7 @@ snapshots:
     dependencies:
       hermes-estree: 0.36.1
 
-  hono@4.13.18: {}
+  hono@5.0.0: {}
 
   hosted-git-info@7.0.2:
     dependencies:
