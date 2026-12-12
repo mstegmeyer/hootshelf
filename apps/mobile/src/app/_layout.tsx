@@ -90,6 +90,7 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen name="reader-contents" options={readerSheet} />
+          <Stack.Screen name="reader-search" options={readerSheet} />
           <Stack.Screen
             name="add-book"
             options={{

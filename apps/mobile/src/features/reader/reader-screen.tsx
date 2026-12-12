@@ -141,6 +141,12 @@ export function ReaderScreen() {
               symbol="list.bullet"
               onPress={() => router.push("/reader-contents")}
             />
+            <ReaderButton
+              label={t("search")}
+              palette={palette}
+              symbol="magnifyingglass"
+              onPress={() => router.push("/reader-search")}
+            />
           </TopBar>
           {session && <ScrubPanel session={session} palette={palette} />}
         </Animated.View>

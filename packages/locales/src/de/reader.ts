@@ -14,5 +14,12 @@ export default {
   leftInChapter_other: "Noch {{count}} im Kapitel",
   backToPage: "Zurück zu Seite {{page}}",
   backToPercent: "Zurück zu {{percent}} %",
+  search: "Suchen",
+  searchPlaceholder: "Im Buch suchen",
+  results_one: "{{count}} Treffer",
+  results_other: "{{count}} Treffer",
+  noResults: "Keine Treffer",
+  searchUnsupported: "Dieses Buch lässt sich nicht durchsuchen.",
+  hitPage: "Seite {{page}}",
   position: "Stelle im Buch",
 } satisfies Translation<"reader">;

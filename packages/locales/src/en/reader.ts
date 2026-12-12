@@ -12,6 +12,13 @@ const reader = {
   leftInChapter_other: "{{count}} left in chapter",
   backToPage: "Back to page {{page}}",
   backToPercent: "Back to {{percent}}%",
+  search: "Search",
+  searchPlaceholder: "Search the book",
+  results_one: "{{count}} result",
+  results_other: "{{count}} results",
+  noResults: "No results",
+  searchUnsupported: "This book cannot be searched.",
+  hitPage: "page {{page}}",
   position: "Position in the book",
 };
 
