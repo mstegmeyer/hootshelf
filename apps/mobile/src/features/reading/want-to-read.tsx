@@ -1,18 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { listWanted, type ReadingItem } from "../../data/reading.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
+import { usePaneWidth } from "../shell/pane-width.tsx";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { openBook } from "./open-book.ts";
 
@@ -23,7 +18,7 @@ const gap = 16;
 const minCoverWidth = 92;
 
 function useColumns() {
-  const width = useWindowDimensions().width - 2 * margin;
+  const width = usePaneWidth() - 2 * margin;
   const columns = Math.max(
     1,
     Math.floor((width + gap) / (minCoverWidth + gap)),

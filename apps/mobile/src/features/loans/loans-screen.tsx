@@ -20,8 +20,10 @@ import { PeopleCard } from "../contacts/people-card.tsx";
 import { formatPath } from "../locations/path.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { Chevron } from "../shell/chevron.tsx";
+import { openBook } from "../shell/chosen-book.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { Toolbar } from "../shell/toolbar";
+import { TwoPane } from "../shell/two-pane.tsx";
 import { useAccountMenu } from "../sync/account-menu.tsx";
 import { usePullToRefresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
@@ -34,6 +36,14 @@ const daysBetween = (from: string, to: string) =>
 
 /** Lent out, borrowed and returned loans, and the people. */
 export function LoansScreen() {
+  return (
+    <TwoPane tab="loans">
+      <LoanLists />
+    </TwoPane>
+  );
+}
+
+function LoanLists() {
   const { t } = useTranslation(["loans", "common"]);
   const lent = useLocalData((db) => listLoans(db, "lent"));
   const borrowed = useLocalData((db) => listLoans(db, "borrowed"));
@@ -137,11 +147,7 @@ function LoanRow({
   const format = useFormat();
   const waiting = useWaitingIds().loans.has(loan.id);
   const openMenu = useLoanMenu();
-  const open = () =>
-    router.push({
-      pathname: "/loans/books/[id]",
-      params: { id: loan.book.id },
-    });
+  const open = () => openBook("/loans", loan.book.id);
 
   const lines: string[] = (
     list === "returned"

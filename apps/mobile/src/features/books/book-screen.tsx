@@ -21,6 +21,8 @@ import { formatPath } from "../locations/path.ts";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { readableColumn, twoColumnMinWidth } from "../shell/layout.ts";
+import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
@@ -39,7 +41,25 @@ type Source = keyof typeof resources.en.books.sources;
  */
 export function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <BookPage id={id} onLeave={() => router.back()} />;
+}
+
+/**
+ * The book's page as a route, with its buttons in the navigation bar, or
+ * `inPane` beside a list, with them in a row at the top. `onLeave` closes
+ * it, as the book is gone.
+ */
+export function BookPage({
+  id,
+  inPane = false,
+  onLeave,
+}: {
+  id: string;
+  inPane?: boolean;
+  onLeave: () => void;
+}) {
   const { t } = useTranslation("books");
+  const twoColumns = usePaneWidth() >= twoColumnMinWidth;
   const book = useLocalData((db) => getBook(db, id));
 
   if (!book) {
@@ -48,7 +68,7 @@ export function BookScreen() {
         <Text style={styles.muted}>{t("page.notFound")}</Text>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.back()}
+          onPress={onLeave}
           style={styles.link}
         >
           <Text style={styles.linkText}>{t("page.backToLibrary")}</Text>
@@ -57,29 +77,51 @@ export function BookScreen() {
     );
   }
 
-  // Before the refresh takes the book out of the phone's copy.
-  const leave = () => router.back();
+  const header = <BookHeader book={book} />;
+  const yourReading = <YourReading book={book} onLeave={onLeave} />;
+  const copies = <Copies book={book} onLeave={onLeave} />;
+  const ebooks = <Ebooks book={book} onLeave={onLeave} />;
+  const details = <Details book={book} />;
+  const household = <HouseholdReading book={book} />;
 
   return (
     <>
-      <BookToolbar book={book} />
+      {!inPane && <BookToolbar book={book} />}
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
       >
-        <BookHeader book={book} />
-        <YourReading book={book} onLeave={leave} />
-        <Copies book={book} onLeave={leave} />
-        <Ebooks book={book} onLeave={leave} />
-        <Details book={book} />
-        <HouseholdReading book={book} />
+        {inPane && <PaneButtons book={book} />}
+        {twoColumns ? (
+          <View style={styles.columns}>
+            <View style={styles.column}>
+              {header}
+              {yourReading}
+              {household}
+            </View>
+            <View style={styles.column}>
+              {copies}
+              {ebooks}
+              {details}
+            </View>
+          </View>
+        ) : (
+          <View style={styles.singleColumn}>
+            {header}
+            {yourReading}
+            {copies}
+            {ebooks}
+            {details}
+            {household}
+          </View>
+        )}
       </ScrollView>
     </>
   );
 }
 
-/** "Update from the catalogue" and "Edit" in the navigation bar, as the web's top bar at phone width. */
-function BookToolbar({ book }: { book: BookDetail }) {
+/** What the book page's top bar does, wherever its buttons are. */
+function useBookActions(book: BookDetail) {
   const { t } = useTranslation(["books", "common"]);
   const pathname = usePathname();
   const reachable = useServerReachable();
@@ -109,27 +151,62 @@ function BookToolbar({ book }: { book: BookDetail }) {
       { text: t("update.submit"), onPress: () => update.mutate() },
     ]);
 
+  const edit = () =>
+    router.push({
+      pathname: "/edit-book",
+      params: { bookId: book.id, from: pathname },
+    });
+
+  return {
+    canUpdate: book.isbns.length > 0,
+    updateDisabled: !reachable || update.isPending,
+    confirmUpdate,
+    editDisabled: !reachable,
+    edit,
+  };
+}
+
+/** "Update from the catalogue" and "Edit" in the navigation bar, as the web's top bar at phone width. */
+function BookToolbar({ book }: { book: BookDetail }) {
+  const { t } = useTranslation("books");
+  const actions = useBookActions(book);
+
   return (
     <Toolbar placement="right">
       <Toolbar.Button
         icon="arrow.clockwise"
         accessibilityLabel={t("update.action")}
-        hidden={book.isbns.length === 0}
-        disabled={!reachable || update.isPending}
-        onPress={confirmUpdate}
+        hidden={!actions.canUpdate}
+        disabled={actions.updateDisabled}
+        onPress={actions.confirmUpdate}
       />
-      <Toolbar.Button
-        disabled={!reachable}
-        onPress={() =>
-          router.push({
-            pathname: "/edit-book",
-            params: { bookId: book.id, from: pathname },
-          })
-        }
-      >
+      <Toolbar.Button disabled={actions.editDisabled} onPress={actions.edit}>
         {t("page.edit")}
       </Toolbar.Button>
     </Toolbar>
+  );
+}
+
+/** The same two buttons in a pane, which has no navigation bar of its own. */
+function PaneButtons({ book }: { book: BookDetail }) {
+  const { t } = useTranslation("books");
+  const actions = useBookActions(book);
+
+  return (
+    <View style={styles.paneButtons}>
+      {actions.canUpdate && (
+        <TextButton
+          label={t("update.action")}
+          disabled={actions.updateDisabled}
+          onPress={actions.confirmUpdate}
+        />
+      )}
+      <TextButton
+        label={t("page.edit")}
+        disabled={actions.editDisabled}
+        onPress={actions.edit}
+      />
+    </View>
   );
 }
 
@@ -447,6 +524,14 @@ function Details({ book }: { book: BookDetail }) {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, gap: 24 },
+  singleColumn: { ...readableColumn, gap: 24 },
+  columns: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
+  column: { flex: 1, gap: 24 },
+  paneButtons: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    columnGap: 16,
+  },
   headerBlock: { gap: 16 },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
   coverColumn: { width: 108, alignItems: "center", gap: 2 },

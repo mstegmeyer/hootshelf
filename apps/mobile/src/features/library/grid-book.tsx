@@ -1,9 +1,9 @@
-import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { LibraryItem } from "../../data/library.ts";
 import { colors } from "../../theme.ts";
 import { BookCover } from "../books/book-cover.tsx";
+import { openBook } from "../shell/chosen-book.ts";
 
 /** A book of the Library's grid: cover with badges, title and author. */
 export function GridBook({
@@ -32,9 +32,7 @@ export function GridBook({
       ]
         .filter(Boolean)
         .join(", ")}
-      onPress={() =>
-        router.push({ pathname: "/books/[id]", params: { id: item.id } })
-      }
+      onPress={() => openBook("/", item.id)}
       style={({ pressed }) => pressed && styles.pressed}
     >
       <BookCover

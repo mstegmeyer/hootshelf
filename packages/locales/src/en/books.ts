@@ -141,6 +141,7 @@ const books = {
     pages_other: "{{count}} pages",
     notFound: "This book is not in the library any more.",
     backToLibrary: "Back to the library",
+    choose: "Choose a book to see it here.",
     lookUpCover: "Look for a cover",
     coverNotFound: "No cover found.",
   },

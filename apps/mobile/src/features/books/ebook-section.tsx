@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { Directory, File, Paths } from "expo-file-system";
-import { router, usePathname } from "expo-router";
+import { usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Alert, Share, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
@@ -17,6 +17,7 @@ import {
 } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { getSession } from "../session/session.ts";
+import { openBook } from "../shell/chosen-book.ts";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import {
   discard,
@@ -24,7 +25,6 @@ import {
   pickEbook,
   UploadError,
 } from "./add-book-upload.tsx";
-import { bookHref } from "./book-href.ts";
 import { NoneBox, Rows, Section } from "./section.tsx";
 
 type BookFile = BookDetail["files"][number];
@@ -138,7 +138,7 @@ export function Ebooks({
       {errorCode(upload.error) !== "format_exists" && (
         <UploadError
           error={upload.error}
-          onOpenBook={(id) => router.push(bookHref(pathname, id))}
+          onOpenBook={(id) => openBook(pathname, id)}
         />
       )}
       {book.files.length === 0 ? (

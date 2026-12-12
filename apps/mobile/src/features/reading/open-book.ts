@@ -1,5 +1,4 @@
-import { router } from "expo-router";
+import { openBook as openBookIn } from "../shell/chosen-book.ts";
 
-/** Opens the book page inside the Reading tab's own stack. */
-export const openBook = (id: string) =>
-  router.push({ pathname: "/reading/books/[id]", params: { id } });
+/** Opens the book in the Reading tab: in its pane, or its own stack. */
+export const openBook = (id: string) => openBookIn("/reading", id);

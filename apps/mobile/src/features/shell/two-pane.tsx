@@ -1,0 +1,129 @@
+import { router, useNavigation, usePathname } from "expo-router";
+import { type ReactNode, useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { StyleSheet, Text, View } from "react-native";
+import { colors } from "../../theme.ts";
+import { bookHref } from "../books/book-href.ts";
+import { BookPage } from "../books/book-screen.tsx";
+import {
+  type BookTab,
+  chooseBook,
+  setPaneShown,
+  useChosenBook,
+} from "./chosen-book.ts";
+import { listPaneWidth, twoPaneMinWidth } from "./layout.ts";
+import { PaneWidthProvider, usePaneWidth } from "./pane-width.tsx";
+
+const rootPath: Record<BookTab, string> = {
+  library: "/",
+  reading: "/reading",
+  loans: "/loans",
+};
+const bookRoute: Record<BookTab, RegExp> = {
+  library: /^\/books\/([^/]+)$/,
+  reading: /^\/reading\/books\/([^/]+)$/,
+  loans: /^\/loans\/books\/([^/]+)$/,
+};
+
+/**
+ * A tab's first screen: where the window is wide enough, its list stays on
+ * the left and the chosen book's page shows on the right.
+ */
+export function TwoPane({
+  tab,
+  children,
+}: {
+  tab: BookTab;
+  children: ReactNode;
+}) {
+  const width = usePaneWidth();
+  const wide = width >= twoPaneMinWidth;
+  const listWidth = listPaneWidth(width);
+  const bookId = useChosenBook(tab);
+  useKeepPlace(tab, wide, bookId);
+
+  return (
+    <View style={styles.row}>
+      {/* The list stays mounted when the window crosses the width, which
+          keeps its scroll position and search. */}
+      <PaneWidthProvider value={wide ? listWidth : undefined}>
+        <View style={wide ? { width: listWidth } : styles.fill}>
+          {children}
+        </View>
+      </PaneWidthProvider>
+      {wide && (
+        <>
+          <View style={styles.divider} />
+          <PaneWidthProvider value={width - listWidth - 1}>
+            <View style={styles.fill}>
+              {bookId ? (
+                <BookPage
+                  key={bookId}
+                  id={bookId}
+                  inPane
+                  onLeave={() => chooseBook(tab, null)}
+                />
+              ) : (
+                <Placeholder />
+              )}
+            </View>
+          </PaneWidthProvider>
+        </>
+      )}
+    </View>
+  );
+}
+
+function Placeholder() {
+  const { t } = useTranslation("books");
+  return (
+    <View style={styles.placeholder}>
+      <Text style={styles.placeholderText}>{t("page.choose")}</Text>
+    </View>
+  );
+}
+
+/**
+ * Carries the open book over when the window changes between the two
+ * layouts: a chosen book becomes a pushed page and back. Each side acts
+ * only on the state that the other leaves behind, so they cannot loop.
+ */
+function useKeepPlace(tab: BookTab, wide: boolean, chosenId: string | null) {
+  const pathname = usePathname();
+  const navigation = useNavigation();
+  useEffect(() => setPaneShown(wide), [wide]);
+
+  useEffect(() => {
+    if (!wide && chosenId && pathname === rootPath[tab]) {
+      chooseBook(tab, null);
+      router.push(bookHref(rootPath[tab], chosenId));
+    }
+  }, [wide, chosenId, pathname, tab]);
+
+  useEffect(() => {
+    const id = bookRoute[tab].exec(pathname)?.[1];
+    // Only a page directly above the first screen: further ones stay a stack.
+    if (wide && id && navigation.getState()?.routes.length === 2) {
+      chooseBook(tab, id);
+      router.back();
+    }
+  }, [wide, pathname, tab, navigation]);
+}
+
+const styles = StyleSheet.create({
+  row: { flex: 1, flexDirection: "row" },
+  fill: { flex: 1 },
+  divider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  placeholder: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  placeholderText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.inkMuted,
+    textAlign: "center",
+  },
+});

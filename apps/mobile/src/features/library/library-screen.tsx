@@ -3,14 +3,7 @@ import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
 import {
   type LibraryQuery,
@@ -23,7 +16,10 @@ import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
 import { useSession } from "../session/session.ts";
+import { coverColumns } from "../shell/layout.ts";
+import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
+import { TwoPane } from "../shell/two-pane.tsx";
 import { useAccountMenu } from "../sync/account-menu.tsx";
 import { usePullToRefresh } from "../sync/refresh.ts";
 import { GridBook } from "./grid-book.tsx";
@@ -40,6 +36,14 @@ const margin = 16;
 const gap = 12;
 
 export function LibraryScreen() {
+  return (
+    <TwoPane tab="library">
+      <LibraryGrid />
+    </TwoPane>
+  );
+}
+
+function LibraryGrid() {
   const { t } = useTranslation(["library", "common"]);
   const user = useSession().user;
   const query = useLibraryQuery();
@@ -47,7 +51,9 @@ export function LibraryScreen() {
     listLibrary(db, user?.id ?? "", query),
   );
   const summary = useLocalData(librarySummary);
-  const coverWidth = (useWindowDimensions().width - 2 * margin - 2 * gap) / 3;
+  const width = usePaneWidth();
+  const columns = coverColumns(width, margin, gap);
+  const coverWidth = (width - 2 * margin + gap) / columns - gap;
   const searchBar = useRef<SearchBarCommands>(null);
   const { refreshing, onRefresh } = usePullToRefresh();
   const accountMenu = useAccountMenu();
@@ -98,7 +104,8 @@ export function LibraryScreen() {
       </Toolbar>
       <FlashList
         data={items}
-        numColumns={3}
+        key={columns}
+        numColumns={columns}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <View style={styles.cell}>

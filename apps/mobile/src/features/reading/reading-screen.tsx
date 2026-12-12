@@ -13,6 +13,7 @@ import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useSession } from "../session/session.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { TwoPane } from "../shell/two-pane.tsx";
 import { usePullToRefresh } from "../sync/refresh.ts";
 import { AbandonedReads } from "./abandoned-reads.tsx";
 import { CurrentReading } from "./current-reading.tsx";
@@ -24,6 +25,14 @@ type Segment = (typeof segments)[number];
 
 /** The four reading lists of the web's Reading page at phone width. */
 export function ReadingScreen() {
+  return (
+    <TwoPane tab="reading">
+      <ReadingLists />
+    </TwoPane>
+  );
+}
+
+function ReadingLists() {
   const { t } = useTranslation(["reading", "common"]);
   const user = useSession().user;
   const year = new Date().getFullYear();

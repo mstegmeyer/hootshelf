@@ -146,6 +146,7 @@ export default {
     pages_other: "{{count}} Seiten",
     notFound: "Dieses Buch ist nicht mehr in der Bibliothek.",
     backToLibrary: "Zurück zur Bibliothek",
+    choose: "Wähle ein Buch, um es hier zu sehen.",
     lookUpCover: "Cover suchen",
     coverNotFound: "Kein Cover gefunden.",
   },
