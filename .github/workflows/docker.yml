@@ -1,8 +1,8 @@
 name: Docker image
 
 # A tag v* publishes the image for x86 and ARM servers to the GitHub Container
-# Registry, as latest and under its version. ci.yml already checks that it
-# starts.
+# Registry and Docker Hub, as latest and under its version. ci.yml already
+# checks that it starts.
 on:
   push:
     tags: ["v*"]
@@ -25,10 +25,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # A Docker Hub access token with read and write access.
+      - uses: docker/login-action@v4
+        with:
+          username: mstegmeyer
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: |
+            ghcr.io/${{ github.repository }}
+            docker.io/mstegmeyer/hootshelf
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

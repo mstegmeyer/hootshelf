@@ -52,7 +52,8 @@ curl -O https://raw.githubusercontent.com/mstegmeyer/hootshelf/main/docker-compo
 docker compose up -d
 ```
 
-The image `ghcr.io/mstegmeyer/hootshelf` runs on x86 and 64-bit ARM. `latest`
+The image `ghcr.io/mstegmeyer/hootshelf`, also on Docker Hub as
+`mstegmeyer/hootshelf`, runs on x86 and 64-bit ARM. `latest`
 is the newest release; to update only when you choose, put a version such as
 `0.2` or `0.2.0` in place of `latest`. Run `docker compose pull` and
 `docker compose up -d` to update. In a checkout of this repository,
