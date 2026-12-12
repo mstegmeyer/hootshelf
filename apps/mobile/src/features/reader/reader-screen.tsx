@@ -36,6 +36,7 @@ import {
   updateReaderSession,
   useReaderSession,
 } from "./reader-session.ts";
+import { logTurn, StartMenuButton, useReaderTracking } from "./tracking.tsx";
 
 function sendPositions() {
   const { server, token } = getSession();
@@ -75,6 +76,7 @@ export function ReaderScreen() {
   const reachable = useRef(true);
   reachable.current = useServerReachable();
 
+  useReaderTracking(bookId);
   const title = book?.title ?? "";
   const pageCount = book?.pageCount ?? null;
   const sessionId = useRef<object | null>(null);
@@ -148,12 +150,14 @@ export function ReaderScreen() {
           }
           onRestoring={readerJumping}
           onMove={(place) => {
-            if (readerMoved(place).save) {
+            const { save, turned } = readerMoved(place);
+            if (save) {
               savePosition(localDb, fileId, {
                 locator: place.locator,
                 fraction: place.fraction,
               });
             }
+            if (turned) logTurn(bookId, pageCount, place.fraction);
           }}
           onVisibleRange={(range) =>
             updateReaderSession({ range, atEnd: isAtEnd(range) })
@@ -199,6 +203,7 @@ export function ReaderScreen() {
               text="Aa"
               onPress={() => router.push("/reader-look")}
             />
+            <StartMenuButton palette={palette} />
           </TopBar>
           {session && <ScrubPanel session={session} palette={palette} />}
         </Animated.View>

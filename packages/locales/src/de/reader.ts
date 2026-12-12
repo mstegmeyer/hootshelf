@@ -32,4 +32,16 @@ export default {
   typeface: "Schrift",
   typefaces: { book: "Wie im Buch", literata: "Literata", system: "System" },
   position: "Stelle im Buch",
+  question: {
+    start: "Liest du dieses Buch?",
+    startText: "Dann trägt Hootshelf deinen Fortschritt beim Umblättern ein.",
+    again: "Dieses Buch noch einmal lesen?",
+    pickUp: "Dieses Buch wieder aufnehmen?",
+    againText:
+      "Dann springt Hootshelf an den Anfang und trägt deinen Fortschritt beim Umblättern ein.",
+  },
+  startReading: "Lesen beginnen",
+  readAgain: "Noch einmal lesen",
+  justLooking: "Nur reinschauen",
+  more: "Mehr",
 } satisfies Translation<"reader">;

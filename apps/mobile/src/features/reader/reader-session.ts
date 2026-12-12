@@ -108,8 +108,8 @@ export function updateReaderSession(change: Partial<ReaderSession>) {
   if (session) publish({ ...session, ...change });
 }
 
-/** Records a location event; says whether to save it. A page turn hides the controls. */
-export function readerMoved(place: Place): { save: boolean } {
+/** Records a location event; says whether to save it and whether the person turned a page. A page turn hides the controls. */
+export function readerMoved(place: Place): { save: boolean; turned: boolean } {
   const result = moved(moves, place, Date.now());
   moves = result.moves;
   updateReaderSession({
@@ -117,7 +117,7 @@ export function readerMoved(place: Place): { save: boolean } {
     backTo: moves.backTo,
   });
   if (result.turned) hideReaderControls();
-  return { save: result.save };
+  return { save: result.save, turned: result.turned };
 }
 
 /** The engine is about to go to the saved place itself: its arrival is not a page turn and leaves no way back. */
