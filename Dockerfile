@@ -31,6 +31,7 @@ WORKDIR /app
 COPY --from=build /out/server/node_modules apps/server/node_modules
 COPY --from=build /app/apps/server/dist apps/server/dist
 COPY --from=build /app/apps/server/drizzle apps/server/drizzle
+COPY --from=build /app/apps/server/demo apps/server/demo
 COPY --from=build /app/apps/web/dist apps/web/dist
 RUN mkdir /data /library && chown node:node /data /library
 USER node

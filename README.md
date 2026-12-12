@@ -133,6 +133,8 @@ services:
 The container runs as the unprivileged `node` user (uid 1000). If you mount a
 host directory instead of a named volume, make sure that user can write to it.
 
+To run a public demo that resets itself, see [docs/demo.md](docs/demo.md).
+
 ## Development
 
 You need [pnpm](https://pnpm.io) 12.18.0 and nothing else: pnpm downloads the
