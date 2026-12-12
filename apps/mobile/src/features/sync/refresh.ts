@@ -1,9 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
+import { syncPositions } from "../../data/positions.ts";
 import { type SyncState, sync, syncState } from "../../data/sync.ts";
 import { subscribe as subscribeToData } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { downloadThumbnails } from "../books/thumbnails.ts";
+import { downloadAutomatically } from "../downloads/downloads.ts";
 import { getSession, sessionExpired } from "../session/session.ts";
 
 // Read from the copy, so that a relaunch while offline shows what the last
@@ -61,7 +63,15 @@ export async function refresh(): Promise<void> {
   if (result.status === "signed-out" && getSession().token === token) {
     sessionExpired();
   }
-  if (result.status === "synced") downloadThumbnails(server, token);
+  if (result.status === "synced") {
+    downloadThumbnails(server, token);
+    // Positions decide which file of a book the automatic pass fetches.
+    await syncPositions(localDb, { baseUrl: server, token });
+    const { token: current, user } = getSession();
+    if (current === token && user !== null) {
+      downloadAutomatically(server, token, user.id);
+    }
+  }
 }
 
 /** A screen's pull to refresh: whether it runs, and what starts it. */

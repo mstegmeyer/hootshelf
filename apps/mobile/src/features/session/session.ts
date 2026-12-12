@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { wipe } from "../../data/sync.ts";
 import { localDb } from "../../local-db.ts";
 import { clearThumbnails } from "../books/thumbnails.ts";
+import { clearDownloads } from "../downloads/files.ts";
 
 export type User = { id: string; name: string; role: string };
 
@@ -61,6 +62,7 @@ export function signedIn(server: string, token: string, user: User) {
   if (replacesCopy(server, user)) {
     wipe(localDb);
     clearThumbnails();
+    clearDownloads();
   }
   update({ server, token, user });
 }
@@ -91,5 +93,6 @@ export function signOut() {
   if (server !== null && token !== null) endServerSession(server, token);
   wipe(localDb);
   clearThumbnails();
+  clearDownloads();
   update({ server, token: null, user: null });
 }
