@@ -9,6 +9,7 @@ import {
   type Typeface,
   textSizes,
 } from "../../data/reader-settings.ts";
+import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { type Palette, palettes, useReaderLook } from "./palette.ts";
 import { ReaderSlider } from "./slider.tsx";
@@ -44,10 +45,11 @@ function ThemeTile({ theme }: { theme: ReaderTheme }) {
 
 export function LookSheet() {
   const { t } = useTranslation("reader");
+  const { number } = useFormat();
   const { palette, settings } = useReaderLook();
   const [dragged, setDragged] = useState<number | null>(null);
   const textSize = dragged ?? settings.textSize;
-  const percent = t("percent", { percent: Math.round(textSize * 100) });
+  const percent = t("percent", { percent: number(Math.round(textSize * 100)) });
 
   return (
     <View style={[styles.sheet, { backgroundColor: palette.sheet }]}>
@@ -84,6 +86,7 @@ export function LookSheet() {
             <Pressable
               key={theme}
               accessibilityRole="button"
+              accessibilityLabel={t(`themes.${theme}`)}
               accessibilityState={{ selected }}
               onPress={() => saveReaderSettings(localDb, { theme })}
               style={styles.tileColumn}
