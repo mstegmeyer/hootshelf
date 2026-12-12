@@ -62,6 +62,10 @@ export const palettes: Record<"light" | "sepia" | "dark", Palette> = {
   },
 };
 
+// The device's last answer, so that each new reader screen and sheet starts
+// from it instead of flashing light while it asks again.
+let lastAppearance: "light" | "dark" = "light";
+
 /** The settings, the theme they resolve to ("auto" follows the device) and its palette. */
 export function useReaderLook(): {
   settings: ReaderSettings;
@@ -69,16 +73,19 @@ export function useReaderLook(): {
   palette: Palette;
 } {
   const settings = useLocalData(readerSettings);
-  const [device, setDevice] = useState<"light" | "dark">("light");
+  const [device, setDevice] = useState(lastAppearance);
   const follows = settings.theme === "auto";
 
   useEffect(() => {
     if (!follows) return;
     let current = true;
     const ask = () => {
-      deviceAppearance().then((appearance) => {
-        if (current) setDevice(appearance);
-      });
+      deviceAppearance()
+        .then((appearance) => {
+          lastAppearance = appearance;
+          if (current) setDevice(appearance);
+        })
+        .catch(() => {});
     };
     ask();
     const subscription = AppState.addEventListener("change", (state) => {
