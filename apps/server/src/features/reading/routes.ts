@@ -3,6 +3,7 @@ import { errors, json } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
 import { readingStatuses } from "../../db/schema.ts";
+import { listPositions, savePosition } from "./positions.ts";
 import {
   addProgress,
   clearStatus,
@@ -91,6 +92,27 @@ const ReadingItem = ReadThrough.extend({
 const ReadingPage = page(ReadingItem).extend({ total: z.number().int() });
 
 const BookParams = z.object({ bookId: z.string() });
+
+const Position = z
+  .object({
+    fileId: z.string(),
+    bookId: z.string(),
+    locator: z.string().openapi({
+      description:
+        "The reader's own description of the place, returned as sent",
+    }),
+    fraction: z.number().openapi({ description: "Of the whole book, 0 to 1" }),
+    reachedAt: z.number().int().openapi({
+      description: "When the device reached it, in milliseconds",
+    }),
+  })
+  .openapi("ReadingPosition");
+
+const PositionInput = z.object({
+  locator: z.string().min(1).max(4000),
+  fraction: z.number().min(0).max(1),
+  reachedAt: z.number().int().min(0),
+});
 
 const jsonBody = <T extends z.ZodType>(schema: T) => ({
   body: { content: { "application/json": { schema } } },
@@ -326,5 +348,42 @@ export const readingRoutes = createRouter()
     (c) => {
       const { bookId } = c.req.valid("param");
       return c.json(householdReading(c.var.db, c.var.user.id, bookId), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/positions",
+      tags: ["Reading"],
+      summary: "Where the signed-in user is in their files",
+      request: { query: PaginationQuery },
+      responses: {
+        200: json(page(Position), "Newest `reachedAt` first"),
+        ...errors,
+      },
+    }),
+    (c) =>
+      c.json(listPositions(c.var.db, c.var.user.id, c.req.valid("query")), 200),
+  )
+  .openapi(
+    createRoute({
+      method: "put",
+      path: "/positions/{fileId}",
+      tags: ["Reading"],
+      summary: "Save where you are in a file",
+      description:
+        "The later `reachedAt` wins, so a request that arrives late changes nothing. A time in the future counts as now. The answer is what is stored afterwards, and repeating a request changes nothing.",
+      request: {
+        params: z.object({ fileId: z.string() }),
+        ...jsonBody(PositionInput),
+      },
+      responses: { 200: json(Position, "What is stored"), ...errors },
+    }),
+    (c) => {
+      const { fileId } = c.req.valid("param");
+      return c.json(
+        savePosition(c.var.db, c.var.user.id, fileId, c.req.valid("json")),
+        200,
+      );
     },
   );

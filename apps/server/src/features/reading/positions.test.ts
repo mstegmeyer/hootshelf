@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import { readingPosition } from "../../db/schema.ts";
+import { createTestApp } from "../../test/app.ts";
+import { buildEpub } from "../../test/epub.ts";
+import type { Position } from "./positions.ts";
+
+async function setup() {
+  const app = createTestApp();
+  const adminToken = await app.setupAdmin();
+  const as = (token: string) => {
+    const call = async (path: string, method = "GET", body?: unknown) => {
+      const res = await app.request(`/api/v1${path}`, { method, token, body });
+      const text = await res.text();
+      return { status: res.status, body: text ? JSON.parse(text) : null };
+    };
+    return {
+      call,
+      put: (fileId: string, body: unknown) =>
+        call(`/reading/positions/${fileId}`, "PUT", body),
+      list: () => call("/reading/positions"),
+    };
+  };
+  const admin = as(adminToken);
+  const upload = (path: string, title: string, method = "POST") => {
+    const form = new FormData();
+    form.append(
+      "file",
+      new Blob([new Uint8Array(buildEpub({ title }))]),
+      "book.epub",
+    );
+    return app.app.request(`/api/v1${path}`, {
+      method,
+      headers: { authorization: `Bearer ${adminToken}` },
+      body: form,
+    });
+  };
+  const addEpub = async (title: string) => {
+    const staged = await upload("/books/uploads", title);
+    const added = await admin.call("/books", "POST", {
+      title,
+      upload: (await staged.json()).id,
+    });
+    if (added.status !== 201) throw new Error(JSON.stringify(added.body));
+    const bookId = added.body.id as string;
+    const fileId = (await admin.call(`/books/${bookId}`)).body.files[0]
+      .id as string;
+    return { bookId, fileId };
+  };
+  const addMember = async () => {
+    const created = await admin.call("/users", "POST", {
+      name: "Member",
+      email: "member@example.com",
+      password: "password123",
+    });
+    const { token } = await app.signIn("member@example.com", "password123");
+    return { ...as(token ?? ""), id: created.body.id as string };
+  };
+  return { ...app, admin, upload, addEpub, addMember };
+}
+
+const at = (reachedAt: number, fraction = 0.25) => ({
+  locator: `{"href":"ch1.xhtml","n":${reachedAt}}`,
+  fraction,
+  reachedAt,
+});
+
+describe("reading positions", () => {
+  it("keeps one position per person and file, visible only to its owner", async () => {
+    const { admin, addEpub, addMember } = await setup();
+    const { bookId, fileId } = await addEpub("Dune");
+    const member = await addMember();
+    const res = await admin.put(fileId, at(1000));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ fileId, bookId, ...at(1000) });
+    expect((await admin.list()).body).toEqual({
+      items: [{ fileId, bookId, ...at(1000) }],
+      nextCursor: null,
+    });
+    expect((await member.list()).body.items).toEqual([]);
+    await member.put(fileId, at(5000, 0.9));
+    expect((await admin.list()).body.items[0].fraction).toBe(0.25);
+  });
+
+  it("keeps the later position whichever arrives last", async () => {
+    const { admin, addEpub } = await setup();
+    const { fileId } = await addEpub("Dune");
+    await admin.put(fileId, at(2000, 0.5));
+    const late = await admin.put(fileId, at(1000, 0.1));
+    expect(late.status).toBe(200);
+    expect(late.body).toMatchObject({ fraction: 0.5, reachedAt: 2000 });
+    expect((await admin.list()).body.items).toHaveLength(1);
+  });
+
+  it("leaves the stored position alone when the time is the same", async () => {
+    const { admin, addEpub } = await setup();
+    const { fileId } = await addEpub("Dune");
+    await admin.put(fileId, at(1000, 0.3));
+    const again = await admin.put(fileId, {
+      ...at(1000, 0.7),
+      locator: "other",
+    });
+    expect(again.body).toMatchObject({ fraction: 0.3, reachedAt: 1000 });
+  });
+
+  it("counts a time in the future as now", async () => {
+    const { admin, addEpub } = await setup();
+    const { fileId } = await addEpub("Dune");
+    const before = Date.now();
+    const res = await admin.put(fileId, at(before + 86_400_000));
+    expect(res.body.reachedAt).toBeGreaterThanOrEqual(before);
+    expect(res.body.reachedAt).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("stores a time of zero but lets any later one win", async () => {
+    const { admin, addEpub } = await setup();
+    const { fileId } = await addEpub("Dune");
+    expect((await admin.put(fileId, at(0, 0.8))).body.reachedAt).toBe(0);
+    expect((await admin.put(fileId, at(1, 0.2))).body.fraction).toBe(0.2);
+  });
+
+  it("refuses a file that does not exist", async () => {
+    const { admin } = await setup();
+    const res = await admin.put(crypto.randomUUID(), at(1000));
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("not_found");
+  });
+
+  it("refuses a fraction outside 0 to 1 and a locator over 4000 characters", async () => {
+    const { admin, addEpub } = await setup();
+    const { fileId } = await addEpub("Dune");
+    for (const body of [
+      at(1000, 1.2),
+      at(1000, -0.1),
+      { ...at(1000), locator: "" },
+      { ...at(1000), locator: "x".repeat(4001) },
+      { ...at(1000), reachedAt: -1 },
+    ]) {
+      const res = await admin.put(fileId, body);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("validation_failed");
+    }
+    expect(
+      (await admin.put(fileId, { ...at(1000), locator: "not json" })).status,
+    ).toBe(200);
+  });
+
+  it("lists newest first, in pages", async () => {
+    const { admin, addEpub } = await setup();
+    for (const [title, reachedAt] of [
+      ["One", 1000],
+      ["Two", 3000],
+      ["Three", 2000],
+    ] as const) {
+      const { fileId } = await addEpub(title);
+      await admin.put(fileId, at(reachedAt));
+    }
+    const first = await admin.call("/reading/positions?limit=2");
+    expect(first.body.items.map((p: Position) => p.reachedAt)).toEqual([
+      3000, 2000,
+    ]);
+    const rest = await admin.call(
+      `/reading/positions?limit=2&cursor=${first.body.nextCursor}`,
+    );
+    expect(rest.body.items.map((p: Position) => p.reachedAt)).toEqual([1000]);
+    expect(rest.body.nextCursor).toBeNull();
+  });
+
+  it("keeps the position when the file is replaced and drops it with the file", async () => {
+    const { admin, addEpub, upload, db } = await setup();
+    const { bookId, fileId } = await addEpub("Dune");
+    await admin.put(fileId, at(1000));
+    const replaced = await upload(
+      `/books/${bookId}/files?replace=true`,
+      "Dune, revised",
+    );
+    expect(replaced.status).toBe(201);
+    expect((await admin.list()).body.items).toHaveLength(1);
+    await admin.call(`/books/${bookId}/files/${fileId}`, "DELETE");
+    expect(db.select().from(readingPosition).all()).toEqual([]);
+  });
+
+  it("drops a member's positions when the member is removed", async () => {
+    const { admin, addEpub, addMember, db } = await setup();
+    const { fileId } = await addEpub("Dune");
+    const member = await addMember();
+    await member.put(fileId, at(1000));
+    expect(db.select().from(readingPosition).all()).toHaveLength(1);
+    await admin.call(`/users/${member.id}`, "DELETE");
+    expect(db.select().from(readingPosition).all()).toEqual([]);
+  });
+});
