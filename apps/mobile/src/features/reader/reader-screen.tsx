@@ -1,0 +1,157 @@
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { getBook } from "../../data/library.ts";
+import { isAtEnd, mapContents } from "../../data/pages.ts";
+import {
+  positionToOpen,
+  savePosition,
+  syncPositions,
+} from "../../data/positions.ts";
+import { localDb } from "../../local-db.ts";
+import { downloadedFileUri } from "../downloads/files.ts";
+import { getSession } from "../session/session.ts";
+import { twoPaneMinWidth } from "../shell/layout.ts";
+import { usePaneWidth } from "../shell/pane-width.tsx";
+import { useServerReachable } from "../sync/refresh.ts";
+import { ReaderButton, TopBar } from "./controls.tsx";
+import { ReaderEngine } from "./engine";
+import type { EngineHandle } from "./engine-types.ts";
+import { useReaderLook } from "./palette.ts";
+import {
+  closeReaderSession,
+  openReaderSession,
+  readerMoved,
+  updateReaderSession,
+  useReaderSession,
+} from "./reader-session.ts";
+
+export function ReaderScreen() {
+  const { t } = useTranslation("reader");
+  const { bookId, fileId } = useLocalSearchParams<{
+    bookId: string;
+    fileId: string;
+  }>();
+  // Read once when the reader opens: an open reader does not jump.
+  const [book] = useState(() => getBook(localDb, bookId));
+  const [uri] = useState(() => downloadedFileUri(fileId));
+  const [start] = useState(() => positionToOpen(localDb, fileId));
+  const [failed, setFailed] = useState(false);
+
+  const { palette, theme, settings } = useReaderLook();
+  const columns = usePaneWidth() >= twoPaneMinWidth ? 2 : 1;
+  const [firstColumns] = useState<1 | 2>(columns);
+  const session = useReaderSession();
+  const controlsShown = session?.controlsShown ?? false;
+  const engine = useRef<EngineHandle>(null);
+  const controls = useRef(controlsShown);
+  controls.current = controlsShown;
+  const reachable = useRef(true);
+  reachable.current = useServerReachable();
+
+  const title = book?.title ?? "";
+  const pageCount = book?.pageCount ?? null;
+  useEffect(() => {
+    openReaderSession(
+      { bookId, fileId, title, pageCount, columns: firstColumns },
+      () => engine.current,
+    );
+    return () => {
+      closeReaderSession();
+      const { server, token } = getSession();
+      if (server && token && reachable.current) {
+        void syncPositions(localDb, { baseUrl: server, token });
+      }
+    };
+  }, [bookId, fileId, title, pageCount, firstColumns]);
+  useEffect(() => updateReaderSession({ columns }), [columns]);
+
+  const closeButton = (
+    <ReaderButton
+      label={t("close")}
+      palette={palette}
+      symbol="xmark"
+      onPress={() => router.back()}
+    />
+  );
+
+  return (
+    <View style={[styles.screen, { backgroundColor: palette.page }]}>
+      <Stack.Screen
+        options={{
+          statusBarHidden: !controlsShown,
+          statusBarStyle: palette.statusBar,
+          statusBarAnimation: "fade",
+        }}
+      />
+      {book && uri && !failed ? (
+        <ReaderEngine
+          ref={engine}
+          uri={uri}
+          start={start}
+          look={{
+            textSize: settings.textSize,
+            theme,
+            page: palette.page,
+            ink: palette.ink,
+            typeface: settings.typeface,
+            columns,
+          }}
+          onReady={({ contents, positions }) =>
+            updateReaderSession({ chapters: mapContents(contents, positions) })
+          }
+          onMove={(place) => {
+            if (readerMoved(place).save) {
+              savePosition(localDb, fileId, {
+                locator: place.locator,
+                fraction: place.fraction,
+              });
+            }
+          }}
+          onVisibleRange={(range) =>
+            updateReaderSession({ range, atEnd: isAtEnd(range) })
+          }
+          onCenterTap={() =>
+            updateReaderSession({ controlsShown: !controls.current })
+          }
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <View style={styles.message}>
+          <Text style={[styles.messageText, { color: palette.ink }]}>
+            {t("cannotOpen")}
+          </Text>
+          {closeButton}
+        </View>
+      )}
+      {controlsShown && (
+        <Animated.View
+          entering={FadeIn.duration(150)}
+          exiting={FadeOut.duration(150)}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="box-none"
+        >
+          <TopBar
+            title={title}
+            palette={palette}
+            onClose={() => router.back()}
+          />
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  message: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 16,
+    padding: 32,
+  },
+  messageText: { fontSize: 17, textAlign: "center" },
+});

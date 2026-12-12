@@ -75,6 +75,13 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen
+            name="read"
+            options={{
+              presentation: "fullScreenModal",
+              autoHideHomeIndicator: true,
+            }}
+          />
+          <Stack.Screen
             name="add-book"
             options={{
               ...modal,

@@ -1,0 +1,163 @@
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { StyleSheet } from "react-native";
+import {
+  type Locator,
+  ReadiumView,
+  type ReadiumViewRef,
+  type SearchPage,
+} from "react-native-readium";
+import {
+  type PositionMark,
+  positionAt,
+  startTarget,
+} from "../../data/pages.ts";
+import type { EngineProps, HitPage, Look, Target } from "./engine-types.ts";
+import { onCenterTap, onVisibleRange } from "./reader-support";
+
+function parseLocator(json: string): Locator | null {
+  try {
+    return JSON.parse(json) as Locator;
+  } catch {
+    return null;
+  }
+}
+
+function preferencesFor(look: Look) {
+  return {
+    scroll: false,
+    columnCount: look.columns === 2 ? ("2" as const) : ("1" as const),
+    fontSize: look.textSize,
+    theme: look.theme,
+    backgroundColor: look.page,
+    textColor: look.ink,
+    ...(look.typeface === "literata" && { fontFamily: "Literata" }),
+    ...(look.typeface === "system" && { fontFamily: "system-ui" }),
+  };
+}
+
+const noHits: HitPage = {
+  hits: [],
+  more: false,
+  total: null,
+  supported: false,
+};
+
+function hitPage(page: SearchPage | undefined): HitPage {
+  if (!page) return noHits;
+  return {
+    hits: page.results.map(({ locator, before, highlight, after }) => ({
+      locator: JSON.stringify(locator),
+      fraction: locator.locations?.totalProgression ?? null,
+      chapter: locator.title ?? null,
+      before: before ?? "",
+      match: highlight ?? "",
+      after: after ?? "",
+    })),
+    more: page.hasMore,
+    total: page.totalCount ?? null,
+    supported: page.isSupported,
+  };
+}
+
+export function ReaderEngine(props: EngineProps) {
+  const view = useRef<ReadiumViewRef>(null);
+  const positions = useRef<Locator[]>([]);
+  const marks = useRef<PositionMark[]>([]);
+  // The latest callbacks, so that the subscriptions are made once.
+  const latest = useRef(props);
+  latest.current = props;
+
+  // Once per mount: a new object may reopen the book.
+  const [file] = useState(() => {
+    const initialLocation = props.start
+      ? parseLocator(props.start.locator)
+      : null;
+    return { url: props.uri, ...(initialLocation && { initialLocation }) };
+  });
+  const preferences = useMemo(() => preferencesFor(props.look), [props.look]);
+
+  useEffect(() => {
+    const taps = onCenterTap(() => latest.current.onCenterTap());
+    const ranges = onVisibleRange((range) =>
+      latest.current.onVisibleRange(range),
+    );
+    return () => {
+      taps.remove();
+      ranges.remove();
+    };
+  }, []);
+
+  const goTo = useCallback((target: Target) => {
+    if ("locator" in target) {
+      const locator = parseLocator(target.locator);
+      if (locator) view.current?.goTo(locator);
+    } else if ("fraction" in target) {
+      const place =
+        positions.current[positionAt(marks.current, target.fraction)];
+      if (place) view.current?.goTo(place);
+    } else {
+      view.current?.goTo({ href: target.href, type: "application/xhtml+xml" });
+    }
+  }, []);
+
+  useImperativeHandle(
+    props.ref,
+    () => ({
+      goTo,
+      search: async (query) => hitPage(await view.current?.search(query)),
+      searchMore: async () =>
+        hitPage(await view.current?.loadMoreSearchResults()),
+      cancelSearch: () => view.current?.cancelSearch(),
+    }),
+    [goTo],
+  );
+
+  return (
+    <ReadiumView
+      ref={view}
+      style={StyleSheet.absoluteFill}
+      file={file}
+      preferences={preferences}
+      onPublicationReady={(publication) => {
+        positions.current = publication.positions;
+        marks.current = publication.positions.map((position) => ({
+          href: position.href,
+          fraction: position.locations?.totalProgression ?? 0,
+        }));
+        latest.current.onReady({
+          contents: publication.tableOfContents,
+          positions: marks.current,
+        });
+        const opening = latest.current.start;
+        if (!opening) return;
+        const target = startTarget(
+          {
+            href: parseLocator(opening.locator)?.href ?? null,
+            fraction: opening.fraction,
+          },
+          marks.current,
+        );
+        if (target === "locator") return;
+        const place = positions.current[target];
+        if (place) view.current?.goTo(place);
+      }}
+      onLocationChange={(locator) => {
+        const fraction = locator.locations?.totalProgression;
+        if (fraction === undefined) return;
+        latest.current.onMove({
+          locator: JSON.stringify(locator),
+          href: locator.href,
+          fraction,
+        });
+      }}
+      onPublicationError={() => latest.current.onError()}
+    />
+  );
+}
