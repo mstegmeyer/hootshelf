@@ -109,7 +109,7 @@ export function createSearchStore(
       set(
         page
           ? { ...current, ...withAnswer(page, before.hits) }
-          : { ...current, busy: false },
+          : { ...current, busy: false, more: false },
       );
     },
 

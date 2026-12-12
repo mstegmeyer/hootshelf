@@ -135,7 +135,7 @@ describe("search store", () => {
     expect(state()).toMatchObject({ busy: false, supported: false, hits: [] });
   });
 
-  it("keeps the hits of a rejected more and lets it be tried again", async () => {
+  it("keeps the hits of a rejected more and does not ask again", async () => {
     const { store, engine, searches, mores, state } = setup();
     const running = store.search("one");
     searches[0]?.resolve(page(["a"], true));
@@ -143,13 +143,14 @@ describe("search store", () => {
     const failing = store.more();
     mores[0]?.reject(new Error("failed"));
     await failing;
-    expect(state()).toMatchObject({ busy: false, more: true, supported: true });
+    expect(state()).toMatchObject({
+      busy: false,
+      more: false,
+      supported: true,
+    });
     expect(state()?.hits).toHaveLength(1);
-    const again = store.more();
-    expect(engine.searchMore).toHaveBeenCalledTimes(2);
-    mores[1]?.resolve(page(["b"]));
-    await again;
-    expect(state()?.hits).toHaveLength(2);
+    await store.more();
+    expect(engine.searchMore).toHaveBeenCalledTimes(1);
   });
 
   it("ignores the rejection of a cancelled search", async () => {
