@@ -1,6 +1,7 @@
 import "../i18n.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import { StatusBar } from "react-native";
 import { isSignedIn, useSession } from "../features/session/session.ts";
 import { ActionMenuHost } from "../features/shell/action-menu-host";
 import { colors, fonts } from "../theme.ts";
@@ -42,6 +43,11 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      {/* Android draws the status bar's clock and icons in white unless told
+          that the ground behind them is light. */}
+      {process.env.EXPO_OS === "android" && (
+        <StatusBar barStyle="dark-content" />
+      )}
       <ActionMenuHost />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={signedIn}>
