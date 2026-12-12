@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
@@ -18,7 +18,7 @@ import { usePaneWidth } from "../shell/pane-width.tsx";
 import { useServerReachable } from "../sync/refresh.ts";
 import { BackTo, ReaderButton, ScrubPanel, TopBar } from "./controls.tsx";
 import { ReaderEngine } from "./engine";
-import type { EngineHandle } from "./engine-types.ts";
+import type { EngineHandle, Look } from "./engine-types.ts";
 import { ReaderFooter } from "./footer.tsx";
 import { useReaderLook } from "./palette.ts";
 import {
@@ -51,6 +51,13 @@ export function ReaderScreen() {
 
   const { palette, theme, settings } = useReaderLook();
   const columns = usePaneWidth() >= twoPaneMinWidth ? 2 : 1;
+  const { textSize, typeface } = settings;
+  const { page, ink } = palette;
+  // The engine sends its preferences to the native view whenever this changes.
+  const look = useMemo<Look>(
+    () => ({ textSize, theme, page, ink, typeface, columns }),
+    [textSize, theme, page, ink, typeface, columns],
+  );
   const [firstColumns] = useState<1 | 2>(columns);
   const session = useReaderSession();
   const controlsShown = session?.controlsShown ?? false;
@@ -109,14 +116,7 @@ export function ReaderScreen() {
           ref={engine}
           uri={uri}
           start={start}
-          look={{
-            textSize: settings.textSize,
-            theme,
-            page: palette.page,
-            ink: palette.ink,
-            typeface: settings.typeface,
-            columns,
-          }}
+          look={look}
           onReady={({ contents, positions }) =>
             updateReaderSession({ chapters: mapContents(contents, positions) })
           }
