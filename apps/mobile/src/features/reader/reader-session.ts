@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Chapter } from "../../data/pages.ts";
 import type { EngineHandle, Place, Target } from "./engine-types.ts";
-import { jumped, type Moves, moved, startMoves } from "./moves.ts";
+import { jumped, type Moves, moved, reflowed, startMoves } from "./moves.ts";
 import type { VisibleRange } from "./reader-support";
 import { createSearchStore, type ReaderSearch } from "./search-store.ts";
 
@@ -123,6 +123,11 @@ export function readerMoved(place: Place): { save: boolean; turned: boolean } {
 /** The engine is about to go to the saved place itself: its arrival is not a page turn and leaves no way back. */
 export function readerJumping() {
   moves = jumped(moves, false, Date.now());
+}
+
+/** The text is about to relay out (text size, typeface or room changed): the locations it reports for a moment are not page turns. */
+export function readerReflowing() {
+  moves = reflowed(moves, Date.now());
 }
 
 /** Goes somewhere from the controls or a sheet, keeping the way back unless `remember` is false. */

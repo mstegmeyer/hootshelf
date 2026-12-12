@@ -1,11 +1,11 @@
 import { expect, test } from "vitest";
-import { jumped, type Moves, moved, startMoves } from "./moves.ts";
+import { jumped, type Moves, moved, reflowed, startMoves } from "./moves.ts";
 
 const opened = (place = "p1") => moved(startMoves<string>(), place, 0).moves;
 
 test("saves nothing for the place it opened at", () => {
   expect(moved(startMoves<string>(), "p1", 0)).toEqual({
-    moves: { last: "p1", backTo: null, pending: null },
+    moves: { last: "p1", backTo: null, pending: null, reflowUntil: 0 },
     save: false,
     turned: false,
   });
@@ -19,7 +19,7 @@ test("saves a page turn", () => {
 test("keeps the way back through a jump's arrival until the next turn", () => {
   const arrival = moved(jumped(opened(), true, 100), "p9", 200);
   expect(arrival).toEqual({
-    moves: { last: "p9", backTo: "p1", pending: null },
+    moves: { last: "p9", backTo: "p1", pending: null, reflowUntil: 0 },
     save: true,
     turned: false,
   });
@@ -37,7 +37,7 @@ test("leads back to where reading was after several jumps", () => {
 test("going back leaves no way back", () => {
   const away = moved(jumped(opened(), true, 100), "p9", 200).moves;
   expect(moved(jumped(away, false, 300), "p1", 400)).toEqual({
-    moves: { last: "p1", backTo: null, pending: null },
+    moves: { last: "p1", backTo: null, pending: null, reflowUntil: 0 },
     save: true,
     turned: false,
   });
@@ -65,4 +65,25 @@ test("an announced jump survives the opening event, and its arrival is not a tur
   const arrival = moved(first.moves, "p5b", 200);
   expect([arrival.save, arrival.turned]).toEqual([true, false]);
   expect(arrival.moves.pending).toBeNull();
+});
+
+test("every event inside a reflow window is not a turn and keeps no way back", () => {
+  const m = reflowed(opened(), 100);
+  const first = moved(m, "p2", 200);
+  const second = moved(first.moves, "p3", 900);
+  for (const result of [first, second]) {
+    expect([result.save, result.turned, result.moves.backTo]).toEqual([
+      true,
+      false,
+      null,
+    ]);
+  }
+  const after = moved(second.moves, "p4", 1101);
+  expect(after.turned).toBe(true);
+});
+
+test("a jump announced during a reflow window still arrives as a jump with its way back", () => {
+  const m = jumped(reflowed(opened(), 100), true, 150);
+  const arrival = moved(m, "p9", 200);
+  expect([arrival.turned, arrival.moves.backTo]).toEqual([false, "p1"]);
 });
