@@ -1,10 +1,14 @@
 import "../i18n.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
-import { StatusBar } from "react-native";
+import { Appearance, StatusBar } from "react-native";
 import { isSignedIn, useSession } from "../features/session/session.ts";
 import { ActionMenuHost } from "../features/shell/action-menu-host";
 import { colors, fonts } from "../theme.ts";
+
+// The app is light only; the iOS Info.plist leaves the device's appearance
+// visible to the reader's "Automatic" theme (see `app.config.ts`).
+Appearance.setColorScheme("light");
 
 // The sheets that change something draw their own title, as the boards show.
 const changeSheet = {
@@ -57,7 +61,13 @@ export default function RootLayout() {
         <StatusBar barStyle="dark-content" />
       )}
       <ActionMenuHost />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          // "Automatic" would follow the device, which may be dark.
+          statusBarStyle: "dark",
+        }}
+      >
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="not-sent" options={modal} />

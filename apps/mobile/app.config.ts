@@ -253,6 +253,10 @@ const config: ExpoConfig = {
   ios: {
     supportsTablet: true,
     bundleIdentifier: "dev.stegmeyer.hootshelf",
+    // Not "light" as above: that Info.plist key also holds the screen's traits
+    // light, and the reader's "Automatic" theme reads the device's own. The app
+    // holds its windows light from JavaScript (`src/app/_layout.tsx`).
+    userInterfaceStyle: "automatic",
     // The team belongs to whoever builds, not to the repository: set it in
     // .env.local, which git ignores.
     appleTeamId: process.env.APPLE_TEAM_ID,
