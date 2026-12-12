@@ -26,6 +26,16 @@ export function resetForDemo({ dataDir, libraryDir }: Folders): void {
   }
 }
 
+/**
+ * A start without DEMO=on ends the folders' time as the demo's, so a library
+ * that grew there later is never mistaken for one the demo may empty.
+ */
+export function forgetDemo({ dataDir, libraryDir }: Folders): void {
+  for (const dir of [dataDir, libraryDir]) {
+    rmSync(join(dir, demoMarker), { force: true });
+  }
+}
+
 function refuseUnmarked(dir: string): void {
   if (!existsSync(dir)) return;
   const entries = readdirSync(dir);

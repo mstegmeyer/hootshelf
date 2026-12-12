@@ -5,12 +5,13 @@ import { folders, loadConfig, version, webRoot } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
 import { estimateMissingPageCountsOnce } from "./features/books/files.ts";
 import { addDemoCovers } from "./features/demo/covers.ts";
-import { resetForDemo } from "./features/demo/reset.ts";
+import { forgetDemo, resetForDemo } from "./features/demo/reset.ts";
 import { seedDemo } from "./features/demo/seed.ts";
 import { today } from "./features/reading/service.ts";
 
 // Before loadConfig, which would create files an unmarked folder must not get.
 if (process.env.DEMO === "on") resetForDemo(folders());
+else forgetDemo(folders());
 const config = loadConfig();
 const db = openDatabase(config.dataDir);
 const auth = createAuth(db, config);

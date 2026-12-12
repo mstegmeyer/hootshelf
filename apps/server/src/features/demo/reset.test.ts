@@ -10,7 +10,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../config.ts";
-import { coverCacheFolder, demoMarker, resetForDemo } from "./reset.ts";
+import {
+  coverCacheFolder,
+  demoMarker,
+  forgetDemo,
+  resetForDemo,
+} from "./reset.ts";
 
 let root: string;
 let dataDir: string;
@@ -83,6 +88,34 @@ describe("resetForDemo", () => {
     put(join(libraryDir, "Austen, Jane", "Emma.epub"));
 
     expect(() => resetForDemo({ dataDir, libraryDir })).toThrow(libraryDir);
+    expect(existsSync(join(dataDir, "library.db"))).toBe(true);
+  });
+});
+
+describe("forgetDemo", () => {
+  it("removes both markers and nothing else", () => {
+    put(join(dataDir, demoMarker));
+    put(join(libraryDir, demoMarker));
+    put(join(dataDir, "library.db"));
+    put(join(libraryDir, "books", "a.epub"));
+    forgetDemo({ dataDir, libraryDir });
+    expect(existsSync(join(dataDir, demoMarker))).toBe(false);
+    expect(existsSync(join(libraryDir, demoMarker))).toBe(false);
+    expect(readdirSync(dataDir)).toEqual(["library.db"]);
+    expect(existsSync(join(libraryDir, "books", "a.epub"))).toBe(true);
+  });
+
+  it("does nothing when folders or markers are missing", () => {
+    expect(() => forgetDemo({ dataDir, libraryDir })).not.toThrow();
+    mkdirSync(dataDir);
+    expect(() => forgetDemo({ dataDir, libraryDir })).not.toThrow();
+  });
+
+  it("makes a later demo start refuse the folder", () => {
+    resetForDemo({ dataDir, libraryDir });
+    put(join(dataDir, "library.db"));
+    forgetDemo({ dataDir, libraryDir });
+    expect(() => resetForDemo({ dataDir, libraryDir })).toThrow(/Refusing/);
     expect(existsSync(join(dataDir, "library.db"))).toBe(true);
   });
 });
