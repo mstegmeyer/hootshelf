@@ -28,6 +28,7 @@ export function useAccountMenu() {
     "scan",
     "common",
     "genres",
+    "downloads",
     "account",
     "support",
   ]);
@@ -135,6 +136,12 @@ export function useAccountMenu() {
         </Toolbar.MenuAction>
         <Toolbar.MenuAction icon="tag" onPress={() => router.push("/genres")}>
           {t("genres:title")}
+        </Toolbar.MenuAction>
+        <Toolbar.MenuAction
+          icon="tray.and.arrow.down"
+          onPress={() => router.push("/downloads")}
+        >
+          {t("downloads:title")}
         </Toolbar.MenuAction>
         <Toolbar.MenuAction
           icon="person.crop.circle"

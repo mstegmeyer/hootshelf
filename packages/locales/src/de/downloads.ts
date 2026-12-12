@@ -8,4 +8,20 @@ export default {
   fileMenu: "Mehr für die {{format}}-Datei",
   downloaded: "Heruntergeladen",
   progress: "Wird geladen … {{percent}} %",
+  title: "Downloads",
+  intro:
+    "E-Books auf diesem Gerät, zum Lesen ohne Verbindung. Die Datei jedes Buchs, das du gerade liest, wird von selbst geladen.",
+  mobileData: "Über Mobilfunk laden",
+  mobileDataHint:
+    "Sonst werden Bücher, die du liest, nur im WLAN geladen. Downloads, die du selbst startest, nutzen jede Verbindung.",
+  files: "Auf diesem Gerät",
+  empty: "Auf diesem Gerät sind keine E-Books geladen.",
+  total: "Insgesamt {{size}}",
+  removeOne: "Entfernen",
+  removeOneLabel: "Download von {{title}} entfernen",
+  removeAll: "Alle entfernen",
+  removeAllTitle: "Alle Downloads entfernen?",
+  removeAllText:
+    "Die Dateien werden von diesem Gerät gelöscht und bleiben in der Bibliothek. Bücher, die du liest, werden nicht von selbst neu geladen.",
+  removeAllSubmit: "Downloads entfernen",
 } satisfies Translation<"downloads">;

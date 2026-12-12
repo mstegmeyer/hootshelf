@@ -102,6 +102,7 @@ export default function RootLayout() {
           <Stack.Screen name="locations" options={screen} />
           <Stack.Screen name="location" options={changeSheet} />
           <Stack.Screen name="genres" options={screen} />
+          <Stack.Screen name="downloads" options={screen} />
           <Stack.Screen name="genre" options={changeSheet} />
           <Stack.Screen name="account" options={screen} />
           <Stack.Screen name="support" options={screen} />
