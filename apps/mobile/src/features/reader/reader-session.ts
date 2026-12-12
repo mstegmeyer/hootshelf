@@ -25,6 +25,7 @@ export type ReaderSession = {
 let session: ReaderSession | null = null;
 let identity: object | null = null;
 let requestedUntil = 0;
+let controlsKept = false;
 let moves: Moves<Place> = startMoves();
 let engine: () => EngineHandle | null = () => null;
 const listeners = new Set<() => void>();
@@ -43,6 +44,12 @@ export function useReaderSession(): ReaderSession | null {
     },
     () => session,
   );
+}
+
+/** While a screen reader is on, the controls are the only way around, so nothing hides them. */
+export function keepReaderControls(kept: boolean) {
+  controlsKept = kept;
+  if (kept) updateReaderSession({ controlsShown: true });
 }
 
 /** Whether a reader is open or was asked for a moment ago, so that a second one is not pushed under it. */
@@ -76,7 +83,7 @@ export function openReaderSession(
     range: null,
     atEnd: false,
     backTo: null,
-    controlsShown: false,
+    controlsShown: controlsKept,
     search: null,
   });
   return own;
@@ -103,7 +110,7 @@ export function readerMoved(place: Place): { save: boolean } {
   updateReaderSession({
     place,
     backTo: moves.backTo,
-    ...(result.turned && { controlsShown: false }),
+    ...(result.turned && !controlsKept && { controlsShown: false }),
   });
   return { save: result.save };
 }

@@ -1,7 +1,13 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AppState, StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  AppState,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { getBook } from "../../data/library.ts";
 import { isAtEnd, mapContents } from "../../data/pages.ts";
@@ -23,6 +29,7 @@ import { ReaderFooter } from "./footer.tsx";
 import { useReaderLook } from "./palette.ts";
 import {
   closeReaderSession,
+  keepReaderControls,
   openReaderSession,
   readerJumping,
   readerMoved,
@@ -62,6 +69,7 @@ export function ReaderScreen() {
   const session = useReaderSession();
   const controlsShown = session?.controlsShown ?? false;
   const engine = useRef<EngineHandle>(null);
+  const screenReader = useRef(false);
   const controls = useRef(controlsShown);
   controls.current = controlsShown;
   const reachable = useRef(true);
@@ -92,6 +100,21 @@ export function ReaderScreen() {
     return () => listener.remove();
   }, []);
   useEffect(() => updateReaderSession({ columns }), [columns]);
+  useEffect(() => {
+    const keep = (on: boolean) => {
+      screenReader.current = on;
+      keepReaderControls(on);
+    };
+    AccessibilityInfo.isScreenReaderEnabled().then(keep);
+    const subscription = AccessibilityInfo.addEventListener(
+      "screenReaderChanged",
+      keep,
+    );
+    return () => {
+      subscription.remove();
+      keepReaderControls(false);
+    };
+  }, []);
 
   const closeButton = (
     <ReaderButton
@@ -103,7 +126,10 @@ export function ReaderScreen() {
   );
 
   return (
-    <View style={[styles.screen, { backgroundColor: palette.page }]}>
+    <View
+      style={[styles.screen, { backgroundColor: palette.page }]}
+      onAccessibilityEscape={() => router.back()}
+    >
       <Stack.Screen
         options={{
           statusBarHidden: !controlsShown,
@@ -132,9 +158,11 @@ export function ReaderScreen() {
           onVisibleRange={(range) =>
             updateReaderSession({ range, atEnd: isAtEnd(range) })
           }
-          onCenterTap={() =>
-            updateReaderSession({ controlsShown: !controls.current })
-          }
+          onCenterTap={() => {
+            if (!screenReader.current) {
+              updateReaderSession({ controlsShown: !controls.current });
+            }
+          }}
           onError={() => setFailed(true)}
         />
       ) : (
