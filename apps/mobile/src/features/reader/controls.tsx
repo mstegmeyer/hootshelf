@@ -1,8 +1,15 @@
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Image } from "expo-image";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ViewProps,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   chapterAt,
@@ -19,6 +26,44 @@ import { jumpInReader, type ReaderSession } from "./reader-session.ts";
 import { ReaderSlider } from "./slider.tsx";
 
 const scrubPanelHeight = 112;
+
+/** System glass where it exists; elsewhere a plain view in the palette's glass colour. */
+function Glass({
+  palette,
+  style,
+  children,
+}: {
+  palette: Palette;
+  style: ViewProps["style"];
+  children: ReactNode;
+}) {
+  if (isLiquidGlassAvailable()) {
+    return (
+      <GlassView
+        glassEffectStyle="regular"
+        colorScheme={palette.statusBar === "light" ? "dark" : "light"}
+        tintColor={palette.glassTint}
+        style={style}
+      >
+        {children}
+      </GlassView>
+    );
+  }
+  return (
+    <View
+      style={[
+        style,
+        {
+          backgroundColor: palette.glass,
+          borderColor: palette.line,
+          borderWidth: StyleSheet.hairlineWidth,
+        },
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
 
 export function ScrubPanel({
   session,
@@ -56,13 +101,7 @@ export function ScrubPanel({
       style={[styles.scrubWrap, { bottom: insets.bottom + 8 }]}
       pointerEvents="box-none"
     >
-      <View
-        style={[
-          styles.scrub,
-          readableColumn,
-          { backgroundColor: palette.glass, borderColor: palette.line },
-        ]}
-      >
+      <Glass palette={palette} style={[styles.scrub, readableColumn]}>
         <View style={styles.scrubRow}>
           <Text
             numberOfLines={1}
@@ -106,7 +145,7 @@ export function ScrubPanel({
             )}
           </View>
         )}
-      </View>
+      </Glass>
     </View>
   );
 }
@@ -133,17 +172,15 @@ export function BackTo({
 
   return (
     <View style={[styles.backWrap, { bottom }]} pointerEvents="box-none">
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => jumpInReader({ locator: backTo.locator }, false)}
-        style={({ pressed }) => [
-          styles.back,
-          { backgroundColor: palette.glass, borderColor: palette.line },
-          pressed && styles.pressed,
-        ]}
-      >
-        <Text style={[styles.backText, { color: palette.ink }]}>{label}</Text>
-      </Pressable>
+      <Glass palette={palette} style={styles.back}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => jumpInReader({ locator: backTo.locator }, false)}
+          style={({ pressed }) => [styles.backPress, pressed && styles.pressed]}
+        >
+          <Text style={[styles.backText, { color: palette.ink }]}>{label}</Text>
+        </Pressable>
+      </Glass>
     </View>
   );
 }
@@ -195,23 +232,19 @@ export function TopBar({
 }) {
   const { t } = useTranslation("reader");
   const insets = useSafeAreaInsets();
-  const glass = {
-    backgroundColor: palette.glass,
-    borderColor: palette.line,
-  };
   return (
     <View
       style={[styles.bar, { top: insets.top + 8 }]}
       pointerEvents="box-none"
     >
-      <View style={[styles.round, glass]}>
+      <Glass palette={palette} style={styles.round}>
         <ReaderButton
           label={t("close")}
           palette={palette}
           symbol="chevron.backward"
           onPress={onClose}
         />
-      </View>
+      </Glass>
       <Text
         numberOfLines={1}
         style={[styles.title, { color: palette.ink }]}
@@ -220,7 +253,9 @@ export function TopBar({
         {title}
       </Text>
       {children ? (
-        <View style={[styles.capsule, glass]}>{children}</View>
+        <Glass palette={palette} style={styles.capsule}>
+          {children}
+        </Glass>
       ) : (
         <View style={styles.spacer} />
       )}
@@ -241,13 +276,11 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   capsule: {
     height: 44,
     minWidth: 44,
     borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     alignItems: "center",
   },
@@ -271,7 +304,6 @@ const styles = StyleSheet.create({
   scrub: {
     minHeight: scrubPanelHeight,
     borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 10,
@@ -285,12 +317,7 @@ const styles = StyleSheet.create({
   chapter: { flex: 1, fontSize: 15, fontWeight: "600" },
   small: { fontSize: 13, fontVariant: ["tabular-nums"] },
   backWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  back: {
-    height: 36,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    justifyContent: "center",
-  },
+  back: { height: 36, borderRadius: 18 },
+  backPress: { height: 36, paddingHorizontal: 16, justifyContent: "center" },
   backText: { fontSize: 14, fontWeight: "600" },
 });

@@ -16,6 +16,7 @@ export type Palette = {
   tint: string;
   sheet: string;
   glass: string;
+  glassTint?: string;
   line: string;
   track: string;
   statusBar: "dark" | "light";
@@ -29,7 +30,7 @@ export const palettes: Record<"light" | "sepia" | "dark", Palette> = {
     accent: colors.accent,
     tint: colors.accentTint,
     sheet: colors.surface,
-    glass: "rgba(255,255,255,0.82)",
+    glass: "rgba(255,255,255,0.94)",
     line: colors.border,
     track: "#d9dcd5",
     statusBar: "dark",
@@ -41,7 +42,8 @@ export const palettes: Record<"light" | "sepia" | "dark", Palette> = {
     accent: colors.accent,
     tint: "#e6dbbf",
     sheet: "#f8f2e4",
-    glass: "rgba(248,242,228,0.85)",
+    glass: "rgba(248,242,228,0.94)",
+    glassTint: "rgba(244,236,216,0.55)",
     line: "#e0d4b8",
     track: "#ddd0b2",
     statusBar: "dark",
@@ -53,7 +55,7 @@ export const palettes: Record<"light" | "sepia" | "dark", Palette> = {
     accent: "#7cc3a5",
     tint: "#2e4a3e",
     sheet: "#242826",
-    glass: "rgba(40,44,42,0.85)",
+    glass: "rgba(40,44,42,0.94)",
     line: "#3a3f3c",
     track: "#4a504c",
     statusBar: "light",
