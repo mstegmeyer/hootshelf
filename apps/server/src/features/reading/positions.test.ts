@@ -165,6 +165,22 @@ describe("reading positions", () => {
     expect(rest.body.nextCursor).toBeNull();
   });
 
+  it("pages through positions with the same time, each once, ordered by file", async () => {
+    const { admin, addEpub } = await setup();
+    const ids = [
+      (await addEpub("One")).fileId,
+      (await addEpub("Two")).fileId,
+    ].sort();
+    for (const fileId of ids) await admin.put(fileId, at(1000));
+    const first = await admin.call("/reading/positions?limit=1");
+    expect(first.body.items.map((p: Position) => p.fileId)).toEqual([ids[0]]);
+    const rest = await admin.call(
+      `/reading/positions?limit=1&cursor=${first.body.nextCursor}`,
+    );
+    expect(rest.body.items.map((p: Position) => p.fileId)).toEqual([ids[1]]);
+    expect(rest.body.nextCursor).toBeNull();
+  });
+
   it("keeps the position when the file is replaced and drops it with the file", async () => {
     const { admin, addEpub, upload, db } = await setup();
     const { bookId, fileId } = await addEpub("Dune");
