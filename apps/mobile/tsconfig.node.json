@@ -6,5 +6,10 @@
     "resolveJsonModule": true,
     "types": ["node"]
   },
-  "include": ["src/data", "vitest.config.mts"]
+  "include": [
+    "src/data",
+    "src/features/shell/layout.ts",
+    "src/features/shell/layout.test.ts",
+    "vitest.config.mts"
+  ]
 }
