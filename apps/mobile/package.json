@@ -10,6 +10,16 @@
     "typecheck": "tsc && tsc -p tsconfig.node.json",
     "test": "vitest run"
   },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "exclude": [
+          "react-native-nitro-modules",
+          "react-native-readium"
+        ]
+      }
+    }
+  },
   "dependencies": {
     "@expo-google-fonts/literata": "0.4.3",
     "@hootshelf/locales": "workspace:*",
@@ -41,6 +51,8 @@
     "react-i18next": "18.0.1",
     "react-native": "0.88.1",
     "react-native-gesture-handler": "3.3.0",
+    "react-native-nitro-modules": "0.37.2",
+    "react-native-readium": "5.3.0",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "5.11.1",
     "react-native-screens": "4.30.1",

@@ -1,0 +1,83 @@
+diff --git a/ios/Reader/Common/ReaderViewController.swift b/ios/Reader/Common/ReaderViewController.swift
+index 16800d7f0fca94366cf5529da93a50e6551e5dc7..b7a8c07c088ef0b241389cc25dee7deafd9c64db 100644
+--- a/ios/Reader/Common/ReaderViewController.swift
++++ b/ios/Reader/Common/ReaderViewController.swift
+@@ -96,6 +96,7 @@ class ReaderViewController: UIViewController, Loggable {
+     positionLabel.font = .systemFont(ofSize: 12)
+     positionLabel.textColor = .darkGray
+     view.addSubview(positionLabel)
++    positionLabel.isHidden = true
+     NSLayoutConstraint.activate([
+       positionLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+       positionLabel.bottomAnchor.constraint(equalTo: navigator.view.bottomAnchor, constant: -20)
+@@ -196,7 +197,7 @@ class ReaderViewController: UIViewController, Loggable {
+     }
+ 
+     let directionalNavigationAdapter = DirectionalNavigationAdapter(
+-      pointerPolicy: .init(edges: .all),
++      pointerPolicy: .init(edges: .horizontal),
+       animatedTransition: true
+     )
+     directionalNavigationAdapter.bind(to: visualNavigator)
+@@ -210,7 +211,7 @@ class ReaderViewController: UIViewController, Loggable {
+         return false
+       }
+ 
+-      self.toggleNavigationBar()
++      NotificationCenter.default.post(name: Notification.Name("HootshelfReaderCenterTap"), object: nil)
+       return true
+     })
+     toggleToken.store(in: &navigatorInputObserverTokens)
+diff --git a/ios/Reader/EPUB/EPUBViewController.swift b/ios/Reader/EPUB/EPUBViewController.swift
+index a512a19e8b41cc15b9331d3070119e0d2551e753..309e8cf47b5d596cb26d3d733e0203018da4d10e 100644
+--- a/ios/Reader/EPUB/EPUBViewController.swift
++++ b/ios/Reader/EPUB/EPUBViewController.swift
+@@ -13,6 +13,22 @@ protocol SelectionActionDelegate: AnyObject {
+ 
+ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+     private var selectionActionHandler: SelectionActionHandler?
++
++    /// Literata from the app bundle (added by the expo-font plugin), for the reader's typeface choice.
++    private static let literata: [AnyHTMLFontFamilyDeclaration] = {
++      let files: [(String, CSSFontStyle, CSSFontWeight)] = [
++        ("Literata_400Regular", .normal, .standard(.normal)),
++        ("Literata_400Regular_Italic", .italic, .standard(.normal)),
++        ("Literata_700Bold", .normal, .standard(.bold)),
++      ]
++      let faces = files.compactMap { name, style, weight -> CSSFontFace? in
++        guard let url = Bundle.main.url(forResource: name, withExtension: "ttf"),
++              let file = FileURL(url: url) else { return nil }
++        return CSSFontFace(file: file, style: style, weight: weight)
++      }
++      if faces.isEmpty { return [] }
++      return [CSSFontFamilyDeclaration(fontFamily: FontFamily(rawValue: "Literata"), alternates: [], fontFaces: faces).eraseToAnyHTMLFontFamilyDeclaration()]
++    }()
+     weak var selectionActionDelegate: SelectionActionDelegate?
+ 
+     init(
+@@ -49,7 +65,8 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+         publication: publication,
+         initialLocation: locator,
+         config: EPUBNavigatorViewController.Configuration(
+-          editingActions: editingActions
++          editingActions: editingActions,
++          fontFamilyDeclarations: Self.literata
+         )
+       )
+ 
+@@ -124,7 +141,14 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+ 
+ }
+ 
+-extension EPUBViewController: EPUBNavigatorDelegate {}
++extension EPUBViewController: EPUBNavigatorDelegate {
++  func navigator(_ navigator: any ViewportObservingNavigator, viewportDidChange viewport: NavigatorViewport?) {
++    guard let viewport else { return }
++    NotificationCenter.default.post(
++      name: Notification.Name("HootshelfReaderViewport"), object: nil,
++      userInfo: ["start": viewport.progression.lowerBound, "end": viewport.progression.upperBound])
++  }
++}
+ 
+ extension EPUBViewController: UIGestureRecognizerDelegate {
+ 

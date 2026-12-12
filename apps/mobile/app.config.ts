@@ -9,6 +9,7 @@ import {
   withAndroidStyles,
   withDangerousMod,
   withMainActivity,
+  withPodfile,
   withXcodeProject,
 } from "expo/config-plugins";
 import { colors } from "./src/theme.ts";
@@ -189,6 +190,51 @@ const withPhonePortraitLock: ConfigPlugin = (config) => {
   });
 };
 
+/**
+ * Links the e-book reader's iOS pods: Readium's podspecs live in their own
+ * source, and the wrapper brings scripts that declare the pods and fix their
+ * build settings. Android leaves the wrapper out (package.json, autolinking).
+ */
+const withReadiumPods: ConfigPlugin = (config) =>
+  withPodfile(config, (config) => {
+    let podfile = config.modResults.contents;
+    if (podfile.includes("readium_pods")) return config;
+    const insertAfter = (
+      anchor: RegExp,
+      what: string,
+      text: (indent: string) => string,
+    ) => {
+      if (!anchor.test(podfile)) {
+        throw new Error(`withReadiumPods: ${what} not found in the Podfile`);
+      }
+      podfile = podfile.replace(
+        anchor,
+        (match, indent = "") => `${match}${text(indent)}`,
+      );
+    };
+    insertAfter(
+      /^require File\.join\(.*react_native_pods"\)\n/m,
+      "the react_native_pods require",
+      () => `
+readium_dir = File.dirname(\`node --print "require.resolve('react-native-readium/package.json')"\`)
+load File.join(readium_dir, 'scripts/readium_pods.rb')
+load File.join(readium_dir, 'scripts/readium_post_install.rb')
+`,
+    );
+    insertAfter(
+      /^( *)use_expo_modules!\n/m,
+      "use_expo_modules!",
+      (indent) => `${indent}readium_pods\n`,
+    );
+    insertAfter(
+      /^( *)react_native_post_install\([\s\S]*?\n\1\)\n/m,
+      "the react_native_post_install call",
+      (indent) => `${indent}readium_post_install(installer)\n`,
+    );
+    config.modResults.contents = `source 'https://github.com/readium/podspecs'\nsource 'https://cdn.cocoapods.org/'\n${podfile}`;
+    return config;
+  });
+
 // Plain HTTP only to unqualified names, .local names, IP addresses and names
 // under these home network domains, as in src/data/server-address.ts.
 const homeDomain = {
@@ -259,6 +305,9 @@ const config: ExpoConfig = {
         ios: {
           fonts: [
             "./node_modules/@expo-google-fonts/literata/600SemiBold/Literata_600SemiBold.ttf",
+            "./node_modules/@expo-google-fonts/literata/400Regular/Literata_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/literata/400Regular_Italic/Literata_400Regular_Italic.ttf",
+            "./node_modules/@expo-google-fonts/literata/700Bold/Literata_700Bold.ttf",
           ],
         },
         // Android names a font by the family set here, as iOS by its
@@ -302,11 +351,13 @@ const config: ExpoConfig = {
   },
 };
 
-export default withPhonePortraitLock(
-  withLightAccentTheme(
-    withCleartextTraffic(
-      withEbooksOutOfBackup(withAccentColor(config, colors.accent)),
+export default withReadiumPods(
+  withPhonePortraitLock(
+    withLightAccentTheme(
+      withCleartextTraffic(
+        withEbooksOutOfBackup(withAccentColor(config, colors.accent)),
+      ),
+      colors.accent,
     ),
-    colors.accent,
   ),
 );
