@@ -1,0 +1,136 @@
+/** A contents entry as Readium gives it (`Link`). */
+export type TocLink = { href: string; title?: string; children?: TocLink[] };
+/** One of Readium's positions: its file and its total progression. */
+export type PositionMark = { href: string; fraction: number };
+/** A contents entry, flattened; `fraction` is where it starts, null where that is unknown. */
+export type Chapter = {
+  title: string;
+  href: string;
+  depth: number;
+  fraction: number | null;
+};
+
+const EPSILON = 1e-9;
+
+export function withoutFragment(href: string): string {
+  const cut = href.indexOf("#");
+  return cut === -1 ? href : href.slice(0, cut);
+}
+
+export function mapContents(
+  contents: TocLink[],
+  positions: PositionMark[],
+): Chapter[] {
+  const firstPosition = new Map<string, number>();
+  for (const { href, fraction } of positions) {
+    if (!firstPosition.has(href)) firstPosition.set(href, fraction);
+  }
+  const filesSeen = new Set<string>();
+  const chapters: Chapter[] = [];
+  const walk = (links: TocLink[], depth: number) => {
+    for (const link of links) {
+      const title = link.title?.trim();
+      if (title) {
+        const file = withoutFragment(link.href);
+        const first = !filesSeen.has(file);
+        filesSeen.add(file);
+        chapters.push({
+          title,
+          href: link.href,
+          depth,
+          fraction: first ? (firstPosition.get(file) ?? null) : null,
+        });
+      }
+      if (link.children) walk(link.children, title ? depth + 1 : depth);
+    }
+  };
+  walk(contents, 0);
+  return chapters;
+}
+
+export function pageAt(fraction: number, pageCount: number): number {
+  return Math.min(pageCount, Math.max(1, Math.floor(fraction * pageCount) + 1));
+}
+
+export function percentAt(fraction: number): number {
+  return Math.min(100, Math.max(0, Math.round(fraction * 100)));
+}
+
+/** Index of the chapter the fraction is in, or null before the first placed entry. */
+export function chapterAt(
+  chapters: Chapter[],
+  fraction: number,
+): number | null {
+  let found: number | null = null;
+  let foundFraction = -Infinity;
+  chapters.forEach((chapter, index) => {
+    if (
+      chapter.fraction !== null &&
+      chapter.fraction <= fraction + EPSILON &&
+      chapter.fraction >= foundFraction
+    ) {
+      found = index;
+      foundFraction = chapter.fraction;
+    }
+  });
+  return found;
+}
+
+export function pagesLeftInChapter(
+  chapters: Chapter[],
+  fraction: number,
+  pageCount: number,
+): number | null {
+  const current = chapterAt(chapters, fraction);
+  const next = chapters[current === null ? 0 : current + 1];
+  if (next === undefined) {
+    return Math.max(1, pageCount + 1 - pageAt(fraction, pageCount));
+  }
+  if (next.fraction === null || next.fraction <= fraction) return null;
+  return Math.max(
+    1,
+    pageAt(next.fraction, pageCount) - pageAt(fraction, pageCount),
+  );
+}
+
+export function shownPages(
+  range: { start: number; end: number },
+  pageCount: number,
+  columns: 1 | 2,
+): { first: number; last: number } {
+  const first = pageAt(range.start, pageCount);
+  if (columns === 1) return { first, last: first };
+  const last = Math.max(
+    first,
+    pageAt(Math.max(range.start, range.end - EPSILON), pageCount),
+  );
+  return { first, last };
+}
+
+export function isAtEnd(range: { end: number }): boolean {
+  return range.end >= 1 - 1e-6;
+}
+
+/** Index of the last position at or before the fraction (0 when none is). */
+export function positionAt(
+  positions: PositionMark[],
+  fraction: number,
+): number {
+  let found = 0;
+  positions.forEach((position, index) => {
+    if (position.fraction <= fraction + EPSILON) found = index;
+  });
+  return found;
+}
+
+/** "locator" when the saved place's file is in the book, else the position to open at instead. */
+export function startTarget(
+  start: { href: string | null; fraction: number },
+  positions: PositionMark[],
+): "locator" | number {
+  if (start.href !== null) {
+    const file = withoutFragment(start.href);
+    if (positions.some((position) => position.href === file)) return "locator";
+  }
+  return positionAt(positions, start.fraction);
+}

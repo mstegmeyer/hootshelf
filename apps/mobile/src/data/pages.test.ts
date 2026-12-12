@@ -1,0 +1,149 @@
+import { describe, expect, test } from "vitest";
+import {
+  chapterAt,
+  isAtEnd,
+  mapContents,
+  pageAt,
+  pagesLeftInChapter,
+  percentAt,
+  positionAt,
+  shownPages,
+  startTarget,
+} from "./pages.ts";
+
+const positions = [
+  { href: "text/cover.xhtml", fraction: 0 },
+  { href: "text/ch1.xhtml", fraction: 0.1 },
+  { href: "text/ch1.xhtml", fraction: 0.3 },
+  { href: "text/ch2.xhtml", fraction: 0.5 },
+  { href: "text/ch2.xhtml", fraction: 0.75 },
+];
+const contents = [
+  { href: "text/cover.xhtml", title: "Cover" },
+  {
+    href: "text/ch1.xhtml",
+    title: "Arrivals",
+    children: [{ href: "text/ch1.xhtml#harbour", title: "The Harbour" }],
+  },
+  { href: "text/ch2.xhtml#start", title: "The Ferry" },
+  { href: "text/notes.xhtml", title: "Notes" },
+];
+// The mockup's book: chapter B runs from page 193 to 220, C starts on 221.
+const book = [
+  { title: "A", href: "a.xhtml", depth: 0, fraction: 0 },
+  { title: "B", href: "b.xhtml", depth: 0, fraction: 0.4 },
+  { title: "C", href: "c.xhtml", depth: 0, fraction: 0.459 },
+];
+
+test("places each file's first contents entry at its first position", () => {
+  expect(mapContents(contents, positions)).toEqual([
+    { title: "Cover", href: "text/cover.xhtml", depth: 0, fraction: 0 },
+    { title: "Arrivals", href: "text/ch1.xhtml", depth: 0, fraction: 0.1 },
+    {
+      title: "The Harbour",
+      href: "text/ch1.xhtml#harbour",
+      depth: 1,
+      fraction: null,
+    },
+    {
+      title: "The Ferry",
+      href: "text/ch2.xhtml#start",
+      depth: 0,
+      fraction: 0.5,
+    },
+    { title: "Notes", href: "text/notes.xhtml", depth: 0, fraction: null },
+  ]);
+});
+test("leaves out entries without a title and keeps their children", () => {
+  expect(
+    mapContents(
+      [
+        {
+          href: "text/ch1.xhtml",
+          title: " ",
+          children: [{ href: "text/ch2.xhtml", title: "B" }],
+        },
+      ],
+      positions,
+    ),
+  ).toEqual([{ title: "B", href: "text/ch2.xhtml", depth: 0, fraction: 0.5 }]);
+});
+test("turns a fraction into a page of the library's page count", () => {
+  expect([
+    pageAt(0, 480),
+    pageAt(0.44, 480),
+    pageAt(0.9999, 480),
+    pageAt(1, 480),
+    pageAt(0.5, 1),
+  ]).toEqual([1, 212, 480, 480, 1]);
+  expect([percentAt(0), percentAt(0.444), percentAt(1)]).toEqual([0, 44, 100]);
+});
+test("finds the chapter by its start", () => {
+  const chapters = mapContents(contents, positions);
+  expect([
+    chapterAt(chapters, 0.05),
+    chapterAt(chapters, 0.3),
+    chapterAt(chapters, 0.5),
+    chapterAt(chapters, 0.99),
+  ]).toEqual([0, 1, 3, 3]);
+  expect(chapterAt(book.slice(1), 0.2)).toBe(null);
+});
+describe("pagesLeftInChapter", () => {
+  test("counts to the next entry, this page included", () =>
+    expect(pagesLeftInChapter(book, 0.44, 480)).toBe(9));
+  test("says 1 on the chapter's last page", () =>
+    expect(pagesLeftInChapter(book, 0.4575, 480)).toBe(1));
+  test("counts to the book's end in the last chapter", () =>
+    expect(pagesLeftInChapter(book, 0.99, 480)).toBe(5));
+  test("counts to the first entry before it", () =>
+    expect(pagesLeftInChapter(book.slice(1), 0.2, 480)).toBe(96));
+  test("gives up where the next entry points inside a file", () =>
+    expect(pagesLeftInChapter(mapContents(contents, positions), 0.2, 480)).toBe(
+      null,
+    ));
+});
+test("shows the visible pages in two columns and the first in one", () => {
+  expect(shownPages({ start: 0.44, end: 0.4435 }, 480, 2)).toEqual({
+    first: 212,
+    last: 213,
+  });
+  expect(shownPages({ start: 0.44, end: 213 / 480 }, 480, 2)).toEqual({
+    first: 212,
+    last: 213,
+  });
+  expect(shownPages({ start: 0.44, end: 0.4435 }, 480, 1)).toEqual({
+    first: 212,
+    last: 212,
+  });
+  expect(shownPages({ start: 0.998, end: 1 }, 480, 2)).toEqual({
+    first: 480,
+    last: 480,
+  });
+});
+test("knows when the last page is shown", () => {
+  expect([
+    isAtEnd({ end: 1 }),
+    isAtEnd({ end: 0.9999995 }),
+    isAtEnd({ end: 0.998 }),
+  ]).toEqual([true, true, false]);
+});
+test("finds the position at a fraction", () => {
+  expect([
+    positionAt(positions, 0),
+    positionAt(positions, 0.05),
+    positionAt(positions, 0.6),
+    positionAt(positions, 1),
+  ]).toEqual([0, 0, 3, 4]);
+});
+test("opens a file whose saved place is gone at the same fraction", () => {
+  expect(
+    startTarget({ href: "text/ch2.xhtml", fraction: 0.6 }, positions),
+  ).toBe("locator");
+  expect(
+    startTarget({ href: "text/ch1.xhtml#harbour", fraction: 0.2 }, positions),
+  ).toBe("locator");
+  expect(
+    startTarget({ href: "OEBPS/part2.xhtml", fraction: 0.6 }, positions),
+  ).toBe(3);
+  expect(startTarget({ href: null, fraction: 0.6 }, positions)).toBe(3);
+});
