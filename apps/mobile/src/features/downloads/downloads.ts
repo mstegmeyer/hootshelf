@@ -3,6 +3,7 @@ import {
   type DownloadTarget,
   mobileDataAllowed,
   planAutomaticDownloads,
+  withoutHeld,
 } from "../../data/downloads.ts";
 import { localDb } from "../../local-db.ts";
 import { getSession } from "../session/session.ts";
@@ -11,6 +12,7 @@ import {
   downloadsGeneration,
   dropDownload,
   fetchFile,
+  heldFiles,
   isTransferring,
 } from "./files.ts";
 
@@ -43,9 +45,12 @@ export async function downloadAutomatically(
     // Planned again before each file, so that a removal, a status change or
     // signing out during the pass counts.
     while (downloadsGeneration() === started && getSession().token === token) {
-      const plan = planAutomaticDownloads(localDb, userId, {
-        opensPdf: process.env.EXPO_OS === "ios",
-      });
+      const plan = withoutHeld(
+        planAutomaticDownloads(localDb, userId, {
+          opensPdf: process.env.EXPO_OS === "ios",
+        }),
+        heldFiles(),
+      );
       for (const fileId of plan.remove) dropDownload(fileId);
       const next = plan.fetch.find(
         ({ fileId }) => !tried.has(fileId) && !isTransferring(fileId),

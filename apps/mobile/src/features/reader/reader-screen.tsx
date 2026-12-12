@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, View } from "react-native";
+import { AppState, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { getBook } from "../../data/library.ts";
 import { isAtEnd, mapContents } from "../../data/pages.ts";
@@ -11,7 +11,7 @@ import {
   syncPositions,
 } from "../../data/positions.ts";
 import { localDb } from "../../local-db.ts";
-import { downloadedFileUri } from "../downloads/files.ts";
+import { downloadedFileUri, holdFile } from "../downloads/files.ts";
 import { getSession } from "../session/session.ts";
 import { twoPaneMinWidth } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
@@ -28,6 +28,11 @@ import {
   updateReaderSession,
   useReaderSession,
 } from "./reader-session.ts";
+
+function sendPositions() {
+  const { server, token } = getSession();
+  if (server && token) void syncPositions(localDb, { baseUrl: server, token });
+}
 
 export function ReaderScreen() {
   const { t } = useTranslation("reader");
@@ -55,18 +60,23 @@ export function ReaderScreen() {
   const title = book?.title ?? "";
   const pageCount = book?.pageCount ?? null;
   useEffect(() => {
+    const release = holdFile(fileId);
     openReaderSession(
       { bookId, fileId, title, pageCount, columns: firstColumns },
       () => engine.current,
     );
     return () => {
+      release();
       closeReaderSession();
-      const { server, token } = getSession();
-      if (server && token && reachable.current) {
-        void syncPositions(localDb, { baseUrl: server, token });
-      }
+      if (reachable.current) sendPositions();
     };
   }, [bookId, fileId, title, pageCount, firstColumns]);
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "background") sendPositions();
+    });
+    return () => listener.remove();
+  }, []);
   useEffect(() => updateReaderSession({ columns }), [columns]);
 
   const closeButton = (

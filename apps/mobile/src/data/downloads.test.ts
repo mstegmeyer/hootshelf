@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import {
   allowMobileData,
+  type DownloadPlan,
   type DownloadTarget,
   declineAllDownloads,
   declineDownload,
@@ -15,6 +16,7 @@ import {
   opensHere,
   planAutomaticDownloads,
   recordDownload,
+  withoutHeld,
 } from "./downloads.ts";
 import { fold } from "./fold.ts";
 import { savePosition } from "./positions.ts";
@@ -353,4 +355,19 @@ test("knows which files open here", () => {
     opensHere({ format: "pdf", isProtected: false }, noPdf),
     opensHere({ format: "pdf", isProtected: false }, pdfToo),
   ]).toEqual([true, false, false, true]);
+});
+
+test("leaves a held file out of the plan", () => {
+  const plan: DownloadPlan = {
+    fetch: [
+      { ...target("a.epub"), how: "auto" },
+      { ...target("b.epub"), how: "hand" },
+    ],
+    remove: ["a.epub", "c.epub"],
+  };
+  expect(withoutHeld(plan, new Set(["a.epub"]))).toEqual({
+    fetch: [{ ...target("b.epub"), how: "hand" }],
+    remove: ["c.epub"],
+  });
+  expect(withoutHeld(plan, new Set())).toEqual(plan);
 });

@@ -192,6 +192,17 @@ export function fileToOpen(
     : null;
 }
 
+/** The plan without the files in `held`: a file that is open is neither fetched again nor removed. */
+export function withoutHeld(
+  plan: DownloadPlan,
+  held: ReadonlySet<string>,
+): DownloadPlan {
+  return {
+    fetch: plan.fetch.filter(({ fileId }) => !held.has(fileId)),
+    remove: plan.remove.filter((fileId) => !held.has(fileId)),
+  };
+}
+
 /** What the automatic pass fetches and removes for `userId`. */
 export function planAutomaticDownloads(
   db: LocalDb,

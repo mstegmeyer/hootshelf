@@ -110,7 +110,26 @@ export function cancelDownload(fileId: string) {
   const transfer = transfers.get(fileId);
   if (!transfer) return;
   transfer.controller.abort();
+  // The re-fetch of a replaced file leaves its old copy behind otherwise.
+  const row = findDownload(localDb, fileId);
+  if (row) deleteIfThere(fileOf(fileId, row.format));
   declineDownload(localDb, transfer.file);
+}
+
+const held = new Map<string, number>();
+
+/** Marks a file as open in the reader until the returned function is called; the automatic pass leaves it alone. */
+export function holdFile(fileId: string): () => void {
+  held.set(fileId, (held.get(fileId) ?? 0) + 1);
+  return () => {
+    const count = (held.get(fileId) ?? 1) - 1;
+    if (count > 0) held.set(fileId, count);
+    else held.delete(fileId);
+  };
+}
+
+export function heldFiles(): ReadonlySet<string> {
+  return new Set(held.keys());
 }
 
 export function downloadsGeneration() {
@@ -133,6 +152,13 @@ export async function fetchFile(
   if (running) {
     if (how === "hand") running.how = "hand";
     return running.done;
+  }
+  // The person may have tapped Download and then Cancel while the pass checked the network.
+  if (
+    how === "auto" &&
+    findDownload(localDb, file.fileId)?.how === "declined"
+  ) {
+    return "cancelled";
   }
   const transfer: Transfer = {
     file,
