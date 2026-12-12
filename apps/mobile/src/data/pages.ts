@@ -48,8 +48,12 @@ export function mapContents(
   return chapters;
 }
 
+/** The tolerance counts a fraction made from a page boundary (15 / 44) as that page, not the one before. */
 export function pageAt(fraction: number, pageCount: number): number {
-  return Math.min(pageCount, Math.max(1, Math.floor(fraction * pageCount) + 1));
+  return Math.min(
+    pageCount,
+    Math.max(1, Math.floor(fraction * pageCount + EPSILON) + 1),
+  );
 }
 
 export function percentAt(fraction: number): number {

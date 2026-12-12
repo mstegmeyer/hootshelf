@@ -156,3 +156,11 @@ test("opens a file whose saved place is gone at the same fraction", () => {
   ).toBe(3);
   expect(startTarget({ href: null, fraction: 0.6 }, positions)).toBe(3);
 });
+
+test("counts a page boundary as the page that starts there", () => {
+  expect([
+    pageAt(15 / 44, 44),
+    pageAt(1 / 49, 49),
+    pageAt(29 / 100, 100),
+  ]).toEqual([16, 2, 30]);
+});
