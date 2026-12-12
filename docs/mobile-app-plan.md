@@ -27,6 +27,8 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - Every password field supports password managers; none switches autofill off.
 - Android users install an APK from the GitHub release, signed with a key of yours kept as a repository secret. Checked on an emulator only; no Android phone was at hand.
 - Larger screens (iPad, Android tablets, unfolded foldables): where the window is at least 660 points wide, Library, Reading and Loans keep their list on the left and show the chosen book on the right, and a book's page that has at least 720 points puts its sections in two columns. Narrower windows, such as a folded phone or a split-screen window, get the phone's layout. Checked on an iPad simulator and on Android emulators (tablet sizes and a foldable); no real tablet or foldable was at hand.
+- E-books can be kept on the device: "Download" in a file's menu on the book's page, over any network, with progress and Cancel; and after each refresh the file of every book you are reading downloads by itself, on Wi-Fi only unless "Download on mobile data" is on (off by default). The Downloads screen in the avatar menu lists them with their sizes and total and removes one or all. Signing out removes them; downloads run only while the app is open.
+- Positions in e-books are kept per person and file on the server; the latest wins, silently. They travel by their own endpoint, outside the queue and its "Not sent" list.
 
 ## Behaviour I assumed (say if any should differ)
 
@@ -49,13 +51,19 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 17. A queued change that depends on a refused one is refused too, and each is discarded separately in "Not sent".
 18. Android follows its own conventions where iOS follows its own: a Material tab bar, the app's own buttons in the navigation bar, a centred dialog for choice menus and the system's date dialog.
 19. Android cannot limit plain HTTP to local addresses, so its manifest allows it and the app's own address check is the only gate.
-20. On Android, downloading an e-book opens the "open with" chooser, and closing the Library's search clears the query.
+20. On Android, "Open with…" in an e-book's menu hands the file to another app, and closing the Library's search clears the query.
 21. Phones stay upright; iPads, Android tablets and unfolded foldables (a smallest width of 600dp or more) rotate.
 22. Folding, unfolding or resizing the window with a book open keeps that book open: the book beside the list becomes a page of its own and back.
 23. With no book chosen, the right side says so. Each tab remembers its chosen book until the app closes.
 24. Beside a list, the book's "Update from the catalogue" and "Edit" sit in a row above the book and scroll with it. In two columns, "Household reading" follows "Your reading" on the left.
 25. Every other screen and every sheet keeps its content in a centred column of at most 640 points.
 26. The tab bar stays where the system puts it: at the top on iPad, at the bottom on Android tablets.
+27. A book's automatic file is the one read last among those that open on the device, else its EPUB if not copy-protected, else its PDF. PDFs count as openable on iOS only.
+28. Removing the download of a book you are reading keeps it off the device until the book is no longer being read; downloading it by hand brings it back.
+29. A downloaded file whose size on the server changes (also when a metadata edit rewrote the EPUB) is fetched again by the automatic pass, whether it came by hand or by itself; the old copy stays until the new one is complete. A downloaded file that leaves the library is deleted from the device.
+30. The mobile-data switch belongs to the device and goes back to off when signing out.
+31. Downloaded e-books are kept out of iCloud and Android backups.
+32. An e-book row's actions are in one "…" menu: download or remove the download, share (iOS) or open with (Android), and delete the file from the library.
 
 ## Stack
 
@@ -77,4 +85,5 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 
 - `src/data/`: no Expo imports, so it runs in Node tests. Local tables, importer, read queries (library list with search, filters and sorts; reading lists; loans; statistics; the derived values of the books, reading and statistics services), queue, optimistic apply, refresh loop.
 - `src/app/`: routes. `src/features/<feature>/`: components, as in the web app.
+- `src/features/downloads/`: e-book files on the device. `modules/`: local Expo modules, linked by Expo's autolinking.
 - Address rules in `src/data/server-address.ts` with tests; the matching plain-HTTP exceptions in `app.config.ts`.
