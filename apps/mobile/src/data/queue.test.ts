@@ -7,6 +7,8 @@ import {
   finishBook,
   LocalRefusal,
   lendCopy,
+  listRefused,
+  logPageReached,
   logProgress,
   returnLoan,
   setReadingStatus,
@@ -518,5 +520,208 @@ describe("what screens need", () => {
         current: expect.objectContaining({ startedOn: "2026-11-01" }),
       }),
     );
+  });
+});
+
+describe("pages reached in the reader", () => {
+  const reached = (
+    h: Household,
+    page: number,
+    date = "2026-11-20",
+    bookId = h.books.dune,
+  ) => logPageReached(h.db, h.actor, { bookId, date, page });
+  const queuedPages = (h: Household) =>
+    h.db
+      .select()
+      .from(queuedChange)
+      .all()
+      .map((change) => (change.body as { page: number }).page);
+  const loggedPages = (h: Household) =>
+    (tablesOf(h.db).reading_progress as { date: string; page: number }[])
+      .map(({ date, page }) => `${date}:${page}`)
+      .sort();
+  const otherDevice = (h: Household, date: string, page: number) =>
+    ok(
+      h.admin.api.reading.books[":bookId"].progress.$post({
+        param: { bookId: h.books.dune },
+        json: { date, page },
+      }),
+    );
+
+  test("raises one waiting entry per day instead of queuing every page", async () => {
+    const h = await setup();
+    const listener = vi.fn();
+    const unsubscribe = subscribe(listener);
+    const id = reached(h, 120);
+    expect([reached(h, 121), reached(h, 125)]).toEqual([id, id]);
+    unsubscribe();
+    expect(listener).not.toHaveBeenCalled();
+    await offline(h);
+    expect(
+      h.db
+        .select()
+        .from(queuedChange)
+        .all()
+        .map((change) => change.body),
+    ).toEqual([
+      {
+        date: "2026-11-20",
+        page: 125,
+        id,
+        readingId: getMyReading(h.db, h.admin.id, h.books.dune)?.current?.id,
+        automatic: true,
+      },
+    ]);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current?.page).toBe(
+      125,
+    );
+
+    await expectSynced(h);
+    expect(loggedPages(h)).toEqual(["2026-11-02:100", "2026-11-20:125"]);
+  });
+
+  test("raises the day's entry again after it was sent", async () => {
+    const h = await setup();
+    const id = reached(h, 120);
+    await expectSynced(h);
+    expect(reached(h, 130)).toBe(id);
+    expect(waitingCount(h.db)).toBe(1);
+    await expectSynced(h);
+    expect(loggedPages(h)).toEqual(["2026-11-02:100", "2026-11-20:130"]);
+  });
+
+  test("logs nothing when going back or staying", async () => {
+    const h = await setup();
+    reached(h, 130);
+    expect([reached(h, 130), reached(h, 125), reached(h, 99)]).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect(queuedPages(h)).toEqual([130]);
+  });
+
+  test("starts a new entry on a new day and never writes the day before", async () => {
+    const h = await setup();
+    const first = reached(h, 120, "2026-11-20");
+    expect(reached(h, 140, "2026-11-21")).not.toBe(first);
+    expect(reached(h, 150, "2026-11-20")).toBe(null);
+    await expectSynced(h);
+    expect(loggedPages(h)).toEqual([
+      "2026-11-02:100",
+      "2026-11-20:120",
+      "2026-11-21:140",
+    ]);
+  });
+
+  test("logs nothing unless the book is being read and has a page count", async () => {
+    const h = await setup();
+    expect(reached(h, 10, "2026-11-20", h.books.momo)).toBe(null);
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    expect(reached(h, 10, "2026-11-20", h.books.momo)).toBe(null);
+    expect(reached(h, 601)).toBe(null);
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.dune,
+      status: "abandoned",
+      date: "2026-11-20",
+    });
+    expect(reached(h, 300)).toBe(null);
+    expect(waitingCount(h.db)).toBe(2);
+  });
+
+  test("logs nothing after the read-through was finished elsewhere", async () => {
+    const h = await setup();
+    await ok(
+      h.admin.api.reading.books[":bookId"].finish.$post({
+        param: { bookId: h.books.dune },
+        json: { date: "2026-11-19" },
+      }),
+    );
+    await expectSynced(h);
+    expect(reached(h, 300)).toBe(null);
+  });
+
+  test("does not lower a higher page another device logged", async () => {
+    const h = await setup();
+    reached(h, 120);
+    await expectSynced(h);
+    await otherDevice(h, "2026-11-20", 200);
+    expect(reached(h, 150)).not.toBe(null);
+    await expectSynced(h);
+    expect(loggedPages(h)).toEqual([
+      "2026-11-02:100",
+      "2026-11-20:120",
+      "2026-11-20:200",
+    ]);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current?.page).toBe(
+      200,
+    );
+    expect(reached(h, 180)).toBe(null);
+  });
+
+  test("does not log a day before another device's later entry", async () => {
+    const h = await setup();
+    reached(h, 120, "2026-11-20");
+    await offline(h);
+    await otherDevice(h, "2026-11-21", 110);
+    await expectSynced(h);
+    expect(loggedPages(h)).toEqual(["2026-11-02:100", "2026-11-21:110"]);
+  });
+
+  test("sends a raise made while the entry is being sent afterwards", async () => {
+    const h = await setup();
+    const id = reached(h, 120);
+    let raised: string | null | undefined;
+    h.net.fault = (request) => {
+      if (raised === undefined && request.url.endsWith("/progress")) {
+        raised = reached(h, 130);
+      }
+      return undefined;
+    };
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(raised).toBe(id);
+    expect(waitingCount(h.db)).toBe(0);
+    await expectSynced(h);
+    expect(loggedPages(h)).toEqual(["2026-11-02:100", "2026-11-20:130"]);
+  });
+
+  test("drops an automatic entry the server refuses, unlike one made by hand", async () => {
+    const h = await setup();
+    reached(h, 120);
+    logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 130,
+    });
+    await offline(h);
+    await ok(
+      h.admin.api.reading.books[":bookId"].$delete({
+        param: { bookId: h.books.dune },
+      }),
+    );
+    h.net.fault = () => undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({ kind: "progress", page: 130 }),
+    ]);
+    expect(waitingCount(h.db)).toBe(0);
+  });
+
+  test("drops an automatic entry beyond a page count lowered elsewhere", async () => {
+    const h = await setup();
+    reached(h, 550);
+    await offline(h);
+    await ok(
+      h.admin.api.books[":id"].$patch({
+        param: { id: h.books.dune },
+        json: { pageCount: 500 },
+      }),
+    );
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([]);
   });
 });

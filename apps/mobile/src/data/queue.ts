@@ -7,6 +7,7 @@
 import { and, asc, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { InferRequestType } from "hono/client";
 import type { createApi } from "./api.ts";
+import { dayEntry, raisesProgress } from "./auto-progress.ts";
 import {
   book,
   type ChangeKind,
@@ -50,6 +51,7 @@ type Bodies = {
     pageCount?: number;
     id: string;
     readingId: string;
+    automatic?: true;
   } & ApiBodies["progress"];
   finish: {
     date: string | null;
@@ -71,7 +73,12 @@ type About = { bookId: string; title: string };
 type Refs = {
   /** `readingId`: the read-through the change creates or changes. */
   status: About & { readingId: string };
-  progress: About & { readingId: string; progressId: string };
+  /** `automatic`: the day's entry the reader raises; a refusal drops it. */
+  progress: About & {
+    readingId: string;
+    progressId: string;
+    automatic?: true;
+  };
   /**
    * `progressId` names the final entry on the phone only: the server makes
    * its own id for it.
@@ -313,6 +320,97 @@ export function logProgress(
   }).refs.progressId;
 }
 
+const progressOf = (db: LocalDb, readingId: string) =>
+  db
+    .select({
+      id: readingProgress.id,
+      date: readingProgress.date,
+      page: readingProgress.page,
+    })
+    .from(readingProgress)
+    .where(eq(readingProgress.readingId, readingId))
+    .all();
+
+/**
+ * Logs a page reached by turning pages in the reader: raises the day's entry
+ * of the current read-through, or adds it. Returns the entry's id, or null
+ * when nothing was logged. Tells no subscribers: it runs on every page turn.
+ */
+export function logPageReached(
+  db: LocalDb,
+  actor: Actor,
+  input: { bookId: string; date: string; page: number },
+) {
+  const { bookId, date, page } = input;
+  if (!isDay(date) || !isPage(page, 1)) return null;
+  return db.transaction((tx) => {
+    const found = findBook(tx, bookId);
+    if (!found?.pageCount || page > found.pageCount) return null;
+    const current = currentReading(tx, actor.userId, bookId);
+    if (current?.status !== "reading") return null;
+    const entries = progressOf(tx, current.id);
+    if (!raisesProgress(entries, date, page)) return null;
+    const id = dayEntry(entries, date)?.id ?? actor.newId();
+    // A run raises `attempts` before it sends and deletes the row once
+    // answered, so only a row it has not taken may carry the new page.
+    const waitingEntry = tx
+      .select()
+      .from(queuedChange)
+      .where(
+        and(
+          eq(queuedChange.state, "waiting"),
+          eq(queuedChange.kind, "progress"),
+          eq(queuedChange.attempts, 0),
+        ),
+      )
+      .all()
+      .map(asChange)
+      .find(
+        (change) =>
+          change.kind === "progress" &&
+          change.refs.automatic &&
+          change.refs.progressId === id,
+      );
+    const row = waitingEntry
+      ? tx
+          .update(queuedChange)
+          .set({ body: { ...waitingEntry.body, page } })
+          .where(eq(queuedChange.seq, waitingEntry.seq))
+          .returning()
+          .get()
+      : tx
+          .insert(queuedChange)
+          .values({
+            kind: "progress",
+            method: "POST",
+            path: `${readingPath(bookId)}/progress`,
+            body: {
+              date,
+              page,
+              id,
+              readingId: current.id,
+              automatic: true,
+            },
+            tables: ["readingProgress"],
+            refs: {
+              bookId,
+              title: found.title,
+              readingId: current.id,
+              progressId: id,
+              automatic: true,
+            },
+            userId: actor.userId,
+            state: "waiting",
+            queuedAt: Date.now(),
+            attempts: 0,
+          })
+          .returning()
+          .get();
+    applyChange(tx, asChange(row));
+    return id;
+  });
+}
+
 /**
  * Marks the book as read on `date`, null when the user does not remember;
  * on a book already read this changes the date. `pageCount` is saved on a
@@ -525,14 +623,20 @@ function applyStatus(
   }
 }
 
-function applyProgress(db: LocalDb, { body, refs, userId }: Of<"progress">) {
+function applyProgress(db: LocalDb, change: Of<"progress">) {
+  const { body, refs, userId } = change;
   const found = findBook(db, refs.bookId);
   if (!found) return;
   const recorded = db
-    .select({ id: readingProgress.id })
+    .select({
+      readingId: readingProgress.readingId,
+      date: readingProgress.date,
+    })
     .from(readingProgress)
     .where(eq(readingProgress.id, body.id))
     .get();
+  if (body.automatic)
+    return applyAutomaticProgress(db, found, recorded, change);
   if (recorded) return;
   const owner = readingOwner(db, body.readingId);
   if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
@@ -547,6 +651,33 @@ function applyProgress(db: LocalDb, { body, refs, userId }: Of<"progress">) {
       page: body.page,
     })
     .run();
+}
+
+/** The server's rule for `automatic`: the entry is raised, never lowered, never behind a later day. */
+function applyAutomaticProgress(
+  db: LocalDb,
+  found: { id: string; pageCount: number | null },
+  recorded: { readingId: string; date: string } | undefined,
+  { body, refs, userId }: Of<"progress">,
+) {
+  const readingId = recorded?.readingId ?? body.readingId;
+  const owner = readingOwner(db, readingId);
+  if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
+  const pageCount = found.pageCount ?? body.pageCount;
+  if (pageCount && body.page > pageCount) return;
+  const date = recorded?.date ?? body.date;
+  if (!raisesProgress(progressOf(db, readingId), date, body.page)) return;
+  completePageCount(db, found, body.pageCount);
+  if (recorded) {
+    db.update(readingProgress)
+      .set({ page: body.page })
+      .where(eq(readingProgress.id, body.id))
+      .run();
+  } else {
+    db.insert(readingProgress)
+      .values({ id: body.id, readingId, date, page: body.page })
+      .run();
+  }
 }
 
 function applyFinish(
@@ -694,6 +825,12 @@ function applyChange(db: LocalDb, change: Change) {
     case "return":
       return applyReturn(db, change);
   }
+}
+
+/** Whether a refusal drops the change instead of listing it under "Not sent": automatic progress. */
+export function droppedWhenRefused(change: typeof queuedChange.$inferSelect) {
+  const { kind, refs } = asChange(change);
+  return kind === "progress" && refs.automatic === true;
 }
 
 const waiting = (db: LocalDb) =>

@@ -5,7 +5,7 @@
 import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { createApi } from "./api.ts";
 import { applyPull, pullRequest, syncFormat } from "./pull.ts";
-import { reapplyWaiting } from "./queue.ts";
+import { droppedWhenRefused, reapplyWaiting } from "./queue.ts";
 import {
   emptyLocalDb,
   type LocalDb,
@@ -215,7 +215,8 @@ async function errorOf(res: Response) {
 
 /**
  * Takes a change out of the waiting ones: gone when sent, kept with the
- * server's error when refused. Either way the next pull brings the tables it
+ * server's error when refused (an automatic progress entry is dropped
+ * instead: the person never made it by hand). Either way the next pull brings the tables it
  * touched as the server has them, whatever the server made of it.
  */
 function settle(
@@ -302,7 +303,7 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
       continue;
     }
     if (!refusal) return failed(res);
-    settle(db, change, refusal);
+    settle(db, change, droppedWhenRefused(change) ? undefined : refusal);
   }
 
   const request = pullRequest(db);
