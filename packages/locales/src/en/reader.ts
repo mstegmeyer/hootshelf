@@ -19,6 +19,12 @@ const reader = {
   noResults: "No results",
   searchUnsupported: "This book cannot be searched.",
   hitPage: "page {{page}}",
+  look: "Text and theme",
+  textSize: "Text size",
+  theme: "Theme",
+  themes: { light: "Light", sepia: "Sepia", dark: "Dark", auto: "Auto" },
+  typeface: "Typeface",
+  typefaces: { book: "Book's own", literata: "Literata", system: "System" },
   position: "Position in the book",
 };
 

@@ -92,6 +92,10 @@ export default function RootLayout() {
           <Stack.Screen name="reader-contents" options={readerSheet} />
           <Stack.Screen name="reader-search" options={readerSheet} />
           <Stack.Screen
+            name="reader-look"
+            options={{ ...readerSheet, sheetAllowedDetents: "fitToContents" }}
+          />
+          <Stack.Screen
             name="add-book"
             options={{
               ...modal,

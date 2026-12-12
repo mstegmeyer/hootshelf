@@ -147,6 +147,12 @@ export function ReaderScreen() {
               symbol="magnifyingglass"
               onPress={() => router.push("/reader-search")}
             />
+            <ReaderButton
+              label={t("look")}
+              palette={palette}
+              text="Aa"
+              onPress={() => router.push("/reader-look")}
+            />
           </TopBar>
           {session && <ScrubPanel session={session} palette={palette} />}
         </Animated.View>

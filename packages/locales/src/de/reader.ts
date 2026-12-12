@@ -21,5 +21,11 @@ export default {
   noResults: "Keine Treffer",
   searchUnsupported: "Dieses Buch lässt sich nicht durchsuchen.",
   hitPage: "Seite {{page}}",
+  look: "Text und Farben",
+  textSize: "Schriftgröße",
+  theme: "Farben",
+  themes: { light: "Hell", sepia: "Sepia", dark: "Dunkel", auto: "Auto" },
+  typeface: "Schrift",
+  typefaces: { book: "Wie im Buch", literata: "Literata", system: "System" },
   position: "Stelle im Buch",
 } satisfies Translation<"reader">;
