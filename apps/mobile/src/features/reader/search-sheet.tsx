@@ -63,8 +63,9 @@ export function SearchSheet() {
         options={{ contentStyle: { backgroundColor: palette.sheet } }}
       />
       <TextInput
+        autoCapitalize="none"
         autoCorrect={false}
-        autoFocus={!search}
+        autoFocus
         clearButtonMode="while-editing"
         defaultValue={search?.query}
         keyboardAppearance={theme === "dark" ? "dark" : "light"}
