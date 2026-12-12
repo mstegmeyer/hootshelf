@@ -109,6 +109,14 @@ export function ReaderScreen() {
     return () => listener.remove();
   }, []);
   useEffect(() => updateReaderSession({ columns }), [columns]);
+  // Reflowing the text makes the engine report a place that is not a page turn.
+  const reflowKey = `${textSize}|${typeface}|${columns}`;
+  const shownReflow = useRef(reflowKey);
+  useEffect(() => {
+    if (shownReflow.current === reflowKey) return;
+    shownReflow.current = reflowKey;
+    readerJumping();
+  }, [reflowKey]);
   useEffect(() => {
     const keep = (on: boolean) => {
       screenReader.current = on;

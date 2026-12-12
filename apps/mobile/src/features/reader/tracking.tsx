@@ -77,7 +77,9 @@ export function useReaderTracking(bookId: string) {
   const session = useReaderSession();
   const shown = session?.place != null;
   const asked = useRef(false);
-  const start = useStartReading(bookId);
+  const startNow = useStartReading(bookId);
+  const start = useRef(startNow);
+  start.current = startNow;
 
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
@@ -115,9 +117,9 @@ export function useReaderTracking(bookId: string) {
         style: "cancel",
         onPress: () => answerJustLooking(localDb, userId, bookId),
       },
-      { text: startLabel, isPreferred: true, onPress: start },
+      { text: startLabel, isPreferred: true, onPress: () => start.current() },
     ]);
-  }, [shown, userId, bookId, t, tReading, start]);
+  }, [shown, userId, bookId, t, tReading]);
 }
 
 /** The top bar's "…" with "Start reading" or "Read again"; nothing while the book is being read. */
