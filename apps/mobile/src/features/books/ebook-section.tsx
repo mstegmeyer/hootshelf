@@ -3,10 +3,18 @@ import { Directory, File, Paths } from "expo-file-system";
 import { usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Alert, Share, StyleSheet, Text, View } from "react-native";
+import { isDownloaded } from "../../data/downloads.ts";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
 import { RowButton, TextButton } from "../connect/form-controls.tsx";
+import { startDownload } from "../downloads/downloads.ts";
+import {
+  cancelDownload,
+  removeDownload,
+  useDownloadProgress,
+} from "../downloads/files.ts";
 import {
   ApiError,
   callServer,
@@ -17,7 +25,9 @@ import {
 } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { getSession } from "../session/session.ts";
+import { showActionMenu } from "../shell/action-menu";
 import { openBook } from "../shell/chosen-book.ts";
+import { MoreButton } from "../shell/more-button.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import {
   discard,
@@ -175,11 +185,13 @@ function FileRow({
   reachable: boolean;
   onLeave: () => void;
 }) {
-  const { t } = useTranslation(["books", "common"]);
+  const { t } = useTranslation(["books", "common", "downloads", "sync"]);
   const format = useFormat();
   const errorMessage = useErrorMessage();
   const showError = (error: Error) => Alert.alert(errorMessage(error));
-  const download = useMutation({
+  const downloaded = useLocalData((db) => isDownloaded(db, file.id));
+  const progress = useDownloadProgress(file.id);
+  const share = useMutation({
     mutationFn: () => shareFile(book.id, file.id),
     onError: showError,
   });
@@ -196,6 +208,20 @@ function FileRow({
     },
     onError: showError,
   });
+  const download = async () => {
+    const result = await startDownload({
+      fileId: file.id,
+      bookId: book.id,
+      format: file.format,
+      size: file.size,
+    });
+    if (result === "unreachable") {
+      refresh();
+      Alert.alert(t("common:errors.network"));
+    } else if (result === "refused") {
+      Alert.alert(t("common:errors.generic"));
+    }
+  };
   const last = book.copies.length === 0 && book.files.length === 1;
   const confirmRemove = () =>
     Alert.alert(
@@ -210,6 +236,42 @@ function FileRow({
         },
       ],
     );
+
+  const openMenu = () =>
+    showActionMenu({
+      title: t("ebook.file", {
+        format: file.format.toUpperCase(),
+        size: format.fileSize(file.size),
+      }),
+      message: reachable ? undefined : t("sync:needsServer"),
+      cancel: t("common:form.cancel"),
+      actions: [
+        downloaded
+          ? {
+              label: t("downloads:remove"),
+              onPress: () => removeDownload(file.id),
+            }
+          : {
+              label: t("downloads:download"),
+              disabled: !reachable,
+              onPress: download,
+            },
+        {
+          label:
+            process.env.EXPO_OS === "android"
+              ? t("downloads:openWith")
+              : t("downloads:share"),
+          disabled: !reachable || share.isPending,
+          onPress: () => share.mutate(),
+        },
+        {
+          label: t("ebook.removeSubmit"),
+          destructive: true,
+          disabled: !reachable || remove.isPending,
+          onPress: confirmRemove,
+        },
+      ],
+    });
 
   return (
     <View style={[styles.row, !first && styles.rowLine]}>
@@ -228,19 +290,30 @@ function FileRow({
           {file.isProtected && (
             <Text style={styles.rowDetail}>{t("ebook.protected")}</Text>
           )}
+          {downloaded && (
+            <Text style={styles.rowDetail}>{t("downloads:downloaded")}</Text>
+          )}
+          {progress !== null && (
+            <Text style={styles.rowDetail}>
+              {t("downloads:progress", { percent: Math.round(progress * 100) })}
+            </Text>
+          )}
         </View>
       </View>
       <View style={styles.actions}>
-        <RowButton
-          label={t("ebook.download")}
-          disabled={!reachable || download.isPending}
-          onPress={() => download.mutate()}
-        />
-        <RowButton
-          label={t("ebook.remove")}
-          disabled={!reachable || remove.isPending}
-          onPress={confirmRemove}
-        />
+        {progress !== null ? (
+          <RowButton
+            label={t("common:form.cancel")}
+            onPress={() => cancelDownload(file.id)}
+          />
+        ) : (
+          <MoreButton
+            label={t("downloads:fileMenu", {
+              format: file.format.toUpperCase(),
+            })}
+            onPress={openMenu}
+          />
+        )}
       </View>
     </View>
   );
