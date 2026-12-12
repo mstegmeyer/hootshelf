@@ -22,6 +22,7 @@ import {
   signedIn,
   useSession,
 } from "../session/session.ts";
+import { readableColumn } from "../shell/layout.ts";
 import { Field, PrimaryButton } from "./form-controls.tsx";
 import {
   checkServer,
@@ -343,7 +344,12 @@ function SetupForm({ server, firstField }: FormProps) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ground },
-  content: { paddingTop: 42, paddingHorizontal: 24, gap: 20 },
+  content: {
+    ...readableColumn,
+    paddingTop: 42,
+    paddingHorizontal: 24,
+    gap: 20,
+  },
   logo: { flexDirection: "row", alignItems: "center", gap: 10 },
   mark: { width: 28, height: 28, borderRadius: 6 },
   appName: {

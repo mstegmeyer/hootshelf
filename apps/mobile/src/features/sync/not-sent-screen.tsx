@@ -12,6 +12,7 @@ import { localDb } from "../../local-db.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox } from "../books/section.tsx";
+import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
 
 /** The changes the server refused, each with why, until they are discarded. */
@@ -132,7 +133,7 @@ function reason(t: TFunction<"sync">, change: RefusedChange) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 12 },
+  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
   intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
   card: {
     paddingVertical: 14,

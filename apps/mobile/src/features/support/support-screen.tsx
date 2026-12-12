@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../theme.ts";
 import { PrimaryButton } from "../connect/form-controls.tsx";
+import { readableColumn } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
 
 const tipOptions = [
@@ -141,7 +142,7 @@ export function SupportScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 16 },
+  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
   intro: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   card: {
     gap: 14,

@@ -48,6 +48,7 @@ import {
 } from "../connect/form-controls.tsx";
 import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { readableColumn } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { toDestination } from "./destination.ts";
@@ -534,6 +535,7 @@ const styles = StyleSheet.create({
     color: lightText,
   },
   sheet: {
+    ...readableColumn,
     maxHeight: "75%",
     flexShrink: 1,
     paddingTop: 20,

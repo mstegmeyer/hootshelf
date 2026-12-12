@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { fromIsoDate, toIsoDate, useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
+import { readableColumn } from "./layout.ts";
 
 /**
  * The content of a sheet that changes something, as the AppProgress and
@@ -149,6 +150,7 @@ export function DateField({
 const styles = StyleSheet.create({
   scroll: { flexGrow: 0 },
   content: {
+    ...readableColumn,
     paddingTop: 28,
     paddingHorizontal: 20,
     paddingBottom: 16,

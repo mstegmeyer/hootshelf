@@ -17,6 +17,7 @@ import {
 import { GenreRow } from "../genres/genre-row.tsx";
 import { toOwnership } from "../scan/destination.ts";
 import { errorCode, useErrorMessage } from "../server/call.ts";
+import { readableColumn } from "../shell/layout.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { Toolbar } from "../shell/toolbar";
@@ -555,7 +556,7 @@ export function Problem({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 32, gap: 20 },
+  content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 20 },
   tab: { gap: 20 },
   footer: { gap: 12 },
   withFile: { gap: 4, alignItems: "flex-start" },

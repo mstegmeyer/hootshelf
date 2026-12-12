@@ -11,6 +11,7 @@ import { NoneBox } from "../books/section.tsx";
 import { Field, TextButton } from "../connect/form-controls.tsx";
 import { formatPath } from "../locations/path.ts";
 import { useSession } from "../session/session.ts";
+import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
 
 const resultLimit = 8;
@@ -183,7 +184,7 @@ function CopyChoice({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 32 },
+  content: { ...readableColumn, padding: 20, paddingBottom: 32 },
   search: { gap: 16 },
   results: {
     borderWidth: 1,

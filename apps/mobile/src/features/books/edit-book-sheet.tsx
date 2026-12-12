@@ -21,6 +21,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { RowButton } from "../connect/form-controls.tsx";
 import { ApiError, callServer, sendFile } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useBookErrorMessage } from "./add-book-flow.ts";
@@ -184,7 +185,7 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 32, gap: 16 },
+  content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 16 },
   title: {
     fontFamily: fonts.title,
     fontSize: 24,

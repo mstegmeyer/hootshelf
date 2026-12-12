@@ -23,6 +23,7 @@ import {
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
+import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
@@ -225,7 +226,7 @@ function useUserMenu() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 16 },
+  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
   subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   error: { fontSize: 14, lineHeight: 20, color: colors.danger },
   row: {

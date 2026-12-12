@@ -9,6 +9,7 @@ import { Field, PrimaryButton } from "../connect/form-controls.tsx";
 import { errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
+import { readableColumn } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
 import { useServerReachable } from "../sync/refresh.ts";
 import { postAuth, updateSession } from "./auth-call.ts";
@@ -173,7 +174,7 @@ function PasswordCard({ reachable }: { reachable: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 16 },
+  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
   subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   card: {
     gap: 14,

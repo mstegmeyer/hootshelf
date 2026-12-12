@@ -137,6 +137,9 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.32)",
   },
   card: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     maxHeight: "80%",
     paddingTop: 24,
     paddingBottom: 12,

@@ -16,6 +16,7 @@ import { NoneBox, Rows } from "../books/section.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
+import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { Toolbar } from "../shell/toolbar";
 import {
@@ -154,7 +155,7 @@ function useGenreMenu() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 16 },
+  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
   subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   row: {
     flexDirection: "row",

@@ -11,6 +11,7 @@ import { getAdded, useAdded } from "../books/added.ts";
 import { NoneBox } from "../books/section.tsx";
 import { RowButton, TextButton } from "../connect/form-controls.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
 import { useDescribeDestination } from "./destination.ts";
@@ -108,7 +109,7 @@ function Entry({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 12 },
+  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
   intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
   added: { fontSize: 15, lineHeight: 22, color: colors.accent },
   card: {

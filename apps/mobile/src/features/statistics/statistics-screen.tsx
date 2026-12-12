@@ -16,6 +16,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
 import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
+import { readableColumn } from "../shell/layout.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { usePullToRefresh } from "../sync/refresh.ts";
 import { BarRows } from "./bar-rows.tsx";
@@ -220,7 +221,7 @@ function Tile({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 12 },
+  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
   subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   stepper: {
     flexDirection: "row",

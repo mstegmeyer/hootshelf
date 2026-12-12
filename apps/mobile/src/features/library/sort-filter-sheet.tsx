@@ -7,6 +7,7 @@ import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { PrimaryButton, SecondaryButton } from "../connect/form-controls.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
+import { readableColumn } from "../shell/layout.ts";
 import {
   availabilities,
   changeLibraryQuery,
@@ -150,7 +151,12 @@ function Choices<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 24, paddingHorizontal: 20, gap: 12 },
+  content: {
+    ...readableColumn,
+    paddingTop: 24,
+    paddingHorizontal: 20,
+    gap: 12,
+  },
   title: {
     fontFamily: fonts.title,
     fontSize: 24,

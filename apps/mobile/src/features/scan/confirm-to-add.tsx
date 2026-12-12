@@ -12,6 +12,7 @@ import { AddQuestion } from "../books/add-question.tsx";
 import { reportAdded } from "../books/added.ts";
 import { SecondaryButton, TextButton } from "../connect/form-controls.tsx";
 import { errorCode, useErrorMessage } from "../server/call.ts";
+import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
 import { toOwnership } from "./destination.ts";
 import { FoundCard } from "./found-card.tsx";
@@ -127,6 +128,6 @@ export function ConfirmToAddSheet() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 32, gap: 14 },
+  content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 14 },
   muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
 });
