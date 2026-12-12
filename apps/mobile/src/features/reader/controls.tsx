@@ -1,10 +1,140 @@
 import { Image } from "expo-image";
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  chapterAt,
+  pageAt,
+  pagesLeftInChapter,
+  percentAt,
+} from "../../data/pages.ts";
+import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
+import { readableColumn } from "../shell/layout.ts";
+import { footerBottom } from "./footer.tsx";
 import type { Palette } from "./palette.ts";
+import { jumpInReader, type ReaderSession } from "./reader-session.ts";
+import { ReaderSlider } from "./slider.tsx";
+
+const scrubPanelHeight = 112;
+
+export function ScrubPanel({
+  session,
+  palette,
+}: {
+  session: ReaderSession;
+  palette: Palette;
+}) {
+  const { t } = useTranslation("reader");
+  const { number } = useFormat();
+  const insets = useSafeAreaInsets();
+  const [dragged, setDragged] = useState<number | null>(null);
+  const { place, pageCount, chapters, title } = session;
+  if (!place) return null;
+  const f = dragged ?? place.fraction;
+
+  const index = chapterAt(chapters, f);
+  const chapter = index === null ? title : (chapters[index]?.title ?? title);
+  const percent = t("percent", { percent: number(percentAt(f)) });
+  const left =
+    pageCount !== null && chapters.length > 0
+      ? pagesLeftInChapter(chapters, f, pageCount)
+      : null;
+
+  return (
+    <View
+      style={[styles.scrubWrap, { bottom: insets.bottom + 8 }]}
+      pointerEvents="box-none"
+    >
+      <View
+        style={[
+          styles.scrub,
+          readableColumn,
+          { backgroundColor: palette.glass, borderColor: palette.line },
+        ]}
+      >
+        <View style={styles.scrubRow}>
+          <Text
+            numberOfLines={1}
+            style={[styles.chapter, { color: palette.ink }]}
+          >
+            {chapter}
+          </Text>
+          <Text style={[styles.small, { color: palette.muted }]}>
+            {percent}
+          </Text>
+        </View>
+        <ReaderSlider
+          value={f}
+          min={0}
+          max={1}
+          label={t("position")}
+          valueText={percent}
+          palette={palette}
+          onChange={setDragged}
+          onRelease={(value) => {
+            setDragged(null);
+            jumpInReader({ fraction: value });
+          }}
+        />
+        {pageCount !== null && (
+          <View style={styles.scrubRow}>
+            <Text style={[styles.small, { color: palette.muted }]}>
+              {t("pageLine", {
+                page: number(pageAt(f, pageCount)),
+                count: number(pageCount),
+              })}
+            </Text>
+            {left !== null && (
+              <Text style={[styles.small, { color: palette.muted }]}>
+                {t("leftInChapter", { count: left })}
+              </Text>
+            )}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+export function BackTo({
+  session,
+  palette,
+}: {
+  session: ReaderSession;
+  palette: Palette;
+}) {
+  const { t } = useTranslation("reader");
+  const { number } = useFormat();
+  const insets = useSafeAreaInsets();
+  const { backTo, pageCount, controlsShown } = session;
+  if (!backTo) return null;
+  const label =
+    pageCount === null
+      ? t("backToPercent", { percent: number(percentAt(backTo.fraction)) })
+      : t("backToPage", { page: number(pageAt(backTo.fraction, pageCount)) });
+  const bottom = controlsShown
+    ? insets.bottom + 8 + scrubPanelHeight + 12
+    : footerBottom(insets.bottom) + 32;
+
+  return (
+    <View style={[styles.backWrap, { bottom }]} pointerEvents="box-none">
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => jumpInReader({ locator: backTo.locator }, false)}
+        style={({ pressed }) => [
+          styles.back,
+          { backgroundColor: palette.glass, borderColor: palette.line },
+          pressed && styles.pressed,
+        ]}
+      >
+        <Text style={[styles.backText, { color: palette.ink }]}>{label}</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 /** A round 44 pt button on glass: an SF Symbol or a short text. */
 export function ReaderButton({
@@ -125,4 +255,30 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.5 },
   symbol: { width: 20, height: 20 },
   text: { fontSize: 17, fontWeight: "600" },
+  scrubWrap: { position: "absolute", left: 16, right: 16 },
+  scrub: {
+    minHeight: scrubPanelHeight,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 10,
+  },
+  scrubRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+    gap: 12,
+  },
+  chapter: { flex: 1, fontSize: 15, fontWeight: "600" },
+  small: { fontSize: 13, fontVariant: ["tabular-nums"] },
+  backWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  back: {
+    height: 36,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: "center",
+  },
+  backText: { fontSize: 14, fontWeight: "600" },
 });

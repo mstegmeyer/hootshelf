@@ -1,0 +1,74 @@
+import { useTranslation } from "react-i18next";
+import { StyleSheet, Text } from "react-native";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { pagesLeftInChapter, percentAt, shownPages } from "../../data/pages.ts";
+import { useFormat } from "../../format.ts";
+import type { Palette } from "./palette.ts";
+import type { ReaderSession } from "./reader-session.ts";
+
+export const footerBottom = (bottomInset: number) =>
+  Math.max(bottomInset - 6, 12);
+
+export function ReaderFooter({
+  session,
+  palette,
+}: {
+  session: ReaderSession;
+  palette: Palette;
+}) {
+  const { t } = useTranslation("reader");
+  const { number } = useFormat();
+  const insets = useSafeAreaInsets();
+  const { place, range, pageCount, columns, chapters } = session;
+  if (!place) return null;
+  const f = place.fraction;
+
+  const left =
+    pageCount !== null && chapters.length > 0
+      ? pagesLeftInChapter(chapters, f, pageCount)
+      : null;
+  let right: string;
+  if (pageCount === null) {
+    right = t("percent", { percent: number(percentAt(f)) });
+  } else {
+    const { first, last } = shownPages(
+      { start: f, end: range?.end ?? f },
+      pageCount,
+      columns,
+    );
+    right =
+      last > first
+        ? t("pagesOf", {
+            first: number(first),
+            last: number(last),
+            count: number(pageCount),
+          })
+        : t("pageOf", { page: number(first), count: number(pageCount) });
+  }
+
+  return (
+    <Animated.View
+      entering={FadeIn.duration(150)}
+      exiting={FadeOut.duration(150)}
+      pointerEvents="none"
+      style={[styles.row, { bottom: footerBottom(insets.bottom) }]}
+    >
+      <Text style={[styles.text, { color: palette.muted }]}>
+        {left === null ? "" : t("pagesLeft", { count: left })}
+      </Text>
+      <Text style={[styles.text, { color: palette.muted }]}>{right}</Text>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  text: { fontSize: 13, fontVariant: ["tabular-nums"] },
+});

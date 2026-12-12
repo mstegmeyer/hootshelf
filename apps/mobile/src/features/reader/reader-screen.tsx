@@ -16,9 +16,10 @@ import { getSession } from "../session/session.ts";
 import { twoPaneMinWidth } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { useServerReachable } from "../sync/refresh.ts";
-import { ReaderButton, TopBar } from "./controls.tsx";
+import { BackTo, ReaderButton, ScrubPanel, TopBar } from "./controls.tsx";
 import { ReaderEngine } from "./engine";
 import type { EngineHandle } from "./engine-types.ts";
+import { ReaderFooter } from "./footer.tsx";
 import { useReaderLook } from "./palette.ts";
 import {
   closeReaderSession,
@@ -138,8 +139,13 @@ export function ReaderScreen() {
             palette={palette}
             onClose={() => router.back()}
           />
+          {session && <ScrubPanel session={session} palette={palette} />}
         </Animated.View>
       )}
+      {session && !controlsShown && (
+        <ReaderFooter session={session} palette={palette} />
+      )}
+      {session && <BackTo session={session} palette={palette} />}
     </View>
   );
 }
