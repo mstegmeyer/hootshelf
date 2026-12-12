@@ -8,7 +8,12 @@ test("offers the demo accounts on the sign-in page", async ({ page }) => {
     page.getByRole("heading", { name: "Try the demo" }),
   ).toBeVisible();
   await expect(page.getByText("mara@example.com")).toBeVisible();
-  await expect(page.getByText("hootshelf").first()).toBeVisible();
+  await expect(
+    page.getByText(
+      "Sign in with one of these accounts. The password for all of them is hootshelf.",
+      { exact: true },
+    ),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Sign in as Ben" }).click();
   await expect(page).toHaveURL(/\/library$/);

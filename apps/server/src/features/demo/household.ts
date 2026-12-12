@@ -419,6 +419,7 @@ export const wanted: { member: Member; book: string }[] = [
   { member: "mara", book: "unendliche" },
   { member: "ben", book: "kite" },
   { member: "theo", book: "dune" },
+  { member: "theo", book: "1984" },
 ];
 
 export const abandoned: { member: Member; book: string; on: string }[] = [
