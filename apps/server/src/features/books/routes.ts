@@ -1,14 +1,16 @@
 import { createReadStream } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { createRoute, z } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
+import { createMiddleware } from "hono/factory";
 import { ApiError } from "../../api/errors.ts";
 import { errors, json } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
-import { createRouter } from "../../api/router.ts";
+import { type AppEnv, createRouter } from "../../api/router.ts";
 import { bookFormats, fileFormats, readingStatuses } from "../../db/schema.ts";
 import { ContactInput } from "../contacts/routes.ts";
+import { assertRoom, demoMaxFileBytes } from "../demo/limits.ts";
 import { GenreRef } from "../genres/routes.ts";
 import { withGuesses } from "../metadata/guesses.ts";
 import { Candidate } from "../metadata/routes.ts";
@@ -46,15 +48,24 @@ import {
 
 const maxCoverBytes = 10 * 1024 * 1024;
 
-const limitFileSize = bodyLimit({
-  maxSize: maxFileBytes,
-  onError: () => {
-    throw new ApiError(
-      413,
-      "file_too_large",
-      `Files can be up to ${maxFileBytes / 1024 / 1024} MB`,
-    );
-  },
+const fileSizeLimit = (maxSize: number) =>
+  bodyLimit({
+    maxSize,
+    onError: () => {
+      throw new ApiError(
+        413,
+        "file_too_large",
+        `Files can be up to ${maxSize / 1024 / 1024} MB`,
+      );
+    },
+  });
+const normalFileLimit = fileSizeLimit(maxFileBytes);
+const demoFileLimit = fileSizeLimit(demoMaxFileBytes);
+
+const limitFileSize = createMiddleware<AppEnv>(async (c, next) => {
+  if (!c.var.demo) return normalFileLimit(c, next);
+  await assertRoom([dirname(c.var.db.$client.name), c.var.libraryDir]);
+  return demoFileLimit(c, next);
 });
 
 const FileUpload = z.object({
