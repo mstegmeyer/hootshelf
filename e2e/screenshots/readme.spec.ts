@@ -7,6 +7,19 @@ import {
   type Page,
 } from "@playwright/test";
 import sharp from "sharp";
+import {
+  abandoned,
+  borrowed,
+  borrowedFrom,
+  type DemoBook,
+  finished,
+  lent,
+  owned,
+  type Place,
+  reading,
+  wanted,
+  wished,
+} from "../../apps/server/src/features/demo/household.ts";
 import { createLocation } from "../catalogue.ts";
 import {
   admin,
@@ -17,20 +30,13 @@ import {
 } from "../fixtures.ts";
 import { lendCopy } from "../loans.ts";
 import { addProgress, finishBook, setStatus, signIn } from "../reading.ts";
-import {
-  borrowed,
-  type DemoBook,
-  finishedByBen,
-  finishedByMara,
-  lookedUp,
-  owned,
-  type Place,
-  wished,
-} from "./demo-library.ts";
 
 // Retakes the README's screenshots: `pnpm screenshots`. It fills a fresh
 // server with the demo household and writes the pictures to docs/screenshots.
 // The covers come from Open Library, so it needs the network.
+
+/** The book looked up in the "Add a book" picture; not in the library. */
+const lookedUp = { isbn: "9780765326355", title: "The Way of Kings" };
 
 const out = join(import.meta.dirname, "../../docs/screenshots");
 // The demo's dates are fixed, so the browser's today is too; otherwise the
@@ -109,35 +115,37 @@ async function seed(page: Page, ben: APIRequestContext) {
     });
   }
   await add(borrowed, {
-    borrowedFrom: { name: "Aylin" },
-    borrowedOn: "2026-10-28",
+    borrowedFrom: { name: borrowedFrom.name },
+    borrowedOn: borrowedFrom.on,
   });
   await add(wished, { wantToRead: true });
   const id = (key: string) => ids[key] ?? "";
 
-  for (const [key, date] of finishedByMara) {
-    await finishBook(mara, id(key), date);
+  const people = { mara, ben };
+  for (const [name, member] of Object.entries(people) as [
+    keyof typeof people,
+    APIRequestContext,
+  ][]) {
+    for (const [key, date] of finished[name]) {
+      await finishBook(member, id(key), date);
+    }
+    for (const book of reading.filter((entry) => entry.member === name)) {
+      await setStatus(member, id(book.book), "reading", book.since);
+      for (const [date, page] of book.progress) {
+        await addProgress(member, id(book.book), date, page);
+      }
+    }
+    for (const entry of wanted.filter((entry) => entry.member === name)) {
+      await setStatus(member, id(entry.book), "want");
+    }
+    for (const entry of abandoned.filter((entry) => entry.member === name)) {
+      await setStatus(member, id(entry.book), "abandoned", entry.on);
+    }
   }
-  await setStatus(mara, id("dune"), "reading", "2026-11-06");
-  await addProgress(mara, id("dune"), "2026-11-08", 124);
-  await addProgress(mara, id("dune"), "2026-11-11", 287);
-  await addProgress(mara, id("dune"), "2026-11-15", 412);
-  await setStatus(mara, id("salt"), "reading", "2026-10-30");
-  await addProgress(mara, id("salt"), "2026-11-09", 96);
-  for (const key of ["solitude", "faber", "unendliche"]) {
-    await setStatus(mara, id(key), "want");
-  }
-  await setStatus(mara, id("davinci"), "abandoned", "2026-02-02");
 
-  for (const [key, date] of finishedByBen) {
-    await finishBook(ben, id(key), date);
+  for (const loan of lent) {
+    await lendCopy(page, copies[loan.book] ?? "", { name: loan.to }, loan.on);
   }
-  await setStatus(ben, id("sapiens"), "reading", "2026-11-01");
-  await addProgress(ben, id("sapiens"), "2026-11-14", 210);
-  await setStatus(ben, id("kite"), "want");
-
-  await lendCopy(page, copies.martian ?? "", { name: "Jonas" }, "2026-10-18");
-  await lendCopy(page, copies.schwarm ?? "", { name: "Lena" }, "2026-09-03");
   return id;
 }
 

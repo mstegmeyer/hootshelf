@@ -1,6 +1,7 @@
-// The made-up household of the README's screenshots. The books' details are
-// written out here so the pictures do not change with the catalogues; only the
-// covers are looked up.
+// The made-up household of the README's screenshots and of the demo instance.
+// The books' details are written out here so the pictures do not change with
+// the catalogues; only the covers are looked up. No imports: the server bundle
+// carries this file.
 
 export type Place = "living" | "bigShelf" | "windowSill" | "study" | "bedroom";
 
@@ -337,39 +338,100 @@ export const wished: NotOwned = {
   genre: "guide",
 };
 
-/** The book looked up in the "Add a book" picture; not in the library. */
-export const lookedUp = { isbn: "9780765326355", title: "The Way of Kings" };
+export type Member = "mara" | "ben" | "theo";
+
+/** The day the dates below are written from. */
+export const householdToday = "2026-11-16";
 
 /** Book key and the day it was finished. */
-type Finished = [key: string, date: string][];
+export const finished: Record<Member, [book: string, date: string][]> = {
+  mara: [
+    ["potter", "2025-08-10"],
+    ["schwarm", "2025-11-02"],
+    ["crime", "2025-12-20"],
+    ["hobbit", "2026-01-12"],
+    ["vorleser", "2026-01-28"],
+    ["1984", "2026-02-19"],
+    ["martian", "2026-03-08"],
+    ["tschick", "2026-03-30"],
+    ["sapiens", "2026-04-21"],
+    ["gatsby", "2026-05-17"],
+    ["parfum", "2026-06-09"],
+    ["watchmen", "2026-06-27"],
+    ["thrones", "2026-07-24"],
+    ["persepolis", "2026-08-15"],
+    ["kite", "2026-09-06"],
+    ["vermessung", "2026-09-29"],
+    ["mockingbird", "2026-10-20"],
+    ["hitchhiker", "2026-11-05"],
+  ],
+  ben: [
+    ["hobbit", "2025-10-04"],
+    ["dune", "2026-02-14"],
+    ["martian", "2026-04-02"],
+    ["hitchhiker", "2026-05-23"],
+    ["watchmen", "2026-07-11"],
+    ["thrones", "2026-09-19"],
+    ["schwarm", "2026-10-25"],
+  ],
+  theo: [],
+};
 
-export const finishedByMara: Finished = [
-  ["potter", "2025-08-10"],
-  ["schwarm", "2025-11-02"],
-  ["crime", "2025-12-20"],
-  ["hobbit", "2026-01-12"],
-  ["vorleser", "2026-01-28"],
-  ["1984", "2026-02-19"],
-  ["martian", "2026-03-08"],
-  ["tschick", "2026-03-30"],
-  ["sapiens", "2026-04-21"],
-  ["gatsby", "2026-05-17"],
-  ["parfum", "2026-06-09"],
-  ["watchmen", "2026-06-27"],
-  ["thrones", "2026-07-24"],
-  ["persepolis", "2026-08-15"],
-  ["kite", "2026-09-06"],
-  ["vermessung", "2026-09-29"],
-  ["mockingbird", "2026-10-20"],
-  ["hitchhiker", "2026-11-05"],
+export const reading: {
+  member: Member;
+  book: string;
+  since: string;
+  progress: [date: string, page: number][];
+}[] = [
+  {
+    member: "mara",
+    book: "dune",
+    since: "2026-11-06",
+    progress: [
+      ["2026-11-08", 124],
+      ["2026-11-11", 287],
+      ["2026-11-15", 412],
+    ],
+  },
+  {
+    member: "mara",
+    book: "salt",
+    since: "2026-10-30",
+    progress: [["2026-11-09", 96]],
+  },
+  {
+    member: "ben",
+    book: "sapiens",
+    since: "2026-11-01",
+    progress: [["2026-11-14", 210]],
+  },
+  {
+    member: "theo",
+    book: "hobbit",
+    since: "2026-11-10",
+    progress: [["2026-11-14", 95]],
+  },
 ];
 
-export const finishedByBen: Finished = [
-  ["hobbit", "2025-10-04"],
-  ["dune", "2026-02-14"],
-  ["martian", "2026-04-02"],
-  ["hitchhiker", "2026-05-23"],
-  ["watchmen", "2026-07-11"],
-  ["thrones", "2026-09-19"],
-  ["schwarm", "2026-10-25"],
+export const wanted: { member: Member; book: string }[] = [
+  { member: "mara", book: "solitude" },
+  { member: "mara", book: "faber" },
+  { member: "mara", book: "unendliche" },
+  { member: "ben", book: "kite" },
+  { member: "theo", book: "dune" },
 ];
+
+export const abandoned: { member: Member; book: string; on: string }[] = [
+  { member: "mara", book: "davinci", on: "2026-02-02" },
+];
+
+/** Copies lent out: the book, who has it and since when. */
+export const lent: { book: string; to: string; on: string }[] = [
+  { book: "martian", to: "Jonas", on: "2026-10-18" },
+  { book: "schwarm", to: "Lena", on: "2026-09-03" },
+];
+
+export const borrowedFrom = { name: "Aylin", on: "2026-10-28" };
+
+/** E-books of the demo instance; filled in with the seed. */
+export const ebooks: { file: string; genre: string; copy?: Place }[] = [];

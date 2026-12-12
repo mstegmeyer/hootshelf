@@ -161,7 +161,7 @@ Before the first `pnpm e2e`, install the browsers:
 `pnpm --filter @hootshelf/e2e exec playwright install chromium webkit`.
 
 `pnpm screenshots` fills a fresh server with the made-up household from
-`e2e/screenshots/demo-library.ts` and writes the pictures to
+`apps/server/src/features/demo/household.ts` and writes the pictures to
 `docs/screenshots`. It takes the covers from Open Library, so it needs the
 network.
 
