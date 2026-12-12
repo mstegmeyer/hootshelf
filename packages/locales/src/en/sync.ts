@@ -54,17 +54,17 @@ const sync = {
   signOut: {
     title: "Sign out {{name}}?",
     message:
-      "This removes the library from this device. It is downloaded again when you sign in.",
+      "This removes the library and downloaded e-books from this device. It is downloaded again when you sign in.",
     messageUnsent_one:
-      "This removes the library from this device, together with {{count}} change that has not been sent. It will be lost.",
+      "This removes the library and downloaded e-books from this device, together with {{count}} change that has not been sent. It will be lost.",
     messageUnsent_other:
-      "This removes the library from this device, together with {{count}} changes that have not been sent. They will be lost.",
+      "This removes the library and downloaded e-books from this device, together with {{count}} changes that have not been sent. They will be lost.",
     messageToAdd_one:
-      "This removes the library from this device, together with {{count}} book on the To add list. It will be lost.",
+      "This removes the library and downloaded e-books from this device, together with {{count}} book on the To add list. It will be lost.",
     messageToAdd_other:
-      "This removes the library from this device, together with {{count}} books on the To add list. They will be lost.",
+      "This removes the library and downloaded e-books from this device, together with {{count}} books on the To add list. They will be lost.",
     messageUnsentAndToAdd:
-      "This removes the library from this device, together with changes that have not been sent ({{changes}}) and books on the To add list ({{toAdd}}). They will be lost.",
+      "This removes the library and downloaded e-books from this device, together with changes that have not been sent ({{changes}}) and books on the To add list ({{toAdd}}). They will be lost.",
   },
   expired: "Your session has expired.",
   waitingMark: "Waiting to send",
