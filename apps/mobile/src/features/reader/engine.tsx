@@ -16,6 +16,7 @@ import {
 import {
   type PositionMark,
   positionAt,
+  progressionAt,
   startTarget,
 } from "../../data/pages.ts";
 import type { EngineProps, HitPage, Look, Target } from "./engine-types.ts";
@@ -111,8 +112,15 @@ export function ReaderEngine(props: EngineProps) {
       const locator = parseLocator(target.locator);
       if (locator) view.current?.goTo(locator);
     } else if ("fraction" in target) {
-      const place =
+      const position =
         positions.current[positionAt(marks.current, target.fraction)];
+      const place = position && {
+        ...position,
+        locations: {
+          ...position.locations,
+          progression: progressionAt(marks.current, target.fraction),
+        },
+      };
       if (place) view.current?.goTo(place);
     } else {
       view.current?.goTo({ href: target.href, type: "application/xhtml+xml" });

@@ -123,6 +123,28 @@ export function positionAt(
   return found;
 }
 
+/**
+ * How far into its file a fraction of the book lies (0 to 1), by where the
+ * files start. Readium's positions can be as coarse as one per file, and a
+ * jump to such a position would land at the file's start.
+ */
+export function progressionAt(
+  positions: PositionMark[],
+  fraction: number,
+): number {
+  const index = positionAt(positions, fraction);
+  const href = positions[index]?.href;
+  let first = index;
+  while (first > 0 && positions[first - 1]?.href === href) first -= 1;
+  const next = positions
+    .slice(index)
+    .find((position) => position.href !== href);
+  const start = positions[first]?.fraction ?? 0;
+  const end = next?.fraction ?? 1;
+  if (end <= start) return 0;
+  return Math.min(1, Math.max(0, (fraction - start) / (end - start)));
+}
+
 /** "locator" when the saved place's file is in the book, else the position to open at instead. */
 export function startTarget(
   start: { href: string | null; fraction: number },

@@ -7,6 +7,7 @@ import {
   pagesLeftInChapter,
   percentAt,
   positionAt,
+  progressionAt,
   shownPages,
   startTarget,
 } from "./pages.ts";
@@ -134,6 +135,14 @@ test("finds the position at a fraction", () => {
     positionAt(positions, 0.6),
     positionAt(positions, 1),
   ]).toEqual([0, 0, 3, 4]);
+});
+test("finds how far into its file a fraction lies", () => {
+  const at = (fraction: number) => progressionAt(positions, fraction);
+  expect(at(0)).toBe(0);
+  expect(at(0.2)).toBeCloseTo(0.25);
+  expect(at(0.4)).toBeCloseTo(0.75);
+  expect(at(0.625)).toBeCloseTo(0.25);
+  expect(at(1)).toBe(1);
 });
 test("opens a file whose saved place is gone at the same fraction", () => {
   expect(
