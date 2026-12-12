@@ -127,13 +127,13 @@ export async function seedDemo(
     isbn: wished.isbn,
   });
 
-  for (const { file, genre, copy: place } of ebooks) {
+  for (const { file, genre, title, copy: place } of ebooks) {
     const bytes = new Uint8Array(await readFile(join(demoFolder, file)));
     const upload = inspect(db, bytes);
     const uploadId = await stageUpload(db, upload);
     const epub = upload.epub;
     await add(file, {
-      title: epub?.title ?? file,
+      title: title ?? epub?.title ?? file,
       authors: epub?.authors ?? [],
       language: epub?.language,
       publishedYear: epub?.publishedYear,

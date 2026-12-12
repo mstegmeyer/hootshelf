@@ -434,7 +434,13 @@ export const lent: { book: string; to: string; on: string }[] = [
 export const borrowedFrom = { name: "Aylin", on: "2026-10-28" };
 
 /** E-books of the demo instance: files in `apps/server/demo`. */
-export const ebooks: { file: string; genre: string; copy?: Place }[] = [
+export const ebooks: {
+  file: string;
+  genre: string;
+  /** Replaces the title the EPUB carries. */
+  title?: string;
+  copy?: Place;
+}[] = [
   {
     file: "jane-austen_pride-and-prejudice.epub",
     genre: "classic",
@@ -444,7 +450,11 @@ export const ebooks: { file: string; genre: string; copy?: Place }[] = [
     file: "arthur-conan-doyle_the-adventures-of-sherlock-holmes.epub",
     genre: "classic",
   },
-  { file: "charles-dickens_a-christmas-carol.epub", genre: "classic" },
+  {
+    file: "charles-dickens_a-christmas-carol.epub",
+    genre: "classic",
+    title: "A Christmas Carol",
+  },
   { file: "franz-kafka_die-verwandlung.epub", genre: "classic", copy: "study" },
   { file: "theodor-fontane_effi-briest.epub", genre: "classic" },
 ];

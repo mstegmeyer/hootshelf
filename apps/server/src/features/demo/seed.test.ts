@@ -62,6 +62,7 @@ describe("demo seed", () => {
     expect(await db.$count(bookFile)).toBe(5);
     expect(await db.$count(location)).toBe(5);
     expect(await db.$count(loan)).toBe(3);
+    expect(await db.$count(book, eq(book.title, "A Christmas Carol"))).toBe(1);
   });
 
   it("moves the dates to the reset day", async () => {
@@ -135,6 +136,19 @@ describe("demo seed", () => {
       );
       expect(existsSync(join(cache, "9780441172719"))).toBe(true);
       expect(coverOf(db, bookId)).toBeTruthy();
+    });
+
+    it("drops a cached cover that cannot be read", async () => {
+      const { db, bookId, cache } = await oneBook();
+      const { mkdir, writeFile } = await import("node:fs/promises");
+      await mkdir(cache, { recursive: true });
+      const file = join(cache, "9780441172719");
+      await writeFile(file, "not an image");
+      const spy = vi.fn(async () => null);
+      await addDemoCovers(db, [{ bookId, isbn: "9780441172719" }], spy);
+      expect(coverOf(db, bookId)).toBeNull();
+      expect(existsSync(file)).toBe(false);
+      expect(spy).not.toHaveBeenCalled();
     });
 
     it("leaves the book without a cover when the lookup fails", async () => {

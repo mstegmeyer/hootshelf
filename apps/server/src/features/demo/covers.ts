@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Db } from "../../db/client.ts";
 import { saveCover } from "../books/covers.ts";
@@ -12,8 +12,12 @@ export async function lookUpDemoCover(
 ): Promise<Uint8Array | null> {
   try {
     const found = await lookupIsbn(isbn);
-    if (typeof found === "string" || !found.coverUrl) {
+    if (typeof found === "string") {
       console.warn(`No demo cover for ${isbn}: ${found}`);
+      return null;
+    }
+    if (!found.coverUrl) {
+      console.warn(`No demo cover for ${isbn}: the catalogues list no cover`);
       return null;
     }
     return (await downloadCover(found.coverUrl)).bytes;
@@ -35,18 +39,20 @@ export async function addDemoCovers(
 ): Promise<void> {
   const cache = join(dirname(db.$client.name), coverCacheFolder, "covers");
   for (const { bookId, isbn } of books) {
+    const file = join(cache, isbn);
+    const cached = await readFile(file).catch(() => null);
     try {
-      const file = join(cache, isbn);
-      const bytes = await readFile(file).catch(() => null);
-      const image = bytes ?? (await fetchCover(isbn));
+      const image = cached ?? (await fetchCover(isbn));
       if (!image) continue;
-      if (!bytes) {
+      if (!cached) {
         await mkdir(cache, { recursive: true });
         await writeFile(file, image);
       }
       await saveCover(db, bookId, image);
     } catch (error) {
       console.warn(`Demo cover for ${isbn} not stored: ${error}`);
+      // A broken cached copy would be trusted again after every reset.
+      if (cached) await rm(file, { force: true });
     }
   }
 }
