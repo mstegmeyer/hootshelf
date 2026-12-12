@@ -91,7 +91,7 @@ function NameForm() {
 }
 
 function PasswordForm() {
-  const { t } = useTranslation(["account", "common"]);
+  const { t } = useTranslation(["account", "common", "demo"]);
   const change = useMutation({
     mutationFn: async (input: {
       currentPassword: string;
@@ -102,7 +102,9 @@ function PasswordForm() {
         throw new Error(
           error.code === "INVALID_PASSWORD"
             ? t("wrongPassword")
-            : t("common:errors.generic"),
+            : error.code === "demo_locked"
+              ? t("demo:locked")
+              : t("common:errors.generic"),
         );
       }
     },

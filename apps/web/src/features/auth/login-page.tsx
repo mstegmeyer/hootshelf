@@ -1,14 +1,16 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
-import { authClient, sessionQuery } from "../../lib/session";
+import { authClient, instanceQuery, sessionQuery } from "../../lib/session";
+import { DemoAccounts } from "../demo/demo-accounts";
 import { AuthForm, authInputClass } from "./auth-form";
 
 export function LoginPage() {
   const { t } = useTranslation(["auth", "common"]);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { data: instance } = useQuery(instanceQuery);
 
   const signIn = useMutation({
     mutationFn: async (credentials: { email: string; password: string }) => {
@@ -34,6 +36,15 @@ export function LoginPage() {
       submitLabel={t("login.submit")}
       pending={signIn.isPending}
       error={signIn.error?.message}
+      footer={
+        instance?.demo && (
+          <DemoAccounts
+            demo={instance.demo}
+            disabled={signIn.isPending}
+            onSignIn={(email, password) => signIn.mutate({ email, password })}
+          />
+        )
+      }
       onSubmit={(data) =>
         signIn.mutate({
           email: String(data.get("email")),

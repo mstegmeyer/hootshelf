@@ -18,13 +18,17 @@ export const admin = {
  * library folder. Its metadata lookups go where `metadataEnv` points: tests
  * pass the stub's, so that they never reach the real catalogues.
  */
-export async function startInstance(metadataEnv: Record<string, string>) {
+export async function startInstance(
+  metadataEnv: Record<string, string>,
+  extraEnv: Record<string, string> = {},
+) {
   const dataDir = await mkdtemp(join(tmpdir(), "hootshelf-e2e-"));
   const libraryDir = join(dataDir, "library");
   const server = spawn(process.execPath, [serverMain], {
     env: {
       ...process.env,
       ...metadataEnv,
+      ...extraEnv,
       NODE_ENV: "production",
       DATA_DIR: dataDir,
       LIBRARY_DIR: libraryDir,
@@ -58,11 +62,15 @@ export async function stopInstance(server: ChildProcess, dataDir: string) {
 export const test = base.extend<{
   instance: { url: string; libraryDir: string };
   libraryDir: string;
+  instanceEnv: Record<string, string>;
 }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads fixture dependencies from this pattern
-  instance: async ({}, use) => {
+  instanceEnv: [{}, { option: true }],
+  instance: async ({ instanceEnv }, use) => {
     const stub = await startMetadataStub();
-    const { url, server, dataDir, libraryDir } = await startInstance(stub.env);
+    const { url, server, dataDir, libraryDir } = await startInstance(
+      stub.env,
+      instanceEnv,
+    );
     await use({ url, libraryDir });
     await stopInstance(server, dataDir);
     await stub.close();

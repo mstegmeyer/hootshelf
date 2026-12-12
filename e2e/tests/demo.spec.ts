@@ -1,0 +1,30 @@
+import { expect, test } from "../fixtures.ts";
+
+test.use({ instanceEnv: { DEMO: "on" } });
+
+test("offers the demo accounts on the sign-in page", async ({ page }) => {
+  await page.goto("/login");
+  await expect(
+    page.getByRole("heading", { name: "Try the demo" }),
+  ).toBeVisible();
+  await expect(page.getByText("mara@example.com")).toBeVisible();
+  await expect(page.getByText("hootshelf").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign in as Ben" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByText("Dune").first()).toBeVisible();
+});
+
+test("explains that a demo password cannot change", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Sign in as Ben" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await page.goto("/account");
+  const password = page.getByRole("region", { name: "Password" });
+  await password.getByLabel("Current password").fill("hootshelf");
+  await password.getByLabel("New password").fill("another-one-1");
+  await password.getByRole("button", { name: "Save" }).click();
+  await expect(password.getByRole("alert")).toHaveText(
+    "Demo accounts cannot be changed. Add an account of your own to try this.",
+  );
+});

@@ -12,6 +12,7 @@ export function AuthForm({
   error,
   onSubmit,
   children,
+  footer,
 }: {
   title: string;
   intro: string;
@@ -20,6 +21,7 @@ export function AuthForm({
   error?: string;
   onSubmit: (data: FormData) => void;
   children: ReactNode;
+  footer?: ReactNode;
 }) {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -46,6 +48,7 @@ export function AuthForm({
           {submitLabel}
         </Button>
       </form>
+      {footer}
     </main>
   );
 }
