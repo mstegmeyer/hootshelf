@@ -10,6 +10,8 @@
     "src/data",
     "src/features/shell/layout.ts",
     "src/features/shell/layout.test.ts",
+    "src/features/reader/moves.ts",
+    "src/features/reader/moves.test.ts",
     "vitest.config.mts"
   ]
 }
