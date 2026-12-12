@@ -29,6 +29,9 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - Larger screens (iPad, Android tablets, unfolded foldables): where the window is at least 660 points wide, Library, Reading and Loans keep their list on the left and show the chosen book on the right, and a book's page that has at least 720 points puts its sections in two columns. Narrower windows, such as a folded phone or a split-screen window, get the phone's layout. Checked on an iPad simulator and on Android emulators (tablet sizes and a foldable); no real tablet or foldable was at hand.
 - E-books can be kept on the device: "Download" in a file's menu on the book's page, over any network, with progress and Cancel; and after each refresh the file of every book you are reading downloads by itself, on Wi-Fi only unless "Download on mobile data" is on (off by default). The Downloads screen in the avatar menu lists them with their sizes and total and removes one or all. Cancelling a download or removing one (also one still arriving) keeps the automatic pass from fetching that book again while it is being read; "Download" by hand brings it back. Signing out removes them; downloads run only while the app is open.
 - Positions in e-books are kept per person and file on the server; the latest wins, silently. They travel by their own endpoint, outside the queue and its "Not sent" list.
+- On iPhone and iPad, EPUBs open in the app's own reader (Readium): full screen over the tabs; swipe or tap the left or right edge to turn, tap the middle for the controls; two pages side by side from 660 points of width. The controls hold back, title, contents with the current chapter, search (hits with chapter, page and context) and "Aa" (text size; light, sepia, dark or automatic; the book's own typeface, Literata or the system's), kept on the device for all books. A scrubber shows chapter, page and percentage. The footer shows the pages left in the chapter and the page of the library's page count, or a percentage where the book has none; after a jump, "Back to page N" leads back until the next page turn. Selecting text shows the system's menu with Look Up. Copy-protected EPUBs do not open; PDFs and Android come later.
+- The reader opens at the person's latest position in that file, from any device, and sends it when it closes. An open reader never jumps when another position arrives. A replaced file whose saved place is gone opens at the same fraction.
+- "Read" stands beside the "…" of each EPUB on the book's page; "Continue" on a book being read opens the file read last. A file not on the device downloads first, with progress and Cancel; offline it is disabled with the usual hint.
 
 ## Behaviour I assumed (say if any should differ)
 
@@ -64,6 +67,18 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 30. The mobile-data switch belongs to the device and goes back to off when signing out.
 31. Downloaded e-books are kept out of iCloud and Android backups.
 32. An e-book row's actions are in one "…" menu: download or remove the download, share (iOS) or open with (Android), and delete the file from the library.
+33. The reader slides up as a full-screen sheet and closes with its back button; there is no swipe to close it.
+34. A page turn hides the controls; a jump from the scrubber keeps them; choosing a chapter or a search hit closes the sheet and hides them.
+35. With two pages, the footer shows the range of visible pages ("212–213 of 480"); with one, the first.
+36. "Pages left in chapter" counts the page being read ("1 page left" on the chapter's last page) and, in the last chapter, runs to the book's last page. Contents entries that point inside a chapter file show no page; in the part of a chapter before such an entry the footer shows only the page.
+37. "Back to page N" leads to where reading was before the first of several jumps in a row; using it leaves no way back.
+38. A search runs when Return is pressed; the search and its hits stay until the reader closes.
+39. Text size runs from 80 % to 200 % in steps of 10 % and applies when the slider is let go. The reader starts light, at 100 %, in the book's own typeface, and returns to that when signing out.
+40. "Automatic" follows the device's appearance when the reader opens and when the app comes back to the front.
+41. On the Reading tab, "Continue" becomes the card's main button and "Update progress" a secondary one.
+42. "Read" or "Continue" on a file not on the device downloads it as a download by hand, so it stays after the book is finished; the reader opens when it is complete if that page is still in front.
+43. Contents leave out entries without a title.
+44. Android shows no "Read" and no "Continue" until it has a reader.
 
 ## Stack
 
@@ -87,3 +102,4 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - `src/app/`: routes. `src/features/<feature>/`: components, as in the web app.
 - `src/features/downloads/`: e-book files on the device. `modules/`: local Expo modules, linked by Expo's autolinking.
 - Address rules in `src/data/server-address.ts` with tests; the matching plain-HTTP exceptions in `app.config.ts`.
+- `src/features/reader/`: the e-book reader; only `engine.tsx` touches Readium. `src/data/pages.ts`: page numbers, chapters and pages left. `patches/`: changes to npm packages, made with `pnpm patch`.
