@@ -1,17 +1,28 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
-import { loadConfig, version, webRoot } from "./config.ts";
+import { folders, loadConfig, version, webRoot } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
 import { estimateMissingPageCountsOnce } from "./features/books/files.ts";
+import { addDemoCovers } from "./features/demo/covers.ts";
+import { resetForDemo } from "./features/demo/reset.ts";
+import { seedDemo } from "./features/demo/seed.ts";
+import { today } from "./features/reading/service.ts";
 
+// Before loadConfig, which would create files an unmarked folder must not get.
+if (process.env.DEMO === "on") resetForDemo(folders());
 const config = loadConfig();
 const db = openDatabase(config.dataDir);
+const auth = createAuth(db, config);
+if (config.demo) {
+  const printed = await seedDemo(db, auth, config.libraryDir, today());
+  void addDemoCovers(db, printed);
+  console.log("Demo library ready");
+}
 // Books whose EPUB arrived before page counts were estimated.
 void estimateMissingPageCountsOnce(db, config.dataDir, config.libraryDir).catch(
   (error) => console.warn(`Page counts not estimated: ${error}`),
 );
-const auth = createAuth(db, config);
 const production = process.env.NODE_ENV === "production";
 
 const server = serve(

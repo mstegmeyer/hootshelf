@@ -1,0 +1,179 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { eq } from "drizzle-orm";
+import type { Auth } from "../../auth.ts";
+import { demoFolder } from "../../config.ts";
+import type { Db } from "../../db/client.ts";
+import { copy } from "../../db/schema.ts";
+import { addBook } from "../books/add.ts";
+import { inspect, stageUpload } from "../books/files.ts";
+import { listGenres } from "../genres/service.ts";
+import { lendCopy } from "../loans/service.ts";
+import { createLocation } from "../locations/service.ts";
+import { addProgress, finish, setStatus } from "../reading/service.ts";
+import { createUser } from "../users/service.ts";
+import { demoAccounts, demoPassword } from "./accounts.ts";
+import { daysBetween, shiftDate } from "./dates.ts";
+import {
+  abandoned,
+  borrowed,
+  borrowedFrom,
+  type DemoBook,
+  ebooks,
+  finished,
+  householdToday,
+  lent,
+  type Member,
+  owned,
+  type Place,
+  reading,
+  wanted,
+  wished,
+} from "./household.ts";
+
+export async function createDemoAccounts(
+  auth: Auth,
+): Promise<Record<Member, string>> {
+  const ids = {} as Record<Member, string>;
+  for (const { member, name, email, role } of demoAccounts) {
+    ids[member] = (
+      await createUser(auth, { name, email, password: demoPassword, role })
+    ).id;
+  }
+  return ids;
+}
+
+async function createPlaces(db: Db): Promise<Record<Place, string>> {
+  const living = await createLocation(db, { name: "Living room" });
+  const bigShelf = await createLocation(db, {
+    name: "Big shelf",
+    parentId: living.id,
+  });
+  const windowSill = await createLocation(db, {
+    name: "Window sill",
+    parentId: living.id,
+  });
+  const study = await createLocation(db, { name: "Study" });
+  const bedroom = await createLocation(db, { name: "Bedroom" });
+  return {
+    living: living.id,
+    bigShelf: bigShelf.id,
+    windowSill: windowSill.id,
+    study: study.id,
+    bedroom: bedroom.id,
+  };
+}
+
+/**
+ * Fills an empty instance with the demo household, its dates moved so that
+ * the household's day is `today`. Returns the printed books that want covers.
+ */
+export async function seedDemo(
+  db: Db,
+  auth: Auth,
+  libraryDir: string,
+  today: string,
+): Promise<{ bookId: string; isbn: string }[]> {
+  const people = await createDemoAccounts(auth);
+  const places = await createPlaces(db);
+  const genres = new Map(listGenres(db).map((g) => [g.key, g.id]));
+  const shift = daysBetween(householdToday, today);
+  const date = (day: string) => shiftDate(day, shift);
+  const mara = people.mara;
+  const bookIds = new Map<string, string>();
+  const printed: { bookId: string; isbn: string }[] = [];
+
+  const describe = (b: DemoBook | typeof borrowed) => ({
+    title: b.title,
+    authors: b.authors,
+    pageCount: b.pages,
+    publishedYear: b.year,
+    language: b.language,
+    isbns: [b.isbn],
+    genreId: genres.get(b.genre),
+    description: "description" in b ? b.description : undefined,
+  });
+
+  // Books are added one millisecond apart so the Library keeps this order.
+  const add = async (key: string, input: Parameters<typeof addBook>[3]) => {
+    const { bookId } = await addBook(db, libraryDir, mara, input);
+    bookIds.set(key, bookId);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    return bookId;
+  };
+  const idOf = (key: string) => {
+    const id = bookIds.get(key);
+    if (!id) throw new Error(`Demo book ${key} is not in the library`);
+    return id;
+  };
+
+  for (const b of owned) {
+    const bookId = await add(b.key, {
+      ...describe(b),
+      copy: { locationId: places[b.place], format: b.format },
+    });
+    printed.push({ bookId, isbn: b.isbn });
+  }
+  printed.push({
+    bookId: await add(borrowed.key, {
+      ...describe(borrowed),
+      borrowedFrom: { name: borrowedFrom.name },
+      borrowedOn: date(borrowedFrom.on),
+    }),
+    isbn: borrowed.isbn,
+  });
+  printed.push({
+    bookId: await add(wished.key, { ...describe(wished), wantToRead: true }),
+    isbn: wished.isbn,
+  });
+
+  for (const { file, genre, copy: place } of ebooks) {
+    const bytes = new Uint8Array(await readFile(join(demoFolder, file)));
+    const upload = inspect(db, bytes);
+    const uploadId = await stageUpload(db, upload);
+    const epub = upload.epub;
+    await add(file, {
+      title: epub?.title ?? file,
+      authors: epub?.authors ?? [],
+      language: epub?.language,
+      publishedYear: epub?.publishedYear,
+      description: epub?.description,
+      genreId: genres.get(genre),
+      copy: place
+        ? { locationId: places[place], format: "paperback" }
+        : undefined,
+      upload: uploadId,
+    });
+  }
+
+  for (const member of Object.keys(finished) as Member[]) {
+    for (const [key, day] of finished[member]) {
+      finish(db, people[member], idOf(key), { date: date(day) });
+    }
+  }
+  for (const r of reading) {
+    setStatus(db, people[r.member], idOf(r.book), "reading", date(r.since));
+    for (const [day, page] of r.progress) {
+      addProgress(db, people[r.member], idOf(r.book), {
+        date: date(day),
+        page,
+      });
+    }
+  }
+  for (const w of wanted) {
+    setStatus(db, people[w.member], idOf(w.book), "want");
+  }
+  for (const a of abandoned) {
+    setStatus(db, people[a.member], idOf(a.book), "abandoned", date(a.on));
+  }
+  for (const l of lent) {
+    const owner = db
+      .select({ id: copy.id })
+      .from(copy)
+      .where(eq(copy.bookId, idOf(l.book)))
+      .get();
+    if (!owner) throw new Error(`Demo book ${l.book} has no copy to lend`);
+    lendCopy(db, owner.id, { contact: { name: l.to }, startedOn: date(l.on) });
+  }
+  return printed;
+}

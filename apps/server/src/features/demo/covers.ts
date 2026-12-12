@@ -1,0 +1,52 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type { Db } from "../../db/client.ts";
+import { saveCover } from "../books/covers.ts";
+import { downloadCover, lookupIsbn } from "../metadata/service.ts";
+import { coverCacheFolder } from "./reset.ts";
+
+type Printed = { bookId: string; isbn: string };
+
+export async function lookUpDemoCover(
+  isbn: string,
+): Promise<Uint8Array | null> {
+  try {
+    const found = await lookupIsbn(isbn);
+    if (typeof found === "string" || !found.coverUrl) {
+      console.warn(`No demo cover for ${isbn}: ${found}`);
+      return null;
+    }
+    return (await downloadCover(found.coverUrl)).bytes;
+  } catch (error) {
+    console.warn(`No demo cover for ${isbn}: ${error}`);
+    return null;
+  }
+}
+
+/**
+ * Gives the printed books their covers, from the cache in DATA_DIR when it
+ * has them and from the catalogues otherwise. Never throws: a book without a
+ * cover is fine, and the next reset tries again.
+ */
+export async function addDemoCovers(
+  db: Db,
+  books: Printed[],
+  fetchCover = lookUpDemoCover,
+): Promise<void> {
+  const cache = join(dirname(db.$client.name), coverCacheFolder, "covers");
+  for (const { bookId, isbn } of books) {
+    try {
+      const file = join(cache, isbn);
+      const bytes = await readFile(file).catch(() => null);
+      const image = bytes ?? (await fetchCover(isbn));
+      if (!image) continue;
+      if (!bytes) {
+        await mkdir(cache, { recursive: true });
+        await writeFile(file, image);
+      }
+      await saveCover(db, bookId, image);
+    } catch (error) {
+      console.warn(`Demo cover for ${isbn} not stored: ${error}`);
+    }
+  }
+}
