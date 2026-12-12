@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { fileToOpen, isDownloaded } from "../../data/downloads.ts";
 import { finishBook } from "../../data/queue.ts";
 import { listCurrent, type ReadingItem } from "../../data/reading.ts";
 import { toIsoDate, useFormat } from "../../format.ts";
@@ -9,7 +10,15 @@ import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
 import { RowButton } from "../connect/form-controls.tsx";
+import { cancelDownload, useDownloadProgress } from "../downloads/files.ts";
+import {
+  readerAvailable,
+  readerDevice,
+  useOpenFile,
+} from "../reader/open-file.ts";
+import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
+import { useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { PageReached } from "./book-reading.tsx";
 import { openBook } from "./open-book.ts";
@@ -53,8 +62,18 @@ export function CurrentReading() {
 }
 
 function CurrentCard({ item }: { item: ReadingItem }) {
-  const { t } = useTranslation("reading");
+  const { t } = useTranslation(["reading", "common", "downloads", "reader"]);
   const format = useFormat();
+  const reachable = useServerReachable();
+  const openFile = useOpenFile();
+  const file = useLocalData((db) =>
+    readerAvailable ? fileToOpen(db, item.book.id, readerDevice) : null,
+  );
+  const downloaded = useLocalData((db) =>
+    file ? isDownloaded(db, file.fileId) : false,
+  );
+  const progress = useDownloadProgress(file?.fileId ?? "");
+  const cannotStart = !downloaded && !reachable;
   const waiting = useWaitingIds();
   const save = useSaveFromList();
   const finish = () =>
@@ -100,8 +119,23 @@ function CurrentCard({ item }: { item: ReadingItem }) {
         </View>
       </Pressable>
       <View style={styles.actions}>
+        {file &&
+          (progress !== null ? (
+            <RowButton
+              primary
+              label={t("common:form.cancel")}
+              onPress={() => cancelDownload(file.fileId)}
+            />
+          ) : (
+            <RowButton
+              primary
+              label={t("reader:continue")}
+              disabled={cannotStart}
+              onPress={() => openFile(file)}
+            />
+          ))}
         <RowButton
-          primary
+          primary={!file}
           label={t("book.updateProgress")}
           onPress={() =>
             router.push({
@@ -112,6 +146,12 @@ function CurrentCard({ item }: { item: ReadingItem }) {
         />
         <RowButton label={t("book.finished")} onPress={finish} />
       </View>
+      {progress !== null && (
+        <Text style={styles.hint}>
+          {t("downloads:progress", { percent: Math.round(progress * 100) })}
+        </Text>
+      )}
+      {file && progress === null && cannotStart && <NeedsServerHint />}
     </View>
   );
 }
@@ -157,5 +197,6 @@ const styles = StyleSheet.create({
     gap: 8,
     marginLeft: coverWidth + cardGap,
   },
+  hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
   empty: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
 });

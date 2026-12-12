@@ -1,4 +1,8 @@
 const reader = {
+  read: "Read",
+  readLabel: "Read the {{format}} file",
+  continue: "Continue",
+  protected: "Copy-protected e-books cannot be read in Hootshelf.",
   close: "Close",
   contents: "Contents",
   cannotOpen: "This e-book cannot be opened on this device.",
