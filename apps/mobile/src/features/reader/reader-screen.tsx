@@ -40,6 +40,7 @@ import {
   openReaderSession,
   readerJumping,
   readerMoved,
+  readerReflowing,
   updateReaderSession,
   useReaderSession,
 } from "./reader-session.ts";
@@ -109,13 +110,20 @@ export function ReaderScreen() {
     return () => listener.remove();
   }, []);
   useEffect(() => updateReaderSession({ columns }), [columns]);
-  // Reflowing the text makes the engine report a place that is not a page turn.
-  const reflowKey = `${textSize}|${typeface}|${columns}`;
-  const shownReflow = useRef(reflowKey);
+  // A relayout (text size, typeface or the room on screen) makes the engine
+  // report a place that is not a page turn.
+  const [size, setSize] = useState<{ width: number; height: number } | null>(
+    null,
+  );
+  const reflowKey = size
+    ? `${textSize}|${typeface}|${size.width}|${size.height}`
+    : null;
+  const shownReflow = useRef<string | null>(null);
   useEffect(() => {
-    if (shownReflow.current === reflowKey) return;
+    if (reflowKey === null || shownReflow.current === reflowKey) return;
+    const first = shownReflow.current === null;
     shownReflow.current = reflowKey;
-    readerJumping();
+    if (!first) readerReflowing();
   }, [reflowKey]);
   useEffect(() => {
     const keep = (on: boolean) => {
@@ -146,6 +154,9 @@ export function ReaderScreen() {
     <View
       style={[styles.screen, { backgroundColor: palette.page }]}
       onAccessibilityEscape={() => router.back()}
+      onLayout={({ nativeEvent: { layout } }) =>
+        setSize({ width: layout.width, height: layout.height })
+      }
     >
       <Stack.Screen
         options={{
