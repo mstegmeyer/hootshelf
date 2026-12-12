@@ -633,6 +633,19 @@ describe("pages reached in the reader", () => {
     expect(waitingCount(h.db)).toBe(2);
   });
 
+  test("is not blocked by entries of an earlier read-through", async () => {
+    const h = await setup();
+    finishBook(h.db, h.actor, { bookId: h.books.dune, date: "2026-11-21" });
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.dune,
+      status: "reading",
+      date: "2026-11-22",
+    });
+    expect(reached(h, 50, "2026-11-23")).not.toBe(null);
+    await expectSynced(h);
+    expect(loggedPages(h)).toContain("2026-11-23:50");
+  });
+
   test("logs nothing after the read-through was finished elsewhere", async () => {
     const h = await setup();
     await ok(
