@@ -280,9 +280,9 @@ through [GitHub Sponsors](https://github.com/sponsors/mstegmeyer) or with a
 tip in the iOS and Android apps, under "Support Hootshelf" in the account
 menu.
 
-A book on your wishlist links to a page on stegmeyer.dev that links to Amazon;
-purchases there earn the developer a commission. `BUY_LINK=off` removes the
-link.
+A book on your wishlist links to a page on stegmeyer.dev with links to several
+bookshops; purchases through its Amazon link earn the developer a commission.
+`BUY_LINK=off` removes the link.
 
 ## Licence
 
