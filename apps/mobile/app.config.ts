@@ -75,6 +75,53 @@ const withCleartextTraffic: ConfigPlugin = (config) =>
   });
 
 /**
+ * Downloaded e-books can be fetched again, so Android's backups and device
+ * transfers leave out their folder. iOS does the same per file, through
+ * excludeFromBackup in src/features/downloads/backup.ts.
+ */
+const withEbooksOutOfBackup: ConfigPlugin = (config) => {
+  const backupRules = `<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+  <exclude domain="file" path="ebooks/"/>
+</full-backup-content>
+`;
+  const dataExtractionRules = `<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+  <cloud-backup>
+    <exclude domain="file" path="ebooks/"/>
+  </cloud-backup>
+  <device-transfer>
+    <exclude domain="file" path="ebooks/"/>
+  </device-transfer>
+</data-extraction-rules>
+`;
+  config = withDangerousMod(config, [
+    "android",
+    (config) => {
+      const folder = join(
+        config.modRequest.platformProjectRoot,
+        "app/src/main/res/xml",
+      );
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "backup_rules.xml"), backupRules);
+      writeFileSync(
+        join(folder, "data_extraction_rules.xml"),
+        dataExtractionRules,
+      );
+      return config;
+    },
+  ]);
+  return withAndroidManifest(config, (config) => {
+    const application = AndroidConfig.Manifest.getMainApplicationOrThrow(
+      config.modResults,
+    );
+    application.$["android:fullBackupContent"] = "@xml/backup_rules";
+    application.$["android:dataExtractionRules"] = "@xml/data_extraction_rules";
+    return config;
+  });
+};
+
+/**
  * Makes the app's Android theme light, as `userInterfaceStyle` says (Android
  * ignores it without expo-system-ui), and gives its dialogs and pickers the
  * accent colour.
@@ -257,7 +304,9 @@ const config: ExpoConfig = {
 
 export default withPhonePortraitLock(
   withLightAccentTheme(
-    withCleartextTraffic(withAccentColor(config, colors.accent)),
+    withCleartextTraffic(
+      withEbooksOutOfBackup(withAccentColor(config, colors.accent)),
+    ),
     colors.accent,
   ),
 );
