@@ -213,6 +213,11 @@ async function transferFile(
       deleteIfThere(part);
       return "cancelled";
     }
+    // An open reader keeps its copy; the next pass after it closed fetches again.
+    if (held.has(file.fileId)) {
+      deleteIfThere(part);
+      return "cancelled";
+    }
     // The old copy stays readable until this moment.
     part.moveSync(final, { overwrite: true });
     recordDownload(localDb, {
