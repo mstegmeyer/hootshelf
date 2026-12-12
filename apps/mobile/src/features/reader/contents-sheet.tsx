@@ -23,7 +23,10 @@ export function ContentsSheet() {
   const current = place ? chapterAt(chapters, place.fraction) : null;
 
   return (
-    <View style={[styles.sheet, { backgroundColor: palette.sheet }]}>
+    <View
+      collapsable={false}
+      style={[styles.sheet, { backgroundColor: palette.sheet }]}
+    >
       <Stack.Screen
         options={{ contentStyle: { backgroundColor: palette.sheet } }}
       />

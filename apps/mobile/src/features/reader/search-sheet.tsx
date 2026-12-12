@@ -53,7 +53,10 @@ export function SearchSheet() {
   const answered = search !== null && (!search.busy || search.hits.length > 0);
 
   return (
-    <View style={[styles.sheet, { backgroundColor: palette.sheet }]}>
+    <View
+      collapsable={false}
+      style={[styles.sheet, { backgroundColor: palette.sheet }]}
+    >
       <Stack.Screen
         options={{ contentStyle: { backgroundColor: palette.sheet } }}
       />
