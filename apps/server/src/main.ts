@@ -3,13 +3,13 @@ import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import { loadConfig, version, webRoot } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
-import { estimateMissingPageCounts } from "./features/books/files.ts";
+import { estimateMissingPageCountsOnce } from "./features/books/files.ts";
 
 const config = loadConfig();
 const db = openDatabase(config.dataDir);
 // Books whose EPUB arrived before page counts were estimated.
-void estimateMissingPageCounts(db, config.libraryDir).catch((error) =>
-  console.warn(`Page counts not estimated: ${error}`),
+void estimateMissingPageCountsOnce(db, config.dataDir, config.libraryDir).catch(
+  (error) => console.warn(`Page counts not estimated: ${error}`),
 );
 const auth = createAuth(db, config);
 const production = process.env.NODE_ENV === "production";

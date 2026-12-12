@@ -11,10 +11,16 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
-import { book, bookFile, type fileFormats } from "../../db/schema.ts";
+import {
+  book,
+  bookFile,
+  type fileFormats,
+  reading,
+  readingProgress,
+} from "../../db/schema.ts";
 import { readCover, saveCover } from "./covers.ts";
 import {
   EpubError,
@@ -23,7 +29,7 @@ import {
   readEpub,
   writeEpub,
 } from "./epub.ts";
-import { deleteBookIfUnreferenced, updateBook } from "./service.ts";
+import { deleteBookIfUnreferenced } from "./service.ts";
 
 export type FileFormat = (typeof fileFormats)[number];
 
@@ -42,6 +48,29 @@ export const mediaTypes: Record<FileFormat, string> = {
   epub: "application/epub+zip",
   pdf: "application/pdf",
 };
+
+/**
+ * Sets the page count of a book that has none, unless a page beyond it is
+ * already logged. One conditional update, so a count saved meanwhile stays.
+ * Returns whether the book changed.
+ */
+export function fillPageCount(db: Db, bookId: string, pageCount: number) {
+  const loggedBeyond = db
+    .select({ id: readingProgress.id })
+    .from(readingProgress)
+    .innerJoin(reading, eq(reading.id, readingProgress.readingId))
+    .where(and(eq(reading.bookId, bookId), gt(readingProgress.page, pageCount)))
+    .limit(1)
+    .get();
+  if (loggedBeyond) return false;
+  return (
+    db
+      .update(book)
+      .set({ pageCount })
+      .where(and(eq(book.id, bookId), isNull(book.pageCount)))
+      .run().changes > 0
+  );
+}
 
 /** A file as it was uploaded, before it goes into the library folder. */
 export type Upload = {
@@ -346,7 +375,7 @@ export async function attachFile(
 
   if (target.pageCount === null) {
     const pageCount = estimatePageCount(upload.epub?.characters ?? null);
-    if (pageCount !== null) updateBook(db, bookId, { pageCount });
+    if (pageCount !== null) fillPageCount(db, bookId, pageCount);
   }
 }
 
@@ -372,13 +401,27 @@ export async function estimateMissingPageCounts(db: Db, libraryDir: string) {
       const { characters } = readEpub(new Uint8Array(await readFile(full)));
       const pageCount = estimatePageCount(characters);
       if (pageCount === null) continue;
-      updateBook(db, file.bookId, { pageCount });
-      filled++;
+      if (fillPageCount(db, file.bookId, pageCount)) filled++;
     } catch (error) {
       console.warn(`Page count of ${file.path} not estimated: ${error}`);
     }
   }
   return filled;
+}
+
+// Marks the one-time pass as done, so a page count cleared on purpose stays cleared.
+const estimatedMarker = "page-counts-estimated";
+
+/** `estimateMissingPageCounts` for the first start only; a failed pass leaves no marker. */
+export async function estimateMissingPageCountsOnce(
+  db: Db,
+  dataDir: string,
+  libraryDir: string,
+) {
+  const marker = join(dataDir, estimatedMarker);
+  if (existsSync(marker)) return;
+  await estimateMissingPageCounts(db, libraryDir);
+  await writeFile(marker, "");
 }
 
 /**
