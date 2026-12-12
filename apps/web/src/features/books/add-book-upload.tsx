@@ -20,7 +20,7 @@ export function UploadError({
   error: Error | null;
   onOpenBook?: () => void;
 }) {
-  const { t } = useTranslation(["books", "demo"]);
+  const { t } = useTranslation("books");
   const errorMessage = useErrorMessage();
   if (!error) return null;
   const code = error instanceof ApiError ? error.code : undefined;
@@ -44,11 +44,7 @@ export function UploadError({
         ? t("upload.unsupported")
         : code === "file_too_large"
           ? t("upload.tooLarge")
-          : code === "demo_full"
-            ? t("demo:full")
-            : code === "demo_locked"
-              ? t("demo:locked")
-              : errorMessage(error)}
+          : errorMessage(error)}
     </FormError>
   );
 }
