@@ -176,6 +176,13 @@ server can be reached again. Everything else needs the server. The camera
 scans barcodes; an unknown ISBN scanned offline waits on a "To add" list.
 
 <p align="center">
+  <img src="docs/screenshots/app-ios-library.webp" width="24%" alt="The library in the iPhone app">
+  <img src="docs/screenshots/app-ios-book.webp" width="24%" alt="A book's page in the iPhone app">
+  <img src="docs/screenshots/app-ios-reading.webp" width="24%" alt="The reading page in the iPhone app">
+  <img src="docs/screenshots/app-ios-statistics.webp" width="24%" alt="Statistics in the iPhone app">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/app-android-library.webp" width="24%" alt="The library in the Android app">
   <img src="docs/screenshots/app-android-book.webp" width="24%" alt="A book's page in the Android app">
   <img src="docs/screenshots/app-android-progress.webp" width="24%" alt="Logging reading progress in the Android app">
