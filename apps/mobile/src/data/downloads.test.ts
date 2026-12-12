@@ -6,11 +6,13 @@ import {
   declineAllDownloads,
   declineDownload,
   downloadedFileNames,
+  fileToOpen,
   findDownload,
   forgetDownload,
   isDownloaded,
   listDownloads,
   mobileDataAllowed,
+  opensHere,
   planAutomaticDownloads,
   recordDownload,
 } from "./downloads.ts";
@@ -295,4 +297,60 @@ test("survives a new app dropping the copy, and goes with a wipe", () => {
   wipe(db);
   expect(isDownloaded(db, "a.epub")).toBe(false);
   expect(mobileDataAllowed(db)).toBe(false);
+});
+
+const pdfToo = { opensPdf: true };
+const noPdf = { opensPdf: false };
+
+test("opens the EPUB of a book that has one", () => {
+  const db = localCopy();
+  addBook(db, "Dune");
+  addFile(db, "Dune", "epub");
+  expect(fileToOpen(db, "Dune", noPdf)).toEqual({
+    fileId: "Dune.epub",
+    bookId: "Dune",
+    format: "epub",
+    size: 1000,
+  });
+});
+
+test("opens nothing for a copy-protected EPUB alone", () => {
+  const db = localCopy();
+  addBook(db, "Dune");
+  addFile(db, "Dune", "epub", { isProtected: true });
+  expect(fileToOpen(db, "Dune", pdfToo)).toBe(null);
+});
+
+test("opens a PDF only where PDFs open", () => {
+  const db = localCopy();
+  addBook(db, "Dune");
+  addFile(db, "Dune", "pdf");
+  expect(fileToOpen(db, "Dune", noPdf)).toBe(null);
+  expect(fileToOpen(db, "Dune", pdfToo)?.fileId).toBe("Dune.pdf");
+});
+
+test("opens the file read last among those that open here", () => {
+  const db = localCopy();
+  addBook(db, "Dune");
+  addFile(db, "Dune", "epub");
+  addFile(db, "Dune", "pdf");
+  savePosition(db, "Dune.epub", { locator: "{}", fraction: 0.1 }, 1000);
+  savePosition(db, "Dune.pdf", { locator: "{}", fraction: 0.2 }, 2000);
+  expect(fileToOpen(db, "Dune", pdfToo)?.fileId).toBe("Dune.pdf");
+  expect(fileToOpen(db, "Dune", noPdf)?.fileId).toBe("Dune.epub");
+});
+
+test("opens nothing for a book without files", () => {
+  const db = localCopy();
+  addBook(db, "Dune");
+  expect(fileToOpen(db, "Dune", pdfToo)).toBe(null);
+});
+
+test("knows which files open here", () => {
+  expect([
+    opensHere({ format: "epub", isProtected: false }, noPdf),
+    opensHere({ format: "epub", isProtected: true }, pdfToo),
+    opensHere({ format: "pdf", isProtected: false }, noPdf),
+    opensHere({ format: "pdf", isProtected: false }, pdfToo),
+  ]).toEqual([true, false, false, true]);
 });

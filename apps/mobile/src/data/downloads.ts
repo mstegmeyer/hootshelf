@@ -139,6 +139,59 @@ export function allowMobileData(db: LocalDb, allowed: boolean) {
   dataChanged();
 }
 
+/** Whether the device opens the file itself. */
+export function opensHere(
+  file: { format: FileFormat; isProtected: boolean },
+  device: { opensPdf: boolean },
+) {
+  return file.format === "epub" ? !file.isProtected : device.opensPdf;
+}
+
+type FileRow = typeof bookFile.$inferSelect;
+
+function chooseToOpen(
+  ofBook: FileRow[],
+  reachedAt: Map<string, number>,
+  device: { opensPdf: boolean },
+) {
+  const openable = ofBook.filter((file) => opensHere(file, device));
+  const lastRead = openable
+    .filter((file) => reachedAt.has(file.id))
+    .sort((a, b) => (reachedAt.get(b.id) ?? 0) - (reachedAt.get(a.id) ?? 0))[0];
+  return (
+    lastRead ?? openable.find((file) => file.format === "epub") ?? openable[0]
+  );
+}
+
+/** The file "Continue" opens: the one read last among those that open here, else the EPUB that opens; null when none opens. */
+export function fileToOpen(
+  db: LocalDb,
+  bookId: string,
+  device: { opensPdf: boolean },
+): DownloadTarget | null {
+  const ofBook = db
+    .select()
+    .from(bookFile)
+    .where(eq(bookFile.bookId, bookId))
+    .all();
+  const reachedAt = new Map(
+    db
+      .select()
+      .from(readingPosition)
+      .all()
+      .map((position) => [position.fileId, position.reachedAt]),
+  );
+  const file = chooseToOpen(ofBook, reachedAt, device);
+  return file
+    ? {
+        fileId: file.id,
+        bookId: file.bookId,
+        format: file.format,
+        size: file.size,
+      }
+    : null;
+}
+
 /** What the automatic pass fetches and removes for `userId`. */
 export function planAutomaticDownloads(
   db: LocalDb,
@@ -163,19 +216,10 @@ export function planAutomaticDownloads(
     ...new Set(listCurrent(db, userId).items.map((item) => item.book.id)),
   ];
   const beingReadSet = new Set(beingRead);
-  const opens = (file: (typeof files)[number]) =>
-    file.format === "epub" ? !file.isProtected : device.opensPdf;
   const fileToKeep = (bookId: string) => {
     const ofBook = files.filter((file) => file.bookId === bookId);
-    const openable = ofBook.filter(opens);
-    const lastRead = openable
-      .filter((file) => reachedAt.has(file.id))
-      .sort(
-        (a, b) => (reachedAt.get(b.id) ?? 0) - (reachedAt.get(a.id) ?? 0),
-      )[0];
     return (
-      lastRead ??
-      openable.find((file) => file.format === "epub") ??
+      chooseToOpen(ofBook, reachedAt, device) ??
       ofBook.find((file) => file.format === "pdf")
     );
   };
