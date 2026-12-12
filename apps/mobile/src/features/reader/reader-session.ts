@@ -98,7 +98,7 @@ export function updateReaderSession(change: Partial<ReaderSession>) {
 
 /** Records a location event; says whether to save it. A page turn hides the controls. */
 export function readerMoved(place: Place): { save: boolean } {
-  const result = moved(moves, place);
+  const result = moved(moves, place, Date.now());
   moves = result.moves;
   updateReaderSession({
     place,
@@ -110,13 +110,12 @@ export function readerMoved(place: Place): { save: boolean } {
 
 /** The engine is about to go to the saved place itself: its arrival is not a page turn and leaves no way back. */
 export function readerJumping() {
-  moves = jumped(moves, false);
+  moves = jumped(moves, false, Date.now());
 }
 
 /** Goes somewhere from the controls or a sheet, keeping the way back unless `remember` is false. */
 export function jumpInReader(target: Target, remember = true) {
-  moves = jumped(moves, remember);
-  updateReaderSession({ backTo: moves.backTo });
+  moves = jumped(moves, remember, Date.now());
   engine()?.goTo(target);
 }
 
