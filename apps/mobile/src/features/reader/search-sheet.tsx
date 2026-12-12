@@ -20,6 +20,7 @@ import {
   updateReaderSession,
   useReaderSession,
 } from "./reader-session.ts";
+import { resultCount } from "./search-store.ts";
 
 const beforeLength = 60;
 const afterLength = 120;
@@ -50,6 +51,7 @@ export function SearchSheet() {
     return [chapter, position].filter(Boolean).join(" · ");
   };
 
+  const count = search ? resultCount(search) : null;
   const answered = search !== null && (!search.busy || search.hits.length > 0);
 
   return (
@@ -89,9 +91,11 @@ export function SearchSheet() {
           {t("noResults")}
         </Text>
       ) : answered ? (
-        <Text style={[styles.note, { color: palette.muted }]}>
-          {t("results", { count: search.total ?? search.hits.length })}
-        </Text>
+        count !== null && (
+          <Text style={[styles.note, { color: palette.muted }]}>
+            {t("results", { count })}
+          </Text>
+        )
       ) : search ? (
         <ActivityIndicator style={styles.busy} color={palette.muted} />
       ) : null}

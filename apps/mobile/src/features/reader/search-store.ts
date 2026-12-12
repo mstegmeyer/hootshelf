@@ -23,6 +23,12 @@ export type ReaderSearch = {
   busy: boolean;
 };
 
+/** The number of results when it is the whole number: the engine's total, else the hits once no more can be loaded. */
+export function resultCount(search: ReaderSearch): number | null {
+  if (search.total !== null) return search.total;
+  return search.more ? null : search.hits.length;
+}
+
 /** A native search may reject, also when it was cancelled; the answer of a replaced search counts for nothing. */
 async function askEngine(
   ask: (() => Promise<HitPage>) | null,

@@ -4,6 +4,7 @@ import {
   type Hit,
   type HitPage,
   type ReaderSearch,
+  resultCount,
   type SearchEngine,
 } from "./search-store.ts";
 
@@ -169,5 +170,29 @@ describe("search store", () => {
     searches[0]?.resolve(undefined as unknown as HitPage);
     await running;
     expect(state()).toMatchObject({ busy: false, supported: false });
+  });
+});
+
+describe("result count", () => {
+  const search = (change: Partial<ReaderSearch>): ReaderSearch => ({
+    query: "q",
+    hits: [hit("a"), hit("b")],
+    more: false,
+    total: null,
+    supported: true,
+    busy: false,
+    ...change,
+  });
+
+  it("is the engine's total when it gives one", () => {
+    expect(resultCount(search({ total: 7, more: true }))).toBe(7);
+  });
+
+  it("is the number of hits once no more can be loaded", () => {
+    expect(resultCount(search({}))).toBe(2);
+  });
+
+  it("is unknown while more can be loaded and no total is known", () => {
+    expect(resultCount(search({ more: true }))).toBeNull();
   });
 });

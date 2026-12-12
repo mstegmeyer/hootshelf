@@ -72,7 +72,8 @@ function hitPage(page: SearchPage | undefined): HitPage {
       after: after ?? "",
     })),
     more: page.hasMore,
-    total: page.totalCount ?? null,
+    // The wrapper reports the hits found so far (`iterator.resultCount`) until the last page.
+    total: page.hasMore ? null : (page.totalCount ?? null),
     supported: page.isSupported,
   };
 }
