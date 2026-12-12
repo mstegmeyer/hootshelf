@@ -85,7 +85,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 45. Only page turns log progress: a jump by contents, search or scrubber logs nothing until the next page turn there.
 46. An abandoned book is not read "again" from the beginning: the reader offers "Pick up again", which continues that read-through at the saved place, as the Reading tab does, keeping its start date and progress.
 47. The day's entry that page turns raise is that day's highest one, also when it was entered by hand or on another device.
-48. Progress logged in the reader is sent when the reader closes, when the app goes to the background and with every refresh; offline it waits as one change per book and day, listed among the waiting changes.
+48. Progress logged in the reader is sent when the reader closes, when the app goes to the background and with every refresh; offline it waits as one change per book and day (a failed send can leave a second), listed among the waiting changes.
 49. An automatic entry the server refuses, for any reason, is dropped silently and never shows under "Not sent".
 50. Against a server from before this version, the day's entry keeps the page it had when it was first sent that day; the rest counts with the next day's entry.
 
