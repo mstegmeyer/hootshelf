@@ -144,7 +144,9 @@ export function ReaderEngine(props: EngineProps) {
           },
           marks.current,
         );
-        if (target === "locator") return;
+        // The book opens at its start anyway, and a goTo to where it already
+        // is posts no location event to end the jump.
+        if (target === "locator" || target === 0) return;
         const place = positions.current[target];
         if (!place) return;
         latest.current.onRestoring();

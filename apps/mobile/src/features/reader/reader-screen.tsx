@@ -42,6 +42,7 @@ export function ReaderScreen() {
     fileId: string;
   }>();
   // Read once when the reader opens: an open reader does not jump.
+  // A constant to key the effect that must run only at unmount.
   const [opened] = useState(() => ({ fileId }));
   const [book] = useState(() => getBook(localDb, bookId));
   const [uri] = useState(() => downloadedFileUri(fileId));
