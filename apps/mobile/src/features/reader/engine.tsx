@@ -164,13 +164,18 @@ export function ReaderEngine(props: EngineProps) {
           },
           marks.current,
         );
+        if (target === "locator") return;
+        const progression = progressionAt(marks.current, opening.fraction);
         // The book opens at its start anyway, and a goTo to where it already
         // is posts no location event to end the jump.
-        if (target === "locator" || target === 0) return;
-        const place = positions.current[target];
-        if (!place) return;
+        if (target === 0 && progression === 0) return;
+        const position = positions.current[target];
+        if (!position) return;
         latest.current.onRestoring();
-        view.current?.goTo(place);
+        view.current?.goTo({
+          ...position,
+          locations: { ...position.locations, progression },
+        });
       }}
       onLocationChange={(locator) => {
         const fraction = locator.locations?.totalProgression;
