@@ -14,6 +14,7 @@ import {
   type SearchPage,
 } from "react-native-readium";
 import {
+  mapContents,
   type PositionMark,
   positionAt,
   progressionAt,
@@ -152,8 +153,8 @@ export function ReaderEngine(props: EngineProps) {
           fraction: position.locations?.totalProgression ?? 0,
         }));
         latest.current.onReady({
-          contents: publication.tableOfContents,
-          positions: marks.current,
+          chapters: mapContents(publication.tableOfContents, marks.current),
+          pages: null,
         });
         const opening = latest.current.start;
         if (!opening) return;

@@ -1,5 +1,5 @@
 import type { Ref } from "react";
-import type { PositionMark, TocLink } from "../../data/pages.ts";
+import type { Chapter } from "../../data/pages.ts";
 import type { Typeface } from "../../data/reader-settings.ts";
 import type { VisibleRange } from "./reader-support";
 import type { Hit, HitPage } from "./search-store.ts";
@@ -15,12 +15,13 @@ export type Look = {
   columns: 1 | 2;
 };
 
-/** Where the reader is: the Readium locator as JSON, its file and its total progression. */
+/** Where the reader is: its locator (the Readium locator as JSON; for a PDF the page index as text), its file (for a PDF the page index too) and its total progression. */
 export type Place = { locator: string; href: string; fraction: number };
 
 export type Target =
   | { locator: string }
   | { fraction: number }
+  /** A contents entry's `href`. */
   | { href: string };
 
 export type EngineHandle = {
@@ -36,9 +37,12 @@ export type EngineProps = {
   start: { locator: string; fraction: number } | null;
   look: Look;
   onReady(publication: {
-    contents: TocLink[];
-    positions: PositionMark[];
+    chapters: Chapter[];
+    /** The file's own page count where the reader shows the file's pages (a PDF); null where it shows the library's (an EPUB). */
+    pages: number | null;
   }): void;
+  /** The reader is about to arrive somewhere the person did not turn to, and the way back is kept (a link in a PDF). */
+  onJumping(): void;
   /** Right before the engine goes to the saved place itself, because the saved one is gone from a replaced file. */
   onRestoring(): void;
   onMove(place: Place): void;

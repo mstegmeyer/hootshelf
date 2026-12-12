@@ -11,6 +11,7 @@ export type ReaderSession = {
   bookId: string;
   fileId: string;
   title: string;
+  /** The pages the reader shows: the library's page count for an EPUB (null without one), the file's own for a PDF. */
   pageCount: number | null;
   columns: 1 | 2;
   chapters: Chapter[];
@@ -123,6 +124,11 @@ export function readerMoved(place: Place): { save: boolean; turned: boolean } {
 /** The engine is about to go to the saved place itself: its arrival is not a page turn and leaves no way back. */
 export function readerJumping() {
   moves = jumped(moves, false, Date.now());
+}
+
+/** The reader is about to arrive somewhere the person did not turn to, with the way back kept (a link in a PDF). */
+export function readerLinking() {
+  moves = jumped(moves, true, Date.now());
 }
 
 /** The text is about to relay out (text size, typeface or room changed): the locations it reports for a moment are not page turns. */

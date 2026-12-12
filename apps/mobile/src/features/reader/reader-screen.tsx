@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { getBook } from "../../data/library.ts";
-import { isAtEnd, mapContents } from "../../data/pages.ts";
+import { isAtEnd } from "../../data/pages.ts";
 import {
   positionToOpen,
   savePosition,
@@ -34,11 +34,13 @@ import type { EngineHandle, Look } from "./engine-types.ts";
 import { FinishOffer } from "./finish-offer.tsx";
 import { ReaderFooter } from "./footer.tsx";
 import { useReaderLook } from "./palette.ts";
+import { PdfEngine } from "./pdf-engine";
 import {
   closeReaderSession,
   keepReaderControls,
   openReaderSession,
   readerJumping,
+  readerLinking,
   readerMoved,
   readerReflowing,
   updateReaderSession,
@@ -63,6 +65,11 @@ export function ReaderScreen() {
   const [book] = useState(() => getBook(localDb, bookId));
   const [uri] = useState(() => downloadedFileUri(fileId));
   const [start] = useState(() => positionToOpen(localDb, fileId));
+  const [format] = useState(
+    () => book?.files.find((file) => file.id === fileId)?.format ?? null,
+  );
+  const Engine = format === "pdf" ? PdfEngine : ReaderEngine;
+  const filePages = useRef<number | null>(null);
   const [failed, setFailed] = useState(false);
 
   const { palette, theme, settings } = useReaderLook();
@@ -116,7 +123,7 @@ export function ReaderScreen() {
     null,
   );
   const reflowKey = size
-    ? `${textSize}|${typeface}|${size.width}|${size.height}`
+    ? `${textSize}|${typeface}|${columns}|${size.width}|${size.height}`
     : null;
   const shownReflow = useRef<string | null>(null);
   useEffect(() => {
@@ -166,14 +173,19 @@ export function ReaderScreen() {
         }}
       />
       {book && uri && !failed ? (
-        <ReaderEngine
+        <Engine
           ref={engine}
           uri={uri}
           start={start}
           look={look}
-          onReady={({ contents, positions }) =>
-            updateReaderSession({ chapters: mapContents(contents, positions) })
-          }
+          onReady={({ chapters, pages }) => {
+            filePages.current = pages;
+            updateReaderSession({
+              chapters,
+              ...(pages !== null && { pageCount: pages }),
+            });
+          }}
+          onJumping={readerLinking}
           onRestoring={readerJumping}
           onMove={(place) => {
             const { save, turned } = readerMoved(place);
@@ -183,7 +195,8 @@ export function ReaderScreen() {
                 fraction: place.fraction,
               });
             }
-            if (turned) logTurn(bookId, pageCount, place.fraction);
+            if (turned)
+              logTurn(bookId, pageCount, place.fraction, filePages.current);
           }}
           onVisibleRange={(range) =>
             updateReaderSession({ range, atEnd: isAtEnd(range) })
@@ -211,24 +224,28 @@ export function ReaderScreen() {
           pointerEvents="box-none"
         >
           <TopBar title={title} palette={palette} onClose={() => router.back()}>
-            <ReaderButton
-              label={t("contents")}
-              palette={palette}
-              symbol="list.bullet"
-              onPress={() => router.push("/reader-contents")}
-            />
+            {(format !== "pdf" || (session?.chapters.length ?? 0) > 0) && (
+              <ReaderButton
+                label={t("contents")}
+                palette={palette}
+                symbol="list.bullet"
+                onPress={() => router.push("/reader-contents")}
+              />
+            )}
             <ReaderButton
               label={t("search")}
               palette={palette}
               symbol="magnifyingglass"
               onPress={() => router.push("/reader-search")}
             />
-            <ReaderButton
-              label={t("look")}
-              palette={palette}
-              text="Aa"
-              onPress={() => router.push("/reader-look")}
-            />
+            {format !== "pdf" && (
+              <ReaderButton
+                label={t("look")}
+                palette={palette}
+                text="Aa"
+                onPress={() => router.push("/reader-look")}
+              />
+            )}
             <StartMenuButton palette={palette} />
           </TopBar>
           {session && <ScrubPanel session={session} palette={palette} />}
