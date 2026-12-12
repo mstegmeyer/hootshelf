@@ -3,6 +3,7 @@ import { ApiError } from "../../api/errors.ts";
 import { errors, json } from "../../api/openapi.ts";
 import { createPublicRouter } from "../../api/router.ts";
 import { version } from "../../config.ts";
+import { demoAccounts, demoPassword } from "../demo/accounts.ts";
 import { syncFormats } from "../sync/service.ts";
 import { NewUser } from "../users/routes.ts";
 import { countUsers, createUser } from "../users/service.ts";
@@ -46,6 +47,22 @@ export const instanceRoutes = createPublicRouter()
               description:
                 "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
             }),
+            demo: z
+              .object({
+                password: z.string(),
+                accounts: z.array(
+                  z.object({
+                    name: z.string(),
+                    email: z.string(),
+                    role: z.enum(["admin", "member"]),
+                  }),
+                ),
+              })
+              .optional()
+              .openapi({
+                description:
+                  "The demo accounts to offer on the sign-in screen; present only in demo mode",
+              }),
           }),
           "Whether the first admin still has to be created",
         ),
@@ -58,6 +75,16 @@ export const instanceRoutes = createPublicRouter()
           version,
           syncFormats,
           buyLink: c.var.buyLink,
+          ...(c.var.demo && {
+            demo: {
+              password: demoPassword,
+              accounts: demoAccounts.map(({ name, email, role }) => ({
+                name,
+                email,
+                role,
+              })),
+            },
+          }),
         },
         200,
       ),

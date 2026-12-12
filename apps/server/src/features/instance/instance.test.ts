@@ -41,6 +41,25 @@ describe("instance", () => {
     });
   });
 
+  it("describes the demo accounts with DEMO=on", async () => {
+    const { request } = createTestApp({ DEMO: "on" });
+    const body = await (await request("/api/v1/instance")).json();
+    expect(body.demo).toEqual({
+      password: "hootshelf",
+      accounts: [
+        { name: "Mara", email: "mara@example.com", role: "admin" },
+        { name: "Ben", email: "ben@example.com", role: "member" },
+        { name: "Theo", email: "theo@example.com", role: "member" },
+      ],
+    });
+  });
+
+  it("has no demo otherwise", async () => {
+    const { request } = createTestApp();
+    const body = await (await request("/api/v1/instance")).json();
+    expect(body).not.toHaveProperty("demo");
+  });
+
   it("creates a signed-in admin once", async () => {
     const { request } = createTestApp();
     const body = {
