@@ -72,7 +72,9 @@ function CurrentCard({ item }: { item: ReadingItem }) {
   const downloaded = useLocalData((db) =>
     file ? isDownloaded(db, file.fileId) : false,
   );
-  const progress = useDownloadProgress(file?.fileId ?? "");
+  const transfer = useDownloadProgress(file?.fileId ?? "");
+  // A transfer of a file already on the device (a re-fetch) is not shown.
+  const progress = downloaded ? null : transfer;
   const cannotStart = !downloaded && !reachable;
   const waiting = useWaitingIds();
   const save = useSaveFromList();
@@ -119,21 +121,20 @@ function CurrentCard({ item }: { item: ReadingItem }) {
         </View>
       </Pressable>
       <View style={styles.actions}>
-        {file &&
-          (progress !== null ? (
-            <RowButton
-              primary
-              label={t("common:form.cancel")}
-              onPress={() => cancelDownload(file.fileId)}
-            />
-          ) : (
-            <RowButton
-              primary
-              label={t("reader:continue")}
-              disabled={cannotStart}
-              onPress={() => openFile(file)}
-            />
-          ))}
+        {file && (
+          <RowButton
+            primary
+            label={t("reader:continue")}
+            disabled={progress !== null || cannotStart}
+            onPress={() => openFile(file)}
+          />
+        )}
+        {file && progress !== null && (
+          <RowButton
+            label={t("common:form.cancel")}
+            onPress={() => cancelDownload(file.fileId)}
+          />
+        )}
         <RowButton
           primary={!file}
           label={t("book.updateProgress")}

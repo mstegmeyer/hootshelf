@@ -197,7 +197,9 @@ function FileRow({
   const errorMessage = useErrorMessage();
   const showError = (error: Error) => Alert.alert(errorMessage(error));
   const downloaded = useLocalData((db) => isDownloaded(db, file.id));
-  const progress = useDownloadProgress(file.id);
+  const transfer = useDownloadProgress(file.id);
+  // A transfer of a file already on the device (a re-fetch) is not shown.
+  const progress = downloaded ? null : transfer;
   const openFile = useOpenFile();
   const readable =
     readerAvailable && file.format === "epub" && !file.isProtected;
@@ -314,36 +316,34 @@ function FileRow({
         </View>
       </View>
       <View style={styles.actions}>
+        {readable && (
+          <RowButton
+            primary
+            label={t("reader:read")}
+            accessibilityLabel={t("reader:readLabel", { format: "EPUB" })}
+            disabled={progress !== null || (!downloaded && !reachable)}
+            onPress={() =>
+              openFile({
+                fileId: file.id,
+                bookId: book.id,
+                format: file.format,
+                size: file.size,
+              })
+            }
+          />
+        )}
         {progress !== null ? (
           <RowButton
             label={t("common:form.cancel")}
             onPress={() => cancelDownload(file.id)}
           />
         ) : (
-          <>
-            {readable && (
-              <RowButton
-                primary
-                label={t("reader:read")}
-                accessibilityLabel={t("reader:readLabel", { format: "EPUB" })}
-                disabled={!downloaded && !reachable}
-                onPress={() =>
-                  openFile({
-                    fileId: file.id,
-                    bookId: book.id,
-                    format: file.format,
-                    size: file.size,
-                  })
-                }
-              />
-            )}
-            <MoreButton
-              label={t("downloads:fileMenu", {
-                format: file.format.toUpperCase(),
-              })}
-              onPress={openMenu}
-            />
-          </>
+          <MoreButton
+            label={t("downloads:fileMenu", {
+              format: file.format.toUpperCase(),
+            })}
+            onPress={openMenu}
+          />
         )}
       </View>
     </View>

@@ -105,15 +105,18 @@ export function isTransferring(fileId: string) {
   return transfers.has(fileId);
 }
 
-/** By the person: stops the transfer, and its book is not fetched by itself again while it is being read. */
+/**
+ * By the person: stops the transfer. A file that is not on the device is
+ * declined, so that it is not fetched by itself again while it is being read;
+ * a copy on the device stays, whatever the transfer was for.
+ */
 export function cancelDownload(fileId: string) {
   const transfer = transfers.get(fileId);
   if (!transfer) return;
   transfer.controller.abort();
-  // The re-fetch of a replaced file leaves its old copy behind otherwise.
-  const row = findDownload(localDb, fileId);
-  if (row) deleteIfThere(fileOf(fileId, row.format));
-  declineDownload(localDb, transfer.file);
+  if (findDownload(localDb, fileId) === null) {
+    declineDownload(localDb, transfer.file);
+  }
 }
 
 const held = new Map<string, number>();
