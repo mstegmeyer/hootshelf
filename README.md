@@ -130,8 +130,10 @@ services:
       GOOGLE_BOOKS_API_KEY: your-key
 ```
 
-The container runs as the unprivileged `node` user (uid 1000). If you mount a
-host directory instead of a named volume, make sure that user can write to it.
+The server runs as the owner of `/data`, so a host folder such as a NAS share
+works without changing its permissions; `/library` must be writable by the
+same user. A named volume, or a folder Docker creates, belongs to the
+unprivileged `node` user (uid 1000). The server never runs as root.
 
 To run a public demo that resets itself, see [docs/demo.md](docs/demo.md).
 
