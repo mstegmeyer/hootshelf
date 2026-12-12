@@ -32,6 +32,9 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - On iPhone and iPad, EPUBs open in the app's own reader (Readium): full screen over the tabs; swipe or tap the left or right edge to turn, tap the middle for the controls; two pages side by side from 660 points of width. The controls hold back, title, contents with the current chapter, search (hits with chapter, page and context) and "Aa" (text size; light, sepia, dark or automatic; the book's own typeface, Literata or the system's), kept on the device for all books. A scrubber shows chapter, page and percentage. The footer shows the pages left in the chapter and the page of the library's page count, or a percentage where the book has none; after a jump, "Back to page N" leads back until the next page turn. Selecting text shows the system's menu with Look Up. Copy-protected EPUBs do not open; PDFs and Android come later.
 - The reader opens at the person's latest position in that file, from any device, and sends it when it closes. An open reader never jumps when another position arrives. A replaced file whose saved place is gone opens at the same fraction.
 - "Read" stands beside the "…" of each EPUB on the book's page; "Continue" on a book being read opens the file read last. A file not on the device downloads first, with progress and Cancel; offline it is disabled with the usual hint.
+- Opening an e-book you are not reading asks once: "Start reading" or "Just looking"; after a finished read-through "Read again" (a new read-through, from the beginning), after an abandoned one "Pick up again", each beside "Just looking". "Just looking" keeps the position, logs nothing and is remembered on that device for the book until its reading status changes; the reader's "…" keeps "Start reading" (or "Read again", "Pick up again").
+- While you are reading a book, turning pages in the reader logs your progress by itself: one entry per day, raised to the furthest page reached that day, only above the highest page already logged for that read-through; going back logs nothing. The page is the place in the book times the library's page count; a book without a page count logs nothing.
+- On the last page of a book you are reading, the reader offers "Finish book", which opens the finish sheet; finishing closes the reader.
 
 ## Behaviour I assumed (say if any should differ)
 
@@ -79,6 +82,12 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 42. "Read" or "Continue" on a file not on the device downloads it as a download by hand, so it stays after the book is finished; the reader opens when it is complete if that page is still in front. While it downloads, "Read" or "Continue" stays in place, disabled, with "Cancel" beside it. An update of a file that is already on the device runs without a progress display and shows no "Cancel"; "Read" works meanwhile and the copy stays readable.
 43. Contents leave out entries without a title.
 44. Android shows no "Read" and no "Continue" until it has a reader.
+45. Only page turns log progress: a jump by contents, search or scrubber logs nothing until the next page turn there.
+46. An abandoned book is not read "again" from the beginning: the reader offers "Pick up again", which continues that read-through at the saved place, as the Reading tab does, keeping its start date and progress.
+47. The day's entry that page turns raise is that day's highest one, also when it was entered by hand or on another device.
+48. Progress logged in the reader is sent when the reader closes, when the app goes to the background and with every refresh; offline it waits as one change per book and day, listed among the waiting changes.
+49. An automatic entry the server refuses, for any reason, is dropped silently and never shows under "Not sent".
+50. Against a server from before this version, the day's entry keeps the page it had when it was first sent that day; the rest counts with the next day's entry.
 
 ## Stack
 
@@ -93,7 +102,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 
 1. **`features/sync/`, `POST /api/v1/sync/pull`.** The phone sends the content hash it holds per table; the server returns only the tables that differ, all read at one moment, compressed. An explicit column list decides what leaves the server; emails, roles, password hashes and sessions never do. A test walks `db/schema.ts` and fails when a table or column is neither exported nor explicitly excluded, so a future feature cannot silently fall out of sync. Hashes instead of a change log because deletes, cascades and the re-insert of ISBNs on every book edit happen where service code cannot see them. Cost: a changed table is resent whole; split `book` into buckets if that becomes too much.
 2. **`GET /api/v1/instance` has `syncFormats`.** App and server work together only on a format both know. On a mismatch the app stays readable, keeps queuing, sends nothing, and says which side to update.
-3. **Replay-safe reading and loan writes** (`features/reading`, `features/loans`): optional ids made by the phone and "what the phone last saw" conditions. A repeated request succeeds; an outdated one gets 409 `reading_changed`. All optional, so the web is unaffected.
+3. **Replay-safe reading and loan writes** (`features/reading`, `features/loans`): optional ids made by the phone and "what the phone last saw" conditions. A repeated request succeeds; an outdated one gets 409 `reading_changed`. All optional, so the web is unaffected. A progress entry sent with `automatic` is raised, never lowered, when its id is sent again, and changes nothing unless its page is above every page of its read-through and no entry of it is dated later.
 4. **90-day sessions** in `auth.ts`.
 
 ## App layout (`apps/mobile`)
@@ -103,3 +112,4 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - `src/features/downloads/`: e-book files on the device. `modules/`: local Expo modules, linked by Expo's autolinking.
 - Address rules in `src/data/server-address.ts` with tests; the matching plain-HTTP exceptions in `app.config.ts`.
 - `src/features/reader/`: the e-book reader; only `engine.tsx` touches Readium. `src/data/pages.ts`: page numbers, chapters and pages left. `patches/`: changes to npm packages, made with `pnpm patch`.
+- `src/data/auto-progress.ts`: when the reader's progress may raise the day's entry. `src/data/reader-question.ts`: the reader's start question and the remembered "Just looking" answers.
