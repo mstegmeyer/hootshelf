@@ -14,10 +14,10 @@ import { useFormat } from "../../format.ts";
 import type { Hit } from "./engine-types.ts";
 import { useReaderLook } from "./palette.ts";
 import {
+  hideReaderControls,
   jumpInReader,
   moreSearchResults,
   searchInReader,
-  updateReaderSession,
   useReaderSession,
 } from "./reader-session.ts";
 import { resultCount } from "./search-store.ts";
@@ -114,7 +114,7 @@ export function SearchSheet() {
             accessibilityRole="button"
             onPress={() => {
               jumpInReader({ locator: item.locator });
-              updateReaderSession({ controlsShown: false });
+              hideReaderControls();
               router.back();
             }}
             style={styles.hit}

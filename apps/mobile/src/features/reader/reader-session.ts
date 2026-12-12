@@ -52,6 +52,11 @@ export function keepReaderControls(kept: boolean) {
   if (kept) updateReaderSession({ controlsShown: true });
 }
 
+/** Hides the controls unless a screen reader is on. */
+export function hideReaderControls() {
+  if (!controlsKept) updateReaderSession({ controlsShown: false });
+}
+
 /** Whether a reader is open or was asked for a moment ago, so that a second one is not pushed under it. */
 export function readerBusy(): boolean {
   return session !== null || Date.now() < requestedUntil;
@@ -110,8 +115,8 @@ export function readerMoved(place: Place): { save: boolean } {
   updateReaderSession({
     place,
     backTo: moves.backTo,
-    ...(result.turned && !controlsKept && { controlsShown: false }),
   });
+  if (result.turned) hideReaderControls();
   return { save: result.save };
 }
 

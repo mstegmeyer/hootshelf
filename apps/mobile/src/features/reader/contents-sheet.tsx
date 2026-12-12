@@ -6,8 +6,8 @@ import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
 import { useReaderLook } from "./palette.ts";
 import {
+  hideReaderControls,
   jumpInReader,
-  updateReaderSession,
   useReaderSession,
 } from "./reader-session.ts";
 
@@ -53,7 +53,7 @@ export function ContentsSheet() {
               accessibilityState={{ selected: isCurrent }}
               onPress={() => {
                 jumpInReader({ href: item.href });
-                updateReaderSession({ controlsShown: false });
+                hideReaderControls();
                 router.back();
               }}
               style={[styles.row, { paddingLeft: 20 + item.depth * 16 }]}
