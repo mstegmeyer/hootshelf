@@ -49,11 +49,22 @@ const noHits: HitPage = {
   supported: false,
 };
 
+/**
+ * Readium's EPUB navigator goes to a locator that carries `text.highlight` only
+ * by looking that text up in the chapter (`EPUBReflowableSpreadView.go(to:)`,
+ * `readium.scrollToLocator`), and leaves the chapter at its start when the
+ * lookup finds nothing or the wrong occurrence. Without the text it goes by
+ * `locations.progression`, which a search hit carries.
+ */
+function withoutText({ text: _text, ...locator }: Locator): Locator {
+  return locator;
+}
+
 function hitPage(page: SearchPage | undefined): HitPage {
   if (!page) return noHits;
   return {
     hits: page.results.map(({ locator, before, highlight, after }) => ({
-      locator: JSON.stringify(locator),
+      locator: JSON.stringify(withoutText(locator)),
       fraction: locator.locations?.totalProgression ?? null,
       chapter: locator.title ?? null,
       before: before ?? "",
