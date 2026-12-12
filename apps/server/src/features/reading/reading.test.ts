@@ -659,6 +659,19 @@ describe("automatic progress", () => {
     expect(pages()).toEqual(["2026-11-21:100", "2026-11-21:150"]);
   });
 
+  it("accepts an automatic entry for a book without a page count", async () => {
+    const { addBook, setStatus, call, pages } = await readingDune();
+    const book = await addBook({ title: "Momo", copy: {} });
+    await setStatus(book, "reading");
+    const res = await call(`/reading/books/${book}/progress`, "POST", {
+      date: "2026-11-20",
+      page: 40,
+      automatic: true,
+    });
+    expect(res.status).toBe(200);
+    expect(pages()).toEqual(["2026-11-20:40"]);
+  });
+
   it("keeps a repeated id a replay without automatic", async () => {
     const { call, book, pages } = await readingDune();
     const id = crypto.randomUUID();
