@@ -54,12 +54,20 @@ export function ReaderFooter({
       pointerEvents="none"
       style={[styles.row, { bottom: footerBottom(insets.bottom) }]}
     >
-      <Text style={[styles.text, { color: palette.muted }]}>
+      <Text
+        numberOfLines={1}
+        style={[styles.text, styles.left, { color: palette.muted }]}
+      >
         {left === null
           ? ""
           : t("pagesLeft", { count: left, formatted: number(left) })}
       </Text>
-      <Text style={[styles.text, { color: palette.muted }]}>{right}</Text>
+      <Text
+        numberOfLines={1}
+        style={[styles.text, styles.right, { color: palette.muted }]}
+      >
+        {right}
+      </Text>
     </Animated.View>
   );
 }
@@ -71,6 +79,9 @@ const styles = StyleSheet.create({
     right: 24,
     flexDirection: "row",
     justifyContent: "space-between",
+    gap: 12,
   },
+  left: { flexShrink: 1 },
+  right: { flexShrink: 0 },
   text: { fontSize: 13, fontVariant: ["tabular-nums"] },
 });
