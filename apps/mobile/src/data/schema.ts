@@ -267,6 +267,31 @@ export const readingPosition = sqliteTable("reading_position", {
   sent: integer("sent", { mode: "boolean" }).notNull(),
 });
 
+/** E-book files kept on this device, in the documents folder. */
+export const download = sqliteTable("download", {
+  fileId: text("file_id").primaryKey(),
+  bookId: text("book_id").notNull(),
+  format: text("format")
+    .$type<(typeof bookFile.$inferSelect)["format"]>()
+    .notNull(),
+  /**
+   * "hand": fetched by the person and kept until they remove it. "auto":
+   * fetched because the book is being read. "declined": removed by the person
+   * while the book is being read, so that the automatic pass leaves the book
+   * alone until then; there is no file.
+   */
+  how: text("how").$type<"hand" | "auto" | "declined">().notNull(),
+  /** Bytes on the device; another size on the server means a replaced file. */
+  size: integer("size").notNull(),
+  downloadedAt: integer("downloaded_at").notNull(),
+});
+
+/** Choices made on this device, by key. */
+export const setting = sqliteTable("setting", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
+
 /**
  * Everything that is dropped when the local schema changes. It is all a cache
  * of the server, refilled by the next pull; anything that must survive an app
@@ -282,7 +307,13 @@ const copyTables: SQLiteTable[] = [
  * What only the phone knows, so it is never dropped. Created when missing
  * and otherwise left alone: a change to these columns needs a migration.
  */
-const keptTables: SQLiteTable[] = [queuedChange, toAdd, readingPosition];
+const keptTables: SQLiteTable[] = [
+  queuedChange,
+  toAdd,
+  readingPosition,
+  download,
+  setting,
+];
 
 function definitionOf(table: SQLiteTable) {
   const { name, columns, indexes } = getTableConfig(table);
