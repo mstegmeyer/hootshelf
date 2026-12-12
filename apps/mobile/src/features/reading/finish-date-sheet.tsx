@@ -13,17 +13,20 @@ import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { useReadingRefusal } from "./refusal.ts";
 
-/** Changes the finish date of a finished book, or forgets it, as the web's date dialog. */
+/** Changes the finish date of a finished book, or forgets it, as the web's date dialog; it also finishes a book being read. */
 export function FinishDateSheet() {
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
   const { t } = useTranslation(["reading", "common"]);
   const refusalMessage = useReadingRefusal();
   const userId = useSession().user?.id ?? "";
-  const endedOn =
-    useLocalData((db) => getMyReading(db, userId, bookId))?.current?.endedOn ??
-    null;
+  const current = useLocalData((db) =>
+    getMyReading(db, userId, bookId),
+  )?.current;
+  const endedOn = current?.endedOn ?? null;
   const [date, setDate] = useState(() => endedOn ?? toIsoDate(new Date()));
-  const [unknown, setUnknown] = useState(endedOn === null);
+  const [unknown, setUnknown] = useState(
+    current?.status === "read" && endedOn === null,
+  );
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
 
   const save = () => {

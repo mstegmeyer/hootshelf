@@ -150,6 +150,29 @@ export function ScrubPanel({
   );
 }
 
+/** A glass capsule with a text, for what the reader offers over the page. */
+export function Capsule({
+  label,
+  palette,
+  onPress,
+}: {
+  label: string;
+  palette: Palette;
+  onPress(): void;
+}) {
+  return (
+    <Glass palette={palette} style={styles.back}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => [styles.backPress, pressed && styles.pressed]}
+      >
+        <Text style={[styles.backText, { color: palette.ink }]}>{label}</Text>
+      </Pressable>
+    </Glass>
+  );
+}
+
 export function BackTo({
   session,
   palette,
@@ -159,28 +182,36 @@ export function BackTo({
 }) {
   const { t } = useTranslation("reader");
   const { number } = useFormat();
-  const insets = useSafeAreaInsets();
-  const { backTo, pageCount, controlsShown } = session;
+  const { backTo, pageCount } = session;
   if (!backTo) return null;
   const label =
     pageCount === null
       ? t("backToPercent", { percent: number(percentAt(backTo.fraction)) })
       : t("backToPage", { page: number(pageAt(backTo.fraction, pageCount)) });
-  const bottom = controlsShown
+  return (
+    <Capsule
+      label={label}
+      palette={palette}
+      onPress={() => jumpInReader({ locator: backTo.locator }, false)}
+    />
+  );
+}
+
+/** Centres the capsules over the page, above the footer or the scrub panel. */
+export function CapsuleRow({
+  session,
+  children,
+}: {
+  session: ReaderSession;
+  children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const bottom = session.controlsShown
     ? insets.bottom + 8 + scrubPanelHeight + 12
     : footerBottom(insets.bottom) + 32;
-
   return (
     <View style={[styles.backWrap, { bottom }]} pointerEvents="box-none">
-      <Glass palette={palette} style={styles.back}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => jumpInReader({ locator: backTo.locator }, false)}
-          style={({ pressed }) => [styles.backPress, pressed && styles.pressed]}
-        >
-          <Text style={[styles.backText, { color: palette.ink }]}>{label}</Text>
-        </Pressable>
-      </Glass>
+      {children}
     </View>
   );
 }
@@ -326,7 +357,14 @@ const styles = StyleSheet.create({
   },
   chapter: { flex: 1, fontSize: 15, fontWeight: "600" },
   small: { fontSize: 13, fontVariant: ["tabular-nums"] },
-  backWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  backWrap: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+  },
   back: { height: 36, borderRadius: 18 },
   backPress: { height: 36, paddingHorizontal: 16, justifyContent: "center" },
   backText: { fontSize: 14, fontWeight: "600" },

@@ -44,4 +44,5 @@ export default {
   readAgain: "Noch einmal lesen",
   justLooking: "Nur reinschauen",
   more: "Mehr",
+  finishBook: "Buch beenden",
 } satisfies Translation<"reader">;

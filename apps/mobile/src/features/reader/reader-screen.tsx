@@ -22,9 +22,16 @@ import { getSession } from "../session/session.ts";
 import { twoPaneMinWidth } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { useServerReachable } from "../sync/refresh.ts";
-import { BackTo, ReaderButton, ScrubPanel, TopBar } from "./controls.tsx";
+import {
+  BackTo,
+  CapsuleRow,
+  ReaderButton,
+  ScrubPanel,
+  TopBar,
+} from "./controls.tsx";
 import { ReaderEngine } from "./engine";
 import type { EngineHandle, Look } from "./engine-types.ts";
+import { FinishOffer } from "./finish-offer.tsx";
 import { ReaderFooter } from "./footer.tsx";
 import { useReaderLook } from "./palette.ts";
 import {
@@ -211,7 +218,12 @@ export function ReaderScreen() {
       {session && !controlsShown && (
         <ReaderFooter session={session} palette={palette} />
       )}
-      {session && <BackTo session={session} palette={palette} />}
+      {session && (
+        <CapsuleRow session={session}>
+          <BackTo session={session} palette={palette} />
+          <FinishOffer palette={palette} />
+        </CapsuleRow>
+      )}
     </View>
   );
 }

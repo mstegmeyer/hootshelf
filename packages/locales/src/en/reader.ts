@@ -42,6 +42,7 @@ const reader = {
   readAgain: "Read again",
   justLooking: "Just looking",
   more: "More",
+  finishBook: "Finish book",
 };
 
 export default reader;
