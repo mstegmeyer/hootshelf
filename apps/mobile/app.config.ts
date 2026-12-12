@@ -163,6 +163,9 @@ const config: ExpoConfig = {
     // The team belongs to whoever builds, not to the repository: set it in
     // .env.local, which git ignores.
     appleTeamId: process.env.APPLE_TEAM_ID,
+    // The app encrypts only through the system's HTTPS, which is exempt from
+    // export rules, so App Store Connect does not ask about it for each build.
+    config: { usesNonExemptEncryption: false },
     infoPlist: {
       NSAppTransportSecurity: {
         NSAllowsLocalNetworking: true,

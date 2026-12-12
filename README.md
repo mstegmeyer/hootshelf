@@ -237,6 +237,21 @@ xcrun devicectl device install app --device 'My iPhone' \
 The first time, allow the developer in Settings → General → VPN & Device
 Management.
 
+For an App Store release, raise `version` in `app.config.ts`, archive the app
+in `apps/mobile` and open the archive in Xcode's Organizer:
+
+```sh
+LANG=en_US.UTF-8 pnpm exec expo prebuild --platform ios --clean
+pnpm exec xcodebuild archive -workspace ios/Hootshelf.xcworkspace -scheme Hootshelf \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath ios/build/Hootshelf.xcarchive -allowProvisioningUpdates
+open ios/build/Hootshelf.xcarchive
+```
+
+There, Validate App checks the build against App Store Connect and Distribute
+App uploads it to TestFlight, raising the build number where an upload of the
+same version already has it.
+
 ### Android
 
 Download the APK from the latest
