@@ -123,7 +123,12 @@ export const errorCode = (error: Error | null) =>
 
 /** The message for an error that a screen does not explain itself. */
 export function useErrorMessage() {
-  const { t } = useTranslation();
-  return (error: Error) =>
-    error instanceof Unreachable ? t("errors.network") : t("errors.generic");
+  const { t } = useTranslation(["common", "demo"]);
+  return (error: Error) => {
+    if (error instanceof Unreachable) return t("errors.network");
+    const code = errorCode(error);
+    if (code === "demo_locked") return t("demo:locked");
+    if (code === "demo_full") return t("demo:full");
+    return t("errors.generic");
+  };
 }

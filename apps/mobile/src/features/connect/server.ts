@@ -2,6 +2,7 @@ import type { AppType } from "@hootshelf/server";
 import { hc } from "hono/client";
 import { syncFormat } from "../../data/pull.ts";
 import { addressProblem, serverOrigin } from "../../data/server-address.ts";
+import { type DemoInfo, demoOf } from "../demo/demo.ts";
 import type { User } from "../session/session.ts";
 
 export type ServerProblem =
@@ -13,7 +14,13 @@ export type ServerProblem =
   | "updateApp";
 
 export type ServerCheck =
-  | { found: true; origin: string; version: string; setupRequired: boolean }
+  | {
+      found: true;
+      origin: string;
+      version: string;
+      setupRequired: boolean;
+      demo?: DemoInfo;
+    }
   | {
       found: false;
       problem: ServerProblem;
@@ -89,6 +96,7 @@ export async function checkServer(input: string): Promise<ServerCheck> {
     origin,
     version: body.version,
     setupRequired: body.setupRequired,
+    demo: demoOf(body),
   };
 }
 

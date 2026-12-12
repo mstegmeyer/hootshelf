@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts } from "../../theme.ts";
+import { DemoAccounts } from "../demo/demo-accounts.tsx";
 import {
   hasUnsent,
   unsent,
@@ -256,6 +257,15 @@ function SignInForm({ server, firstField }: FormProps) {
         disabled={!complete}
         onPress={submit}
       />
+      {server.demo && (
+        <DemoAccounts
+          demo={server.demo}
+          disabled={busy}
+          onSignIn={(demoEmail, demoPassword) =>
+            start(() => signIn(server.origin, demoEmail, demoPassword))
+          }
+        />
+      )}
     </>
   );
 }
