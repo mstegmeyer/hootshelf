@@ -173,6 +173,24 @@ test("forgets a position the server dropped with its file", async () => {
   expect(positionToOpen(h.db, h.files.momo)).toBeNull();
 });
 
+test("keeps a position the list did not show when it came in several pages", async () => {
+  const h = await setup();
+  await h.put(h.files.dune, "a", 0.1, 1000);
+  await h.put(h.files.momo, "b", 0.2, 2000);
+  const unlisted = {
+    fileId: "unlisted",
+    locator: "x",
+    fraction: 0.3,
+    reachedAt: 500,
+    sent: true,
+  };
+  h.db.insert(readingPosition).values(unlisted).run();
+  await syncPositions(h.db, h.server, 1);
+  expect(positionToOpen(h.db, "unlisted")).not.toBeNull();
+  await syncPositions(h.db, h.server, 100);
+  expect(positionToOpen(h.db, "unlisted")).toBeNull();
+});
+
 test("fetches every page", async () => {
   const h = await setup();
   await h.put(h.files.dune, "a", 0.1, 1000);

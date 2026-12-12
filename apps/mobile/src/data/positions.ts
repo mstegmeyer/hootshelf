@@ -74,111 +74,118 @@ async function runOnce(
   const apiOver = (fetchLimited: typeof fetch) =>
     createApi(server.baseUrl, server.token, fetchLimited);
   let changed = false;
-
-  const fetched: (Stored & { fileId: string })[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await reach(server, async (fetchLimited) => {
-      const res = await apiOver(fetchLimited).reading.positions.$get({
-        query: { cursor, limit: String(pageSize) },
+  try {
+    const fetched: (Stored & { fileId: string })[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      pages++;
+      const page = await reach(server, async (fetchLimited) => {
+        const res = await apiOver(fetchLimited).reading.positions.$get({
+          query: { cursor, limit: String(pageSize) },
+        });
+        return {
+          status: res.status as number,
+          body: res.ok ? await res.json() : undefined,
+        };
       });
-      return {
-        status: res.status as number,
-        body: res.ok ? await res.json() : undefined,
-      };
-    });
-    if (wiped() || !page) return "stopped";
-    if (page.status === 404) return "unsupported";
-    if (!page.body) return "stopped";
-    fetched.push(...page.body.items);
-    cursor = page.body.nextCursor ?? undefined;
-  } while (cursor);
+      if (wiped() || !page) return "stopped";
+      if (page.status === 404) return "unsupported";
+      if (!page.body) return "stopped";
+      fetched.push(...page.body.items);
+      cursor = page.body.nextCursor ?? undefined;
+    } while (cursor);
 
-  db.transaction((tx) => {
-    const local = new Map(
-      tx
-        .select()
-        .from(readingPosition)
-        .all()
-        .map((row) => [row.fileId, row]),
-    );
-    for (const item of fetched) {
-      const mine = local.get(item.fileId);
-      if (mine && item.reachedAt < mine.reachedAt) continue;
-      const row = {
-        locator: item.locator,
-        fraction: item.fraction,
-        reachedAt: item.reachedAt,
-        sent: true,
-      };
-      tx.insert(readingPosition)
-        .values({ fileId: item.fileId, ...row })
-        .onConflictDoUpdate({ target: readingPosition.fileId, set: row })
-        .run();
-      changed = true;
-    }
-    const dropped = tx
-      .delete(readingPosition)
-      .where(
-        and(
-          eq(readingPosition.sent, true),
-          notInArray(
-            readingPosition.fileId,
-            fetched.map((item) => item.fileId),
+    db.transaction((tx) => {
+      const local = new Map(
+        tx
+          .select()
+          .from(readingPosition)
+          .all()
+          .map((row) => [row.fileId, row]),
+      );
+      for (const item of fetched) {
+        const mine = local.get(item.fileId);
+        if (mine && item.reachedAt < mine.reachedAt) continue;
+        const row = {
+          locator: item.locator,
+          fraction: item.fraction,
+          reachedAt: item.reachedAt,
+          sent: true,
+        };
+        tx.insert(readingPosition)
+          .values({ fileId: item.fileId, ...row })
+          .onConflictDoUpdate({ target: readingPosition.fileId, set: row })
+          .run();
+        changed = true;
+      }
+      // With several pages, a position changed meanwhile may have moved past the
+      // cursor and be missing from the list.
+      if (pages > 1) return;
+      const dropped = tx
+        .delete(readingPosition)
+        .where(
+          and(
+            eq(readingPosition.sent, true),
+            notInArray(
+              readingPosition.fileId,
+              fetched.map((item) => item.fileId),
+            ),
           ),
-        ),
-      )
-      .returning()
-      .all();
-    if (dropped.length > 0) changed = true;
-  });
+        )
+        .returning()
+        .all();
+      if (dropped.length > 0) changed = true;
+    });
 
-  const unsent = db
-    .select()
-    .from(readingPosition)
-    .where(eq(readingPosition.sent, false))
-    .orderBy(asc(readingPosition.reachedAt))
-    .all();
-  for (const row of unsent) {
-    const answer = await reach(server, async (fetchLimited) => {
-      const res = await apiOver(fetchLimited).reading.positions[":fileId"].$put(
-        {
+    const unsent = db
+      .select()
+      .from(readingPosition)
+      .where(eq(readingPosition.sent, false))
+      .orderBy(asc(readingPosition.reachedAt))
+      .all();
+    for (const row of unsent) {
+      const answer = await reach(server, async (fetchLimited) => {
+        const res = await apiOver(fetchLimited).reading.positions[
+          ":fileId"
+        ].$put({
           param: { fileId: row.fileId },
           json: {
             locator: row.locator,
             fraction: row.fraction,
             reachedAt: row.reachedAt,
           },
-        },
+        });
+        return {
+          status: res.status as number,
+          body: res.ok ? await res.json() : undefined,
+        };
+      });
+      if (wiped() || !answer || isTransient(answer.status)) return "stopped";
+      // A newer save may have come while this one was on its way.
+      const stillThisSave = and(
+        eq(readingPosition.fileId, row.fileId),
+        eq(readingPosition.reachedAt, row.reachedAt),
+        eq(readingPosition.locator, row.locator),
       );
-      return {
-        status: res.status as number,
-        body: res.ok ? await res.json() : undefined,
-      };
-    });
-    if (wiped() || !answer || isTransient(answer.status)) return "stopped";
-    // A newer save may have come while this one was on its way.
-    const stillThisSave = and(
-      eq(readingPosition.fileId, row.fileId),
-      eq(readingPosition.reachedAt, row.reachedAt),
-      eq(readingPosition.locator, row.locator),
-    );
-    if (answer.body) {
-      db.update(readingPosition)
-        .set({
-          locator: answer.body.locator,
-          fraction: answer.body.fraction,
-          reachedAt: answer.body.reachedAt,
-          sent: true,
-        })
-        .where(stillThisSave)
-        .run();
-    } else {
-      db.delete(readingPosition).where(stillThisSave).run();
+      if (answer.body) {
+        db.update(readingPosition)
+          .set({
+            locator: answer.body.locator,
+            fraction: answer.body.fraction,
+            reachedAt: answer.body.reachedAt,
+            sent: true,
+          })
+          .where(stillThisSave)
+          .run();
+      } else {
+        db.delete(readingPosition).where(stillThisSave).run();
+      }
+      changed = true;
     }
-    changed = true;
-  }
 
-  if (changed) dataChanged();
-  return "synced";
+    return "synced";
+  } finally {
+    if (changed) dataChanged();
+  }
 }
