@@ -52,6 +52,8 @@ export type EngineProps = {
     contents: TocLink[];
     positions: PositionMark[];
   }): void;
+  /** Right before the engine goes to the saved place itself, because the saved one is gone from a replaced file. */
+  onRestoring(): void;
   onMove(place: Place): void;
   onVisibleRange(range: VisibleRange): void;
   onCenterTap(): void;

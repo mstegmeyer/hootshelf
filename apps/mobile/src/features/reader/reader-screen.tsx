@@ -24,6 +24,7 @@ import { useReaderLook } from "./palette.ts";
 import {
   closeReaderSession,
   openReaderSession,
+  readerJumping,
   readerMoved,
   updateReaderSession,
   useReaderSession,
@@ -41,6 +42,7 @@ export function ReaderScreen() {
     fileId: string;
   }>();
   // Read once when the reader opens: an open reader does not jump.
+  const [opened] = useState(() => ({ fileId }));
   const [book] = useState(() => getBook(localDb, bookId));
   const [uri] = useState(() => downloadedFileUri(fileId));
   const [start] = useState(() => positionToOpen(localDb, fileId));
@@ -60,17 +62,20 @@ export function ReaderScreen() {
   const title = book?.title ?? "";
   const pageCount = book?.pageCount ?? null;
   useEffect(() => {
-    const release = holdFile(fileId);
     openReaderSession(
       { bookId, fileId, title, pageCount, columns: firstColumns },
       () => engine.current,
     );
+  }, [bookId, fileId, title, pageCount, firstColumns]);
+  // Only at unmount: a changed dependency above must not close the reader.
+  useEffect(() => {
+    const release = holdFile(opened.fileId);
     return () => {
       release();
       closeReaderSession();
       if (reachable.current) sendPositions();
     };
-  }, [bookId, fileId, title, pageCount, firstColumns]);
+  }, [opened]);
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
       if (state === "background") sendPositions();
@@ -113,6 +118,7 @@ export function ReaderScreen() {
           onReady={({ contents, positions }) =>
             updateReaderSession({ chapters: mapContents(contents, positions) })
           }
+          onRestoring={readerJumping}
           onMove={(place) => {
             if (readerMoved(place).save) {
               savePosition(localDb, fileId, {

@@ -101,6 +101,11 @@ export function readerMoved(place: Place): { save: boolean } {
   return { save: result.save };
 }
 
+/** The engine is about to go to the saved place itself: its arrival is not a page turn and leaves no way back. */
+export function readerJumping() {
+  moves = jumped(moves, false);
+}
+
 /** Goes somewhere from the controls or a sheet, keeping the way back unless `remember` is false. */
 export function jumpInReader(target: Target, remember = true) {
   moves = jumped(moves, remember);

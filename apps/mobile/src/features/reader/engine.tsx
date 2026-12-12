@@ -146,7 +146,9 @@ export function ReaderEngine(props: EngineProps) {
         );
         if (target === "locator") return;
         const place = positions.current[target];
-        if (place) view.current?.goTo(place);
+        if (!place) return;
+        latest.current.onRestoring();
+        view.current?.goTo(place);
       }}
       onLocationChange={(locator) => {
         const fraction = locator.locations?.totalProgression;
