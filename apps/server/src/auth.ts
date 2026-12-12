@@ -37,6 +37,7 @@ const adminPaths = [
 
 const demoLockedPaths = [
   "/change-password",
+  "/revoke-session",
   "/revoke-sessions",
   "/revoke-other-sessions",
 ];

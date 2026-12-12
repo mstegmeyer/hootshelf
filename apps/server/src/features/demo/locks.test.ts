@@ -118,6 +118,49 @@ describe("demo locks", () => {
     expect(body.user.email).toBe("ben@example.com");
   });
 
+  it("refuses to end one of a demo account's sessions", async () => {
+    const t = await demoApp();
+    const first = (await t.signIn("ben@example.com", "hootshelf")).token ?? "";
+    const second = (await t.signIn("ben@example.com", "hootshelf")).token ?? "";
+    const res = await t.request("/api/auth/revoke-session", {
+      method: "POST",
+      token: first,
+      body: { token: second },
+    });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { code: string }).code).toBe("demo_locked");
+    const session = await t.request("/api/auth/get-session", { token: second });
+    const body = (await session.json()) as { user: { email: string } };
+    expect(body.user.email).toBe("ben@example.com");
+  });
+
+  it("lets a visitor's own account change its password", async () => {
+    const t = await demoApp();
+    const created = await t.request("/api/v1/users", {
+      method: "POST",
+      token: t.mara,
+      body: {
+        name: "Visitor",
+        email: "visitor@example.org",
+        password: "visitor-pass-1",
+      },
+    });
+    expect(created.status).toBe(201);
+    const { token } = await t.signIn("visitor@example.org", "visitor-pass-1");
+    const res = await t.request("/api/auth/change-password", {
+      method: "POST",
+      token: token ?? "",
+      body: {
+        currentPassword: "visitor-pass-1",
+        newPassword: "visitor-pass-2",
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(
+      (await t.signIn("visitor@example.org", "visitor-pass-2")).res.status,
+    ).toBe(200);
+  });
+
   it("locks nothing without DEMO", async () => {
     const t = createTestApp();
     await createDemoAccounts(t.auth);
