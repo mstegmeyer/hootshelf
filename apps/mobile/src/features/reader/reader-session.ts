@@ -23,6 +23,8 @@ export type ReaderSession = {
 };
 
 let session: ReaderSession | null = null;
+let identity: object | null = null;
+let requestedUntil = 0;
 let moves: Moves<Place> = startMoves();
 let engine: () => EngineHandle | null = () => null;
 const listeners = new Set<() => void>();
@@ -43,16 +45,30 @@ export function useReaderSession(): ReaderSession | null {
   );
 }
 
+/** Whether a reader is open or was asked for a moment ago, so that a second one is not pushed under it. */
+export function readerBusy(): boolean {
+  return session !== null || Date.now() < requestedUntil;
+}
+
+/** Marks a reader screen as on its way until its session opens. */
+export function readerRequested() {
+  requestedUntil = Date.now() + 1000;
+}
+
+/** Opens the session; the returned identity closes it, and only it. */
 export function openReaderSession(
   base: Pick<
     ReaderSession,
     "bookId" | "fileId" | "title" | "pageCount" | "columns"
   >,
   handle: () => EngineHandle | null,
-) {
+): object {
+  requestedUntil = 0;
   searchStore.reset();
   moves = startMoves();
   engine = handle;
+  identity = {};
+  const own = identity;
   publish({
     ...base,
     chapters: [],
@@ -63,9 +79,13 @@ export function openReaderSession(
     controlsShown: false,
     search: null,
   });
+  return own;
 }
 
-export function closeReaderSession() {
+/** Closes the session only if it is still the one `openReaderSession` returned `own` for. */
+export function closeReaderSession(own: object) {
+  if (identity !== own) return;
+  identity = null;
   searchStore.reset();
   moves = startMoves();
   engine = () => null;

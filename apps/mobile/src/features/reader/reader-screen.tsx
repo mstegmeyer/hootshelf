@@ -62,8 +62,9 @@ export function ReaderScreen() {
 
   const title = book?.title ?? "";
   const pageCount = book?.pageCount ?? null;
+  const sessionId = useRef<object | null>(null);
   useEffect(() => {
-    openReaderSession(
+    sessionId.current = openReaderSession(
       { bookId, fileId, title, pageCount, columns: firstColumns },
       () => engine.current,
     );
@@ -73,7 +74,7 @@ export function ReaderScreen() {
     const release = holdFile(opened.fileId);
     return () => {
       release();
-      closeReaderSession();
+      if (sessionId.current) closeReaderSession(sessionId.current);
       if (reachable.current) sendPositions();
     };
   }, [opened]);
