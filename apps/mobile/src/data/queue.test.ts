@@ -580,6 +580,51 @@ describe("pages reached in the reader", () => {
     expect(loggedPages(h)).toEqual(["2026-11-02:100", "2026-11-20:125"]);
   });
 
+  test("gives a book without a page count the PDF's with its first entry, and keeps one already there", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "reading",
+      date: "2026-11-15",
+    });
+    const pdfPage = (bookId: string, page: number) =>
+      logPageReached(h.db, h.actor, {
+        bookId,
+        date: "2026-11-20",
+        page,
+        pageCount: 44,
+      });
+
+    const first = pdfPage(h.books.momo, 12);
+    expect(first).not.toBe(null);
+    expect(getBook(h.db, h.books.momo)?.pageCount).toBe(44);
+    expect(pdfPage(h.books.momo, 15)).toBe(first);
+    expect(pdfPage(h.books.momo, 45)).toBe(null);
+    expect(pdfPage(h.books.dune, 550)).not.toBe(null);
+    expect(getBook(h.db, h.books.dune)?.pageCount).toBe(600);
+
+    await offline(h);
+    expect(
+      h.db
+        .select()
+        .from(queuedChange)
+        .all()
+        .filter((change) => change.kind === "progress")
+        .map((change) => [change.body, change.tables]),
+    ).toEqual([
+      [
+        expect.objectContaining({ page: 15, pageCount: 44, automatic: true }),
+        ["readingProgress", "book"],
+      ],
+      [
+        expect.not.objectContaining({ pageCount: expect.anything() }),
+        ["readingProgress"],
+      ],
+    ]);
+    await expectSynced(h);
+    expect(getBook(h.db, h.books.momo)?.pageCount).toBe(44);
+  });
+
   test("raises the day's entry again after it was sent", async () => {
     const h = await setup();
     const id = reached(h, 120);

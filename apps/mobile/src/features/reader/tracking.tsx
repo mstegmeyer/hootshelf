@@ -25,21 +25,24 @@ import { jumpInReader, useReaderSession } from "./reader-session.ts";
 
 let logged = false;
 
-/** Logs the page a turn reached while the person is reading the book; nothing without a page count. */
+/** Logs the page a turn reached while the person is reading the book; `filePages` (a PDF's) stands in for a missing page count. */
 export function logTurn(
   bookId: string,
   pageCount: number | null,
   fraction: number,
+  filePages: number | null = null,
 ) {
   const userId = getSession().user?.id;
-  if (pageCount === null || !userId) return;
+  const pages = pageCount ?? filePages;
+  if (pages === null || !userId) return;
   const id = logPageReached(
     localDb,
     { userId, newId: randomUUID },
     {
       bookId,
       date: toIsoDate(new Date()),
-      page: pageAt(fraction, pageCount),
+      page: pageAt(fraction, pages),
+      ...(pageCount === null && { pageCount: pages }),
     },
   );
   if (id !== null) logged = true;

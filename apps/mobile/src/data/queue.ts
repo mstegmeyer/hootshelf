@@ -333,19 +333,28 @@ const progressOf = (db: LocalDb, readingId: string) =>
 
 /**
  * Logs a page reached by turning pages in the reader: raises the day's entry
- * of the current read-through, or adds it. Returns the entry's id, or null
- * when nothing was logged. Tells no subscribers: it runs on every page turn.
+ * of the current read-through, or adds it. `pageCount` (a PDF's) stands in
+ * for a book without one and is saved with its first entry. Returns the
+ * entry's id, or null when nothing was logged. Tells no subscribers: it runs on every page turn.
  */
 export function logPageReached(
   db: LocalDb,
   actor: Actor,
-  input: { bookId: string; date: string; page: number },
+  input: { bookId: string; date: string; page: number; pageCount?: number },
 ) {
   const { bookId, date, page } = input;
-  if (!isDay(date) || !isPage(page, 1)) return null;
+  if (
+    !isDay(date) ||
+    !isPage(page, 1) ||
+    (input.pageCount !== undefined && !isPage(input.pageCount, 1))
+  ) {
+    return null;
+  }
   return db.transaction((tx) => {
     const found = findBook(tx, bookId);
-    if (!found?.pageCount || page > found.pageCount) return null;
+    const pageCount = found?.pageCount ?? input.pageCount;
+    if (!found || !pageCount || page > pageCount) return null;
+    const added = found.pageCount === null ? input.pageCount : undefined;
     const current = currentReading(tx, actor.userId, bookId);
     if (current?.status !== "reading") return null;
     const entries = progressOf(tx, current.id);
@@ -388,10 +397,11 @@ export function logPageReached(
               date,
               page,
               id,
+              ...(added ? { pageCount: added } : {}),
               readingId: current.id,
               automatic: true,
             },
-            tables: ["readingProgress"],
+            tables: added ? ["readingProgress", "book"] : ["readingProgress"],
             refs: {
               bookId,
               title: found.title,

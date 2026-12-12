@@ -672,6 +672,26 @@ describe("automatic progress", () => {
     expect(pages()).toEqual(["2026-11-20:40"]);
   });
 
+  it("saves the page count sent with an automatic entry, never overwriting one", async () => {
+    const { addBook, setStatus, call, book } = await readingDune();
+    const loose = await addBook({ title: "No pages", copy: {} });
+    await setStatus(loose, "reading");
+    const send = (bookId: string, page: number) =>
+      call(`/reading/books/${bookId}/progress`, "POST", {
+        date: "2026-11-20",
+        page,
+        pageCount: 44,
+        automatic: true,
+      });
+    const pageCountOf = async (bookId: string) =>
+      (await call(`/books/${bookId}`)).body.pageCount;
+
+    expect((await send(loose, 12)).status).toBe(200);
+    expect(await pageCountOf(loose)).toBe(44);
+    expect((await send(book, 550)).status).toBe(200);
+    expect(await pageCountOf(book)).toBe(600);
+  });
+
   it("keeps a repeated id a replay without automatic", async () => {
     const { call, book, pages } = await readingDune();
     const id = crypto.randomUUID();
