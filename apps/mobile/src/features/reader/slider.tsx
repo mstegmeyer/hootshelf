@@ -6,6 +6,7 @@ import {
   View,
 } from "react-native";
 import type { Palette } from "./palette.ts";
+import { valueAt as sliderValueAt, thumbGrip } from "./slider-math.ts";
 
 const thumb = 24;
 
@@ -35,15 +36,18 @@ export function ReaderSlider({
   const latest = useRef({ min, max, step, onChange, onRelease });
   latest.current = { min, max, step, onChange, onRelease };
 
-  const valueAt = (pageX: number) => {
-    const { min, max, step } = latest.current;
-    const share = Math.min(
-      1,
-      Math.max(0, (pageX - geometry.current.left) / geometry.current.width),
+  const grip = useRef<number | null>(null);
+  const travelled = useRef(false);
+  const current = useRef(value);
+  current.current = value;
+
+  const valueAt = (pageX: number) =>
+    sliderValueAt(
+      pageX - (grip.current ?? 0),
+      geometry.current.left,
+      geometry.current.width,
+      latest.current,
     );
-    const raw = min + share * (max - min);
-    return step ? Math.min(max, Math.round(raw / step) * step) : raw;
-  };
 
   const responder = useRef(
     PanResponder.create({
@@ -52,15 +56,32 @@ export function ReaderSlider({
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (event) => {
         const pageX = event.nativeEvent.pageX;
+        grip.current = null;
+        travelled.current = false;
         track.current?.measureInWindow((left, _top, width) => {
           geometry.current = { left, width: Math.max(1, width) };
-          latest.current.onChange(valueAt(pageX));
+          grip.current = thumbGrip(
+            pageX,
+            left,
+            geometry.current.width,
+            current.current,
+            latest.current,
+          );
+          if (grip.current === null) {
+            travelled.current = true;
+            latest.current.onChange(valueAt(pageX));
+          }
         });
       },
-      onPanResponderMove: (event) =>
-        latest.current.onChange(valueAt(event.nativeEvent.pageX)),
-      onPanResponderRelease: (event) =>
-        latest.current.onRelease(valueAt(event.nativeEvent.pageX)),
+      onPanResponderMove: (event, gesture) => {
+        if (grip.current !== null && gesture.dx === 0) return;
+        travelled.current = true;
+        latest.current.onChange(valueAt(event.nativeEvent.pageX));
+      },
+      onPanResponderRelease: (event) => {
+        if (travelled.current)
+          latest.current.onRelease(valueAt(event.nativeEvent.pageX));
+      },
     }),
   ).current;
 
