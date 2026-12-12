@@ -1,5 +1,5 @@
 # Keep the Node version in sync with devEngines.runtime in package.json.
-ARG NODE_VERSION=26.13.1
+ARG NODE_VERSION=26.15.0
 
 # glibc for the build: pnpm downloads the pinned Node runtime, which has no
 # official musl build. The build runs on the builder's own platform, so an ARM
@@ -33,7 +33,9 @@ COPY --from=build /app/apps/server/dist apps/server/dist
 COPY --from=build /app/apps/server/drizzle apps/server/drizzle
 COPY --from=build /app/apps/server/demo apps/server/demo
 COPY --from=build /app/apps/web/dist apps/web/dist
-RUN apk add --no-cache su-exec \
+RUN apk upgrade --no-cache \
+  && apk add --no-cache su-exec \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
   && mkdir /data /library && chown node:node /data /library
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/hootshelf-entrypoint
 VOLUME /data /library

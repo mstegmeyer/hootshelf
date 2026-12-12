@@ -141,7 +141,7 @@ To run a public demo that resets itself, see [docs/demo.md](docs/demo.md).
 
 You need [pnpm](https://pnpm.io) 12.18.0 and nothing else: pnpm downloads the
 Node.js version pinned in `package.json` (`devEngines.runtime`, currently
-26.13.1) during `pnpm install` and runs every script with it. CI and the Docker
+26.15.0) during `pnpm install` and runs every script with it. CI and the Docker
 image use the same version. Run tools through pnpm (`pnpm exec node …`), not a
 globally installed Node.
 

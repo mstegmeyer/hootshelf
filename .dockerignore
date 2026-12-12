@@ -4,6 +4,8 @@
 data
 .git
 .github
+.claude
+.superpowers
 apps/mobile
 docs
 e2e/*
