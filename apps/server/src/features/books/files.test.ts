@@ -1,11 +1,16 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { book } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import { readEpub } from "./epub.ts";
-import { safeName } from "./files.ts";
+import {
+  estimateMissingPageCounts,
+  estimatePageCount,
+  safeName,
+} from "./files.ts";
 
 type BookFile = {
   id: string;
@@ -60,7 +65,7 @@ async function setup() {
   const onDisk = (path: string) => join(app.libraryDir, path);
   const titles = async (query = "") =>
     (await call(`/books?${query}`)).body.items.map((b: Book) => b.title);
-  return { call, get, send, putCover, addFile, onDisk, titles };
+  return { app, call, get, send, putCover, addFile, onDisk, titles };
 }
 
 /** Answers lookups with the recorded catalogue data. */
@@ -595,5 +600,82 @@ describe("borrowing from the add dialog", () => {
     });
     const loans = (await call("/loans/borrowed")).body.items;
     expect(loans).toMatchObject([{ startedOn: "2026-11-13" }]);
+  });
+});
+
+describe("estimating page counts", () => {
+  const long = `<p>${"word ".repeat(9000)}</p>`;
+
+  it("estimates pages from an EPUB's text: 1500 characters each, from 15,000 on", () => {
+    expect(estimatePageCount(44_999)).toBe(30);
+    expect(estimatePageCount(15_000)).toBe(10);
+    expect(estimatePageCount(14_999)).toBeNull();
+    expect(estimatePageCount(0)).toBeNull();
+    expect(estimatePageCount(null)).toBeNull();
+  });
+
+  it("gives a book without a page count the EPUB's estimate", async () => {
+    const { addFile, call } = await setup();
+    const pageCountOf = async (id: string) =>
+      (await call(`/books/${id}`)).body.pageCount;
+    const added = await addFile(buildEpub({ title: "Long", text: long }), {
+      title: "Long",
+    });
+    expect(await pageCountOf(added.body.id)).toBe(30);
+  });
+
+  it("keeps a page count that is already there", async () => {
+    const { addFile, call, send } = await setup();
+    const pageCountOf = async (id: string) =>
+      (await call(`/books/${id}`)).body.pageCount;
+    const added = await addFile(buildEpub({ title: "Counted", text: long }), {
+      title: "Counted",
+      pageCount: 480,
+    });
+    expect(await pageCountOf(added.body.id)).toBe(480);
+    // and when an EPUB is attached later to a book that has one:
+    const created = await call("/books", "POST", {
+      title: "Paper",
+      pageCount: 200,
+    });
+    await send(
+      `/books/${created.body.id}/files`,
+      buildEpub({ title: "Paper", text: long }),
+    );
+    expect(await pageCountOf(created.body.id)).toBe(200);
+  });
+
+  it("estimates nothing from an EPUB with little or no text, a protected one or a PDF", async () => {
+    const { addFile, call } = await setup();
+    const pageCountOf = async (id: string) =>
+      (await call(`/books/${id}`)).body.pageCount;
+    for (const [title, bytes] of [
+      ["Pictures", buildEpub({ title: "Pictures", text: "<p>A cat.</p>" })],
+      ["Empty", buildEpub({ title: "Empty", text: "" })],
+      ["Locked", buildEpub({ title: "Locked", text: long, encryption: "drm" })],
+      ["Scan", buildPdf()],
+    ] as const) {
+      const added = await addFile(bytes, { title });
+      expect(await pageCountOf(added.body.id)).toBeNull();
+    }
+  });
+
+  it("fills page counts for files already in the library, once", async () => {
+    const { app, addFile, call, onDisk } = await setup();
+    const pageCountOf = async (id: string) =>
+      (await call(`/books/${id}`)).body.pageCount;
+    const added = await addFile(buildEpub({ title: "Old", text: long }), {
+      title: "Old",
+    });
+    const gone = await addFile(buildEpub({ title: "Gone", text: long }), {
+      title: "Gone",
+    });
+    app.db.update(book).set({ pageCount: null }).run();
+    const goneFile = (await call(`/books/${gone.body.id}`)).body.files[0];
+    rmSync(onDisk(goneFile.path));
+    expect(await estimateMissingPageCounts(app.db, app.libraryDir)).toBe(1);
+    expect(await pageCountOf(added.body.id)).toBe(30);
+    expect(await pageCountOf(gone.body.id)).toBeNull();
+    expect(await estimateMissingPageCounts(app.db, app.libraryDir)).toBe(0);
   });
 });

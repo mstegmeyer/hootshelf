@@ -11,7 +11,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { and, eq, ne, or, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import { book, bookFile, type fileFormats } from "../../db/schema.ts";
@@ -23,11 +23,20 @@ import {
   readEpub,
   writeEpub,
 } from "./epub.ts";
-import { deleteBookIfUnreferenced } from "./service.ts";
+import { deleteBookIfUnreferenced, updateBook } from "./service.ts";
 
 export type FileFormat = (typeof fileFormats)[number];
 
 export const maxFileBytes = 300 * 1024 * 1024;
+
+export const charactersPerPage = 1500;
+export const fewestCharacters = 15_000;
+
+/** null below `fewestCharacters`: too little text to stand for the book's pages. */
+export function estimatePageCount(characters: number | null) {
+  if (characters === null || characters < fewestCharacters) return null;
+  return Math.round(characters / charactersPerPage);
+}
 
 export const mediaTypes: Record<FileFormat, string> = {
   epub: "application/epub+zip",
@@ -240,6 +249,7 @@ function findBook(db: Db, bookId: string) {
       authors: book.authors,
       sortKey: book.sortKey,
       coverPath: book.coverPath,
+      pageCount: book.pageCount,
     })
     .from(book)
     .where(eq(book.id, bookId))
@@ -333,6 +343,42 @@ export async function attachFile(
       .values({ ...fields, bookId, format: upload.format })
       .run();
   }
+
+  if (target.pageCount === null) {
+    const pageCount = estimatePageCount(upload.epub?.characters ?? null);
+    if (pageCount !== null) updateBook(db, bookId, { pageCount });
+  }
+}
+
+/** Fills the page count of books that have an unprotected EPUB and none; returns how many. */
+export async function estimateMissingPageCounts(db: Db, libraryDir: string) {
+  const files = db
+    .select({ bookId: bookFile.bookId, path: bookFile.path })
+    .from(bookFile)
+    .innerJoin(book, eq(book.id, bookFile.bookId))
+    .where(
+      and(
+        eq(bookFile.format, "epub"),
+        eq(bookFile.isProtected, false),
+        isNull(book.pageCount),
+      ),
+    )
+    .all();
+  let filled = 0;
+  for (const file of files) {
+    const full = join(libraryDir, file.path);
+    if (!existsSync(full)) continue;
+    try {
+      const { characters } = readEpub(new Uint8Array(await readFile(full)));
+      const pageCount = estimatePageCount(characters);
+      if (pageCount === null) continue;
+      updateBook(db, file.bookId, { pageCount });
+      filled++;
+    } catch (error) {
+      console.warn(`Page count of ${file.path} not estimated: ${error}`);
+    }
+  }
+  return filled;
 }
 
 /**
