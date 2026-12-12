@@ -22,6 +22,14 @@ final class PdfSearch {
     }
   }
 
+  func close() {
+    cancel()
+    queue.async {
+      self.document = nil
+      self.hasText = nil
+    }
+  }
+
   func search(_ query: String, answer: @escaping ([String: Any]) -> Void) {
     generation += 1
     let asked = generation

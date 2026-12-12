@@ -26,6 +26,8 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
   private var anchor = 0
   /// UIPageViewController loses track of its pages when it is told to turn while it turns.
   private var turning = false
+  private var pendingPage: Int?
+  private var shownColor = UIColor.white
   private let pages = UIPageViewController(
     transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 16])
 
@@ -61,22 +63,28 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
   func applyProps() {
     backgroundColor = pageColor
     pages.view.backgroundColor = pageColor
-    for case let shown as SpreadController in pages.viewControllers ?? [] {
-      shown.pdfView.backgroundColor = pageColor
-    }
     setNeedsLayout()
     if uri != openedUri { open() }
     guard let document, startPage >= 0 else { return }
-    if currentSpread == nil {
+    if let shown = currentSpread {
+      if columns != shownColumns {
+        show(spread(containing: anchor), animated: false)
+      } else if pageColor != shownColor {
+        // The page controller keeps the neighbours it already asked for; asking again gives them the new colour.
+        show(shown.range, animated: false, notify: false)
+      }
+    } else {
       anchor = min(startPage, document.pageCount - 1)
-      show(spread(containing: anchor), animated: false)
-    } else if columns != shownColumns {
       show(spread(containing: anchor), animated: false)
     }
   }
 
   func goToPage(_ page: Int) {
     guard let document else { return }
+    guard !turning else {
+      pendingPage = page
+      return
+    }
     anchor = min(max(page, 0), document.pageCount - 1)
     if let shown = currentSpread, shownColumns == columns, shown.range.contains(anchor) {
       pageChanged()
@@ -86,8 +94,8 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
   }
 
   /// A link in the PDF went to a page outside the spread.
-  func linkWent(to page: Int) {
-    guard !turning else { return }
+  func linkWent(to page: Int, from sender: SpreadController) {
+    guard !turning, sender === currentSpread else { return }
     anchor = page
     show(spread(containing: page), animated: false, link: true)
   }
@@ -95,8 +103,17 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
   private func open() {
     openedUri = uri
     document = nil
-    guard let uri else { return }
+    anchor = 0
+    pendingPage = nil
+    turning = false
+    // The page controller cannot be emptied: a bare controller replaces the old file's pages.
+    pages.setViewControllers([UIViewController()], direction: .forward, animated: false)
+    guard let uri else {
+      finder.close()
+      return
+    }
     guard let opened = PDFDocument(url: uri), !opened.isLocked, opened.pageCount > 0 else {
+      finder.close()
       onError()
       return
     }
@@ -109,7 +126,10 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
     guard let item else { return [] }
     return (0..<item.numberOfChildren).compactMap { item.child(at: $0) }.map { child in
       var entry: [String: Any] = ["title": child.label ?? "", "children": outline(of: child, in: document)]
-      if let page = child.destination?.page { entry["page"] = document.index(for: page) }
+      if let page = child.destination?.page {
+        let index = document.index(for: page)
+        if index != NSNotFound { entry["page"] = index }
+      }
       return entry
     }
   }
@@ -130,17 +150,27 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
     return SpreadController(document: document, range: range, color: pageColor, reader: self)
   }
 
-  private func show(_ range: ClosedRange<Int>, animated: Bool, forward: Bool = true, link: Bool = false) {
+  private func show(
+    _ range: ClosedRange<Int>, animated: Bool, forward: Bool = true, link: Bool = false, notify: Bool = true
+  ) {
     guard let controller = spreadController(range) else { return }
     shownColumns = columns
+    shownColor = pageColor
     turning = animated
     pages.setViewControllers([controller], direction: forward ? .forward : .reverse, animated: animated) {
       [weak self] _ in
       guard animated, let self else { return }
       self.turning = false
       self.pageChanged()
+      self.goToPendingPage()
     }
-    if !animated { pageChanged(link: link) }
+    if !animated && notify { pageChanged(link: link) }
+  }
+
+  private func goToPendingPage() {
+    guard let page = pendingPage else { return }
+    pendingPage = nil
+    goToPage(page)
   }
 
   private func pageChanged(link: Bool = false) {
@@ -205,6 +235,7 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
     previousViewControllers: [UIViewController], transitionCompleted completed: Bool
   ) {
     turning = false
+    defer { goToPendingPage() }
     guard completed, let shown = currentSpread else { return }
     anchor = shown.range.lowerBound
     pageChanged()
@@ -229,7 +260,10 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
   public func gestureRecognizer(
     _ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
   ) -> Bool {
-    (otherGestureRecognizer as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
+    guard let other = otherGestureRecognizer as? UITapGestureRecognizer, let pdfView = currentSpread?.pdfView
+    else { return false }
+    return type(of: other) == UITapGestureRecognizer.self && other.numberOfTapsRequired == 2
+      && other.view?.isDescendant(of: pdfView) == true
   }
 }
 
@@ -240,6 +274,7 @@ final class SpreadController: UIViewController, PDFViewDelegate {
   private let document: PDFDocument
   private weak var reader: PdfReaderView?
   private var fittedSize = CGSize.zero
+  private var fitRetries = 0
   private var pageChanges: NSObjectProtocol?
 
   init(document: PDFDocument, range: ClosedRange<Int>, color: UIColor, reader: PdfReaderView) {
@@ -280,9 +315,17 @@ final class SpreadController: UIViewController, PDFViewDelegate {
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
     guard view.bounds.size != fittedSize, view.bounds.width > 0 else { return }
-    fittedSize = view.bounds.size
     pdfView.autoScales = true
     let fit = pdfView.scaleFactorForSizeToFit
+    guard fit > 0 else {
+      // PDFView has not laid out its first page yet.
+      if fitRetries < 10 {
+        fitRetries += 1
+        DispatchQueue.main.async { [weak self] in self?.view.setNeedsLayout() }
+      }
+      return
+    }
+    fittedSize = view.bounds.size
     pdfView.minScaleFactor = fit
     pdfView.maxScaleFactor = fit * 4
     pdfView.scaleFactor = fit
@@ -300,7 +343,7 @@ final class SpreadController: UIViewController, PDFViewDelegate {
   private func pageChanged() {
     guard let page = pdfView.currentPage else { return }
     let index = document.index(for: page)
-    if !range.contains(index) { reader?.linkWent(to: index) }
+    if !range.contains(index) { reader?.linkWent(to: index, from: self) }
   }
 
   // Look Up in the selection menu needs the controller the PDFView is in.
