@@ -4,6 +4,7 @@ import { errors, json } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
 import { roles } from "../../auth.ts";
+import { assertChangeable } from "../demo/locks.ts";
 import {
   createUser,
   listUsers,
@@ -86,6 +87,7 @@ export const usersRoutes = router
     async (c) => {
       const { id } = c.req.valid("param");
       const { password } = c.req.valid("json");
+      await assertChangeable(c.var.db, c.var.demo, id);
       await setPassword(c.var.auth, c.req.raw.headers, id, password);
       return c.body(null, 204);
     },
@@ -110,6 +112,7 @@ export const usersRoutes = router
     async (c) => {
       const { id } = c.req.valid("param");
       const { role } = c.req.valid("json");
+      await assertChangeable(c.var.db, c.var.demo, id);
       return c.json(await setRole(c.var.db, id, role), 200);
     },
   )
@@ -125,7 +128,9 @@ export const usersRoutes = router
       responses: { 204: { description: "User removed" }, ...errors },
     }),
     async (c) => {
-      await removeUser(c.var.db, c.var.user.id, c.req.valid("param").id);
+      const { id } = c.req.valid("param");
+      await assertChangeable(c.var.db, c.var.demo, id);
+      await removeUser(c.var.db, c.var.user.id, id);
       return c.body(null, 204);
     },
   );

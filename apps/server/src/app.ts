@@ -28,7 +28,12 @@ const codeForStatus: Record<number, string> = {
 export function createApp(
   db: Db,
   auth: Auth,
-  options: { libraryDir: string; buyLink: boolean; webRoot?: string },
+  options: {
+    libraryDir: string;
+    buyLink: boolean;
+    demo: boolean;
+    webRoot?: string;
+  },
 ) {
   const app = createPublicRouter();
 
@@ -37,6 +42,7 @@ export function createApp(
     c.set("auth", auth);
     c.set("libraryDir", options.libraryDir);
     c.set("buyLink", options.buyLink);
+    c.set("demo", options.demo);
     await next();
   });
   app.on(["GET", "POST"], "/api/auth/*", (c) => {

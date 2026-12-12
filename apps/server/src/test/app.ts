@@ -27,6 +27,7 @@ export function createTestApp(env: Record<string, string> = {}) {
   const app = createApp(db, auth, {
     libraryDir: config.libraryDir,
     buyLink: config.buyLink,
+    demo: config.demo,
   });
 
   const request = (

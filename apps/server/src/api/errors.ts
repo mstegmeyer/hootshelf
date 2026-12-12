@@ -23,7 +23,9 @@ export type ErrorCode =
   | "duplicate_file"
   | "format_exists"
   | "file_too_large"
-  | "sync_format_unsupported";
+  | "sync_format_unsupported"
+  | "demo_locked"
+  | "demo_full";
 
 export class ApiError extends Error {
   readonly status: ContentfulStatusCode;

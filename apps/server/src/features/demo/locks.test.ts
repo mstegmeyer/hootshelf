@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+import { createTestApp } from "../../test/app.ts";
+import { isDemoAccount } from "./accounts.ts";
+import { createDemoAccounts } from "./seed.ts";
+
+async function demoApp(env: Record<string, string> = { DEMO: "on" }) {
+  const t = createTestApp(env);
+  const ids = await createDemoAccounts(t.auth);
+  const mara = (await t.signIn("mara@example.com", "hootshelf")).token ?? "";
+  const ben = (await t.signIn("ben@example.com", "hootshelf")).token ?? "";
+  return { ...t, ids, mara, ben };
+}
+
+const errorCode = async (res: Response) =>
+  ((await res.json()) as { error: { code: string } }).error.code;
+
+describe("demo locks", () => {
+  it("knows the demo addresses in any case", () => {
+    expect(isDemoAccount("Ben@Example.com")).toBe(true);
+    expect(isDemoAccount("ben@example.org")).toBe(false);
+  });
+
+  it("refuses to reset a demo account's password", async () => {
+    const t = await demoApp();
+    const res = await t.request(`/api/v1/users/${t.ids.ben}/password`, {
+      method: "POST",
+      token: t.mara,
+      body: { password: "another-one-1" },
+    });
+    expect(res.status).toBe(403);
+    expect(await errorCode(res)).toBe("demo_locked");
+    expect((await t.signIn("ben@example.com", "hootshelf")).res.status).toBe(
+      200,
+    );
+  });
+
+  it("refuses to change a demo account's role", async () => {
+    const t = await demoApp();
+    const res = await t.request(`/api/v1/users/${t.ids.ben}/role`, {
+      method: "PUT",
+      token: t.mara,
+      body: { role: "admin" },
+    });
+    expect(res.status).toBe(403);
+    expect(await errorCode(res)).toBe("demo_locked");
+  });
+
+  it("refuses to remove a demo account", async () => {
+    const t = await demoApp();
+    const res = await t.request(`/api/v1/users/${t.ids.theo}`, {
+      method: "DELETE",
+      token: t.mara,
+    });
+    expect(res.status).toBe(403);
+    expect(await errorCode(res)).toBe("demo_locked");
+  });
+
+  it("still manages accounts that visitors add", async () => {
+    const t = await demoApp();
+    const created = await t.request("/api/v1/users", {
+      method: "POST",
+      token: t.mara,
+      body: {
+        name: "Visitor",
+        email: "visitor@example.org",
+        password: "visitor-pass-1",
+      },
+    });
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    const reset = await t.request(`/api/v1/users/${id}/password`, {
+      method: "POST",
+      token: t.mara,
+      body: { password: "visitor-pass-2" },
+    });
+    expect(reset.status).toBe(204);
+    const role = await t.request(`/api/v1/users/${id}/role`, {
+      method: "PUT",
+      token: t.mara,
+      body: { role: "admin" },
+    });
+    expect(role.status).toBe(200);
+    const removed = await t.request(`/api/v1/users/${id}`, {
+      method: "DELETE",
+      token: t.mara,
+    });
+    expect(removed.status).toBe(204);
+  });
+
+  it("refuses change-password for a demo account", async () => {
+    const t = await demoApp();
+    const res = await t.request("/api/auth/change-password", {
+      method: "POST",
+      token: t.ben,
+      body: { currentPassword: "hootshelf", newPassword: "another-one-1" },
+    });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { code: string }).code).toBe("demo_locked");
+    expect((await t.signIn("ben@example.com", "hootshelf")).res.status).toBe(
+      200,
+    );
+  });
+
+  it("refuses to end a demo account's other sessions", async () => {
+    const t = await demoApp();
+    const first = (await t.signIn("ben@example.com", "hootshelf")).token ?? "";
+    const second = (await t.signIn("ben@example.com", "hootshelf")).token ?? "";
+    for (const path of ["revoke-sessions", "revoke-other-sessions"]) {
+      const res = await t.request(`/api/auth/${path}`, {
+        method: "POST",
+        token: first,
+        body: {},
+      });
+      expect(res.status).toBe(403);
+    }
+    const session = await t.request("/api/auth/get-session", { token: second });
+    const body = (await session.json()) as { user: { email: string } };
+    expect(body.user.email).toBe("ben@example.com");
+  });
+
+  it("locks nothing without DEMO", async () => {
+    const t = createTestApp();
+    await createDemoAccounts(t.auth);
+    const { token } = await t.signIn("ben@example.com", "hootshelf");
+    const res = await t.request("/api/auth/change-password", {
+      method: "POST",
+      token: token ?? "",
+      body: { currentPassword: "hootshelf", newPassword: "another-one-1" },
+    });
+    expect(res.status).toBe(200);
+  });
+});
