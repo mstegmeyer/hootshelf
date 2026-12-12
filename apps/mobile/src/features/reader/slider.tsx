@@ -123,7 +123,12 @@ export function ReaderSlider({
 }
 
 const styles = StyleSheet.create({
-  touch: { height: 44, justifyContent: "center" },
+  touch: {
+    height: 44,
+    justifyContent: "center",
+    marginHorizontal: -thumb / 2,
+    paddingHorizontal: thumb / 2,
+  },
   track: { height: 4, borderRadius: 2 },
   filled: { height: 4, borderRadius: 2 },
   thumb: {
