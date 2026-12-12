@@ -9,7 +9,9 @@ import { refresh } from "../sync/refresh.ts";
 import { readerBusy, readerRequested } from "./reader-session.ts";
 
 export const readerAvailable = process.env.EXPO_OS === "ios";
-export const readerDevice = { opensPdf: false } as const;
+export const readerDevice: { opensPdf: boolean } = {
+  opensPdf: process.env.EXPO_OS === "ios",
+};
 
 /** Opens a file in the reader, downloading it first when needed; opens only if the calling screen is still in front. */
 export function useOpenFile() {

@@ -3,7 +3,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Alert, Share, StyleSheet, Text, View } from "react-native";
-import { isDownloaded } from "../../data/downloads.ts";
+import { isDownloaded, opensHere } from "../../data/downloads.ts";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
@@ -15,7 +15,11 @@ import {
   removeDownload,
   useDownloadProgress,
 } from "../downloads/files.ts";
-import { readerAvailable, useOpenFile } from "../reader/open-file.ts";
+import {
+  readerAvailable,
+  readerDevice,
+  useOpenFile,
+} from "../reader/open-file.ts";
 import {
   ApiError,
   callServer,
@@ -201,8 +205,7 @@ function FileRow({
   // A transfer of a file already on the device (a re-fetch) is not shown.
   const progress = downloaded ? null : transfer;
   const openFile = useOpenFile();
-  const readable =
-    readerAvailable && file.format === "epub" && !file.isProtected;
+  const readable = readerAvailable && opensHere(file, readerDevice);
   const share = useMutation({
     mutationFn: () => shareFile(book.id, file.id),
     onError: showError,
@@ -320,7 +323,9 @@ function FileRow({
           <RowButton
             primary
             label={t("reader:read")}
-            accessibilityLabel={t("reader:readLabel", { format: "EPUB" })}
+            accessibilityLabel={t("reader:readLabel", {
+              format: file.format.toUpperCase(),
+            })}
             disabled={progress !== null || (!downloaded && !reachable)}
             onPress={() =>
               openFile({
