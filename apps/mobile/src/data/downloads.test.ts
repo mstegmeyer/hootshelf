@@ -5,6 +5,7 @@ import {
   type DownloadTarget,
   declineAllDownloads,
   declineDownload,
+  downloadedFileNames,
   findDownload,
   forgetDownload,
   isDownloaded,
@@ -191,7 +192,7 @@ test("keeps a removed download off the device while the book is being read", () 
   addFile(db, "book", "pdf");
   setStatus(db, "book", "reading");
   recordDownload(db, { ...target("book.epub"), how: "auto" });
-  declineDownload(db, "book.epub");
+  declineDownload(db, target("book.epub"));
   expect(isDownloaded(db, "book.epub")).toBe(false);
   expect(listDownloads(db).items).toEqual([]);
   // Nor does the other format come instead.
@@ -203,6 +204,29 @@ test("keeps a removed download off the device while the book is being read", () 
   forgetDownload(db, "book.epub");
   setStatus(db, "book", "reading");
   expect(fetched(db)).toEqual(["book.pdf"]);
+});
+
+test("declines a file that has no row yet", () => {
+  const db = localCopy();
+  addBook(db, "book");
+  addFile(db, "book", "epub");
+  setStatus(db, "book", "reading");
+  declineDownload(db, target("book.epub"), 5);
+  expect(isDownloaded(db, "book.epub")).toBe(false);
+  expect(findDownload(db, "book.epub")).toMatchObject({
+    how: "declined",
+    size: 0,
+    downloadedAt: 5,
+  });
+  expect(plan(db)).toEqual({ fetch: [], remove: [] });
+});
+
+test("names the files that count as downloaded", () => {
+  const db = localCopy();
+  recordDownload(db, { ...target("a.epub"), how: "hand" });
+  recordDownload(db, { ...target("b.pdf"), how: "auto" });
+  declineDownload(db, target("b.pdf"));
+  expect([...downloadedFileNames(db)]).toEqual(["a.epub.epub"]);
 });
 
 test("declines every download at once", () => {
@@ -238,7 +262,7 @@ test("lists downloads by title with their total", () => {
   recordDownload(db, { ...target("Zebra.pdf", 2500), how: "auto" });
   recordDownload(db, { ...target("apple.epub", 1000), how: "hand" });
   recordDownload(db, { ...target("Mango.epub"), how: "auto" });
-  declineDownload(db, "Mango.epub");
+  declineDownload(db, target("Mango.epub"));
   expect(listDownloads(db)).toEqual({
     items: [
       { ...target("apple.epub", 1000), title: "apple", how: "hand" },

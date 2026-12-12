@@ -50,11 +50,22 @@ export function recordDownload(
   dataChanged();
 }
 
-/** The person removed it: no longer downloaded, and its book is not fetched by itself while it is being read. */
-export function declineDownload(db: LocalDb, fileId: string) {
-  db.update(download)
-    .set({ how: "declined", size: 0 })
-    .where(eq(download.fileId, fileId))
+/** The person removed it, or cancelled it on its way: no longer downloaded, and its book is not fetched by itself while it is being read. Works for a file that has no row yet. */
+export function declineDownload(
+  db: LocalDb,
+  file: DownloadTarget,
+  now = Date.now(),
+) {
+  const row = {
+    bookId: file.bookId,
+    format: file.format,
+    how: "declined" as const,
+    size: 0,
+    downloadedAt: now,
+  };
+  db.insert(download)
+    .values({ fileId: file.fileId, ...row })
+    .onConflictDoUpdate({ target: download.fileId, set: row })
     .run();
   dataChanged();
 }
@@ -79,6 +90,18 @@ export function findDownload(db: LocalDb, fileId: string) {
 export function isDownloaded(db: LocalDb, fileId: string) {
   const row = findDownload(db, fileId);
   return row !== null && row.how !== "declined";
+}
+
+/** The names the downloaded files have in the folder, `<fileId>.<format>`. */
+export function downloadedFileNames(db: LocalDb) {
+  return new Set(
+    db
+      .select()
+      .from(download)
+      .all()
+      .filter((row) => row.how !== "declined")
+      .map((row) => `${row.fileId}.${row.format}`),
+  );
 }
 
 /** The files on the device by book title, and their bytes together. */

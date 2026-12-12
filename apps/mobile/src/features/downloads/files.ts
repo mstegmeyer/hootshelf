@@ -5,6 +5,7 @@ import {
   type DownloadWay,
   declineAllDownloads,
   declineDownload,
+  downloadedFileNames,
   findDownload,
   forgetDownload,
   recordDownload,
@@ -19,6 +20,8 @@ export type DownloadResult =
   | "refused";
 
 type Transfer = {
+  file: DownloadTarget;
+  part: string;
   controller: AbortController;
   how: DownloadWay;
   progress: number;
@@ -27,7 +30,9 @@ type Transfer = {
 
 const folder = new Directory(Paths.document, "ebooks");
 let folderReady = false;
+let swept = false;
 let generation = 0;
+let partCount = 0;
 const transfers = new Map<string, Transfer>();
 const listeners = new Set<() => void>();
 
@@ -47,6 +52,26 @@ function prepareFolder() {
   folder.create({ idempotent: true, intermediates: true });
   excludeFromBackup(folder.uri);
   folderReady = true;
+  sweepFolder();
+}
+
+/**
+ * Once per launch: deletes what the table does not know, such as a part left
+ * when the app was killed mid-transfer or a file moved into place just before
+ * a crash. A running transfer's part stays.
+ */
+function sweepFolder() {
+  if (swept) return;
+  swept = true;
+  try {
+    const keep = downloadedFileNames(localDb);
+    for (const { part } of transfers.values()) keep.add(part);
+    for (const entry of folder.list()) {
+      if (!keep.has(entry.name)) deleteIfThere(entry);
+    }
+  } catch {
+    // Left for the next launch.
+  }
 }
 
 const fileOf = (fileId: string, format: string) =>
@@ -80,8 +105,12 @@ export function isTransferring(fileId: string) {
   return transfers.has(fileId);
 }
 
+/** By the person: stops the transfer, and its book is not fetched by itself again while it is being read. */
 export function cancelDownload(fileId: string) {
-  transfers.get(fileId)?.controller.abort();
+  const transfer = transfers.get(fileId);
+  if (!transfer) return;
+  transfer.controller.abort();
+  declineDownload(localDb, transfer.file);
 }
 
 export function downloadsGeneration() {
@@ -89,18 +118,26 @@ export function downloadsGeneration() {
 }
 
 /** Joins a running transfer of the file, which a "hand" request turns into a hand download. */
-export function fetchFile(
+export async function fetchFile(
   file: DownloadTarget,
   how: DownloadWay,
   server: string,
   token: string,
 ): Promise<DownloadResult> {
-  const running = transfers.get(file.fileId);
+  let running = transfers.get(file.fileId);
+  // An aborted transfer that has not settled yet is not joined: its answer would be "cancelled".
+  while (running?.controller.signal.aborted) {
+    await running.done;
+    running = transfers.get(file.fileId);
+  }
   if (running) {
     if (how === "hand") running.how = "hand";
     return running.done;
   }
   const transfer: Transfer = {
+    file,
+    // Its own part, so that a late cleanup of an aborted transfer cannot delete this one's.
+    part: `${file.fileId}.${file.format}.${++partCount}.part`,
     controller: new AbortController(),
     how,
     progress: 0,
@@ -109,7 +146,7 @@ export function fetchFile(
   transfers.set(file.fileId, transfer);
   notify();
   transfer.done = transferFile(file, transfer, server, token).finally(() => {
-    transfers.delete(file.fileId);
+    if (transfers.get(file.fileId) === transfer) transfers.delete(file.fileId);
     notify();
   });
   return transfer.done;
@@ -126,7 +163,7 @@ async function transferFile(
   try {
     prepareFolder();
     const final = fileOf(file.fileId, file.format);
-    part = new File(folder, `${file.fileId}.${file.format}.part`);
+    part = new File(folder, transfer.part);
     await File.downloadFileAsync(
       `${server}/api/v1/books/${file.bookId}/files/${file.fileId}`,
       part,
@@ -166,12 +203,14 @@ async function transferFile(
   }
 }
 
-/** By the person: deletes the file and declines it. */
+/** By the person: deletes the file, or stops its transfer, and declines it. */
 export function removeDownload(fileId: string) {
   const row = findDownload(localDb, fileId);
-  cancelDownload(fileId);
+  const transfer = transfers.get(fileId);
+  transfer?.controller.abort();
   if (row) deleteIfThere(fileOf(fileId, row.format));
-  declineDownload(localDb, fileId);
+  const target = transfer?.file ?? row;
+  if (target) declineDownload(localDb, target);
 }
 
 /** For the automatic pass: deletes the file and forgets it; does nothing while it transfers. */
@@ -190,6 +229,7 @@ function discardFolder() {
 }
 
 export function removeAllDownloads() {
+  for (const { file } of transfers.values()) declineDownload(localDb, file);
   discardFolder();
   declineAllDownloads(localDb);
 }
