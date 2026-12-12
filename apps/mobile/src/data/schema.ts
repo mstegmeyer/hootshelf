@@ -4,6 +4,7 @@ import {
   getTableConfig,
   index,
   integer,
+  real,
   type SQLiteColumn,
   type SQLiteTable,
   sqliteTable,
@@ -254,6 +255,19 @@ export const toAdd = sqliteTable("to_add", {
 });
 
 /**
+ * Where the signed-in person is in each e-book file: the newer of what this
+ * phone saved and what it last fetched. Never part of a pull.
+ */
+export const readingPosition = sqliteTable("reading_position", {
+  fileId: text("file_id").primaryKey(),
+  locator: text("locator").notNull(),
+  fraction: real("fraction").notNull(),
+  reachedAt: integer("reached_at").notNull(),
+  /** The server has this one: it was sent and accepted, or fetched from it. */
+  sent: integer("sent", { mode: "boolean" }).notNull(),
+});
+
+/**
  * Everything that is dropped when the local schema changes. It is all a cache
  * of the server, refilled by the next pull; anything that must survive an app
  * update, such as unsent changes, does not belong here.
@@ -268,7 +282,7 @@ const copyTables: SQLiteTable[] = [
  * What only the phone knows, so it is never dropped. Created when missing
  * and otherwise left alone: a change to these columns needs a migration.
  */
-const keptTables: SQLiteTable[] = [queuedChange, toAdd];
+const keptTables: SQLiteTable[] = [queuedChange, toAdd, readingPosition];
 
 function definitionOf(table: SQLiteTable) {
   const { name, columns, indexes } = getTableConfig(table);

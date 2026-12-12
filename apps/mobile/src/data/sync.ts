@@ -134,6 +134,11 @@ export function sync(db: LocalDb, server: Server): Promise<SyncResult> {
   return slot.next;
 }
 
+/** How often the copy was wiped, for work that must stop when the person signs out. */
+export function wipeCount(db: LocalDb) {
+  return wipes.get(db) ?? 0;
+}
+
 /**
  * Empties the queue and the copy, for signing out. A run in progress stops
  * at its next answer without writing anything.
@@ -151,7 +156,7 @@ export function wipe(db: LocalDb) {
  * that never answers is treated like one that cannot be reached. Reading the
  * answer's body belongs inside `request`, so that it is limited too.
  */
-async function reach<Res>(
+export async function reach<Res>(
   server: Server,
   request: (fetchLimited: typeof fetch) => Promise<Res>,
 ) {

@@ -248,6 +248,18 @@ const pdf = () =>
     "book.pdf",
   );
 
+/** Uploads a PDF as the book's file and returns the file's id. */
+export async function addPdf(api: Api, bookId: string) {
+  const book = await ok(
+    api.books[":id"].files.$post({
+      param: { id: bookId },
+      query: {},
+      form: { file: pdf() },
+    }),
+  );
+  return book.files.find((file) => file.format === "pdf")?.id ?? "";
+}
+
 const png = () =>
   new File(
     [
