@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  gt,
   gte,
   isNull,
   like,
@@ -334,10 +335,15 @@ export function addProgress(
     pageCount?: number;
     id?: string;
     readingId?: string;
+    automatic?: boolean;
   },
 ) {
   db.transaction((tx) => {
     const found = findBook(tx, bookId);
+    if (input.automatic) {
+      raiseAutomaticProgress(db, tx, userId, bookId, found, input);
+      return;
+    }
     if (input.id && isReplay(progressOwner(tx, input.id), userId, bookId)) {
       return;
     }
@@ -364,6 +370,83 @@ export function addProgress(
       .values({ id: input.id, readingId, date: input.date, page: input.page })
       .run();
   });
+}
+
+/**
+ * The day's entry the app logs while reading: raises the entry `id` names, or
+ * adds it. Changes nothing unless the page is above every page of the
+ * read-through and none of its entries is dated after the entry's date.
+ */
+function raiseAutomaticProgress(
+  db: Db,
+  tx: Tx,
+  userId: string,
+  bookId: string,
+  found: { id: string; pageCount: number | null },
+  input: {
+    date: string;
+    page: number;
+    pageCount?: number;
+    id?: string;
+    readingId?: string;
+  },
+) {
+  const existing = input.id
+    ? tx
+        .select({
+          readingId: readingProgress.readingId,
+          date: readingProgress.date,
+        })
+        .from(readingProgress)
+        .where(eq(readingProgress.id, input.id))
+        .get()
+    : undefined;
+  let readingId = existing?.readingId ?? input.readingId;
+  if (existing) {
+    isReplay(progressOwner(tx, input.id ?? ""), userId, bookId);
+  } else if (readingId) {
+    if (!belongsTo(readThroughOwner(tx, readingId), userId, bookId)) {
+      throw readingChanged();
+    }
+  } else {
+    const [current] = readThroughs(tx, userId, bookId);
+    if (current?.status !== "reading") {
+      throw new ApiError(409, "conflict", "You are not reading this book");
+    }
+    readingId = current.id;
+  }
+  if (!readingId) return;
+  const pageCount = found.pageCount ?? input.pageCount;
+  if (pageCount && input.page > pageCount) {
+    throw new ApiError(400, "bad_request", "The book has fewer pages");
+  }
+  const date = existing?.date ?? input.date;
+  const blocking = tx
+    .select({ id: readingProgress.id })
+    .from(readingProgress)
+    .where(
+      and(
+        eq(readingProgress.readingId, readingId),
+        or(
+          gte(readingProgress.page, input.page),
+          gt(readingProgress.date, date),
+        ),
+      ),
+    )
+    .limit(1)
+    .get();
+  if (blocking) return;
+  completePageCount(db, found, input.pageCount);
+  if (existing && input.id) {
+    tx.update(readingProgress)
+      .set({ page: input.page })
+      .where(eq(readingProgress.id, input.id))
+      .run();
+  } else {
+    tx.insert(readingProgress)
+      .values({ id: input.id, readingId, date, page: input.page })
+      .run();
+  }
 }
 
 /**

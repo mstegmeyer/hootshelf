@@ -262,7 +262,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Record the page reached",
       description:
-        "Without `readingId` only while the status is `reading`, otherwise 409. `readingId` adds the entry to that read-through whatever its status; when it is not one of the user's for this book (any more), the request is refused with 409 `reading_changed`. `id` names the entry; when it is already recorded for this book, the request adds nothing, and an `id` taken elsewhere is refused with 409 `conflict`.",
+        "Without `readingId` only while the status is `reading`, otherwise 409. `readingId` adds the entry to that read-through whatever its status; when it is not one of the user's for this book (any more), the request is refused with 409 `reading_changed`. `id` names the entry; when it is already recorded for this book, the request adds nothing, and an `id` taken elsewhere is refused with 409 `conflict`. With `automatic` the entry is the day's entry the app logs while reading: sending its `id` again raises its page, and the request changes nothing unless `page` is above every page of the read-through and none of its entries is dated after the entry's date.",
       request: {
         params: BookParams,
         ...jsonBody(
@@ -272,6 +272,7 @@ export const readingRoutes = createRouter()
             pageCount: PageCount,
             id: z.uuid().optional(),
             readingId: z.string().optional(),
+            automatic: z.boolean().optional(),
           }),
         ),
       },

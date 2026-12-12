@@ -592,3 +592,110 @@ describe("household reading", () => {
     );
   });
 });
+
+describe("automatic progress", () => {
+  async function readingDune() {
+    const app = await setup();
+    const book = await app.addBook({
+      title: "Dune",
+      pageCount: 600,
+      copy: {},
+    });
+    const readingId: string = (await app.setStatus(book, "reading")).body
+      .current.id;
+    const auto = (body: {
+      id?: string;
+      date: string;
+      page: number;
+      readingId?: string;
+    }) =>
+      app.call(`/reading/books/${book}/progress`, "POST", {
+        ...body,
+        automatic: true,
+      });
+    const pages = () =>
+      app.db
+        .select({ date: readingProgress.date, page: readingProgress.page })
+        .from(readingProgress)
+        .orderBy(readingProgress.date, readingProgress.page)
+        .all()
+        .map(({ date, page }) => `${date}:${page}`);
+    return { ...app, book, readingId, auto, pages };
+  }
+
+  it("raises the day's entry when its id is sent again and never lowers it", async () => {
+    const { auto, pages } = await readingDune();
+    const id = crypto.randomUUID();
+    for (const page of [120, 150, 140]) {
+      expect((await auto({ id, date: "2026-11-20", page })).status).toBe(200);
+    }
+    expect(pages()).toEqual(["2026-11-20:150"]);
+  });
+
+  it("changes nothing unless the page is above every page of the read-through", async () => {
+    const { auto, progress, state, book, pages } = await readingDune();
+    await progress(book, "2026-11-01", 200);
+    const id = crypto.randomUUID();
+    expect((await auto({ id, date: "2026-11-20", page: 200 })).status).toBe(
+      200,
+    );
+    expect(pages()).toEqual(["2026-11-01:200"]);
+    await auto({ id, date: "2026-11-20", page: 201 });
+    await progress(book, "2026-11-20", 300);
+    await auto({ id, date: "2026-11-20", page: 250 });
+    expect(pages()).toEqual([
+      "2026-11-01:200",
+      "2026-11-20:201",
+      "2026-11-20:300",
+    ]);
+    expect((await state(book)).current?.page).toBe(300);
+  });
+
+  it("changes nothing when an entry of the read-through is dated later", async () => {
+    const { auto, progress, book, pages } = await readingDune();
+    await progress(book, "2026-11-21", 100);
+    await auto({ id: crypto.randomUUID(), date: "2026-11-20", page: 150 });
+    await auto({ id: crypto.randomUUID(), date: "2026-11-21", page: 150 });
+    expect(pages()).toEqual(["2026-11-21:100", "2026-11-21:150"]);
+  });
+
+  it("keeps a repeated id a replay without automatic", async () => {
+    const { call, book, pages } = await readingDune();
+    const id = crypto.randomUUID();
+    for (const page of [120, 150]) {
+      await call(`/reading/books/${book}/progress`, "POST", {
+        id,
+        date: "2026-11-20",
+        page,
+      });
+    }
+    expect(pages()).toEqual(["2026-11-20:120"]);
+  });
+
+  it("refuses an automatic entry where it refuses any other", async () => {
+    const { auto, clear, addMember, book, readingId } = await readingDune();
+    expect((await auto({ date: "2026-11-20", page: 601 })).status).toBe(400);
+
+    const ben = await addMember("Ben", "ben@example.com");
+    await ben.setStatus(book, "reading");
+    const bens = crypto.randomUUID();
+    await ben.call(`/reading/books/${book}/progress`, "POST", {
+      id: bens,
+      date: "2026-11-20",
+      page: 5,
+    });
+    const taken = await auto({ id: bens, date: "2026-11-20", page: 50 });
+    expect(taken.status).toBe(409);
+    expect(taken.body.error.code).toBe("conflict");
+
+    await clear(book);
+    const gone = await auto({
+      id: crypto.randomUUID(),
+      date: "2026-11-20",
+      page: 10,
+      readingId,
+    });
+    expect(gone.status).toBe(409);
+    expect(gone.body.error.code).toBe("reading_changed");
+  });
+});
