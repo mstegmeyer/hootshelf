@@ -8,6 +8,7 @@ import {
   withAndroidManifest,
   withAndroidStyles,
   withDangerousMod,
+  withMainActivity,
   withXcodeProject,
 } from "expo/config-plugins";
 import { colors } from "./src/theme.ts";
@@ -92,6 +93,55 @@ const withLightAccentTheme: ConfigPlugin<string> = (config, accent) =>
     return config;
   });
 
+/**
+ * Phones stay upright, tablets rotate. A manifest lock does not do this:
+ * Android 16 ignores it on screens of 600dp and wider, older versions do not.
+ * So the manifest sets none and MainActivity locks portrait itself where the
+ * smallest width is under 600dp. It checks again when the configuration
+ * changes, as a foldable moves between its small and large screen.
+ */
+const withPhonePortraitLock: ConfigPlugin = (config) => {
+  config = withAndroidManifest(config, (config) => {
+    delete AndroidConfig.Manifest.getMainActivityOrThrow(config.modResults).$[
+      "android:screenOrientation"
+    ];
+    return config;
+  });
+  return withMainActivity(config, (config) => {
+    const { language, contents } = config.modResults;
+    if (language !== "kt") {
+      throw new Error(`MainActivity is ${language}, not Kotlin.`);
+    }
+    const onCreateCall = /^( *)super\.onCreate\([^)]*\)\n/m;
+    if (!onCreateCall.test(contents)) {
+      throw new Error("MainActivity has no super.onCreate call to patch.");
+    }
+    const classEnd = contents.lastIndexOf("}");
+    if (classEnd === -1) throw new Error("MainActivity has no closing brace.");
+    const lockMethods = `
+  private fun lockPortraitOnPhones() {
+    requestedOrientation =
+      if (resources.configuration.smallestScreenWidthDp < 600) {
+        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+      } else {
+        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+      }
+  }
+
+  override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+    super.onConfigurationChanged(newConfig)
+    lockPortraitOnPhones()
+  }
+`;
+    const patched = `${contents.slice(0, classEnd)}${lockMethods}${contents.slice(classEnd)}`;
+    config.modResults.contents = patched.replace(
+      onCreateCall,
+      (call, indent) => `${call}${indent}lockPortraitOnPhones()\n`,
+    );
+    return config;
+  });
+};
+
 // Plain HTTP only to unqualified names, .local names, IP addresses and names
 // under these home network domains, as in src/data/server-address.ts.
 const homeDomain = {
@@ -108,6 +158,7 @@ const config: ExpoConfig = {
   userInterfaceStyle: "light",
   icon: "./assets/icon.png",
   ios: {
+    supportsTablet: true,
     bundleIdentifier: "dev.stegmeyer.hootshelf",
     // The team belongs to whoever builds, not to the repository: set it in
     // .env.local, which git ignores.
@@ -201,7 +252,9 @@ const config: ExpoConfig = {
   },
 };
 
-export default withLightAccentTheme(
-  withCleartextTraffic(withAccentColor(config, colors.accent)),
-  colors.accent,
+export default withPhonePortraitLock(
+  withLightAccentTheme(
+    withCleartextTraffic(withAccentColor(config, colors.accent)),
+    colors.accent,
+  ),
 );
