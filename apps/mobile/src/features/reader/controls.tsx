@@ -245,13 +245,16 @@ export function TopBar({
           onPress={onClose}
         />
       </Glass>
-      <Text
-        numberOfLines={1}
-        style={[styles.title, { color: palette.ink }]}
-        pointerEvents="none"
-      >
-        {title}
-      </Text>
+      <View style={styles.titleSlot} pointerEvents="none">
+        <Glass palette={palette} style={styles.titlePill}>
+          <Text
+            numberOfLines={1}
+            style={[styles.title, { color: palette.ink }]}
+          >
+            {title}
+          </Text>
+        </Glass>
+      </View>
       {children ? (
         <Glass palette={palette} style={styles.capsule}>
           {children}
@@ -285,8 +288,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   spacer: { width: 44 },
+  titleSlot: { flex: 1, alignItems: "center" },
+  titlePill: {
+    maxWidth: "100%",
+    height: 36,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    justifyContent: "center",
+  },
   title: {
-    flex: 1,
     textAlign: "center",
     fontFamily: fonts.title,
     fontSize: 15,
