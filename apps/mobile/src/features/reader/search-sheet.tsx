@@ -1,4 +1,5 @@
 import { router, Stack } from "expo-router";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -24,6 +25,7 @@ import { resultCount } from "./search-store.ts";
 
 const beforeLength = 60;
 const afterLength = 120;
+const screenfulOfHits = 8;
 
 function contextBefore(text: string): string {
   return text.length > beforeLength ? `…${text.slice(-beforeLength)}` : text;
@@ -34,6 +36,11 @@ export function SearchSheet() {
   const { number } = useFormat();
   const { palette, theme } = useReaderLook();
   const session = useReaderSession();
+  const pending = session?.search;
+  useEffect(() => {
+    if (pending?.more && !pending.busy && pending.hits.length < screenfulOfHits)
+      void moreSearchResults();
+  }, [pending]);
   if (!session) return null;
   const { chapters, pageCount, search } = session;
 
