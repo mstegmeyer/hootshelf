@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,7 +31,15 @@ export function ScrubPanel({
   const { number } = useFormat();
   const insets = useSafeAreaInsets();
   const [dragged, setDragged] = useState<number | null>(null);
+  const giveUp = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { place, pageCount, chapters, title } = session;
+  const arrivedAt = place?.fraction;
+  // The thumb waits where it was let go until the jump has arrived, or it
+  // would show the old place for the length of the page animation.
+  useEffect(() => {
+    if (arrivedAt !== undefined) setDragged(null);
+  }, [arrivedAt]);
+  useEffect(() => () => clearTimeout(giveUp.current), []);
   if (!place) return null;
   const f = dragged ?? place.fraction;
 
@@ -73,10 +81,14 @@ export function ScrubPanel({
           label={t("position")}
           valueText={percent}
           palette={palette}
-          onChange={setDragged}
+          onChange={(value) => {
+            clearTimeout(giveUp.current);
+            setDragged(value);
+          }}
           onRelease={(value) => {
-            setDragged(null);
+            setDragged(value);
             jumpInReader({ fraction: value });
+            giveUp.current = setTimeout(() => setDragged(null), 2000);
           }}
         />
         {pageCount !== null && (
