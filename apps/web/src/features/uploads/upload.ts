@@ -114,7 +114,9 @@ function rememberedKeys() {
 
 function remembered(print: string): Remembered | undefined {
   const entry = readRemembered(uploadStorageKey(print));
-  return entry?.fingerprint === print ? entry : undefined;
+  if (entry?.fingerprint === print) return entry;
+  const legacy = readRemembered(legacyStorageKey);
+  return legacy?.fingerprint === print ? legacy : undefined;
 }
 
 /** Forgets a remembered upload by id, or all remembered uploads when omitted. */
