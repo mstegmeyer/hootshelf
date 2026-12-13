@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AccessibilityInfo,
@@ -95,7 +95,8 @@ export function ReaderScreen() {
   const title = book?.title ?? "";
   const pageCount = book?.pageCount ?? null;
   const sessionId = useRef<object | null>(null);
-  useEffect(() => {
+  // Before paint, so that a native view's first event finds the session.
+  useLayoutEffect(() => {
     sessionId.current = openReaderSession(
       { bookId, fileId, title, pageCount, columns: firstColumns },
       () => engine.current,
