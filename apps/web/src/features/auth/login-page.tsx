@@ -3,7 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
-import { instanceQuery, sessionQuery } from "../../lib/session";
+import { queryKeys } from "../../lib/query-keys";
+import { instanceQuery } from "../../lib/session";
 import { DemoAccounts } from "../demo/demo-accounts";
 import { AuthForm, authInputClass } from "./auth-form";
 
@@ -26,7 +27,7 @@ export function LoginPage() {
       }
     },
     onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
+      queryClient.removeQueries({ queryKey: queryKeys.session });
       await navigate({ to: "/library" });
     },
   });

@@ -11,6 +11,7 @@ import {
 import { Field, FormError } from "../../components/ui/field";
 import { SelectField } from "../../components/ui/select";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { type BookDetail, bookQuery, type CopyDetail } from "../books/queries";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
@@ -161,7 +162,7 @@ function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
   const [q, setQ] = useState("");
   const query = q.trim();
   const results = useQuery({
-    queryKey: ["library", "lendable", query],
+    queryKey: queryKeys.library.lendable(query),
     queryFn: () =>
       unwrap(
         api.books.$get({

@@ -1,10 +1,12 @@
 import {
   infiniteQueryOptions,
   type QueryClient,
+  type QueryKey,
   queryOptions,
 } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../../lib/api";
+import { invalidate, queryKeys } from "../../lib/query-keys";
 import { fromIsoDate } from "../books/queries";
 
 const fetchMyReading = (bookId: string) =>
@@ -15,13 +17,13 @@ export type CurrentReading = NonNullable<MyReading["current"]>;
 
 export const myReadingQuery = (bookId: string) =>
   queryOptions({
-    queryKey: ["reading", "book", bookId],
+    queryKey: queryKeys.reading.book(bookId),
     queryFn: () => fetchMyReading(bookId),
   });
 
 export const householdQuery = (bookId: string) =>
   queryOptions({
-    queryKey: ["reading", "household", bookId],
+    queryKey: queryKeys.reading.household(bookId),
     queryFn: () =>
       unwrap(
         api.reading.books[":bookId"].household.$get({ param: { bookId } }),
@@ -29,7 +31,7 @@ export const householdQuery = (bookId: string) =>
   });
 
 export const currentQuery = queryOptions({
-  queryKey: ["reading", "current"],
+  queryKey: queryKeys.reading.current(),
   queryFn: () => unwrap(api.reading.current.$get()),
 });
 
@@ -39,7 +41,7 @@ export type ReadingItem = Awaited<
 
 const pageSize = 50;
 const pages = <Page extends { nextCursor: string | null }>(
-  queryKey: unknown[],
+  queryKey: QueryKey,
   fetch: (cursor: string | undefined) => Promise<Page>,
 ) =>
   infiniteQueryOptions({
@@ -50,7 +52,7 @@ const pages = <Page extends { nextCursor: string | null }>(
   });
 
 export const wantQuery = (reach: "within" | "wishlist") =>
-  pages(["reading", "want", reach], (cursor) =>
+  pages(queryKeys.reading.want(reach), (cursor) =>
     unwrap(
       api.reading.want.$get({
         query: { reach, cursor, limit: String(pageSize) },
@@ -59,7 +61,7 @@ export const wantQuery = (reach: "within" | "wishlist") =>
   );
 
 export const finishedQuery = (year: number | "undated") =>
-  pages(["reading", "finished", year], (cursor) =>
+  pages(queryKeys.reading.finished(year), (cursor) =>
     unwrap(
       api.reading.finished.$get({
         query: { year: String(year), cursor, limit: String(pageSize) },
@@ -67,7 +69,7 @@ export const finishedQuery = (year: number | "undated") =>
     ),
   );
 
-export const abandonedQuery = pages(["reading", "abandoned"], (cursor) =>
+export const abandonedQuery = pages(queryKeys.reading.abandoned(), (cursor) =>
   unwrap(
     api.reading.abandoned.$get({ query: { cursor, limit: String(pageSize) } }),
   ),
@@ -75,11 +77,7 @@ export const abandonedQuery = pages(["reading", "abandoned"], (cursor) =>
 
 /** Refreshes everything that shows reading status, progress or figures. */
 export const refreshReading = (queryClient: QueryClient) =>
-  Promise.all(
-    [["reading"], ["statistics"], ["library"], ["books"]].map((queryKey) =>
-      queryClient.invalidateQueries({ queryKey }),
-    ),
-  );
+  invalidate(queryClient, "reading");
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

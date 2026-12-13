@@ -9,6 +9,7 @@ import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { Field, FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 import { sessionQuery } from "../../lib/session";
 
 function Section({
@@ -58,7 +59,7 @@ function NameForm() {
       }
     },
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.session }),
   });
 
   const submit = (event: FormEvent<HTMLFormElement>) => {

@@ -1,11 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 
 const fetchContacts = async () => (await unwrap(api.contacts.$get())).items;
 
 /** Everyone, by name, with their active loan counts. */
 export const contactsQuery = queryOptions({
-  queryKey: ["contacts"],
+  queryKey: queryKeys.contacts.all,
   queryFn: fetchContacts,
 });
 

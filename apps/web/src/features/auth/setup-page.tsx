@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
-import { instanceQuery, sessionQuery } from "../../lib/session";
+import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { AuthForm, authInputClass } from "./auth-form";
 
@@ -17,8 +17,8 @@ export function SetupPage() {
     mutationFn: (json: { name: string; email: string; password: string }) =>
       unwrap(api.setup.$post({ json })),
     onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: instanceQuery.queryKey });
-      queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
+      queryClient.removeQueries({ queryKey: queryKeys.instance });
+      queryClient.removeQueries({ queryKey: queryKeys.session });
       await navigate({ to: "/library" });
     },
   });

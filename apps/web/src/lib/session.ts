@@ -1,14 +1,15 @@
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError, api, unwrap } from "./api";
+import { queryKeys } from "./query-keys";
 
 export const instanceQuery = queryOptions({
-  queryKey: ["instance"],
+  queryKey: queryKeys.instance,
   queryFn: () => unwrap(api.instance.$get()),
   staleTime: Number.POSITIVE_INFINITY,
 });
 
 export const sessionQuery = queryOptions({
-  queryKey: ["session"],
+  queryKey: queryKeys.session,
   queryFn: async () => {
     try {
       return await unwrap(api.session.$get());

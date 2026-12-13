@@ -1,0 +1,155 @@
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { LibraryFilters } from "../features/library/search";
+import type { LoanList } from "../features/loans/queries";
+
+/**
+ * Every TanStack Query key in the web app. Each feature owns a root key
+ * (`all`), and every query of that feature starts with it so invalidating the
+ * root reaches all of them.
+ */
+export const queryKeys = {
+  instance: ["instance"] as const,
+  session: ["session"] as const,
+
+  library: {
+    all: ["library"] as const,
+    books: (filters: LibraryFilters) => ["library", "books", filters] as const,
+    summary: () => ["library", "summary"] as const,
+    lendable: (query: string) => ["library", "lendable", query] as const,
+  },
+
+  books: {
+    all: ["books"] as const,
+    detail: (id: string) => ["books", id] as const,
+  },
+
+  audiobooks: {
+    all: ["audiobooks"] as const,
+    detail: (fileId: string) => ["audiobooks", "detail", fileId] as const,
+  },
+
+  reading: {
+    all: ["reading"] as const,
+    book: (bookId: string) => ["reading", "book", bookId] as const,
+    household: (bookId: string) => ["reading", "household", bookId] as const,
+    current: () => ["reading", "current"] as const,
+    want: (reach: "within" | "wishlist") => ["reading", "want", reach] as const,
+    finished: (year: number | "undated") =>
+      ["reading", "finished", year] as const,
+    abandoned: () => ["reading", "abandoned"] as const,
+    position: (fileId: string) => ["reading", "position", fileId] as const,
+  },
+
+  loans: {
+    all: ["loans"] as const,
+    list: (list: LoanList) => ["loans", list] as const,
+  },
+
+  contacts: {
+    all: ["contacts"] as const,
+  },
+
+  locations: {
+    all: ["locations"] as const,
+  },
+
+  genres: {
+    all: ["genres"] as const,
+  },
+
+  statistics: {
+    all: ["statistics"] as const,
+    members: () => ["statistics", "members"] as const,
+    report: (userId: string | undefined, year: number, today: string) =>
+      ["statistics", userId ?? "household", year, today] as const,
+  },
+
+  uploads: {
+    all: ["uploads"] as const,
+    import: () => ["uploads", "import"] as const,
+  },
+
+  users: {
+    all: ["users"] as const,
+  },
+} as const;
+
+/**
+ * Which query roots a change of each kind invalidates. Kept in one place so
+ * cross-feature dependencies are visible rather than repeated by hand.
+ */
+export const invalidations = {
+  /** A book, copy, cover or stored file changed. */
+  catalogue: [
+    queryKeys.library.all,
+    queryKeys.books.all,
+    queryKeys.locations.all,
+    queryKeys.genres.all,
+    queryKeys.reading.all,
+  ],
+  /** A book was added, possibly with a borrowed loan, new contact or reading status. */
+  bookAdded: [
+    queryKeys.library.all,
+    queryKeys.books.all,
+    queryKeys.locations.all,
+    queryKeys.genres.all,
+    queryKeys.reading.all,
+    queryKeys.loans.all,
+    queryKeys.contacts.all,
+    queryKeys.statistics.all,
+  ],
+  /** A book's metadata was refreshed from the catalogues (including page count and genre). */
+  bookMetadata: [
+    queryKeys.library.all,
+    queryKeys.books.all,
+    queryKeys.locations.all,
+    queryKeys.genres.all,
+    queryKeys.reading.all,
+    queryKeys.statistics.all,
+  ],
+  /** Reading status, dates, progress or listening position changed. */
+  reading: [
+    queryKeys.reading.all,
+    queryKeys.statistics.all,
+    queryKeys.library.all,
+    queryKeys.books.all,
+  ],
+  /** A loan was created, edited, returned or deleted. */
+  loans: [
+    queryKeys.library.all,
+    queryKeys.books.all,
+    queryKeys.locations.all,
+    queryKeys.genres.all,
+    queryKeys.reading.all,
+    queryKeys.loans.all,
+    queryKeys.contacts.all,
+  ],
+  /** A genre was added, renamed or deleted. */
+  genres: [
+    queryKeys.genres.all,
+    queryKeys.library.all,
+    queryKeys.books.all,
+    queryKeys.statistics.all,
+  ],
+  /** A location was renamed, moved or deleted. */
+  locations: [
+    queryKeys.locations.all,
+    queryKeys.library.all,
+    queryKeys.books.all,
+  ],
+  /** A contact was added or renamed. */
+  contacts: [queryKeys.contacts.all, queryKeys.loans.all],
+} as const satisfies Record<string, readonly QueryKey[]>;
+
+export type InvalidationGroup = keyof typeof invalidations;
+
+/** Invalidates every query root that depends on the given change. */
+export const invalidate = (
+  queryClient: QueryClient,
+  group: InvalidationGroup,
+) =>
+  Promise.all(
+    invalidations[group].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey }),
+    ),
+  );

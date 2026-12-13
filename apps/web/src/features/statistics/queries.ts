@@ -1,9 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 import { todayIso } from "../reading/queries";
 
 export const membersQuery = queryOptions({
-  queryKey: ["statistics", "members"],
+  queryKey: queryKeys.statistics.members(),
   queryFn: () => unwrap(api.statistics.members.$get()),
 });
 
@@ -17,7 +18,7 @@ export const statisticsQuery = (
   today = todayIso(),
 ) =>
   queryOptions({
-    queryKey: ["statistics", userId ?? "household", year, today],
+    queryKey: queryKeys.statistics.report(userId, year, today),
     queryFn: () =>
       unwrap(
         api.statistics.$get({

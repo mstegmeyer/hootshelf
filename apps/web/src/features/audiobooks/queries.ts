@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 import type { BookDetail, FileDetail } from "../books/queries";
 
 /** The book's audiobook: its one file of format "audio", if it has one. */
@@ -9,7 +10,7 @@ export const audiobookOf = (book: BookDetail): FileDetail | undefined =>
 /** The tracks and chapters of a stored audiobook. */
 export const audiobookQuery = (fileId: string) =>
   queryOptions({
-    queryKey: ["audiobooks", "detail", fileId],
+    queryKey: queryKeys.audiobooks.detail(fileId),
     queryFn: () =>
       unwrap(api.files[":fileId"].tracks.$get({ param: { fileId } })),
   });
@@ -17,7 +18,7 @@ export const audiobookQuery = (fileId: string) =>
 /** The signed-in person's place in the audiobook, `null` before they have one. */
 export const positionQuery = (fileId: string) =>
   queryOptions({
-    queryKey: ["reading", "position", fileId],
+    queryKey: queryKeys.reading.position(fileId),
     queryFn: async () => {
       try {
         return await unwrap(

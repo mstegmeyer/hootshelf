@@ -1,5 +1,6 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { invalidate, queryKeys } from "../../lib/query-keys";
 
 const fetchBook = (id: string) =>
   unwrap(api.books[":id"].$get({ param: { id } }));
@@ -10,7 +11,7 @@ export type FileDetail = BookDetail["files"][number];
 
 export const bookQuery = (id: string) =>
   queryOptions({
-    queryKey: ["books", id],
+    queryKey: queryKeys.books.detail(id),
     queryFn: () => fetchBook(id),
     retry: (failures, error) =>
       !(error instanceof ApiError && error.status === 404) && failures < 3,
@@ -21,11 +22,7 @@ export const bookQuery = (id: string) =>
  * and the reading lists, which depend on what the household owns.
  */
 export const refreshCatalogue = (queryClient: QueryClient) =>
-  Promise.all(
-    [["library"], ["books"], ["locations"], ["genres"], ["reading"]].map(
-      (queryKey) => queryClient.invalidateQueries({ queryKey }),
-    ),
-  );
+  invalidate(queryClient, "catalogue");
 
 /** A `YYYY-MM-DD` date from the API as a local date. */
 export function fromIsoDate(value: string) {

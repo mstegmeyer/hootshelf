@@ -12,6 +12,7 @@ import {
 import { Field, FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { genresQuery, useSortedGenres } from "./queries";
 
@@ -20,12 +21,7 @@ type ListedGenre = ReturnType<typeof useSortedGenres>[number];
 /** Genre changes show on books, in the Library and in the statistics. */
 function useRefresh() {
   const queryClient = useQueryClient();
-  return () =>
-    Promise.all(
-      [genresQuery.queryKey, ["library"], ["books"], ["statistics"]].map(
-        (queryKey) => queryClient.invalidateQueries({ queryKey }),
-      ),
-    );
+  return () => invalidate(queryClient, "genres");
 }
 
 function useGenreErrorMessage() {

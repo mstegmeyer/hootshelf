@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, type QueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
-import { fromIsoDate, refreshCatalogue } from "../books/queries";
+import { invalidate, queryKeys } from "../../lib/query-keys";
+import { fromIsoDate } from "../books/queries";
 
 export type LoanList = "lent" | "borrowed" | "returned";
 
@@ -11,7 +12,7 @@ export type Loan = Awaited<ReturnType<typeof fetchPage>>["items"][number];
 
 export const loansQuery = (list: LoanList) =>
   infiniteQueryOptions({
-    queryKey: ["loans", list],
+    queryKey: queryKeys.loans.list(list),
     queryFn: ({ pageParam }) => fetchPage(list, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
@@ -24,11 +25,7 @@ export const fetchCopyLoan = async (copyId: string) =>
 
 /** Refreshes everything that shows loans: lists, people, books and the library. */
 export const refreshLoans = (queryClient: QueryClient) =>
-  Promise.all([
-    refreshCatalogue(queryClient),
-    queryClient.invalidateQueries({ queryKey: ["loans"] }),
-    queryClient.invalidateQueries({ queryKey: ["contacts"] }),
-  ]);
+  invalidate(queryClient, "loans");
 
 /** Today in the browser's time zone, as `YYYY-MM-DD`. */
 export function today() {

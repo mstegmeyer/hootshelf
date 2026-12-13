@@ -9,8 +9,8 @@ import {
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { usersQuery } from "./queries";
 
 export function AddUserDialog() {
   const { t } = useTranslation(["users", "common"]);
@@ -22,7 +22,7 @@ export function AddUserDialog() {
     mutationFn: (json: { name: string; email: string; password: string }) =>
       unwrap(api.users.$post({ json })),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: usersQuery.queryKey });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
       setOpen(false);
     },
   });

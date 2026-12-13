@@ -14,6 +14,7 @@ import {
 import { Field, FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
 import { AddLocationDialog } from "./add-location-dialog";
@@ -129,12 +130,7 @@ function LocationPanel({
   const errorMessage = useErrorMessage();
   const [parentId, setParentId] = useState(node.parentId ?? "");
 
-  const refresh = () =>
-    Promise.all(
-      [locationsQuery.queryKey, ["library"], ["books"]].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey }),
-      ),
-    );
+  const refresh = () => invalidate(queryClient, "locations");
 
   const save = useMutation({
     mutationFn: (json: { name: string; parentId: string | null }) =>

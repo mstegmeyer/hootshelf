@@ -1,9 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 
 /** What waits in the server's import folder; read afresh each time. */
 export const importQuery = queryOptions({
-  queryKey: ["uploads", "import"],
+  queryKey: queryKeys.uploads.import(),
   queryFn: async () => (await unwrap(api.uploads.import.$get())).items,
   gcTime: 0,
 });

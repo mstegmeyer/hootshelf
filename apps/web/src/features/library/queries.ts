@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 import type { LibraryFilters } from "./search";
 
 const pageSize = 30;
@@ -25,18 +26,15 @@ export type LibraryItem = Awaited<
   ReturnType<typeof fetchPage>
 >["items"][number];
 
-/** Everything under this key changes when books, copies or locations do. */
-const libraryKey = ["library"];
-
 export const libraryQuery = (filters: LibraryFilters) =>
   infiniteQueryOptions({
-    queryKey: [...libraryKey, "books", filters],
+    queryKey: queryKeys.library.books(filters),
     queryFn: ({ pageParam }) => fetchPage(filters, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 
 export const summaryQuery = queryOptions({
-  queryKey: [...libraryKey, "summary"],
+  queryKey: queryKeys.library.summary(),
   queryFn: () => unwrap(api.books.summary.$get()),
 });
