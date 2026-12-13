@@ -6,7 +6,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ApiError, type ErrorCode, errorBody } from "./api/errors.ts";
 import { apiDescription } from "./api/openapi.ts";
 import { createPublicRouter, type PublicEnv } from "./api/router.ts";
-import { version, webRoot } from "./config.ts";
+import { version } from "./config.ts";
 import type { Deps } from "./deps.ts";
 import { features } from "./features/index.ts";
 import { instanceRoutes } from "./features/instance/routes.ts";
@@ -26,10 +26,26 @@ const codeForStatus: Record<number, ErrorCode> = {
   409: "conflict",
 };
 
+/** Sent with every response unless a route sets its own. */
+const securityHeaders = {
+  // A file is only ever what its Content-Type says, never sniffed as a page.
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "same-origin",
+};
+
+const isApiPath = (path: string) => path === "/api" || path.startsWith("/api/");
+
 export function createApp(deps: Deps) {
   const { auth } = deps;
   const app = createPublicRouter();
 
+  app.use("*", async (c, next) => {
+    await next();
+    for (const [name, value] of Object.entries(securityHeaders)) {
+      if (!c.res.headers.has(name)) c.res.headers.set(name, value);
+    }
+  });
   app.use("/api/*", async (c, next) => {
     c.set("config", deps.config);
     c.set("paths", deps.paths);
@@ -75,13 +91,31 @@ export function createApp(deps: Deps) {
   });
 
   if (deps.config.production) {
-    const root = webRoot;
-    app.use("*", serveStatic({ root }));
-    app.get("*", async (c, next) =>
-      c.req.path.startsWith("/api/")
-        ? next()
-        : serveStatic({ root, path: "index.html" })(c, next),
-    );
+    const root = deps.paths.webDir;
+    // Vite puts a hash of the content into each name under /assets.
+    app.get("/assets/*", async (c, next) => {
+      await next();
+      if (c.res.ok) {
+        c.res.headers.set(
+          "cache-control",
+          "public, max-age=31536000, immutable",
+        );
+      }
+    });
+    app.get("/assets/*", serveStatic({ root }));
+    // An asset of an older build is gone, not the app's page.
+    app.get("/assets/*", (c) => c.notFound());
+    app.get("*", async (c, next) => {
+      // Unknown API paths answer with the API's 404.
+      if (isApiPath(c.req.path)) return c.notFound();
+      await next();
+      // The page names the current build's assets, so it is asked for again.
+      if (c.res.headers.get("content-type")?.startsWith("text/html")) {
+        c.res.headers.set("cache-control", "no-cache");
+      }
+    });
+    app.get("*", serveStatic({ root }));
+    app.get("*", serveStatic({ root, path: "index.html" }));
   }
 
   return routes;

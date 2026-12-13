@@ -1,0 +1,85 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { createTestApp } from "./test/app.ts";
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const dir of dirs.splice(0))
+    rmSync(dir, { recursive: true, force: true });
+});
+
+/** A built web app: its page, an asset and a file at the top. */
+function webApp() {
+  const dir = mkdtempSync(join(tmpdir(), "hootshelf-web-"));
+  dirs.push(dir);
+  mkdirSync(join(dir, "assets"));
+  writeFileSync(join(dir, "index.html"), "<!doctype html><title>Hootshelf");
+  writeFileSync(join(dir, "assets", "index-abc123.js"), "console.log(1)");
+  writeFileSync(join(dir, "favicon.svg"), "<svg/>");
+  return dir;
+}
+
+const production = () =>
+  createTestApp({ NODE_ENV: "production" }, { webDir: webApp() });
+
+const errorCode = async (res: Response) =>
+  ((await res.json()) as { error: { code: string } }).error.code;
+
+describe("security headers", () => {
+  it("come with API responses, errors and the web app", async () => {
+    const { app } = production();
+    for (const path of [
+      "/api/v1/instance",
+      "/api/v1/nothing",
+      "/",
+      "/library",
+    ]) {
+      const res = await app.request(path);
+      expect(res.headers.get("x-content-type-options"), path).toBe("nosniff");
+      expect(res.headers.get("x-frame-options"), path).toBe("DENY");
+      expect(res.headers.get("referrer-policy"), path).toBe("same-origin");
+    }
+  });
+});
+
+describe("the web app", () => {
+  it("serves its page for app paths, to be asked for again", async () => {
+    const { app } = production();
+    for (const path of ["/", "/library", "/books/123"]) {
+      const res = await app.request(path);
+      expect(res.status, path).toBe(200);
+      expect(await res.text()).toContain("<title>Hootshelf");
+      expect(res.headers.get("cache-control"), path).toBe("no-cache");
+    }
+  });
+
+  it("serves assets for good", async () => {
+    const { app } = production();
+    const res = await app.request("/assets/index-abc123.js");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe(
+      "public, max-age=31536000, immutable",
+    );
+    const icon = await app.request("/favicon.svg");
+    expect(icon.status).toBe(200);
+    expect(icon.headers.get("cache-control")).toBeNull();
+  });
+
+  it("answers 404 for a missing asset, not the page", async () => {
+    const { app } = production();
+    const res = await app.request("/assets/missing.js");
+    expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBeNull();
+  });
+
+  it("leaves unknown API paths to the API's 404", async () => {
+    const { app } = production();
+    for (const path of ["/api/other", "/api/v2/books", "/api"]) {
+      const res = await app.request(path);
+      expect(res.status, path).toBe(404);
+      expect(await errorCode(res)).toBe("not_found");
+    }
+  });
+});
