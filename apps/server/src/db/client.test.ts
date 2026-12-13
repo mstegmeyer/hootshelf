@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { migrationsFolder } from "../config.ts";
+import { foldVersion } from "../features/books/fold.ts";
 import { openDatabase } from "./client.ts";
 
 const dirs: string[] = [];
@@ -147,9 +148,12 @@ it("fills in the folded text of a library from before it was stored", () => {
   sqlite.close();
 });
 
-it("repairs folded text that is empty or stale when the database is opened", () => {
+it("refolds only when fold_version is missing or changed", () => {
   const dataDir = tempDir();
   const first = openDatabase(dataDir).$client;
+  expect(
+    first.prepare("select value from meta where key = 'fold_version'").get(),
+  ).toEqual({ value: foldVersion });
   first.exec(`
     insert into book (id, title, authors, sort_key, created_at, updated_at)
       values ('b1', 'Straße', '["Hans Müller"]', 'Müller, Hans', 0, 0),
@@ -159,9 +163,28 @@ it("repairs folded text that is empty or stale when the database is opened", () 
   `);
   first.close();
 
-  const sqlite = openDatabase(dataDir).$client;
+  // Same fold_version: refold does not run.
+  const sameVersion = openDatabase(dataDir).$client;
+  expect(sameVersion.prepare(foldedColumns).all()).toEqual([
+    {
+      id: "b1",
+      folded_title: "strasse",
+      folded_sort_key: "mueller, hans",
+      folded_search_text: "old",
+    },
+    {
+      id: "b2",
+      folded_title: "",
+      folded_sort_key: "",
+      folded_search_text: "",
+    },
+  ]);
+  // Simulate an older fold_version so the next start refolds.
+  sameVersion.exec("update meta set value = '0' where key = 'fold_version'");
+  sameVersion.close();
 
-  expect(sqlite.prepare(foldedColumns).all()).toEqual([
+  const upgraded = openDatabase(dataDir).$client;
+  expect(upgraded.prepare(foldedColumns).all()).toEqual([
     {
       id: "b1",
       folded_title: "strasse",
@@ -175,5 +198,8 @@ it("repairs folded text that is empty or stale when the database is opened", () 
       folded_search_text: "dune",
     },
   ]);
-  sqlite.close();
+  expect(
+    upgraded.prepare("select value from meta where key = 'fold_version'").get(),
+  ).toEqual({ value: foldVersion });
+  upgraded.close();
 });

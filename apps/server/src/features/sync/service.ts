@@ -15,6 +15,7 @@ import {
   genre,
   loan,
   location,
+  meta,
   reading,
   readingPosition,
   readingProgress,
@@ -197,6 +198,7 @@ export const neverExported = [
   // their own through the reading routes.
   hidden(readingPosition, "all"),
   hidden(audioTrack, ["sha256"]),
+  hidden(meta, "all"),
 ];
 
 export const syncFormats = Object.keys(formats).map(Number);

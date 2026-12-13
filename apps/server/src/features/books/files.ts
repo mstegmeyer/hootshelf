@@ -14,6 +14,7 @@ import { dirname, join } from "node:path";
 import { and, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
+import { getMeta, setMeta } from "../../db/meta.ts";
 import {
   book,
   bookFile,
@@ -405,19 +406,25 @@ export async function estimateMissingPageCounts(db: Db, ebookDir: string) {
   return filled;
 }
 
-// Marks the one-time pass as done, so a page count cleared on purpose stays cleared.
+// Old marker file from before `meta` existed; kept only to migrate it once.
 const estimatedMarker = "page-counts-estimated";
+const pageCountsEstimatedKey = "page_counts_estimated";
 
-/** `estimateMissingPageCounts` for the first start only; a failed pass leaves no marker. */
+/** `estimateMissingPageCounts` for the first start only; a failed pass leaves no record. */
 export async function estimateMissingPageCountsOnce(
   db: Db,
   dataDir: string,
   ebookDir: string,
 ) {
+  if (getMeta(db, pageCountsEstimatedKey)) return;
   const marker = join(dataDir, estimatedMarker);
-  if (existsSync(marker)) return;
+  if (existsSync(marker)) {
+    setMeta(db, pageCountsEstimatedKey, "1");
+    await rm(marker, { force: true });
+    return;
+  }
   await estimateMissingPageCounts(db, ebookDir);
-  await writeFile(marker, "");
+  setMeta(db, pageCountsEstimatedKey, "1");
 }
 
 /**

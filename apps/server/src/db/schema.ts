@@ -414,3 +414,9 @@ export const readingPosition = sqliteTable(
     ),
   ],
 );
+
+/** Server-internal records of one-time data tasks; phones never get it. */
+export const meta = sqliteTable("meta", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
