@@ -145,7 +145,7 @@ function useUserMenu() {
     } catch (error) {
       Alert.alert(
         title,
-        errorCode(error as Error) === "conflict"
+        errorCode(error as Error) === "last_admin"
           ? t("lastAdmin")
           : errorMessage(error as Error),
       );

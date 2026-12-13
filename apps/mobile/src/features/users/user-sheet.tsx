@@ -36,7 +36,7 @@ export function UserSheet() {
           <RefusalText
             message={
               create.error
-                ? errorCode(create.error) === "conflict"
+                ? errorCode(create.error) === "email_taken"
                   ? t("emailTaken")
                   : errorMessage(create.error)
                 : null

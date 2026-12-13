@@ -108,7 +108,8 @@ function attempt(
 }
 
 // The codes the server answers these five requests with. Where one code has
-// several causes, the kind of change tells which it was.
+// several causes, the kind of change tells which it was. `conflict` and
+// `bad_request` stand for several rules on servers before 1.0.
 function reason(
   t: TFunction<["sync", "reading"]>,
   change: RefusedChange,
@@ -118,10 +119,20 @@ function reason(
   switch (code) {
     case "beyond_end":
       return t("reading:refused.beyondEnd", { total: length });
+    case "beyond_last_page":
+      return t("notSent.reasons.badRequest.pages");
+    case "not_reading":
+      return t("reading:refused.notReading");
+    case "already_finished":
+      return t("reading:refused.finished");
+    case "ends_before_start":
+      return t("notSent.reasons.badRequest.returnDate");
     case "copy_lent":
     case "reading_changed":
     case "conflict":
       return t(`notSent.reasons.${code}`);
+    case "id_taken":
+      return t("notSent.reasons.conflict");
     case "not_found":
       return t(
         change.kind === "lend"

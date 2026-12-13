@@ -56,7 +56,11 @@ export async function saveCover(db: Db, bookId: string, image: Uint8Array) {
       .jpeg({ quality: 80 })
       .toBuffer();
   } catch {
-    throw new ApiError(400, "bad_request", "The file is not a readable image");
+    throw new ApiError(
+      400,
+      "invalid_image",
+      "The file is not a readable image",
+    );
   }
 
   const dir = coversDir(db);

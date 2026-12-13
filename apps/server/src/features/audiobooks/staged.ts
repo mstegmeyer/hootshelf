@@ -66,7 +66,7 @@ function entryNameOf(id: string) {
 }
 
 const notComplete = () =>
-  new ApiError(409, "conflict", "The upload is not complete");
+  new ApiError(409, "upload_incomplete", "The upload is not complete");
 
 async function resolveUpload(audiobookDir: string, id: string): Promise<Entry> {
   const path = uploadDir(audiobookDir, id);

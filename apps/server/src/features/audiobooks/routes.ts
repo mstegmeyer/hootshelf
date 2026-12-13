@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import { createRoute, z } from "@hono/zod-openapi";
 import { asc, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
-import { errors, json } from "../../api/openapi.ts";
+import { errors, fileErrors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { audioChapter, audioTrack, bookFile } from "../../db/schema.ts";
 import { assertRoom, demoMaxFileBytes } from "../demo/limits.ts";
@@ -215,7 +215,7 @@ export const audiobooksRoutes = router
       tags: ["Audiobooks"],
       summary: "Send a piece of a file of an upload",
       description:
-        "The body is the piece as raw bytes (up to 16 MB). `name` is the file's path inside the audiobook, `/`-separated; `offset` must be the size the server holds, else 409 `conflict` with `error.size` to continue from; `total` is the file's size. The file is complete when `size` reaches `total`.",
+        "The body is the piece as raw bytes (up to 16 MB). `name` is the file's path inside the audiobook, `/`-separated; `offset` must be the size the server holds, else 409 `offset_mismatch` with `error.size` to continue from; while another piece of the file is still arriving, 409 `piece_in_progress`, also with `error.size`. `total` is the file's size. The file is complete when `size` reaches `total`. An upload holds up to 500 files, 409 `too_many_files` beyond.",
       request: {
         params: StagedParams,
         query: PieceQuery,
@@ -234,6 +234,7 @@ export const audiobooksRoutes = router
           "The size held now",
         ),
         ...errors,
+        ...fileErrors,
       },
     }),
     async (c) => {

@@ -54,7 +54,7 @@ export function AudiobookError({
         ? t("audiobooks:upload.unsupported")
         : code === "file_too_large"
           ? t("audiobooks:upload.tooLarge")
-          : code === "conflict"
+          : code === "upload_incomplete"
             ? t("audiobooks:upload.incomplete")
             : errorMessage(error)}
     </FormError>

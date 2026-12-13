@@ -54,6 +54,7 @@ export const usersRoutes = router
       path: "/",
       tags: ["Users"],
       summary: "Create a member",
+      description: "An email another user has gives 409 `email_taken`.",
       request: {
         body: { content: { "application/json": { schema: NewUser } } },
       },
@@ -98,7 +99,7 @@ export const usersRoutes = router
       path: "/{id}/role",
       tags: ["Users"],
       summary: "Change a user's role",
-      description: "The last admin cannot be made a member.",
+      description: "The last admin cannot be made a member: 409 `last_admin`.",
       request: {
         params: UserParams,
         body: {
@@ -123,7 +124,7 @@ export const usersRoutes = router
       tags: ["Users"],
       summary: "Remove a user",
       description:
-        "Deletes the user's reading history; the books and copies they added stay. Admins cannot remove themselves or the last admin.",
+        "Deletes the user's reading history; the books and copies they added stay. Admins cannot remove themselves (409 `own_account`) or the last admin (409 `last_admin`).",
       request: { params: UserParams },
       responses: { 204: { description: "User removed" }, ...errors },
     }),

@@ -317,7 +317,7 @@ describe("an audiobook of a book", () => {
       duration: (body.duration ?? 0) + 1,
     });
     expect(refused.status).toBe(409);
-    expect(refused.body.error.code).toBe("conflict");
+    expect(refused.body.error.code).toBe("duration_from_audiobook");
     const same = await call(`/books/${body.id}`, "PATCH", {
       duration: body.duration,
     });
@@ -402,7 +402,7 @@ describe("an uploaded audiobook", () => {
     writeFileSync(join(folder, "03 three.mp3.part"), "x");
     const partial = await call(`/audiobooks/staged/${id}`);
     expect(partial.status).toBe(409);
-    expect(partial.body.error).toMatchObject({ code: "conflict" });
+    expect(partial.body.error).toMatchObject({ code: "upload_incomplete" });
   });
 
   it("refuses an upload with no file", async () => {
@@ -410,7 +410,7 @@ describe("an uploaded audiobook", () => {
     const id = await createUpload(audiobookDir);
     const res = await call(`/audiobooks/staged/${id}`);
     expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe("conflict");
+    expect(res.body.error.code).toBe("upload_incomplete");
   });
 
   it("answers 404 for an id of the right form that does not exist", async () => {

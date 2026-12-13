@@ -97,7 +97,7 @@ const belongsTo = (found: Owner | undefined, userId: string, bookId: string) =>
 function isReplay(found: Owner | undefined, userId: string, bookId: string) {
   if (!found) return false;
   if (!belongsTo(found, userId, bookId)) {
-    throw new ApiError(409, "conflict", "The id is already taken");
+    throw new ApiError(409, "id_taken", "The id is already taken");
   }
   return true;
 }
@@ -192,7 +192,7 @@ export function setStatus(
       if (current && status === "abandoned") {
         throw new ApiError(
           409,
-          "conflict",
+          "already_finished",
           "A finished book cannot be abandoned",
         );
       }
@@ -282,14 +282,14 @@ const totalsFor = (
 function assertWithinBook({ page, time }: Reach, totals: Totals) {
   if (time !== undefined) {
     if (!totals.duration) {
-      throw new ApiError(400, "bad_request", "The book has no length");
+      throw new ApiError(400, "no_duration", "The book has no length");
     }
     if (time > totals.duration) {
-      throw new ApiError(400, "bad_request", "The book is shorter");
+      throw new ApiError(400, "beyond_end", "The book is shorter");
     }
   }
   if (page !== undefined && totals.pageCount && page > totals.pageCount) {
-    throw new ApiError(400, "bad_request", "The book has fewer pages");
+    throw new ApiError(400, "beyond_last_page", "The book has fewer pages");
   }
 }
 
@@ -424,7 +424,7 @@ export function addProgress(
     } else {
       const [current] = readThroughs(tx, userId, bookId);
       if (current?.status !== "reading") {
-        throw new ApiError(409, "conflict", "You are not reading this book");
+        throw new ApiError(409, "not_reading", "You are not reading this book");
       }
       readingId = current.id;
     }
@@ -486,7 +486,7 @@ function raiseAutomaticProgress(
   } else {
     const [current] = readThroughs(tx, userId, bookId);
     if (current?.status !== "reading") {
-      throw new ApiError(409, "conflict", "You are not reading this book");
+      throw new ApiError(409, "not_reading", "You are not reading this book");
     }
     readingId = current.id;
   }

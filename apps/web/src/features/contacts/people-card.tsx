@@ -243,7 +243,7 @@ function DeleteDialog({
         <FormError>
           {remove.error &&
             (remove.error instanceof ApiError &&
-            remove.error.code === "conflict"
+            remove.error.code === "contact_has_loans"
               ? t("inUse", { name: contact.name })
               : errorMessage(remove.error))}
         </FormError>

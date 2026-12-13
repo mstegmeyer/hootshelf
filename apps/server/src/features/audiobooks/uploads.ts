@@ -126,9 +126,14 @@ export async function appendPiece(
 
   const final = join(folder, path);
   if (receiving.has(final)) {
-    throw new ApiError(409, "conflict", "A piece of this file is on its way", {
-      size: (await sizeOf(`${final}${partSuffix}`)) ?? 0,
-    });
+    throw new ApiError(
+      409,
+      "piece_in_progress",
+      "A piece of this file is on its way",
+      {
+        size: (await sizeOf(`${final}${partSuffix}`)) ?? 0,
+      },
+    );
   }
   receiving.add(final);
   try {
@@ -150,12 +155,21 @@ async function receivePiece(
   const held = finished ?? partial ?? 0;
   const isNew = finished === null && partial === null;
   if (isNew && (await filesIn(folder)).length >= maxFiles) {
-    throw new ApiError(409, "conflict", "An upload holds up to 500 files");
+    throw new ApiError(
+      409,
+      "too_many_files",
+      "An upload holds up to 500 files",
+    );
   }
   if (offset !== held) {
-    throw new ApiError(409, "conflict", "The piece does not follow the file", {
-      size: held,
-    });
+    throw new ApiError(
+      409,
+      "offset_mismatch",
+      "The piece does not follow the file",
+      {
+        size: held,
+      },
+    );
   }
 
   const allowed = Math.min(maxPieceBytes, total - offset);

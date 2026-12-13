@@ -228,7 +228,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Set the reading status",
       description:
-        "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. `date` is the reader's today and defaults to the server's. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409. Use `finish` to mark a book as read. `id` names the read-through if this creates one; when the user already has it on this book, the request changes nothing, and an `id` taken elsewhere is refused with 409 `conflict`. With `ifCurrent`, nothing changes when that read-through is current and already has `status`; when another one or none is current, or its status differs, the request is refused with 409 `reading_changed`.",
+        "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. `date` is the reader's today and defaults to the server's. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409 `already_finished`. Use `finish` to mark a book as read. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
       request: {
         params: BookParams,
         ...jsonBody(
@@ -276,7 +276,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Record the page or time reached",
       description:
-        "Without `readingId` only while the status is `reading`, otherwise 409. `readingId` adds the entry to that read-through whatever its status; when it is not one of the user's for this book (any more), the request is refused with 409 `reading_changed`. `id` names the entry; when it is already recorded for this book, the request adds nothing, and an `id` taken elsewhere is refused with 409 `conflict`. With `automatic` the entry is the day's entry the app logs while reading: sending its `id` again raises its page, and the request changes nothing unless `page` or `time` is further into the book than every entry of the read-through (compared by value within a unit, by share of the book across units) and none of its entries is dated after the entry's date. Exactly one of `page` and `time` is sent; a `time` needs the book's duration or `duration`, 400 otherwise.",
+        "Without `readingId` only while the status is `reading`, otherwise 409 `not_reading`. `readingId` adds the entry to that read-through whatever its status; when it is not one of the user's for this book (any more), the request is refused with 409 `reading_changed`. `id` names the entry, by the rules for sending a change again. With `automatic` the entry is the day's entry the app logs while reading: sending its `id` again raises its page, and the request changes nothing unless `page` or `time` is further into the book than every entry of the read-through (compared by value within a unit, by share of the book across units) and none of its entries is dated after the entry's date. Exactly one of `page` and `time` is sent; a `time` needs the book's duration or `duration`, 400 `no_duration` otherwise. An entry past the book's end gives 400 `beyond_last_page` or `beyond_end`.",
       request: {
         params: BookParams,
         ...jsonBody(
@@ -315,7 +315,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Mark the book as read",
       description:
-        "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count the read-through gets a final progress entry on the last page. `id` names the read-through if this creates one; when the user already has it on this book, the request changes nothing, and an `id` taken elsewhere is refused with 409 `conflict`. With `ifCurrent`, nothing changes when that read-through is current and already read on `date`; when another one or none is current, or its status differs, the request is refused with 409 `reading_changed`.",
+        "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count the read-through gets a final progress entry on the last page. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and read on `date`.",
       request: {
         params: BookParams,
         ...jsonBody(

@@ -39,7 +39,7 @@ describe("users", () => {
       body: member,
     });
     expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ error: { code: "conflict" } });
+    expect(await res.json()).toMatchObject({ error: { code: "email_taken" } });
   });
 
   it("lists users with cursor pagination", async () => {
@@ -181,7 +181,7 @@ describe("users", () => {
 
     const res = await demoteAdmin(token);
     expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ error: { code: "conflict" } });
+    expect(await res.json()).toMatchObject({ error: { code: "last_admin" } });
 
     const { id } = await (
       await request("/api/v1/users", { method: "POST", token, body: member })

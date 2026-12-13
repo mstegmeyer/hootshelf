@@ -1,6 +1,11 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ApiError } from "../../api/errors.ts";
-import { ErrorSchema, errors, json } from "../../api/openapi.ts";
+import {
+  catalogueErrors,
+  ErrorSchema,
+  errors,
+  json,
+} from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { normalizeIsbn } from "../books/isbn.ts";
 import { withGuesses } from "./guesses.ts";
@@ -39,10 +44,6 @@ export const Candidate = z
   })
   .openapi("MetadataCandidate");
 
-const unavailable = {
-  502: json(ErrorSchema, "No metadata source could be reached"),
-};
-
 const unavailableError = () =>
   new ApiError(
     502,
@@ -63,7 +64,7 @@ export const metadataRoutes = createRouter()
         ...errors,
         400: json(ErrorSchema, "Invalid ISBN"),
         404: json(ErrorSchema, "No source knows this ISBN"),
-        ...unavailable,
+        ...catalogueErrors,
       },
     }),
     async (c) => {
@@ -93,7 +94,7 @@ export const metadataRoutes = createRouter()
       responses: {
         200: json(z.object({ items: z.array(Candidate) }), "Candidates"),
         ...errors,
-        ...unavailable,
+        ...catalogueErrors,
       },
     }),
     async (c) => {

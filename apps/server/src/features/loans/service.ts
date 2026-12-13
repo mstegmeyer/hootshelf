@@ -152,7 +152,7 @@ function assertOrder(startedOn: string, endedOn: string | null) {
   if (endedOn !== null && endedOn < startedOn) {
     throw new ApiError(
       400,
-      "bad_request",
+      "ends_before_start",
       "A loan cannot end before it starts",
     );
   }
@@ -192,7 +192,7 @@ export function lendCopy(
         .get();
       if (existing?.copyId === copyId) return input.id;
       if (existing) {
-        throw new ApiError(409, "conflict", "The loan id is already taken");
+        throw new ApiError(409, "id_taken", "The loan id is already taken");
       }
     }
     const found = tx

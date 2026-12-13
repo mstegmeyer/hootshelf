@@ -56,7 +56,7 @@ function ConfirmDialog({
         <FormError>
           {confirm.error &&
             (confirm.error instanceof ApiError &&
-            confirm.error.code === "conflict"
+            confirm.error.code === "last_admin"
               ? t("lastAdmin")
               : errorMessage(confirm.error))}
         </FormError>

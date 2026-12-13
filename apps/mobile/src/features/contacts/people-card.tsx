@@ -64,7 +64,7 @@ function Person({ contact }: { contact: ContactItem }) {
     } catch (error) {
       Alert.alert(
         t("deleteTitle", { name: contact.name }),
-        errorCode(error as Error) === "conflict"
+        errorCode(error as Error) === "contact_has_loans"
           ? t("inUse", { name: contact.name })
           : errorMessage(error as Error),
       );

@@ -108,7 +108,7 @@ describe("contacts", () => {
 
     const refused = await call(`/contacts/${loan.contact.id}`, "DELETE");
     expect(refused.status).toBe(409);
-    expect(refused.body.error.code).toBe("conflict");
+    expect(refused.body.error.code).toBe("contact_has_loans");
 
     await call(`/loans/${loan.id}`, "DELETE");
     expect((await call(`/contacts/${loan.contact.id}`, "DELETE")).status).toBe(

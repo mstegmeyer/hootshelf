@@ -5,7 +5,12 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import { ApiError } from "../../api/errors.ts";
-import { errors, json } from "../../api/openapi.ts";
+import {
+  catalogueErrors,
+  errors,
+  fileErrors,
+  json,
+} from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { type AppEnv, createRouter } from "../../api/router.ts";
 import { bookFormats, fileFormats, readingStatuses } from "../../db/schema.ts";
@@ -391,7 +396,7 @@ export const booksRoutes = router
       path: "/",
       tags: ["Books"],
       summary: "Add a book",
-      description: `Creates a book with at most one kind of ownership: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, the client's today, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (an e-book file uploaded through \`POST /books/uploads\`). \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped.
+      description: `Creates a book with at most one kind of ownership: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, the client's today, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (an e-book file uploaded through \`POST /books/uploads\`, or a staged audiobook; one whose upload is not complete gives 409 \`upload_incomplete\`). \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped.
 
 When an ISBN already belongs to a book, the ownership is applied to that book (\`outcome: "known"\`). It is refused with 409 \`isbn_taken\` and the book's id as \`error.bookId\` when no ownership is given, or when a copy is to be added to a book the household already owns; add another copy through \`POST /books/{id}/copies\` instead.
 
@@ -472,7 +477,7 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
       tags: ["Books"],
       summary: "Edit a book's metadata and ISBNs",
       description:
-        "`isbns`, when given, replaces the whole list. An ISBN of another book gives 409 `isbn_taken` with `error.bookId`. An empty or missing `sortAs` sorts the book by a guess from its first author's name. The book's e-book files move when the title or `sortAs` changes, and a new title or new authors are written into its EPUB.",
+        "`isbns`, when given, replaces the whole list. An ISBN of another book gives 409 `isbn_taken` with `error.bookId`. An empty or missing `sortAs` sorts the book by a guess from its first author's name. While the book has an audiobook its `duration` is the audiobook's, and another one gives 409 `duration_from_audiobook`. The book's e-book files move when the title or `sortAs` changes, and a new title or new authors are written into its EPUB.",
       request: {
         params: BookParams,
         body: {
@@ -506,7 +511,7 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
       path: "/{id}/cover",
       tags: ["Books"],
       summary: "Upload a cover image",
-      description: `Replaces the cover, also in the book's EPUB. Any common image format up to ${maxCoverBytes / 1024 / 1024} MB.`,
+      description: `Replaces the cover, also in the book's EPUB. Any common image format up to ${maxCoverBytes / 1024 / 1024} MB, 413 \`file_too_large\` beyond; a file that is no readable image gives 400 \`invalid_image\`.`,
       request: {
         params: BookParams,
         body: {
@@ -521,13 +526,21 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
           },
         },
       },
-      responses: { 200: json(Book, "The book with its new cover"), ...errors },
+      responses: {
+        200: json(Book, "The book with its new cover"),
+        ...errors,
+        413: fileErrors[413],
+      },
     }),
     async (c) => {
       const { id } = c.req.valid("param");
       const { file } = c.req.valid("form");
       if (file.size > maxCoverBytes) {
-        throw new ApiError(400, "bad_request", "The image is too large");
+        throw new ApiError(
+          413,
+          "file_too_large",
+          `Images can be up to ${maxCoverBytes / 1024 / 1024} MB`,
+        );
       }
       await saveCover(c.var.db, id, new Uint8Array(await file.arrayBuffer()));
       await syncFiles(c.var.db, dirs(c), id, { cover: true });
@@ -543,7 +556,11 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
       description:
         "Looks up the book's ISBNs in turn, like `GET /metadata/isbn/{isbn}`, and stores the first cover found as the book's cover, also in its EPUB. 404 `cover_not_found` when no catalogue has one, also for a book without ISBNs; 502 `metadata_unavailable` when the catalogues could not be reached.",
       request: { params: BookParams },
-      responses: { 200: json(Book, "The book with its new cover"), ...errors },
+      responses: {
+        200: json(Book, "The book with its new cover"),
+        ...errors,
+        ...catalogueErrors,
+      },
     }),
     async (c) => {
       const { id } = c.req.valid("param");
@@ -561,7 +578,11 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
       description:
         "Looks up the book's ISBNs like `GET /metadata/isbn/{isbn}` and replaces title, subtitle, authors, description, page count, year, language, cover and genre with what the catalogues say. A field they have nothing for keeps its value, and the genre stays without a guess. With exactly one ISBN, every copy takes the binding the catalogues state. `sortAs` is guessed anew only when the authors change. The e-book files follow as for an edit. 404 `metadata_not_found` when no catalogue knows the book (or it has no ISBN), 502 `metadata_unavailable` when they could not be reached; nothing changes then.",
       request: { params: BookParams },
-      responses: { 200: json(Book, "The updated book"), ...errors },
+      responses: {
+        200: json(Book, "The updated book"),
+        ...errors,
+        ...catalogueErrors,
+      },
     }),
     async (c) => {
       const { id } = c.req.valid("param");
@@ -658,6 +679,7 @@ A file that is already in the library is refused with 409 \`duplicate_file\` and
           "The waiting upload and what was found about the book",
         ),
         ...errors,
+        ...fileErrors,
       },
     }),
     async (c) => {
@@ -696,7 +718,11 @@ A file that is already in the library is refused with 409 \`duplicate_file\` and
         query: z.object({ replace: z.stringbool().optional() }),
         body: { content: { "multipart/form-data": { schema: FileUpload } } },
       },
-      responses: { 201: json(Book, "The book with its files"), ...errors },
+      responses: {
+        201: json(Book, "The book with its files"),
+        ...errors,
+        ...fileErrors,
+      },
     }),
     async (c) => {
       const { id } = c.req.valid("param");

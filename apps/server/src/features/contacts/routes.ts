@@ -88,7 +88,7 @@ export const contactsRoutes = createRouter()
       tags: ["Contacts"],
       summary: "Delete a person",
       description:
-        "Refused with 409 `conflict` while any loan, active or finished, refers to the person.",
+        "Refused with 409 `contact_has_loans` while any loan, active or finished, refers to the person.",
       request: { params: ContactParams },
       responses: { 204: { description: "Deleted" }, ...errors },
     }),

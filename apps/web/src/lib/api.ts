@@ -1,4 +1,4 @@
-import type { AppType } from "@hootshelf/server";
+import type { AppType, ErrorCode } from "@hootshelf/server";
 import { hc } from "hono/client";
 
 /** Typed client for `/api/v1`, generated from the server's route types. */
@@ -6,13 +6,14 @@ export const api = hc<AppType>("/").api.v1;
 
 export class ApiError extends Error {
   readonly status: number;
-  readonly code: string;
+  /** One of the server's error codes, or `internal` for an answer without one. */
+  readonly code: ErrorCode;
   /** Extra fields the server sent with the error, such as an id. */
   readonly details: Record<string, unknown>;
 
   constructor(
     status: number,
-    code: string,
+    code: ErrorCode,
     message: string,
     details: Record<string, unknown> = {},
   ) {
@@ -37,7 +38,7 @@ export async function unwrap<
   const res = await request;
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as {
-      error?: { code: string; message: string } & Record<string, unknown>;
+      error?: { code: ErrorCode; message: string } & Record<string, unknown>;
     } | null;
     const {
       code = "internal",

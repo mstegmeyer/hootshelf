@@ -117,7 +117,7 @@ export const loansRoutes = createRouter()
       tags: ["Loans"],
       summary: "Lend a copy",
       description:
-        "Refused with 409 `copy_lent` while the copy is lent out. Pass `contact.name` to add a new person. `id` names the new loan; when a loan of this copy already has it, the request creates nothing and answers with that loan, and an `id` taken elsewhere is refused with 409 `conflict`.",
+        "Refused with 409 `copy_lent` while the copy is lent out. Pass `contact.name` to add a new person. `id` names the new loan, by the rules for sending a change again: when a loan of this copy already has it, the request answers with that loan.",
       request: {
         body: {
           content: {
@@ -170,7 +170,7 @@ export const loansRoutes = createRouter()
       tags: ["Loans"],
       summary: "Mark a loan returned",
       description:
-        "A loan that was already returned keeps its return date; the request changes nothing.",
+        "A loan that was already returned keeps its return date; the request changes nothing. A date before the loan's start gives 400 `ends_before_start`.",
       request: {
         params: LoanParams,
         body: {
@@ -193,7 +193,8 @@ export const loansRoutes = createRouter()
       path: "/{id}",
       tags: ["Loans"],
       summary: "Correct a loan",
-      description: "Changes the person, dates or note.",
+      description:
+        "Changes the person, dates or note. A return date before the start gives 400 `ends_before_start`.",
       request: {
         params: LoanParams,
         body: {

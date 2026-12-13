@@ -76,7 +76,7 @@ export function AddUserDialog() {
           />
           <FormError>
             {error &&
-              (error instanceof ApiError && error.code === "conflict"
+              (error instanceof ApiError && error.code === "email_taken"
                 ? t("emailTaken")
                 : errorMessage(error))}
           </FormError>

@@ -611,7 +611,7 @@ export function updateBook(
     if (audiobook) {
       throw new ApiError(
         409,
-        "conflict",
+        "duration_from_audiobook",
         "The length comes from the audiobook",
       );
     }

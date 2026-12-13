@@ -138,7 +138,7 @@ describe("loans", () => {
 
     const elsewhere = await lend(momo, id);
     expect(elsewhere.status).toBe(409);
-    expect(elsewhere.body.error.code).toBe("conflict");
+    expect(elsewhere.body.error.code).toBe("id_taken");
     const fresh = await lend(dune, crypto.randomUUID());
     expect(fresh.status).toBe(409);
     expect(fresh.body.error.code).toBe("copy_lent");

@@ -4,7 +4,8 @@ import { APIError } from "better-auth/api";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { ApiError, errorBody } from "./api/errors.ts";
+import { ApiError, type ErrorCode, errorBody } from "./api/errors.ts";
+import { apiDescription } from "./api/openapi.ts";
 import { createPublicRouter, type PublicEnv } from "./api/router.ts";
 import { type Auth, handleAuthRequest } from "./auth.ts";
 import { version } from "./config.ts";
@@ -17,7 +18,8 @@ const requireUser = createMiddleware<PublicEnv>(async (c, next) => {
   await next();
 });
 
-const codeForStatus: Record<number, string> = {
+// For errors of libraries, which carry no code of ours.
+const codeForStatus: Record<number, ErrorCode> = {
   400: "bad_request",
   401: "unauthorized",
   403: "forbidden",
@@ -64,7 +66,7 @@ export function createApp(
 
   app.doc("/api/v1/openapi.json", {
     openapi: "3.1.0",
-    info: { title: "Hootshelf API", version },
+    info: { title: "Hootshelf API", version, description: apiDescription },
   });
 
   const routes = app
@@ -105,3 +107,4 @@ export function createApp(
 }
 
 export type AppType = ReturnType<typeof createApp>;
+export type { ErrorCode } from "./api/errors.ts";

@@ -70,7 +70,7 @@ export async function createUser(
     ) {
       throw new ApiError(
         409,
-        "conflict",
+        "email_taken",
         "A user with this email already exists",
       );
     }
@@ -102,7 +102,7 @@ async function assertNotLastAdmin(db: Db, target: { role: string | null }) {
     target.role === "admin" &&
     (await db.$count(user, eq(user.role, "admin"))) <= 1
   ) {
-    throw new ApiError(409, "conflict", "The last admin must stay an admin");
+    throw new ApiError(409, "last_admin", "The last admin must stay an admin");
   }
 }
 
@@ -123,7 +123,11 @@ export async function setRole(db: Db, userId: string, role: Role) {
  */
 export async function removeUser(db: Db, actorId: string, userId: string) {
   if (userId === actorId) {
-    throw new ApiError(409, "conflict", "You cannot remove your own account");
+    throw new ApiError(
+      409,
+      "own_account",
+      "You cannot remove your own account",
+    );
   }
   await assertNotLastAdmin(db, await findUser(db, userId));
   const readings = await db

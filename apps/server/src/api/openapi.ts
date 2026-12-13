@@ -1,8 +1,23 @@
 import { z } from "@hono/zod-openapi";
+import { errorCodes } from "./errors.ts";
 
 export const ErrorSchema = z
   .object({
-    error: z.object({ code: z.string(), message: z.string() }),
+    error: z.object({
+      code: z.enum(errorCodes).openapi({
+        description:
+          "What went wrong, for clients to act on; `message` is English text for people",
+      }),
+      message: z.string(),
+      bookId: z.string().optional().openapi({
+        description:
+          "The book the request ran into, for `isbn_taken`, `same_book`, `duplicate_file` and `format_exists`",
+      }),
+      size: z.number().int().optional().openapi({
+        description:
+          "The bytes the server holds of the file, for `piece_in_progress` and `offset_mismatch`",
+      }),
+    }),
   })
   .openapi("Error");
 
@@ -11,6 +26,7 @@ export const json = <T extends z.ZodType>(schema: T, description: string) => ({
   description,
 });
 
+/** The errors any signed-in route can answer with. */
 export const errors = {
   400: json(ErrorSchema, "Invalid request"),
   401: json(ErrorSchema, "Not signed in"),
@@ -18,3 +34,27 @@ export const errors = {
   404: json(ErrorSchema, "Not found"),
   409: json(ErrorSchema, "Conflict"),
 } as const;
+
+/** For routes that take files: 413 `file_too_large`, and 507 `demo_full` in demo mode. */
+export const fileErrors = {
+  413: json(ErrorSchema, "The file is too large"),
+  507: json(ErrorSchema, "The demo has no room for more files"),
+} as const;
+
+/** For routes that ask the catalogues: 502 `metadata_unavailable`. */
+export const catalogueErrors = {
+  502: json(ErrorSchema, "No metadata source could be reached"),
+} as const;
+
+/** The conventions every route follows, as the description of `openapi.json`. */
+export const apiDescription = `## Errors
+
+Every error is \`{ "error": { "code": …, "message": … } }\`. \`code\` is one of the values of the \`Error\` schema and is what a client acts on; \`message\` is English text for people and may change. Each rule a client may need to tell apart has a code of its own, which the routes' descriptions name. A request that does not match a route's schema gives 400 \`validation_failed\`. Some errors carry more: \`bookId\` names the book a request ran into, \`size\` how much of a file the server holds.
+
+## Sending a change again
+
+Apps that work offline keep changes in a queue and send them once they reach the server, which can mean sending one twice. Five requests are made for this: setting the reading status, recording progress, finishing a book, lending a copy and marking a loan returned. They follow the same rules:
+
+- \`id\`: a request that creates a row (a read-through, a progress entry, a loan) may name it with a UUID the client made. When the user already has that row where the request would put it, the request changes nothing and answers with the current state. An id that anything else has is refused with 409 \`id_taken\`.
+- \`ifCurrent\`: the user's current read-through of the book as the client saw it when the change was made (\`{ id, status }\`, or null for none). When the change is already applied the request changes nothing; otherwise, when that read-through is no longer current or its status differs, it is refused with 409 \`reading_changed\`. Progress names its read-through with \`readingId\` instead, because an entry may arrive after the read-through it belongs to was finished.
+- Marking a loan returned again changes nothing.`;

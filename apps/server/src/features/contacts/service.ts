@@ -63,7 +63,7 @@ export async function deleteContact(db: Db, id: string) {
   if (await db.$count(loan, eq(loan.contactId, id))) {
     throw new ApiError(
       409,
-      "conflict",
+      "contact_has_loans",
       "The person still has loans and cannot be deleted",
     );
   }

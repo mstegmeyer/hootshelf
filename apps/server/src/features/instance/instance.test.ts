@@ -82,7 +82,7 @@ describe("instance", () => {
     const again = await request("/api/v1/setup", { method: "POST", body });
     expect(again.status).toBe(409);
     expect(await again.json()).toEqual({
-      error: { code: "conflict", message: "Setup is already complete" },
+      error: { code: "setup_done", message: "Setup is already complete" },
     });
   });
 

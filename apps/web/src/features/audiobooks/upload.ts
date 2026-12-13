@@ -215,12 +215,11 @@ export async function uploadAudiobook(
   return id;
 }
 
-/** Where the server says to continue, for a 409 `conflict` that carries it. */
+/** Where the server says to continue, for a refused piece that carries it. */
 function conflictSize(error: unknown) {
   if (
     error instanceof ApiError &&
-    error.status === 409 &&
-    error.code === "conflict" &&
+    (error.code === "offset_mismatch" || error.code === "piece_in_progress") &&
     typeof error.details.size === "number"
   ) {
     return error.details.size;

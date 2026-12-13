@@ -111,7 +111,7 @@ describe("receiving pieces", () => {
     await put(id, "01 one.mp3", 0, bytes.length, first);
     const again = await put(id, "01 one.mp3", 0, bytes.length, first);
     expect(again.status).toBe(409);
-    expect(again.body.error?.code).toBe("conflict");
+    expect(again.body.error?.code).toBe("offset_mismatch");
     expect(again.body).toMatchObject({ error: { size: pieceSize } });
     const ahead = await put(id, "01 one.mp3", 5000, bytes.length, first);
     expect(ahead.status).toBe(409);
@@ -212,7 +212,7 @@ describe("receiving pieces", () => {
     }
     const refused = await put(id, "extra.mp3", 0, 3, Buffer.from("abc"));
     expect(refused.status).toBe(409);
-    expect(refused.body.error?.code).toBe("conflict");
+    expect(refused.body.error?.code).toBe("too_many_files");
     expect((await put(id, "1.mp3", 1, 2, Buffer.from("y"))).status).toBe(200);
   });
 

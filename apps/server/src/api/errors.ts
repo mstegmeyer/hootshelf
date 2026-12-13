@@ -1,43 +1,76 @@
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
-export type ErrorCode =
-  | "bad_request"
-  | "validation_failed"
-  | "unauthorized"
-  | "forbidden"
-  | "not_found"
-  | "conflict"
-  | "internal"
-  | "isbn_taken"
-  | "same_book"
-  | "copy_lent"
-  | "reading_changed"
-  | "location_not_empty"
-  | "location_cycle"
-  | "genre_exists"
-  | "invalid_isbn"
-  | "metadata_not_found"
-  | "metadata_unavailable"
-  | "cover_not_found"
-  | "unsupported_file"
-  | "duplicate_file"
-  | "format_exists"
-  | "file_too_large"
-  | "sync_format_unsupported"
-  | "demo_locked"
-  | "demo_full";
+/**
+ * Every `error.code` of `/api/v1`. Each rule a client may need to tell apart
+ * has a code of its own; `bad_request`, `conflict` and the other names of a
+ * status are only for what no rule here names, such as an unknown id.
+ */
+export const errorCodes = [
+  "bad_request",
+  "validation_failed",
+  "unauthorized",
+  "forbidden",
+  "not_found",
+  "conflict",
+  "internal",
+  "setup_done",
+  "email_taken",
+  "last_admin",
+  "own_account",
+  "id_taken",
+  "isbn_taken",
+  "same_book",
+  "copy_lent",
+  "contact_has_loans",
+  "ends_before_start",
+  "reading_changed",
+  "not_reading",
+  "already_finished",
+  "beyond_last_page",
+  "beyond_end",
+  "no_duration",
+  "duration_from_audiobook",
+  "location_not_empty",
+  "location_cycle",
+  "genre_exists",
+  "invalid_isbn",
+  "invalid_image",
+  "metadata_not_found",
+  "metadata_unavailable",
+  "cover_not_found",
+  "unsupported_file",
+  "duplicate_file",
+  "format_exists",
+  "file_too_large",
+  "upload_incomplete",
+  "too_many_files",
+  "piece_in_progress",
+  "offset_mismatch",
+  "sync_format_unsupported",
+  "demo_locked",
+  "demo_full",
+] as const;
+
+export type ErrorCode = (typeof errorCodes)[number];
+
+/** Extra fields some errors carry next to `code` and `message`. */
+export type ErrorDetails = {
+  /** The book the request ran into, for `isbn_taken`, `same_book`, `duplicate_file` and `format_exists`. */
+  bookId?: string;
+  /** The bytes the server holds of the file, for `piece_in_progress` and `offset_mismatch`. */
+  size?: number;
+};
 
 export class ApiError extends Error {
   readonly status: ContentfulStatusCode;
   readonly code: ErrorCode;
-  /** Extra fields for the client, sent next to `code` and `message`. */
-  readonly details?: Record<string, unknown>;
+  readonly details?: ErrorDetails;
 
   constructor(
     status: ContentfulStatusCode,
     code: ErrorCode,
     message: string,
-    details?: Record<string, unknown>,
+    details?: ErrorDetails,
   ) {
     super(message);
     this.status = status;
@@ -47,9 +80,9 @@ export class ApiError extends Error {
 }
 
 export const errorBody = (
-  code: string,
+  code: ErrorCode,
   message: string,
-  details?: Record<string, unknown>,
+  details?: ErrorDetails,
 ) => ({
   error: { ...details, code, message },
 });

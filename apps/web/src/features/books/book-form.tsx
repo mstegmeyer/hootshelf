@@ -225,8 +225,8 @@ export function useBookErrorMessage() {
     if (error instanceof ApiError) {
       if (error.code === "validation_failed" && error.message.includes("isbns"))
         return t("form.isbnInvalid");
-      if (error.code === "bad_request" && error.message.includes("image"))
-        return t("form.imageInvalid");
+      if (error.code === "invalid_image") return t("form.imageInvalid");
+      if (error.code === "file_too_large") return t("upload.tooLarge");
       if (error.code === "isbn_taken") return t("edit.isbnTaken");
     }
     return errorMessage(error);

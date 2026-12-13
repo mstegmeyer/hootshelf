@@ -327,7 +327,7 @@ describe("requests sent again or late", () => {
     expect(db.select().from(readingProgress).all()).toMatchObject([
       { id: entry.id, page: 120 },
     ]);
-    expect((await send(other)).body.error.code).toBe("conflict");
+    expect((await send(other)).body.error.code).toBe("id_taken");
   });
 
   it("adds late progress to the read-through it names", async () => {
@@ -937,7 +937,7 @@ describe("automatic progress", () => {
     });
     const taken = await auto({ id: bens, date: "2026-11-20", page: 50 });
     expect(taken.status).toBe(409);
-    expect(taken.body.error.code).toBe("conflict");
+    expect(taken.body.error.code).toBe("id_taken");
 
     await clear(book);
     const gone = await auto({

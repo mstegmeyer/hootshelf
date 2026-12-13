@@ -11,7 +11,7 @@ import { countUsers, createUser } from "../users/service.ts";
 // Serialises setup requests so two visitors cannot both become admin.
 let setupRunning = false;
 const setupDone = () =>
-  new ApiError(409, "conflict", "Setup is already complete");
+  new ApiError(409, "setup_done", "Setup is already complete");
 
 export const instanceRoutes = createPublicRouter()
   .openapi(
@@ -96,7 +96,7 @@ export const instanceRoutes = createPublicRouter()
       tags: ["Instance"],
       summary: "Create the first admin and sign in",
       description:
-        "Works only while no user exists. Sets the session cookie and returns a bearer token in the `set-auth-token` header.",
+        "Works only while no user exists, 409 `setup_done` after that. Sets the session cookie and returns a bearer token in the `set-auth-token` header.",
       request: {
         body: { content: { "application/json": { schema: NewUser } } },
       },
