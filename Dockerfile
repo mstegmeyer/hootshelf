@@ -26,7 +26,8 @@ RUN pnpm build \
 FROM node:${NODE_VERSION}-alpine
 ENV NODE_ENV=production \
     DATA_DIR=/data \
-    LIBRARY_DIR=/library \
+    EBOOK_DIR=/ebook \
+    AUDIOBOOK_DIR=/audiobook \
     PORT=3000
 WORKDIR /app
 COPY --from=build /out/server/node_modules apps/server/node_modules
@@ -37,9 +38,9 @@ COPY --from=build /app/apps/web/dist apps/web/dist
 RUN apk upgrade --no-cache \
   && apk add --no-cache su-exec \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
-  && mkdir /data /library && chown node:node /data /library
+  && mkdir /data /ebook /audiobook && chown node:node /data /ebook /audiobook
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/hootshelf-entrypoint
-VOLUME /data /library
+VOLUME /data /ebook /audiobook
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=2s \
   CMD ["node", "-e", "fetch(`http://localhost:${process.env.PORT}/api/v1/health`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]

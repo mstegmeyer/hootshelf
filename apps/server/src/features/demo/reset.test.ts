@@ -40,7 +40,11 @@ afterEach(() => {
 
 describe("demo flag", () => {
   it("reads DEMO=on", () => {
-    const env = { DATA_DIR: dataDir, EBOOK_DIR: ebookDir, AUDIOBOOK_DIR: audiobookDir };
+    const env = {
+      DATA_DIR: dataDir,
+      EBOOK_DIR: ebookDir,
+      AUDIOBOOK_DIR: audiobookDir,
+    };
     expect(loadConfig({ ...env, DEMO: "on" }).demo).toBe(true);
     expect(loadConfig(env).demo).toBe(false);
     expect(loadConfig({ ...env, DEMO: "yes" }).demo).toBe(false);
@@ -100,7 +104,9 @@ describe("resetForDemo", () => {
     put(join(dataDir, "library.db"));
     put(join(dataDir, "auth-secret"));
 
-    expect(() => resetForDemo({ dataDir, ebookDir, audiobookDir })).toThrow(dataDir);
+    expect(() => resetForDemo({ dataDir, ebookDir, audiobookDir })).toThrow(
+      dataDir,
+    );
     expect(existsSync(join(dataDir, "library.db"))).toBe(true);
     expect(existsSync(join(dataDir, "auth-secret"))).toBe(true);
   });
@@ -110,7 +116,9 @@ describe("resetForDemo", () => {
     put(join(dataDir, "library.db"));
     put(join(ebookDir, "Austen, Jane", "Emma.epub"));
 
-    expect(() => resetForDemo({ dataDir, ebookDir, audiobookDir })).toThrow(ebookDir);
+    expect(() => resetForDemo({ dataDir, ebookDir, audiobookDir })).toThrow(
+      ebookDir,
+    );
     expect(existsSync(join(dataDir, "library.db"))).toBe(true);
   });
 });
@@ -140,7 +148,9 @@ describe("forgetDemo", () => {
     resetForDemo({ dataDir, ebookDir, audiobookDir });
     put(join(dataDir, "library.db"));
     forgetDemo({ dataDir, ebookDir, audiobookDir });
-    expect(() => resetForDemo({ dataDir, ebookDir, audiobookDir })).toThrow(/Refusing/);
+    expect(() => resetForDemo({ dataDir, ebookDir, audiobookDir })).toThrow(
+      /Refusing/,
+    );
     expect(existsSync(join(dataDir, "library.db"))).toBe(true);
   });
 });

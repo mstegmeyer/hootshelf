@@ -20,7 +20,11 @@ type Folders = {
  * Empties the three folders and marks them as the demo's. A folder that holds
  * anything without the marker is a real library, so nothing is touched then.
  */
-export function resetForDemo({ dataDir, ebookDir, audiobookDir }: Folders): void {
+export function resetForDemo({
+  dataDir,
+  ebookDir,
+  audiobookDir,
+}: Folders): void {
   for (const dir of [dataDir, ebookDir, audiobookDir]) refuseUnmarked(dir);
   empty(dataDir, [demoMarker, coverCacheFolder]);
   empty(ebookDir, [demoMarker]);

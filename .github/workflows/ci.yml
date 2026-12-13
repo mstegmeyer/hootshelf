@@ -84,6 +84,10 @@ jobs:
             http://localhost:3000/api/v1/books | grep '"title":"Dune"'
         env:
           TOKEN: ${{ steps.release.outputs.token }}
+      - name: Refuse a mount at the old e-book folder
+        run: |
+          if docker run --rm --volume old:/library hootshelf:head 2> refused.txt; then exit 1; fi
+          grep --fixed-strings 'change the mount to /ebook' refused.txt
       - if: failure()
         run: |
           docker logs release || true

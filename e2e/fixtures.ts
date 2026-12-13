@@ -15,7 +15,7 @@ export const admin = {
 
 /**
  * Starts the production server on a free port with an empty DATA_DIR and
- * library folder. Its metadata lookups go where `metadataEnv` points: tests
+ * e-book and audiobook folders. Its metadata lookups go where `metadataEnv` points: tests
  * pass the stub's, so that they never reach the real catalogues.
  */
 export async function startInstance(
@@ -23,7 +23,8 @@ export async function startInstance(
   extraEnv: Record<string, string> = {},
 ) {
   const dataDir = await mkdtemp(join(tmpdir(), "hootshelf-e2e-"));
-  const libraryDir = join(dataDir, "library");
+  const ebookDir = join(dataDir, "ebook");
+  const audiobookDir = join(dataDir, "audiobook");
   const server = spawn(process.execPath, [serverMain], {
     env: {
       ...process.env,
@@ -31,7 +32,8 @@ export async function startInstance(
       ...extraEnv,
       NODE_ENV: "production",
       DATA_DIR: dataDir,
-      LIBRARY_DIR: libraryDir,
+      EBOOK_DIR: ebookDir,
+      AUDIOBOOK_DIR: audiobookDir,
       PORT: "0",
     },
     stdio: ["ignore", "pipe", "inherit"],
@@ -45,7 +47,7 @@ export async function startInstance(
       if (match?.[1]) resolve(match[1]);
     });
   });
-  return { url: `http://localhost:${port}`, server, dataDir, libraryDir };
+  return { url: `http://localhost:${port}`, server, dataDir, ebookDir };
 }
 
 export async function stopInstance(server: ChildProcess, dataDir: string) {
@@ -57,26 +59,26 @@ export async function stopInstance(server: ChildProcess, dataDir: string) {
 
 /**
  * Every test runs against its own fresh server instance, so tests never share
- * data and may run in any order. `libraryDir` is that server's library folder.
+ * data and may run in any order. `libraryDir` is that server's e-book folder.
  */
 export const test = base.extend<{
-  instance: { url: string; libraryDir: string };
+  instance: { url: string; ebookDir: string };
   libraryDir: string;
   instanceEnv: Record<string, string>;
 }>({
   instanceEnv: [{}, { option: true }],
   instance: async ({ instanceEnv }, use) => {
     const stub = await startMetadataStub();
-    const { url, server, dataDir, libraryDir } = await startInstance(
+    const { url, server, dataDir, ebookDir } = await startInstance(
       stub.env,
       instanceEnv,
     );
-    await use({ url, libraryDir });
+    await use({ url, ebookDir });
     await stopInstance(server, dataDir);
     await stub.close();
   },
   baseURL: async ({ instance }, use) => use(instance.url),
-  libraryDir: async ({ instance }, use) => use(instance.libraryDir),
+  libraryDir: async ({ instance }, use) => use(instance.ebookDir),
 });
 
 /** Creates the admin through the setup API; the page is then signed in. */

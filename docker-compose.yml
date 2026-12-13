@@ -9,8 +9,10 @@ services:
     volumes:
       - library-data:/data
       # The e-book files, as <author>/<title>.epub. This may be a host folder
-      # that is synced elsewhere, e.g. ./Books:/library.
-      - library-files:/library
+      # that is synced elsewhere, e.g. ./Books:/ebook.
+      - library-files:/ebook
+      # The audiobook files, as <author>/<title>/ with the tracks inside.
+      - library-audiobooks:/audiobook
     # Set the public address when the library is served over HTTPS through a
     # reverse proxy. Without it, whatever address is used is accepted.
     # environment:
@@ -20,3 +22,4 @@ services:
 volumes:
   library-data:
   library-files:
+  library-audiobooks:

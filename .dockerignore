@@ -10,5 +10,7 @@ apps/mobile
 docs
 e2e/*
 !e2e/package.json
-library
-apps/server/library
+ebook
+apps/server/ebook
+audiobook
+apps/server/audiobook

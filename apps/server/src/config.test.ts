@@ -23,5 +23,7 @@ test("LIBRARY_DIR without EBOOK_DIR is refused", () => {
 });
 
 test("LIBRARY_DIR beside EBOOK_DIR is ignored", () => {
-  expect(folders({ LIBRARY_DIR: "/tmp/old", EBOOK_DIR: "/tmp/e" }).ebookDir).toBe("/tmp/e");
+  expect(
+    folders({ LIBRARY_DIR: "/tmp/old", EBOOK_DIR: "/tmp/e" }).ebookDir,
+  ).toBe("/tmp/e");
 });
