@@ -296,7 +296,7 @@ describe("chains made offline", () => {
     });
     lendCopy(h.db, h.actor, {
       copyId: h.copies.momo,
-      contact: { name: "nina" },
+      contact: { name: "Nína" },
       startedOn: "2026-11-11",
     });
     await offline(h);

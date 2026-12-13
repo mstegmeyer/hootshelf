@@ -43,19 +43,36 @@ function getContact(db: Db, id: string) {
   return found;
 }
 
+/**
+ * The person who has this name, ignoring case and accents, as lending to a
+ * name finds them. Compared here because SQLite cannot fold accents.
+ */
+export function contactNamed(db: Pick<Db, "select">, name: string) {
+  const folded = fold(name);
+  return db
+    .select({ id: contact.id, name: contact.name })
+    .from(contact)
+    .all()
+    .find((c) => fold(c.name) === folded);
+}
+
+function assertNameFree(db: Db, name: string, id?: string) {
+  const named = contactNamed(db, name);
+  if (named && named.id !== id) {
+    throw new ApiError(409, "contact_exists", "Someone with this name exists");
+  }
+}
+
 export function createContact(db: Db, name: string) {
+  assertNameFree(db, name);
   const created = db.insert(contact).values({ name }).returning().get();
   return getContact(db, created.id);
 }
 
 export function renameContact(db: Db, id: string, name: string) {
-  const renamed = db
-    .update(contact)
-    .set({ name })
-    .where(eq(contact.id, id))
-    .returning()
-    .get();
-  if (!renamed) throw notFound();
+  getContact(db, id);
+  assertNameFree(db, name, id);
+  db.update(contact).set({ name }).where(eq(contact.id, id)).run();
   return getContact(db, id);
 }
 

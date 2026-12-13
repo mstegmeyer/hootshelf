@@ -4,10 +4,11 @@
 // features/loans/service.ts with the same ids, so once the server accepted a
 // change, the next pull brings the rows the phone already shows.
 
-import { and, asc, count, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, or } from "drizzle-orm";
 import type { InferRequestType } from "hono/client";
 import type { createApi } from "./api.ts";
 import { dayEntry, raisesProgress } from "./auto-progress.ts";
+import { fold } from "./fold.ts";
 import {
   book,
   bookFile,
@@ -957,11 +958,12 @@ function lendContact(db: LocalDb, person: ContactInput, madeUpId?: string) {
       .where(eq(contact.id, person.id))
       .get()?.id;
   }
+  const folded = fold(person.name);
   const known = db
-    .select({ id: contact.id })
+    .select({ id: contact.id, name: contact.name })
     .from(contact)
-    .where(sql`${contact.name} = ${person.name} collate nocase`)
-    .get();
+    .all()
+    .find((c) => fold(c.name) === folded);
   if (known || !madeUpId) return known?.id;
   db.insert(contact).values({ id: madeUpId, name: person.name }).run();
   return madeUpId;

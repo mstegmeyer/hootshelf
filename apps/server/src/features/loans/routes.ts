@@ -114,7 +114,7 @@ export const loansRoutes = createRouter()
       tags: ["Loans"],
       summary: "Lend a copy",
       description:
-        "Refused with 409 `copy_lent` while the copy is lent out. Pass `contact.name` to add a new person. `id` names the new loan, by the rules for sending a change again: when a loan of this copy already has it, the request answers with that loan.",
+        "Refused with 409 `copy_lent` while the copy is lent out. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a loan of this copy already has it, the request answers with that loan.",
       request: {
         body: {
           content: {
@@ -142,7 +142,7 @@ export const loansRoutes = createRouter()
       tags: ["Loans"],
       summary: "Record a borrowed book",
       description:
-        "Someone lent us a book. It has no copy, so it does not appear in the library. Pass `contact.name` to add a new person.",
+        "Someone lent us a book. It has no copy, so it does not appear in the library. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them.",
       request: {
         body: {
           content: {

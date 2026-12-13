@@ -20,6 +20,7 @@ export const errorCodes = [
   "id_taken",
   "isbn_taken",
   "copy_lent",
+  "contact_exists",
   "contact_has_loans",
   "ends_before_start",
   "reading_changed",

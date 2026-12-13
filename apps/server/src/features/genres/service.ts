@@ -2,6 +2,7 @@ import { asc, count, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import { book, genre } from "../../db/schema.ts";
+import { fold } from "../books/fold.ts";
 
 const notFound = () => new ApiError(404, "not_found", "Genre not found");
 
@@ -27,19 +28,14 @@ function getGenre(db: Db, id: string) {
   return found;
 }
 
-const comparable = (name: string) => name.toLocaleLowerCase();
-
+/** Names that differ only in case or accents are the same name. */
 function assertNameFree(db: Db, name: string, id?: string) {
+  const folded = fold(name);
   const taken = db
     .select({ id: genre.id, name: genre.name })
     .from(genre)
     .all()
-    .some(
-      (g) =>
-        g.id !== id &&
-        g.name !== null &&
-        comparable(g.name) === comparable(name),
-    );
+    .some((g) => g.id !== id && g.name !== null && fold(g.name) === folded);
   if (taken) {
     throw new ApiError(409, "genre_exists", "A genre with this name exists");
   }

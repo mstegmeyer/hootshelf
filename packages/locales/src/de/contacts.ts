@@ -21,6 +21,7 @@ export default {
   deleteText:
     "Nur Personen ohne Ausleihen, offene oder zurückgegebene, können gelöscht werden.",
   inUse: "{{name}} kommt noch in Ausleihen vor und kann nicht gelöscht werden.",
+  exists: "Es gibt schon eine Person mit diesem Namen.",
   picker: {
     label: "Person",
     newPerson: "Neue Person",
