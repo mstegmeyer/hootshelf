@@ -12,6 +12,7 @@ import {
 import { FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { clock } from "../../lib/duration";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
@@ -25,7 +26,7 @@ import {
   householdQuery,
   type MyReading,
   myReadingQuery,
-  percent,
+  reachedPercent,
   refreshReading,
   todayIso,
   useMonthYear,
@@ -247,11 +248,17 @@ function StatusBody({
     case "reading":
       return (
         <>
-          <PageReached page={current.page} pageCount={book.pageCount} />
+          <Reached
+            page={current.page}
+            time={current.time}
+            pageCount={book.pageCount}
+            duration={book.duration}
+          />
           <div className="flex flex-wrap gap-2">
             <ProgressDialog
               book={book}
               page={current.page}
+              time={current.time}
               trigger={
                 <Button className="h-[38px] flex-[1_1_140px]">
                   {t("book.updateProgress")}
@@ -287,7 +294,12 @@ function StatusBody({
     case "abandoned":
       return (
         <>
-          <PageReached page={current.page} pageCount={book.pageCount} />
+          <Reached
+            page={current.page}
+            time={current.time}
+            pageCount={book.pageCount}
+            duration={book.duration}
+          />
           {current.endedOn && (
             <p className={info}>
               {t("book.stoppedOn", { date: date(current.endedOn) })}
@@ -331,34 +343,42 @@ function StartDate({
   );
 }
 
-export function PageReached({
+export function Reached({
   page,
+  time,
   pageCount,
+  duration,
 }: {
   page: number | null;
+  time: number | null;
   pageCount: number | null;
+  duration: number | null;
 }) {
   const { t } = useTranslation("reading");
-  if (page === null) {
+  if (page === null && time === null) {
     return (
       <p className="text-[13px] text-ink-muted leading-5">
         {t("book.noProgress")}
       </p>
     );
   }
-  if (!pageCount) {
+  const value = reachedPercent({ page, time }, { pageCount, duration });
+  const place =
+    time === null
+      ? t("pageOf", { page, total: pageCount })
+      : t("timeOf", { time: clock(time), total: duration && clock(duration) });
+  if (value === null) {
     return (
       <p className="font-semibold text-[15px] leading-[22px]">
-        {t("page", { page })}
+        {time === null ? t("page", { page }) : clock(time)}
       </p>
     );
   }
-  const value = percent(page, pageCount);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-semibold text-[15px] leading-[22px]">
-          {t("pageOf", { page, total: pageCount })}
+          {place}
         </span>
         <span className="text-ink-muted text-sm leading-5">
           {t("percent", { percent: value })}

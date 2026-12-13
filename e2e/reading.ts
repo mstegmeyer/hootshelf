@@ -41,6 +41,19 @@ export async function addProgress(
   expect(res.status()).toBe(200);
 }
 
+/** Records the time reached in an audiobook, in milliseconds. */
+export async function addTimeProgress(
+  request: APIRequestContext,
+  bookId: string,
+  date: string,
+  time: number,
+) {
+  const res = await request.post(`/api/v1/reading/books/${bookId}/progress`, {
+    data: { date, time },
+  });
+  expect(res.status()).toBe(200);
+}
+
 /** A separate API session for another member, e.g. from `createMember`. */
 export async function signIn(
   request: APIRequestContext,

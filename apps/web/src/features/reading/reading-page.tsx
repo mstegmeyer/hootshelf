@@ -23,7 +23,7 @@ import { sessionQuery } from "../../lib/session";
 import { BookCover } from "../books/book-cover";
 import { fromIsoDate } from "../books/queries";
 import { statisticsQuery } from "../statistics/queries";
-import { PageReached } from "./book-reading";
+import { Reached } from "./book-reading";
 import { ProgressDialog } from "./progress-dialog";
 import {
   abandonedQuery,
@@ -237,14 +237,17 @@ function CurrentlyReading() {
                   <OutsideBadge borrowedFrom={item.borrowedFrom} />
                 )}
                 <div className="mt-auto flex flex-col gap-2 pt-2.5 md:pt-3">
-                  <PageReached
+                  <Reached
                     page={item.page}
+                    time={item.time}
                     pageCount={item.book.pageCount}
+                    duration={item.book.duration}
                   />
                   <div className="mt-1 flex flex-wrap gap-2">
                     <ProgressDialog
                       book={item.book}
                       page={item.page}
+                      time={item.time}
                       trigger={
                         <Button className="h-9 px-3 md:px-3.5">
                           {t("book.updateProgress")}

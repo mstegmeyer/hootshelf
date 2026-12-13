@@ -8,7 +8,11 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
+import { TimeField } from "../../components/ui/time-field";
 import { api, unwrap } from "../../lib/api";
+import { cn } from "../../lib/cn";
+import { clock } from "../../lib/duration";
+import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { ProgressBar } from "./progress-bar";
 import { percent, refreshReading, todayIso } from "./queries";
@@ -16,19 +20,30 @@ import { percent, refreshReading, todayIso } from "./queries";
 export function ProgressDialog({
   book,
   page,
+  time,
   trigger,
 }: {
-  book: { id: string; title: string; pageCount: number | null };
+  book: {
+    id: string;
+    title: string;
+    pageCount: number | null;
+    duration: number | null;
+  };
   /** The page reached so far. */
   page: number | null;
+  /** The time reached so far, in milliseconds. */
+  time: number | null;
   trigger: ReactNode;
 }) {
   const { t } = useTranslation(["reading", "common"]);
   const errorMessage = useErrorMessage();
+  const format = useFormat();
   const queryClient = useQueryClient();
   const pageId = useId();
   const [open, setOpen] = useState(false);
+  const [unit, setUnit] = useState<"page" | "time">("page");
   const [newPage, setNewPage] = useState("");
+  const [newTime, setNewTime] = useState<number | null>(null);
   const [totalPages, setTotalPages] = useState("");
   const [date, setDate] = useState(todayIso);
 
@@ -45,7 +60,10 @@ export function ProgressDialog({
             })
           : api.reading.books[":bookId"].progress.$post({
               param,
-              json: { date, page: Number(newPage), pageCount: added },
+              json:
+                unit === "time" && newTime !== null
+                  ? { date, time: newTime }
+                  : { date, page: Number(newPage), pageCount: added },
             }),
       );
     },
@@ -58,7 +76,9 @@ export function ProgressDialog({
   const openChange = (next: boolean) => {
     setOpen(next);
     if (!next) return;
+    setUnit(time === null ? "page" : "time");
     setNewPage(page === null ? "" : String(page));
+    setNewTime(time);
     setTotalPages("");
     setDate(todayIso());
     save.reset();
@@ -71,6 +91,11 @@ export function ProgressDialog({
 
   const reached = Number(newPage);
   const since = reached - (page ?? 0);
+  const { duration } = book;
+  const inTime = unit === "time" && duration !== null;
+  const beyondEnd = inTime && newTime !== null && newTime > duration;
+  const unfilled = inTime && newTime === null;
+  const timeReached = newTime ?? 0;
 
   return (
     <Dialog open={open} onOpenChange={openChange}>
@@ -82,33 +107,81 @@ export function ProgressDialog({
       >
         <p className="-mt-4 text-ink-muted text-sm leading-5">{book.title}</p>
         <form onSubmit={submit} className="flex flex-col gap-[18px]">
-          <div className="flex flex-col gap-2">
-            <label
-              htmlFor={pageId}
-              className="font-semibold text-[13px] leading-[18px]"
+          {duration !== null && (
+            <fieldset
+              aria-label={t("progress.unit")}
+              className="grid min-w-0 grid-cols-2 gap-0.5 rounded-[11px] bg-[#eceee9] p-[3px] md:rounded-[9px]"
             >
-              {t("progress.page")}
-            </label>
-            <div className="flex items-baseline gap-3">
-              <input
-                id={pageId}
-                type="number"
-                inputMode="numeric"
-                required
-                min={0}
-                max={pageCount}
-                value={newPage}
-                onChange={(event) => setNewPage(event.target.value)}
-                className="h-16 w-[132px] rounded-xl border border-control bg-surface px-3.5 font-semibold font-serif text-4xl text-ink tabular-nums"
-              />
-              {book.pageCount && (
+              {(["page", "time"] as const).map((choice) => (
+                <label
+                  key={choice}
+                  className={cn(
+                    "relative flex h-11 cursor-pointer items-center justify-center rounded-lg text-[13px] leading-4 has-[:focus-visible]:outline-2 md:h-8 md:rounded-md",
+                    unit === choice
+                      ? "bg-surface font-semibold text-ink"
+                      : "font-medium text-ink-nav",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name={`${pageId}-unit`}
+                    checked={unit === choice}
+                    onChange={() => setUnit(choice)}
+                    className="absolute inset-0 size-full cursor-pointer opacity-0"
+                  />
+                  {t(
+                    choice === "page"
+                      ? "progress.unitPage"
+                      : "progress.unitTime",
+                  )}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {inTime ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
+                <TimeField
+                  label={t("progress.time")}
+                  value={newTime}
+                  onChange={setNewTime}
+                  withSeconds
+                  size="large"
+                />
                 <span className="text-ink-muted text-lg leading-6">
-                  {t("progress.of", { total: book.pageCount })}
+                  {t("progress.of", { total: clock(duration) })}
                 </span>
-              )}
+              </div>
             </div>
-          </div>
-          {!book.pageCount && (
+          ) : (
+            <div className="flex flex-col gap-2">
+              <label
+                htmlFor={pageId}
+                className="font-semibold text-[13px] leading-[18px]"
+              >
+                {t("progress.page")}
+              </label>
+              <div className="flex items-baseline gap-3">
+                <input
+                  id={pageId}
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={0}
+                  max={pageCount}
+                  value={newPage}
+                  onChange={(event) => setNewPage(event.target.value)}
+                  className="h-16 w-[132px] rounded-xl border border-control bg-surface px-3.5 font-semibold font-serif text-4xl text-ink tabular-nums"
+                />
+                {book.pageCount && (
+                  <span className="text-ink-muted text-lg leading-6">
+                    {t("progress.of", { total: book.pageCount })}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+          {!inTime && !book.pageCount && (
             <Field
               label={t("progress.totalPages")}
               hint={t("progress.totalPagesHint")}
@@ -119,7 +192,20 @@ export function ProgressDialog({
               onChange={(event) => setTotalPages(event.target.value)}
             />
           )}
-          {pageCount && newPage !== "" && reached <= pageCount && (
+          {inTime && newTime !== null && !beyondEnd && (
+            <div className="flex flex-col gap-2">
+              <ProgressBar value={percent(timeReached, duration)} />
+              <span className="text-ink-muted text-sm leading-5">
+                {t("progress.percent", {
+                  percent: percent(timeReached, duration),
+                })}
+                {time !== null &&
+                  newTime > time &&
+                  ` · ${t("progress.sinceTime", { amount: format.length(newTime - time) })}`}
+              </span>
+            </div>
+          )}
+          {!inTime && pageCount && newPage !== "" && reached <= pageCount && (
             <div className="flex flex-col gap-2">
               <ProgressBar value={percent(reached, pageCount)} />
               <span className="text-ink-muted text-sm leading-5">
@@ -140,12 +226,16 @@ export function ProgressDialog({
             onChange={(event) => setDate(event.target.value)}
           />
           <FormError>
-            {save.error ? errorMessage(save.error) : undefined}
+            {beyondEnd
+              ? t("refused.beyondEnd", { total: format.length(duration) })
+              : save.error
+                ? errorMessage(save.error)
+                : undefined}
           </FormError>
           <div className="flex flex-col gap-2 md:flex-row-reverse md:justify-start">
             <Button
               type="submit"
-              disabled={save.isPending}
+              disabled={save.isPending || beyondEnd || unfilled}
               className="h-[50px] rounded-xl text-base md:h-10 md:rounded-lg md:text-sm"
             >
               {t("common:form.save")}

@@ -1,7 +1,13 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
-import { addProgress, finishBook, setStatus, today } from "../reading.ts";
+import {
+  addProgress,
+  addTimeProgress,
+  finishBook,
+  setStatus,
+  today,
+} from "../reading.ts";
 
 const formatDate = (date: Date) =>
   new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
@@ -13,7 +19,10 @@ const statusButton = (page: Page, name: string) =>
     .getByRole("group", { name: "Reading status" })
     .getByRole("button", { name, exact: true });
 
-async function openBook(page: Page, input: { pageCount?: number } = {}) {
+async function openBook(
+  page: Page,
+  input: { pageCount?: number; duration?: number } = {},
+) {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {}, ...input });
   await page.goto(`/books/${book.id}`);
@@ -251,4 +260,84 @@ test("a wishlist book links to the buy page until the household owns it", async 
   await dialog.getByRole("button", { name: "Add copy" }).click();
   await expect(dialog).toBeHidden();
   await expect(buy).toHaveCount(0);
+});
+
+const hours = (n: number) => n * 3_600_000;
+
+test("logging listening time", async ({ page }) => {
+  const book = await openBook(page, { duration: hours(10) });
+  await setStatus(page.request, book.id, "reading");
+  await page.reload();
+  const card = yourReading(page);
+
+  await card.getByRole("button", { name: "Update progress" }).click();
+  let dialog = page.getByRole("dialog", { name: "Update progress" });
+  const unit = dialog.getByRole("group", { name: "Log as" });
+  await expect(unit.getByRole("radio", { name: "Page" })).toBeChecked();
+  await unit.getByRole("radio", { name: "Time" }).check();
+  const time = dialog.getByRole("group", { name: "Time reached" });
+  await expect(time.getByLabel("Hours")).toHaveValue("");
+  await expect(time.getByLabel("Minutes")).toHaveValue("");
+  await expect(time.getByLabel("Seconds")).toHaveValue("");
+  await time.getByLabel("Hours").fill("3");
+  await expect(dialog).toContainText("30%");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText("3:00:00 of 10:00:00");
+  await expect(card).toContainText("30%");
+
+  await card.getByRole("button", { name: "Update progress" }).click();
+  dialog = page.getByRole("dialog", { name: "Update progress" });
+  await expect(
+    dialog.getByRole("radio", { name: "Time", exact: true }),
+  ).toBeChecked();
+  await expect(time.getByLabel("Hours")).toHaveValue("3");
+  await expect(time.getByLabel("Minutes")).toHaveValue("0");
+  await expect(time.getByLabel("Seconds")).toHaveValue("0");
+  await time.getByLabel("Hours").fill("4");
+  await time.getByLabel("Minutes").fill("30");
+  await expect(dialog).toContainText("1 h 30 min since last time");
+});
+
+test("a time beyond the length cannot be saved", async ({ page }) => {
+  const book = await openBook(page, { duration: hours(10) });
+  await setStatus(page.request, book.id, "reading");
+  await page.reload();
+
+  await yourReading(page)
+    .getByRole("button", { name: "Update progress" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByRole("radio", { name: "Time" }).check();
+  await dialog
+    .getByRole("group", { name: "Time reached" })
+    .getByLabel("Hours")
+    .fill("11");
+  await expect(
+    dialog.getByText("The audiobook is only 10 h 0 min long."),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+test("a book without a length is logged in pages only", async ({ page }) => {
+  const book = await openBook(page, { pageCount: 300 });
+  await setStatus(page.request, book.id, "reading");
+  await page.reload();
+
+  await yourReading(page)
+    .getByRole("button", { name: "Update progress" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await expect(dialog.getByLabel("I am on page")).toBeVisible();
+  await expect(dialog.getByRole("group", { name: "Log as" })).toHaveCount(0);
+});
+
+test("the Reading page shows the time reached", async ({ page }) => {
+  const book = await openBook(page, { duration: hours(10) });
+  await setStatus(page.request, book.id, "reading");
+  await addTimeProgress(page.request, book.id, today(), hours(3));
+  await page.goto("/reading");
+  await expect(
+    page.getByRole("region", { name: "Currently reading" }),
+  ).toContainText("3:00:00 of 10:00:00");
 });
