@@ -19,7 +19,7 @@ import {
 import { localDb } from "../../local-db.ts";
 import { downloadedFileUri, holdFile } from "../downloads/files.ts";
 import { getSession } from "../session/session.ts";
-import { twoPaneMinWidth } from "../shell/layout.ts";
+import { readerColumns } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { useServerReachable } from "../sync/refresh.ts";
 import {
@@ -73,7 +73,7 @@ export function ReaderScreen() {
   const [failed, setFailed] = useState(false);
 
   const { palette, theme, settings } = useReaderLook();
-  const columns = usePaneWidth() >= twoPaneMinWidth ? 2 : 1;
+  const columns = readerColumns(usePaneWidth());
   const { textSize, typeface } = settings;
   const { page, ink } = palette;
   // The engine sends its preferences to the native view whenever this changes.

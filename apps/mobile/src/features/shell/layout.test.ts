@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverColumns, listPaneWidth } from "./layout.ts";
+import { coverColumns, listPaneWidth, readerColumns } from "./layout.ts";
 
 describe("coverColumns", () => {
   it("gives phones three columns", () => {
@@ -28,5 +28,18 @@ describe("listPaneWidth", () => {
   it("is clamped to 320 and 440", () => {
     expect(listPaneWidth(500)).toBe(320);
     expect(listPaneWidth(1366)).toBe(440);
+  });
+});
+
+describe("readerColumns", () => {
+  it("shows two pages from 660 points on iOS", () => {
+    expect(readerColumns(659, "ios")).toBe(1);
+    expect(readerColumns(660, "ios")).toBe(2);
+  });
+
+  it("shows two pages from 960 points on Android, where Readium's stylesheet makes them", () => {
+    expect(readerColumns(800, "android")).toBe(1);
+    expect(readerColumns(959, "android")).toBe(1);
+    expect(readerColumns(960, "android")).toBe(2);
   });
 });

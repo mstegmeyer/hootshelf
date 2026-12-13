@@ -10,6 +10,19 @@ export const twoPaneMinWidth = 660;
 /** From this width a book's page puts its sections in two columns. */
 export const twoColumnMinWidth = 720;
 
+/**
+ * How many pages the e-book reader shows side by side. Readium's stylesheet
+ * on Android only sets two columns from a 60 em (960 px) wide page, whatever
+ * the preference says; iOS follows the preference from `twoPaneMinWidth`.
+ */
+export function readerColumns(
+  width: number,
+  os: string | undefined = process.env.EXPO_OS,
+): 1 | 2 {
+  const minWidth = os === "android" ? 960 : twoPaneMinWidth;
+  return width >= minWidth ? 2 : 1;
+}
+
 /** The widest a single column of text and controls gets. */
 export const readableWidth = 640;
 
