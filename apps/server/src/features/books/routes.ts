@@ -416,7 +416,7 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       tags: ["Books"],
       summary: "Get a book's cover",
       description:
-        "The address is the book's `coverUrl` or `thumbnailUrl`. Every new cover gets a new `v`, so an image may be kept for good.",
+        "The address is the book's `coverUrl` or `thumbnailUrl`. Every new cover gets a new `v`, so the image of the current `v` may be kept for good; without it, or with an older one, it is checked again each time.",
       request: {
         params: BookParams,
         query: z.object({
@@ -432,15 +432,20 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      const image = await readCover(
+      const { size = "full", v } = c.req.valid("query");
+      const { image, coverPath } = await readCover(
         c.var.db,
         c.var.paths,
         id,
-        c.req.valid("query").size ?? "full",
+        size,
       );
       return c.body(new Uint8Array(image), 200, {
         "content-type": "image/jpeg",
-        "cache-control": "private, max-age=31536000, immutable",
+        // Only the address of the current cover stays the same image.
+        "cache-control":
+          v === coverPath
+            ? "private, max-age=31536000, immutable"
+            : "private, no-cache",
       });
     },
   )

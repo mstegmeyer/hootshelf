@@ -526,6 +526,25 @@ describe("covers", () => {
     const res = await uploadCover(app, token, book.id, new Blob(["text"]));
     expect(res.status).toBe(400);
   });
+
+  it("lets only the current cover's address be kept for good", async () => {
+    const { app, request, token, addBook } = await setup();
+    const book = await addBook({ title: "Dune" });
+    const first = (await (await uploadCover(app, token, book.id)).json())
+      .coverUrl as string;
+    const current = (await (await uploadCover(app, token, book.id)).json())
+      .coverUrl as string;
+    const cacheControl = async (url: string) =>
+      (await request(url, { token })).headers.get("cache-control");
+
+    expect(await cacheControl(current)).toBe(
+      "private, max-age=31536000, immutable",
+    );
+    expect(await cacheControl(first)).toBe("private, no-cache");
+    expect(await cacheControl(`/api/v1/books/${book.id}/cover`)).toBe(
+      "private, no-cache",
+    );
+  });
 });
 
 describe("looking up a cover", () => {
