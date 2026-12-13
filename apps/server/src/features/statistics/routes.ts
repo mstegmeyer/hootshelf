@@ -14,13 +14,14 @@ const Statistics = z
     booksFinished: z.number().int(),
     pagesRead: z.number().int(),
     pagesPerDay: z.number().int().openapi({
-      description: "Over the days of the year that have passed",
+      description: "Over the days of the year that have passed by `today`",
     }),
     timeListened: z.number().int().openapi({
       description: "Milliseconds of audio listened to in the year",
     }),
     timePerDay: z.number().int().openapi({
-      description: "Milliseconds, over the days of the year that have passed",
+      description:
+        "Milliseconds, over the days of the year that have passed by `today`",
     }),
     notInLibrary: z.number().int().openapi({
       description:
@@ -61,13 +62,17 @@ export const statisticsRoutes = createRouter()
         query: z.object({
           userId: z.string().optional(),
           year: z.coerce.number().int().min(0).max(9999),
+          today: z.iso.date().openapi({
+            description:
+              "The client's today, `YYYY-MM-DD`; per-day figures count the days of `year` up to it",
+          }),
         }),
       },
       responses: { 200: json(Statistics, "The statistics"), ...errors },
     }),
     (c) => {
-      const { userId, year } = c.req.valid("query");
-      return c.json(statistics(c.var.db, userId, year), 200);
+      const { userId, year, today } = c.req.valid("query");
+      return c.json(statistics(c.var.db, userId, year, today), 200);
     },
   )
   .openapi(

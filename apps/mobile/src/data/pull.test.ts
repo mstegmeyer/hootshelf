@@ -71,7 +71,7 @@ describe("pull", () => {
     await ok(
       admin.api.reading.books[":bookId"].$put({
         param: { bookId: dune.id },
-        json: { status: "want" },
+        json: { status: "want", date: "2026-11-01" },
       }),
     );
     expect(await pullInto(db, admin.api)).toEqual(["reading"]);

@@ -27,12 +27,6 @@ export type ActiveStatus = "want" | "reading" | "abandoned";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-const isoDate = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
-/** Today's date on the server as `YYYY-MM-DD`. */
-export const today = () => isoDate(new Date());
-
 const bookNotFound = () => new ApiError(404, "not_found", "Book not found");
 
 const readingChanged = () =>
@@ -167,12 +161,16 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
 const nextCreatedAt = (current?: { createdAt: number }) =>
   Math.max(Date.now(), (current?.createdAt ?? 0) + 1);
 
+/**
+ * `date` is the day of the change in the reader's calendar, which starting to
+ * read and abandoning record; `want` records none.
+ */
 export function setStatus(
   db: Db,
   userId: string,
   bookId: string,
   status: ActiveStatus,
-  date = today(),
+  date: string | null,
   { id, ifCurrent }: Replay = {},
 ) {
   db.transaction((tx) => {

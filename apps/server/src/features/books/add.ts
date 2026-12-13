@@ -12,7 +12,7 @@ import type { ContactInput } from "../contacts/service.ts";
 import { borrowBook } from "../loans/service.ts";
 import { downloadCover } from "../metadata/service.ts";
 import type { SourceName } from "../metadata/source.ts";
-import { getMyReading, setStatus, today } from "../reading/service.ts";
+import { getMyReading, setStatus } from "../reading/service.ts";
 import { saveCover } from "./covers.ts";
 import {
   type AnyFileFormat,
@@ -35,7 +35,7 @@ import {
 type Ownership = {
   copy?: CopyInput;
   borrowedFrom?: ContactInput;
-  /** The day the borrowed loan starts; the server's today otherwise. */
+  /** The day the borrowed loan starts, in the client's calendar; needed with `borrowedFrom`. */
   borrowedOn?: string;
   wantToRead?: boolean;
   /** An uploaded e-book file, by the id its upload returned, or a staged audiobook. */
@@ -124,14 +124,21 @@ function applyOwnership(
       .run();
   }
   if (input.borrowedFrom) {
+    if (!input.borrowedOn) {
+      throw new ApiError(
+        400,
+        "validation_failed",
+        "borrowedOn: needed with borrowedFrom",
+      );
+    }
     borrowBook(db, bookId, {
       contact: input.borrowedFrom,
-      startedOn: input.borrowedOn ?? today(),
+      startedOn: input.borrowedOn,
     });
   }
   if (input.wantToRead) {
     if (getMyReading(db, userId, bookId).current) return true;
-    setStatus(db, userId, bookId, "want");
+    setStatus(db, userId, bookId, "want", null);
   }
   return false;
 }

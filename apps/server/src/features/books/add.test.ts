@@ -1,7 +1,6 @@
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../test/app.ts";
-import { today } from "../reading/service.ts";
 
 async function setup() {
   const app = createTestApp();
@@ -92,20 +91,32 @@ describe("ownership", () => {
     expect((await call("/books")).body.total).toBe(1);
   });
 
-  it("records a borrowed book from today without a copy", async () => {
+  it("records a borrowed book from the given day without a copy", async () => {
     const { add, call } = await setup();
-    const res = await add({ ...rose, borrowedFrom: { name: "Lena" } });
+    const res = await add({
+      ...rose,
+      borrowedFrom: { name: "Lena" },
+      borrowedOn: "2026-11-02",
+    });
     expect(res.body).toMatchObject({ outcome: "created", copies: [] });
     const borrowed = (await call("/loans/borrowed")).body.items;
     expect(borrowed).toMatchObject([
       {
         book: { id: res.body.id },
         contact: { name: "Lena" },
-        startedOn: today(),
+        startedOn: "2026-11-02",
         copy: null,
       },
     ]);
     expect((await call("/books")).body.total).toBe(0);
+  });
+
+  it("needs the day a borrowed book was borrowed", async () => {
+    const { add } = await setup();
+    const res = await add({ ...rose, borrowedFrom: { name: "Lena" } });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatchObject({ code: "validation_failed" });
+    expect(res.body.error.message).toContain("borrowedOn");
   });
 
   it("puts the book on the reading list without a copy", async () => {
@@ -124,7 +135,11 @@ describe("ownership", () => {
 
   it("refuses an unknown person before creating anything", async () => {
     const { add } = await setup();
-    const res = await add({ ...rose, borrowedFrom: { id: "nobody" } });
+    const res = await add({
+      ...rose,
+      borrowedFrom: { id: "nobody" },
+      borrowedOn: "2026-11-02",
+    });
     expect(res.status).toBe(400);
     const again = await add({ ...rose, wantToRead: true });
     expect(again.body.outcome).toBe("created");
@@ -164,7 +179,11 @@ describe("an ISBN the system knows", () => {
   it("adds a borrowed loan, also when the household owns a copy", async () => {
     const { add, call } = await setup();
     const owned = (await add({ ...rose, copy: {} })).body;
-    const res = await add({ ...rose, borrowedFrom: { name: "Lena" } });
+    const res = await add({
+      ...rose,
+      borrowedFrom: { name: "Lena" },
+      borrowedOn: "2026-11-02",
+    });
     expect(res.body).toMatchObject({ id: owned.id, outcome: "known" });
     expect((await call("/loans/borrowed")).body.total).toBe(1);
   });
@@ -176,7 +195,10 @@ describe("an ISBN the system knows", () => {
     expect(first.body).toMatchObject({ outcome: "known", statusKept: false });
     expect(await reading(owned.id)).toBe("want");
 
-    await call(`/reading/books/${owned.id}`, "PUT", { status: "reading" });
+    await call(`/reading/books/${owned.id}`, "PUT", {
+      status: "reading",
+      date: "2026-11-01",
+    });
     const again = await add({ ...rose, wantToRead: true });
     expect(again.body).toMatchObject({ outcome: "known", statusKept: true });
     expect(await reading(owned.id)).toBe("reading");

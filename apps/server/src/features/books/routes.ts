@@ -396,7 +396,7 @@ export const booksRoutes = router
       path: "/",
       tags: ["Books"],
       summary: "Add a book",
-      description: `Creates a book with at most one kind of ownership: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, the client's today, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (an e-book file uploaded through \`POST /books/uploads\`, or a staged audiobook; one whose upload is not complete gives 409 \`upload_incomplete\`). \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped.
+      description: `Creates a book with at most one kind of ownership: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, which is then needed, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (an e-book file uploaded through \`POST /books/uploads\`, or a staged audiobook; one whose upload is not complete gives 409 \`upload_incomplete\`). \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped.
 
 When an ISBN already belongs to a book, the ownership is applied to that book (\`outcome: "known"\`). It is refused with 409 \`isbn_taken\` and the book's id as \`error.bookId\` when no ownership is given, or when a copy is to be added to a book the household already owns; add another copy through \`POST /books/{id}/copies\` instead.
 
@@ -420,16 +420,21 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
                 sources: z.array(z.enum(sourceNames)).optional(),
                 attachTo: z.string().optional(),
                 keepSeparate: z.boolean().optional(),
-              }).refine(
-                (input) =>
-                  [
-                    input.copy,
-                    input.borrowedFrom,
-                    input.wantToRead,
-                    input.upload,
-                  ].filter(Boolean).length <= 1,
-                "Give at most one of copy, borrowedFrom, wantToRead and upload",
-              ),
+              })
+                .refine(
+                  (input) =>
+                    [
+                      input.copy,
+                      input.borrowedFrom,
+                      input.wantToRead,
+                      input.upload,
+                    ].filter(Boolean).length <= 1,
+                  "Give at most one of copy, borrowedFrom, wantToRead and upload",
+                )
+                .refine((input) => !input.borrowedFrom || input.borrowedOn, {
+                  message: "Needed with borrowedFrom",
+                  path: ["borrowedOn"],
+                }),
             },
           },
         },

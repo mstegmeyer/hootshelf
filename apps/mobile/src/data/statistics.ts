@@ -141,8 +141,8 @@ function perGenre(reads: { genre: GenreRef }[]) {
 /**
  * Reading statistics of one user, or of the whole household when `userId` is
  * missing (a book read by two people counts twice); null where the API
- * answers 404. `today` is the date the server would take as its own, as
- * `YYYY-MM-DD`.
+ * answers 404. `today` is the phone's, as `YYYY-MM-DD`, as `GET /statistics`
+ * takes it.
  */
 export function statistics(
   db: LocalDb,

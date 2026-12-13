@@ -51,6 +51,10 @@ export const apiDescription = `## Errors
 
 Every error is \`{ "error": { "code": …, "message": … } }\`. \`code\` is one of the values of the \`Error\` schema and is what a client acts on; \`message\` is English text for people and may change. Each rule a client may need to tell apart has a code of its own, which the routes' descriptions name. A request that does not match a route's schema gives 400 \`validation_failed\`. Some errors carry more: \`bookId\` names the book a request ran into, \`size\` how much of a file the server holds.
 
+## Days
+
+Timestamps are integer milliseconds. A day is \`YYYY-MM-DD\` in the calendar of the person making the change. The server keeps no "today" of its own, since it may run in another time zone than the household: a request that records a day sends it, and the statistics take the client's \`today\`.
+
 ## Sending a change again
 
 Apps that work offline keep changes in a queue and send them once they reach the server, which can mean sending one twice. Five requests are made for this: setting the reading status, recording progress, finishing a book, lending a copy and marking a loan returned. They follow the same rules:

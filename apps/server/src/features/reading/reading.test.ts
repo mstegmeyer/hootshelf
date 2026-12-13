@@ -9,7 +9,7 @@ import {
   readingProgress,
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
-import { today } from "./service.ts";
+import { clientToday as today } from "../../test/dates.ts";
 
 type State = {
   current: {
@@ -36,8 +36,8 @@ async function setup() {
     return {
       call,
       state,
-      setStatus: (bookId: string, status: string) =>
-        call(`/reading/books/${bookId}`, "PUT", { status }),
+      setStatus: (bookId: string, status: string, date = today()) =>
+        call(`/reading/books/${bookId}`, "PUT", { status, date }),
       finish: (bookId: string, date: string | null, pageCount?: number) =>
         call(`/reading/books/${bookId}/finish`, "POST", { date, pageCount }),
       progress: (bookId: string, date: string, page: number) =>
@@ -230,7 +230,8 @@ describe("reading status", () => {
     // Changing the date moves the final entry; not remembering removes it.
     await finish(book, "2026-11-12");
     const stats = async () =>
-      (await call("/statistics?year=2026")).body.pagesPerMonth[10];
+      (await call("/statistics?year=2026&today=2026-12-31")).body
+        .pagesPerMonth[10];
     expect(await stats()).toBe(600);
     await finish(book, null);
     expect((await state(book)).current).toMatchObject({
@@ -373,6 +374,7 @@ describe("requests sent again or late", () => {
     const send = () =>
       call(`/reading/books/${book}`, "PUT", {
         status: "reading",
+        date: "2026-11-01",
         id,
         ifCurrent: null,
       });
@@ -413,7 +415,11 @@ describe("requests sent again or late", () => {
     const { id } = (await setStatus(book, "want")).body.current;
     await finish(book, "2026-11-10");
     const send = (body: object) =>
-      call(`/reading/books/${book}`, "PUT", { status: "reading", ...body });
+      call(`/reading/books/${book}`, "PUT", {
+        status: "reading",
+        date: "2026-11-12",
+        ...body,
+      });
 
     const outdated = await send({ ifCurrent: { id, status: "want" } });
     expect(outdated.status).toBe(409);

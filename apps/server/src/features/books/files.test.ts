@@ -702,7 +702,10 @@ describe("estimating page counts", () => {
     const added = await addFile(buildEpub({ title: "Read", text: long }), {
       title: "Read",
     });
-    await call(`/reading/books/${added.body.id}`, "PUT", { status: "reading" });
+    await call(`/reading/books/${added.body.id}`, "PUT", {
+      status: "reading",
+      date: "2026-11-01",
+    });
     app.db.update(book).set({ pageCount: null }).run();
     const progress = await call(
       `/reading/books/${added.body.id}/progress`,

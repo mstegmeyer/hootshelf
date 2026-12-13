@@ -9,7 +9,7 @@ import {
   user,
 } from "../../db/schema.ts";
 import type { GenreRef } from "../books/service.ts";
-import { audiobookOnly, owned, today } from "../reading/service.ts";
+import { audiobookOnly, owned } from "../reading/service.ts";
 import { shareOf } from "../reading/share.ts";
 
 /** Everyone in the household, for choosing whose statistics to show. */
@@ -102,9 +102,8 @@ function perMonth(values: { date: string; n: number }[], year: number) {
   return months;
 }
 
-/** Days of `year` that have passed, today included. */
-function daysPassed(year: number) {
-  const now = today();
+/** Days of `year` that have passed by `now`, which is included. */
+function daysPassed(year: number, now: string) {
   const days = (date: string) =>
     Date.UTC(yearOf(date), monthOf(date), Number(date.slice(8, 10))) /
     86_400_000;
@@ -135,9 +134,15 @@ function perGenre(reads: { genre: GenreRef | null }[]) {
 
 /**
  * Reading statistics of one user, or of the whole household when `userId` is
- * missing (a book read by two people counts twice).
+ * missing (a book read by two people counts twice). `today` is the client's,
+ * as `YYYY-MM-DD`: it decides how much of `year` has passed.
  */
-export function statistics(db: Db, userId: string | undefined, year: number) {
+export function statistics(
+  db: Db,
+  userId: string | undefined,
+  year: number,
+  today: string,
+) {
   if (userId && !db.select().from(user).where(eq(user.id, userId)).get()) {
     throw new ApiError(404, "not_found", "User not found");
   }
@@ -186,7 +191,7 @@ export function statistics(db: Db, userId: string | undefined, year: number) {
   const timePerMonth = perMonth(inUnit("time"), year);
   const pagesRead = pagesPerMonth.reduce((sum, n) => sum + n, 0);
   const timeListened = timePerMonth.reduce((sum, n) => sum + n, 0);
-  const days = daysPassed(year);
+  const days = daysPassed(year, today);
 
   const perYear = new Map<number, number>();
   for (const read of reads) {

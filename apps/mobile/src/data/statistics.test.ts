@@ -87,24 +87,19 @@ async function setup() {
   return { ...library, ...extra, db };
 }
 
-/** The server's today, computed as it does. */
-function serverToday() {
-  const now = new Date();
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-}
+/** The day both sides count the year's days up to, as `GET /statistics` takes it. */
+const today = "2026-11-23";
 
 describe("statistics parity", () => {
   test("equal GET /statistics for every member, the household and year", async () => {
     const { db, admin, member, namesake } = await setup();
-    const today = serverToday();
     const thisYear = Number(today.slice(0, 4));
     const years = [2023, 2024, 2025, 2026, thisYear, thisYear + 1];
     for (const userId of [admin.id, member.id, namesake, undefined]) {
       for (const year of years) {
         const remote = await ok(
           member.api.statistics.$get({
-            query: { year: String(year), userId },
+            query: { year: String(year), userId, today },
           }),
         );
         const local = statistics(db, userId, year, today);
@@ -113,7 +108,7 @@ describe("statistics parity", () => {
     }
 
     const res = await admin.api.statistics.$get({
-      query: { year: "2026", userId: "unknown" },
+      query: { year: "2026", userId: "unknown", today },
     });
     expect(res.status).toBe(404);
     expect(statistics(db, "unknown", 2026, today)).toBeNull();
@@ -121,7 +116,6 @@ describe("statistics parity", () => {
 
   test("the data covers the rules", async () => {
     const { db, admin, member, genres } = await setup();
-    const today = "2026-11-23";
     const mine2025 = statistics(db, admin.id, 2025, today);
     // Frankenstein: 100, then 0 going back to 90, then 190 on finishing at
     // 280; Äpfel und Birnen: its 120 pages on the finish date.
@@ -171,11 +165,12 @@ describe("statistics parity with listening time", () => {
     const db = localCopy();
     await pullInto(db, library.admin.api);
     const { admin, member } = library;
-    const today = serverToday();
     for (const userId of [admin.id, member.id, undefined]) {
       for (const year of [2025, 2026, Number(today.slice(0, 4))]) {
         const remote = await ok(
-          member.api.statistics.$get({ query: { year: String(year), userId } }),
+          member.api.statistics.$get({
+            query: { year: String(year), userId, today },
+          }),
         );
         expect(
           statistics(db, userId, year, today),

@@ -188,7 +188,7 @@ export async function seedDemo(
     }
   }
   for (const w of wanted) {
-    setStatus(db, people[w.member], idOf(w.book), "want");
+    setStatus(db, people[w.member], idOf(w.book), "want", null);
   }
   for (const a of abandoned) {
     setStatus(db, people[a.member], idOf(a.book), "abandoned", date(a.on));

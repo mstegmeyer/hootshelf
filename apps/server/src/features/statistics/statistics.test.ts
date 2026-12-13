@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bookFile, reading, readingProgress, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+import { clientToday } from "../../test/dates.ts";
 
 async function setup() {
   const app = createTestApp();
@@ -60,9 +61,12 @@ async function setup() {
         .run();
     }
   };
-  const stats = async (year: number, userId?: string) =>
-    (await call(`/statistics?year=${year}${userId ? `&userId=${userId}` : ""}`))
-      .body;
+  const stats = async (year: number, userId?: string, today = clientToday()) =>
+    (
+      await call(
+        `/statistics?year=${year}&today=${today}${userId ? `&userId=${userId}` : ""}`,
+      )
+    ).body;
   return { app, call, mara, ben, addBook, readThrough, stats };
 }
 
@@ -84,6 +88,20 @@ describe("pages read", () => {
     expect(result.pagesRead).toBe(640);
     expect(result.pagesPerDay).toBe(Math.round(640 / 365));
     expect(result.booksPerMonth.slice(0, 4)).toEqual([0, 0, 1, 0]);
+  });
+
+  it("counts per day up to the client's today", async () => {
+    const { mara, addBook, readThrough, stats } = await setup();
+    readThrough(mara, await addBook(600), "reading", null, [
+      ["2025-01-05", 100],
+    ]);
+
+    // The 10th of January is the 10th day; a year after it has had them all.
+    expect((await stats(2025, mara, "2025-01-10")).pagesPerDay).toBe(10);
+    expect((await stats(2025, mara, "2026-01-01")).pagesPerDay).toBe(
+      Math.round(100 / 365),
+    );
+    expect((await stats(2025, mara, "2024-12-31")).pagesPerDay).toBe(0);
   });
 
   it("counts a dated read without entries on its finish date", async () => {
@@ -263,9 +281,10 @@ describe("statistics", () => {
       { name: "Admin" },
       { name: "Ben" },
     ]);
-    expect((await call("/statistics?year=2025&userId=nobody")).status).toBe(
-      404,
-    );
+    expect(
+      (await call("/statistics?year=2025&today=2025-06-01&userId=nobody"))
+        .status,
+    ).toBe(404);
   });
 });
 

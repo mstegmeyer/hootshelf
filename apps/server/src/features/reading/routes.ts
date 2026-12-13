@@ -228,13 +228,15 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Set the reading status",
       description:
-        "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. `date` is the reader's today and defaults to the server's. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409 `already_finished`. Use `finish` to mark a book as read. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
+        "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409 `already_finished`. Use `finish` to mark a book as read. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
       request: {
         params: BookParams,
         ...jsonBody(
           z.object({
             status: z.enum(["want", "reading", "abandoned"]),
-            date: IsoDate.optional(),
+            date: IsoDate.openapi({
+              description: "The reader's today, `YYYY-MM-DD`",
+            }),
             id: z.uuid().optional(),
             ifCurrent: CurrentSeen,
           }),

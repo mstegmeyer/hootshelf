@@ -288,7 +288,7 @@ describe("a pull while changes wait", () => {
       await ok(
         h.member.api.reading.books[":bookId"].$put({
           param: { bookId: h.books.dune },
-          json: { status: "want" },
+          json: { status: "want", date: "2026-11-01" },
         }),
       );
       return undefined;
