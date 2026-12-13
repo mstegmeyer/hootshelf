@@ -297,7 +297,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audio || !current || audio.paused || pendingRef.current !== null) {
       return;
     }
-    const at = timeOf(current.line, trackRef.current, audio.currentTime * 1000);
+    const at = Math.round(
+      timeOf(current.line, trackRef.current, audio.currentTime * 1000),
+    );
     timeRef.current = at;
     setTime(at);
   };

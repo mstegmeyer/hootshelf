@@ -16,6 +16,10 @@ describe("placeBody", () => {
     });
   });
 
+  it("names the place in whole milliseconds", () => {
+    expect(placeBody(2500.7, 5000, 7).locator).toBe("2501");
+  });
+
   it("never goes above the whole book", () => {
     expect(placeBody(9000, 5000, 7).fraction).toBe(1);
   });

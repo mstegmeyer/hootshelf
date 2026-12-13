@@ -1,7 +1,7 @@
 /** The body of the place saved for an audiobook, `time` in milliseconds on the book's line. */
 export function placeBody(time: number, duration: number, now: number) {
   return {
-    locator: String(time),
+    locator: String(Math.round(time)),
     fraction: duration > 0 ? Math.min(1, time / duration) : 0,
     reachedAt: now,
   };
