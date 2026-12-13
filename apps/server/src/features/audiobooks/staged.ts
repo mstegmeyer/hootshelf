@@ -48,7 +48,14 @@ const isPlainName = (name: string) =>
   !/[/\\]/.test(name) &&
   !name.includes("\0");
 
-/** One more kind of staged audiobook is one more case here. */
+const uploadId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.audio$/;
+
+/** The folder of an upload, which is staged as a whole. */
+export function uploadDir(audiobookDir: string, id: string) {
+  if (!uploadId.test(id)) throw notStaged();
+  return join(audiobookDir, uploadsFolder, id);
+}
+
 function entryNameOf(id: string) {
   if (!id.startsWith(importPrefix)) throw notStaged();
   const name = Buffer.from(id.slice(importPrefix.length), "base64url").toString(

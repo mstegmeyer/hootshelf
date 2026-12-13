@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { createRoute, z } from "@hono/zod-openapi";
 import { asc, eq } from "drizzle-orm";
@@ -7,6 +7,7 @@ import { ApiError } from "../../api/errors.ts";
 import { errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { audioChapter, audioTrack, bookFile } from "../../db/schema.ts";
+import { assertRoom, demoMaxFileBytes } from "../demo/limits.ts";
 import { audioMediaType } from "./read.ts";
 import { byteRange } from "./serve.ts";
 import {
@@ -15,6 +16,12 @@ import {
   readStaged,
   stagedCover,
 } from "./staged.ts";
+import {
+  appendPiece,
+  createUpload,
+  maxTrackBytes,
+  uploadState,
+} from "./uploads.ts";
 
 const ImportItem = z
   .object({
@@ -71,6 +78,24 @@ const AudiobookDetail = z
   .openapi("AudiobookDetail");
 
 const StagedParams = z.object({ id: z.string() });
+
+const UploadState = z
+  .object({
+    files: z.array(
+      z.object({
+        name: z.string(),
+        size: z.number().int(),
+        complete: z.boolean(),
+      }),
+    ),
+  })
+  .openapi("AudiobookUploadState");
+
+const PieceQuery = z.object({
+  name: z.string().min(1).max(1000),
+  offset: z.coerce.number().int().min(0),
+  total: z.coerce.number().int().min(0),
+});
 
 const router = createRouter();
 
@@ -150,6 +175,87 @@ export const audiobooksRoutes = router
       },
     }),
     async (c) => c.json({ items: await listImport(c.var.audiobookDir) }, 200),
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/uploads",
+      tags: ["Audiobooks"],
+      summary: "Start an upload of an audiobook",
+      description:
+        "Returns a staged id to send the files to and, once they are all there, to add through `POST /books` with `upload`. Uploads that nothing has touched for a day are deleted when a new one starts.",
+      responses: {
+        201: json(z.object({ id: z.string() }), "The upload"),
+        ...errors,
+      },
+    }),
+    async (c) => c.json({ id: await createUpload(c.var.audiobookDir) }, 201),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/uploads/{id}",
+      tags: ["Audiobooks"],
+      summary: "List what an upload holds",
+      description:
+        "A file that is `complete: false` holds `size` bytes so far; continue it from there.",
+      request: { params: StagedParams },
+      responses: { 200: json(UploadState, "The files"), ...errors },
+    }),
+    async (c) =>
+      c.json(
+        await uploadState(c.var.audiobookDir, c.req.valid("param").id),
+        200,
+      ),
+  )
+  .openapi(
+    createRoute({
+      method: "put",
+      path: "/uploads/{id}/files",
+      tags: ["Audiobooks"],
+      summary: "Send a piece of a file of an upload",
+      description:
+        "The body is the piece as raw bytes (up to 16 MB). `name` is the file's path inside the audiobook, `/`-separated; `offset` must be the size the server holds, else 409 `conflict` with `error.size` to continue from; `total` is the file's size. The file is complete when `size` reaches `total`.",
+      request: {
+        params: StagedParams,
+        query: PieceQuery,
+        body: {
+          required: true,
+          content: {
+            "application/octet-stream": {
+              schema: z.string().openapi({ type: "string", format: "binary" }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(
+          z.object({ size: z.number().int(), complete: z.boolean() }),
+          "The size held now",
+        ),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      if (c.var.demo) {
+        await assertRoom([
+          dirname(c.var.db.$client.name),
+          c.var.ebookDir,
+          c.var.audiobookDir,
+        ]);
+      }
+      const { id } = c.req.valid("param");
+      const { name, offset, total } = c.req.valid("query");
+      const stored = await appendPiece(
+        c.var.audiobookDir,
+        id,
+        name,
+        { offset, total },
+        c.req.raw.body ?? new Blob([]).stream(),
+        c.var.demo ? demoMaxFileBytes : maxTrackBytes,
+      );
+      return c.json(stored, 200);
+    },
   )
   .openapi(
     createRoute({

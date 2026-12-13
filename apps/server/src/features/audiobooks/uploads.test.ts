@@ -1,0 +1,242 @@
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  truncateSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { createTestApp } from "../../test/app.ts";
+import { maxPieceBytes, maxTrackBytes } from "./uploads.ts";
+
+const fixture = (name: string) =>
+  readFileSync(join(import.meta.dirname, "fixtures", name));
+
+type State = { files: { name: string; size: number; complete: boolean }[] };
+type Piece = { size: number; complete: boolean; error?: { code: string } };
+
+async function setup(env: Record<string, string> = {}) {
+  const t = createTestApp(env);
+  const token = await t.setupAdmin();
+  const headers = { authorization: `Bearer ${token}` };
+  const create = async () => {
+    const res = await t.app.request("/api/v1/audiobooks/uploads", {
+      method: "POST",
+      headers,
+    });
+    expect(res.status).toBe(201);
+    return ((await res.json()) as { id: string }).id;
+  };
+  const state = async (id: string) => {
+    const res = await t.app.request(`/api/v1/audiobooks/uploads/${id}`, {
+      headers,
+    });
+    return { status: res.status, body: (await res.json()) as State };
+  };
+  const put = async (
+    id: string,
+    name: string,
+    offset: number,
+    total: number,
+    bytes: Uint8Array<ArrayBuffer>,
+  ) => {
+    const query = new URLSearchParams({
+      name,
+      offset: String(offset),
+      total: String(total),
+    });
+    const res = await t.app.request(
+      `/api/v1/audiobooks/uploads/${id}/files?${query}`,
+      { method: "PUT", headers, body: new Blob([bytes]) },
+    );
+    return { status: res.status, body: (await res.json()) as Piece };
+  };
+  const folder = (id: string) => join(t.audiobookDir, "_uploads", id);
+  return { ...t, create, state, put, folder };
+}
+
+const pieceSize = 3000;
+
+describe("receiving pieces", () => {
+  it("assembles a file from pieces and drops .part at the end", async () => {
+    const { create, state, put, folder } = await setup();
+    const bytes = fixture("01 one.mp3");
+    const id = await create();
+    expect(id).toMatch(/^[0-9a-f-]{36}\.audio$/);
+    expect((await state(id)).body).toEqual({ files: [] });
+    for (let at = 0; at < bytes.length; at += pieceSize) {
+      const piece = bytes.subarray(at, at + pieceSize);
+      const last = at + pieceSize >= bytes.length;
+      const res = await put(id, "01 one.mp3", at, bytes.length, piece);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ size: at + piece.length, complete: last });
+      expect((await state(id)).body.files).toEqual([
+        { name: "01 one.mp3", size: at + piece.length, complete: last },
+      ]);
+      expect(existsSync(join(folder(id), "01 one.mp3.part"))).toBe(!last);
+    }
+    expect(readFileSync(join(folder(id), "01 one.mp3"))).toEqual(bytes);
+  });
+
+  it("answers 404 for an unknown upload", async () => {
+    const { state, put } = await setup();
+    const id = "00000000-0000-4000-8000-000000000000.audio";
+    expect((await state(id)).status).toBe(404);
+    expect((await put(id, "a.mp3", 0, 3, Buffer.from("abc"))).status).toBe(404);
+    expect((await state("nothing")).status).toBe(404);
+  });
+
+  it("refuses a piece at an offset other than the held size", async () => {
+    const { create, put, folder } = await setup();
+    const bytes = fixture("01 one.mp3");
+    const id = await create();
+    const first = bytes.subarray(0, pieceSize);
+    await put(id, "01 one.mp3", 0, bytes.length, first);
+    const again = await put(id, "01 one.mp3", 0, bytes.length, first);
+    expect(again.status).toBe(409);
+    expect(again.body.error?.code).toBe("conflict");
+    expect(again.body).toMatchObject({ error: { size: pieceSize } });
+    const ahead = await put(id, "01 one.mp3", 5000, bytes.length, first);
+    expect(ahead.status).toBe(409);
+    expect(ahead.body).toMatchObject({ error: { size: pieceSize } });
+    const rest = await put(
+      id,
+      "01 one.mp3",
+      pieceSize,
+      bytes.length,
+      bytes.subarray(pieceSize),
+    );
+    expect(rest.body.complete).toBe(true);
+    expect(readFileSync(join(folder(id), "01 one.mp3"))).toEqual(bytes);
+  });
+
+  it("resumes from a part left by a dropped connection", async () => {
+    const { create, state, put, folder } = await setup();
+    const bytes = fixture("01 one.mp3");
+    const id = await create();
+    writeFileSync(join(folder(id), "01 one.mp3.part"), bytes.subarray(0, 1234));
+    expect((await state(id)).body.files).toEqual([
+      { name: "01 one.mp3", size: 1234, complete: false },
+    ]);
+    const res = await put(
+      id,
+      "01 one.mp3",
+      1234,
+      bytes.length,
+      bytes.subarray(1234),
+    );
+    expect(res.body).toEqual({ size: bytes.length, complete: true });
+    expect(readFileSync(join(folder(id), "01 one.mp3"))).toEqual(bytes);
+  });
+
+  it("refuses sizes that are too large with 413", async () => {
+    const { create, put } = await setup();
+    const id = await create();
+    const tooBig = await put(
+      id,
+      "a.mp3",
+      0,
+      maxTrackBytes + 1,
+      Buffer.from("x"),
+    );
+    expect(tooBig.status).toBe(413);
+    expect(tooBig.body.error?.code).toBe("file_too_large");
+    const past = await put(id, "a.mp3", 0, 3, Buffer.from("abcd"));
+    expect(past.status).toBe(413);
+    expect(past.body.error?.code).toBe("file_too_large");
+    const long = await put(
+      id,
+      "a.mp3",
+      0,
+      maxPieceBytes + 10,
+      new Uint8Array(maxPieceBytes + 1),
+    );
+    expect(long.status).toBe(413);
+    expect((await put(id, "a.mp3", 0, 3, Buffer.from("abc"))).status).toBe(200);
+  });
+
+  it("refuses a file that is not audio", async () => {
+    const { create, put } = await setup();
+    const id = await create();
+    const res = await put(id, "notes.txt", 0, 3, Buffer.from("abc"));
+    expect(res.status).toBe(400);
+    expect(res.body.error?.code).toBe("unsupported_file");
+  });
+
+  it("refuses a file of no bytes", async () => {
+    const { create, put } = await setup();
+    const id = await create();
+    const res = await put(id, "a.mp3", 0, 0, new Uint8Array());
+    expect(res.status).toBe(400);
+    expect(res.body.error?.code).toBe("bad_request");
+  });
+
+  it("keeps odd names inside the upload", async () => {
+    const { create, state, put, folder, audiobookDir } = await setup();
+    const id = await create();
+    await put(id, "../../x.mp3", 0, 3, Buffer.from("abc"));
+    await put(id, "/etc/y.mp3", 0, 3, Buffer.from("abc"));
+    await put(id, "Album/01 z.mp3", 0, 3, Buffer.from("abc"));
+    expect((await state(id)).body.files.map((f) => f.name)).toEqual([
+      "Album/01 z.mp3",
+      "_/_/x.mp3",
+      "etc/y.mp3",
+    ]);
+    expect(readFileSync(join(folder(id), "_/_/x.mp3"), "utf8")).toBe("abc");
+    expect(existsSync(join(audiobookDir, "x.mp3"))).toBe(false);
+    expect(existsSync(join(audiobookDir, "_uploads", "x.mp3"))).toBe(false);
+  });
+
+  it("takes at most 500 files", async () => {
+    const { create, put, folder } = await setup();
+    const id = await create();
+    for (let n = 0; n < 500; n++) {
+      writeFileSync(join(folder(id), `${n}.mp3`), "x");
+    }
+    const refused = await put(id, "extra.mp3", 0, 3, Buffer.from("abc"));
+    expect(refused.status).toBe(409);
+    expect(refused.body.error?.code).toBe("conflict");
+    expect((await put(id, "1.mp3", 1, 2, Buffer.from("y"))).status).toBe(200);
+  });
+
+  it("deletes uploads whose newest file is old when a new one is created", async () => {
+    const { create, put, folder, audiobookDir } = await setup();
+    const old = await create();
+    await put(old, "a.mp3", 0, 3, Buffer.from("abc"));
+    const fresh = await create();
+    await put(fresh, "a.mp3", 0, 3, Buffer.from("abc"));
+    const longAgo = new Date(Date.now() - 25 * 60 * 60 * 1000);
+    utimesSync(join(folder(old), "a.mp3"), longAgo, longAgo);
+    utimesSync(folder(old), longAgo, longAgo);
+    const empty = await create();
+    utimesSync(folder(empty), longAgo, longAgo);
+    await create();
+    expect(readdirSync(join(audiobookDir, "_uploads")).sort()).not.toContain(
+      old,
+    );
+    expect(existsSync(folder(empty))).toBe(false);
+    expect(existsSync(folder(fresh))).toBe(true);
+  });
+
+  it("caps a file at the demo limit", async () => {
+    const { create, put } = await setup({ DEMO: "on" });
+    const id = await create();
+    const res = await put(id, "a.mp3", 0, 21 * 1024 * 1024, Buffer.from("x"));
+    expect(res.status).toBe(413);
+    expect((await put(id, "a.mp3", 0, 1, Buffer.from("x"))).status).toBe(200);
+  });
+
+  it("refuses a piece when the demo has no room", async () => {
+    const { create, put, audiobookDir } = await setup({ DEMO: "on" });
+    const id = await create();
+    mkdirSync(join(audiobookDir, "big"), { recursive: true });
+    const big = join(audiobookDir, "big", "file");
+    writeFileSync(big, "");
+    truncateSync(big, 1024 ** 3 + 1);
+    const res = await put(id, "a.mp3", 0, 1, Buffer.from("x"));
+    expect(res.status).toBe(507);
+  });
+});
