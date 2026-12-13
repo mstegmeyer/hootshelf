@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet } from "react-native";
 import { colors } from "../../theme.ts";
 
@@ -17,11 +18,19 @@ export function MoreButton({
       onPress={onPress}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
-      <Image
-        source="sf:ellipsis"
-        tintColor={colors.inkMuted}
-        style={styles.icon}
-      />
+      {process.env.EXPO_OS === "android" ? (
+        <SymbolView
+          name={{ android: "more_horiz" }}
+          size={24}
+          tintColor={colors.inkMuted}
+        />
+      ) : (
+        <Image
+          source="sf:ellipsis"
+          tintColor={colors.inkMuted}
+          style={styles.icon}
+        />
+      )}
     </Pressable>
   );
 }
