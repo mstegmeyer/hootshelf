@@ -119,6 +119,32 @@ export const bookFile = sqliteTable(
   (t) => [index("book_file_book_id_idx").on(t.bookId)],
 );
 
+export const audioTrack = sqliteTable(
+  "audio_track",
+  {
+    id: text("id").primaryKey(),
+    fileId: text("file_id").notNull(),
+    position: integer("position").notNull(),
+    path: text("path").notNull(),
+    size: integer("size").notNull(),
+    duration: integer("duration").notNull(),
+    title: text("title").notNull(),
+  },
+  (t) => [index("audio_track_file_id_idx").on(t.fileId, t.position)],
+);
+
+export const audioChapter = sqliteTable(
+  "audio_chapter",
+  {
+    id: text("id").primaryKey(),
+    fileId: text("file_id").notNull(),
+    position: integer("position").notNull(),
+    title: text("title").notNull(),
+    start: integer("start").notNull(),
+  },
+  (t) => [index("audio_chapter_file_id_idx").on(t.fileId, t.position)],
+);
+
 export const contact = sqliteTable("contact", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -180,6 +206,8 @@ export const syncedTables = {
   location,
   copy,
   bookFile,
+  audioTrack,
+  audioChapter,
   contact,
   loan,
   reading,

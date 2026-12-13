@@ -288,6 +288,90 @@ describe("sync", () => {
     });
   });
 
+  describe("with an audiobook", () => {
+    async function heard() {
+      const app = await setup();
+      const book = await app.addBook({ title: "Heard", authors: [] });
+      await app.addFile(book.id);
+      const file = app.db
+        .insert(schema.bookFile)
+        .values({
+          bookId: book.id,
+          format: "audio",
+          path: "Author/Heard",
+          size: 10,
+          sha256: "folder",
+          uploadSha256: "folder",
+        })
+        .returning()
+        .get();
+      app.db
+        .insert(schema.audioTrack)
+        .values({
+          fileId: file.id,
+          position: 0,
+          path: "a.mp3",
+          size: 10,
+          duration: 2000,
+          sha256: "track",
+          title: "One",
+        })
+        .run();
+      app.db
+        .insert(schema.audioChapter)
+        .values({ fileId: file.id, position: 0, title: "One", start: 0 })
+        .run();
+      return { ...app, file };
+    }
+
+    it("format 1 never gets an audio file or the audio tables", async () => {
+      const { pull } = await heard();
+      const { tables } = await pull();
+      expect(tables.audioTrack).toBeUndefined();
+      expect(tables.audioChapter).toBeUndefined();
+      expect(records(tables.bookFile).map((f) => f.format)).toEqual(["pdf"]);
+    });
+
+    it("format 2 carries the file, its tracks and chapters, without hashes", async () => {
+      const { pull, file } = await heard();
+      const { tables } = await pull(undefined, 2);
+      expect(
+        records(tables.bookFile)
+          .map((f) => f.format)
+          .sort(),
+      ).toEqual(["audio", "pdf"]);
+      expect(tables.audioTrack?.columns).toEqual([
+        "id",
+        "fileId",
+        "position",
+        "path",
+        "size",
+        "duration",
+        "title",
+      ]);
+      expect(tables.audioChapter?.columns).toEqual([
+        "id",
+        "fileId",
+        "position",
+        "title",
+        "start",
+      ]);
+      expect(records(tables.audioTrack)).toMatchObject([
+        { fileId: file.id, title: "One", duration: 2000 },
+      ]);
+      expect(records(tables.audioChapter)).toMatchObject([
+        { fileId: file.id, title: "One", start: 0 },
+      ]);
+    });
+
+    it("keeps the track hash from every format", () => {
+      const hiddenTrack = neverExported
+        .filter((t) => t.source === schema.audioTrack)
+        .flatMap((t) => t.columns);
+      expect(hiddenTrack).toEqual(["sha256"]);
+    });
+  });
+
   it("refuses a format it does not know", async () => {
     const { call } = await setup();
     const res = await call("/sync/pull", "POST", { format: 3 });

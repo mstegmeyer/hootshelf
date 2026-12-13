@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { asc, getTableColumns, isNotNull, type SQL } from "drizzle-orm";
+import { asc, getTableColumns, isNotNull, ne, type SQL } from "drizzle-orm";
 import type { AnySQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
@@ -62,6 +62,17 @@ const bookColumns: ColumnName<typeof book>[] = [
   "createdBy",
 ];
 
+const bookFileColumns: ColumnName<typeof bookFile>[] = [
+  "id",
+  "bookId",
+  "format",
+  "path",
+  "size",
+  "isProtected",
+  "createdAt",
+  "createdBy",
+];
+
 const progressColumns: ColumnName<typeof readingProgress>[] = [
   "id",
   "readingId",
@@ -89,16 +100,12 @@ const format1: Record<string, ReturnType<typeof exported>> = {
     "createdAt",
     "createdBy",
   ]),
-  bookFile: exported(bookFile, [
-    "id",
-    "bookId",
-    "format",
-    "path",
-    "size",
-    "isProtected",
-    "createdAt",
-    "createdBy",
-  ]),
+  bookFile: exported(
+    bookFile,
+    bookFileColumns,
+    // A phone on format 1 does not know the audio format.
+    ne(bookFile.format, "audio"),
+  ),
   contact: exported(contact, ["id", "name"]),
   loan: exported(loan, [
     "id",
@@ -134,6 +141,23 @@ export const formats: Record<
   1: format1,
   2: {
     ...format1,
+    bookFile: exported(bookFile, bookFileColumns),
+    audioTrack: exported(audioTrack, [
+      "id",
+      "fileId",
+      "position",
+      "path",
+      "size",
+      "duration",
+      "title",
+    ]),
+    audioChapter: exported(audioChapter, [
+      "id",
+      "fileId",
+      "position",
+      "title",
+      "start",
+    ]),
     book: exported(book, [...bookColumns, "duration"]),
     readingProgress: exported(readingProgress, [...progressColumns, "time"]),
   },
@@ -172,8 +196,7 @@ export const neverExported = [
   // Private to its owner and rewritten on every page turn; phones fetch
   // their own through the reading routes.
   hidden(readingPosition, "all"),
-  hidden(audioTrack, "all"),
-  hidden(audioChapter, "all"),
+  hidden(audioTrack, ["sha256"]),
 ];
 
 export const syncFormats = Object.keys(formats).map(Number);
