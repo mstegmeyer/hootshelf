@@ -1,4 +1,5 @@
-import { strToU8, type Zippable, zipSync } from "fflate";
+import { deflateRawSync, constants as zlibConstants } from "node:zlib";
+import { strToU8, unzipSync, type Zippable, zipSync } from "fflate";
 import sharp from "sharp";
 
 const escapeXml = (text: string) =>
@@ -103,6 +104,77 @@ ${options.cover ? `<item id="cover-img" href="images/cover.${coverExt}" media-ty
     }),
   };
   return zipSync(files);
+}
+
+/** An EPUB with `extra` more small entries. */
+export function epubWithEntries(title: string, extra: number) {
+  const files: Zippable = unzipSync(buildEpub({ title }));
+  for (let index = 0; index < extra; index++) {
+    files[`OEBPS/junk/${index}.bin`] = new Uint8Array(1);
+  }
+  return zipSync(files);
+}
+
+/**
+ * A ZIP bomb: an EPUB with one more entry of `unpacked` zero bytes, deflated
+ * honestly at about 1000 to 1 without holding the zeros in memory.
+ */
+export function zipBombEpub(title: string, unpacked: number) {
+  const chunk = 1024 * 1024;
+  // A non-final deflate stream of a megabyte of zeros that ends on a byte
+  // boundary, so copies of it can follow one another.
+  const zeros = deflateRawSync(new Uint8Array(chunk), {
+    level: 9,
+    finishFlush: zlibConstants.Z_SYNC_FLUSH,
+  });
+  const copies = Math.ceil(unpacked / chunk);
+  // An empty final block with fixed codes ends the stream.
+  const bomb = Buffer.concat([
+    ...Array(copies).fill(zeros),
+    Buffer.from([3, 0]),
+  ]);
+  const entries = Object.entries(unzipSync(buildEpub({ title }))).map(
+    ([name, data]) => ({ name, data, method: 0, size: data.length }),
+  );
+  entries.push({
+    name: "OEBPS/bomb.bin",
+    data: bomb,
+    method: 8,
+    size: copies * chunk,
+  });
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(entry.method, 8);
+    local.writeUInt32LE(entry.data.length, 18);
+    local.writeUInt32LE(entry.size, 22);
+    local.writeUInt16LE(name.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(entry.method, 10);
+    central.writeUInt32LE(entry.data.length, 20);
+    central.writeUInt32LE(entry.size, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, name, Buffer.from(entry.data));
+    centrals.push(central, name);
+    offset += local.length + name.length + entry.data.length;
+  }
+  const directory = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return new Uint8Array(Buffer.concat([...locals, directory, end]));
 }
 
 /** A minimal PDF; nothing is read from it. */
