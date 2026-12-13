@@ -11,17 +11,20 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
-import { api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import {
+  attachUpload,
   type BookDetail,
   type FileDetail,
   refreshCatalogue,
+  removeFile,
 } from "../books/queries";
+import type { StagedAudiobook } from "../uploads/queries";
+import { discardUpload, forgetUpload } from "../uploads/upload";
 import { AddAudiobook, AudiobookError } from "./add-audiobook";
 import { ListenButton } from "./listen-button";
-import { audiobookOf, type StagedAudiobook } from "./queries";
+import { audiobookOf } from "./queries";
 
 const rowButton =
   "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
@@ -91,18 +94,9 @@ function AddAudiobookDialog({
   const [staged, setStaged] = useState<StagedAudiobook>();
   const attach = useMutation({
     mutationFn: ({ id, replace }: { id: string; replace: boolean }) =>
-      unwrap(
-        api.books.$post({
-          json: {
-            title: book.title,
-            authors: book.authors,
-            upload: id,
-            attachTo: book.id,
-            ...(replace && { replace: true }),
-          },
-        }),
-      ),
+      attachUpload(book.id, id, replace),
     onSuccess: async () => {
+      forgetUpload();
       await refreshCatalogue(queryClient);
       close(false);
     },
@@ -111,6 +105,11 @@ function AddAudiobookDialog({
   const close = (next: boolean) => {
     onOpenChange(next);
     if (!next) {
+      // An upload that was not attached is not needed any more.
+      if (staged && !attach.isSuccess) {
+        forgetUpload();
+        void discardUpload(staged.id);
+      }
       setStaged(undefined);
       attach.reset();
     }
@@ -208,12 +207,7 @@ function RemoveAudiobookDialog({
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const remove = useMutation({
-    mutationFn: () =>
-      unwrap(
-        api.books[":id"].files[":fileId"].$delete({
-          param: { id: book.id, fileId: file.id },
-        }),
-      ),
+    mutationFn: () => removeFile(file.id),
     onSuccess: async ({ bookKept }) => {
       if (!bookKept) await navigate({ to: "/library", replace: true });
       await refreshCatalogue(queryClient);

@@ -11,17 +11,22 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
-import { api, unwrap } from "../../lib/api";
+import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
+import {
+  cancelRememberedUpload,
+  forgetUpload,
+  uploadEbook,
+} from "../uploads/upload";
 import { ebookTypes, UploadError } from "./add-book-upload";
 import {
-  addEbook,
+  attachUpload,
   type BookDetail,
   type FileDetail,
-  fileUrl,
   refreshCatalogue,
+  removeFile,
 } from "./queries";
 
 const rowButton =
@@ -50,11 +55,16 @@ export function EbookSection({
   const [replacing, setReplacing] = useState<File>();
   const files = ebookFilesOf(book);
   const upload = useMutation({
-    mutationFn: ({ file, replace }: { file: File; replace: boolean }) =>
-      addEbook(book.id, file, replace),
+    mutationFn: async ({ file, replace }: { file: File; replace: boolean }) =>
+      attachUpload(book.id, await uploadEbook(file), replace),
     onSuccess: async () => {
+      forgetUpload();
       setReplacing(undefined);
       await refreshCatalogue(queryClient);
+    },
+    // A file the server refused is not sent again.
+    onError: async (error) => {
+      if (error instanceof ApiError) await cancelRememberedUpload();
     },
   });
 
@@ -174,9 +184,9 @@ function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
         )}
       </div>
       <div className="flex gap-2">
-        {!file.missing && (
+        {!file.missing && file.url && (
           <a
-            href={fileUrl(book.id, file.id)}
+            href={file.url}
             download
             className={cn(buttonVariants({ variant: "secondary" }), rowButton)}
           >
@@ -202,12 +212,7 @@ function RemoveFileDialog({
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const remove = useMutation({
-    mutationFn: () =>
-      unwrap(
-        api.books[":id"].files[":fileId"].$delete({
-          param: { id: book.id, fileId: file.id },
-        }),
-      ),
+    mutationFn: () => removeFile(file.id),
     onSuccess: async ({ bookKept }) => {
       if (!bookKept) await navigate({ to: "/library", replace: true });
       await refreshCatalogue(queryClient);

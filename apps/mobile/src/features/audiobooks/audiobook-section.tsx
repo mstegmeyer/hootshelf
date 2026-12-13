@@ -86,9 +86,7 @@ function AudiobookRow({
   const remove = useMutation({
     mutationFn: () =>
       callServer((api) =>
-        api.books[":id"].files[":fileId"].$delete({
-          param: { id: book.id, fileId: file.id },
-        }),
+        api.files[":fileId"].$delete({ param: { fileId: file.id } }),
       ),
     onSuccess: ({ bookKept }) => {
       if (!bookKept) onLeave();

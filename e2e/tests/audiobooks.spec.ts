@@ -255,7 +255,7 @@ test("an interrupted upload continues", async ({ page }) => {
     .sort()
     .join("\n");
   await page.addInitScript(
-    (value) => localStorage.setItem("audiobooks.upload", value),
+    (value) => localStorage.setItem("uploads.upload", value),
     JSON.stringify({ id, fingerprint }),
   );
 
@@ -275,7 +275,7 @@ test("other files start a new upload", async ({ page }) => {
   await setupAdmin(page);
   const id = await startAudiobookUpload(page, twoFiles);
   await page.addInitScript(
-    (value) => localStorage.setItem("audiobooks.upload", value),
+    (value) => localStorage.setItem("uploads.upload", value),
     JSON.stringify({ id, fingerprint: "something else" }),
   );
   const dialog = await openUploadTab(page);

@@ -1,7 +1,7 @@
 import { createRouter } from "../api/router.ts";
-import { audiobooksRoutes } from "./audiobooks/routes.ts";
 import { booksRoutes } from "./books/routes.ts";
 import { contactsRoutes } from "./contacts/routes.ts";
+import { filesRoutes } from "./files/routes.ts";
 import { genresRoutes } from "./genres/routes.ts";
 import { loansRoutes } from "./loans/routes.ts";
 import { locationsRoutes } from "./locations/routes.ts";
@@ -9,6 +9,7 @@ import { metadataRoutes } from "./metadata/routes.ts";
 import { readingRoutes } from "./reading/routes.ts";
 import { statisticsRoutes } from "./statistics/routes.ts";
 import { syncRoutes } from "./sync/routes.ts";
+import { uploadsRoutes } from "./uploads/routes.ts";
 import { usersRoutes } from "./users/routes.ts";
 
 // Every feature that needs a signed-in user is mounted here, under /api/v1.
@@ -17,7 +18,8 @@ export const features = createRouter()
   .route("/locations", locationsRoutes)
   .route("/genres", genresRoutes)
   .route("/books", booksRoutes)
-  .route("/audiobooks", audiobooksRoutes)
+  .route("/uploads", uploadsRoutes)
+  .route("/files", filesRoutes)
   .route("/metadata", metadataRoutes)
   .route("/contacts", contactsRoutes)
   .route("/loans", loansRoutes)

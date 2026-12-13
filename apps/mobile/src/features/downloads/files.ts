@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
+import { createApi } from "../../data/api.ts";
 import { getAudiobook } from "../../data/audiobooks.ts";
 import {
   type DownloadTarget,
@@ -221,7 +222,9 @@ async function transferFile(
     const final = fileOf(file.fileId, file.format);
     part = new File(folder, transfer.part);
     await File.downloadFileAsync(
-      `${server}/api/v1/books/${file.bookId}/files/${file.fileId}`,
+      createApi(server, token)
+        .files[":fileId"].$url({ param: { fileId: file.fileId } })
+        .toString(),
       part,
       {
         headers: { Authorization: `Bearer ${token}` },
@@ -305,7 +308,11 @@ async function transferAudiobook(
       const part = new File(partFolder, `${name}.part`);
       const before = received;
       await File.downloadFileAsync(
-        `${server}/api/v1/audiobooks/${file.fileId}/tracks/${track.position}`,
+        createApi(server, token)
+          .files[":fileId"].tracks[":position"].$url({
+            param: { fileId: file.fileId, position: String(track.position) },
+          })
+          .toString(),
         part,
         {
           headers: { Authorization: `Bearer ${token}` },

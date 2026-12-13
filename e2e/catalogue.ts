@@ -63,14 +63,37 @@ export async function createCopy(
   return res.json();
 }
 
+/** Starts an upload and returns its id. */
+async function startUpload(page: Page, from: { import?: string } = {}) {
+  const res = await page.request.post("/api/v1/uploads", { data: from });
+  expect(res.status()).toBe(201);
+  return ((await res.json()) as { id: string }).id;
+}
+
+/** Sends a whole file as one piece of the upload. */
+async function sendPiece(page: Page, id: string, name: string, bytes: Buffer) {
+  const query = new URLSearchParams({
+    name,
+    offset: "0",
+    total: String(bytes.length),
+  });
+  const res = await page.request.put(`/api/v1/uploads/${id}/files?${query}`, {
+    data: bytes,
+    headers: { "content-type": "application/octet-stream" },
+  });
+  expect(res.status()).toBe(200);
+}
+
 /** Adds an e-book file to a book and returns the book with its files. */
 export async function addFile(
   page: Page,
   bookId: string,
   file: { name: string; mimeType: string; buffer: Buffer },
 ): Promise<SeededBook & { files: { id: string; path: string }[] }> {
+  const upload = await startUpload(page);
+  await sendPiece(page, upload, file.name, file.buffer);
   const res = await page.request.post(`/api/v1/books/${bookId}/files`, {
-    multipart: { file },
+    data: { upload },
   });
   expect(res.status()).toBe(201);
   return res.json();
@@ -83,7 +106,7 @@ export const audiobookFixtures = join(
 
 /**
  * Copies fixture files into `_import/<name>/` of the audiobook folder without
- * touching the API. Returns the id the import list gives the entry.
+ * touching the API.
  */
 export async function placeInImport(
   audiobookDir: string,
@@ -95,7 +118,6 @@ export async function placeInImport(
   for (const file of files) {
     await copyFile(join(audiobookFixtures, file), join(folder, file));
   }
-  return `import.${Buffer.from(name).toString("base64url")}`;
 }
 
 /** Places an audiobook in the import folder and adds it as a book. */
@@ -106,10 +128,11 @@ export async function importAudiobook(
   files: string[],
   extra: { attachTo?: string } = {},
 ): Promise<SeededBook> {
-  const id = await placeInImport(audiobookDir, name, files);
-  const staged = await page.request.get(`/api/v1/audiobooks/staged/${id}`);
+  await placeInImport(audiobookDir, name, files);
+  const id = await startUpload(page, { import: name });
+  const staged = await page.request.get(`/api/v1/uploads/${id}`);
   expect(staged.status()).toBe(200);
-  const { candidate } = await staged.json();
+  const { candidate } = (await staged.json()).contents;
   const res = await page.request.post("/api/v1/books", {
     data: {
       ...candidate,
@@ -124,16 +147,14 @@ export async function importAudiobook(
 
 /** Starts an upload as the app does and sends only the first of the files. */
 export async function startAudiobookUpload(page: Page, files: string[]) {
-  const created = await page.request.post("/api/v1/audiobooks/uploads");
-  expect(created.status()).toBe(201);
-  const { id } = (await created.json()) as { id: string };
-  const [first] = files;
-  const bytes = await readFile(join(audiobookFixtures, first ?? ""));
-  const sent = await page.request.put(
-    `/api/v1/audiobooks/uploads/${id}/files?name=${encodeURIComponent(first ?? "")}&offset=0&total=${bytes.length}`,
-    { data: bytes, headers: { "content-type": "application/octet-stream" } },
+  const id = await startUpload(page);
+  const [first = ""] = files;
+  await sendPiece(
+    page,
+    id,
+    first,
+    await readFile(join(audiobookFixtures, first)),
   );
-  expect(sent.status()).toBe(200);
   return id;
 }
 

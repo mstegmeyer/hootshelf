@@ -172,9 +172,7 @@ export function AddBookSheet() {
   /** The EPUB's own cover is used when the book is added without a URL. */
   const fromEbook = (candidate: Candidate): BookPayload => ({
     ...fromCandidate(candidate),
-    coverUrl: ebook?.fileCoverUrl
-      ? undefined
-      : (candidate.coverUrl ?? undefined),
+    coverUrl: ebook?.coverUrl ? undefined : (candidate.coverUrl ?? undefined),
   });
   const lookupProps: LookupProps = {
     onNotRight: (candidate) => openManual(fromCandidate(candidate)),

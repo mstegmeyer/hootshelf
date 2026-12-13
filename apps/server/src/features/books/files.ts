@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import {
+  copyFile,
   mkdir,
-  readdir,
+  open,
   readFile,
   rename,
   rm,
   rmdir,
-  stat,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -79,46 +79,77 @@ export function fillPageCount(db: Db, bookId: string, pageCount: number) {
   );
 }
 
-/** A file as it was uploaded, before it goes into the e-book folder. */
+/** An e-book file as it was uploaded, before it goes into the e-book folder. */
 export type Upload = {
   format: FileFormat;
-  bytes: Uint8Array;
+  /** Where the file waits. */
+  path: string;
+  size: number;
   sha256: string;
+  /** The bytes of an EPUB, which is read to be rewritten; a PDF is copied as it is. */
+  bytes: Uint8Array | null;
   /** What the file says about the book; EPUB only. */
   epub: EpubMetadata | null;
 };
 
 const fileNotFound = () => new ApiError(404, "not_found", "File not found");
 
-// Uploads wait for the user's confirmation in DATA_DIR, next to the database.
-const uploadsDir = (db: Db) => join(dirname(db.$client.name), "uploads");
-const uploadId = /^[0-9a-f-]{36}\.(epub|pdf)$/;
-const uploadMaxAge = 24 * 60 * 60 * 1000;
-
 const sha256 = (bytes: Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
 
-function formatOf(bytes: Uint8Array): FileFormat | null {
-  if (Buffer.from(bytes.subarray(0, 5)).toString("latin1") === "%PDF-") {
-    return "pdf";
+/** The SHA-256 and size of a file, read as a stream. */
+async function hashFile(path: string) {
+  const hash = createHash("sha256");
+  let size = 0;
+  for await (const chunk of createReadStream(path)) {
+    hash.update(chunk as Buffer);
+    size += (chunk as Buffer).length;
   }
-  return isEpub(bytes) ? "epub" : null;
+  return { sha256: hash.digest("hex"), size };
 }
 
-/**
- * Reads an uploaded file. Refuses anything but EPUB and PDF, and files that
- * are already in the library (409 `duplicate_file` with that book's id).
- */
-export function inspect(db: Db, bytes: Uint8Array): Upload {
-  const format = formatOf(bytes);
-  if (!format) {
-    throw new ApiError(
-      400,
-      "unsupported_file",
-      "Only EPUB and PDF files can be added",
-    );
+async function startsWithPdf(path: string) {
+  const file = await open(path);
+  try {
+    const head = Buffer.alloc(5);
+    await file.read(head, 0, 5, 0);
+    return head.toString("latin1") === "%PDF-";
+  } finally {
+    await file.close();
   }
-  const hash = sha256(bytes);
+}
+
+const unsupported = () =>
+  new ApiError(400, "unsupported_file", "Only EPUB and PDF files can be added");
+
+/**
+ * Reads an uploaded file: a PDF only as a stream, an EPUB whole. Refuses
+ * anything but EPUB and PDF, and files that are already in the library (409
+ * `duplicate_file` with that book's id).
+ */
+export async function inspectFile(db: Db, path: string): Promise<Upload> {
+  let upload: Upload;
+  if (await startsWithPdf(path)) {
+    upload = {
+      format: "pdf",
+      path,
+      ...(await hashFile(path)),
+      bytes: null,
+      epub: null,
+    };
+  } else {
+    const bytes = new Uint8Array(await readFile(path));
+    if (!isEpub(bytes)) throw unsupported();
+    upload = {
+      format: "epub",
+      path,
+      size: bytes.length,
+      sha256: sha256(bytes),
+      bytes,
+      epub: readEpub(bytes),
+    };
+  }
+  const hash = upload.sha256;
   const existing = db
     .select({ bookId: bookFile.bookId })
     .from(bookFile)
@@ -134,55 +165,7 @@ export function inspect(db: Db, bytes: Uint8Array): Upload {
       },
     );
   }
-  return {
-    format,
-    bytes,
-    sha256: hash,
-    epub: format === "epub" ? readEpub(bytes) : null,
-  };
-}
-
-/** Keeps an upload until it is confirmed; returns its id. */
-export async function stageUpload(db: Db, upload: Upload) {
-  const dir = uploadsDir(db);
-  await mkdir(dir, { recursive: true });
-  // Uploads nobody confirmed are cleared out from time to time.
-  for (const name of await readdir(dir)) {
-    const path = join(dir, name);
-    if (Date.now() - (await stat(path)).mtimeMs > uploadMaxAge) {
-      await rm(path, { force: true });
-    }
-  }
-  const id = `${randomUUID()}.${upload.format}`;
-  await writeFile(join(dir, id), upload.bytes);
-  return id;
-}
-
-async function readStaged(db: Db, id: string) {
-  if (!uploadId.test(id))
-    throw new ApiError(400, "bad_request", "Invalid upload id");
-  try {
-    return new Uint8Array(await readFile(join(uploadsDir(db), id)));
-  } catch {
-    throw new ApiError(
-      404,
-      "not_found",
-      "The upload has expired; please upload the file again",
-    );
-  }
-}
-
-export const readUpload = async (db: Db, id: string) =>
-  inspect(db, await readStaged(db, id));
-
-export const discardUpload = (db: Db, id: string) =>
-  rm(join(uploadsDir(db), id), { force: true });
-
-export async function uploadCover(db: Db, id: string) {
-  const bytes = await readStaged(db, id);
-  const cover = formatOf(bytes) === "epub" ? readEpub(bytes).cover : null;
-  if (!cover) throw new ApiError(404, "not_found", "The file has no cover");
-  return cover;
+  return upload;
 }
 
 /** Refuses a second file of the same format unless it is to replace the first. */
@@ -265,11 +248,15 @@ function freePath(
   }
 }
 
-/** Writes through a temporary file, so a reader never sees half a book. */
-async function writeAtomically(path: string, bytes: Uint8Array) {
+/**
+ * Writes through a temporary file, so a reader never sees half a book. A
+ * path is copied, so the upload stays whole until the book has its file.
+ */
+async function writeAtomically(path: string, from: Uint8Array | string) {
   await mkdir(dirname(path), { recursive: true });
   const temporary = join(dirname(path), `.${randomUUID()}.tmp`);
-  await writeFile(temporary, bytes);
+  if (typeof from === "string") await copyFile(from, temporary);
+  else await writeFile(temporary, from);
   await rename(temporary, path);
 }
 
@@ -348,10 +335,10 @@ export async function attachFile(
 
   const target = findBook(db, bookId);
   const isProtected = upload.epub?.isProtected ?? false;
-  const bytes =
-    upload.format === "epub" && !isProtected
+  const rewritten =
+    upload.bytes && upload.format === "epub" && !isProtected
       ? await withMetadata(db, bookId, upload.bytes, target, !coverFromFile)
-      : upload.bytes;
+      : null;
 
   const existing = db
     .select()
@@ -363,12 +350,12 @@ export async function attachFile(
     await rm(join(ebookDir, existing.path), { force: true });
     await removeEmptyFolder(ebookDir, existing.path);
   }
-  await writeAtomically(join(ebookDir, path), bytes);
+  await writeAtomically(join(ebookDir, path), rewritten ?? upload.path);
 
   const fields = {
     path,
-    size: bytes.length,
-    sha256: sha256(bytes),
+    size: rewritten?.length ?? upload.size,
+    sha256: rewritten ? sha256(rewritten) : upload.sha256,
     uploadSha256: upload.sha256,
     isProtected,
     createdAt: Date.now(),

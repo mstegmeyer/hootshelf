@@ -1,8 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
+import { buildPdf } from "../../test/epub.ts";
 import { byteRange } from "./serve.ts";
 
 describe("byteRange", () => {
@@ -39,13 +40,13 @@ async function stored() {
     body: {
       title: name,
       authors: ["Ada Author"],
-      upload: `import.${Buffer.from(name).toString("base64url")}`,
+      upload: await app.startUpload(token, { import: name }),
     },
   });
   const book = (await added.json()) as { id: string; files: { id: string }[] };
   const fileId = book.files[0]?.id as string;
   const get = (path: string, headers: Record<string, string> = {}) =>
-    app.request(`/api/v1/audiobooks/${fileId}${path}`, { token, headers });
+    app.request(`/api/v1/files/${fileId}${path}`, { token, headers });
   const onDisk = (track: string) =>
     readFileSync(join(app.audiobookDir, "Author, Ada", name, track));
   return { get, fileId, bookId: book.id, onDisk };
@@ -54,7 +55,7 @@ async function stored() {
 describe("audiobook detail", () => {
   it("lists tracks and chapters", async () => {
     const { get, fileId, bookId } = await stored();
-    const res = await get("");
+    const res = await get("/tracks");
     expect(res.status).toBe(200);
     const detail = (await res.json()) as {
       duration: number;
@@ -67,12 +68,12 @@ describe("audiobook detail", () => {
         {
           position: 0,
           title: "One",
-          url: `/api/v1/audiobooks/${fileId}/tracks/0`,
+          url: `/api/v1/files/${fileId}/tracks/0`,
         },
         {
           position: 1,
           title: "Two",
-          url: `/api/v1/audiobooks/${fileId}/tracks/1`,
+          url: `/api/v1/files/${fileId}/tracks/1`,
         },
       ],
       chapters: [
@@ -89,9 +90,9 @@ describe("audiobook detail", () => {
     const { get } = await stored();
     const app = createTestApp();
     const token = await app.setupAdmin();
-    const res = await app.request("/api/v1/audiobooks/nope", { token });
+    const res = await app.request("/api/v1/files/nope/tracks", { token });
     expect(res.status).toBe(404);
-    expect((await get("")).status).toBe(200);
+    expect((await get("/tracks")).status).toBe(200);
   });
 });
 
@@ -105,8 +106,8 @@ describe("audiobook tracks", () => {
     expect(res.headers.get("accept-ranges")).toBe("bytes");
     expect(res.headers.get("content-type")).toBe("audio/mpeg");
     expect(res.headers.get("content-length")).toBe(String(bytes.length));
-    expect(res.headers.get("cache-control")).toBe("private, max-age=86400");
-    expect(res.headers.get("etag")).toBeTruthy();
+    expect(res.headers.get("cache-control")).toBe("private, no-cache");
+    expect(res.headers.get("etag")).toMatch(/^"[0-9a-f]{64}"$/);
     expect(res.headers.get("content-disposition")).toBeNull();
   });
 
@@ -149,5 +150,59 @@ describe("audiobook tracks", () => {
   it("is 404 for an unknown position", async () => {
     const { get } = await stored();
     expect((await get("/tracks/9")).status).toBe(404);
+  });
+});
+
+describe("e-book files", () => {
+  async function ebook() {
+    const app = createTestApp();
+    const token = await app.setupAdmin();
+    const pdf = buildPdf("a scan");
+    const upload = await app.upload(token, [{ name: "Scan.pdf", bytes: pdf }]);
+    const added = await app.request("/api/v1/books", {
+      method: "POST",
+      token,
+      body: { title: "Scan", upload },
+    });
+    const book = (await added.json()) as {
+      files: { id: string; url: string }[];
+    };
+    const file = book.files[0] as { id: string; url: string };
+    const get = (headers: Record<string, string> = {}) =>
+      app.request(file.url, { token, headers });
+    return { ...app, token, pdf, file, get };
+  }
+
+  it("downloads whole with its ETag, and in ranges", async () => {
+    const { get, pdf } = await ebook();
+    const whole = await get();
+    expect(whole.status).toBe(200);
+    expect(whole.headers.get("content-type")).toBe("application/pdf");
+    expect(whole.headers.get("accept-ranges")).toBe("bytes");
+    expect(
+      Buffer.from(await whole.arrayBuffer()).equals(Buffer.from(pdf)),
+    ).toBe(true);
+    const range = await get({ range: "bytes=0-4" });
+    expect(range.status).toBe(206);
+    expect(await range.text()).toBe("%PDF-");
+  });
+
+  it("answers 304 to its ETag and the whole file to an old If-Range", async () => {
+    const { get } = await ebook();
+    const etag = (await get()).headers.get("etag") as string;
+    expect((await get({ "if-none-match": etag })).status).toBe(304);
+    expect((await get({ "if-none-match": `W/${etag}` })).status).toBe(304);
+    expect((await get({ "if-none-match": '"other"' })).status).toBe(200);
+    const fresh = await get({ range: "bytes=0-4", "if-range": etag });
+    expect(fresh.status).toBe(206);
+    const stale = await get({ range: "bytes=0-4", "if-range": '"other"' });
+    expect(stale.status).toBe(200);
+  });
+
+  it("is 404 when the file is gone from disk, and for an unknown id", async () => {
+    const { get, request, token, ebookDir } = await ebook();
+    rmSync(join(ebookDir, "Unknown author"), { recursive: true });
+    expect((await get()).status).toBe(404);
+    expect((await request("/api/v1/files/nope", { token })).status).toBe(404);
   });
 });

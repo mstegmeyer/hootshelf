@@ -322,6 +322,8 @@ export function getBook(db: LocalDb, id: string): BookDetail | null {
         id: f.id,
         format: f.format,
         size: f.size,
+        // As the server's `fileUrl`: an audiobook is fetched by its tracks.
+        url: f.format === "audio" ? null : `/api/v1/files/${f.id}`,
         path: f.path,
         isProtected: f.isProtected,
         // Only the server can see whether the file is still in its library

@@ -3,7 +3,7 @@ import { ApiError, api, unwrap } from "../../lib/api";
 export const pieceSize = 8 * 1024 * 1024;
 const retries = 3;
 const retryDelayMs = 1000;
-const storageKey = "audiobooks.upload";
+const storageKey = "uploads.upload";
 const audioExtensions = [".mp3", ".m4a", ".m4b"];
 
 export const audioTypes = audioExtensions.join(",");
@@ -63,13 +63,12 @@ function remembered(): Remembered | undefined {
 
 export const forgetUpload = () => localStorage.removeItem(storageKey);
 
-/** Whether the id is an upload of ours; an import entry must never be deleted. */
-export const isUpload = (id: string) => id.endsWith(".audio");
-
-/** Deletes the server's copy of an upload; an import entry is left alone. */
+/**
+ * Deletes an upload on the server. An upload of an import entry only lets go
+ * of the entry, which stays in the import folder.
+ */
 export async function discardUpload(id: string) {
-  if (!isUpload(id)) return;
-  await unwrap(api.audiobooks.staged[":id"].$delete({ param: { id } })).catch(
+  await unwrap(api.uploads[":id"].$delete({ param: { id } })).catch(
     () => undefined,
   );
 }
@@ -103,23 +102,19 @@ async function sendPiece(
   piece: { offset: number; end: number },
   signal: AbortSignal,
 ): Promise<State> {
-  const query = new URLSearchParams({
-    name,
-    offset: String(piece.offset),
-    total: String(file.size),
+  const path = api.uploads[":id"].files.$path({
+    param: { id },
+    query: { name, offset: String(piece.offset), total: String(file.size) },
   });
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted();
     try {
-      const res = await fetch(
-        `/api/v1/audiobooks/uploads/${id}/files?${query}`,
-        {
-          method: "PUT",
-          headers: { "content-type": "application/octet-stream" },
-          body: file.slice(piece.offset, piece.end),
-          signal,
-        },
-      );
+      const res = await fetch(path, {
+        method: "PUT",
+        headers: { "content-type": "application/octet-stream" },
+        body: file.slice(piece.offset, piece.end),
+        signal,
+      });
       if (res.status < 500)
         return (await unwrap(Promise.resolve(res))) as State;
     } catch (error) {
@@ -139,15 +134,16 @@ export type Progress = {
   resumed: boolean;
 };
 
+type Options = {
+  signal?: AbortSignal;
+  onProgress?: (progress: Progress) => void;
+};
+
 /**
- * Sends the audio files in pieces and resolves with the staged id. An earlier
- * upload of the same files is continued from what the server holds.
+ * Sends the audio files in pieces and resolves with the upload's id. An
+ * earlier upload of the same files is continued from what the server holds.
  */
-export async function uploadAudiobook(
-  files: File[],
-  options: { signal: AbortSignal; onProgress: (progress: Progress) => void },
-): Promise<string> {
-  const { signal, onProgress } = options;
+export async function uploadAudiobook(files: File[], options: Options = {}) {
   const audio = audioFilesOf(files).map(({ name, index }) => ({
     name,
     file: files[index] as File,
@@ -155,8 +151,26 @@ export async function uploadAudiobook(
   if (audio.length === 0) {
     throw new ApiError(400, "unsupported_file", "No audio files");
   }
+  return uploadFiles(audio, options);
+}
+
+/** Sends one e-book file in pieces and resolves with the upload's id. */
+export const uploadEbook = (file: File, options: Options = {}) =>
+  uploadFiles([{ name: file.name, file }], options);
+
+/**
+ * Sends the files in pieces under their names and resolves with the upload's
+ * id. An earlier upload of the same files is continued from what the server
+ * holds.
+ */
+async function uploadFiles(
+  files: { name: string; file: File }[],
+  options: Options,
+): Promise<string> {
+  const signal = options.signal ?? new AbortController().signal;
+  const onProgress = options.onProgress ?? (() => {});
   const print = fingerprint(
-    audio.map(({ name, file }) => ({ name, size: file.size })),
+    files.map(({ name, file }) => ({ name, size: file.size })),
   );
 
   let id: string | undefined;
@@ -166,7 +180,7 @@ export async function uploadAudiobook(
   if (earlier?.fingerprint === print) {
     try {
       const state = await unwrap(
-        api.audiobooks.uploads[":id"].$get({ param: { id: earlier.id } }),
+        api.uploads[":id"].$get({ param: { id: earlier.id } }),
       );
       id = earlier.id;
       held = Object.fromEntries(state.files.map((f) => [f.name, f]));
@@ -176,27 +190,27 @@ export async function uploadAudiobook(
     }
   }
   if (!id) {
-    id = (await unwrap(api.audiobooks.uploads.$post())).id;
+    id = (await unwrap(api.uploads.$post({ json: {} }))).id;
     localStorage.setItem(
       storageKey,
       JSON.stringify({ id, fingerprint: print }),
     );
   }
 
-  const total = audio.reduce((sum, { file }) => sum + file.size, 0);
-  const sizes = audio.map(({ name, file }) =>
+  const total = files.reduce((sum, { file }) => sum + file.size, 0);
+  const sizes = files.map(({ name, file }) =>
     Math.min(held[name]?.size ?? 0, file.size),
   );
   const report = (position: number) =>
     onProgress({
       file: position + 1,
-      count: audio.length,
+      count: files.length,
       sent: sizes.reduce((sum, size) => sum + size, 0),
       total,
       resumed,
     });
 
-  for (const [position, { name, file }] of audio.entries()) {
+  for (const [position, { name, file }] of files.entries()) {
     report(position);
     let state = held[name];
     for (let piece = nextPiece(state, file.size); piece; ) {

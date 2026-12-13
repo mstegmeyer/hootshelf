@@ -31,12 +31,8 @@ async function setup() {
   const puts = () => h.net.reached.filter((r) => r.startsWith("PUT "));
   const lists = () =>
     h.net.reached.filter((r) => r === "GET /api/v1/reading/positions");
-  const removeFile = (bookId: string, fileId: string) =>
-    ok(
-      h.admin.api.books[":id"].files[":fileId"].$delete({
-        param: { id: bookId, fileId },
-      }),
-    );
+  const removeFile = (fileId: string) =>
+    ok(h.admin.api.files[":fileId"].$delete({ param: { fileId } }));
   return { ...h, files, put, onServer, puts, lists, removeFile };
 }
 const isPositions = (request: Request) =>
@@ -99,7 +95,7 @@ test("keeps the newer of the position here and the one on the server", async () 
 test("drops a position the server refuses, leaving the queue alone", async () => {
   const h = await setup();
   savePosition(h.db, h.files.momo, { locator: "a", fraction: 0.1 }, 1000);
-  await h.removeFile(h.books.momo, h.files.momo);
+  await h.removeFile(h.files.momo);
   savePosition(h.db, h.files.dune, { locator: "a", fraction: 0.1 }, 1000);
   h.net.fault = (request) =>
     request.method === "PUT" && request.url.endsWith(h.files.dune)
@@ -168,7 +164,7 @@ test("forgets a position the server dropped with its file", async () => {
   await h.put(h.files.momo, "there", 0.5, 1000);
   await syncPositions(h.db, h.server);
   expect(positionToOpen(h.db, h.files.momo)).not.toBeNull();
-  await h.removeFile(h.books.momo, h.files.momo);
+  await h.removeFile(h.files.momo);
   await syncPositions(h.db, h.server);
   expect(positionToOpen(h.db, h.files.momo)).toBeNull();
 });

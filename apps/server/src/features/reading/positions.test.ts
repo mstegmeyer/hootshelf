@@ -22,24 +22,15 @@ async function setup() {
     };
   };
   const admin = as(adminToken);
-  const upload = (path: string, title: string, method = "POST") => {
-    const form = new FormData();
-    form.append(
-      "file",
-      new Blob([new Uint8Array(buildEpub({ title }))]),
-      "book.epub",
-    );
-    return app.app.request(`/api/v1${path}`, {
-      method,
-      headers: { authorization: `Bearer ${adminToken}` },
-      body: form,
-    });
-  };
+  /** An upload of an EPUB with the title. */
+  const upload = (title: string) =>
+    app.upload(adminToken, [
+      { name: "book.epub", bytes: buildEpub({ title }) },
+    ]);
   const addEpub = async (title: string) => {
-    const staged = await upload("/books/uploads", title);
     const added = await admin.call("/books", "POST", {
       title,
-      upload: (await staged.json()).id,
+      upload: await upload(title),
     });
     if (added.status !== 201) throw new Error(JSON.stringify(added.body));
     const bookId = added.body.id as string;
@@ -202,13 +193,13 @@ describe("reading positions", () => {
     const { admin, addEpub, upload, db } = await setup();
     const { bookId, fileId } = await addEpub("Dune");
     await admin.put(fileId, at(1000));
-    const replaced = await upload(
-      `/books/${bookId}/files?replace=true`,
-      "Dune, revised",
-    );
+    const replaced = await admin.call(`/books/${bookId}/files`, "POST", {
+      upload: await upload("Dune, revised"),
+      replace: true,
+    });
     expect(replaced.status).toBe(201);
     expect((await admin.list()).body.items).toHaveLength(1);
-    await admin.call(`/books/${bookId}/files/${fileId}`, "DELETE");
+    await admin.call(`/files/${fileId}`, "DELETE");
     expect(db.select().from(readingPosition).all()).toEqual([]);
   });
 

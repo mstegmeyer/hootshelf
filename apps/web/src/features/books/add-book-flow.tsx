@@ -9,7 +9,7 @@ import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { useChosenName } from "../contacts/person-picker";
 import { formatPath, locationsQuery } from "../locations/queries";
-import type { Staged } from "./add-book-upload";
+import type { Staged } from "../uploads/queries";
 import { BookCover } from "./book-cover";
 import { type BookFormValues, useBookErrorMessage } from "./book-form";
 import { CopyFormatSelect, copyFormat } from "./copy-dialogs";

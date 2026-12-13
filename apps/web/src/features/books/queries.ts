@@ -42,23 +42,22 @@ export const searchCatalogues = async (q: string) =>
 /** A book found in the catalogues. */
 export type Candidate = Awaited<ReturnType<typeof lookupIsbn>>;
 
-/** Uploads an e-book to add; nothing is saved before `POST /books`. */
-export const stageEbook = (file: File) =>
-  unwrap(api.books.uploads.$post({ form: { file } }));
-
-export type StagedEbook = Awaited<ReturnType<typeof stageEbook>>;
-
-export const addEbook = (bookId: string, file: File, replace: boolean) =>
+/** Gives the book the e-book or audiobook of a finished upload. */
+export const attachUpload = (
+  bookId: string,
+  upload: string,
+  replace: boolean,
+) =>
   unwrap(
     api.books[":id"].files.$post({
       param: { id: bookId },
-      query: { replace: String(replace) },
-      form: { file },
+      json: { upload, replace },
     }),
   );
 
-export const fileUrl = (bookId: string, fileId: string) =>
-  `/api/v1/books/${bookId}/files/${fileId}`;
+/** Deletes a file of a book; the book goes with its last file. */
+export const removeFile = (fileId: string) =>
+  unwrap(api.files[":fileId"].$delete({ param: { fileId } }));
 
 export const lookUpCover = (bookId: string) =>
   unwrap(api.books[":id"].cover.lookup.$post({ param: { id: bookId } }));

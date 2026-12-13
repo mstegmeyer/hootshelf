@@ -36,6 +36,7 @@ import {
   user,
 } from "../../db/schema.ts";
 import { audiobookMissing, type Dirs } from "../audiobooks/store.ts";
+import { fileUrl } from "../files/service.ts";
 import { assertGenreExists } from "../genres/service.ts";
 import {
   countPlaces,
@@ -479,6 +480,7 @@ export async function getBook(
         id: f.id,
         format: f.format,
         size: f.size,
+        url: fileUrl(f),
         path: f.path,
         isProtected: f.isProtected,
         missing:

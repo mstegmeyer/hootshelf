@@ -1,4 +1,10 @@
-import { type File, UploadType } from "expo-file-system";
+import {
+  File,
+  FileMode,
+  Paths,
+  type UploadOptions,
+  UploadType,
+} from "expo-file-system";
 import { useTranslation } from "react-i18next";
 import { createApi } from "../../data/api.ts";
 import { getSession } from "../session/session.ts";
@@ -82,23 +88,93 @@ export async function callServer<
  * Sends a file of the phone as the form field `file` to the address `url`
  * gives, and returns the body of the success, with the errors of
  * `callServer`. The system reads the file from disk as it sends it: `fetch`
- * with a form would hold all of it in memory, which a large e-book does not
- * fit. `Success` is the route's answer, as `InferResponseType` gives it.
+ * with a form would hold all of it in memory. `Success` is the route's
+ * answer, as `InferResponseType` gives it.
  */
-export async function sendFile<Success>(
+export function sendFile<Success>(
   url: (api: Api) => URL,
   file: File,
   method: "POST" | "PUT" = "POST",
+): Promise<Success> {
+  return transfer(url, file, {
+    httpMethod: method,
+    uploadType: UploadType.MULTIPART,
+    fieldName: "file",
+    mimeType: file.type || undefined,
+  });
+}
+
+/** The size of the pieces an upload is sent in; the server takes 16 MB. */
+const pieceBytes = 8 * 1024 * 1024;
+
+/**
+ * Sends a file of the phone to the server as an upload, in pieces, and
+ * returns the upload's id for `POST /books` or `POST /books/{id}/files`. A
+ * file larger than one piece is copied a piece at a time to the cache, from
+ * where the system sends it, so that no more than one piece is in memory.
+ * Errors as `callServer`.
+ */
+export async function sendUpload(file: File, name = file.name) {
+  const { id } = await callServer((api) => api.uploads.$post({ json: {} }));
+  const total = file.size;
+  const handle = total > pieceBytes ? file.open(FileMode.ReadOnly) : null;
+  try {
+    for (let offset = 0; offset < total; ) {
+      const piece = handle ? await copyPiece(handle, offset, id) : file;
+      try {
+        const held = await transfer<{ size: number }>(
+          (api) =>
+            api.uploads[":id"].files.$url({
+              param: { id },
+              query: { name, offset: String(offset), total: String(total) },
+            }),
+          piece,
+          {
+            httpMethod: "PUT",
+            uploadType: UploadType.BINARY_CONTENT,
+            mimeType: "application/octet-stream",
+          },
+        );
+        offset = held.size;
+      } finally {
+        if (piece !== file && piece.exists) piece.delete();
+      }
+    }
+  } finally {
+    handle?.close();
+  }
+  return id;
+}
+
+/** Copies the piece of the file that starts at `offset` to a file of its own. */
+async function copyPiece(
+  handle: ReturnType<File["open"]>,
+  offset: number,
+  id: string,
+) {
+  handle.offset = offset;
+  const bytes = await handle.readBytes(pieceBytes);
+  const piece = new File(Paths.cache, `upload-${id}-${offset}`);
+  piece.create({ overwrite: true });
+  await piece.write(bytes);
+  return piece;
+}
+
+/**
+ * Sends a file of the phone with the system's upload, which reads it from
+ * disk as it goes, and returns the body of the success.
+ */
+async function transfer<Success>(
+  url: (api: Api) => URL,
+  file: File,
+  options: UploadOptions,
 ): Promise<Success> {
   const { server, token } = getSession();
   if (server === null || token === null) throw new Unreachable();
   let res: { status: number; body: string };
   try {
     res = await file.upload(url(createApi(server, token)).toString(), {
-      httpMethod: method,
-      uploadType: UploadType.MULTIPART,
-      fieldName: "file",
-      mimeType: file.type || undefined,
+      ...options,
       headers: { Authorization: `Bearer ${token}` },
       sessionType: "foreground",
     });

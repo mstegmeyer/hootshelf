@@ -109,4 +109,21 @@ describe("instance", () => {
       ]),
     );
   });
+
+  it("describes the routes that send files", async () => {
+    const { request } = createTestApp();
+    const doc = await (await request("/api/v1/openapi.json")).json();
+    const types = (path: string, status = "200") =>
+      Object.keys(doc.paths[path]?.get?.responses?.[status]?.content ?? {});
+    expect(types("/api/v1/files/{fileId}")).toContain("application/pdf");
+    expect(types("/api/v1/files/{fileId}", "206")).toContain(
+      "application/epub+zip",
+    );
+    expect(types("/api/v1/files/{fileId}/tracks/{position}")).toContain(
+      "audio/mpeg",
+    );
+    expect(types("/api/v1/books/{id}/cover")).toEqual(["image/jpeg"]);
+    expect(types("/api/v1/uploads/{id}/cover").length).toBeGreaterThan(0);
+    expect(doc.paths["/api/v1/uploads/{id}/files"]?.put).toBeDefined();
+  });
 });

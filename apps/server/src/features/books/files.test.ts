@@ -18,6 +18,7 @@ type BookFile = {
   id: string;
   format: string;
   size: number;
+  url: string;
   path: string;
   isProtected: boolean;
   missing: boolean;
@@ -58,10 +59,32 @@ async function setup() {
   };
   const putCover = async (bookId: string, color?: string) =>
     send(`/books/${bookId}/cover`, await image("png", color), "c.png", "PUT");
+  /** Uploads a file and reads what it holds, as the add dialog does. */
+  const stage = async (bytes: Uint8Array, name = "book.epub") => {
+    let id: string;
+    try {
+      id = await app.upload(token, [{ name, bytes }]);
+    } catch (error) {
+      const { status, body } = error as { status: number; body: unknown };
+      return { status, body };
+    }
+    const res = await call(`/uploads/${id}`);
+    if (res.status !== 200) return res;
+    return { status: res.status, body: { id, ...res.body.contents } };
+  };
+  /** Uploads a file and gives it to the book. */
+  const attach = async (
+    bookId: string,
+    bytes: Uint8Array,
+    replace?: boolean,
+  ) => {
+    const upload = await app.upload(token, [{ name: "book.pdf", bytes }]);
+    return call(`/books/${bookId}/files`, "POST", { upload, replace });
+  };
   /** Uploads and confirms in one go, as the add dialog does. */
   const addFile = async (bytes: Uint8Array, input: Record<string, unknown>) => {
-    const staged = await send("/books/uploads", bytes);
-    if (staged.status !== 201) return staged;
+    const staged = await stage(bytes);
+    if (staged.status !== 200) return staged;
     return call("/books", "POST", { ...input, upload: staged.body.id });
   };
   const onDisk = (path: string) => join(app.ebookDir, path);
@@ -74,6 +97,8 @@ async function setup() {
     call,
     get,
     send,
+    stage,
+    attach,
     putCover,
     addFile,
     onDisk,
@@ -111,15 +136,15 @@ describe("file names", () => {
 
 describe("uploading an EPUB", () => {
   it("previews the file's metadata without saving anything", async () => {
-    const { send, titles, get } = await setup();
+    const { titles, get, stage } = await setup();
     const epub = buildEpub({
       title: "The Name of the Rose",
       authors: ["Umberto Eco"],
       language: "en",
       cover: { data: await image("png"), type: "image/png" },
     });
-    const res = await send("/books/uploads", epub);
-    expect(res.status).toBe(201);
+    const res = await stage(epub);
+    expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       format: "epub",
       size: epub.length,
@@ -132,18 +157,17 @@ describe("uploading an EPUB", () => {
         coverUrl: null,
         sources: ["epub"],
       },
-      fileCoverUrl: `/api/v1/books/uploads/${res.body.id}/cover`,
+      coverUrl: `/api/v1/uploads/${res.body.id}/cover`,
     });
-    const cover = await get(res.body.fileCoverUrl);
+    const cover = await get(res.body.coverUrl);
     expect(cover.status).toBe(200);
     expect(await titles()).toEqual([]);
   });
 
   it("completes the file's metadata from the catalogues by its ISBN", async () => {
     vi.stubGlobal("fetch", vi.fn(recordedCatalogues));
-    const { send } = await setup();
-    const res = await send(
-      "/books/uploads",
+    const { stage } = await setup();
+    const res = await stage(
       buildEpub({ title: "Fantastic Mr Fox", isbn: "0-14-032872-6" }),
     );
     expect(res.body.candidate).toMatchObject({
@@ -205,15 +229,12 @@ describe("uploading an EPUB", () => {
   });
 
   it("writes the book's cover into an EPUB added to a book that has one", async () => {
-    const { call, send, putCover, onDisk } = await setup();
+    const { call, putCover, onDisk, attach } = await setup();
     const book = (await call("/books", "POST", { title: "Dune", copy: {} }))
       .body as Book;
     await putCover(book.id);
 
-    const res = await send(
-      `/books/${book.id}/files`,
-      buildEpub({ title: "Dune" }),
-    );
+    const res = await attach(book.id, buildEpub({ title: "Dune" }));
     expect(res.status).toBe(201);
     const cover = readEpub(readFileSync(onDisk(res.body.files[0].path))).cover;
     expect(cover?.subarray(0, 2)).toEqual(new Uint8Array([0xff, 0xd8]));
@@ -236,7 +257,7 @@ describe("uploading an EPUB", () => {
   });
 
   it("refuses a file that is already in the library", async () => {
-    const { addFile, send, onDisk } = await setup();
+    const { addFile, onDisk, stage } = await setup();
     const epub = buildEpub({ title: "Dune" });
     const first = await addFile(epub, {
       title: "Dune",
@@ -244,20 +265,18 @@ describe("uploading an EPUB", () => {
     });
     const duplicate = { code: "duplicate_file", bookId: first.body.id };
 
-    const again = await send("/books/uploads", epub);
+    const again = await stage(epub);
     expect(again.status).toBe(409);
     expect(again.body.error).toMatchObject(duplicate);
     // The stored file has the metadata written in, and is refused as well.
     const stored = readFileSync(onDisk(first.body.files[0].path));
     expect(stored).not.toEqual(Buffer.from(epub));
-    expect((await send("/books/uploads", stored)).body.error).toMatchObject(
-      duplicate,
-    );
+    expect((await stage(stored)).body.error).toMatchObject(duplicate);
   });
 
   it("refuses files that are neither EPUB nor PDF", async () => {
-    const { send } = await setup();
-    const res = await send("/books/uploads", new TextEncoder().encode("hello"));
+    const { stage } = await setup();
+    const res = await stage(new TextEncoder().encode("hello"));
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("unsupported_file");
   });
@@ -265,13 +284,13 @@ describe("uploading an EPUB", () => {
 
 describe("uploading a PDF", () => {
   it("stores the file as it is under the book the user identified", async () => {
-    const { send, call, onDisk } = await setup();
+    const { call, onDisk, stage } = await setup();
     const pdf = buildPdf();
-    const staged = await send("/books/uploads", pdf, "scan.pdf");
+    const staged = await stage(pdf, "scan.pdf");
     expect(staged.body).toMatchObject({
       format: "pdf",
       candidate: null,
-      fileCoverUrl: null,
+      coverUrl: null,
       isProtected: false,
     });
     const res = await call("/books", "POST", {
@@ -345,7 +364,7 @@ describe("attaching to known books", () => {
   });
 
   it("asks whether a file without ISBN belongs to the book with its title and author", async () => {
-    const { call, send } = await setup();
+    const { call, stage } = await setup();
     const known = (
       await call("/books", "POST", {
         title: "Stoner",
@@ -353,7 +372,7 @@ describe("attaching to known books", () => {
         copy: {},
       })
     ).body as Book;
-    const staged = await send("/books/uploads", buildPdf());
+    const staged = await stage(buildPdf());
     const input = {
       title: "Stoner",
       authors: ["John Williams"],
@@ -373,7 +392,7 @@ describe("attaching to known books", () => {
   });
 
   it("asks before replacing the known book's file of the same format", async () => {
-    const { call, send } = await setup();
+    const { call, stage, attach } = await setup();
     const book = (
       await call("/books", "POST", {
         title: "Dune",
@@ -381,8 +400,8 @@ describe("attaching to known books", () => {
         copy: {},
       })
     ).body as Book;
-    await send(`/books/${book.id}/files`, buildPdf("first"));
-    const staged = await send("/books/uploads", buildPdf("second"));
+    await attach(book.id, buildPdf("first"));
+    const staged = await stage(buildPdf("second"));
     const input = {
       title: "Dune",
       isbns: ["9780441172719"],
@@ -433,23 +452,20 @@ describe("attaching to known books", () => {
 
 describe("one file per format", () => {
   it("asks before replacing and then replaces", async () => {
-    const { call, send, onDisk } = await setup();
+    const { call, onDisk, attach } = await setup();
     const book = (await call("/books", "POST", { title: "Dune", copy: {} }))
       .body as Book;
-    const first = await send(`/books/${book.id}/files`, buildPdf("first"));
+    const first = await attach(book.id, buildPdf("first"));
     expect(first.status).toBe(201);
 
-    const second = await send(`/books/${book.id}/files`, buildPdf("second"));
+    const second = await attach(book.id, buildPdf("second"));
     expect(second.status).toBe(409);
     expect(second.body.error).toMatchObject({
       code: "format_exists",
       bookId: book.id,
     });
 
-    const replaced = await send(
-      `/books/${book.id}/files?replace=true`,
-      buildPdf("second"),
-    );
+    const replaced = await attach(book.id, buildPdf("second"), true);
     expect(replaced.status).toBe(201);
     expect(replaced.body.files).toHaveLength(1);
     expect(
@@ -459,14 +475,11 @@ describe("one file per format", () => {
   });
 
   it("keeps an EPUB and a PDF side by side", async () => {
-    const { call, send } = await setup();
+    const { call, attach } = await setup();
     const book = (await call("/books", "POST", { title: "Dune", copy: {} }))
       .body as Book;
-    await send(`/books/${book.id}/files`, buildPdf());
-    const res = await send(
-      `/books/${book.id}/files`,
-      buildEpub({ title: "Dune" }),
-    );
+    await attach(book.id, buildPdf());
+    const res = await attach(book.id, buildEpub({ title: "Dune" }));
     expect(res.body.files.map((f: BookFile) => f.path)).toEqual([
       "Unknown author/Dune.epub",
       "Unknown author/Dune.pdf",
@@ -538,7 +551,8 @@ describe("downloading and removing", () => {
       authors: ["Ödön von Horváth"],
     });
     const file = added.body.files[0];
-    const res = await get(`/api/v1/books/${added.body.id}/files/${file.id}`);
+    expect(file.url).toBe(`/api/v1/files/${file.id}`);
+    const res = await get(file.url);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/epub+zip");
     expect(res.headers.get("content-disposition")).toBe(
@@ -550,20 +564,17 @@ describe("downloading and removing", () => {
   it("downloads only for signed-in users", async () => {
     const { addFile, get } = await setup();
     const added = await addFile(buildPdf(), { title: "Secret" });
-    const res = await get(
-      `/api/v1/books/${added.body.id}/files/${added.body.files[0].id}`,
-      false,
-    );
+    const res = await get(added.body.files[0].url, false);
     expect(res.status).toBe(401);
   });
 
   it("removes a file from disk and keeps the book while a copy remains", async () => {
-    const { call, send, onDisk } = await setup();
+    const { call, onDisk, attach } = await setup();
     const book = (await call("/books", "POST", { title: "Dune", copy: {} }))
       .body as Book;
-    const added = await send(`/books/${book.id}/files`, buildPdf());
+    const added = await attach(book.id, buildPdf());
     const file = added.body.files[0];
-    const res = await call(`/books/${book.id}/files/${file.id}`, "DELETE");
+    const res = await call(`/files/${file.id}`, "DELETE");
     expect(res.body).toEqual({ bookKept: true });
     expect(existsSync(onDisk(file.path))).toBe(false);
     expect((await call(`/books/${book.id}`)).body.files).toEqual([]);
@@ -572,10 +583,7 @@ describe("downloading and removing", () => {
   it("deletes the book with its last file when nothing else refers to it", async () => {
     const { addFile, call } = await setup();
     const added = await addFile(buildPdf(), { title: "Gone" });
-    const res = await call(
-      `/books/${added.body.id}/files/${added.body.files[0].id}`,
-      "DELETE",
-    );
+    const res = await call(`/files/${added.body.files[0].id}`, "DELETE");
     expect(res.body).toEqual({ bookKept: false });
     expect((await call(`/books/${added.body.id}`)).status).toBe(404);
   });
@@ -596,10 +604,7 @@ describe("downloading and removing", () => {
     });
     expect(renamed.body.files[0].path).toBe(file.path);
 
-    const res = await call(
-      `/books/${added.body.id}/files/${file.id}`,
-      "DELETE",
-    );
+    const res = await call(`/files/${file.id}`, "DELETE");
     expect(res.body).toEqual({ bookKept: false });
   });
 });
@@ -637,7 +642,7 @@ describe("estimating page counts", () => {
   });
 
   it("keeps a page count that is already there", async () => {
-    const { addFile, call, send, pageCountOf } = await setup();
+    const { addFile, call, pageCountOf, attach } = await setup();
     const added = await addFile(buildEpub({ title: "Counted", text: long }), {
       title: "Counted",
       pageCount: 480,
@@ -648,10 +653,7 @@ describe("estimating page counts", () => {
       title: "Paper",
       pageCount: 200,
     });
-    await send(
-      `/books/${created.body.id}/files`,
-      buildEpub({ title: "Paper", text: long }),
-    );
+    await attach(created.body.id, buildEpub({ title: "Paper", text: long }));
     expect(await pageCountOf(created.body.id)).toBe(200);
   });
 

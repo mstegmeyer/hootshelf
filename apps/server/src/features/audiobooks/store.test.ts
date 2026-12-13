@@ -5,13 +5,14 @@ import { describe, expect, it } from "vitest";
 import { audioChapter, audioTrack, bookFile, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
-import { importId, readStaged } from "./staged.ts";
+import { createUpload } from "../uploads/service.ts";
+import { importEntry, readStaged } from "./staged.ts";
 import { storeAudiobook } from "./store.ts";
-import { createUpload } from "./uploads.ts";
 
 type File = {
   id: string;
   format: string;
+  url: string | null;
   path: string;
   missing: boolean;
   duration: number | null;
@@ -40,6 +41,8 @@ async function setup() {
       },
     };
   };
+  /** An upload of the import entry `name`. */
+  const imported = (name: string) => app.startUpload(token, { import: name });
   const inImport = (fixture: string, to: string) =>
     copyFixture(fixture, join(app.audiobookDir, "_import", to));
   const twoFiles = (name = "Two Files") => {
@@ -52,11 +55,20 @@ async function setup() {
     return call("/books", "POST", {
       title: name,
       authors: ["Ada Author"],
-      upload: importId(name),
+      upload: await imported(name),
     });
   };
   const audioPath = (...parts: string[]) => join(app.audiobookDir, ...parts);
-  return { ...app, token, call, inImport, twoFiles, addTwoFiles, audioPath };
+  return {
+    ...app,
+    token,
+    call,
+    imported,
+    inImport,
+    twoFiles,
+    addTwoFiles,
+    audioPath,
+  };
 }
 
 describe("adding an audiobook", () => {
@@ -65,7 +77,7 @@ describe("adding an audiobook", () => {
     const { status, body } = await addTwoFiles();
     expect(status).toBe(201);
     expect(body.audiobook).toBe(true);
-    const staged = await call("/audiobooks/import");
+    const staged = await call("/uploads/import");
     expect(staged.body.items).toEqual([]);
     expect(body.files).toHaveLength(1);
     expect(body.files[0]).toMatchObject({
@@ -111,12 +123,12 @@ describe("adding an audiobook", () => {
   });
 
   it("gives a single file its own folder", async () => {
-    const { call, inImport, audioPath } = await setup();
+    const { call, inImport, audioPath, imported } = await setup();
     inImport("book.m4b", "Spike Book.m4b");
     const { body } = await call("/books", "POST", {
       title: "Spike Book",
       authors: ["Ada Author"],
-      upload: importId("Spike Book.m4b"),
+      upload: await imported("Spike Book.m4b"),
     });
     expect(body.files[0]?.path).toBe("Author, Ada/Spike Book");
     expect(existsSync(audioPath("Author, Ada/Spike Book/Spike Book.m4b"))).toBe(
@@ -126,7 +138,7 @@ describe("adding an audiobook", () => {
   });
 
   it("attaches to a book and asks before replacing", async () => {
-    const { call, inImport, twoFiles, audioPath } = await setup();
+    const { call, inImport, twoFiles, audioPath, imported } = await setup();
     const typed = await call("/books", "POST", {
       title: "Two Files",
       authors: ["Ada Author"],
@@ -137,7 +149,7 @@ describe("adding an audiobook", () => {
     const attached = await call("/books", "POST", {
       title: "Two Files",
       attachTo: typed.body.id,
-      upload: importId("Two Files"),
+      upload: await imported("Two Files"),
     });
     expect(attached.status).toBe(201);
     expect(attached.body.duration).not.toBe(999);
@@ -147,7 +159,7 @@ describe("adding an audiobook", () => {
     const again = {
       title: "Two Files",
       attachTo: typed.body.id,
-      upload: importId("Spike Book.m4b"),
+      upload: await imported("Spike Book.m4b"),
     };
     const refused = await call("/books", "POST", again);
     expect(refused.status).toBe(409);
@@ -169,13 +181,13 @@ describe("adding an audiobook", () => {
   });
 
   it("refuses a track that is already in the library", async () => {
-    const { call, addTwoFiles, twoFiles, audioPath } = await setup();
+    const { call, addTwoFiles, twoFiles, audioPath, imported } = await setup();
     const first = await addTwoFiles();
     twoFiles("Again");
     const { status, body } = await call("/books", "POST", {
       title: "Again",
       authors: ["Someone Else"],
-      upload: importId("Again"),
+      upload: await imported("Again"),
     });
     expect(status).toBe(409);
     expect(body.error).toMatchObject({
@@ -188,16 +200,27 @@ describe("adding an audiobook", () => {
   });
 
   it("keeps the audiobook when replacing it fails", async () => {
-    const { db, audiobookDir, call, addTwoFiles, twoFiles, inImport } =
-      await setup();
+    const {
+      db,
+      audiobookDir,
+      call,
+      addTwoFiles,
+      twoFiles,
+      inImport,
+      imported,
+    } = await setup();
     twoFiles("Second");
-    const second = await readStaged(db, audiobookDir, importId("Second"));
+    const second = await readStaged(
+      db,
+      audiobookDir,
+      await importEntry(audiobookDir, "Second"),
+    );
     await addTwoFiles("First");
     inImport("book.m4b", "Spike Book.m4b");
     const spike = await call("/books", "POST", {
       title: "Spike Book",
       authors: ["Someone Else"],
-      upload: importId("Spike Book.m4b"),
+      upload: await imported("Spike Book.m4b"),
     });
     const userId = db.select({ id: user.id }).from(user).get()?.id ?? "";
     await expect(
@@ -215,7 +238,11 @@ describe("adding an audiobook", () => {
     const { db, audiobookDir, call, addTwoFiles, twoFiles, audioPath } =
       await setup();
     twoFiles("Second");
-    const second = await readStaged(db, audiobookDir, importId("Second"));
+    const second = await readStaged(
+      db,
+      audiobookDir,
+      await importEntry(audiobookDir, "Second"),
+    );
     await addTwoFiles("First");
     const other = await call("/books", "POST", {
       title: "Other",
@@ -237,7 +264,7 @@ describe("adding an audiobook", () => {
   });
 
   it("does not take the top-level names _import and _uploads", async () => {
-    const { call, twoFiles } = await setup();
+    const { call, twoFiles, imported } = await setup();
     twoFiles();
     const created = await call("/books", "POST", {
       title: "Two Files",
@@ -248,7 +275,7 @@ describe("adding an audiobook", () => {
     const { body } = await call("/books", "POST", {
       title: "Two Files",
       attachTo: created.body.id,
-      upload: importId("Two Files"),
+      upload: await imported("Two Files"),
     });
     expect(body.files[0]?.path).toBe("_import (2)/Two Files");
   });
@@ -325,7 +352,7 @@ describe("an audiobook of a book", () => {
   });
 
   it("removes the folder and keeps the length", async () => {
-    const { db, call, inImport, audioPath } = await setup();
+    const { db, call, inImport, audioPath, imported } = await setup();
     inImport("book.m4b", "Spike Book.m4b");
     const wanted = await call("/books", "POST", {
       title: "Spike Book",
@@ -335,10 +362,10 @@ describe("an audiobook of a book", () => {
     const { body } = await call("/books", "POST", {
       title: "Spike Book",
       attachTo: wanted.body.id,
-      upload: importId("Spike Book.m4b"),
+      upload: await imported("Spike Book.m4b"),
     });
     const file = body.files[0];
-    const removed = await call(`/books/${body.id}/files/${file?.id}`, "DELETE");
+    const removed = await call(`/files/${file?.id}`, "DELETE");
     expect(removed.status).toBe(200);
     expect(existsSync(audioPath("Author, Ada"))).toBe(false);
     expect(db.select().from(audioTrack).all()).toEqual([]);
@@ -351,9 +378,10 @@ describe("an audiobook of a book", () => {
   it("is not downloaded as one file", async () => {
     const { call, addTwoFiles } = await setup();
     const { body } = await addTwoFiles();
-    const res = await call(`/books/${body.id}/files/${body.files[0]?.id}`);
+    expect(body.files[0]?.url).toBeNull();
+    const res = await call(`/files/${body.files[0]?.id}`);
     expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe("bad_request");
+    expect(res.body.error.code).toBe("is_audiobook");
   });
 
   it("is filtered by the audiobook format", async () => {
@@ -379,11 +407,9 @@ describe("an uploaded audiobook", () => {
   }
 
   it("inspects like the import entry of the same files", async () => {
-    const { call, id } = await uploaded();
-    const fromUpload = await call(`/audiobooks/staged/${id}`);
-    const fromImport = await call(
-      `/audiobooks/staged/${importId("Two Files")}`,
-    );
+    const { call, id, imported } = await uploaded();
+    const fromUpload = await call(`/uploads/${id}`);
+    const fromImport = await call(`/uploads/${await imported("Two Files")}`);
     expect(fromUpload.status).toBe(200);
     const same = ({ size, duration, tracks, chapters, candidate }: never) => ({
       size,
@@ -392,15 +418,20 @@ describe("an uploaded audiobook", () => {
       chapters,
       candidate,
     });
-    const upload = same(fromUpload.body as never);
-    expect(upload).toEqual(same(fromImport.body as never));
+    const contents = (res: { body: unknown }) =>
+      (res.body as { contents: never }).contents;
+    const upload = same(contents(fromUpload));
+    expect(upload).toEqual(same(contents(fromImport)));
     expect(upload).toMatchObject({ tracks: 2 });
   });
 
   it("refuses an upload that is incomplete", async () => {
     const { call, id, folder } = await uploaded();
     writeFileSync(join(folder, "03 three.mp3.part"), "x");
-    const partial = await call(`/audiobooks/staged/${id}`);
+    expect((await call(`/uploads/${id}`)).body).toMatchObject({
+      contents: null,
+    });
+    const partial = await call("/books", "POST", { title: "X", upload: id });
     expect(partial.status).toBe(409);
     expect(partial.body.error).toMatchObject({ code: "upload_incomplete" });
   });
@@ -408,16 +439,14 @@ describe("an uploaded audiobook", () => {
   it("refuses an upload with no file", async () => {
     const { call, audiobookDir } = await setup();
     const id = await createUpload(audiobookDir);
-    const res = await call(`/audiobooks/staged/${id}`);
+    const res = await call("/books", "POST", { title: "X", upload: id });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe("upload_incomplete");
   });
 
   it("answers 404 for an id of the right form that does not exist", async () => {
     const { call } = await setup();
-    const res = await call(
-      "/audiobooks/staged/00000000-0000-4000-8000-000000000000.audio",
-    );
+    const res = await call("/uploads/00000000-0000-4000-8000-000000000000");
     expect(res.status).toBe(404);
   });
 
@@ -436,11 +465,33 @@ describe("an uploaded audiobook", () => {
     expect(existsSync(audioPath("_uploads", id))).toBe(false);
   });
 
+  it("is attached to a book through the book's files", async () => {
+    const { call, id, audioPath } = await uploaded();
+    const book = await call("/books", "POST", {
+      title: "Two Files",
+      authors: ["Ada Author"],
+      copy: {},
+    });
+    const res = await call(`/books/${book.body.id}/files`, "POST", {
+      upload: id,
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.files).toMatchObject([
+      { format: "audio", tracks: 2, url: null },
+    ]);
+    expect(existsSync(audioPath("_uploads", id))).toBe(false);
+    const again = await call(`/books/${book.body.id}/files`, "POST", {
+      upload: id,
+    });
+    expect(again.status).toBe(404);
+  });
+
   it("is removed when discarded", async () => {
     const { call, id, folder } = await uploaded();
-    const res = await call(`/audiobooks/staged/${id}`, "DELETE");
+    const res = await call(`/uploads/${id}`, "DELETE");
     expect(res.status).toBe(204);
     expect(existsSync(folder)).toBe(false);
+    expect((await call(`/uploads/${id}`, "DELETE")).status).toBe(204);
   });
 
   it("refuses a second upload of the same audiobook and discards it", async () => {
@@ -463,10 +514,8 @@ describe("an uploaded audiobook", () => {
     });
     expect(second.status).toBe(409);
     expect(second.body.error).toMatchObject({ code: "duplicate_file" });
-    expect((await call(`/audiobooks/staged/${again}`)).status).toBe(409);
-    expect((await call(`/audiobooks/staged/${again}`, "DELETE")).status).toBe(
-      204,
-    );
+    expect((await call(`/uploads/${again}`)).status).toBe(409);
+    expect((await call(`/uploads/${again}`, "DELETE")).status).toBe(204);
     expect(existsSync(folder)).toBe(false);
   });
 });

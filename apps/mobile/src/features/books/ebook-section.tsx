@@ -1,8 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { Directory, File, Paths } from "expo-file-system";
 import { usePathname } from "expo-router";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Share, StyleSheet, Text, View } from "react-native";
+import { createApi } from "../../data/api.ts";
 import { isDownloaded, opensHere } from "../../data/downloads.ts";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
@@ -20,7 +22,7 @@ import {
   ApiError,
   callServer,
   errorCode,
-  sendFile,
+  sendUpload,
   Unreachable,
   useErrorMessage,
 } from "../server/call.ts";
@@ -32,6 +34,7 @@ import { MoreButton } from "../shell/more-button.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import {
   discard,
+  discardUpload,
   formatOf,
   pickEbook,
   UploadError,
@@ -49,7 +52,7 @@ const downloads = new Directory(Paths.cache, "downloads");
  * download link, and hands it to the system's share sheet (on Android, to an
  * app that opens it).
  */
-async function shareFile(bookId: string, fileId: string) {
+async function shareFile(fileId: string) {
   const { server, token } = getSession();
   if (server === null || token === null) throw new Unreachable();
   if (downloads.exists) downloads.delete();
@@ -57,7 +60,9 @@ async function shareFile(bookId: string, fileId: string) {
   let file: File;
   try {
     file = await File.downloadFileAsync(
-      `${server}/api/v1/books/${bookId}/files/${fileId}`,
+      createApi(server, token)
+        .files[":fileId"].$url({ param: { fileId } })
+        .toString(),
       downloads,
       { headers: { Authorization: `Bearer ${token}` } },
     );
@@ -86,21 +91,32 @@ export function Ebooks({
   const { t } = useTranslation(["books", "common"]);
   const pathname = usePathname();
   const reachable = useServerReachable();
+  /** The upload of the chosen file, kept while the server asks to replace. */
+  const sent = useRef<{ file: File; id: string } | null>(null);
+  /** Lets go of the chosen file, and of its upload when no book took it. */
+  const forget = (file: File, taken: boolean) => {
+    discard(file);
+    const upload = sent.current;
+    sent.current = null;
+    if (upload && !taken) void discardUpload(upload.id);
+  };
   const upload = useMutation({
     mutationFn: async ({ file, replace }: { file: File; replace: boolean }) => {
-      await sendFile(
-        (api) =>
-          api.books[":id"].files.$url({
-            param: { id: book.id },
-            query: { replace: String(replace) },
-          }),
-        file,
+      if (sent.current?.file !== file) {
+        sent.current = { file, id: await sendUpload(file) };
+      }
+      const { id } = sent.current;
+      await callServer((api) =>
+        api.books[":id"].files.$post({
+          param: { id: book.id },
+          json: { upload: id, replace },
+        }),
       );
       await refresh();
     },
     onSettled: (_, error, { file }) => {
       if (errorCode(error) === "format_exists") askToReplace(file);
-      else discard(file);
+      else forget(file, !error);
     },
   });
 
@@ -115,7 +131,7 @@ export function Ebooks({
           style: "cancel",
           onPress: () => {
             upload.reset();
-            discard(file);
+            forget(file, false);
           },
         },
         {
@@ -205,15 +221,13 @@ function FileRow({
   const openFile = useOpenFile();
   const readable = opensHere(file, readerDevice);
   const share = useMutation({
-    mutationFn: () => shareFile(book.id, file.id),
+    mutationFn: () => shareFile(file.id),
     onError: showError,
   });
   const remove = useMutation({
     mutationFn: () =>
       callServer((api) =>
-        api.books[":id"].files[":fileId"].$delete({
-          param: { id: book.id, fileId: file.id },
-        }),
+        api.files[":fileId"].$delete({ param: { fileId: file.id } }),
       ),
     onSuccess: ({ bookKept }) => {
       if (!bookKept) onLeave();

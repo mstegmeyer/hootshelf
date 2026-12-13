@@ -5,17 +5,12 @@ import { useTranslation } from "react-i18next";
 import { Field, FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
-import type { StagedAudiobook } from "../audiobooks/queries";
+import { type StagedEbook, stage } from "../uploads/queries";
+import { cancelRememberedUpload, uploadEbook } from "../uploads/upload";
 import { CandidateCard } from "./add-book-lookup";
-import { type Candidate, type StagedEbook, stageEbook } from "./queries";
+import type { Candidate } from "./queries";
 
 export const ebookTypes = ".epub,.pdf,application/epub+zip,application/pdf";
-
-/** The file a book is added with: an e-book or an audiobook. */
-export type StagedEbookFile = StagedEbook & { kind: "ebook"; name: string };
-export type Staged =
-  | StagedEbookFile
-  | (StagedAudiobook & { kind: "audiobook" });
 
 /** Why an e-book file was not taken, with a link to the book that has it. */
 export function UploadError({
@@ -65,8 +60,8 @@ export function EbookUpload({
   onOpenBook,
   children,
 }: {
-  staged: StagedEbookFile | undefined;
-  onStaged: (staged: StagedEbookFile) => void;
+  staged: StagedEbook | undefined;
+  onStaged: (staged: StagedEbook) => void;
   onNotRight: (candidate: Candidate) => void;
   onOpenBook: () => void;
   /** The add buttons for the book the file describes. */
@@ -74,12 +69,18 @@ export function EbookUpload({
 }) {
   const { t } = useTranslation("books");
   const upload = useMutation({
-    mutationFn: async (file: File) => ({
-      ...(await stageEbook(file)),
-      kind: "ebook" as const,
-      name: file.name,
-    }),
+    mutationFn: async (file: File) => {
+      const staged = await stage(await uploadEbook(file));
+      if (staged.kind !== "ebook") {
+        throw new ApiError(400, "unsupported_file", "Not an e-book");
+      }
+      return staged;
+    },
     onSuccess: onStaged,
+    // A file the server refused, such as one the library has, goes.
+    onError: async (error) => {
+      if (error instanceof ApiError) await cancelRememberedUpload();
+    },
   });
 
   return (
@@ -112,9 +113,7 @@ export function EbookUpload({
             <>
               <CandidateCard
                 candidate={staged.candidate}
-                imageUrl={
-                  staged.fileCoverUrl ?? staged.candidate.coverPreviewUrl
-                }
+                imageUrl={staged.coverUrl ?? staged.candidate.coverPreviewUrl}
                 onNotRight={onNotRight}
               />
               {children(staged.candidate)}

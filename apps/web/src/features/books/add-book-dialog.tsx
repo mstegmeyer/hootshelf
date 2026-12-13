@@ -6,9 +6,9 @@ import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { useFormat } from "../../lib/format";
 import { AddAudiobook, StagedAudiobookCard } from "../audiobooks/add-audiobook";
-import type { StagedAudiobook } from "../audiobooks/queries";
-import { discardUpload, forgetUpload } from "../audiobooks/upload";
 import { GenreSelect } from "../genres/genre-select";
+import type { Staged, StagedAudiobook } from "../uploads/queries";
+import { discardUpload, forgetUpload } from "../uploads/upload";
 import {
   AddQuestion,
   type BookPayload,
@@ -17,7 +17,7 @@ import {
   useAddBook,
 } from "./add-book-flow";
 import { IsbnLookup, TitleSearch } from "./add-book-lookup";
-import { EbookUpload, type Staged } from "./add-book-upload";
+import { EbookUpload } from "./add-book-upload";
 import { BookForm, useBookErrorMessage } from "./book-form";
 import { CopyFormatSelect } from "./copy-dialogs";
 import { OwnershipFieldset, type OwnershipKind } from "./ownership";
@@ -30,11 +30,11 @@ const intentOf = (value: string | undefined): Intent =>
   value === "next" ? "next" : "add";
 
 /**
- * What happens to a staged file that is not added: an uploaded audiobook is
- * deleted on the server, an import entry stays where it is.
+ * What happens to a staged file that is not added: its upload is deleted on
+ * the server. An import entry stays where it is.
  */
 function dropFile(file: Staged | undefined) {
-  if (file?.kind !== "audiobook") return;
+  if (!file) return;
   forgetUpload();
   void discardUpload(file.id);
 }
@@ -123,7 +123,7 @@ function AddBook({
   const [file, setFile] = useState<Staged>();
   const fileRef = useRef(file);
   fileRef.current = file;
-  /** Takes another file, or none; an uploaded audiobook is thrown away. */
+  /** Takes another file, or none; the one before is thrown away. */
   const replaceFile = (next: Staged | undefined) => {
     dropFile(fileRef.current);
     setFile(next);
@@ -242,7 +242,7 @@ function AddBook({
   const fromEbook = (candidate: Candidate): BookPayload => ({
     ...fromCandidate(candidate),
     coverUrl:
-      file?.kind === "ebook" && file.fileCoverUrl
+      file?.kind === "ebook" && file.coverUrl
         ? undefined
         : (candidate.coverUrl ?? undefined),
   });
@@ -381,9 +381,7 @@ function AddBook({
           onNotRight={(candidate) =>
             openManual(
               fromEbook(candidate),
-              file?.kind === "ebook"
-                ? (file.fileCoverUrl ?? undefined)
-                : undefined,
+              file?.kind === "ebook" ? (file.coverUrl ?? undefined) : undefined,
             )
           }
           onOpenBook={onDone}
@@ -413,10 +411,7 @@ function AddBook({
           <h3 id="add-audiobook-title" className="font-semibold text-base">
             {tAudiobooks("add.title")}
           </h3>
-          <AddAudiobook
-            onStaged={(staged) => replaceFile({ ...staged, kind: "audiobook" })}
-            onOpenBook={onDone}
-          />
+          <AddAudiobook onStaged={replaceFile} onOpenBook={onDone} />
           {file?.kind === "audiobook" && (
             <>
               <StagedAudiobookCard

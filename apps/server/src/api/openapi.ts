@@ -35,6 +35,17 @@ export const errors = {
   409: json(ErrorSchema, "Conflict"),
 } as const;
 
+/** A response of raw bytes, of one of the media types `types`. */
+export const binary = (description: string, types: string[]) => ({
+  description,
+  content: Object.fromEntries(
+    types.map((type) => [
+      type,
+      { schema: z.string().openapi({ type: "string", format: "binary" }) },
+    ]),
+  ),
+});
+
 /** For routes that take files: 413 `file_too_large`, and 507 `demo_full` in demo mode. */
 export const fileErrors = {
   413: json(ErrorSchema, "The file is too large"),

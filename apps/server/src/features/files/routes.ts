@@ -1,0 +1,154 @@
+import { join } from "node:path";
+import { createRoute, z } from "@hono/zod-openapi";
+import { ApiError } from "../../api/errors.ts";
+import { binary, errors, json } from "../../api/openapi.ts";
+import { createRouter } from "../../api/router.ts";
+import { audioMediaType } from "../audiobooks/read.ts";
+import { downloadName, mediaTypes, removeFile } from "../books/files.ts";
+import { sendFile } from "./serve.ts";
+import { audiobookDetail, findFileById, findTrack } from "./service.ts";
+
+const AudiobookDetail = z
+  .object({
+    fileId: z.string(),
+    bookId: z.string(),
+    duration: z.number().int().openapi({ description: "Milliseconds" }),
+    tracks: z.array(
+      z.object({
+        position: z.number().int(),
+        title: z.string(),
+        duration: z.number().int().openapi({ description: "Milliseconds" }),
+        size: z.number().int(),
+        url: z.string(),
+      }),
+    ),
+    chapters: z.array(
+      z.object({
+        position: z.number().int(),
+        title: z.string(),
+        start: z
+          .number()
+          .int()
+          .openapi({ description: "Milliseconds on the whole audiobook" }),
+      }),
+    ),
+  })
+  .openapi("AudiobookDetail");
+
+const FileParams = z.object({ fileId: z.string() });
+
+const ranged = {
+  304: { description: "Unchanged since the `If-None-Match` ETag" },
+  416: { description: "The range lies beyond the end of the file" },
+};
+
+const sending = (types: string[]) => ({
+  200: binary("The whole file", types),
+  206: binary("The range asked for", types),
+  ...ranged,
+});
+
+const rangeHelp =
+  "Answers a `Range` header with 206 and that part, and carries the file's SHA-256 as its ETag: `If-Range` with another ETag gets the whole file, `If-None-Match` with this one 304.";
+
+export const filesRoutes = createRouter()
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{fileId}",
+      tags: ["Files"],
+      summary: "Download an e-book file",
+      description: `The address is the file's \`url\`. ${rangeHelp} An audiobook is fetched track by track through \`GET /files/{fileId}/tracks\`; asking for it here gives 400 \`is_audiobook\`.`,
+      request: { params: FileParams },
+      responses: {
+        ...sending(Object.values(mediaTypes)),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const file = findFileById(c.var.db, c.req.valid("param").fileId);
+      if (file.format === "audio") {
+        throw new ApiError(
+          400,
+          "is_audiobook",
+          "An audiobook is fetched track by track",
+        );
+      }
+      return sendFile(c, {
+        path: join(c.var.ebookDir, file.path),
+        type: mediaTypes[file.format],
+        sha256: file.sha256,
+        name: downloadName(file.path),
+      });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{fileId}/tracks",
+      tags: ["Files"],
+      summary: "List the tracks and chapters of an audiobook",
+      request: { params: FileParams },
+      responses: {
+        200: json(AudiobookDetail, "Tracks and chapters"),
+        ...errors,
+      },
+    }),
+    async (c) =>
+      c.json(audiobookDetail(c.var.db, c.req.valid("param").fileId), 200),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{fileId}/tracks/{position}",
+      tags: ["Files"],
+      summary: "Play or download a track of an audiobook",
+      description: `The address is the track's \`url\`. ${rangeHelp}`,
+      request: {
+        params: FileParams.extend({
+          position: z.coerce.number().int().min(0),
+        }),
+      },
+      responses: {
+        ...sending(["audio/mpeg", "audio/mp4"]),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const { fileId, position } = c.req.valid("param");
+      const { track, folder } = findTrack(c.var.db, fileId, position);
+      return sendFile(c, {
+        path: join(c.var.audiobookDir, folder, track.path),
+        type: audioMediaType(track.path),
+        sha256: track.sha256,
+      });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "delete",
+      path: "/{fileId}",
+      tags: ["Files"],
+      summary: "Remove a file",
+      description:
+        "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened.",
+      request: { params: FileParams },
+      responses: {
+        200: json(z.object({ bookKept: z.boolean() }), "The file is gone"),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const file = findFileById(c.var.db, c.req.valid("param").fileId);
+      const { ebookDir, audiobookDir } = c.var;
+      return c.json(
+        await removeFile(
+          c.var.db,
+          { ebookDir, audiobookDir },
+          file.bookId,
+          file.id,
+        ),
+        200,
+      );
+    },
+  );

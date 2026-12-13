@@ -9,11 +9,11 @@ import { readStaged, uploadDir } from "../audiobooks/staged.ts";
 import type { Dirs } from "../audiobooks/store.ts";
 import { createUpload } from "../audiobooks/uploads.ts";
 import { addBook } from "../books/add.ts";
-import { inspect, stageUpload } from "../books/files.ts";
 import { listGenres } from "../genres/service.ts";
 import { lendCopy } from "../loans/service.ts";
 import { createLocation } from "../locations/service.ts";
 import { addProgress, finish, setStatus } from "../reading/service.ts";
+import { createUploadOf, openUpload } from "../uploads/service.ts";
 import { createUser } from "../users/service.ts";
 import { demoAccounts, demoPassword } from "./accounts.ts";
 import { daysBetween, shiftDate } from "./dates.ts";
@@ -133,9 +133,9 @@ export async function seedDemo(
 
   for (const { file, genre, title, copy: place } of ebooks) {
     const bytes = new Uint8Array(await readFile(join(demoFolder, file)));
-    const upload = inspect(db, bytes);
-    const uploadId = await stageUpload(db, upload);
-    const epub = upload.epub;
+    const uploadId = await createUploadOf(dirs.audiobookDir, file, bytes);
+    const opened = await openUpload(db, dirs.audiobookDir, uploadId);
+    const epub = opened.kind === "ebook" ? opened.upload.epub : null;
     await add(file, {
       title: title ?? epub?.title ?? file,
       authors: epub?.authors ?? [],

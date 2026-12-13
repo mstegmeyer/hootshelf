@@ -23,7 +23,7 @@ test("an audiobook's tracks and chapters equal the API's", async () => {
     const file = detail.files.find((f) => f.format === "audio");
     if (!file) throw new Error("the fixture lost an audiobook");
     const remote = await ok(
-      api.audiobooks[":fileId"].$get({ param: { fileId: file.id } }),
+      api.files[":fileId"].tracks.$get({ param: { fileId: file.id } }),
     );
     const local = getAudiobook(db, file.id);
     expect(local).not.toBe(null);

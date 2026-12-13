@@ -1,5 +1,5 @@
 import type { Dirent } from "node:fs";
-import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { and, eq, ne } from "drizzle-orm";
 import { parseFile } from "music-metadata";
@@ -17,8 +17,10 @@ import {
 export const importFolder = "_import";
 export const uploadsFolder = "_uploads";
 
+/** An audiobook that waits to be added: an import entry, or the files of an upload. */
+export type Entry = { name: string; path: string; single: boolean };
+
 export type Staged = {
-  id: string;
   name: string;
   root: string;
   single: boolean;
@@ -33,14 +35,6 @@ export type Staged = {
 
 const notStaged = () => new ApiError(404, "not_found", "Audiobook not found");
 
-const importPrefix = "import.";
-
-/** Whether the id names a staged audiobook rather than an uploaded e-book. */
-export const isStagedAudiobook = (id: string) =>
-  id.startsWith(importPrefix) || id.endsWith(".audio");
-
-type Entry = { name: string; path: string; single: boolean };
-
 const isPlainName = (name: string) =>
   name !== "" &&
   name !== "." &&
@@ -48,44 +42,24 @@ const isPlainName = (name: string) =>
   !/[/\\]/.test(name) &&
   !name.includes("\0");
 
-const uploadId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.audio$/;
-
-/** The folder of an upload, which is staged as a whole. */
-export function uploadDir(audiobookDir: string, id: string) {
-  if (!uploadId.test(id)) throw notStaged();
-  return join(audiobookDir, uploadsFolder, id);
-}
-
-function entryNameOf(id: string) {
-  if (!id.startsWith(importPrefix)) throw notStaged();
-  const name = Buffer.from(id.slice(importPrefix.length), "base64url").toString(
-    "utf8",
-  );
+/** The entry of the import folder with this name; 404 when there is none. */
+export async function importEntry(
+  audiobookDir: string,
+  name: string,
+): Promise<Entry> {
   if (!isPlainName(name)) throw notStaged();
-  return name;
-}
-
-const notComplete = () =>
-  new ApiError(409, "upload_incomplete", "The upload is not complete");
-
-async function resolveUpload(audiobookDir: string, id: string): Promise<Entry> {
-  const path = uploadDir(audiobookDir, id);
-  if (!(await stat(path).catch(() => null))?.isDirectory()) throw notStaged();
-  const files = await filesIn(path);
-  if (files.length === 0 || files.some((file) => file.endsWith(".part"))) {
-    throw notComplete();
-  }
-  return { name: "Audiobook", path, single: false };
-}
-
-async function resolve(audiobookDir: string, id: string): Promise<Entry> {
-  if (id.endsWith(".audio")) return resolveUpload(audiobookDir, id);
-  const name = entryNameOf(id);
   const path = join(audiobookDir, importFolder, name);
   const found = await stat(path).catch(() => null);
   if (!found) throw notStaged();
   return { name, path, single: found.isFile() };
 }
+
+/** The files of an upload's folder, as one audiobook. */
+export const uploadEntry = (folder: string): Entry => ({
+  name: "Audiobook",
+  path: folder,
+  single: false,
+});
 
 /** Every file below `folder`, hidden ones and `.part` files too. */
 export async function filesIn(folder: string, prefix = ""): Promise<string[]> {
@@ -128,6 +102,14 @@ const entryFiles = (entry: Entry) =>
 const entryRoot = (audiobookDir: string, entry: Entry) =>
   entry.single ? join(audiobookDir, importFolder) : entry.path;
 
+/** The entry's audio files, as paths below `root`. */
+export async function audioOf(audiobookDir: string, entry: Entry) {
+  return {
+    root: entryRoot(audiobookDir, entry),
+    files: await entryFiles(entry),
+  };
+}
+
 async function quickDuration(file: string) {
   try {
     const { format } = await parseFile(file, { duration: false });
@@ -141,7 +123,6 @@ export async function listImport(audiobookDir: string) {
   const dir = join(audiobookDir, importFolder);
   const names = await readdir(dir).catch(() => [] as string[]);
   const items: {
-    id: string;
     name: string;
     files: number;
     size: number;
@@ -149,10 +130,9 @@ export async function listImport(audiobookDir: string) {
   }[] = [];
   for (const name of names.sort()) {
     if (name.startsWith(".")) continue;
-    const entry = await resolve(audiobookDir, importId(name)).catch(() => null);
+    const entry = await importEntry(audiobookDir, name).catch(() => null);
     if (!entry) continue;
-    const root = entryRoot(audiobookDir, entry);
-    const files = await entryFiles(entry);
+    const { root, files } = await audioOf(audiobookDir, entry);
     if (files.length === 0) continue;
     let size = 0;
     let duration = 0;
@@ -161,7 +141,6 @@ export async function listImport(audiobookDir: string) {
       duration += await quickDuration(join(root, file));
     }
     items.push({
-      id: importId(name),
       name,
       files: files.length,
       size,
@@ -170,9 +149,6 @@ export async function listImport(audiobookDir: string) {
   }
   return items;
 }
-
-export const importId = (name: string) =>
-  `${importPrefix}${Buffer.from(name).toString("base64url")}`;
 
 const imageTypes: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -225,15 +201,13 @@ export function assertNotInLibrary(
   }
 }
 
-/** Resolves the id, reads every track and refuses what the library has. */
+/** Reads every track of the entry and refuses what the library has. */
 export async function readStaged(
   db: Db,
   audiobookDir: string,
-  id: string,
+  entry: Entry,
 ): Promise<Staged> {
-  const entry = await resolve(audiobookDir, id);
-  const root = entryRoot(audiobookDir, entry);
-  const files = await entryFiles(entry);
+  const { root, files } = await audioOf(audiobookDir, entry);
   if (files.length === 0) throw notStaged();
   const tracks = [];
   for (const file of files)
@@ -250,7 +224,6 @@ export async function readStaged(
     ? entry.name.slice(0, entry.name.length - extname(entry.name).length)
     : entry.name;
   return {
-    id,
     name: entry.name,
     root,
     single: entry.single,
@@ -281,17 +254,4 @@ export async function stagedCover(staged: Staged) {
     bytes: new Uint8Array(await readFile(staged.coverFile)),
     type: imageType(staged.coverFile),
   };
-}
-
-/**
- * An import entry is the user's own file and stays where it is; storing moves
- * it away, so an entry that is gone is not an error here. An upload's folder
- * is ours and goes.
- */
-export async function discardStaged(audiobookDir: string, id: string) {
-  if (id.endsWith(".audio")) {
-    await rm(uploadDir(audiobookDir, id), { recursive: true, force: true });
-    return;
-  }
-  entryNameOf(id);
 }

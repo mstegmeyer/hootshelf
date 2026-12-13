@@ -43,11 +43,12 @@ export type BookPayload = Pick<
   | "sources"
 >;
 
-/** An e-book file uploaded to add a book with, and its name on the phone. */
-export type Staged = InferResponseType<
-  Api["books"]["uploads"]["$post"],
-  201
-> & { name: string };
+type Contents = NonNullable<
+  InferResponseType<Api["uploads"][":id"]["$get"], 200>["contents"]
+>;
+
+/** An e-book file uploaded to add a book with, under its upload's id. */
+export type Staged = Extract<Contents, { kind: "ebook" }> & { id: string };
 
 /** The answers to "Same book?" and to replacing the book's file. */
 type Answer = { attachTo?: string; keepSeparate?: true; replace?: true };

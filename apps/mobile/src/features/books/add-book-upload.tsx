@@ -7,8 +7,9 @@ import { colors } from "../../theme.ts";
 import { SecondaryButton, TextButton } from "../connect/form-controls.tsx";
 import {
   ApiError,
+  callServer,
   errorCode,
-  sendFile,
+  sendUpload,
   useErrorMessage,
 } from "../server/call.ts";
 import { RefusalText } from "../shell/sheet.tsx";
@@ -35,6 +36,12 @@ export const formatOf = (file: File) =>
 export function discard(file: File) {
   if (file.exists) file.delete();
 }
+
+/** Deletes an upload the server did not take; it would go by itself a day later. */
+export const discardUpload = (id: string) =>
+  callServer((api) => api.uploads[":id"].$delete({ param: { id } })).catch(
+    () => undefined,
+  );
 
 /** Why an e-book file was not taken, with a way to the book that has it. */
 export function UploadError({
@@ -93,15 +100,25 @@ export function EbookUpload({
 }) {
   const { t } = useTranslation("books");
   const upload = useMutation({
-    mutationFn: async (file: File) => {
+    mutationFn: async (file: File): Promise<Staged> => {
+      let id: string;
       try {
-        const sent = await sendFile<Omit<Staged, "name">>(
-          (api) => api.books.uploads.$url(),
-          file,
-        );
-        return { ...sent, name: file.name };
+        id = await sendUpload(file);
       } finally {
         discard(file);
+      }
+      try {
+        const { contents } = await callServer((api) =>
+          api.uploads[":id"].$get({ param: { id } }),
+        );
+        if (contents?.kind !== "ebook") {
+          throw new ApiError(409, "upload_incomplete", "No e-book", {});
+        }
+        return { ...contents, id };
+      } catch (error) {
+        // A file the server refused, such as one the library has.
+        if (error instanceof ApiError) void discardUpload(id);
+        throw error;
       }
     },
     onSuccess: onStaged,
@@ -139,7 +156,7 @@ export function EbookUpload({
             <>
               <CandidateCard
                 candidate={staged.candidate}
-                fileCoverUrl={staged.fileCoverUrl}
+                fileCoverUrl={staged.coverUrl}
                 onNotRight={() =>
                   staged.candidate && onNotRight(staged.candidate)
                 }

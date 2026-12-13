@@ -1,45 +1,23 @@
-import { createReadStream } from "node:fs";
-import { dirname, join } from "node:path";
-import { Readable } from "node:stream";
 import { createRoute, z } from "@hono/zod-openapi";
-import { bodyLimit } from "hono/body-limit";
-import { createMiddleware } from "hono/factory";
 import { ApiError } from "../../api/errors.ts";
 import {
+  binary,
   catalogueErrors,
   errors,
   fileErrors,
   json,
 } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
-import { type AppEnv, createRouter } from "../../api/router.ts";
+import { createRouter } from "../../api/router.ts";
 import { bookFormats, fileFormats, readingStatuses } from "../../db/schema.ts";
 import { ContactInput } from "../contacts/routes.ts";
-import { assertRoom, demoMaxFileBytes } from "../demo/limits.ts";
 import { GenreRef } from "../genres/routes.ts";
-import { withGuesses } from "../metadata/guesses.ts";
-import { Candidate } from "../metadata/routes.ts";
-import { lookupIsbn, merge } from "../metadata/service.ts";
-import {
-  type Candidate as CandidateValue,
-  sourceNames,
-} from "../metadata/source.ts";
+import { sourceNames } from "../metadata/source.ts";
 import { maxDuration } from "../reading/share.ts";
+import { pendingUpload } from "../uploads/service.ts";
 import { addBook } from "./add.ts";
 import { lookUpCover, readCover, saveCover } from "./covers.ts";
-import {
-  attachFile,
-  downloadName,
-  findFile,
-  inspect,
-  maxFileBytes,
-  mediaTypes,
-  removeFile,
-  stageUpload,
-  syncFiles,
-  type Upload,
-  uploadCover,
-} from "./files.ts";
+import { syncFiles } from "./files.ts";
 import { normalizeIsbn } from "./isbn.ts";
 import { refreshFromCatalogue } from "./refresh.ts";
 import {
@@ -53,34 +31,6 @@ import {
 } from "./service.ts";
 
 const maxCoverBytes = 10 * 1024 * 1024;
-
-const fileSizeLimit = (maxSize: number) =>
-  bodyLimit({
-    maxSize,
-    onError: () => {
-      throw new ApiError(
-        413,
-        "file_too_large",
-        `Files can be up to ${maxSize / 1024 / 1024} MB`,
-      );
-    },
-  });
-const normalFileLimit = fileSizeLimit(maxFileBytes);
-const demoFileLimit = fileSizeLimit(demoMaxFileBytes);
-
-const limitFileSize = createMiddleware<AppEnv>(async (c, next) => {
-  if (!c.var.demo) return normalFileLimit(c, next);
-  await assertRoom([
-    dirname(c.var.db.$client.name),
-    c.var.ebookDir,
-    c.var.audiobookDir,
-  ]);
-  return demoFileLimit(c, next);
-});
-
-const FileUpload = z.object({
-  file: z.instanceof(File).openapi({ type: "string", format: "binary" }),
-});
 
 const Isbn = z
   .string()
@@ -188,6 +138,10 @@ const BookFile = z
     id: z.string(),
     format: z.enum(fileFormats),
     size: z.number().int(),
+    url: z.string().nullable().openapi({
+      description:
+        "Where to download an e-book; null for an audiobook, whose tracks `GET /files/{fileId}/tracks` lists",
+    }),
     path: z.string().openapi({
       description:
         "Where the file is in the e-book folder; an audiobook is a folder in the audiobook folder",
@@ -264,32 +218,6 @@ const LibraryQuery = PaginationQuery.extend({
 });
 
 const BookParams = z.object({ id: z.string() });
-const FileParams = z.object({ id: z.string(), fileId: z.string() });
-
-/** The file's own metadata, completed by a catalogue lookup of its ISBN. */
-async function candidateOf(upload: Upload): Promise<CandidateValue | null> {
-  const epub = upload.epub;
-  const fromFile: CandidateValue | null = epub?.title
-    ? {
-        isbn13: epub.isbns[0] ?? null,
-        title: epub.title,
-        subtitle: null,
-        authors: epub.authors,
-        description: epub.description,
-        pageCount: null,
-        publishedYear: epub.publishedYear,
-        language: epub.language,
-        coverUrl: null,
-        sources: ["epub"],
-        categories: [],
-        bindings: [],
-      }
-    : null;
-  const isbn = epub?.isbns[0];
-  const found = isbn ? await lookupIsbn(isbn) : null;
-  if (found === null || typeof found === "string") return fromFile;
-  return fromFile ? merge(fromFile, found) : found;
-}
 const CopyParams = z.object({ id: z.string(), copyId: z.string() });
 
 /** Where the signed-in request's files live. */
@@ -298,55 +226,7 @@ const dirs = (c: { var: { ebookDir: string; audiobookDir: string } }) => ({
   audiobookDir: c.var.audiobookDir,
 });
 
-const router = createRouter();
-
-router.use("/uploads", limitFileSize);
-router.use("/:id/files", limitFileSize);
-
-// Images and e-books are not JSON, so these routes stay outside the typed client.
-router.get("/uploads/:upload/cover", async (c) => {
-  const cover = await uploadCover(c.var.db, c.req.param("upload"));
-  return c.body(new Uint8Array(cover), 200, {
-    "cache-control": "private, max-age=86400",
-  });
-});
-
-router.get("/:id/files/:fileId", async (c) => {
-  const file = findFile(c.var.db, c.req.param("id"), c.req.param("fileId"));
-  if (file.format === "audio") {
-    throw new ApiError(
-      400,
-      "bad_request",
-      "An audiobook is fetched track by track",
-    );
-  }
-  const stream = createReadStream(join(c.var.ebookDir, file.path));
-  await new Promise<void>((resolve, reject) => {
-    stream.once("open", () => resolve());
-    stream.once("error", () =>
-      reject(new ApiError(404, "not_found", "The file is missing")),
-    );
-  });
-  const name = downloadName(file.path);
-  const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
-  return c.body(Readable.toWeb(stream) as ReadableStream, 200, {
-    "content-type": mediaTypes[file.format],
-    "content-length": String(file.size),
-    "content-disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
-  });
-});
-
-router.get("/:id/cover", async (c) => {
-  const size = c.req.query("size") === "thumb" ? "thumb" : "full";
-  const image = await readCover(c.var.db, c.req.param("id"), size);
-  return c.body(new Uint8Array(image), 200, {
-    "content-type": "image/jpeg",
-    // Every new cover gets a new URL, so a cached one never goes stale.
-    "cache-control": "private, max-age=31536000, immutable",
-  });
-});
-
-export const booksRoutes = router
+export const booksRoutes = createRouter()
   .openapi(
     createRoute({
       method: "get",
@@ -396,13 +276,13 @@ export const booksRoutes = router
       path: "/",
       tags: ["Books"],
       summary: "Add a book",
-      description: `Creates a book with at most one kind of ownership: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, which is then needed, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (an e-book file uploaded through \`POST /books/uploads\`, or a staged audiobook; one whose upload is not complete gives 409 \`upload_incomplete\`). \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped.
+      description: `Creates a book with at most one kind of ownership: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, which is then needed, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (the id of an upload, \`POST /uploads\`, whose e-book or audiobook becomes the book's file; one that is not complete gives 409 \`upload_incomplete\`, and the upload is deleted once the file is the book's). \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped.
 
 When an ISBN already belongs to a book, the ownership is applied to that book (\`outcome: "known"\`). It is refused with 409 \`isbn_taken\` and the book's id as \`error.bookId\` when no ownership is given, or when a copy is to be added to a book the household already owns; add another copy through \`POST /books/{id}/copies\` instead.
 
 When the ISBNs are new but the title and first author match an existing book, it is refused with 409 \`same_book\` and that book's id as \`error.bookId\`. Send the request again with \`attachTo\` set to that id to add the ISBNs and the ownership to it (\`outcome: "attached"\`), or with \`keepSeparate: true\` to create a new book.
 
-A file of a format the book already has is refused with 409 \`format_exists\`; send \`replace: true\` to replace it. Without ISBNs, an upload also asks \`same_book\` for a matching title and first author. A book without a cover takes the lookup's \`coverUrl\`, or else the EPUB's cover.
+A file of a format the book already has is refused with 409 \`format_exists\`; send \`replace: true\` to replace it. Without ISBNs, an upload also asks \`same_book\` for a matching title and first author. A book without a cover takes the lookup's \`coverUrl\`, or else the cover the upload brings.
 
 \`statusKept\` is true when \`wantToRead\` left an existing reading status unchanged.`,
       request: {
@@ -508,6 +388,40 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
         metadata: titleOrAuthorsChanged,
       });
       return c.json(await getBook(c.var.db, dirs(c), id), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{id}/cover",
+      tags: ["Books"],
+      summary: "Get a book's cover",
+      description:
+        "The address is the book's `coverUrl` or `thumbnailUrl`. Every new cover gets a new `v`, so an image may be kept for good.",
+      request: {
+        params: BookParams,
+        query: z.object({
+          size: z.enum(["full", "thumb"]).optional().openapi({
+            description: "`thumb` for the small image of lists",
+          }),
+          v: z.string().optional().openapi({
+            description: "Which cover; changes with each new one",
+          }),
+        }),
+      },
+      responses: { 200: binary("The cover", ["image/jpeg"]), ...errors },
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const image = await readCover(
+        c.var.db,
+        id,
+        c.req.valid("query").size ?? "full",
+      );
+      return c.body(new Uint8Array(image), 200, {
+        "content-type": "image/jpeg",
+        "cache-control": "private, max-age=31536000, immutable",
+      });
     },
   )
   .openapi(
@@ -660,109 +574,41 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
   .openapi(
     createRoute({
       method: "post",
-      path: "/uploads",
-      tags: ["Books"],
-      summary: "Upload an e-book to add",
-      description: `The first step of adding a book from an EPUB or PDF file of up to ${maxFileBytes / 1024 / 1024} MB. Nothing is saved yet: the file waits for \`POST /books\` with \`upload\` set to the returned \`id\`.
-
-For an EPUB, \`candidate\` is the metadata inside the file completed by a catalogue lookup of its ISBN (null when the file has no title), and \`fileCoverUrl\` its cover. \`candidate.coverUrl\` is only the lookup's. Nothing is read from a PDF.
-
-A file that is already in the library is refused with 409 \`duplicate_file\` and that book's id as \`error.bookId\`; other files than EPUB and PDF with 400 \`unsupported_file\`.`,
-      request: {
-        body: { content: { "multipart/form-data": { schema: FileUpload } } },
-      },
-      responses: {
-        201: json(
-          z.object({
-            id: z.string(),
-            format: z.enum(fileFormats),
-            size: z.number().int(),
-            isProtected: z.boolean(),
-            candidate: Candidate.nullable(),
-            fileCoverUrl: z.string().nullable(),
-          }),
-          "The waiting upload and what was found about the book",
-        ),
-        ...errors,
-        ...fileErrors,
-      },
-    }),
-    async (c) => {
-      const { file } = c.req.valid("form");
-      const upload = inspect(
-        c.var.db,
-        new Uint8Array(await file.arrayBuffer()),
-      );
-      const id = await stageUpload(c.var.db, upload);
-      return c.json(
-        {
-          id,
-          format: upload.format,
-          size: upload.bytes.length,
-          isProtected: upload.epub?.isProtected ?? false,
-          candidate: await candidateOf(upload).then(
-            (found) => found && withGuesses(c.var.db, found),
-          ),
-          fileCoverUrl: upload.epub?.cover
-            ? `/api/v1/books/uploads/${id}/cover`
-            : null,
-        },
-        201,
-      );
-    },
-  )
-  .openapi(
-    createRoute({
-      method: "post",
       path: "/{id}/files",
       tags: ["Books"],
-      summary: "Add an e-book file to a book",
-      description: `Stores an EPUB or PDF of up to ${maxFileBytes / 1024 / 1024} MB as the book's file of that format and writes the book's title, authors and cover into an EPUB. A format the book already has is refused with 409 \`format_exists\` unless \`replace\` is true. A file already in the library is refused with 409 \`duplicate_file\` and that book's id as \`error.bookId\`.`,
+      summary: "Add a file to a book",
+      description:
+        "Gives the book the e-book or audiobook of the upload `upload` (`POST /uploads`) and deletes the upload. An EPUB gets the book's title, authors and cover written into it; a book without a cover takes the one the upload brings, and an audiobook sets the book's length. A format the book already has is refused with 409 `format_exists` unless `replace` is true. A file already in the library is refused with 409 `duplicate_file` and that book's id as `error.bookId`; an upload that is not complete with 409 `upload_incomplete`.",
       request: {
         params: BookParams,
-        query: z.object({ replace: z.stringbool().optional() }),
-        body: { content: { "multipart/form-data": { schema: FileUpload } } },
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({
+                upload: z.string(),
+                replace: z.boolean().optional(),
+              }),
+            },
+          },
+        },
       },
       responses: {
         201: json(Book, "The book with its files"),
         ...errors,
-        ...fileErrors,
       },
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      const { file } = c.req.valid("form");
-      const upload = inspect(
+      const { upload, replace } = c.req.valid("json");
+      const pending = await pendingUpload(
         c.var.db,
-        new Uint8Array(await file.arrayBuffer()),
-      );
-      await attachFile(
-        c.var.db,
-        c.var.ebookDir,
+        dirs(c),
         c.var.user.id,
-        id,
         upload,
-        c.req.valid("query").replace,
       );
+      await pending.attach(id, replace);
+      await pending.discard();
       return c.json(await getBook(c.var.db, dirs(c), id), 201);
-    },
-  )
-  .openapi(
-    createRoute({
-      method: "delete",
-      path: "/{id}/files/{fileId}",
-      tags: ["Books"],
-      summary: "Remove an e-book file",
-      description:
-        "Deletes the file from the e-book folder (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened. Download a file with `GET /books/{id}/files/{fileId}`.",
-      request: { params: FileParams },
-      responses: {
-        200: json(z.object({ bookKept: z.boolean() }), "The file is gone"),
-        ...errors,
-      },
-    }),
-    async (c) => {
-      const { id, fileId } = c.req.valid("param");
-      return c.json(await removeFile(c.var.db, dirs(c), id, fileId), 200);
     },
   );

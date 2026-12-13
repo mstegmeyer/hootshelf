@@ -11,12 +11,18 @@ import {
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTestApp } from "../../test/app.ts";
-import { maxPieceBytes, maxTrackBytes } from "./uploads.ts";
+import { buildEpub, buildPdf, image } from "../../test/epub.ts";
+import { maxPieceBytes, maxTrackBytes } from "./service.ts";
 
 const fixture = (name: string) =>
-  readFileSync(join(import.meta.dirname, "fixtures", name));
+  readFileSync(join(import.meta.dirname, "../audiobooks/fixtures", name));
 
-type State = { files: { name: string; size: number; complete: boolean }[] };
+type State = {
+  id: string;
+  files: { name: string; size: number; complete: boolean }[];
+  contents: Record<string, unknown> | null;
+  error?: { code: string; bookId?: string };
+};
 type Piece = { size: number; complete: boolean; error?: { code: string } };
 
 async function setup(env: Record<string, string> = {}) {
@@ -24,17 +30,16 @@ async function setup(env: Record<string, string> = {}) {
   const token = await t.setupAdmin();
   const headers = { authorization: `Bearer ${token}` };
   const create = async () => {
-    const res = await t.app.request("/api/v1/audiobooks/uploads", {
+    const res = await t.request("/api/v1/uploads", {
       method: "POST",
-      headers,
+      token,
+      body: {},
     });
     expect(res.status).toBe(201);
     return ((await res.json()) as { id: string }).id;
   };
   const state = async (id: string) => {
-    const res = await t.app.request(`/api/v1/audiobooks/uploads/${id}`, {
-      headers,
-    });
+    const res = await t.app.request(`/api/v1/uploads/${id}`, { headers });
     return { status: res.status, body: (await res.json()) as State };
   };
   const put = async (
@@ -49,14 +54,15 @@ async function setup(env: Record<string, string> = {}) {
       offset: String(offset),
       total: String(total),
     });
-    const res = await t.app.request(
-      `/api/v1/audiobooks/uploads/${id}/files?${query}`,
-      { method: "PUT", headers, body: new Blob([bytes]) },
-    );
+    const res = await t.app.request(`/api/v1/uploads/${id}/files?${query}`, {
+      method: "PUT",
+      headers,
+      body: new Blob([bytes]),
+    });
     return { status: res.status, body: (await res.json()) as Piece };
   };
   const folder = (id: string) => join(t.audiobookDir, "_uploads", id);
-  return { ...t, create, state, put, folder };
+  return { ...t, token, create, state, put, folder };
 }
 
 const pieceSize = 3000;
@@ -79,8 +85,8 @@ describe("receiving pieces", () => {
     const { create, state, put, folder } = await setup();
     const bytes = fixture("01 one.mp3");
     const id = await create();
-    expect(id).toMatch(/^[0-9a-f-]{36}\.audio$/);
-    expect((await state(id)).body).toEqual({ files: [] });
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await state(id)).body).toEqual({ id, files: [], contents: null });
     for (let at = 0; at < bytes.length; at += pieceSize) {
       const piece = bytes.subarray(at, at + pieceSize);
       const last = at + pieceSize >= bytes.length;
@@ -97,7 +103,7 @@ describe("receiving pieces", () => {
 
   it("answers 404 for an unknown upload", async () => {
     const { state, put } = await setup();
-    const id = "00000000-0000-4000-8000-000000000000.audio";
+    const id = "00000000-0000-4000-8000-000000000000";
     expect((await state(id)).status).toBe(404);
     expect((await put(id, "a.mp3", 0, 3, Buffer.from("abc"))).status).toBe(404);
     expect((await state("nothing")).status).toBe(404);
@@ -172,7 +178,7 @@ describe("receiving pieces", () => {
     expect((await put(id, "a.mp3", 0, 3, Buffer.from("abc"))).status).toBe(200);
   });
 
-  it("refuses a file that is not audio", async () => {
+  it("refuses a file that is no e-book or audio", async () => {
     const { create, put } = await setup();
     const id = await create();
     const res = await put(id, "notes.txt", 0, 3, Buffer.from("abc"));
@@ -252,5 +258,97 @@ describe("receiving pieces", () => {
     truncateSync(big, 1024 ** 3 + 1);
     const res = await put(id, "a.mp3", 0, 1, Buffer.from("x"));
     expect(res.status).toBe(507);
+  });
+});
+
+describe("what an upload holds", () => {
+  it("holds nothing to show until every file is complete", async () => {
+    const { create, state, put } = await setup();
+    const bytes = fixture("01 one.mp3");
+    const id = await create();
+    await put(id, "01 one.mp3", 0, bytes.length, bytes.subarray(0, pieceSize));
+    expect((await state(id)).body.contents).toBeNull();
+  });
+
+  it("shows sent audio files as an audiobook", async () => {
+    const { create, state, put } = await setup();
+    const id = await create();
+    for (const name of ["01 one.mp3", "02 two.mp3"]) {
+      const bytes = fixture(name);
+      await put(id, name, 0, bytes.length, bytes);
+    }
+    expect((await state(id)).body.contents).toMatchObject({
+      kind: "audiobook",
+      name: "Audiobook",
+      tracks: 2,
+      candidate: { title: "Two Files", authors: ["Ada Author"] },
+    });
+  });
+
+  it("shows an EPUB as an e-book with its cover", async () => {
+    const { create, state, put, request, token } = await setup();
+    const epub = buildEpub({
+      title: "The Name of the Rose",
+      authors: ["Umberto Eco"],
+      cover: { data: await image("png"), type: "image/png" },
+    });
+    const id = await create();
+    await put(id, "Rose.epub", 0, epub.length, epub);
+    const { contents } = (await state(id)).body;
+    expect(contents).toMatchObject({
+      kind: "ebook",
+      name: "Rose.epub",
+      format: "epub",
+      size: epub.length,
+      isProtected: false,
+      candidate: { title: "The Name of the Rose", authors: ["Umberto Eco"] },
+      coverUrl: `/api/v1/uploads/${id}/cover`,
+    });
+    const cover = await request(contents?.coverUrl as string, { token });
+    expect(cover.headers.get("content-type")).toBe("image/png");
+  });
+
+  it("holds an e-book on its own", async () => {
+    const { create, put } = await setup();
+    const pdf = buildPdf();
+    const audio = fixture("01 one.mp3");
+    const ebookFirst = await create();
+    await put(ebookFirst, "a.pdf", 0, pdf.length, pdf);
+    const refused = await put(ebookFirst, "b.pdf", 0, pdf.length, pdf);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error?.code).toBe("too_many_files");
+    expect(
+      (await put(ebookFirst, "a.mp3", 0, audio.length, audio)).status,
+    ).toBe(409);
+
+    const audioFirst = await create();
+    await put(audioFirst, "a.mp3", 0, audio.length, audio);
+    expect((await put(audioFirst, "a.pdf", 0, pdf.length, pdf)).status).toBe(
+      409,
+    );
+  });
+
+  it("caps an e-book at 300 MB", async () => {
+    const { create, put } = await setup();
+    const id = await create();
+    const res = await put(id, "a.pdf", 0, 300 * 1024 * 1024 + 1, buildPdf());
+    expect(res.status).toBe(413);
+  });
+
+  it("refuses files the library has", async () => {
+    const { create, state, put, upload, token, request } = await setup();
+    const pdf = buildPdf();
+    const first = await upload(token, [{ name: "a.pdf", bytes: pdf }]);
+    const added = await request("/api/v1/books", {
+      method: "POST",
+      token,
+      body: { title: "Scan", upload: first },
+    });
+    const { id: bookId } = (await added.json()) as { id: string };
+    const again = await create();
+    await put(again, "a.pdf", 0, pdf.length, pdf);
+    const res = await state(again);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatchObject({ code: "duplicate_file", bookId });
   });
 });

@@ -27,14 +27,11 @@ async function setup() {
     return res.body as Book;
   };
   const addFile = async (bookId: string) => {
-    const form = new FormData();
-    form.append("file", new Blob([buildPdf()]), "book.pdf");
-    const res = await app.app.request(`/api/v1/books/${bookId}/files`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: form,
-    });
-    if (res.status !== 201) throw new Error(await res.text());
+    const upload = await app.upload(token, [
+      { name: "book.pdf", bytes: buildPdf() },
+    ]);
+    const res = await call(`/books/${bookId}/files`, "POST", { upload });
+    if (res.status !== 201) throw new Error(JSON.stringify(res.body));
   };
   const pull = async (have?: Record<string, string>, format = 1) => {
     const res = await call("/sync/pull", "POST", { format, have });

@@ -68,6 +68,47 @@ export function createTestApp(env: Record<string, string> = {}) {
     return { res, token: res.headers.get("set-auth-token") };
   };
 
+  /** Starts an upload as the user of `token` and returns its id. */
+  const startUpload = async (token: string, from: { import?: string } = {}) => {
+    const res = await request("/api/v1/uploads", {
+      method: "POST",
+      token,
+      body: from,
+    });
+    if (res.status !== 201) throw new Error(`upload failed: ${res.status}`);
+    return ((await res.json()) as { id: string }).id;
+  };
+
+  /**
+   * Uploads the files, each in one piece, and returns the upload's id. A
+   * refused piece throws with the error the server answered.
+   */
+  const upload = async (
+    token: string,
+    files: { name: string; bytes: Uint8Array }[],
+  ) => {
+    const id = await startUpload(token);
+    for (const { name, bytes } of files) {
+      const query = new URLSearchParams({
+        name,
+        offset: "0",
+        total: String(bytes.length),
+      });
+      const res = await app.request(`/api/v1/uploads/${id}/files?${query}`, {
+        method: "PUT",
+        headers: { authorization: `Bearer ${token}` },
+        body: new Blob([bytes as Uint8Array<ArrayBuffer>]),
+      });
+      if (res.status !== 200) {
+        throw Object.assign(new Error(`piece refused: ${res.status}`), {
+          status: res.status,
+          body: await res.json(),
+        });
+      }
+    }
+    return id;
+  };
+
   return {
     app,
     auth,
@@ -77,5 +118,7 @@ export function createTestApp(env: Record<string, string> = {}) {
     request,
     setupAdmin,
     signIn,
+    startUpload,
+    upload,
   };
 }

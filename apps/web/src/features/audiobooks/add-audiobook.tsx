@@ -9,15 +9,29 @@ import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "../books/book-cover";
-import { importQuery, type StagedAudiobook, stageAudiobook } from "./queries";
+import {
+  importQuery,
+  stage as readUpload,
+  type Staged,
+  type StagedAudiobook,
+  stageImport,
+} from "../uploads/queries";
 import {
   audioTypes,
   cancelRememberedUpload,
   type Progress,
   UploadStopped,
   uploadAudiobook,
-} from "./upload";
+} from "../uploads/upload";
 import { UploadProgress } from "./upload-progress";
+
+/** The audiobook an upload holds; audio files never make an e-book. */
+function audiobook(staged: Staged): StagedAudiobook {
+  if (staged.kind !== "audiobook") {
+    throw new ApiError(400, "unsupported_file", "Not an audiobook");
+  }
+  return staged;
+}
 
 /** Why an audiobook was not taken, with a link to the book that has it. */
 export function AudiobookError({
@@ -78,7 +92,7 @@ export function AddAudiobook({
   const [progress, setProgress] = useState<Progress>();
   const [continued, setContinued] = useState(false);
   const stage = useMutation({
-    mutationFn: stageAudiobook,
+    mutationFn: async (name: string) => audiobook(await stageImport(name)),
     onSuccess: onStaged,
   });
   const upload = useMutation({
@@ -94,7 +108,7 @@ export function AddAudiobook({
             setContinued(found.resumed);
           },
         });
-        return await stageAudiobook(id);
+        return audiobook(await readUpload(id));
       } finally {
         abort.current = null;
         setProgress(undefined);
@@ -198,13 +212,13 @@ export function AddAudiobook({
           <ul className="rounded-xl border border-border bg-surface">
             {items.map((item) => (
               <li
-                key={item.id}
+                key={item.name}
                 className="border-border border-t first:border-t-0"
               >
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => stage.mutate(item.id)}
+                  onClick={() => stage.mutate(item.name)}
                   className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left hover:bg-sidebar disabled:opacity-60"
                 >
                   <Headphones

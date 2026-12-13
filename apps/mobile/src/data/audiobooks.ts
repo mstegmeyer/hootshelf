@@ -6,7 +6,7 @@ function extensionOf(path: string) {
   return dot < 0 ? "" : path.slice(dot + 1).toLowerCase();
 }
 
-/** An audiobook's tracks and chapters from the local copy, as `GET /audiobooks/{fileId}` lists them (without the track addresses); `size` is the file's, `ext` the track's file name extension. */
+/** An audiobook's tracks and chapters from the local copy, as `GET /files/{fileId}/tracks` lists them (without the track addresses); `size` is the file's, `ext` the track's file name extension. */
 export function getAudiobook(db: LocalDb, fileId: string) {
   const file = db.select().from(bookFile).where(eq(bookFile.id, fileId)).get();
   if (file?.format !== "audio") return null;

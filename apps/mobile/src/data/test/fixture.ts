@@ -251,13 +251,32 @@ const pdf = () =>
     "book.pdf",
   );
 
+/** Sends a PDF as an upload, in one piece, and returns the upload's id. */
+async function uploadPdf(api: Api) {
+  const { id } = await ok(api.uploads.$post({ json: {} }));
+  const bytes = new Uint8Array(await pdf().arrayBuffer());
+  await ok(
+    api.uploads[":id"].files.$put(
+      {
+        param: { id },
+        query: {
+          name: "book.pdf",
+          offset: "0",
+          total: String(bytes.length),
+        },
+      },
+      { init: { body: bytes } },
+    ),
+  );
+  return id;
+}
+
 /** Uploads a PDF as the book's file and returns the file's id. */
 export async function addPdf(api: Api, bookId: string) {
   const book = await ok(
     api.books[":id"].files.$post({
       param: { id: bookId },
-      query: {},
-      form: { file: pdf() },
+      json: { upload: await uploadPdf(api) },
     }),
   );
   return book.files.find((file) => file.format === "pdf")?.id ?? "";
@@ -402,25 +421,18 @@ export async function buildLibrary(server: TestApp) {
     isbns: ["9783522202107"],
     copy: { locationId: shelf, format: "hardcover" },
   });
-  await ok(
-    api.books[":id"].files.$post({
-      param: { id: momo.id },
-      query: {},
-      form: { file: pdf() },
-    }),
-  );
+  await addPdf(api, momo.id);
   await ok(
     api.books[":id"].cover.$put({
       param: { id: momo.id },
       form: { file: png() },
     }),
   );
-  const staged = await ok(api.books.uploads.$post({ form: { file: pdf() } }));
   const ebook = await add({
     title: "Ebook Only",
     authors: ["Cory Doctorow"],
     pageCount: 200,
-    upload: staged.id,
+    upload: await uploadPdf(api),
   });
   const borrowed = await add({
     title: "Borrowed Book",
@@ -808,14 +820,22 @@ const audioFixtures = decodeURIComponent(
   ).pathname,
 );
 
-/** Puts a folder of mp3 fixtures in the server's import folder; returns its upload id. */
-function stageAudiobook(server: TestApp, name: string, files: string[]) {
+/**
+ * Puts a folder of mp3 fixtures in the server's import folder and returns
+ * the id of an upload of it.
+ */
+async function stageAudiobook(
+  server: TestApp,
+  api: Api,
+  name: string,
+  files: string[],
+) {
   const folder = join(server.audiobookDir, "_import", name);
   mkdirSync(folder, { recursive: true });
   for (const file of files) {
     cpSync(join(audioFixtures, file), join(folder, file));
   }
-  return `import.${Buffer.from(name).toString("base64url")}`;
+  return (await ok(api.uploads.$post({ json: { import: name } }))).id;
 }
 
 /**
@@ -833,7 +853,7 @@ export async function addAudiobooks(
         title: "Audio Only Form",
         authors: ["Ada Author"],
         pageCount: 300,
-        upload: stageAudiobook(server, "Two Files", [
+        upload: await stageAudiobook(server, api, "Two Files", [
           "01 one.mp3",
           "02 two.mp3",
         ]),
@@ -846,7 +866,9 @@ export async function addAudiobooks(
         title: "Audio And PDF",
         authors: ["Ada Author"],
         pageCount: 200,
-        upload: stageAudiobook(server, "Second Files", ["chaptered.mp3"]),
+        upload: await stageAudiobook(server, api, "Second Files", [
+          "chaptered.mp3",
+        ]),
       },
     }),
   );

@@ -20,17 +20,24 @@ function filledFolders() {
   return [a, b] as [string, string];
 }
 
-async function upload(env: Record<string, string>, bytes: number) {
-  const t = createTestApp(env);
+/** Sends the first piece of an e-book of `total` bytes. */
+async function firstPiece(t: ReturnType<typeof createTestApp>, total: number) {
   const token = await t.setupAdmin();
-  const form = new FormData();
-  form.append("file", new Blob([new Uint8Array(bytes)]), "book.epub");
-  return t.app.request("/api/v1/books/uploads", {
-    method: "POST",
+  const id = await t.startUpload(token);
+  const query = new URLSearchParams({
+    name: "book.epub",
+    offset: "0",
+    total: String(total),
+  });
+  return t.app.request(`/api/v1/uploads/${id}/files?${query}`, {
+    method: "PUT",
     headers: { authorization: `Bearer ${token}` },
-    body: form,
+    body: new Blob([new Uint8Array(Math.min(total, 10))]),
   });
 }
+
+const upload = (env: Record<string, string>, total: number) =>
+  firstPiece(createTestApp(env), total);
 
 describe("demo limits", () => {
   it("refuses files once the folders are full", async () => {
@@ -50,17 +57,10 @@ describe("demo limits", () => {
     const audiobookDir = mkdtempSync(join(tmpdir(), "demo-audiobooks-"));
     folders.push(audiobookDir);
     const t = createTestApp({ DEMO: "on", AUDIOBOOK_DIR: audiobookDir });
-    const token = await t.setupAdmin();
     const big = join(audiobookDir, "big");
     writeFileSync(big, "");
     truncateSync(big, demoMaxTotalBytes + 1);
-    const form = new FormData();
-    form.append("file", new Blob([new Uint8Array(10)]), "book.epub");
-    const res = await t.app.request("/api/v1/books/uploads", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: form,
-    });
+    const res = await firstPiece(t, 10);
     expect(res.status).toBe(507);
   });
 
