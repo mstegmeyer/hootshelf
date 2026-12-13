@@ -347,6 +347,7 @@ const config: ExpoConfig = {
   userInterfaceStyle: "light",
   icon: "./assets/icon.png",
   ios: {
+    icon: "./assets/AppIcon.icon",
     supportsTablet: true,
     bundleIdentifier: "dev.stegmeyer.hootshelf",
     // Not "light" as above: that Info.plist key also holds the screen's traits
