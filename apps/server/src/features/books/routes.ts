@@ -65,7 +65,11 @@ const demoFileLimit = fileSizeLimit(demoMaxFileBytes);
 
 const limitFileSize = createMiddleware<AppEnv>(async (c, next) => {
   if (!c.var.demo) return normalFileLimit(c, next);
-  await assertRoom([dirname(c.var.db.$client.name), c.var.ebookDir]);
+  await assertRoom([
+    dirname(c.var.db.$client.name),
+    c.var.ebookDir,
+    c.var.audiobookDir,
+  ]);
   return demoFileLimit(c, next);
 });
 

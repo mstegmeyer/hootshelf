@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTestApp } from "../../test/app.ts";
-import { assertRoom } from "./limits.ts";
+import { assertRoom, demoMaxTotalBytes } from "./limits.ts";
 
 const folders: string[] = [];
 afterEach(() => {
@@ -44,6 +44,24 @@ describe("demo limits", () => {
   it("allows files while there is room", async () => {
     const [a, b] = filledFolders();
     await expect(assertRoom([a, b], 5000)).resolves.toBeUndefined();
+  });
+
+  it("counts the audiobook folder towards the room", async () => {
+    const audiobookDir = mkdtempSync(join(tmpdir(), "demo-audiobooks-"));
+    folders.push(audiobookDir);
+    const t = createTestApp({ DEMO: "on", AUDIOBOOK_DIR: audiobookDir });
+    const token = await t.setupAdmin();
+    const big = join(audiobookDir, "big");
+    writeFileSync(big, "");
+    truncateSync(big, demoMaxTotalBytes + 1);
+    const form = new FormData();
+    form.append("file", new Blob([new Uint8Array(10)]), "book.epub");
+    const res = await t.app.request("/api/v1/books/uploads", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: form,
+    });
+    expect(res.status).toBe(507);
   });
 
   it("caps a file at 20 MB in demo mode", async () => {

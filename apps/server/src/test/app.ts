@@ -21,7 +21,7 @@ export function createTestApp(env: Record<string, string> = {}) {
     ...env,
     DATA_DIR: dataDir,
     EBOOK_DIR: join(dataDir, "ebook"),
-    AUDIOBOOK_DIR: join(dataDir, "audiobook"),
+    AUDIOBOOK_DIR: env.AUDIOBOOK_DIR ?? join(dataDir, "audiobook"),
   });
   const db = openDatabase(config.dataDir);
   const auth = createAuth(db, config);

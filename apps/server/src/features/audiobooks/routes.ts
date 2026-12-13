@@ -214,7 +214,7 @@ export const audiobooksRoutes = router
         .from(bookFile)
         .where(eq(bookFile.id, fileId))
         .all();
-      if (!file || file.format !== "audio") {
+      if (file?.format !== "audio") {
         throw new ApiError(404, "not_found", "The audiobook does not exist");
       }
       const tracks = c.var.db

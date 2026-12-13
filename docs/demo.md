@@ -13,8 +13,8 @@ accounts and say when the demo resets.
 | `theo@example.com` | member | `hootshelf` |
 
 The demo accounts cannot be locked out: their password, address and role are
-fixed. Uploads are capped at 20 MB per file and 1 GB for the data and e-book
-folders together.
+fixed. Uploads are capped at 20 MB per file and 1 GB for the data, e-book and
+audiobook folders together.
 
 ## Compose file
 
