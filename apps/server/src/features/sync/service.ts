@@ -5,6 +5,8 @@ import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import {
   account,
+  audioChapter,
+  audioTrack,
   book,
   bookFile,
   bookIdentifier,
@@ -170,6 +172,8 @@ export const neverExported = [
   // Private to its owner and rewritten on every page turn; phones fetch
   // their own through the reading routes.
   hidden(readingPosition, "all"),
+  hidden(audioTrack, "all"),
+  hidden(audioChapter, "all"),
 ];
 
 export const syncFormats = Object.keys(formats).map(Number);

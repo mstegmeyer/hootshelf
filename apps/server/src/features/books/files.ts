@@ -17,7 +17,7 @@ import type { Db } from "../../db/client.ts";
 import {
   book,
   bookFile,
-  type fileFormats,
+  type ebookFormats,
   reading,
   readingProgress,
 } from "../../db/schema.ts";
@@ -31,7 +31,7 @@ import {
 } from "./epub.ts";
 import { deleteBookIfUnreferenced } from "./service.ts";
 
-export type FileFormat = (typeof fileFormats)[number];
+export type FileFormat = (typeof ebookFormats)[number];
 
 export const maxFileBytes = 300 * 1024 * 1024;
 
@@ -443,6 +443,7 @@ export async function syncFiles(
     .where(eq(bookFile.bookId, bookId))
     .all();
   for (const file of files) {
+    if (file.format === "audio") continue;
     if (!existsSync(join(ebookDir, file.path))) continue;
     const path = freePath(db, ebookDir, target, file.format, file);
     if (path !== file.path) {

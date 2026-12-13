@@ -221,9 +221,13 @@ export const copy = sqliteTable(
   ],
 );
 
-export const fileFormats = ["epub", "pdf"] as const;
+export const ebookFormats = ["epub", "pdf"] as const;
+export const fileFormats = [...ebookFormats, "audio"] as const;
 
-/** An e-book file in the e-book folder. */
+/**
+ * An e-book file in the e-book folder, or an audiobook: a folder of tracks in
+ * the audiobook folder.
+ */
 export const bookFile = sqliteTable(
   "book_file",
   {
@@ -232,7 +236,8 @@ export const bookFile = sqliteTable(
       .notNull()
       .references(() => book.id, { onDelete: "restrict" }),
     format: text("format", { enum: fileFormats }).notNull(),
-    // Relative to the e-book folder, with "/" separators.
+    // Relative to the e-book folder (the audiobook folder for an audiobook),
+    // with "/" separators.
     path: text("path").notNull().unique(),
     size: integer("size").notNull(),
     // Of the file as it is on disk, which differs from the upload once
@@ -252,7 +257,49 @@ export const bookFile = sqliteTable(
     uniqueIndex("book_file_book_format_idx").on(t.bookId, t.format),
     index("book_file_sha256_idx").on(t.sha256),
     index("book_file_upload_sha256_idx").on(t.uploadSha256),
-    check("book_file_format_check", sql`${t.format} in ('epub', 'pdf')`),
+    check(
+      "book_file_format_check",
+      sql`${t.format} in ('epub', 'pdf', 'audio')`,
+    ),
+  ],
+);
+
+export const audioTrack = sqliteTable(
+  "audio_track",
+  {
+    id: id(),
+    fileId: text("file_id")
+      .notNull()
+      .references(() => bookFile.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    // Relative to the audiobook's folder, with "/" separators.
+    path: text("path").notNull(),
+    size: integer("size").notNull(),
+    // Milliseconds.
+    duration: integer("duration").notNull(),
+    sha256: text("sha256").notNull(),
+    title: text("title").notNull(),
+  },
+  (t) => [
+    uniqueIndex("audio_track_file_position_idx").on(t.fileId, t.position),
+    index("audio_track_sha256_idx").on(t.sha256),
+  ],
+);
+
+export const audioChapter = sqliteTable(
+  "audio_chapter",
+  {
+    id: id(),
+    fileId: text("file_id")
+      .notNull()
+      .references(() => bookFile.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    title: text("title").notNull(),
+    // Milliseconds on the whole audiobook's line.
+    start: integer("start").notNull(),
+  },
+  (t) => [
+    uniqueIndex("audio_chapter_file_position_idx").on(t.fileId, t.position),
   ],
 );
 

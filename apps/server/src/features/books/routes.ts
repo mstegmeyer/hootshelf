@@ -283,6 +283,13 @@ router.get("/uploads/:upload/cover", async (c) => {
 
 router.get("/:id/files/:fileId", async (c) => {
   const file = findFile(c.var.db, c.req.param("id"), c.req.param("fileId"));
+  if (file.format === "audio") {
+    throw new ApiError(
+      400,
+      "bad_request",
+      "An audiobook is fetched track by track",
+    );
+  }
   const stream = createReadStream(join(c.var.ebookDir, file.path));
   await new Promise<void>((resolve, reject) => {
     stream.once("open", () => resolve());
