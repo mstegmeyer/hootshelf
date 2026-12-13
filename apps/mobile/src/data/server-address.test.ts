@@ -22,11 +22,11 @@ describe("serverOrigin", () => {
     );
   });
 
-  test("lower-cases the scheme and trims whitespace", () => {
-    expect(serverOrigin("  HTTPS://books.example.net \n")).toBe(
+  test("lower-cases the scheme and host and trims whitespace", () => {
+    expect(serverOrigin("  HTTPS://Books.Example.Net \n")).toBe(
       "https://books.example.net",
     );
-    expect(serverOrigin("HTTP://nas.local")).toBe("http://nas.local");
+    expect(serverOrigin("HTTP://NAS.LOCAL")).toBe("http://nas.local");
   });
 
   test("drops credentials, path, query and fragment", () => {

@@ -3,18 +3,27 @@ import { Stack } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { serverOrigin } from "../../data/server-address.ts";
 import { colors } from "../../theme.ts";
 import { sectionTitle } from "../books/section.tsx";
 import { Field, PrimaryButton } from "../connect/form-controls.tsx";
+import {
+  checkTimeoutSeconds,
+  type VerifySameServerResult,
+  verifySameServer,
+} from "../connect/server.ts";
 import { errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
-import { useSession } from "../session/session.ts";
+import { changeServer, getSession, useSession } from "../session/session.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
-import { useServerReachable } from "../sync/refresh.ts";
+import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { postAuth, updateSession } from "./auth-call.ts";
 
-/** Your name and password, as the web's account page. */
+/**
+ * Your name and password, as the web's account page, and the server the
+ * phone is signed in to.
+ */
 export function AccountScreen() {
   const { t } = useTranslation("account");
   const reachable = useServerReachable();
@@ -30,6 +39,7 @@ export function AccountScreen() {
         keyboardDismissMode="interactive"
       >
         <Text style={styles.subtitle}>{t("subtitle")}</Text>
+        <ServerCard />
         <NameCard reachable={reachable} />
         <PasswordCard reachable={reachable} />
         {!reachable && <NeedsServerHint />}
@@ -65,6 +75,78 @@ function Saved({ text }: { text: string }) {
     <Text style={styles.saved} accessibilityRole="alert">
       {text}
     </Text>
+  );
+}
+
+function ServerCard() {
+  const { t } = useTranslation(["account", "connect", "common"]);
+  const current = useSession().server ?? "";
+  const [address, setAddress] = useState(current);
+
+  const trimmed = address.trim();
+  const unchanged =
+    trimmed === "" || serverOrigin(trimmed) === serverOrigin(current);
+
+  const save = useMutation({
+    mutationFn: async (next: string): Promise<VerifySameServerResult> => {
+      const { token, user } = getSession();
+      if (token === null || user === null) {
+        return { ok: false, problem: "differentServer" };
+      }
+      const result = await verifySameServer(next, token, user.id);
+      const active = getSession();
+      if (result.ok && active.token === token && active.user?.id === user.id) {
+        changeServer(result.origin);
+        setAddress(result.origin);
+        void refresh();
+      }
+      return result;
+    },
+  });
+
+  const failure = save.data && !save.data.ok ? save.data : null;
+  const refusal = failure
+    ? failure.problem === "differentServer"
+      ? t("differentServer")
+      : failure.problem === "unreachable"
+        ? `${t("connect:problems.unreachable")}\n${
+            failure.reason ??
+            t("connect:problems.noAnswer", { seconds: checkTimeoutSeconds })
+          }`
+        : t(`connect:problems.${failure.problem}`)
+    : null;
+
+  const submit = () => {
+    if (!unchanged && !save.isPending) save.mutate(trimmed);
+  };
+
+  return (
+    <Card title={t("serverTitle")} intro={t("serverIntro")}>
+      <Field
+        label={t("connect:address")}
+        value={address}
+        onChangeText={(value) => {
+          setAddress(value);
+          save.reset();
+        }}
+        placeholder={t("connect:addressPlaceholder")}
+        editable={!save.isPending}
+        keyboardType="url"
+        textContentType="URL"
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="done"
+        onSubmitEditing={submit}
+      />
+      <RefusalText message={refusal} />
+      {save.data?.ok && <Saved text={t("serverSaved")} />}
+      <PrimaryButton
+        label={t("common:form.save")}
+        busy={save.isPending}
+        disabled={unchanged}
+        onPress={submit}
+      />
+    </Card>
   );
 }
 

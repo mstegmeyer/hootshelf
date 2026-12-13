@@ -21,7 +21,7 @@ function parseOrigin(input: string): ParsedOrigin | undefined {
   );
   const hostAndPort = /^(\[[^\]]*\]|[^:]*)(?::(\d*))?$/.exec(authority);
   if (hostAndPort === null) return undefined;
-  const host = hostAndPort[1] ?? "";
+  const host = (hostAndPort[1] ?? "").toLowerCase();
   const port = hostAndPort[2] ?? "";
 
   const isValidHost = host.startsWith("[")

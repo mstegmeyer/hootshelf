@@ -44,7 +44,11 @@ export async function downloadAutomatically(
   try {
     // Planned again before each file, so that a removal, a status change or
     // signing out during the pass counts.
-    while (downloadsGeneration() === started && getSession().token === token) {
+    while (
+      downloadsGeneration() === started &&
+      getSession().server === server &&
+      getSession().token === token
+    ) {
       const plan = withoutHeld(
         planAutomaticDownloads(localDb, userId, {
           opensPdf: process.env.EXPO_OS === "ios",

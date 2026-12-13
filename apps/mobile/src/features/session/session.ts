@@ -3,9 +3,10 @@ import { useSyncExternalStore } from "react";
 import { wipe } from "../../data/sync.ts";
 import { localDb } from "../../local-db.ts";
 import { clearThumbnails } from "../books/thumbnails.ts";
+import type { User } from "../connect/server.ts";
 import { clearDownloads } from "../downloads/files.ts";
 
-export type User = { id: string; name: string; role: string };
+export type { User };
 
 export type Session = {
   /** The server's origin; it stays after signing out. */
@@ -65,6 +66,15 @@ export function signedIn(server: string, token: string, user: User) {
     clearDownloads();
   }
   update({ server, token, user });
+}
+
+/**
+ * Updates the server origin while keeping the session and the phone's local
+ * copy. Only call after verifying the new address belongs to the same server.
+ */
+export function changeServer(server: string) {
+  if (!isSignedIn(session) || session.server === server) return;
+  update({ ...session, server });
 }
 
 /** The server no longer accepts the token. */

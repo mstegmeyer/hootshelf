@@ -818,6 +818,25 @@ describe("overlapping runs", () => {
     expect(instanceRequests(h)).toBe(1);
   });
 
+  test("uses the latest server address for a queued further run", async () => {
+    const h = await setup();
+    const pull = holdFirstPull(h);
+    const first = sync(h.db, h.server);
+    await pull.reached;
+
+    const unreachableServer = {
+      ...h.server,
+      fetch: (() => Promise.reject(new Error("down"))) as typeof fetch,
+    };
+    const queuedOld = sync(h.db, unreachableServer);
+    const queuedNew = sync(h.db, h.server);
+    pull.release();
+
+    expect(await first).toEqual({ status: "synced" });
+    expect(await queuedOld).toEqual({ status: "synced" });
+    expect(await queuedNew).toEqual({ status: "synced" });
+  });
+
   test("do not stay stuck after a run that rejects", async () => {
     const h = await setup();
     const pull = holdFirstPull(h);

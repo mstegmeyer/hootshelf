@@ -91,6 +91,8 @@ type Slot = {
   current: Promise<SyncResult>;
   /** The one further run that every call during `current` shares. */
   next?: Promise<SyncResult>;
+  /** The latest server target requested for `next`. */
+  nextServer?: Server;
 };
 
 const slots = new WeakMap<LocalDb, Slot>();
@@ -118,6 +120,7 @@ function startRun(db: LocalDb, server: Server): Slot {
 export function sync(db: LocalDb, server: Server): Promise<SyncResult> {
   const slot = slots.get(db);
   if (!slot) return startRun(db, server).current;
+  slot.nextServer = server;
   if (slot.next) return slot.next;
   const wipesWhenAsked = wipes.get(db) ?? 0;
   slot.next = slot.current
@@ -129,7 +132,7 @@ export function sync(db: LocalDb, server: Server): Promise<SyncResult> {
       // The copy and the session this run was asked for are gone.
       (wipes.get(db) ?? 0) !== wipesWhenAsked
         ? signedOut
-        : startRun(db, server).current,
+        : startRun(db, slot.nextServer ?? server).current,
     );
   return slot.next;
 }

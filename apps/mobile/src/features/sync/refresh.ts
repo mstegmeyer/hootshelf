@@ -59,19 +59,32 @@ export async function refresh(): Promise<void> {
   if (server === null || token === null) return;
   const result = await sync(localDb, { baseUrl: server, token });
   readState();
-  // A run that outlived signing out reports the same; the session is gone then.
-  if (result.status === "signed-out" && getSession().token === token) {
+  // A run that outlived signing out or switching server address reports the
+  // same; only expire when this session still points at that server and token.
+  if (
+    result.status === "signed-out" &&
+    getSession().server === server &&
+    getSession().token === token
+  ) {
     sessionExpired();
   }
-  if (result.status === "synced") {
+  if (
+    result.status === "synced" &&
+    getSession().server === server &&
+    getSession().token === token
+  ) {
     downloadThumbnails(server, token);
     // Positions decide which file of a book the automatic pass fetches; a
     // save does not wait for them.
     void syncPositions(localDb, { baseUrl: server, token })
       .then(() => {
-        const { token: current, user } = getSession();
-        if (current === token && user !== null) {
-          downloadAutomatically(server, token, user.id);
+        const current = getSession();
+        if (
+          current.server === server &&
+          current.token === token &&
+          current.user !== null
+        ) {
+          downloadAutomatically(server, token, current.user.id);
         }
       })
       .catch(() => {});

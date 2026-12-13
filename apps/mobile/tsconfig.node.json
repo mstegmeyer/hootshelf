@@ -8,6 +8,9 @@
   },
   "include": [
     "src/data",
+    "src/features/connect/server.ts",
+    "src/features/connect/server.test.ts",
+    "src/features/demo/demo.ts",
     "src/features/shell/layout.ts",
     "src/features/shell/layout.test.ts",
     "src/features/reader/moves.ts",

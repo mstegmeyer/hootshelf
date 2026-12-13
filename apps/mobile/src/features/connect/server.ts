@@ -1,7 +1,8 @@
 import { syncFormat } from "../../data/pull.ts";
 import { addressProblem, serverOrigin } from "../../data/server-address.ts";
 import { type DemoInfo, demoOf } from "../demo/demo.ts";
-import type { User } from "../session/session.ts";
+
+export type User = { id: string; name: string; role: string };
 
 export type ServerProblem =
   | "invalidAddress"
@@ -50,7 +51,10 @@ const fetchErrorPrefix = "fetch failed: ";
  * answers without sign-in. `reason` is undefined when the server did not
  * answer in time.
  */
-export async function checkServer(input: string): Promise<ServerCheck> {
+export async function checkServer(
+  input: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ServerCheck> {
   const origin = serverOrigin(input);
   if (origin === undefined) return { found: false, problem: "invalidAddress" };
   if (addressProblem(origin) === "needsHTTPS") {
@@ -61,7 +65,7 @@ export async function checkServer(input: string): Promise<ServerCheck> {
   const timer = setTimeout(() => abort.abort(), checkTimeoutSeconds * 1000);
   let body: unknown;
   try {
-    const res = await fetch(`${origin}/api/v1/instance`, {
+    const res = await fetchImpl(`${origin}/api/v1/instance`, {
       credentials: "omit",
       signal: abort.signal,
     });
@@ -96,6 +100,56 @@ export async function checkServer(input: string): Promise<ServerCheck> {
     setupRequired: body.setupRequired,
     demo: demoOf(body),
   };
+}
+
+export type VerifySameServerResult =
+  | { ok: true; origin: string }
+  | {
+      ok: false;
+      problem: ServerProblem | "differentServer";
+      reason?: string;
+    };
+
+/**
+ * Checks that `input` reaches a compatible Hootshelf server where the
+ * current bearer token is still valid for `expectedUserId`.
+ */
+export async function verifySameServer(
+  input: string,
+  token: string,
+  expectedUserId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<VerifySameServerResult> {
+  const check = await checkServer(input, fetchImpl);
+  if (!check.found) {
+    return { ok: false, problem: check.problem, reason: check.reason };
+  }
+  if (check.setupRequired) {
+    return { ok: false, problem: "differentServer" };
+  }
+
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), checkTimeoutSeconds * 1000);
+  let user: User | null;
+  try {
+    user = await currentUser(check.origin, token, fetchImpl, abort.signal);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      ok: false,
+      problem: "unreachable",
+      reason: abort.signal.aborted
+        ? undefined
+        : message.replace(fetchErrorPrefix, ""),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (user === null || user.id !== expectedUserId) {
+    return { ok: false, problem: "differentServer" };
+  }
+  return { ok: true, origin: check.origin };
 }
 
 export type SignInResult =
@@ -133,13 +187,19 @@ async function startSession(
   }
 }
 
-async function currentUser(origin: string, token: string) {
-  const res = await fetch(`${origin}/api/auth/get-session`, {
+async function currentUser(
+  origin: string,
+  token: string,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
+) {
+  const res = await fetchImpl(`${origin}/api/auth/get-session`, {
     headers: { Authorization: `Bearer ${token}` },
     credentials: "omit",
+    signal,
   });
   const body = res.ok
-    ? ((await res.json()) as { user?: User } | null)
+    ? ((await res.json().catch(() => null)) as { user?: User } | null)
     : undefined;
   if (!body?.user) return null;
   const { id, name, role } = body.user;
