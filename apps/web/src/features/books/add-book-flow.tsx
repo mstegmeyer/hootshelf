@@ -73,13 +73,13 @@ export type AddBookFlow = ReturnType<typeof useAddBook>;
  */
 export function useAddBook({
   own,
-  ebook,
+  file,
   onAdded,
 }: {
   /** Preselects how the book is owned; "In our library" otherwise. */
   own?: OwnershipKind;
-  /** An e-book file the book is added with, instead of an ownership. */
-  ebook?: Staged;
+  /** An e-book or audiobook the book is added with, instead of an ownership. */
+  file?: Staged;
   /** `known` when the book was in the system already. */
   onAdded: (message: string, known: boolean) => void;
 }) {
@@ -121,7 +121,7 @@ export function useAddBook({
         api.books.$post({
           json: {
             ...payload,
-            ...(ebook ? { upload: ebook.id } : ownershipJson(current)),
+            ...(file ? { upload: file.id } : ownershipJson(current)),
             ...answer,
           },
         }),
@@ -136,9 +136,11 @@ export function useAddBook({
       const message = book.statusKept
         ? t("add.statusKept", { title: book.title })
         : book.outcome === "known"
-          ? t(`add.known.${ebook ? "ebook" : current.kind}`, {
-              title: book.title,
-            })
+          ? file?.kind === "audiobook"
+            ? t("add.added", { title: book.title })
+            : t(`add.known.${file ? "ebook" : current.kind}`, {
+                title: book.title,
+              })
           : t("add.added", { title: book.title });
       return finish(message, known);
     },
@@ -164,7 +166,7 @@ export function useAddBook({
     prefillFormat: (candidate: Candidate | null) =>
       setOwnership((value) => ({ ...value, format: candidate?.format ?? "" })),
     submit: (payload: BookPayload, cover: File | null) => {
-      if (!ebook && current.kind === "borrowed" && !personName) {
+      if (!file && current.kind === "borrowed" && !personName) {
         setPersonMissing(true);
         return;
       }

@@ -19,7 +19,8 @@ import {
   type FileDetail,
   refreshCatalogue,
 } from "../books/queries";
-import { audiobookOf } from "./queries";
+import { AddAudiobook, AudiobookError } from "./add-audiobook";
+import { audiobookOf, type StagedAudiobook } from "./queries";
 
 const rowButton =
   "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
@@ -34,6 +35,7 @@ export function AudiobookSection({
 }) {
   const { t } = useTranslation("audiobooks");
   const audiobook = audiobookOf(book);
+  const [adding, setAdding] = useState(false);
 
   return (
     <section
@@ -44,6 +46,13 @@ export function AudiobookSection({
         <h2 id="audiobook-title" className={titleClass}>
           {t("section.title")}
         </h2>
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="h-11 cursor-pointer px-2 font-semibold text-accent text-sm hover:text-accent-hover md:h-[34px]"
+        >
+          {audiobook ? t("section.replace") : t("section.add")}
+        </button>
       </div>
       {audiobook ? (
         <ul className="rounded-xl border border-border bg-surface">
@@ -54,7 +63,95 @@ export function AudiobookSection({
           {t("section.none")}
         </p>
       )}
+      <AddAudiobookDialog
+        book={book}
+        replacing={audiobook !== undefined}
+        open={adding}
+        onOpenChange={setAdding}
+      />
     </section>
+  );
+}
+
+/** Takes an audiobook for this book, asking first when it has one already. */
+function AddAudiobookDialog({
+  book,
+  replacing,
+  open,
+  onOpenChange,
+}: {
+  book: BookDetail;
+  replacing: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation(["audiobooks", "common"]);
+  const queryClient = useQueryClient();
+  const [staged, setStaged] = useState<StagedAudiobook>();
+  const attach = useMutation({
+    mutationFn: ({ id, replace }: { id: string; replace: boolean }) =>
+      unwrap(
+        api.books.$post({
+          json: {
+            title: book.title,
+            authors: book.authors,
+            upload: id,
+            attachTo: book.id,
+            ...(replace && { replace: true }),
+          },
+        }),
+      ),
+    onSuccess: async () => {
+      await refreshCatalogue(queryClient);
+      close(false);
+    },
+  });
+
+  const close = (next: boolean) => {
+    onOpenChange(next);
+    if (!next) {
+      setStaged(undefined);
+      attach.reset();
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent
+        title={t("add.title")}
+        closeLabel={t("common:form.cancel")}
+      >
+        {staged ? (
+          <>
+            <h3 className="font-semibold text-base">{t("add.replaceTitle")}</h3>
+            <p className="text-sm">{t("add.replaceText")}</p>
+            <AudiobookError error={attach.error} />
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" onClick={() => close(false)}>
+                {t("common:form.cancel")}
+              </Button>
+              <Button
+                disabled={attach.isPending}
+                onClick={() => attach.mutate({ id: staged.id, replace: true })}
+              >
+                {t("section.replace")}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <AddAudiobook
+              onStaged={(found) => {
+                if (replacing) setStaged(found);
+                else attach.mutate({ id: found.id, replace: false });
+              }}
+              onOpenBook={() => close(false)}
+            />
+            <AudiobookError error={attach.error} />
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

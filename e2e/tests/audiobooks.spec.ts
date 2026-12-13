@@ -1,7 +1,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
-import { addFile, createBook, importAudiobook } from "../catalogue.ts";
+import {
+  addFile,
+  createBook,
+  importAudiobook,
+  placeInImport,
+} from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
@@ -126,4 +131,86 @@ test("the e-book section leaves the audiobook alone", async ({
   await expect(dialog).toBeHidden();
   await expect(ebooks.getByRole("listitem")).toHaveCount(1);
   await expect(audiobook.getByText("2 files")).toBeVisible();
+});
+
+test("adding an audiobook from the import folder", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  await placeInImport(audiobookDir, "Two Files", twoFiles);
+  await page.goto("/library?add=true");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Upload e-book" }).click();
+  await expect(dialog.getByText("From the import folder")).toBeVisible();
+  const entry = dialog.getByRole("button", { name: /Two Files/ });
+  await expect(entry).toContainText("2 files");
+  await expect(entry).toContainText(/\d+ min/);
+  await entry.click();
+
+  await expect(dialog.getByText("Ada Author").last()).toBeVisible();
+  await expect(dialog).toContainText(/With the audiobook Two Files \(.+\)/);
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole("link", { name: /Two Files/ }).click();
+  const section = page.getByRole("region", { name: "Audiobook" });
+  await expect(section.getByText("2 files")).toBeVisible();
+});
+
+test("an import entry already in the library", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, "Two Files", twoFiles);
+  await placeInImport(audiobookDir, "Two Files Again", twoFiles);
+  await page.goto("/library?add=true");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Upload e-book" }).click();
+  await dialog.getByRole("button", { name: /Two Files Again/ }).click();
+  await expect(
+    dialog.getByText("This audiobook is already in the library."),
+  ).toBeVisible();
+  await dialog.getByRole("link", { name: "Open that book" }).click();
+  await expect(page).toHaveURL(new RegExp(`/books/${book.id}$`));
+});
+
+test("adding an audiobook to a book from its page", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Plain Book", copy: {} });
+  await placeInImport(audiobookDir, "Two Files", twoFiles);
+  await page.goto(`/books/${book.id}`);
+  const section = page.getByRole("region", { name: "Audiobook" });
+  await section.getByRole("button", { name: "Add audiobook" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add an audiobook" });
+  await dialog.getByRole("button", { name: /Two Files/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(section.getByText("2 files")).toBeVisible();
+});
+
+test("replacing the audiobook asks first", async ({ page, audiobookDir }) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, "Two Files", twoFiles);
+  await placeInImport(audiobookDir, "Chaptered", ["chaptered.mp3"]);
+  await page.goto(`/books/${book.id}`);
+  const section = page.getByRole("region", { name: "Audiobook" });
+  await section.getByRole("button", { name: "Replace" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add an audiobook" });
+  await dialog.getByRole("button", { name: /Chaptered/ }).click();
+  await expect(dialog.getByText("Replace the audiobook?")).toBeVisible();
+  await dialog.getByRole("button", { name: "Replace" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(section.getByText("1 file")).toBeVisible();
+});
+
+test("an empty import folder says what to do", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/library?add=true");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Upload e-book" }).click();
+  await expect(dialog.getByText(/Nothing is waiting\./)).toBeVisible();
 });

@@ -5,12 +5,17 @@ import { useTranslation } from "react-i18next";
 import { Field, FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
+import type { StagedAudiobook } from "../audiobooks/queries";
 import { CandidateCard } from "./add-book-lookup";
 import { type Candidate, type StagedEbook, stageEbook } from "./queries";
 
 export const ebookTypes = ".epub,.pdf,application/epub+zip,application/pdf";
 
-export type Staged = StagedEbook & { name: string };
+/** The file a book is added with: an e-book or an audiobook. */
+export type StagedEbookFile = StagedEbook & { kind: "ebook"; name: string };
+export type Staged =
+  | StagedEbookFile
+  | (StagedAudiobook & { kind: "audiobook" });
 
 /** Why an e-book file was not taken, with a link to the book that has it. */
 export function UploadError({
@@ -60,8 +65,8 @@ export function EbookUpload({
   onOpenBook,
   children,
 }: {
-  staged: Staged | undefined;
-  onStaged: (staged: Staged) => void;
+  staged: StagedEbookFile | undefined;
+  onStaged: (staged: StagedEbookFile) => void;
   onNotRight: (candidate: Candidate) => void;
   onOpenBook: () => void;
   /** The add buttons for the book the file describes. */
@@ -71,6 +76,7 @@ export function EbookUpload({
   const upload = useMutation({
     mutationFn: async (file: File) => ({
       ...(await stageEbook(file)),
+      kind: "ebook" as const,
       name: file.name,
     }),
     onSuccess: onStaged,

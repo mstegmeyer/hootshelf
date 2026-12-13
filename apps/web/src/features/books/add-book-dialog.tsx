@@ -5,6 +5,8 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { useFormat } from "../../lib/format";
+import { AddAudiobook, StagedAudiobookCard } from "../audiobooks/add-audiobook";
+import type { StagedAudiobook } from "../audiobooks/queries";
 import { GenreSelect } from "../genres/genre-select";
 import {
   AddQuestion,
@@ -96,6 +98,7 @@ function AddBook({
   onDone: () => void;
 }) {
   const { t } = useTranslation("books");
+  const { t: tAudiobooks } = useTranslation("audiobooks");
   const bookErrorMessage = useBookErrorMessage();
   const format = useFormat();
   const [tab, setTab] = useState<Tab>(isbn ? "manual" : "isbn");
@@ -105,25 +108,25 @@ function AddBook({
     values: Partial<BookPayload>;
     coverPreview?: string;
   }>(() => ({ key: 0, values: isbn ? { isbns: [isbn] } : {} }));
-  /** An e-book file the book is added with, instead of an ownership. */
-  const [ebook, setEbook] = useState<Staged>();
+  /** An e-book or audiobook the book is added with, instead of an ownership. */
+  const [file, setFile] = useState<Staged>();
   const [intent, setIntent] = useState<Intent>("add");
   const [added, setAdded] = useState<string>();
   const [notice, setNotice] = useState<string>();
 
   const startNext = () => {
     flow.skip();
-    setEbook(undefined);
+    setFile(undefined);
     setTab("isbn");
     setIsbnKey((key) => key + 1);
   };
 
   const flow = useAddBook({
     own,
-    ebook,
+    file,
     onAdded: (message, known) => {
       onAdded?.(message);
-      setEbook(undefined);
+      setFile(undefined);
       if (intent === "add") return known ? setNotice(message) : onDone();
       setAdded(message);
       startNext();
@@ -139,18 +142,25 @@ function AddBook({
 
   const footer = (
     <>
-      {ebook ? (
+      {file ? (
         <p className="flex flex-wrap items-center gap-x-3 text-sm">
-          {t("upload.withFile", {
-            name: ebook.name,
-            size: format.fileSize(ebook.size),
-          })}
+          {file.kind === "ebook"
+            ? t("upload.withFile", {
+                name: file.name,
+                size: format.fileSize(file.size),
+              })
+            : tAudiobooks("add.withAudiobook", {
+                name: file.candidate.title || file.name,
+                length: format.length(file.duration),
+              })}
           <button
             type="button"
-            onClick={() => setEbook(undefined)}
+            onClick={() => setFile(undefined)}
             className="cursor-pointer text-accent underline hover:text-accent-hover"
           >
-            {t("upload.removeFile")}
+            {file.kind === "ebook"
+              ? t("upload.removeFile")
+              : tAudiobooks("add.leaveOut")}
           </button>
         </p>
       ) : (
@@ -159,7 +169,7 @@ function AddBook({
           onChange={flow.setOwnership}
         />
       )}
-      {!ebook && flow.ownership.kind === "library" && (
+      {!file && flow.ownership.kind === "library" && (
         <CopyFormatSelect
           value={flow.ownership.format}
           onChange={(event) =>
@@ -212,9 +222,21 @@ function AddBook({
   /** The EPUB's own cover is used when the book is added without a URL. */
   const fromEbook = (candidate: Candidate): BookPayload => ({
     ...fromCandidate(candidate),
-    coverUrl: ebook?.fileCoverUrl
-      ? undefined
-      : (candidate.coverUrl ?? undefined),
+    coverUrl:
+      file?.kind === "ebook" && file.fileCoverUrl
+        ? undefined
+        : (candidate.coverUrl ?? undefined),
+  });
+  const fromAudiobook = ({ candidate }: StagedAudiobook): BookPayload => ({
+    title: candidate.title,
+    subtitle: null,
+    authors: candidate.authors,
+    description: null,
+    pageCount: null,
+    publishedYear: candidate.publishedYear,
+    language: null,
+    genreId: null,
+    isbns: [],
   });
   const lookupProps = {
     onNotRight: (candidate: Candidate) => openManual(fromCandidate(candidate)),
@@ -240,13 +262,21 @@ function AddBook({
   }
 
   const { question } = flow;
-  if (question?.code === "format_exists" && ebook) {
+  if (question?.code === "format_exists" && file) {
     return (
       <KnownBook
         bookId={question.bookId}
-        title={t("upload.replaceTitle", { format: ebook.format.toUpperCase() })}
+        title={
+          file.kind === "ebook"
+            ? t("upload.replaceTitle", { format: file.format.toUpperCase() })
+            : tAudiobooks("add.replaceTitle")
+        }
       >
-        <p className="text-sm">{t("upload.replaceText")}</p>
+        <p className="text-sm">
+          {file.kind === "ebook"
+            ? t("upload.replaceText")
+            : tAudiobooks("add.replaceText")}
+        </p>
         <FormError>
           {flow.error ? bookErrorMessage(flow.error) : undefined}
         </FormError>
@@ -327,10 +357,15 @@ function AddBook({
       </Tabs.Content>
       <Tabs.Content value="upload">
         <EbookUpload
-          staged={ebook}
-          onStaged={setEbook}
+          staged={file?.kind === "ebook" ? file : undefined}
+          onStaged={setFile}
           onNotRight={(candidate) =>
-            openManual(fromEbook(candidate), ebook?.fileCoverUrl ?? undefined)
+            openManual(
+              fromEbook(candidate),
+              file?.kind === "ebook"
+                ? (file.fileCoverUrl ?? undefined)
+                : undefined,
+            )
           }
           onOpenBook={onDone}
         >
@@ -352,6 +387,42 @@ function AddBook({
             </form>
           )}
         </EbookUpload>
+        <section
+          aria-labelledby="add-audiobook-title"
+          className="mt-6 flex flex-col gap-4 border-border border-t pt-5"
+        >
+          <h3 id="add-audiobook-title" className="font-semibold text-base">
+            {tAudiobooks("add.title")}
+          </h3>
+          <AddAudiobook
+            onStaged={(staged) => setFile({ ...staged, kind: "audiobook" })}
+            onOpenBook={onDone}
+          />
+          {file?.kind === "audiobook" && (
+            <>
+              <StagedAudiobookCard
+                staged={file}
+                onNotRight={() => openManual(fromAudiobook(file))}
+              />
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const submitter = (event.nativeEvent as SubmitEvent)
+                    .submitter;
+                  submit(
+                    withGenre(fromAudiobook(file), event.currentTarget),
+                    null,
+                    intentOf(submitter?.getAttribute("value") ?? undefined),
+                  );
+                }}
+                className="flex flex-col gap-5"
+              >
+                <GenreSelect name="genreId" defaultValue="" />
+                {footer}
+              </form>
+            </>
+          )}
+        </section>
       </Tabs.Content>
     </Tabs.Root>
   );
