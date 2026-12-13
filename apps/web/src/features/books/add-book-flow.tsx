@@ -9,6 +9,7 @@ import { useChosenName } from "../contacts/person-picker";
 import { formatPath, locationsQuery } from "../locations/queries";
 import { todayIso } from "../reading/queries";
 import type { Staged } from "../uploads/queries";
+import { forgetUpload } from "../uploads/upload";
 import { BookCover } from "./book-cover";
 import type { BookFormValues } from "./book-form";
 import { isbnMatchOf, matchesToChoose, planAddToMatch } from "./match-plan";
@@ -93,6 +94,7 @@ export function useAddBook({
   };
 
   const finish = async (message: string) => {
+    if (file) forgetUpload(file.id);
     localStorage.setItem(lastLocationKey, current.locationId);
     await invalidate(queryClient, "bookAdded");
     onAdded(message);

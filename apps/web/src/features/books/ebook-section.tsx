@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Smartphone } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, buttonVariants } from "../../components/ui/button";
 import {
@@ -15,9 +15,12 @@ import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { UploadProgress } from "../audiobooks/upload-progress";
 import {
   cancelRememberedUpload,
+  ebookFingerprint,
   forgetUpload,
+  type Progress,
   uploadEbook,
 } from "../uploads/upload";
 import { ebookTypes, UploadError } from "./add-book-upload";
@@ -52,21 +55,56 @@ export function EbookSection({
   const { t } = useTranslation(["books", "common"]);
   const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
+  const abort = useRef<AbortController>(null);
+  const printRef = useRef<string | undefined>(undefined);
+  const [progress, setProgress] = useState<Progress>();
   const [replacing, setReplacing] = useState<File>();
   const files = ebookFilesOf(book);
   const upload = useMutation({
-    mutationFn: async ({ file, replace }: { file: File; replace: boolean }) =>
-      attachUpload(book.id, await uploadEbook(file), replace),
-    onSuccess: async () => {
-      forgetUpload();
+    mutationFn: async ({ file, replace }: { file: File; replace: boolean }) => {
+      const controller = new AbortController();
+      abort.current = controller;
+      printRef.current = ebookFingerprint(file);
+      try {
+        const id = await uploadEbook(file, {
+          signal: controller.signal,
+          onProgress: setProgress,
+        });
+        await attachUpload(book.id, id, replace);
+        return id;
+      } finally {
+        abort.current = null;
+        setProgress(undefined);
+      }
+    },
+    onSuccess: async (id) => {
+      forgetUpload(id);
       setReplacing(undefined);
       await refreshCatalogue(queryClient);
     },
     // A file the server refused is not sent again.
     onError: async (error) => {
-      if (error instanceof ApiError) await cancelRememberedUpload();
+      if (error instanceof ApiError) {
+        await cancelRememberedUpload(printRef.current);
+      }
     },
   });
+
+  const cancel = () => {
+    abort.current?.abort();
+    void cancelRememberedUpload(printRef.current);
+  };
+  useEffect(
+    () => () => {
+      if (!abort.current) return;
+      abort.current.abort();
+      void cancelRememberedUpload(printRef.current);
+    },
+    [],
+  );
+
+  const error =
+    upload.error && upload.error.name !== "AbortError" ? upload.error : null;
 
   const choose = (file: File) => {
     if (files.some((f) => f.format === formatOf(file))) {
@@ -106,7 +144,16 @@ export function EbookSection({
           }}
         />
       </div>
-      {!replacing && <UploadError error={upload.error} />}
+      {!replacing && progress && (
+        <UploadProgress
+          file={progress.file}
+          count={progress.count}
+          sent={progress.sent}
+          total={progress.total}
+          onCancel={cancel}
+        />
+      )}
+      {!replacing && <UploadError error={error} />}
       {files.length === 0 ? (
         <p className="rounded-xl border border-border border-dashed bg-surface px-4 py-6 text-center text-ink-muted text-sm">
           {t("ebook.none")}
@@ -121,7 +168,10 @@ export function EbookSection({
       <Dialog
         open={replacing !== undefined}
         onOpenChange={(open) => {
-          if (!open) setReplacing(undefined);
+          if (!open) {
+            if (abort.current) cancel();
+            setReplacing(undefined);
+          }
         }}
       >
         <DialogContent
@@ -131,7 +181,16 @@ export function EbookSection({
           closeLabel={t("common:form.cancel")}
         >
           <p className="text-sm">{t("upload.replaceText")}</p>
-          <UploadError error={upload.error} />
+          {progress && (
+            <UploadProgress
+              file={progress.file}
+              count={progress.count}
+              sent={progress.sent}
+              total={progress.total}
+              onCancel={cancel}
+            />
+          )}
+          <UploadError error={error} />
           <div className="flex flex-wrap justify-end gap-2">
             <DialogClose asChild>
               <Button variant="secondary">{t("common:form.cancel")}</Button>

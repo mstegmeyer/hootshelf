@@ -17,6 +17,7 @@ import {
   stageImport,
 } from "../uploads/queries";
 import {
+  audiobookFingerprint,
   audioTypes,
   cancelRememberedUpload,
   type Progress,
@@ -89,6 +90,7 @@ export function AddAudiobook({
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController>(null);
+  const printRef = useRef<string | undefined>(undefined);
   const [progress, setProgress] = useState<Progress>();
   const [continued, setContinued] = useState(false);
   const stage = useMutation({
@@ -100,6 +102,7 @@ export function AddAudiobook({
       setContinued(false);
       const controller = new AbortController();
       abort.current = controller;
+      printRef.current = audiobookFingerprint(files);
       try {
         const id = await uploadAudiobook(files, {
           signal: controller.signal,
@@ -116,20 +119,22 @@ export function AddAudiobook({
     },
     onSuccess: onStaged,
     onError: async (error) => {
-      if (error instanceof ApiError) await cancelRememberedUpload();
+      if (error instanceof ApiError) {
+        await cancelRememberedUpload(printRef.current);
+      }
     },
   });
 
   const cancel = () => {
     abort.current?.abort();
-    void cancelRememberedUpload();
+    void cancelRememberedUpload(printRef.current);
   };
   // Closing the dialog, or leaving the tab, cancels an upload that runs.
   useEffect(
     () => () => {
       if (!abort.current) return;
       abort.current.abort();
-      void cancelRememberedUpload();
+      void cancelRememberedUpload(printRef.current);
     },
     [],
   );

@@ -1,5 +1,42 @@
-import { describe, expect, it } from "vitest";
-import { audioFilesOf, fingerprint, nextPiece } from "./upload.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../lib/api";
+import {
+  audioFilesOf,
+  cancelRememberedUpload,
+  ebookFingerprint,
+  fingerprint,
+  forgetUpload,
+  nextPiece,
+  UploadStopped,
+  uploadEbook,
+  uploadStorageKey,
+} from "./upload.ts";
+
+function installMemoryStorage() {
+  const data = new Map<string, string>();
+  const storage: Storage = {
+    get length() {
+      return data.size;
+    },
+    clear: () => data.clear(),
+    getItem: (key) => data.get(key) ?? null,
+    key: (index) => [...data.keys()][index] ?? null,
+    removeItem: (key) => {
+      data.delete(key);
+    },
+    setItem: (key, value) => {
+      data.set(key, value);
+    },
+  };
+  vi.stubGlobal("localStorage", storage);
+  return { storage, data };
+}
+
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
 
 describe("audioFilesOf", () => {
   it("keeps the audio files of a folder under their relative names", () => {
@@ -59,5 +96,178 @@ describe("nextPiece", () => {
     expect(nextPiece({ size: 20_000_000, complete: true }, 20_000_000)).toBe(
       null,
     );
+  });
+});
+
+describe("uploadEbook", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("unwraps 507 demo_full immediately without retrying", async () => {
+    installMemoryStorage();
+    let putCalls = 0;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input.toString();
+        const method =
+          init?.method ?? (input instanceof Request ? input.method : "GET");
+        if (method === "POST" && url.endsWith("/api/v1/uploads")) {
+          return jsonResponse({ id: "u-507" }, 201);
+        }
+        if (method === "PUT") {
+          putCalls++;
+          return jsonResponse(
+            { error: { code: "demo_full", message: "Demo storage full" } },
+            507,
+          );
+        }
+        throw new Error(`Unexpected ${method} ${url}`);
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const file = new File(["hello"], "book.epub", {
+      type: "application/epub+zip",
+    });
+
+    await expect(uploadEbook(file)).rejects.toMatchObject({
+      status: 507,
+      code: "demo_full",
+    });
+    expect(putCalls).toBe(1);
+  });
+
+  it("caps 409 conflict retries with backoff and throws UploadStopped", async () => {
+    installMemoryStorage();
+    let putCalls = 0;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input.toString();
+        const method =
+          init?.method ?? (input instanceof Request ? input.method : "GET");
+        if (method === "POST" && url.endsWith("/api/v1/uploads")) {
+          return jsonResponse({ id: "u-409" }, 201);
+        }
+        if (method === "PUT") {
+          putCalls++;
+          return jsonResponse(
+            {
+              error: {
+                code: "offset_mismatch",
+                message: "Conflict",
+                size: 0,
+              },
+            },
+            409,
+          );
+        }
+        throw new Error(`Unexpected ${method} ${url}`);
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const file = new File(["hello"], "book.epub");
+    const promise = uploadEbook(file);
+    const rejection = expect(promise).rejects.toBeInstanceOf(UploadStopped);
+
+    await vi.runAllTimersAsync();
+    await rejection;
+    // 1 initial attempt + 5 bounded conflict retries = 6 PUT calls total.
+    expect(putCalls).toBe(6);
+  });
+
+  it("aborts cleanly during conflict backoff without throwing UploadStopped", async () => {
+    installMemoryStorage();
+    const controller = new AbortController();
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input.toString();
+        const method =
+          init?.method ?? (input instanceof Request ? input.method : "GET");
+        if (method === "POST" && url.endsWith("/api/v1/uploads")) {
+          return jsonResponse({ id: "u-abort" }, 201);
+        }
+        if (method === "PUT") {
+          return jsonResponse(
+            {
+              error: {
+                code: "piece_in_progress",
+                message: "Busy",
+                size: 0,
+              },
+            },
+            409,
+          );
+        }
+        throw new Error(`Unexpected ${method} ${url}`);
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const file = new File(["hello"], "book.epub");
+    const promise = uploadEbook(file, { signal: controller.signal });
+    const caught = promise.catch((error: unknown) => error);
+
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort(new DOMException("Aborted", "AbortError"));
+    const error = await caught;
+
+    expect(error).toBeInstanceOf(DOMException);
+    expect((error as DOMException).name).toBe("AbortError");
+    expect(error).not.toBeInstanceOf(UploadStopped);
+    expect(error).not.toBeInstanceOf(ApiError);
+  });
+
+  it("keys resume entries per file fingerprint so uploads do not collide", async () => {
+    const { data } = installMemoryStorage();
+    let seq = 0;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input.toString();
+        const method =
+          init?.method ?? (input instanceof Request ? input.method : "GET");
+        if (method === "POST" && url.endsWith("/api/v1/uploads")) {
+          seq++;
+          return jsonResponse({ id: `u-${seq}` }, 201);
+        }
+        if (method === "PUT") {
+          const size = Number(
+            new URL(url, "http://localhost").searchParams.get("total"),
+          );
+          return jsonResponse({ size, complete: true }, 200);
+        }
+        if (method === "DELETE") {
+          return new Response(null, { status: 204 });
+        }
+        throw new Error(`Unexpected ${method} ${url}`);
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const fileA = new File(["aaaa"], "a.epub");
+    const fileB = new File(["bbbbbb"], "b.epub");
+    const printA = ebookFingerprint(fileA);
+    const printB = ebookFingerprint(fileB);
+
+    const idA = await uploadEbook(fileA);
+    const idB = await uploadEbook(fileB);
+
+    expect(uploadStorageKey(printA)).not.toBe(uploadStorageKey(printB));
+    expect(data.has(uploadStorageKey(printA))).toBe(true);
+    expect(data.has(uploadStorageKey(printB))).toBe(true);
+
+    forgetUpload(idA);
+    expect(data.has(uploadStorageKey(printA))).toBe(false);
+    expect(data.has(uploadStorageKey(printB))).toBe(true);
+
+    await cancelRememberedUpload(printB);
+    expect(data.has(uploadStorageKey(printB))).toBe(false);
+    expect(idB).toBe("u-2");
   });
 });

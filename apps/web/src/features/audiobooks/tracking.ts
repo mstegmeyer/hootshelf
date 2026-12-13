@@ -1,3 +1,11 @@
+type StorageReadWrite = Pick<
+  Storage,
+  "length" | "key" | "getItem" | "setItem" | "removeItem"
+>;
+
+const entryPrefix = "player.entry.";
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+
 /** The body of the place saved for an audiobook, `time` in milliseconds on the book's line. */
 export function placeBody(time: number, duration: number, now: number) {
   return {
@@ -8,7 +16,7 @@ export function placeBody(time: number, duration: number, now: number) {
 }
 
 export const entryKey = (bookId: string, date: string) =>
-  `player.entry.${bookId}.${date}`;
+  `${entryPrefix}${bookId}.${date}`;
 
 export const lookingKey = (bookId: string) => `player.looking.${bookId}`;
 
@@ -21,3 +29,97 @@ export const stillLooking = (
   stored: string | null,
   current: { id: string; status: string } | null,
 ) => stored !== null && stored === lookingState(current);
+
+/** Removes daily progress entry ids from earlier days so localStorage does not grow unboundedly. */
+export function pruneEntryKeys(
+  storage: Pick<Storage, "length" | "key" | "removeItem">,
+  today: string,
+) {
+  const stale: string[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (!key?.startsWith(entryPrefix)) continue;
+    const dot = key.lastIndexOf(".");
+    const date = key.slice(dot + 1);
+    if (isoDate.test(date) && date < today) {
+      stale.push(key);
+    }
+  }
+  for (const key of stale) {
+    storage.removeItem(key);
+  }
+}
+
+/** Returns today's automatic progress entry id for `bookId`, creating it and pruning older days. */
+export function entryIdFor(
+  storage: StorageReadWrite,
+  bookId: string,
+  today: string,
+  createId: () => string = () => crypto.randomUUID(),
+) {
+  pruneEntryKeys(storage, today);
+  const key = entryKey(bookId, today);
+  const existing = storage.getItem(key);
+  if (existing) return existing;
+  const id = createId();
+  storage.setItem(key, id);
+  return id;
+}
+
+/** Whether automatic listening progress should be sent for the current reading state and time. */
+export function shouldLogProgress(
+  status: string | undefined,
+  at: number,
+  lastLogged: number | null,
+) {
+  return status === "reading" && at > 0 && at !== lastLogged;
+}
+
+/** Converts Media Session `seekto` details (in seconds) into player milliseconds. */
+export function seekTimeToMs(
+  details: Pick<MediaSessionActionDetails, "seekTime">,
+) {
+  const seconds = details.seekTime ?? 0;
+  return Number.isFinite(seconds) ? Math.max(0, seconds * 1000) : 0;
+}
+
+/** Builds a valid MediaPositionState (in seconds), or null when values are invalid. */
+export function positionStateOf(
+  durationMs: number,
+  positionMs: number,
+  playbackRate: number,
+): MediaPositionState | null {
+  const duration = durationMs / 1000;
+  const position = positionMs / 1000;
+  if (
+    !Number.isFinite(duration) ||
+    duration <= 0 ||
+    !Number.isFinite(position) ||
+    !Number.isFinite(playbackRate) ||
+    playbackRate <= 0
+  ) {
+    return null;
+  }
+  return {
+    duration,
+    playbackRate,
+    position: Math.min(Math.max(position, 0), duration),
+  };
+}
+
+/** Updates `navigator.mediaSession` position state when supported and values are valid. */
+export function syncPositionState(
+  mediaSession: Pick<MediaSession, "setPositionState"> | undefined,
+  durationMs: number,
+  positionMs: number,
+  playbackRate: number,
+) {
+  if (typeof mediaSession?.setPositionState !== "function") return;
+  const state = positionStateOf(durationMs, positionMs, playbackRate);
+  if (!state) return;
+  try {
+    mediaSession.setPositionState(state);
+  } catch {
+    // Some browsers reject position updates during transient states.
+  }
+}

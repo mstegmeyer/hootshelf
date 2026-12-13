@@ -1,9 +1,14 @@
+import type { ErrorCode } from "@hootshelf/server";
+import type { InferResponseType } from "hono/client";
 import { ApiError, api, unwrap } from "../../lib/api";
 
 export const pieceSize = 8 * 1024 * 1024;
 const retries = 3;
 const retryDelayMs = 1000;
-const storageKey = "uploads.upload";
+const conflictRetries = 5;
+const conflictDelayMs = 250;
+const legacyStorageKey = "uploads.upload";
+const storagePrefix = "uploads.upload.";
 const audioExtensions = [".mp3", ".m4a", ".m4b"];
 
 export const audioTypes = audioExtensions.join(",");
@@ -40,6 +45,38 @@ export const fingerprint = (files: { name: string; size: number }[]) =>
     .sort()
     .join("\n");
 
+export const ebookFingerprint = (file: Pick<Named, "name" | "size">) =>
+  fingerprint([{ name: file.name, size: file.size }]);
+
+export const audiobookFingerprint = (files: Named[]) =>
+  fingerprint(
+    audioFilesOf(files).map(({ name, index }) => ({
+      name,
+      size: files[index]?.size ?? 0,
+    })),
+  );
+
+function hashFingerprint(print: string) {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < print.length; i++) {
+    const ch = print.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 =
+    Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+    Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 =
+    Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+    Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${(h2 >>> 0).toString(16).padStart(8, "0")}${(h1 >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+/** The localStorage key that remembers a resumable upload for `print`. */
+export const uploadStorageKey = (print: string) =>
+  `${storagePrefix}${hashFingerprint(print)}`;
+
 /** The next piece of a file, from what the server holds; null when done. */
 export function nextPiece(
   state: { size: number; complete: boolean } | undefined,
@@ -52,16 +89,42 @@ export function nextPiece(
 
 type Remembered = { id: string; fingerprint: string };
 
-function remembered(): Remembered | undefined {
+function readRemembered(key: string): Remembered | undefined {
   try {
-    const value = JSON.parse(localStorage.getItem(storageKey) ?? "null");
-    return typeof value?.id === "string" ? value : undefined;
+    const value = JSON.parse(localStorage.getItem(key) ?? "null");
+    return typeof value?.id === "string" &&
+      typeof value?.fingerprint === "string"
+      ? value
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
-export const forgetUpload = () => localStorage.removeItem(storageKey);
+function rememberedKeys() {
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key === legacyStorageKey || key?.startsWith(storagePrefix)) {
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+
+function remembered(print: string): Remembered | undefined {
+  const entry = readRemembered(uploadStorageKey(print));
+  return entry?.fingerprint === print ? entry : undefined;
+}
+
+/** Forgets a remembered upload by id, or all remembered uploads when omitted. */
+export function forgetUpload(id?: string) {
+  for (const key of rememberedKeys()) {
+    if (id === undefined || readRemembered(key)?.id === id) {
+      localStorage.removeItem(key);
+    }
+  }
+}
 
 /**
  * Deletes an upload on the server. An upload of an import entry only lets go
@@ -73,27 +136,59 @@ export async function discardUpload(id: string) {
   );
 }
 
-/** Cancels the upload in progress: its server copy goes, nothing is kept. */
-export async function cancelRememberedUpload() {
-  const entry = remembered();
-  forgetUpload();
-  if (entry) await discardUpload(entry.id);
+/** Cancels a remembered upload: its server copy goes, nothing is kept. */
+export async function cancelRememberedUpload(print?: string) {
+  if (print !== undefined) {
+    const key = uploadStorageKey(print);
+    const entry = readRemembered(key);
+    localStorage.removeItem(key);
+    if (entry?.fingerprint === print) await discardUpload(entry.id);
+    return;
+  }
+  const ids: string[] = [];
+  for (const key of rememberedKeys()) {
+    const entry = readRemembered(key);
+    localStorage.removeItem(key);
+    if (entry) ids.push(entry.id);
+  }
+  await Promise.all(ids.map(discardUpload));
 }
 
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(signal.reason);
-      },
-      { once: true },
-    );
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
   });
 
-type State = { size: number; complete: boolean };
+type State = InferResponseType<
+  (typeof api.uploads)[":id"]["files"]["$put"],
+  200
+>;
+
+function parseState(value: unknown): State {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "size" in value &&
+    "complete" in value &&
+    typeof value.size === "number" &&
+    typeof value.complete === "boolean"
+  ) {
+    return { size: value.size, complete: value.complete };
+  }
+  throw new UploadStopped();
+}
 
 async function sendPiece(
   id: string,
@@ -115,8 +210,23 @@ async function sendPiece(
         body: file.slice(piece.offset, piece.end),
         signal,
       });
-      if (res.status < 500)
-        return (await unwrap(Promise.resolve(res))) as State;
+      if (res.status < 500) {
+        return parseState(await unwrap(Promise.resolve(res)));
+      }
+      const body = (await res.json().catch(() => null)) as {
+        error?: { code?: ErrorCode; message?: string } & Record<
+          string,
+          unknown
+        >;
+      } | null;
+      if (body?.error?.code && body.error.code !== "internal") {
+        const {
+          code,
+          message = res.status.toString(),
+          ...details
+        } = body.error;
+        throw new ApiError(res.status, code, message, details);
+      }
     } catch (error) {
       if (error instanceof ApiError) throw error;
       signal.throwIfAborted();
@@ -176,11 +286,14 @@ async function uploadFiles(
   let id: string | undefined;
   let held: Record<string, State> = {};
   let resumed = false;
-  const earlier = remembered();
-  if (earlier?.fingerprint === print) {
+  const earlier = remembered(print);
+  if (earlier) {
     try {
       const state = await unwrap(
-        api.uploads[":id"].$get({ param: { id: earlier.id } }),
+        api.uploads[":id"].$get(
+          { param: { id: earlier.id } },
+          { init: { signal } },
+        ),
       );
       id = earlier.id;
       held = Object.fromEntries(state.files.map((f) => [f.name, f]));
@@ -190,9 +303,10 @@ async function uploadFiles(
     }
   }
   if (!id) {
-    id = (await unwrap(api.uploads.$post({ json: {} }))).id;
+    id = (await unwrap(api.uploads.$post({ json: {} }, { init: { signal } })))
+      .id;
     localStorage.setItem(
-      storageKey,
+      uploadStorageKey(print),
       JSON.stringify({ id, fingerprint: print }),
     );
   }
@@ -213,12 +327,17 @@ async function uploadFiles(
   for (const [position, { name, file }] of files.entries()) {
     report(position);
     let state = held[name];
+    let conflicts = 0;
     for (let piece = nextPiece(state, file.size); piece; ) {
       try {
         state = await sendPiece(id, name, file, piece, signal);
+        conflicts = 0;
       } catch (error) {
         const resume = conflictSize(error);
         if (resume === undefined) throw error;
+        conflicts++;
+        if (conflicts > conflictRetries) throw new UploadStopped();
+        await wait(conflictDelayMs * 2 ** (conflicts - 1), signal);
         state = { size: resume, complete: false };
       }
       sizes[position] = state.size;

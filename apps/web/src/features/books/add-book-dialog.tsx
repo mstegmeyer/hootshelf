@@ -44,7 +44,7 @@ const intentOf = (value: string | undefined): Intent =>
  */
 function dropFile(file: Staged | undefined) {
   if (!file) return;
-  forgetUpload();
+  forgetUpload(file.id);
   void discardUpload(file.id);
 }
 

@@ -78,6 +78,7 @@ const books = {
     chooseFile: "Choose a file",
     hint: "The file goes into the library folder, named after the book.",
     reading: "Reading the file…",
+    stopped: "The upload stopped. Choose the same file again to continue.",
     unsupported: "Only EPUB and PDF files can be added.",
     tooLarge: "This file is too large.",
     duplicate: "This file is already in the library.",
