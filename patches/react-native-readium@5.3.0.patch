@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
-index 0ec3afe33087e6d2b08235d5307c09d623616a15..17cf0d1be03cd76308800c03bf08648e93fdfc73 100644
+index 0ec3afe33087e6d2b08235d5307c09d623616a15..06b05240bde0921d35186a6cbf990f61933c11d1 100644
 --- a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
 +++ b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
 @@ -16,6 +16,7 @@ import com.reactnativereadium.reader.ReaderViewModel
@@ -18,21 +18,36 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..17cf0d1be03cd76308800c03bf08648e
  import com.margelo.nitro.core.Promise
  import org.readium.r2.shared.publication.services.isProtected
  import org.readium.r2.shared.publication.services.protectionScheme
-@@ -465,6 +467,13 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -348,6 +350,12 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+     }
+     frameCallback = null
+ 
++    // Hootshelf: nothing fires after the reader has closed.
++    (fragment as? EpubReaderFragment)?.let {
++      it.onCenterTap = null
++      it.onViewport = null
++    }
++
+     fragment?.let { frag ->
+       try {
+         findActivity()?.supportFragmentManager
+@@ -465,6 +473,15 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
      }
    }
  
 +  private var readiumPositions: List<org.readium.r2.shared.publication.Locator> = emptyList()
 +
 +  private fun emitDeviceEvent(name: String, payload: Any?) {
++    // Hootshelf: a late report must not reach a React instance that is reloading or gone.
 +    (context as? com.facebook.react.uimanager.ThemedReactContext)?.reactApplicationContext
++      ?.takeIf { it.hasActiveReactInstance() }
 +      ?.emitDeviceEvent(name, payload)
 +  }
 +
    private fun addFragment(frag: BaseReaderFragment) {
      if (isFragmentAdded) return
  
-@@ -495,6 +504,13 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -495,6 +512,13 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
        }
      }
  
@@ -46,7 +61,7 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..17cf0d1be03cd76308800c03bf08648e
      activity.supportFragmentManager
        .beginTransaction()
        .replace(containerId, frag, containerId.toString())
-@@ -524,9 +540,11 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -524,9 +548,11 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
      frag.channel.receive(frag) { event ->
        when (event) {
          is ReaderViewModel.Event.LocatorUpdate -> {
@@ -60,21 +75,22 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..17cf0d1be03cd76308800c03bf08648e
              tableOfContents = flattenReadiumLinks(event.tableOfContents).toTypedArray(),
              positions = event.positions.map { readiumLocatorToNitro(it) }.toTypedArray(),
 diff --git a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
-index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a9004da21af626ecbd16d4dd85129afac5f82079 100644
+index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..0c46aee115742e859d0f66d6f71739c4ea93fb09 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
-@@ -14,7 +14,10 @@ import androidx.fragment.app.commitNow
+@@ -14,7 +14,11 @@ import androidx.fragment.app.commitNow
  import androidx.lifecycle.ViewModelProvider
  import androidx.lifecycle.lifecycleScope
  import com.reactnativereadium.R
 +import com.reactnativereadium.utils.fileSpanOf
++import com.reactnativereadium.utils.withTotalProgressionWithinFile
 +import kotlinx.coroutines.delay
  import kotlinx.coroutines.flow.collectLatest
 +import kotlinx.coroutines.flow.combine
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.withTimeoutOrNull
  import kotlinx.coroutines.yield
-@@ -24,12 +27,17 @@ import org.readium.r2.navigator.epub.EpubNavigatorFragment
+@@ -24,12 +28,17 @@ import org.readium.r2.navigator.epub.EpubNavigatorFragment
  import org.readium.r2.navigator.Navigator
  import org.readium.r2.navigator.epub.EpubPreferences
  import org.readium.r2.navigator.epub.EpubNavigatorFactory
@@ -92,7 +108,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a9004da21af626ecbd16d4dd85129afa
  import org.readium.r2.shared.publication.services.search.SearchIterator
  import org.readium.r2.shared.publication.services.search.SearchService
  import org.readium.r2.shared.publication.services.search.search
-@@ -64,6 +72,15 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -64,6 +73,15 @@ class EpubReaderFragment : VisualReaderFragment() {
      @OptIn(ExperimentalReadiumApi::class)
      private var tapInputListener: InputListener? = null
  
@@ -108,7 +124,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a9004da21af626ecbd16d4dd85129afa
      private lateinit var userPreferences: EpubPreferences
  
      // Accessibility
-@@ -227,6 +244,27 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -227,6 +245,27 @@ class EpubReaderFragment : VisualReaderFragment() {
                  // (40dp portrait, 20dp landscape, Readium's own dimension);
                  // what it no longer does is guess at the window.
                  shouldApplyInsetsPadding = false
@@ -136,7 +152,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a9004da21af626ecbd16d4dd85129afa
                }
              )
  
-@@ -254,6 +292,17 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -254,6 +293,17 @@ class EpubReaderFragment : VisualReaderFragment() {
          tapInputListener = tapListener
          navigatorFragment.addInputListener(tapListener)
  
@@ -154,7 +170,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a9004da21af626ecbd16d4dd85129afa
          applyPendingPreferencesIfNeeded()
  
          return view
-@@ -264,6 +313,8 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -264,6 +314,8 @@ class EpubReaderFragment : VisualReaderFragment() {
          // Via the nullable field: onCreateView can fail before navigatorFragment is assigned.
          tapInputListener?.let { navigatorFragment.removeInputListener(it) }
          tapInputListener = null
@@ -163,7 +179,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a9004da21af626ecbd16d4dd85129afa
          super.onDestroyView()
      }
  
-@@ -271,6 +322,46 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -271,6 +323,47 @@ class EpubReaderFragment : VisualReaderFragment() {
          super.onViewCreated(view, savedInstanceState)
          applyReadingMargin(R.dimen.rnr_reader_vertical_padding)
          viewLifecycleOwner.lifecycleScope.launch { followNavigatorColors() }
@@ -188,7 +204,8 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a9004da21af626ecbd16d4dd85129afa
 +                val file = positions.fileSpanOf(locator) ?: return@collectLatest
 +                val resourceStart = file.start
 +                val resourceEnd = file.end
-+                val start = resourceStart + progression * (resourceEnd - resourceStart)
++                val start = positions.withTotalProgressionWithinFile(locator)
++                    .locations.totalProgression ?: return@collectLatest
 +                report(mapOf(
 +                    "start" to start,
 +                    "progression" to progression,
@@ -210,7 +227,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a9004da21af626ecbd16d4dd85129afa
      }
  
      /**
-@@ -429,6 +520,9 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -429,6 +522,9 @@ class EpubReaderFragment : VisualReaderFragment() {
           */
          private const val PAGE_REPAINT_TIMEOUT_MS = 500L
  
@@ -238,7 +255,7 @@ index 3c746db78c1aff6a8fa61746a889df82bb93f42d..ad13898018d64209313c6995abef5d4d
  
      /**
 diff --git a/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt
-index 5c97294f296c85e08a5296147d552cb594a19463..5e6dd1ab0f172965cf91131f1ae4df74642007e5 100644
+index 5c97294f296c85e08a5296147d552cb594a19463..6991b1beb9eb19214a72cf50dd11ec2e7ee2fa3f 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt
 @@ -12,6 +12,8 @@ import android.view.LayoutInflater
@@ -250,7 +267,7 @@ index 5c97294f296c85e08a5296147d552cb594a19463..5e6dd1ab0f172965cf91131f1ae4df74
  import androidx.fragment.app.Fragment
  import androidx.lifecycle.lifecycleScope
  import com.reactnativereadium.R
-@@ -92,7 +94,16 @@ abstract class VisualReaderFragment : BaseReaderFragment() {
+@@ -92,7 +94,18 @@ abstract class VisualReaderFragment : BaseReaderFragment() {
       */
      protected fun applyReadingMargin(@DimenRes dimen: Int) {
          val padding = resources.getDimensionPixelSize(dimen)
@@ -258,10 +275,12 @@ index 5c97294f296c85e08a5296147d552cb594a19463..5e6dd1ab0f172965cf91131f1ae4df74
 +        val container = binding.fragmentReaderContainer
 +        container.setPadding(0, padding, 0, padding)
 +        // Hootshelf: the margin begins beyond the system bars, as iOS's begins beyond the
-+        // safe area, and whether they are shown or not, so hiding the status bar moves no text.
++        // safe area (sides and display cutout too), and whether they are shown or not, so hiding the status bar moves no text.
 +        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
-+            val bars = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
-+            view.setPadding(0, padding + bars.top, 0, padding + bars.bottom)
++            val bars = insets.getInsetsIgnoringVisibility(
++                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
++            )
++            view.setPadding(bars.left, padding + bars.top, bars.right, padding + bars.bottom)
 +            insets
 +        }
 +        ViewCompat.requestApplyInsets(container)
