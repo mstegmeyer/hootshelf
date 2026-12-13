@@ -11,7 +11,7 @@ import {
   pdfStartPage,
 } from "../../data/pdf-pages.ts";
 import type { EngineProps, HitPage, Target } from "./engine-types.ts";
-import { footerBottom } from "./footer.tsx";
+import { footerBottom } from "./footer-bottom.ts";
 import { type PdfHitPage, PdfView, type PdfViewHandle } from "./pdf-view.tsx";
 
 const noHits: HitPage = {

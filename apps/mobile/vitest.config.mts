@@ -6,6 +6,7 @@ export default defineConfig({
       "src/data/**/*.test.ts",
       "src/features/demo/demo.test.ts",
       "src/features/shell/layout.test.ts",
+      "src/features/reader/footer-bottom.test.ts",
       "src/features/reader/moves.test.ts",
       "src/features/reader/search-store.test.ts",
       "src/features/reader/slider-math.test.ts",

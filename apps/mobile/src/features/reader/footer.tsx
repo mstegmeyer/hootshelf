@@ -4,11 +4,9 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pagesLeftInChapter, percentAt, shownPages } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
+import { footerBottom } from "./footer-bottom.ts";
 import type { Palette } from "./palette.ts";
 import type { ReaderSession } from "./reader-session.ts";
-
-export const footerBottom = (bottomInset: number) =>
-  Math.max(bottomInset - 6, 12);
 
 export function ReaderFooter({
   session,
