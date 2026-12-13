@@ -31,11 +31,21 @@ export function reflowed<P>(moves: Moves<P>, now: number): Moves<P> {
   return { ...moves, reflowUntil: now + arrivalWithin };
 }
 
-/** A location event: whether to save it and whether it was the person turning a page. */
+const farScreens = 3;
+
+/**
+ * A location event: whether to save it and whether it was the person turning
+ * a page. `distance` is how far the place is from the previous one's start and
+ * `span` what one screen shows (both as fractions of the book): an unannounced
+ * move beyond three screens, such as a link, is a jump with a way back. Without
+ * a known span nothing counts as far.
+ */
 export function moved<P>(
   moves: Moves<P>,
   place: P,
   now: number,
+  distance: number | null = null,
+  span: number | null = null,
 ): { moves: Moves<P>; save: boolean; turned: boolean } {
   if (moves.last === null) {
     return {
@@ -60,6 +70,18 @@ export function moved<P>(
   if (now <= moves.reflowUntil) {
     return {
       moves: { ...moves, last: place },
+      save: true,
+      turned: false,
+    };
+  }
+  if (distance !== null && span && distance > farScreens * span) {
+    return {
+      moves: {
+        last: place,
+        backTo: moves.backTo ?? moves.last,
+        pending: null,
+        reflowUntil: 0,
+      },
       save: true,
       turned: false,
     };

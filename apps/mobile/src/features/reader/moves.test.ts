@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { jumped, type Moves, moved, reflowed, startMoves } from "./moves.ts";
 
 const opened = (place = "p1") => moved(startMoves<string>(), place, 0).moves;
@@ -87,4 +87,39 @@ test("a jump announced during a reflow window still arrives as a jump with its w
   const m = jumped(reflowed(opened(), 100), true, 150);
   const arrival = moved(m, "p9", 200);
   expect([arrival.turned, arrival.moves.backTo]).toEqual([false, "p1"]);
+});
+
+describe("a move farther than three screens", () => {
+  test("one screen forward or back is a turn, and so is a chapter boundary", () => {
+    expect(moved(opened(), "p2", 10, 0.01, 0.01).turned).toBe(true);
+    expect(moved(opened(), "p0", 10, 0.01, 0.01).turned).toBe(true);
+    expect(moved(opened(), "p2", 10, 0.01, 0.01).moves.backTo).toBeNull();
+    expect(moved(opened(), "p2", 10, 0.03, 0.01).turned).toBe(true);
+  });
+
+  test("is a jump with the earlier place as the way back", () => {
+    const far = moved(opened(), "p9", 10, 0.5, 0.01);
+    expect(far).toEqual({
+      moves: { last: "p9", backTo: "p1", pending: null, reflowUntil: 0 },
+      save: true,
+      turned: false,
+    });
+  });
+
+  test("a second far move keeps the first way back", () => {
+    const first = moved(opened(), "p9", 10, 0.5, 0.01);
+    expect(moved(first.moves, "p20", 20, 0.4, 0.01).moves.backTo).toBe("p1");
+  });
+
+  test("without a known span it is a turn as before", () => {
+    expect(moved(opened(), "p9", 10, 0.5, null).turned).toBe(true);
+    expect(moved(opened(), "p9", 10, 0.5, 0).turned).toBe(true);
+  });
+
+  test("a pending jump or a reflow decides first", () => {
+    const reflow = moved(reflowed(opened(), 5), "p9", 10, 0.5, 0.01);
+    expect([reflow.turned, reflow.moves.backTo]).toEqual([false, null]);
+    const back = moved(jumped(opened(), false, 5), "p9", 10, 0.5, 0.01);
+    expect(back.moves.backTo).toBeNull();
+  });
 });

@@ -109,9 +109,18 @@ export function updateReaderSession(change: Partial<ReaderSession>) {
   if (session) publish({ ...session, ...change });
 }
 
-/** Records a location event; says whether to save it and whether the person turned a page. A page turn hides the controls. */
+/**
+ * Records a location event; says whether to save it and whether the person
+ * turned a page. A page turn hides the controls. The screen's size comes from
+ * the visible range the session holds: the engines report it in the same
+ * moment as the place, so it is that of the old or the new screen, about equal.
+ */
 export function readerMoved(place: Place): { save: boolean; turned: boolean } {
-  const result = moved(moves, place, Date.now());
+  const span = session?.range ? session.range.end - session.range.start : null;
+  const distance = moves.last
+    ? Math.abs(place.fraction - moves.last.fraction)
+    : null;
+  const result = moved(moves, place, Date.now(), distance, span);
   moves = result.moves;
   updateReaderSession({
     place,
