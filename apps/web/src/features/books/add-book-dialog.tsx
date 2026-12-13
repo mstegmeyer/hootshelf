@@ -1,5 +1,5 @@
 import { Tabs } from "radix-ui";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
@@ -7,6 +7,7 @@ import { FormError } from "../../components/ui/field";
 import { useFormat } from "../../lib/format";
 import { AddAudiobook, StagedAudiobookCard } from "../audiobooks/add-audiobook";
 import type { StagedAudiobook } from "../audiobooks/queries";
+import { discardUpload, forgetUpload } from "../audiobooks/upload";
 import { GenreSelect } from "../genres/genre-select";
 import {
   AddQuestion,
@@ -27,6 +28,16 @@ type Intent = "add" | "next";
 
 const intentOf = (value: string | undefined): Intent =>
   value === "next" ? "next" : "add";
+
+/**
+ * What happens to a staged file that is not added: an uploaded audiobook is
+ * deleted on the server, an import entry stays where it is.
+ */
+function dropFile(file: Staged | undefined) {
+  if (file?.kind !== "audiobook") return;
+  forgetUpload();
+  void discardUpload(file.id);
+}
 
 /** The genre chosen in a lookup result's form. */
 const withGenre = (payload: BookPayload, form: HTMLFormElement) => ({
@@ -110,13 +121,21 @@ function AddBook({
   }>(() => ({ key: 0, values: isbn ? { isbns: [isbn] } : {} }));
   /** An e-book or audiobook the book is added with, instead of an ownership. */
   const [file, setFile] = useState<Staged>();
+  const fileRef = useRef(file);
+  fileRef.current = file;
+  /** Takes another file, or none; an uploaded audiobook is thrown away. */
+  const replaceFile = (next: Staged | undefined) => {
+    dropFile(fileRef.current);
+    setFile(next);
+  };
+  useEffect(() => () => dropFile(fileRef.current), []);
   const [intent, setIntent] = useState<Intent>("add");
   const [added, setAdded] = useState<string>();
   const [notice, setNotice] = useState<string>();
 
   const startNext = () => {
     flow.skip();
-    setFile(undefined);
+    replaceFile(undefined);
     setTab("isbn");
     setIsbnKey((key) => key + 1);
   };
@@ -126,7 +145,7 @@ function AddBook({
     file,
     onAdded: (message, known) => {
       onAdded?.(message);
-      setFile(undefined);
+      replaceFile(undefined);
       if (intent === "add") return known ? setNotice(message) : onDone();
       setAdded(message);
       startNext();
@@ -155,7 +174,7 @@ function AddBook({
               })}
           <button
             type="button"
-            onClick={() => setFile(undefined)}
+            onClick={() => replaceFile(undefined)}
             className="cursor-pointer text-accent underline hover:text-accent-hover"
           >
             {file.kind === "ebook"
@@ -358,7 +377,7 @@ function AddBook({
       <Tabs.Content value="upload">
         <EbookUpload
           staged={file?.kind === "ebook" ? file : undefined}
-          onStaged={setFile}
+          onStaged={replaceFile}
           onNotRight={(candidate) =>
             openManual(
               fromEbook(candidate),
@@ -395,7 +414,7 @@ function AddBook({
             {tAudiobooks("add.title")}
           </h3>
           <AddAudiobook
-            onStaged={(staged) => setFile({ ...staged, kind: "audiobook" })}
+            onStaged={(staged) => replaceFile({ ...staged, kind: "audiobook" })}
             onOpenBook={onDone}
           />
           {file?.kind === "audiobook" && (

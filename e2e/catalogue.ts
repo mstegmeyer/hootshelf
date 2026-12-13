@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
@@ -120,4 +120,28 @@ export async function importAudiobook(
   });
   expect(res.status()).toBe(201);
   return res.json();
+}
+
+/** Starts an upload as the app does and sends only the first of the files. */
+export async function startAudiobookUpload(
+  page: Page,
+  audiobookDir: string,
+  files: string[],
+) {
+  const created = await page.request.post("/api/v1/audiobooks/uploads");
+  expect(created.status()).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  const [first] = files;
+  const bytes = await readFile(join(audiobookFixtures, first ?? ""));
+  const sent = await page.request.put(
+    `/api/v1/audiobooks/uploads/${id}/files?name=${encodeURIComponent(first ?? "")}&offset=0&total=${bytes.length}`,
+    { data: bytes, headers: { "content-type": "application/octet-stream" } },
+  );
+  expect(sent.status()).toBe(200);
+  return id;
+}
+
+/** The size of a fixture, for the fingerprint the app remembers. */
+export async function fixtureSize(name: string) {
+  return (await stat(join(audiobookFixtures, name))).size;
 }

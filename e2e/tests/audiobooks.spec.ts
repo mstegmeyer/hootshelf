@@ -1,11 +1,15 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import {
   addFile,
+  audiobookFixtures,
   createBook,
+  fixtureSize,
   importAudiobook,
   placeInImport,
+  startAudiobookUpload,
 } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 
@@ -213,4 +217,82 @@ test("an empty import folder says what to do", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("tab", { name: "Upload e-book" }).click();
   await expect(dialog.getByText(/Nothing is waiting\./)).toBeVisible();
+});
+
+const fixturePaths = twoFiles.map((name) => join(audiobookFixtures, name));
+
+async function openUploadTab(page: Page) {
+  await page.goto("/library?add=true");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Upload e-book" }).click();
+  return dialog;
+}
+
+test("uploading an audiobook", async ({ page }) => {
+  await setupAdmin(page);
+  const dialog = await openUploadTab(page);
+  await dialog.getByLabel("Choose files").setInputFiles(fixturePaths);
+  await expect(dialog).toContainText(/With the audiobook Two Files \(.+\)/);
+  await expect(dialog.getByText("Continuing an earlier upload.")).toBeHidden();
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole("link", { name: /Two Files/ }).click();
+  const section = page.getByRole("region", { name: "Audiobook" });
+  await expect(section.getByText("2 files")).toBeVisible();
+});
+
+test("an interrupted upload continues", async ({ page, audiobookDir }) => {
+  await setupAdmin(page);
+  const id = await startAudiobookUpload(page, audiobookDir, twoFiles);
+  await page.goto("/library");
+  const fingerprint = (
+    await Promise.all(
+      twoFiles.map(async (name) => `${name}\t${await fixtureSize(name)}`),
+    )
+  )
+    .sort()
+    .join("\n");
+  await page.evaluate(
+    ([value]) => localStorage.setItem("audiobooks.upload", value ?? ""),
+    [JSON.stringify({ id, fingerprint })],
+  );
+
+  const dialog = await openUploadTab(page);
+  await dialog.getByLabel("Choose files").setInputFiles(fixturePaths);
+  await expect(dialog.getByText("Continuing an earlier upload.")).toBeVisible();
+  await expect(dialog).toContainText("With the audiobook");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("link", { name: /Two Files/ }).click();
+  await expect(
+    page.getByRole("region", { name: "Audiobook" }).getByText("2 files"),
+  ).toBeVisible();
+});
+
+test("other files start a new upload", async ({ page, audiobookDir }) => {
+  await setupAdmin(page);
+  const id = await startAudiobookUpload(page, audiobookDir, twoFiles);
+  await page.goto("/library");
+  await page.evaluate(
+    ([value]) => localStorage.setItem("audiobooks.upload", value ?? ""),
+    [JSON.stringify({ id, fingerprint: "something else" })],
+  );
+  const dialog = await openUploadTab(page);
+  await dialog.getByLabel("Choose files").setInputFiles(fixturePaths);
+  await expect(dialog).toContainText("With the audiobook");
+  await expect(dialog.getByText("Continuing an earlier upload.")).toBeHidden();
+});
+
+test("other files are refused", async ({ page }) => {
+  await setupAdmin(page);
+  const dialog = await openUploadTab(page);
+  await dialog.getByLabel("Choose files").setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("not audio"),
+  });
+  await expect(
+    dialog.getByText("Only MP3, M4A and M4B files can be added."),
+  ).toBeVisible();
 });

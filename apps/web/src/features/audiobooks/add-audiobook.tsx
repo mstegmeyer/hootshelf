@@ -1,13 +1,23 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Headphones } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button } from "../../components/ui/button";
 import { FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "../books/book-cover";
 import { importQuery, type StagedAudiobook, stageAudiobook } from "./queries";
+import {
+  audioTypes,
+  cancelRememberedUpload,
+  type Progress,
+  UploadStopped,
+  uploadAudiobook,
+} from "./upload";
+import { UploadProgress } from "./upload-progress";
 
 /** Why an audiobook was not taken, with a link to the book that has it. */
 export function AudiobookError({
@@ -20,6 +30,9 @@ export function AudiobookError({
   const { t } = useTranslation(["audiobooks", "books"]);
   const errorMessage = useErrorMessage();
   if (!error) return null;
+  if (error instanceof UploadStopped) {
+    return <FormError>{t("audiobooks:upload.stopped")}</FormError>;
+  }
   const code = error instanceof ApiError ? error.code : undefined;
   if (code === "duplicate_file" && error instanceof ApiError) {
     return (
@@ -59,13 +72,119 @@ export function AddAudiobook({
   const { t } = useTranslation("audiobooks");
   const format = useFormat();
   const { data: items } = useQuery(importQuery);
+  const filesInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  const abort = useRef<AbortController>(null);
+  const [progress, setProgress] = useState<Progress>();
+  const [continued, setContinued] = useState(false);
   const stage = useMutation({
     mutationFn: stageAudiobook,
     onSuccess: onStaged,
   });
+  const upload = useMutation({
+    mutationFn: async (files: File[]) => {
+      setContinued(false);
+      const controller = new AbortController();
+      abort.current = controller;
+      try {
+        const id = await uploadAudiobook(files, {
+          signal: controller.signal,
+          onProgress: (found) => {
+            setProgress(found);
+            setContinued(found.resumed);
+          },
+        });
+        return await stageAudiobook(id);
+      } finally {
+        abort.current = null;
+        setProgress(undefined);
+      }
+    },
+    onSuccess: onStaged,
+    onError: async (error) => {
+      if (error instanceof ApiError) await cancelRememberedUpload();
+    },
+  });
+
+  const cancel = () => {
+    abort.current?.abort();
+    void cancelRememberedUpload();
+  };
+  // Closing the dialog, or leaving the tab, cancels an upload that runs.
+  useEffect(
+    () => () => {
+      if (!abort.current) return;
+      abort.current.abort();
+      void cancelRememberedUpload();
+    },
+    [],
+  );
+
+  const choose = (input: HTMLInputElement) => {
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    if (files.length > 0) upload.mutate(files);
+  };
+  const busy = stage.isPending || upload.isPending;
+  const error = [upload.error, stage.error].find(
+    (found) => found && found.name !== "AbortError",
+  );
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => filesInput.current?.click()}
+          >
+            {t("add.chooseFiles")}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => folderInput.current?.click()}
+          >
+            {t("add.chooseFolder")}
+          </Button>
+        </div>
+        <p className="text-[13px] text-ink-muted leading-[18px]">
+          {t("add.hint")}
+        </p>
+        <input
+          ref={filesInput}
+          type="file"
+          multiple
+          accept={audioTypes}
+          aria-label={t("add.chooseFiles")}
+          hidden
+          onChange={(event) => choose(event.target)}
+        />
+        <input
+          ref={folderInput}
+          type="file"
+          multiple
+          aria-label={t("add.chooseFolder")}
+          hidden
+          {...{ webkitdirectory: "" }}
+          onChange={(event) => choose(event.target)}
+        />
+      </div>
+      {continued && (
+        <p role="status" className="text-ink-muted text-sm">
+          {t("upload.continuing")}
+        </p>
+      )}
+      {progress && (
+        <UploadProgress
+          file={progress.file}
+          count={progress.count}
+          sent={progress.sent}
+          total={progress.total}
+          onCancel={cancel}
+        />
+      )}
       <div className="flex flex-col gap-2">
         <h4 className="font-semibold text-[13px] leading-[18px]">
           {t("add.fromImport")}
@@ -84,7 +203,7 @@ export function AddAudiobook({
               >
                 <button
                   type="button"
-                  disabled={stage.isPending}
+                  disabled={busy}
                   onClick={() => stage.mutate(item.id)}
                   className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left hover:bg-sidebar disabled:opacity-60"
                 >
@@ -117,7 +236,7 @@ export function AddAudiobook({
           {t("add.reading")}
         </p>
       )}
-      <AudiobookError error={stage.error} onOpenBook={onOpenBook} />
+      <AudiobookError error={error ?? null} onOpenBook={onOpenBook} />
     </div>
   );
 }
