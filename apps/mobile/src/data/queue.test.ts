@@ -24,7 +24,13 @@ import {
 } from "./reading.ts";
 import { queuedChange } from "./schema.ts";
 import { sync } from "./sync.ts";
-import { ok, queueHousehold, tablesOf } from "./test/fixture.ts";
+import {
+  addAudiobooks,
+  ok,
+  pullInto,
+  queueHousehold,
+  tablesOf,
+} from "./test/fixture.ts";
 import { subscribe } from "./version.ts";
 
 const setup = () => queueHousehold(createTestApp());
@@ -961,5 +967,33 @@ describe("pages reached in the reader", () => {
     );
     await expectSynced(h);
     expect(listRefused(h.db)).toEqual([]);
+  });
+});
+
+describe("finishing a book with an audiobook", () => {
+  test("writes the server's final entry: the length for an audiobook-only book, the pages with an e-book", async () => {
+    const server = createTestApp();
+    const h = await queueHousehold(server);
+    const added = await addAudiobooks(server, h);
+    await pullInto(h.db, h.admin.api);
+    for (const bookId of Object.values(added)) {
+      finishBook(h.db, h.actor, { bookId, date: "2026-11-20" });
+    }
+    await offline(h);
+    const finalEntry = (bookId: string) => {
+      const entries = tablesOf(h.db).reading_progress as {
+        reading_id: string;
+        page: number | null;
+        time: number | null;
+      }[];
+      const readingId = getMyReading(h.db, h.admin.id, bookId)?.current?.id;
+      return entries.find((e) => e.reading_id === readingId);
+    };
+    const length = getBook(h.db, added.only)?.duration;
+    expect(length).toBeGreaterThan(0);
+    expect(finalEntry(added.only)).toMatchObject({ page: null, time: length });
+    expect(finalEntry(added.withPdf)).toMatchObject({ page: 200, time: null });
+
+    await expectSynced(h);
   });
 });

@@ -10,6 +10,7 @@ import type { createApi } from "./api.ts";
 import { dayEntry, raisesProgress } from "./auto-progress.ts";
 import {
   book,
+  bookFile,
   type ChangeKind,
   contact,
   copy,
@@ -788,6 +789,25 @@ function applyAutomaticProgress(
   }
 }
 
+/** Whether the book's only form is an audiobook: no copy, no EPUB, no PDF. */
+function isAudiobookOnly(db: LocalDb, bookId: string) {
+  const hasCopy = db
+    .select({ id: copy.id })
+    .from(copy)
+    .where(eq(copy.bookId, bookId))
+    .get();
+  const formats = db
+    .select({ format: bookFile.format })
+    .from(bookFile)
+    .where(eq(bookFile.bookId, bookId))
+    .all();
+  return (
+    !hasCopy &&
+    formats.some((f) => f.format === "audio") &&
+    formats.every((f) => f.format === "audio")
+  );
+}
+
 function applyFinish(
   db: LocalDb,
   { body, refs, userId, queuedAt }: Of<"finish">,
@@ -852,7 +872,8 @@ function applyFinish(
     .where(eq(reading.id, readingId))
     .get();
   const unit =
-    latest?.time != null || (latest?.page == null && !pageCount)
+    latest?.time != null ||
+    (latest?.page == null && (!pageCount || isAudiobookOnly(db, refs.bookId)))
       ? "time"
       : "page";
   const total = unit === "time" ? duration : pageCount;

@@ -11,6 +11,7 @@ import { applyPull } from "./pull.ts";
 import { book, type LocalDb } from "./schema.ts";
 import {
   type Api,
+  addAudiobooks,
   addListeningCases,
   allPages,
   buildLibrary,
@@ -197,6 +198,41 @@ describe("library parity with listening time", () => {
     expect(item(added.orphan)?.reading?.progress).toBe(38);
     for (const id of Object.values(added)) {
       const remote = await ok(admin.api.books[":id"].$get({ param: { id } }));
+      expect(withoutMissing(getBook(db, id) as BookDetail)).toEqual(
+        withoutMissing(remote),
+      );
+    }
+  });
+});
+
+describe("library parity with audiobooks", () => {
+  test("the list, the formats and the books equal the API's", async () => {
+    const server = createTestApp();
+    const library = await buildLibrary(server);
+    const added = await addAudiobooks(server, library);
+    const db = localCopy();
+    await pullInto(db, library.admin.api);
+    const { admin } = library;
+
+    for (const query of [
+      {},
+      { format: "audiobook" },
+      { format: "ebook" },
+      { format: "print" },
+    ] as const) {
+      expect(listLibrary(db, admin.id, query), JSON.stringify(query)).toEqual(
+        await fetchLibrary(admin.api, query),
+      );
+    }
+    const ids = (format: "audiobook" | "ebook") =>
+      listLibrary(db, admin.id, { format })
+        .items.map((i) => i.id)
+        .filter((id) => Object.values(added).includes(id));
+    expect(ids("audiobook").sort()).toEqual(Object.values(added).sort());
+    expect(ids("ebook")).toEqual([added.withPdf]);
+    for (const id of Object.values(added)) {
+      const remote = await ok(admin.api.books[":id"].$get({ param: { id } }));
+      expect(remote.files.some((f) => f.format === "audio")).toBe(true);
       expect(withoutMissing(getBook(db, id) as BookDetail)).toEqual(
         withoutMissing(remote),
       );

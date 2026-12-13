@@ -25,6 +25,7 @@ import { fold } from "./fold.ts";
 import { normalizeIsbn } from "./isbn.ts";
 import { loadLocations, pathsOf, withDescendants } from "./locations.ts";
 import {
+  audioTrack,
   book,
   bookFile,
   bookIdentifier,
@@ -64,7 +65,13 @@ const hasCopy = exists(
 const hasFile = exists(
   sql`(select 1 from ${bookFile} where ${bookFile.bookId} = ${book.id})`,
 );
-/** A copy or an e-book file: either puts the book in the Library. */
+const hasFileOf = (formats: ("epub" | "pdf" | "audio")[]) =>
+  exists(
+    sql`(select 1 from ${bookFile} where ${bookFile.bookId} = ${book.id} and ${inArray(bookFile.format, formats)})`,
+  );
+const hasEbook = hasFileOf(["epub", "pdf"]);
+const hasAudiobook = hasFileOf(["audio"]);
+/** A copy or a file: either puts the book in the Library. */
 const ownedBook = or(hasCopy, hasFile);
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
@@ -160,7 +167,8 @@ export function listLibrary(
     );
   }
   if (query.format === "print") conditions.push(hasCopy);
-  if (query.format === "ebook") conditions.push(hasFile);
+  if (query.format === "ebook") conditions.push(hasEbook);
+  if (query.format === "audiobook") conditions.push(hasAudiobook);
   if (query.reading === "none") {
     conditions.push(sql`${currentReadingStatus(userId)} is null`);
   } else if (query.reading) {
@@ -179,7 +187,8 @@ export function listLibrary(
       coverPath: book.coverPath,
       // Correlated with book.id, which only works because of the join below:
       // in a select from one table Drizzle leaves out the table names here.
-      ebook: sql`${hasFile}`.mapWith(Boolean),
+      ebook: sql`${hasEbook}`.mapWith(Boolean),
+      audiobook: sql`${hasAudiobook}`.mapWith(Boolean),
       genre: genreRef,
     })
     .from(book)
@@ -210,6 +219,7 @@ export function listLibrary(
       ...coverUrls(row.id, row.coverPath),
       copyCount: own.length,
       ebook: row.ebook,
+      audiobook: row.audiobook,
       genre: row.genre,
       availability:
         own.length > 0 && !available ? ("lent" as const) : ("shelf" as const),
@@ -266,6 +276,12 @@ export function getBook(db: LocalDb, id: string): BookDetail | null {
     .where(eq(bookFile.bookId, id))
     .orderBy(asc(bookFile.format))
     .all();
+  const tracks = db
+    .select({ fileId: audioTrack.fileId, duration: audioTrack.duration })
+    .from(audioTrack)
+    .innerJoin(bookFile, eq(bookFile.id, audioTrack.fileId))
+    .where(eq(bookFile.bookId, id))
+    .all();
   const b = row.book;
   return {
     id: b.id,
@@ -299,16 +315,25 @@ export function getBook(db: LocalDb, id: string): BookDetail | null {
           ? { contactName: c.contactName, startedOn: c.lentSince }
           : null,
     })),
-    files: files.map((f) => ({
-      id: f.id,
-      format: f.format,
-      size: f.size,
-      path: f.path,
-      isProtected: f.isProtected,
-      // Only the server can see whether the file is still in its library
-      // folder; the phone shows every file as present.
-      missing: false,
-    })),
+    audiobook: files.some((f) => f.format === "audio"),
+    files: files.map((f) => {
+      const own = tracks.filter((t) => t.fileId === f.id);
+      return {
+        id: f.id,
+        format: f.format,
+        size: f.size,
+        path: f.path,
+        isProtected: f.isProtected,
+        // Only the server can see whether the file is still in its library
+        // folder; the phone shows every file as present.
+        missing: false,
+        duration:
+          f.format === "audio"
+            ? own.reduce((sum, t) => sum + t.duration, 0)
+            : null,
+        tracks: f.format === "audio" ? own.length : null,
+      };
+    }),
   };
 }
 

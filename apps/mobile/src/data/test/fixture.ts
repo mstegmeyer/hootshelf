@@ -2,6 +2,8 @@
 // built through its API, and local copies pulled from it. Tests only; it
 // runs on Node.
 
+import { cpSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { type DrizzleConfig, type SQL, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
@@ -24,6 +26,7 @@ export type TestApp = {
       init?: RequestInit,
     ): Promise<Response> | Response;
   };
+  audiobookDir: string;
   setupAdmin(): Promise<string>;
   signIn(email: string, password: string): Promise<{ token: string | null }>;
 };
@@ -796,4 +799,57 @@ export async function addListeningCases(
     late: late.id,
     orphan: orphan.id,
   };
+}
+
+const audioFixtures = decodeURIComponent(
+  new URL(
+    "../../../../server/src/features/audiobooks/fixtures/",
+    import.meta.url,
+  ).pathname,
+);
+
+/** Puts a folder of mp3 fixtures in the server's import folder; returns its upload id. */
+function stageAudiobook(server: TestApp, name: string, files: string[]) {
+  const folder = join(server.audiobookDir, "_import", name);
+  mkdirSync(folder, { recursive: true });
+  for (const file of files) {
+    cpSync(join(audioFixtures, file), join(folder, file));
+  }
+  return `import.${Buffer.from(name).toString("base64url")}`;
+}
+
+/**
+ * Books with an audiobook: one whose only form is the audiobook, with a
+ * page count too, and one that also has a PDF.
+ */
+export async function addAudiobooks(
+  server: TestApp,
+  { admin }: Pick<Library, "admin">,
+) {
+  const { api } = admin;
+  const only = await ok(
+    api.books.$post({
+      json: {
+        title: "Audio Only Form",
+        authors: ["Ada Author"],
+        pageCount: 300,
+        upload: stageAudiobook(server, "Two Files", [
+          "01 one.mp3",
+          "02 two.mp3",
+        ]),
+      },
+    }),
+  );
+  const withPdf = await ok(
+    api.books.$post({
+      json: {
+        title: "Audio And PDF",
+        authors: ["Ada Author"],
+        pageCount: 200,
+        upload: stageAudiobook(server, "Second Files", ["chaptered.mp3"]),
+      },
+    }),
+  );
+  await addPdf(api, withPdf.id);
+  return { only: only.id, withPdf: withPdf.id };
 }
