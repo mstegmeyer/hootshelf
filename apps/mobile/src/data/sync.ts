@@ -208,9 +208,18 @@ async function errorOf(res: Response) {
     body && typeof body === "object" && "error" in body
       ? (body.error as { code?: unknown; message?: unknown })
       : undefined;
-  return typeof error?.code === "string"
-    ? { code: error.code, message: String(error.message ?? "") }
-    : { code: `http_${res.status}`, message: res.statusText };
+  if (typeof error?.code !== "string") {
+    return { code: `http_${res.status}`, message: res.statusText };
+  }
+  const message = String(error.message ?? "");
+  // The server gives a time past the book's length the general code.
+  return {
+    code:
+      error.code === "bad_request" && message === "The book is shorter"
+        ? "beyond_end"
+        : error.code,
+    message,
+  };
 }
 
 /**

@@ -4,7 +4,7 @@
 // features/loans/service.ts with the same ids, so once the server accepted a
 // change, the next pull brings the rows the phone already shows.
 
-import { and, asc, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import type { InferRequestType } from "hono/client";
 import type { createApi } from "./api.ts";
 import { dayEntry, raisesProgress } from "./auto-progress.ts";
@@ -19,6 +19,7 @@ import {
   reading,
   readingProgress,
 } from "./schema.ts";
+import { latestEntry, maxDuration } from "./share.ts";
 import { dataChanged } from "./version.ts";
 
 type Api = ReturnType<typeof createApi>;
@@ -47,8 +48,10 @@ type Bodies = {
   } & ApiBodies["status"];
   progress: {
     date: string;
-    page: number;
+    page?: number;
+    time?: number;
     pageCount?: number;
+    duration?: number;
     id: string;
     readingId: string;
     automatic?: true;
@@ -120,6 +123,8 @@ export type RefusalCode =
   | "not_reading"
   /** Progress past the book's page count. */
   | "beyond_last_page"
+  /** A time past the book's length. */
+  | "beyond_end"
   /** Abandoning a finished book. */
   | "finished"
   | "copy_lent"
@@ -150,12 +155,23 @@ const isDay = (value: string) => {
 const isPage = (value: number, min: number) =>
   Number.isInteger(value) && value >= min && value <= 100_000;
 
+const isTime = (value: number) =>
+  Number.isInteger(value) && value >= 0 && value <= maxDuration;
+
+const isLength = (value: number) =>
+  Number.isInteger(value) && value >= 1 && value <= maxDuration;
+
 const readingPath = (bookId: string) =>
   `/reading/books/${encodeURIComponent(bookId)}`;
 
 const findBook = (db: LocalDb, bookId: string) =>
   db
-    .select({ id: book.id, title: book.title, pageCount: book.pageCount })
+    .select({
+      id: book.id,
+      title: book.title,
+      pageCount: book.pageCount,
+      duration: book.duration,
+    })
     .from(book)
     .where(eq(book.id, bookId))
     .get();
@@ -207,6 +223,33 @@ function completePageCount(
   db.update(book).set({ pageCount }).where(eq(book.id, found.id)).run();
   return pageCount;
 }
+
+function completeDuration(
+  db: LocalDb,
+  found: { id: string; duration: number | null },
+  duration: number | undefined,
+) {
+  if (found.duration !== null || !duration) return found.duration;
+  db.update(book).set({ duration }).where(eq(book.id, found.id)).run();
+  return duration;
+}
+
+/** The book's totals, filled from what the change sent where the book has none. */
+const totalsFor = (
+  found: { pageCount: number | null; duration: number | null },
+  input: { pageCount?: number; duration?: number },
+) => ({
+  pageCount: found.pageCount ?? input.pageCount ?? null,
+  duration: found.duration ?? input.duration ?? null,
+});
+
+/** Whether the server would refuse the entry as beyond the end of the book. */
+const isBeyondEnd = (
+  { page, time }: { page?: number; time?: number },
+  totals: { pageCount: number | null; duration: number | null },
+) =>
+  (page !== undefined && !!totals.pageCount && page > totals.pageCount) ||
+  (time !== undefined && !!totals.duration && time > totals.duration);
 
 /** Stores the change, applies it and tells subscribers, all or nothing. */
 function enqueue<C extends NewChange>(
@@ -273,28 +316,50 @@ export function setReadingStatus(
 }
 
 /**
- * Records the page reached in the book the user is reading. `pageCount` is
- * saved on a book that has none. Returns the entry's id.
+ * Records the page or the time reached in the book the user is reading.
+ * `pageCount` and `duration` are saved on a book that has none. Returns the
+ * entry's id.
  */
 export function logProgress(
   db: LocalDb,
   actor: Actor,
-  input: { bookId: string; date: string; page: number; pageCount?: number },
+  input: {
+    bookId: string;
+    date: string;
+    pageCount?: number;
+    duration?: number;
+  } & ({ page: number } | { time: number }),
 ) {
+  const page = "page" in input ? input.page : undefined;
+  const time = "time" in input ? input.time : undefined;
   check(
     isDay(input.date) &&
-      isPage(input.page, 0) &&
-      (input.pageCount === undefined || isPage(input.pageCount, 1)),
+      (page === undefined || isPage(page, 0)) &&
+      (time === undefined || isTime(time)) &&
+      (input.pageCount === undefined || isPage(input.pageCount, 1)) &&
+      (input.duration === undefined || isLength(input.duration)),
   );
   return enqueue(db, actor, (tx) => {
     const found = requireBook(tx, input.bookId);
     const current = currentReading(tx, actor.userId, found.id);
     if (current?.status !== "reading") throw new LocalRefusal("not_reading");
-    const pageCount = found.pageCount ?? input.pageCount;
-    if (pageCount && input.page > pageCount) {
-      throw new LocalRefusal("beyond_last_page");
+    const totals = totalsFor(found, input);
+    if (time !== undefined && !totals.duration) {
+      throw new LocalRefusal("invalid");
     }
-    const added = found.pageCount === null ? input.pageCount : undefined;
+    if (isBeyondEnd({ page, time }, totals)) {
+      throw new LocalRefusal(
+        page === undefined ? "beyond_end" : "beyond_last_page",
+      );
+    }
+    const added = {
+      ...(found.pageCount === null && input.pageCount
+        ? { pageCount: input.pageCount }
+        : {}),
+      ...(found.duration === null && input.duration
+        ? { duration: input.duration }
+        : {}),
+    };
     const id = actor.newId();
     return {
       kind: "progress",
@@ -302,14 +367,14 @@ export function logProgress(
       path: `${readingPath(found.id)}/progress`,
       body: {
         date: input.date,
-        page: input.page,
+        ...(page === undefined ? { time } : { page }),
         id,
         // Named, so the entry joins this read-through even when it was
         // finished or abandoned elsewhere before the entry arrives.
         readingId: current.id,
-        ...(added ? { pageCount: added } : {}),
+        ...added,
       },
-      tables: added ? ["readingProgress", "book"] : ["readingProgress"],
+      tables: tablesWith(["readingProgress"], added),
       refs: {
         bookId: found.id,
         title: found.title,
@@ -320,12 +385,20 @@ export function logProgress(
   }).refs.progressId;
 }
 
+/** The tables a change writes to, with `book` when it saves a total on it. */
+const tablesWith = (
+  tables: (typeof queuedChange.$inferSelect)["tables"],
+  added: { pageCount?: number; duration?: number },
+): (typeof queuedChange.$inferSelect)["tables"] =>
+  Object.keys(added).length > 0 ? [...tables, "book"] : tables;
+
 const progressOf = (db: LocalDb, readingId: string) =>
   db
     .select({
       id: readingProgress.id,
       date: readingProgress.date,
       page: readingProgress.page,
+      time: readingProgress.time,
     })
     .from(readingProgress)
     .where(eq(readingProgress.readingId, readingId))
@@ -358,7 +431,10 @@ export function logPageReached(
     const current = currentReading(tx, actor.userId, bookId);
     if (current?.status !== "reading") return null;
     const entries = progressOf(tx, current.id);
-    if (!raisesProgress(entries, date, page)) return null;
+    const totals = { pageCount, duration: found.duration };
+    if (!raisesProgress(entries, { date, page, time: null }, totals)) {
+      return null;
+    }
     const id = dayEntry(entries, date)?.id ?? actor.newId();
     // A run raises `attempts` before it sends and deletes the row once
     // answered, so only a row it has not taken may carry the new page.
@@ -641,6 +717,7 @@ function applyProgress(db: LocalDb, change: Of<"progress">) {
     .select({
       readingId: readingProgress.readingId,
       date: readingProgress.date,
+      page: readingProgress.page,
     })
     .from(readingProgress)
     .where(eq(readingProgress.id, body.id))
@@ -650,42 +727,63 @@ function applyProgress(db: LocalDb, change: Of<"progress">) {
   if (recorded) return;
   const owner = readingOwner(db, body.readingId);
   if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
-  const pageCount = found.pageCount ?? body.pageCount;
-  if (pageCount && body.page > pageCount) return;
+  if (isInvalidEntry(body, totalsFor(found, body))) return;
   completePageCount(db, found, body.pageCount);
+  completeDuration(db, found, body.duration);
   db.insert(readingProgress)
     .values({
       id: body.id,
       readingId: body.readingId,
       date: body.date,
-      page: body.page,
+      page: body.page ?? null,
+      time: body.time ?? null,
     })
     .run();
 }
 
+/** Whether the server would refuse the entry: beyond the end, or a time on a book with no length. */
+const isInvalidEntry = (
+  entry: { page?: number; time?: number },
+  totals: { pageCount: number | null; duration: number | null },
+) =>
+  isBeyondEnd(entry, totals) || (entry.time !== undefined && !totals.duration);
+
 /** The server's rule for `automatic`: the entry is raised, never lowered, never behind a later day. */
 function applyAutomaticProgress(
   db: LocalDb,
-  found: { id: string; pageCount: number | null },
-  recorded: { readingId: string; date: string } | undefined,
+  found: {
+    id: string;
+    pageCount: number | null;
+    duration: number | null;
+  },
+  recorded:
+    | { readingId: string; date: string; page: number | null }
+    | undefined,
   { body, refs, userId }: Of<"progress">,
 ) {
   const readingId = recorded?.readingId ?? body.readingId;
   const owner = readingOwner(db, readingId);
   if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
-  const pageCount = found.pageCount ?? body.pageCount;
-  if (pageCount && body.page > pageCount) return;
+  const totals = totalsFor(found, body);
+  if (isInvalidEntry(body, totals)) return;
+  if (recorded && (recorded.page !== null) !== (body.page !== undefined)) {
+    return;
+  }
   const date = recorded?.date ?? body.date;
-  if (!raisesProgress(progressOf(db, readingId), date, body.page)) return;
+  const entry = { page: body.page ?? null, time: body.time ?? null };
+  if (!raisesProgress(progressOf(db, readingId), { date, ...entry }, totals)) {
+    return;
+  }
   completePageCount(db, found, body.pageCount);
+  completeDuration(db, found, body.duration);
   if (recorded) {
     db.update(readingProgress)
-      .set({ page: body.page })
+      .set(entry)
       .where(eq(readingProgress.id, body.id))
       .run();
   } else {
     db.insert(readingProgress)
-      .values({ id: body.id, readingId, date, page: body.page })
+      .values({ id: body.id, readingId, date, ...entry })
       .run();
   }
 }
@@ -708,6 +806,7 @@ function applyFinish(
   }
   if (!isSeen(current, seen)) return;
   const pageCount = completePageCount(db, found, body.pageCount);
+  const { duration } = found;
   const readingId = current?.id ?? body.id;
   if (!current) {
     db.insert(reading)
@@ -723,13 +822,20 @@ function applyFinish(
       .run();
   } else {
     // The final entry follows the finish date when that changes.
-    if (current.status === "read" && current.endedOn && pageCount) {
+    if (
+      current.status === "read" &&
+      current.endedOn &&
+      (pageCount || duration)
+    ) {
       db.delete(readingProgress)
         .where(
           and(
             eq(readingProgress.readingId, readingId),
             eq(readingProgress.date, current.endedOn),
-            gte(readingProgress.page, pageCount),
+            or(
+              pageCount ? gte(readingProgress.page, pageCount) : undefined,
+              duration ? gte(readingProgress.time, duration) : undefined,
+            ),
           ),
         )
         .run();
@@ -739,21 +845,26 @@ function applyFinish(
       .where(eq(reading.id, readingId))
       .run();
   }
-  if (!body.date || !pageCount) return;
-  const last = db
-    .select({ page: readingProgress.page })
-    .from(readingProgress)
-    .where(eq(readingProgress.readingId, readingId))
-    .orderBy(desc(readingProgress.date), desc(readingProgress.page))
-    .limit(1)
+  if (!body.date) return;
+  const latest = db
+    .select(latestEntry)
+    .from(reading)
+    .where(eq(reading.id, readingId))
     .get();
-  if (!last || last.page < pageCount) {
+  const unit =
+    latest?.time != null || (latest?.page == null && !pageCount)
+      ? "time"
+      : "page";
+  const total = unit === "time" ? duration : pageCount;
+  if (!total) return;
+  const reached = unit === "time" ? latest?.time : latest?.page;
+  if (reached == null || reached < total) {
     db.insert(readingProgress)
       .values({
         id: refs.progressId,
         readingId,
         date: body.date,
-        page: pageCount,
+        [unit === "time" ? "time" : "page"]: total,
       })
       .run();
   }
@@ -892,7 +1003,7 @@ export function waitingIds(db: LocalDb) {
 
 type Attempt =
   | { kind: "status"; status: ActiveStatus; date: string }
-  | { kind: "progress"; page: number; date: string }
+  | { kind: "progress"; page: number | null; time: number | null; date: string }
   | { kind: "finish"; date: string | null }
   | { kind: "lend" | "return"; contactName: string; date: string };
 
@@ -916,7 +1027,8 @@ function attemptOf(change: Change): Attempt {
     case "progress":
       return {
         kind: "progress",
-        page: change.body.page,
+        page: change.body.page ?? null,
+        time: change.body.time ?? null,
         date: change.body.date,
       };
     case "finish":

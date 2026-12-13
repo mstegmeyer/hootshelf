@@ -10,6 +10,7 @@ import {
   listRefused,
   logPageReached,
   logProgress,
+  reapplyWaiting,
   returnLoan,
   setReadingStatus,
   waitingCount,
@@ -94,6 +95,22 @@ describe("each kind of change", () => {
         expect(
           getMyReading(h.db, h.admin.id, h.books.dune)?.current?.page,
         ).toBe(250),
+    ],
+    [
+      "logging a time, which gives the book its length",
+      (h) =>
+        logProgress(h.db, h.actor, {
+          bookId: h.books.dune,
+          date: "2026-11-20",
+          time: 3_600_000,
+          duration: 36_000_000,
+        }),
+      (h) => {
+        expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+          expect.objectContaining({ page: null, time: 3_600_000 }),
+        );
+        expect(getBook(h.db, h.books.dune)?.duration).toBe(36_000_000);
+      },
     ],
     [
       "finishing the book being read",
@@ -383,6 +400,35 @@ describe("refused on the phone", () => {
       ],
       [
         () =>
+          logProgress(db, actor, {
+            bookId: books.dune,
+            date: "2026-11-20",
+            time: 36_000_001,
+            duration: 36_000_000,
+          }),
+        "beyond_end",
+      ],
+      [
+        () =>
+          logProgress(db, actor, {
+            bookId: books.dune,
+            date: "2026-11-20",
+            time: 5,
+          }),
+        "invalid",
+      ],
+      [
+        () =>
+          logProgress(db, actor, {
+            bookId: books.dune,
+            date: "2026-11-20",
+            time: -1,
+            duration: 36_000_000,
+          }),
+        "invalid",
+      ],
+      [
+        () =>
           lendCopy(db, actor, {
             copyId: h.copies.letters,
             contact: { id: "unknown" },
@@ -444,6 +490,139 @@ describe("refused on the phone", () => {
     }
     expect(waitingCount(db)).toBe(4);
     expect(tablesOf(db)).toEqual(before);
+  });
+});
+
+describe("listening time", () => {
+  const listened = (h: Household, time: number, date = "2026-11-20") =>
+    logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date,
+      time,
+      duration: 36_000_000,
+    });
+
+  test("logging a time and finishing ends the read-through at the book's length", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    setReadingStatus(db, actor, {
+      bookId: h.books.momo,
+      status: "reading",
+      date: "2026-11-10",
+    });
+    logProgress(db, actor, {
+      bookId: h.books.momo,
+      date: "2026-11-12",
+      time: 3_600_000,
+      duration: 36_000_000,
+    });
+    finishBook(db, actor, { bookId: h.books.momo, date: "2026-11-20" });
+    await offline(h);
+    const shown = {
+      current: expect.objectContaining({
+        status: "read",
+        page: null,
+        time: 36_000_000,
+      }),
+      earlier: [],
+      onWishlist: false,
+    };
+    expect(getMyReading(db, h.admin.id, h.books.momo)).toEqual(shown);
+
+    await expectSynced(h);
+    expect(getMyReading(db, h.admin.id, h.books.momo)).toEqual(shown);
+    const entries = tablesOf(db).reading_progress as {
+      date: string;
+      page: number | null;
+      time: number | null;
+    }[];
+    expect(
+      entries
+        .filter((entry) => entry.date !== "2026-11-02")
+        .map(({ date, page, time }) => [date, page, time])
+        .sort(),
+    ).toEqual([
+      ["2026-11-12", null, 3_600_000],
+      ["2026-11-20", null, 36_000_000],
+    ]);
+  });
+
+  test("a change queued before the update, with a page and no time, still applies and sends", async () => {
+    const h = await setup();
+    const readingId = getMyReading(h.db, h.admin.id, h.books.dune)?.current?.id;
+    const entryId = crypto.randomUUID();
+    h.db
+      .insert(queuedChange)
+      .values({
+        kind: "progress",
+        method: "POST",
+        path: `/reading/books/${h.books.dune}/progress`,
+        body: { date: "2026-11-20", page: 150, id: entryId, readingId },
+        tables: ["readingProgress"],
+        refs: {
+          bookId: h.books.dune,
+          title: "Dune",
+          readingId,
+          progressId: entryId,
+        },
+        userId: h.admin.id,
+        state: "waiting",
+        queuedAt: Date.now(),
+        attempts: 0,
+      })
+      .run();
+    reapplyWaiting(h.db);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ page: 150, time: null }),
+    );
+    await expectSynced(h);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ page: 150, time: null }),
+    );
+  });
+
+  test("a time the server finds beyond the book's shortened length is listed as not sent", async () => {
+    const h = await setup();
+    listened(h, 20_000_000);
+    await offline(h);
+    await ok(
+      h.admin.api.books[":id"].$patch({
+        param: { id: h.books.dune },
+        json: { duration: 10_000_000 },
+      }),
+    );
+    h.net.fault = () => undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({
+        kind: "progress",
+        page: null,
+        time: 20_000_000,
+        error: expect.objectContaining({ code: "beyond_end" }),
+      }),
+    ]);
+    expect(getBook(h.db, h.books.dune)?.duration).toBe(10_000_000);
+  });
+
+  test("a time reached while a page is open in the reader does not count as a page", async () => {
+    const h = await setup();
+    listened(h, 28_800_000);
+    const reached = (page: number) =>
+      logPageReached(h.db, h.actor, {
+        bookId: h.books.dune,
+        date: "2026-11-20",
+        page,
+      });
+    expect(reached(470)).toBe(null);
+    expect(waitingCount(h.db)).toBe(1);
+    const id = reached(510);
+    expect(id).not.toBe(null);
+    expect(waitingCount(h.db)).toBe(2);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ page: 510, time: null }),
+    );
+    expect(reached(520)).toBe(id);
+    await expectSynced(h);
   });
 });
 

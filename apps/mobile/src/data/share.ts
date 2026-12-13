@@ -3,6 +3,9 @@
 
 import { sql } from "drizzle-orm";
 
+/** The longest audiobook an entry can name: 1000 hours, in milliseconds. */
+export const maxDuration = 3_600_000_000;
+
 export type Reached = { page: number | null; time: number | null };
 export type Totals = { pageCount: number | null; duration: number | null };
 

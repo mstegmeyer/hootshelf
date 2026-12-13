@@ -82,7 +82,7 @@ describe("local schema", () => {
 
   test("rebuilds a copy of an older app and keeps what only the phone knows", async () => {
     const { db, api } = await pulledCopy();
-    const [{ id: bookId }] = db.select({ id: book.id }).from(book).all();
+    const bookId = db.select({ id: book.id }).from(book).get()?.id ?? "";
     setReadingStatus(
       db,
       { userId: "admin", newId: () => crypto.randomUUID() },
