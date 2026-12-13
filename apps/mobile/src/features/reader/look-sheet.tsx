@@ -1,4 +1,3 @@
-import { Image } from "expo-image";
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,12 +10,17 @@ import {
 } from "../../data/reader-settings.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
+import { ReaderSymbol } from "./controls.tsx";
 import { type Palette, palettes, useReaderLook } from "./palette.ts";
 import { ReaderSlider } from "./slider.tsx";
 
 const themeOptions: ReaderTheme[] = ["light", "sepia", "dark", "auto"];
 const typefaceOptions: Typeface[] = ["book", "literata", "system"];
-const literata = "Literata-Regular";
+// Android names an asset font by its file, iOS by its PostScript name.
+const literata =
+  process.env.EXPO_OS === "android"
+    ? "Literata_400Regular"
+    : "Literata-Regular";
 
 function Heading({ text, palette }: { text: string; palette: Palette }) {
   return <Text style={[styles.heading, { color: palette.muted }]}>{text}</Text>;
@@ -140,10 +144,10 @@ export function LookSheet() {
                 {t(`typefaces.${typeface}`)}
               </Text>
               {selected && (
-                <Image
-                  source="sf:checkmark"
-                  tintColor={palette.accent}
-                  style={styles.check}
+                <ReaderSymbol
+                  name="checkmark"
+                  color={palette.accent}
+                  size={18}
                 />
               )}
             </Pressable>
@@ -190,5 +194,4 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   faceLabel: { fontSize: 17 },
-  check: { width: 18, height: 18 },
 });

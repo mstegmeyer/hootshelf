@@ -1,5 +1,6 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Image } from "expo-image";
+import { type AndroidSymbol, SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,12 +21,47 @@ import {
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
 import { readableColumn } from "../shell/layout.ts";
-import { footerBottom } from "./footer.tsx";
+import { footerBottom } from "./footer-bottom.ts";
 import type { Palette } from "./palette.ts";
 import { jumpInReader, type ReaderSession } from "./reader-session.ts";
 import { ReaderSlider } from "./slider.tsx";
 
 const scrubPanelHeight = 112;
+
+const androidSymbols: Record<string, AndroidSymbol> = {
+  "chevron.backward": "arrow_back",
+  xmark: "close",
+  "list.bullet": "toc",
+  magnifyingglass: "search",
+  checkmark: "check",
+  ellipsis: "more_vert",
+};
+
+/** An SF Symbol on iOS, the matching Material symbol on Android. */
+export function ReaderSymbol({
+  name,
+  color,
+  size,
+}: {
+  name: string;
+  color: string;
+  size: number;
+}) {
+  if (process.env.EXPO_OS !== "android") {
+    return (
+      <Image
+        source={`sf:${name}`}
+        tintColor={color}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  const symbol = androidSymbols[name];
+  if (!symbol) return null;
+  return (
+    <SymbolView name={{ android: symbol }} size={size} tintColor={color} />
+  );
+}
 
 /** System glass where it exists; elsewhere a plain view in the palette's glass colour. */
 function Glass({
@@ -216,7 +252,7 @@ export function CapsuleRow({
   );
 }
 
-/** A round 44 pt button on glass: an SF Symbol or a short text. */
+/** A round 44 pt button on glass: a symbol or a short text. */
 export function ReaderButton({
   label,
   palette,
@@ -238,10 +274,10 @@ export function ReaderButton({
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
       {symbol ? (
-        <Image
-          source={`sf:${symbol}`}
-          tintColor={palette.ink}
-          style={styles.symbol}
+        <ReaderSymbol
+          name={symbol}
+          color={palette.ink}
+          size={process.env.EXPO_OS === "android" ? 24 : 20}
         />
       ) : (
         <Text style={[styles.text, { color: palette.ink }]}>{text}</Text>
@@ -339,7 +375,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   pressed: { opacity: 0.5 },
-  symbol: { width: 20, height: 20 },
   text: { fontSize: 17, fontWeight: "600" },
   scrubWrap: { position: "absolute", left: 16, right: 16 },
   scrub: {

@@ -140,5 +140,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
+    // Android draws no shadow* props, and a white thumb on a light sheet would vanish.
+    ...(process.env.EXPO_OS === "android" && { elevation: 3 }),
   },
 });
