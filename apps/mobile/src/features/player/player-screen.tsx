@@ -2,6 +2,7 @@ import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { chapterAt } from "../../data/audio-timeline.ts";
 import { clock } from "../../data/duration.ts";
 import {
@@ -39,6 +40,7 @@ export function PlayerScreen() {
   const { t } = useTranslation(["audiobooks", "common"]);
   const format = useFormat();
   const width = usePaneWidth();
+  const insets = useSafeAreaInsets();
   const session = usePlayerSession();
   const userId = useSession().user?.id ?? "";
   const status = useLocalData(
@@ -113,7 +115,10 @@ export function PlayerScreen() {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: insets.bottom + 16 },
+      ]}
     >
       <Stack.Screen options={{ title: "" }} />
       <View
@@ -222,7 +227,7 @@ export function PlayerScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32 },
+  content: { padding: 16 },
   column: { alignItems: "center", gap: 24 },
   titles: { alignItems: "center", gap: 4 },
   title: {
