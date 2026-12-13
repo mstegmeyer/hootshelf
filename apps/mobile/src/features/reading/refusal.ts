@@ -1,15 +1,17 @@
 import { useTranslation } from "react-i18next";
 import { Alert } from "react-native";
 import type { RefusalCode } from "../../data/queue.ts";
+import { useFormat } from "../../format.ts";
 import { saveChange } from "../sync/save-change.ts";
 
 /**
- * Why the phone refused a reading change. `pageCount` is the one the page
- * was checked against.
+ * Why the phone refused a reading change. `pageCount` and `duration` are the
+ * ones the page or the time was checked against.
  */
 export function useReadingRefusal() {
   const { t } = useTranslation(["reading", "sync", "common"]);
-  return (code: RefusalCode, pageCount?: number) => {
+  const format = useFormat();
+  return (code: RefusalCode, pageCount?: number, duration?: number | null) => {
     switch (code) {
       case "not_found":
         return t("sync:notSent.reasons.notFound.book");
@@ -17,6 +19,8 @@ export function useReadingRefusal() {
         return t("refused.notReading");
       case "beyond_last_page":
         return t("refused.beyondLastPage", { count: pageCount ?? 0 });
+      case "beyond_end":
+        return t("refused.beyondEnd", { total: format.length(duration ?? 0) });
       case "finished":
         return t("refused.finished");
       case "invalid":

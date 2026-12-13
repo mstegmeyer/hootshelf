@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, StyleSheet, Text, View } from "react-native";
+import { clock } from "../../data/duration.ts";
 import type { BookDetail } from "../../data/library.ts";
 import {
   finishBook,
@@ -35,6 +36,20 @@ type CurrentReading = NonNullable<MyReading["current"]>;
 
 export const percent = (page: number, pageCount: number) =>
   Math.min(100, Math.round((page / pageCount) * 100));
+
+/** The share of the book reached, by page or by time; null without its total. */
+function reachedPercent(
+  reached: { page: number | null; time: number | null },
+  totals: { pageCount: number | null; duration: number | null },
+) {
+  if (reached.page !== null && totals.pageCount) {
+    return percent(reached.page, totals.pageCount);
+  }
+  if (reached.time !== null && totals.duration) {
+    return percent(reached.time, totals.duration);
+  }
+  return null;
+}
 
 export function ProgressBar({ value }: { value: number }) {
   return (
@@ -152,6 +167,7 @@ function ClearStatus({
   const format = useFormat();
   const ask =
     current.page !== null ||
+    current.time !== null ||
     current.startedOn !== null ||
     current.status === "read" ||
     current.status === "abandoned";
@@ -213,7 +229,7 @@ function StatusBody({
     case "reading":
       return (
         <>
-          <PageReached page={current.page} pageCount={book.pageCount} />
+          <PageReached page={current.page} time={current.time} book={book} />
           <View style={styles.actions}>
             <View style={styles.mainAction}>
               <RowButton
@@ -267,7 +283,7 @@ function StatusBody({
     case "abandoned":
       return (
         <>
-          <PageReached page={current.page} pageCount={book.pageCount} />
+          <PageReached page={current.page} time={current.time} book={book} />
           {current.endedOn && (
             <Text style={styles.info}>
               {t("book.stoppedOn", { date: format.day(current.endedOn) })}
@@ -309,25 +325,33 @@ function StartDate({
 
 export function PageReached({
   page,
-  pageCount,
+  time,
+  book,
 }: {
   page: number | null;
-  pageCount: number | null;
+  time: number | null;
+  book: { pageCount: number | null; duration: number | null };
 }) {
   const { t } = useTranslation("reading");
-  if (page === null) {
+  if (page === null && time === null) {
     return <Text style={styles.info}>{t("book.noProgress")}</Text>;
   }
-  if (!pageCount) {
-    return <Text style={styles.strong}>{t("page", { page })}</Text>;
+  const value = reachedPercent({ page, time }, book);
+  if (value === null) {
+    return (
+      <Text style={styles.strong}>
+        {time === null ? t("page", { page }) : clock(time)}
+      </Text>
+    );
   }
-  const value = percent(page, pageCount);
+  const place =
+    time === null
+      ? t("pageOf", { page, total: book.pageCount })
+      : t("timeOf", { time: clock(time), total: clock(book.duration ?? 0) });
   return (
     <View style={styles.progress}>
       <View style={styles.progressLine}>
-        <Text style={styles.strong}>
-          {t("pageOf", { page, total: pageCount })}
-        </Text>
+        <Text style={styles.strong}>{place}</Text>
         <Text style={styles.percent}>{t("percent", { percent: value })}</Text>
       </View>
       <ProgressBar value={value} />

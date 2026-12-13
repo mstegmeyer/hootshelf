@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text } from "react-native";
+import { clock } from "../../data/duration.ts";
 import { setReadingStatus } from "../../data/queue.ts";
 import { listAbandoned, type ReadingItem } from "../../data/reading.ts";
 import { toIsoDate, useFormat } from "../../format.ts";
@@ -26,7 +27,12 @@ export function AbandonedReads() {
       }),
     );
 
-  const gotTo = ({ page, book }: ReadingItem) => {
+  const gotTo = ({ page, time, book }: ReadingItem) => {
+    if (time !== null) {
+      return book.duration
+        ? t("timeOf", { time: clock(time), total: clock(book.duration) })
+        : clock(time);
+    }
     if (page === null) return null;
     return book.pageCount
       ? t("pageOf", { page, total: book.pageCount })

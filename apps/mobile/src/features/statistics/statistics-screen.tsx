@@ -110,6 +110,15 @@ export function StatisticsScreen() {
                 label={t("tiles.pagesPerDay")}
                 value={format.number(stats.pagesPerDay)}
               />
+              {stats.timeListened > 0 && (
+                <Tile
+                  label={t("tiles.timeListened")}
+                  value={format.length(stats.timeListened)}
+                  note={t("tiles.perDay", {
+                    value: format.length(stats.timePerDay),
+                  })}
+                />
+              )}
               <Tile
                 label={t("tiles.outside")}
                 value={format.number(stats.notInLibrary)}
@@ -125,6 +134,15 @@ export function StatisticsScreen() {
               values={stats.pagesPerMonth}
               currentMonth={currentMonth}
             />
+            {stats.timeListened > 0 && (
+              <MonthChart
+                title={t("charts.hoursPerMonth")}
+                values={stats.timePerMonth.map(
+                  (ms) => Math.round(ms / 360_000) / 10,
+                )}
+                currentMonth={currentMonth}
+              />
+            )}
             <Card title={t("perYear.title")}>
               <BarRows
                 rows={[
@@ -207,15 +225,26 @@ function StepButton({
   );
 }
 
-function Tile({ label, value }: { label: string; value: string }) {
+function Tile({
+  label,
+  value,
+  note,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+}) {
   return (
     <View
       accessible
-      accessibilityLabel={`${label}, ${value}`}
+      accessibilityLabel={
+        note ? `${label}, ${value}, ${note}` : `${label}, ${value}`
+      }
       style={styles.tile}
     >
       <Text style={styles.tileLabel}>{label}</Text>
       <Text style={styles.tileValue}>{value}</Text>
+      {note && <Text style={styles.tileNote}>{note}</Text>}
     </View>
   );
 }
@@ -261,5 +290,6 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontVariant: ["tabular-nums"],
   },
+  tileNote: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
   note: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
 });

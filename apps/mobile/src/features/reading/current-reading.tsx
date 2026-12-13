@@ -109,7 +109,7 @@ function CurrentCard({ item }: { item: ReadingItem }) {
           </Text>
           {!item.inLibrary && <OutsideBadge item={item} />}
           <View style={styles.progress}>
-            <PageReached page={item.page} pageCount={item.book.pageCount} />
+            <PageReached page={item.page} time={item.time} book={item.book} />
           </View>
           {waiting.readings.has(item.id) && <WaitingMark />}
         </View>

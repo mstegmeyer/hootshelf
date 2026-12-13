@@ -58,6 +58,7 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
     sortAs: book.sortAs,
     description: book.description,
     pageCount: book.pageCount,
+    duration: book.duration,
     publishedYear: book.publishedYear,
     language: book.language,
     genreId: book.genre?.id ?? null,

@@ -2,6 +2,8 @@ import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { clock } from "../../data/duration.ts";
+import { getBook } from "../../data/library.ts";
 import {
   discardRefused,
   listRefused,
@@ -48,8 +50,9 @@ export function NotSentScreen() {
 }
 
 function Refused({ change }: { change: RefusedChange }) {
-  const { t } = useTranslation("sync");
+  const { t } = useTranslation(["sync", "reading"]);
   const format = useFormat();
+  const duration = useLocalData((db) => getBook(db, change.book.id)?.duration);
   const made = isToday(change.queuedAt)
     ? t("notSent.madeToday", { time: format.time(change.queuedAt) })
     : t("notSent.madeOn", { date: format.dateTime(change.queuedAt) });
@@ -61,7 +64,9 @@ function Refused({ change }: { change: RefusedChange }) {
         <Text style={styles.attempt}>{attempt(t, format.day, change)}</Text>
         <Text style={styles.made}>{made}</Text>
       </View>
-      <Text style={styles.reason}>{reason(t, change)}</Text>
+      <Text style={styles.reason}>
+        {reason(t, change, duration ? format.length(duration) : "")}
+      </Text>
       <Pressable
         accessibilityRole="button"
         hitSlop={12}
@@ -75,7 +80,7 @@ function Refused({ change }: { change: RefusedChange }) {
 }
 
 function attempt(
-  t: TFunction<"sync">,
+  t: TFunction<["sync", "reading"]>,
   day: (value: string) => string,
   change: RefusedChange,
 ) {
@@ -83,10 +88,12 @@ function attempt(
     case "status":
       return t(`notSent.attempts.${change.status}`, { date: day(change.date) });
     case "progress":
-      return t("notSent.attempts.progress", {
-        page: change.page,
-        date: day(change.date),
-      });
+      return change.time === null
+        ? t("notSent.attempts.progress", {
+            page: change.page,
+            date: day(change.date),
+          })
+        : `${t("reading:progress.time")} ${clock(change.time)} · ${day(change.date)}`;
     case "finish":
       return change.date === null
         ? t("notSent.attempts.finishUndated")
@@ -102,9 +109,15 @@ function attempt(
 
 // The codes the server answers these five requests with. Where one code has
 // several causes, the kind of change tells which it was.
-function reason(t: TFunction<"sync">, change: RefusedChange) {
+function reason(
+  t: TFunction<["sync", "reading"]>,
+  change: RefusedChange,
+  length: string,
+) {
   const { code } = change.error;
   switch (code) {
+    case "beyond_end":
+      return t("reading:refused.beyondEnd", { total: length });
     case "copy_lent":
     case "reading_changed":
     case "conflict":

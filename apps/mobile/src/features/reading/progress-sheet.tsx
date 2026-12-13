@@ -2,10 +2,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, TextInput, View } from "react-native";
+import { clock } from "../../data/duration.ts";
 import { getBook } from "../../data/library.ts";
 import { finishBook, logProgress } from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
-import { toIsoDate } from "../../format.ts";
+import { toIsoDate, useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import {
@@ -14,23 +15,31 @@ import {
   SecondaryButton,
 } from "../connect/form-controls.tsx";
 import { useSession } from "../session/session.ts";
+import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { ProgressBar, percent } from "./book-reading.tsx";
 import { useReadingRefusal } from "./refusal.ts";
+import { TimeFields } from "./time-fields.tsx";
 
 /** Follows docs/design/AppProgress.dc.html and the web's progress dialog. */
 export function ProgressSheet() {
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
   const { t } = useTranslation(["reading", "common"]);
+  const format = useFormat();
   const refusalMessage = useReadingRefusal();
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, bookId));
-  const page =
-    useLocalData((db) => getMyReading(db, userId, bookId))?.current?.page ??
-    null;
+  const current = useLocalData((db) =>
+    getMyReading(db, userId, bookId),
+  )?.current;
   // As it was when the sheet opened, so saving does not change what it says.
-  const [lastPage] = useState(page);
+  const [lastPage] = useState(current?.page ?? null);
+  const [lastTime] = useState(current?.time ?? null);
+  const [unit, setUnit] = useState<"page" | "time">(
+    lastTime === null ? "page" : "time",
+  );
+  const [newTime, setNewTime] = useState(lastTime);
   const [newPage, setNewPage] = useState(
     lastPage === null ? "" : String(lastPage),
   );
@@ -43,19 +52,25 @@ export function ProgressSheet() {
   const added = book.pageCount ? undefined : pageCount;
   const reached = Number(newPage);
   const since = reached - (lastPage ?? 0);
+  const { duration } = book;
+  const inTime = unit === "time" && duration !== null;
+  const beyondEnd = inTime && newTime !== null && newTime > duration;
 
   const save = (finished: boolean) => {
-    const refused = saveChange((db, actor) =>
-      finished
-        ? finishBook(db, actor, { bookId, date, pageCount: added })
+    const refused = saveChange((db, actor) => {
+      if (finished) {
+        return finishBook(db, actor, { bookId, date, pageCount: added });
+      }
+      return inTime
+        ? logProgress(db, actor, { bookId, date, time: newTime ?? 0 })
         : logProgress(db, actor, {
             bookId,
             date,
             page: reached,
             pageCount: added,
-          }),
-    );
-    if (refused) setRefusal(refusalMessage(refused, pageCount));
+          });
+    });
+    if (refused) setRefusal(refusalMessage(refused, pageCount, duration));
     else router.back();
   };
 
@@ -65,10 +80,16 @@ export function ProgressSheet() {
       subtitle={book.title}
       footer={
         <>
-          <RefusalText message={refusal} />
+          <RefusalText
+            message={
+              beyondEnd
+                ? t("refused.beyondEnd", { total: format.length(duration) })
+                : refusal
+            }
+          />
           <PrimaryButton
             label={t("common:form.save")}
-            disabled={newPage === ""}
+            disabled={inTime ? newTime === null || beyondEnd : newPage === ""}
             onPress={() => save(false)}
           />
           <SecondaryButton
@@ -78,26 +99,52 @@ export function ProgressSheet() {
         </>
       }
     >
-      <View style={styles.pageGroup}>
-        <Text style={styles.label}>{t("progress.page")}</Text>
+      {duration !== null && (
+        <SegmentedControl
+          label={t("progress.unit")}
+          value={unit}
+          options={[
+            { value: "page", label: t("progress.unitPage") },
+            { value: "time", label: t("progress.unitTime") },
+          ]}
+          onChange={setUnit}
+        />
+      )}
+      {inTime ? (
         <View style={styles.pageLine}>
-          <TextInput
-            accessibilityLabel={t("progress.page")}
-            value={newPage}
-            onChangeText={setNewPage}
-            keyboardType="number-pad"
-            maxLength={6}
-            selectTextOnFocus
-            style={styles.pageInput}
+          <TimeFields
+            label={t("progress.time")}
+            value={newTime}
+            onChange={setNewTime}
+            withSeconds
+            large
           />
-          {book.pageCount ? (
-            <Text style={styles.of}>
-              {t("progress.of", { total: book.pageCount })}
-            </Text>
-          ) : null}
+          <Text style={styles.of}>
+            {t("progress.of", { total: clock(duration) })}
+          </Text>
         </View>
-      </View>
-      {book.pageCount ? null : (
+      ) : (
+        <View style={styles.pageGroup}>
+          <Text style={styles.label}>{t("progress.page")}</Text>
+          <View style={styles.pageLine}>
+            <TextInput
+              accessibilityLabel={t("progress.page")}
+              value={newPage}
+              onChangeText={setNewPage}
+              keyboardType="number-pad"
+              maxLength={6}
+              selectTextOnFocus
+              style={styles.pageInput}
+            />
+            {book.pageCount ? (
+              <Text style={styles.of}>
+                {t("progress.of", { total: book.pageCount })}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      )}
+      {inTime || book.pageCount ? null : (
         <Field
           label={t("progress.totalPages")}
           hint={t("progress.totalPagesHint")}
@@ -107,7 +154,18 @@ export function ProgressSheet() {
           maxLength={6}
         />
       )}
-      {pageCount && newPage !== "" && reached <= pageCount ? (
+      {inTime && newTime !== null && !beyondEnd ? (
+        <View style={styles.progress}>
+          <ProgressBar value={percent(newTime, duration)} />
+          <Text style={styles.progressText}>
+            {t("progress.percent", { percent: percent(newTime, duration) })}
+            {lastTime !== null &&
+              newTime > lastTime &&
+              ` · ${t("progress.sinceTime", { amount: format.length(newTime - lastTime) })}`}
+          </Text>
+        </View>
+      ) : null}
+      {!inTime && pageCount && newPage !== "" && reached <= pageCount ? (
         <View style={styles.progress}>
           <ProgressBar value={percent(reached, pageCount)} />
           <Text style={styles.progressText}>

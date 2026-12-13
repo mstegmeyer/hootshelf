@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { toParts } from "./data/duration.ts";
 
 /** A `YYYY-MM-DD` day as a local date. */
 export function fromIsoDate(value: string) {
@@ -22,7 +23,7 @@ export const isToday = (value: number) =>
  * ignores `maximumFractionDigits`.
  */
 export function useFormat() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage;
   const date = (value: number | Date) =>
     new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(value);
@@ -60,6 +61,13 @@ export function useFormat() {
         style: "unit",
         unit: bytes < 1_000_000 ? "kilobyte" : "megabyte",
       }).format(Math.round(value * 10) / 10);
+    },
+    /** A length or an amount of listening, in hours and minutes. */
+    length: (ms: number) => {
+      const { hours, minutes } = toParts(ms);
+      return hours === 0
+        ? t("duration.minutes", { minutes })
+        : t("duration.hoursMinutes", { hours, minutes });
     },
     /** The name of a BCP 47 language, or the code where there is none. */
     language: (code: string) => {

@@ -34,6 +34,7 @@ export type BookPayload = Pick<
   | "authors"
   | "description"
   | "pageCount"
+  | "duration"
   | "publishedYear"
   | "language"
   | "genreId"

@@ -1,9 +1,10 @@
 import { type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, type TextInputInstance, View } from "react-native";
+import { StyleSheet, Text, type TextInputInstance, View } from "react-native";
 import { colors } from "../../theme.ts";
 import { Field } from "../connect/form-controls.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
+import { TimeFields } from "../reading/time-fields.tsx";
 import type { BookPayload } from "./add-book-flow.ts";
 
 const list = (value: string, separator: RegExp) =>
@@ -28,6 +29,7 @@ export function useBookForm(
     authors: initialValues.authors?.join(", ") ?? "",
     sortAs: initialValues.sortAs ?? "",
     pageCount: initialValues.pageCount?.toString() ?? "",
+    duration: initialValues.duration ?? null,
     publishedYear: initialValues.publishedYear?.toString() ?? "",
     language: initialValues.language ?? "",
     genreId: initialValues.genreId ?? null,
@@ -40,6 +42,7 @@ export function useBookForm(
     authors: list(values.authors, /,/),
     description: text(values.description),
     pageCount: number(values.pageCount),
+    duration: values.duration || null,
     publishedYear: number(values.publishedYear),
     language: text(values.language),
     genreId: values.genreId,
@@ -126,6 +129,14 @@ export function BookFormFields({
           />
         </View>
       </View>
+      <View style={styles.length}>
+        <TimeFields
+          label={t("form.length")}
+          value={values.duration}
+          onChange={(duration) => change({ duration })}
+        />
+        <Text style={styles.hint}>{t("form.lengthHint")}</Text>
+      </View>
       <GenreRow
         value={values.genreId}
         onChange={(genreId) => change({ genreId })}
@@ -155,6 +166,8 @@ const styles = StyleSheet.create({
   form: { gap: 16 },
   row: { flexDirection: "row", gap: 12 },
   cell: { flex: 1 },
+  length: { gap: 6 },
+  hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
   description: {
     minHeight: 120,
     paddingHorizontal: 14,
