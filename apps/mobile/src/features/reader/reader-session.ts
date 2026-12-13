@@ -1,7 +1,17 @@
 import { useSyncExternalStore } from "react";
 import type { Chapter } from "../../data/pages.ts";
 import type { EngineHandle, Place, Target } from "./engine-types.ts";
-import { jumped, type Moves, moved, reflowed, startMoves } from "./moves.ts";
+import {
+  farMove,
+  jumped,
+  keepRange,
+  type Moves,
+  moved,
+  noRanges,
+  type Ranges,
+  reflowed,
+  startMoves,
+} from "./moves.ts";
 import type { VisibleRange } from "./reader-support";
 import { createSearchStore, type ReaderSearch } from "./search-store.ts";
 
@@ -28,6 +38,7 @@ let identity: object | null = null;
 let requestedUntil = 0;
 let controlsKept = false;
 let moves: Moves<Place> = startMoves();
+let ranges: Ranges = noRanges;
 let engine: () => EngineHandle | null = () => null;
 const listeners = new Set<() => void>();
 
@@ -79,6 +90,7 @@ export function openReaderSession(
   requestedUntil = 0;
   searchStore.reset();
   moves = startMoves();
+  ranges = noRanges;
   engine = handle;
   identity = {};
   const own = identity;
@@ -101,26 +113,24 @@ export function closeReaderSession(own: object) {
   identity = null;
   searchStore.reset();
   moves = startMoves();
+  ranges = noRanges;
   engine = () => null;
   publish(null);
 }
 
 export function updateReaderSession(change: Partial<ReaderSession>) {
+  if (change.range) ranges = keepRange(ranges, change.range);
   if (session) publish({ ...session, ...change });
 }
 
 /**
  * Records a location event; says whether to save it and whether the person
- * turned a page. A page turn hides the controls. The screen's size comes from
- * the visible range the session holds: the engines report it in the same
- * moment as the place, so it is that of the old or the new screen, about equal.
+ * turned a page. A page turn hides the controls. A move that does not adjoin
+ * the screen left is a jump, as a link is.
  */
 export function readerMoved(place: Place): { save: boolean; turned: boolean } {
-  const span = session?.range ? session.range.end - session.range.start : null;
-  const distance = moves.last
-    ? Math.abs(place.fraction - moves.last.fraction)
-    : null;
-  const result = moved(moves, place, Date.now(), distance, span);
+  const far = moves.last !== null && farMove(place.fraction, ranges);
+  const result = moved(moves, place, Date.now(), far);
   moves = result.moves;
   updateReaderSession({
     place,
@@ -143,6 +153,7 @@ export function readerLinking() {
 /** The text is about to relay out (text size, typeface or room changed): the locations it reports for a moment are not page turns. */
 export function readerReflowing() {
   moves = reflowed(moves, Date.now());
+  ranges = noRanges;
 }
 
 /** Goes somewhere from the controls or a sheet, keeping the way back unless `remember` is false. */

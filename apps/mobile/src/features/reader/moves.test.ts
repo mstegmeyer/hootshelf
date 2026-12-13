@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { jumped, type Moves, moved, reflowed, startMoves } from "./moves.ts";
+import {
+  farMove,
+  jumped,
+  keepRange,
+  type Moves,
+  moved,
+  noRanges,
+  reflowed,
+  startMoves,
+} from "./moves.ts";
 
 const opened = (place = "p1") => moved(startMoves<string>(), place, 0).moves;
 
@@ -89,16 +98,57 @@ test("a jump announced during a reflow window still arrives as a jump with its w
   expect([arrival.turned, arrival.moves.backTo]).toEqual([false, "p1"]);
 });
 
-describe("a move farther than three screens", () => {
-  test("one screen forward or back is a turn, and so is a chapter boundary", () => {
-    expect(moved(opened(), "p2", 10, 0.01, 0.01).turned).toBe(true);
-    expect(moved(opened(), "p0", 10, 0.01, 0.01).turned).toBe(true);
-    expect(moved(opened(), "p2", 10, 0.01, 0.01).moves.backTo).toBeNull();
-    expect(moved(opened(), "p2", 10, 0.03, 0.01).turned).toBe(true);
+const r = (start: number, end: number) => ({ start, end });
+const seen = (...ranges: { start: number; end: number }[]) =>
+  ranges.reduce(keepRange, noRanges);
+
+describe("a move that does not adjoin the screen it left", () => {
+  const divider = r(0.5, 0.52);
+  const prose = r(0.52, 0.524);
+
+  test("forward from a divider into prose is a turn, whichever range came first", () => {
+    expect(farMove(0.52, seen(divider, prose))).toBe(false);
+    expect(farMove(0.52, seen(divider))).toBe(false);
   });
 
-  test("is a jump with the earlier place as the way back", () => {
-    const far = moved(opened(), "p9", 10, 0.5, 0.01);
+  test("backward into the divider is a turn when both ranges are known", () => {
+    expect(farMove(0.5, seen(prose, divider))).toBe(false);
+  });
+
+  test("a spread, and ranges overlapping by a line, are turns", () => {
+    expect(farMove(0.02, seen(r(0, 0.02), r(0.02, 0.04)))).toBe(false);
+    expect(farMove(0.0199, seen(r(0, 0.02), r(0.0199, 0.0399)))).toBe(false);
+  });
+
+  test("a link ten screens on is far, with both ranges or only the screen left", () => {
+    expect(farMove(0.5, seen(r(0.1, 0.104), r(0.5, 0.504)))).toBe(true);
+    expect(farMove(0.5, seen(r(0.1, 0.104)))).toBe(true);
+  });
+
+  test("a forward turn with only the screen left known is a turn", () => {
+    expect(farMove(0.104, seen(r(0.1, 0.104)))).toBe(false);
+    expect(farMove(0.108, seen(r(0.1, 0.104)))).toBe(false);
+  });
+
+  test("unknown ranges and zero spans are turns", () => {
+    expect(farMove(0.5, noRanges)).toBe(false);
+    expect(farMove(0.5, seen(r(0.1, 0.1)))).toBe(false);
+  });
+
+  test("keeps the last two distinct ranges only", () => {
+    const kept = seen(r(0, 0.1), r(0.1, 0.2), r(0.1, 0.2), r(0.2, 0.3));
+    expect(kept).toEqual({ older: r(0.1, 0.2), newer: r(0.2, 0.3) });
+  });
+
+  test("the first turn after a reflow, which forgets the ranges, is a turn", () => {
+    const before = seen(r(0.1, 0.104), r(0.104, 0.108));
+    expect(farMove(0.3, before)).toBe(true);
+    expect(farMove(0.3, noRanges)).toBe(false);
+    expect(farMove(0.2, seen(r(0.2, 0.202)))).toBe(false);
+  });
+
+  test("a far move is a jump with the earlier place as the way back, not turned", () => {
+    const far = moved(opened(), "p9", 10, true);
     expect(far).toEqual({
       moves: { last: "p9", backTo: "p1", pending: null, reflowUntil: 0 },
       save: true,
@@ -106,20 +156,18 @@ describe("a move farther than three screens", () => {
     });
   });
 
-  test("a second far move keeps the first way back", () => {
-    const first = moved(opened(), "p9", 10, 0.5, 0.01);
-    expect(moved(first.moves, "p20", 20, 0.4, 0.01).moves.backTo).toBe("p1");
-  });
-
-  test("without a known span it is a turn as before", () => {
-    expect(moved(opened(), "p9", 10, 0.5, null).turned).toBe(true);
-    expect(moved(opened(), "p9", 10, 0.5, 0).turned).toBe(true);
+  test("chained far moves keep the first way back; the next turn clears it", () => {
+    const first = moved(opened(), "p9", 10, true);
+    const second = moved(first.moves, "p20", 20, true);
+    expect(second.moves.backTo).toBe("p1");
+    const turn = moved(second.moves, "p21", 30, false);
+    expect([turn.turned, turn.moves.backTo]).toEqual([true, null]);
   });
 
   test("a pending jump or a reflow decides first", () => {
-    const reflow = moved(reflowed(opened(), 5), "p9", 10, 0.5, 0.01);
+    const reflow = moved(reflowed(opened(), 5), "p9", 10, true);
     expect([reflow.turned, reflow.moves.backTo]).toEqual([false, null]);
-    const back = moved(jumped(opened(), false, 5), "p9", 10, 0.5, 0.01);
+    const back = moved(jumped(opened(), false, 5), "p9", 10, true);
     expect(back.moves.backTo).toBeNull();
   });
 });

@@ -32,20 +32,61 @@ export function reflowed<P>(moves: Moves<P>, now: number): Moves<P> {
 }
 
 const farScreens = 3;
+const tolerance = 1e-6;
+
+export type Range = { start: number; end: number };
+/** The last two distinct screens the engine reported, oldest first. */
+export type Ranges = { older: Range | null; newer: Range | null };
+
+export const noRanges: Ranges = { older: null, newer: null };
+
+/** Remembers a reported screen; a repeat of the newest one changes nothing. */
+export function keepRange(ranges: Ranges, range: Range): Ranges {
+  const { newer } = ranges;
+  if (newer && newer.start === range.start && newer.end === range.end) {
+    return ranges;
+  }
+  return { older: newer, newer: range };
+}
+
+/**
+ * Whether a move to `fraction` is further than a page turn. A turn goes to the
+ * adjoining screen. The engines report the screen before the move (iOS, PDF)
+ * or after it (Android), so the newest range is the screen reached when it
+ * holds `fraction`, and else the screen left. With both known, the gap between
+ * them decides; with only the screen left known, a move beyond three of its
+ * spans is far. Nothing known, or a zero span, counts as a turn.
+ */
+export function farMove(fraction: number, { older, newer }: Ranges): boolean {
+  if (!newer) return false;
+  const holds =
+    fraction >= newer.start - tolerance && fraction < newer.end - tolerance;
+  if (holds) {
+    if (!older) return false;
+    const spans = [older.end - older.start, newer.end - newer.start];
+    if (Math.min(...spans) <= 0) return false;
+    const gap = Math.max(
+      0,
+      Math.max(older.start, newer.start) - Math.min(older.end, newer.end),
+    );
+    return gap > Math.max(...spans) + tolerance;
+  }
+  const span = newer.end - newer.start;
+  if (span <= 0) return false;
+  const distance = Math.max(newer.start - fraction, fraction - newer.end, 0);
+  return distance > farScreens * span;
+}
 
 /**
  * A location event: whether to save it and whether it was the person turning
- * a page. `distance` is how far the place is from the previous one's start and
- * `span` what one screen shows (both as fractions of the book): an unannounced
- * move beyond three screens, such as a link, is a jump with a way back. Without
- * a known span nothing counts as far.
+ * a page. `far` (see `farMove`) makes an unannounced move, such as a link, a
+ * jump with a way back.
  */
 export function moved<P>(
   moves: Moves<P>,
   place: P,
   now: number,
-  distance: number | null = null,
-  span: number | null = null,
+  far = false,
 ): { moves: Moves<P>; save: boolean; turned: boolean } {
   if (moves.last === null) {
     return {
@@ -74,7 +115,7 @@ export function moved<P>(
       turned: false,
     };
   }
-  if (distance !== null && span && distance > farScreens * span) {
+  if (far) {
     return {
       moves: {
         last: place,
