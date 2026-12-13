@@ -66,8 +66,8 @@ test("the library filters by audiobook", async ({ page, audiobookDir }) => {
   await setupAdmin(page);
   await createBook(page, { title: "Only Paper", copy: {} });
   await importAudiobook(page, audiobookDir, "Two Files", twoFiles);
-  await page.goto("/library");
   if (test.info().project.name === "desktop") {
+    await page.goto("/library");
     await page.getByRole("button", { name: "Format" }).click();
     await page.getByRole("menuitemradio", { name: "Audiobook" }).click();
     await expect(page).toHaveURL(/format=audiobook/);
