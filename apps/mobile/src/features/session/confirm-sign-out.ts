@@ -1,15 +1,20 @@
 import { useTranslation } from "react-i18next";
 import { Alert } from "react-native";
+import { unsentPositionCount } from "../../data/positions.ts";
 import { listRefused, waitingCount } from "../../data/queue.ts";
 import { toAddCount } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 
 /**
- * What emptying the phone's copy would lose: changes waiting or refused, and
- * the books on the "To add" list.
+ * What emptying the phone's copy would lose: changes waiting or refused
+ * (with the reading and listening places not sent yet), and the books on the
+ * "To add" list.
  */
 export const unsent = () => ({
-  changes: waitingCount(localDb) + listRefused(localDb).length,
+  changes:
+    waitingCount(localDb) +
+    listRefused(localDb).length +
+    unsentPositionCount(localDb),
   toAdd: toAddCount(localDb),
 });
 

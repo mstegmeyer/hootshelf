@@ -1,4 +1,4 @@
-import { and, asc, eq, notInArray } from "drizzle-orm";
+import { and, asc, count, eq, notInArray } from "drizzle-orm";
 import { createApi } from "./api.ts";
 import { type LocalDb, readingPosition } from "./schema.ts";
 import { reach, type Server, wipeCount } from "./sync.ts";
@@ -37,6 +37,17 @@ export function positionToOpen(db: LocalDb, fileId: string): Position | null {
     .where(eq(readingPosition.fileId, fileId))
     .get();
   return row ?? null;
+}
+
+/** How many positions saved here the server does not have yet. */
+export function unsentPositionCount(db: LocalDb): number {
+  return (
+    db
+      .select({ n: count() })
+      .from(readingPosition)
+      .where(eq(readingPosition.sent, false))
+      .get()?.n ?? 0
+  );
 }
 
 export type PositionSync = "synced" | "unsupported" | "stopped";

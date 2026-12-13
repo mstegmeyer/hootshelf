@@ -1,7 +1,12 @@
 import { createTestApp } from "@hootshelf/server/test";
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { positionToOpen, savePosition, syncPositions } from "./positions.ts";
+import {
+  positionToOpen,
+  savePosition,
+  syncPositions,
+  unsentPositionCount,
+} from "./positions.ts";
 import { listRefused, waitingCount } from "./queue.ts";
 import { meta, prepareLocalDb, readingPosition } from "./schema.ts";
 import { wipe } from "./sync.ts";
@@ -236,4 +241,14 @@ test("keeps the fraction between 0 and 1", () => {
   savePosition(db, "file-2", { locator: "a", fraction: -0.2 }, 1000);
   expect(positionToOpen(db, "file-1")?.fraction).toBe(1);
   expect(positionToOpen(db, "file-2")?.fraction).toBe(0);
+});
+
+test("counts the positions the server does not have yet", async () => {
+  const h = await setup();
+  expect(unsentPositionCount(h.db)).toBe(0);
+  savePosition(h.db, h.files.dune, { locator: "a", fraction: 0.25 }, 1000);
+  savePosition(h.db, h.files.momo, { locator: "b", fraction: 0.5 }, 2000);
+  expect(unsentPositionCount(h.db)).toBe(2);
+  expect(await syncPositions(h.db, h.server)).toBe("synced");
+  expect(unsentPositionCount(h.db)).toBe(0);
 });
