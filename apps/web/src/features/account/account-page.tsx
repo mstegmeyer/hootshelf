@@ -11,6 +11,7 @@ import { Field, FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
 import { sessionQuery } from "../../lib/session";
+import { useErrorMessage } from "../../lib/use-error-message";
 
 function Section({
   title,
@@ -50,14 +51,10 @@ function NameForm() {
   const { t } = useTranslation(["account", "common"]);
   const { data: session } = useSuspenseQuery(sessionQuery);
   const queryClient = useQueryClient();
+  const errorMessage = useErrorMessage();
   const rename = useMutation({
-    mutationFn: async (name: string) => {
-      try {
-        await unwrap(api.account.$patch({ json: { name } }));
-      } catch {
-        throw new Error(t("common:errors.generic"));
-      }
-    },
+    mutationFn: (name: string) =>
+      unwrap(api.account.$patch({ json: { name } })),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: queryKeys.session }),
   });
@@ -81,7 +78,9 @@ function NameForm() {
           required
           onChange={() => rename.reset()}
         />
-        <FormError>{rename.error?.message}</FormError>
+        <FormError>
+          {rename.error ? errorMessage(rename.error) : undefined}
+        </FormError>
         {rename.isSuccess && <Saved>{t("nameSaved")}</Saved>}
         <Button
           type="submit"
@@ -96,25 +95,17 @@ function NameForm() {
 }
 
 function PasswordForm() {
-  const { t } = useTranslation(["account", "common", "demo"]);
+  const { t } = useTranslation(["account", "common"]);
+  const errorMessage = useErrorMessage();
   const change = useMutation({
-    mutationFn: async (input: {
-      currentPassword: string;
-      newPassword: string;
-    }) => {
-      try {
-        await unwrap(api.account.password.$put({ json: input }));
-      } catch (error) {
-        throw new Error(
-          error instanceof ApiError && error.code === "wrong_password"
-            ? t("wrongPassword")
-            : error instanceof ApiError && error.code === "demo_locked"
-              ? t("demo:locked")
-              : t("common:errors.generic"),
-        );
-      }
-    },
+    mutationFn: (input: { currentPassword: string; newPassword: string }) =>
+      unwrap(api.account.password.$put({ json: input })),
   });
+  const error = change.error
+    ? change.error instanceof ApiError && change.error.code === "wrong_password"
+      ? t("wrongPassword")
+      : errorMessage(change.error)
+    : undefined;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -150,7 +141,7 @@ function PasswordForm() {
           maxLength={128}
           required
         />
-        <FormError>{change.error?.message}</FormError>
+        <FormError>{error}</FormError>
         {change.isSuccess && <Saved>{t("passwordSaved")}</Saved>}
         <Button
           type="submit"

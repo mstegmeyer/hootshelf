@@ -41,6 +41,11 @@ const common = {
   errors: {
     generic: "Something went wrong. Please try again.",
     network: "The server cannot be reached.",
+    retry: "Try again",
+    pageTitle: "Something went wrong",
+    notFoundTitle: "Page not found",
+    notFoundText: "The page you are looking for does not exist.",
+    backToLibrary: "Back to the library",
   },
 };
 

@@ -18,6 +18,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import {
@@ -33,7 +34,6 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
-import { AddBookDialog } from "../books/add-book-dialog";
 import { useSortedGenres } from "../genres/queries";
 import { formatPath, locationsQuery } from "../locations/queries";
 import { BookGrid, BookList } from "./book-views";
@@ -267,6 +267,10 @@ export function LibraryPage() {
         </div>
       </div>
 
+      {books.isError && (
+        <QueryError error={books.error} onRetry={() => void books.refetch()} />
+      )}
+
       {books.isSuccess && items.length === 0 && (
         <EmptyState>
           {hasFilters(filters) ? (
@@ -309,15 +313,6 @@ export function LibraryPage() {
           {hasNextPage && ` · ${t("moreOnScroll")}`}
         </p>
       )}
-
-      <AddBookDialog
-        open={search.add === true}
-        own={search.own}
-        isbn={search.isbn}
-        onOpenChange={(open) =>
-          setSearch({ add: open || undefined, own: undefined, isbn: undefined })
-        }
-      />
     </>
   );
 }

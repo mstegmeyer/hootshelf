@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
 import { instanceQuery } from "../../lib/session";
+import { useErrorMessage } from "../../lib/use-error-message";
 import { DemoAccounts } from "../demo/demo-accounts";
 import { AuthForm, authInputClass } from "./auth-form";
 
@@ -12,25 +13,29 @@ export function LoginPage() {
   const { t } = useTranslation(["auth", "common"]);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { redirect: redirectTo } = useSearch({ from: "/login" });
+  const errorMessage = useErrorMessage();
   const { data: instance } = useQuery(instanceQuery);
 
   const signIn = useMutation({
-    mutationFn: async (credentials: { email: string; password: string }) => {
-      try {
-        await unwrap(api.session.$post({ json: credentials }));
-      } catch (error) {
-        throw new Error(
-          error instanceof ApiError && error.code === "invalid_credentials"
-            ? t("login.invalid")
-            : t("common:errors.generic"),
-        );
-      }
-    },
+    mutationFn: (credentials: { email: string; password: string }) =>
+      unwrap(api.session.$post({ json: credentials })),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: queryKeys.session });
-      await navigate({ to: "/library" });
+      if (redirectTo) {
+        await navigate({ href: redirectTo });
+      } else {
+        await navigate({ to: "/library" });
+      }
     },
   });
+
+  const error = signIn.error
+    ? signIn.error instanceof ApiError &&
+      signIn.error.code === "invalid_credentials"
+      ? t("login.invalid")
+      : errorMessage(signIn.error)
+    : undefined;
 
   return (
     <AuthForm
@@ -38,7 +43,7 @@ export function LoginPage() {
       intro={t("login.intro")}
       submitLabel={t("login.submit")}
       pending={signIn.isPending}
-      error={signIn.error?.message}
+      error={error}
       footer={
         instance?.demo && (
           <DemoAccounts

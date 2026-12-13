@@ -16,7 +16,11 @@ export function Sidebar() {
       <Link to="/library" className="px-2 no-underline">
         <Logo />
       </Link>
-      <Link to="/library" search={{ add: true }} className={buttonVariants()}>
+      <Link
+        to="."
+        search={(prev) => ({ ...prev, add: true })}
+        className={buttonVariants()}
+      >
         <Plus aria-hidden size={16} strokeWidth={2.25} />
         {t("nav.addBook")}
       </Link>

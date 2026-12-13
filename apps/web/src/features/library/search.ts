@@ -10,6 +10,16 @@ export const readingFilters = [
 export const sorts = ["added", "title", "author"] as const;
 export const owns = ["borrowed", "reading-list"] as const;
 
+/** Search params that open the "Add a book" dialog from any app route. */
+export type AddBookSearch = {
+  /** Opens the "Add a book" dialog. */
+  add?: boolean;
+  /** Preselects how the added book is owned. */
+  own?: (typeof owns)[number];
+  /** Opens the dialog's manual entry with this ISBN. */
+  isbn?: string;
+};
+
 /** The Library's state in the URL, so going back restores it. */
 export type LibrarySearch = {
   q?: string;
@@ -20,22 +30,27 @@ export type LibrarySearch = {
   /** A genre's id, or "none". */
   genre?: string;
   sort?: Exclude<(typeof sorts)[number], "added">;
-  /** Opens the "Add a book" dialog. */
-  add?: boolean;
-  /** Preselects how the added book is owned. */
-  own?: (typeof owns)[number];
-  /** Opens the dialog's manual entry with this ISBN. */
-  isbn?: string;
-};
+} & AddBookSearch;
 
 const oneOf = <T extends string>(values: readonly T[], value: unknown) =>
   values.find((v) => v === value);
 
+const text = (value: unknown) =>
+  typeof value === "string" && value ? value : undefined;
+
+export function parseAddBookSearch(
+  search: Record<string, unknown>,
+): AddBookSearch {
+  return {
+    add: search.add === true || undefined,
+    own: oneOf(owns, search.own),
+    isbn: text(search.isbn),
+  };
+}
+
 export function parseLibrarySearch(
   search: Record<string, unknown>,
 ): LibrarySearch {
-  const text = (value: unknown) =>
-    typeof value === "string" && value ? value : undefined;
   return {
     q: text(search.q),
     location: text(search.location),
@@ -44,9 +59,7 @@ export function parseLibrarySearch(
     reading: oneOf(readingFilters, search.reading),
     genre: text(search.genre),
     sort: oneOf(["title", "author"] as const, search.sort),
-    add: search.add === true || undefined,
-    own: oneOf(owns, search.own),
-    isbn: text(search.isbn),
+    ...parseAddBookSearch(search),
   };
 }
 

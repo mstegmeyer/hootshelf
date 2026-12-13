@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { BookCover } from "../books/book-cover";
@@ -17,11 +17,14 @@ function BookLink({
   className: string;
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   return (
     <Link
       to="/books/$bookId"
       params={{ bookId: item.id }}
-      onClick={markOpenedFromLibrary}
+      onClick={() =>
+        markOpenedFromLibrary(item.id, router.state.location.state.__TSR_index)
+      }
       className={className}
     >
       {children}

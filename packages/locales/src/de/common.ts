@@ -43,5 +43,10 @@ export default {
   errors: {
     generic: "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",
     network: "Der Server ist nicht erreichbar.",
+    retry: "Erneut versuchen",
+    pageTitle: "Etwas ist schiefgelaufen",
+    notFoundTitle: "Seite nicht gefunden",
+    notFoundText: "Die gesuchte Seite gibt es nicht.",
+    backToLibrary: "Zurück zur Bibliothek",
   },
 } satisfies Translation<"common">;

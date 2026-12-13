@@ -1,6 +1,7 @@
-import { Outlet } from "@tanstack/react-router";
+import { Outlet, useNavigate, useSearch } from "@tanstack/react-router";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
+import { AddBookDialog } from "../../features/books/add-book-dialog";
 import { cn } from "../../lib/cn";
 import { Sidebar } from "./sidebar";
 import { TabBar } from "./tab-bar";
@@ -15,6 +16,9 @@ export function AppShell() {
 
 function Shell() {
   const { playing } = usePlayer();
+  const search = useSearch({ from: "/_app" });
+  const navigate = useNavigate();
+
   return (
     <div className="min-h-dvh md:flex">
       {/* Where the page scrolls under the status bar, keep it readable. */}
@@ -37,6 +41,23 @@ function Shell() {
         <TabBar />
       </div>
       <PlayerBar />
+      <AddBookDialog
+        open={search.add === true}
+        own={search.own}
+        isbn={search.isbn}
+        onOpenChange={(open) =>
+          void navigate({
+            to: ".",
+            search: (prev) => ({
+              ...prev,
+              add: open || undefined,
+              own: undefined,
+              isbn: undefined,
+            }),
+            replace: true,
+          })
+        }
+      />
     </div>
   );
 }

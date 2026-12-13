@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "tsr generate && tsc",
+    "typecheck": "tsr generate && tsc && tsc -p tsconfig.node.json",
     "test": "vitest run"
   },
   "dependencies": {

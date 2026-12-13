@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
@@ -23,10 +24,11 @@ export function StatisticsPage() {
   const [chosen, setChosen] = useState<string>();
   const who = chosen ?? session?.user.id ?? household;
   const userId = who === household ? undefined : who;
-  const { data: stats } = useQuery({
+  const statsQuery = useQuery({
     ...statisticsQuery(userId, year),
     placeholderData: (previous) => previous,
   });
+  const stats = statsQuery.data;
 
   const me = members.find((m) => m.id === session?.user.id);
   const choices = [
@@ -94,105 +96,114 @@ export function StatisticsPage() {
           </div>
         }
       />
-      {stats && (
-        <div className="flex flex-col gap-3 md:gap-6">
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] md:gap-4">
-            <Tile
-              label={t("tiles.booksFinished")}
-              value={format.number(stats.booksFinished)}
-              note={t("tiles.previousYear", {
-                count:
-                  stats.booksPerYear.find((y) => y.year === year - 1)?.books ??
-                  0,
-                year: year - 1,
-              })}
-            />
-            <Tile
-              label={t("tiles.pagesRead")}
-              value={format.number(stats.pagesRead)}
-              note={t("tiles.perDay", {
-                value: format.number(stats.pagesPerDay),
-              })}
-            />
-            <Tile
-              label={t("tiles.pagesPerDay")}
-              value={format.number(stats.pagesPerDay)}
-              className="md:hidden"
-            />
-            {stats.timeListened > 0 && (
-              <>
-                <Tile
-                  label={t("tiles.timeListened")}
-                  value={format.length(stats.timeListened)}
-                  note={t("tiles.perDay", {
-                    value: format.length(stats.timePerDay),
-                  })}
-                />
-                <Tile
-                  label={t("tiles.timePerDay")}
-                  value={format.length(stats.timePerDay)}
-                  className="md:hidden"
-                />
-              </>
-            )}
-            <Tile
-              label={t("tiles.outside")}
-              value={format.number(stats.notInLibrary)}
-              note={t("tiles.ofBooks", { count: stats.booksFinished })}
-            />
-          </div>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(440px,100%),1fr))] gap-3 md:gap-4">
-            <MonthChart
-              title={t("charts.booksPerMonth")}
-              unit={t("charts.books")}
-              values={stats.booksPerMonth}
-              currentMonth={year === thisYear ? new Date().getMonth() : null}
-            />
-            <MonthChart
-              title={t("charts.pagesPerMonth")}
-              unit={t("charts.pages")}
-              values={stats.pagesPerMonth}
-              currentMonth={year === thisYear ? new Date().getMonth() : null}
-            />
-            {stats.timeListened > 0 && (
+      {statsQuery.isError ? (
+        <QueryError
+          error={statsQuery.error}
+          onRetry={() => void statsQuery.refetch()}
+        />
+      ) : (
+        stats && (
+          <div className="flex flex-col gap-3 md:gap-6">
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] md:gap-4">
+              <Tile
+                label={t("tiles.booksFinished")}
+                value={format.number(stats.booksFinished)}
+                note={t("tiles.previousYear", {
+                  count:
+                    stats.booksPerYear.find((y) => y.year === year - 1)
+                      ?.books ?? 0,
+                  year: year - 1,
+                })}
+              />
+              <Tile
+                label={t("tiles.pagesRead")}
+                value={format.number(stats.pagesRead)}
+                note={t("tiles.perDay", {
+                  value: format.number(stats.pagesPerDay),
+                })}
+              />
+              <Tile
+                label={t("tiles.pagesPerDay")}
+                value={format.number(stats.pagesPerDay)}
+                className="md:hidden"
+              />
+              {stats.timeListened > 0 && (
+                <>
+                  <Tile
+                    label={t("tiles.timeListened")}
+                    value={format.length(stats.timeListened)}
+                    note={t("tiles.perDay", {
+                      value: format.length(stats.timePerDay),
+                    })}
+                  />
+                  <Tile
+                    label={t("tiles.timePerDay")}
+                    value={format.length(stats.timePerDay)}
+                    className="md:hidden"
+                  />
+                </>
+              )}
+              <Tile
+                label={t("tiles.outside")}
+                value={format.number(stats.notInLibrary)}
+                note={t("tiles.ofBooks", { count: stats.booksFinished })}
+              />
+            </div>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(440px,100%),1fr))] gap-3 md:gap-4">
               <MonthChart
-                title={t("charts.hoursPerMonth")}
-                unit={t("charts.hours")}
-                values={stats.timePerMonth.map(
-                  (ms) => Math.round(ms / 360_000) / 10,
-                )}
+                title={t("charts.booksPerMonth")}
+                unit={t("charts.books")}
+                values={stats.booksPerMonth}
                 currentMonth={year === thisYear ? new Date().getMonth() : null}
               />
-            )}
-            <Card title={t("perYear.title")}>
-              <PerYear
-                rows={[
-                  ...stats.booksPerYear.map((y) => ({
-                    label: String(y.year),
-                    books: y.books,
-                  })),
-                  ...(stats.undated
-                    ? [{ label: t("perYear.undated"), books: stats.undated }]
-                    : []),
-                ]}
+              <MonthChart
+                title={t("charts.pagesPerMonth")}
+                unit={t("charts.pages")}
+                values={stats.pagesPerMonth}
+                currentMonth={year === thisYear ? new Date().getMonth() : null}
               />
-              <p className="text-[13px] text-ink-muted leading-5">
-                {t("perYear.allTime", { count: stats.allTime })}
-                {stats.booksPerYear.some((y) => y.year === thisYear) &&
-                  ` ${t("perYear.untilToday", {
-                    year: thisYear,
-                    date: new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-                      day: "numeric",
-                      month: "long",
-                    }).format(new Date()),
-                  })}`}
-              </p>
-            </Card>
-            <Card title={t("byGenre.title")}>
-              <ByGenre rows={stats.byGenre} year={year} />
-            </Card>
+              {stats.timeListened > 0 && (
+                <MonthChart
+                  title={t("charts.hoursPerMonth")}
+                  unit={t("charts.hours")}
+                  values={stats.timePerMonth.map(
+                    (ms) => Math.round(ms / 360_000) / 10,
+                  )}
+                  currentMonth={
+                    year === thisYear ? new Date().getMonth() : null
+                  }
+                />
+              )}
+              <Card title={t("perYear.title")}>
+                <PerYear
+                  rows={[
+                    ...stats.booksPerYear.map((y) => ({
+                      label: String(y.year),
+                      books: y.books,
+                    })),
+                    ...(stats.undated
+                      ? [{ label: t("perYear.undated"), books: stats.undated }]
+                      : []),
+                  ]}
+                />
+                <p className="text-[13px] text-ink-muted leading-5">
+                  {t("perYear.allTime", { count: stats.allTime })}
+                  {stats.booksPerYear.some((y) => y.year === thisYear) &&
+                    ` ${t("perYear.untilToday", {
+                      year: thisYear,
+                      date: new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+                        day: "numeric",
+                        month: "long",
+                      }).format(new Date()),
+                    })}`}
+                </p>
+              </Card>
+              <Card title={t("byGenre.title")}>
+                <ByGenre rows={stats.byGenre} year={year} />
+              </Card>
+            </div>
           </div>
-        </div>
+        )
       )}
     </>
   );

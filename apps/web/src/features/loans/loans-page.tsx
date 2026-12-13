@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
@@ -164,7 +165,9 @@ function Section({
         </h2>
         {action}
       </div>
-      {query.isSuccess && loans.length === 0 ? (
+      {query.isError ? (
+        <QueryError error={query.error} onRetry={() => void query.refetch()} />
+      ) : query.isSuccess && loans.length === 0 ? (
         <p className="rounded-xl border border-border border-dashed bg-surface px-4 py-5 text-center text-ink-muted text-sm">
           {t(`empty.${list}`)}
         </p>
