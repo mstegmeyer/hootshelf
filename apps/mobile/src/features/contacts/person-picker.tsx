@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { SymbolView } from "expo-symbols";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { listContacts } from "../../data/contacts.ts";
@@ -93,9 +94,12 @@ function PersonPill({
         selected ? styles.selected : pressed && styles.pressed,
       ]}
     >
-      {isNew && (
-        <Image source="sf:plus" tintColor={color} style={styles.plus} />
-      )}
+      {isNew &&
+        (process.env.EXPO_OS === "android" ? (
+          <SymbolView name={{ android: "add" }} size={14} tintColor={color} />
+        ) : (
+          <Image source="sf:plus" tintColor={color} style={styles.plus} />
+        ))}
       <Text style={[styles.pillLabel, { color }]}>{label}</Text>
     </Pressable>
   );

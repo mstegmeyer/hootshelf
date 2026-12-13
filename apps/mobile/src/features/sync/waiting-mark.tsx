@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { SymbolView } from "expo-symbols";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { waitingIds } from "../../data/queue.ts";
@@ -14,13 +15,20 @@ export const useWaitingIds = () => useLocalData(waitingIds);
  */
 export function WaitingMark({ iconOnly = false }: { iconOnly?: boolean }) {
   const { t } = useTranslation("sync");
-  const icon = (
-    <Image
-      source="sf:clock.arrow.circlepath"
-      tintColor={colors.inkMuted}
-      style={styles.icon}
-    />
-  );
+  const icon =
+    process.env.EXPO_OS === "android" ? (
+      <SymbolView
+        name={{ android: "history" }}
+        size={12}
+        tintColor={colors.inkMuted}
+      />
+    ) : (
+      <Image
+        source="sf:clock.arrow.circlepath"
+        tintColor={colors.inkMuted}
+        style={styles.icon}
+      />
+    );
   if (iconOnly) {
     return (
       <View

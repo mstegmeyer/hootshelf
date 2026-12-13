@@ -7,6 +7,7 @@ import {
 import { ImpactFeedbackStyle, impactAsync } from "expo-haptics";
 import { Image } from "expo-image";
 import { router, useIsFocused } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -354,11 +355,19 @@ export function ScanScreen() {
             onPress={() => router.back()}
             style={styles.headerButton}
           >
-            <Image
-              source="sf:xmark"
-              tintColor={colors.white}
-              style={styles.icon}
-            />
+            {process.env.EXPO_OS === "android" ? (
+              <SymbolView
+                name={{ android: "close" }}
+                size={22}
+                tintColor={colors.white}
+              />
+            ) : (
+              <Image
+                source="sf:xmark"
+                tintColor={colors.white}
+                style={styles.icon}
+              />
+            )}
           </Pressable>
           <Text style={styles.title} accessibilityRole="header">
             {t("title")}
@@ -371,11 +380,19 @@ export function ScanScreen() {
               onPress={() => setTorch(!torch)}
               style={styles.headerButton}
             >
-              <Image
-                source={torch ? "sf:bolt.fill" : "sf:bolt"}
-                tintColor={torch ? scanLine : colors.white}
-                style={styles.icon}
-              />
+              {process.env.EXPO_OS === "android" ? (
+                <SymbolView
+                  name={{ android: torch ? "flash_on" : "flash_off" }}
+                  size={22}
+                  tintColor={torch ? scanLine : colors.white}
+                />
+              ) : (
+                <Image
+                  source={torch ? "sf:bolt.fill" : "sf:bolt"}
+                  tintColor={torch ? scanLine : colors.white}
+                  style={styles.icon}
+                />
+              )}
             </Pressable>
           ) : (
             <View style={styles.headerButton} />
