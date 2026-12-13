@@ -11,11 +11,7 @@ import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
 import { RowButton } from "../connect/form-controls.tsx";
 import { cancelDownload, useDownloadProgress } from "../downloads/files.ts";
-import {
-  readerAvailable,
-  readerDevice,
-  useOpenFile,
-} from "../reader/open-file.ts";
+import { readerDevice, useOpenFile } from "../reader/open-file.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useServerReachable } from "../sync/refresh.ts";
@@ -66,9 +62,7 @@ function CurrentCard({ item }: { item: ReadingItem }) {
   const format = useFormat();
   const reachable = useServerReachable();
   const openFile = useOpenFile();
-  const file = useLocalData((db) =>
-    readerAvailable ? fileToOpen(db, item.book.id, readerDevice) : null,
-  );
+  const file = useLocalData((db) => fileToOpen(db, item.book.id, readerDevice));
   const downloaded = useLocalData((db) =>
     file ? isDownloaded(db, file.fileId) : false,
   );

@@ -15,11 +15,7 @@ import {
   removeDownload,
   useDownloadProgress,
 } from "../downloads/files.ts";
-import {
-  readerAvailable,
-  readerDevice,
-  useOpenFile,
-} from "../reader/open-file.ts";
+import { readerDevice, useOpenFile } from "../reader/open-file.ts";
 import {
   ApiError,
   callServer,
@@ -205,7 +201,7 @@ function FileRow({
   // A transfer of a file already on the device (a re-fetch) is not shown.
   const progress = downloaded ? null : transfer;
   const openFile = useOpenFile();
-  const readable = readerAvailable && opensHere(file, readerDevice);
+  const readable = opensHere(file, readerDevice);
   const share = useMutation({
     mutationFn: () => shareFile(book.id, file.id),
     onError: showError,
@@ -305,8 +301,11 @@ function FileRow({
           {file.isProtected && (
             <Text style={styles.rowDetail}>{t("ebook.protected")}</Text>
           )}
-          {readerAvailable && file.isProtected && (
+          {file.isProtected && (
             <Text style={styles.rowDetail}>{t("reader:protected")}</Text>
+          )}
+          {file.format === "pdf" && !readerDevice.opensPdf && (
+            <Text style={styles.rowDetail}>{t("reader:pdfNotHere")}</Text>
           )}
           {downloaded && (
             <Text style={styles.rowDetail}>{t("downloads:downloaded")}</Text>

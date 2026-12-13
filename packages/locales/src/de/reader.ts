@@ -5,6 +5,7 @@ export default {
   readLabel: "Die {{format}}-Datei lesen",
   continue: "Weiterlesen",
   protected: "Kopiergeschützte E-Books lassen sich in Hootshelf nicht lesen.",
+  pdfNotHere: "PDFs lassen sich in Hootshelf unter Android nicht lesen.",
   close: "Schließen",
   contents: "Inhalt",
   cannotOpen: "Dieses E-Book lässt sich auf diesem Gerät nicht öffnen.",

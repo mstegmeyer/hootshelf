@@ -8,7 +8,6 @@ import { downloadedFileUri } from "../downloads/files.ts";
 import { refresh } from "../sync/refresh.ts";
 import { readerBusy, readerRequested } from "./reader-session.ts";
 
-export const readerAvailable = process.env.EXPO_OS === "ios";
 export const readerDevice: { opensPdf: boolean } = {
   opensPdf: process.env.EXPO_OS === "ios",
 };

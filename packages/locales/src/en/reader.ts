@@ -3,6 +3,7 @@ const reader = {
   readLabel: "Read the {{format}} file",
   continue: "Continue",
   protected: "Copy-protected e-books cannot be read in Hootshelf.",
+  pdfNotHere: "PDFs cannot be read in Hootshelf on Android.",
   close: "Close",
   contents: "Contents",
   cannotOpen: "This e-book cannot be opened on this device.",
