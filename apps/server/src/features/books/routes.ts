@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { limitBody } from "../../api/body-limit.ts";
 import { ApiError } from "../../api/errors.ts";
 import {
   binary,
@@ -11,6 +12,7 @@ import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
 import { bookFormats, fileFormats, readingStatuses } from "../../db/schema.ts";
 import { ContactInput } from "../contacts/routes.ts";
+import { requireRoom } from "../demo/limits.ts";
 import { GenreRef } from "../genres/routes.ts";
 import { sourceNames } from "../metadata/source.ts";
 import { maxDuration } from "../reading/share.ts";
@@ -31,6 +33,14 @@ import {
 } from "./service.ts";
 
 const maxCoverBytes = 10 * 1024 * 1024;
+/** Room in a cover's request for the multipart boundaries and headers. */
+const multipartAllowance = 64 * 1024;
+const coverTooLarge = () =>
+  new ApiError(
+    413,
+    "file_too_large",
+    `Images can be up to ${maxCoverBytes / 1024 / 1024} MB`,
+  );
 
 const Isbn = z
   .string()
@@ -456,6 +466,10 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       tags: ["Books"],
       summary: "Upload a cover image",
       description: `Replaces the cover, also in the book's EPUB. Any common image format up to ${maxCoverBytes / 1024 / 1024} MB, 413 \`file_too_large\` beyond; a file that is no readable image gives 400 \`invalid_image\`.`,
+      middleware: [
+        limitBody(maxCoverBytes + multipartAllowance, coverTooLarge),
+        requireRoom,
+      ] as const,
       request: {
         params: BookParams,
         body: {
@@ -473,19 +487,13 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       responses: {
         200: json(Book, "The book with its new cover"),
         ...errors,
-        413: fileErrors[413],
+        ...fileErrors,
       },
     }),
     async (c) => {
       const { id } = c.req.valid("param");
       const { file } = c.req.valid("form");
-      if (file.size > maxCoverBytes) {
-        throw new ApiError(
-          413,
-          "file_too_large",
-          `Images can be up to ${maxCoverBytes / 1024 / 1024} MB`,
-        );
-      }
+      if (file.size > maxCoverBytes) throw coverTooLarge();
       await saveCover(
         c.var.db,
         c.var.paths,

@@ -527,6 +527,17 @@ describe("covers", () => {
     expect(res.status).toBe(400);
   });
 
+  it("refuses a cover over 10 MB before reading it", async () => {
+    const { app, token, addBook } = await setup();
+    const book = await addBook({ title: "Dune" });
+    const huge = new Blob([new Uint8Array(11 * 1024 * 1024)]);
+    const res = await uploadCover(app, token, book.id, huge);
+    expect(res.status).toBe(413);
+    expect(await res.json()).toMatchObject({
+      error: { code: "file_too_large" },
+    });
+  });
+
   it("lets only the current cover's address be kept for good", async () => {
     const { app, request, token, addBook } = await setup();
     const book = await addBook({ title: "Dune" });

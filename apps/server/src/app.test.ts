@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { maxBodyBytes } from "./api/body-limit.ts";
 import { createTestApp } from "./test/app.ts";
 
 const dirs: string[] = [];
@@ -41,6 +42,56 @@ describe("security headers", () => {
       expect(res.headers.get("x-frame-options"), path).toBe("DENY");
       expect(res.headers.get("referrer-policy"), path).toBe("same-origin");
     }
+  });
+});
+
+describe("request bodies", () => {
+  const tooLarge = JSON.stringify({ name: "x".repeat(maxBodyBytes) });
+
+  it("are refused over the limit by their length", async () => {
+    const { request, setupAdmin } = createTestApp();
+    const token = await setupAdmin();
+    const res = await request("/api/v1/locations", {
+      method: "POST",
+      token,
+      headers: { "content-length": String(tooLarge.length) },
+      body: JSON.parse(tooLarge),
+    });
+    expect(res.status).toBe(413);
+    expect(await errorCode(res)).toBe("body_too_large");
+  });
+
+  it("are refused over the limit while they arrive without a length", async () => {
+    const { app, setupAdmin } = createTestApp();
+    const token = await setupAdmin();
+    const bytes = new TextEncoder().encode(tooLarge);
+    const res = await app.request("/api/v1/locations", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
+      body: new ReadableStream({
+        start(controller) {
+          for (let at = 0; at < bytes.length; at += 64 * 1024) {
+            controller.enqueue(bytes.subarray(at, at + 64 * 1024));
+          }
+          controller.close();
+        },
+      }),
+      duplex: "half",
+    } as RequestInit);
+    expect(res.status).toBe(413);
+    expect(await errorCode(res)).toBe("body_too_large");
+  });
+
+  it("are refused before signing in", async () => {
+    const { request } = createTestApp();
+    const res = await request("/api/v1/session", {
+      method: "POST",
+      body: JSON.parse(tooLarge),
+    });
+    expect(res.status).toBe(413);
   });
 });
 

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTestApp } from "../../test/app.ts";
+import { image } from "../../test/epub.ts";
 import { assertRoom, demoMaxTotalBytes } from "./limits.ts";
 
 const folders: string[] = [];
@@ -62,6 +63,31 @@ describe("demo limits", () => {
     truncateSync(big, demoMaxTotalBytes + 1);
     const res = await firstPiece(t, 10);
     expect(res.status).toBe(507);
+  });
+
+  it("refuses a cover when the demo is full", async () => {
+    const t = createTestApp({ DEMO: "on" });
+    const token = await t.setupAdmin();
+    const book = await t.request("/api/v1/books", {
+      method: "POST",
+      token,
+      body: { title: "Dune", copy: {} },
+    });
+    const { id } = (await book.json()) as { id: string };
+    const big = join(t.paths.dataDir, "big");
+    writeFileSync(big, "");
+    truncateSync(big, demoMaxTotalBytes + 1);
+    const form = new FormData();
+    form.set("file", new Blob([await image("png")]), "cover.png");
+    const res = await t.app.request(`/api/v1/books/${id}/cover`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${token}` },
+      body: form,
+    });
+    expect(res.status).toBe(507);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      "demo_full",
+    );
   });
 
   it("caps a file at 20 MB in demo mode", async () => {

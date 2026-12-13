@@ -3,6 +3,7 @@ import { APIError } from "better-auth/api";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { limitRequestBodies } from "./api/body-limit.ts";
 import { ApiError, type ErrorCode, errorBody } from "./api/errors.ts";
 import { apiDescription } from "./api/openapi.ts";
 import { createPublicRouter, type PublicEnv } from "./api/router.ts";
@@ -46,6 +47,7 @@ export function createApp(deps: Deps) {
       if (!c.res.headers.has(name)) c.res.headers.set(name, value);
     }
   });
+  app.use("/api/*", limitRequestBodies);
   app.use("/api/*", async (c, next) => {
     c.set("config", deps.config);
     c.set("paths", deps.paths);

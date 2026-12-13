@@ -1,6 +1,8 @@
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { createMiddleware } from "hono/factory";
 import { ApiError } from "../../api/errors.ts";
+import type { AppEnv } from "../../api/router.ts";
 
 export const demoMaxFileBytes = 20 * 1024 * 1024;
 export const demoMaxTotalBytes = 1024 ** 3;
@@ -26,3 +28,15 @@ export async function assertRoom(
     throw new ApiError(507, "demo_full", "The demo has no room for more files");
   }
 }
+
+/**
+ * In demo mode, 507 `demo_full` once the folders hold the demo's limit;
+ * before the route reads the body, so it is not received for nothing.
+ */
+export const requireRoom = createMiddleware<AppEnv>(async (c, next) => {
+  const { config, paths } = c.var;
+  if (config.demo) {
+    await assertRoom([paths.dataDir, paths.ebookDir, paths.audiobookDir]);
+  }
+  await next();
+});

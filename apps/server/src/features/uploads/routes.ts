@@ -8,7 +8,7 @@ import { listImport } from "../audiobooks/staged.ts";
 import type { Upload } from "../books/files.ts";
 import { createMatcher } from "../books/matches.ts";
 import { BookMatch } from "../books/routes.ts";
-import { assertRoom } from "../demo/limits.ts";
+import { requireRoom } from "../demo/limits.ts";
 import { withGuesses } from "../metadata/guesses.ts";
 import { Candidate } from "../metadata/routes.ts";
 import { lookupIsbn, merge } from "../metadata/service.ts";
@@ -259,6 +259,7 @@ export const uploadsRoutes = createRouter()
       path: "/{id}/files",
       tags: ["Uploads"],
       summary: "Send a piece of a file",
+      middleware: [requireRoom] as const,
       description: `The body is the piece as raw bytes (up to ${maxPieceBytes / 1024 / 1024} MB). \`name\` is the file's path inside the upload, \`/\`-separated; \`offset\` must be the size the server holds, else 409 \`offset_mismatch\` with \`error.size\` to continue from; while another piece of the file is still arriving, 409 \`piece_in_progress\`, also with \`error.size\`. \`total\` is the file's size, at most 300 MB for an e-book. The file is complete when \`size\` reaches \`total\`. An upload holds one e-book or up to 500 audio files, 409 \`too_many_files\` beyond; other files than EPUB, PDF, MP3, M4A and M4B give 400 \`unsupported_file\`.`,
       request: {
         params: UploadParams,
@@ -283,9 +284,6 @@ export const uploadsRoutes = createRouter()
     }),
     async (c) => {
       const { config, paths } = c.var;
-      if (config.demo) {
-        await assertRoom([paths.dataDir, paths.ebookDir, paths.audiobookDir]);
-      }
       const { id } = c.req.valid("param");
       const { name, offset, total } = c.req.valid("query");
       const stored = await appendPiece(
