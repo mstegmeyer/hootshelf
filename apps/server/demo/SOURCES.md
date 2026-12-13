@@ -1,4 +1,6 @@
-# Demo e-books
+# Demo e-books and audiobooks
+
+## E-books
 
 The five EPUB files of the demo instance, all from Project Gutenberg
 (https://www.gutenberg.org) and kept unmodified, under the Project Gutenberg
@@ -12,3 +14,16 @@ before 1956.
 | `charles-dickens_a-christmas-carol.epub`                    | https://www.gutenberg.org/ebooks/46.epub3.images    | 1870        |
 | `franz-kafka_die-verwandlung.epub`                          | https://www.gutenberg.org/ebooks/22367.epub3.images | 1924        |
 | `theodor-fontane_effi-briest.epub`                          | https://www.gutenberg.org/ebooks/5323.epub3.images  | 1898        |
+
+## Audiobooks
+
+The two audiobooks of the demo instance, from LibriVox
+(https://librivox.org), whose recordings are released into the public domain
+(CC0 1.0). Both works are in the public domain in Germany (every author died
+before 1956). The recordings were re-encoded to mono 24 kbps (AAC `.m4b` with
+chapter markers and MP3 files) to keep the repository and image small.
+
+| File / folder                                      | Source                                                                    | Author died |
+| -------------------------------------------------- | ------------------------------------------------------------------------- | ----------- |
+| `aesop_aesops-fables.m4b`                          | https://librivox.org/aesops-fables-volume-12-fables-276-284/              | c. 564 BCE  |
+| `hans-christian-andersen_fairy-tales-and-stories/` | https://librivox.org/fairy-tales-and-stories-by-hans-christian-andersen/ | 1875        |
