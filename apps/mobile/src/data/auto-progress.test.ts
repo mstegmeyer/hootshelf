@@ -49,6 +49,18 @@ test("a time entry is never the day's entry to raise", () => {
   ).toBe(null);
 });
 
+test("raises the day's highest time entry, and never a page", () => {
+  const entries = [
+    { id: "a", date: "2026-11-22", page: null, time: 100 },
+    { id: "b", date: "2026-11-22", page: null, time: 300 },
+    { id: "c", date: "2026-11-22", page: 50, time: null },
+    { id: "d", date: "2026-11-23", page: null, time: 900 },
+  ];
+  expect(dayEntry(entries, "2026-11-22", "time")).toEqual(entries[1]);
+  expect(dayEntry(entries, "2026-11-22")).toEqual(entries[2]);
+  expect(dayEntry(entries, "2026-11-24", "time")).toBe(null);
+});
+
 describe("an automatic entry rises only above everything reached", () => {
   const both = { pageCount: 400, duration: 36_000_000 };
   const first = { date: "2026-11-01", page: 300, time: null };

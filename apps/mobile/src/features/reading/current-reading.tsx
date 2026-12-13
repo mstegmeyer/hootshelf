@@ -62,7 +62,11 @@ function CurrentCard({ item }: { item: ReadingItem }) {
   const format = useFormat();
   const reachable = useServerReachable();
   const openFile = useOpenFile();
-  const file = useLocalData((db) => fileToOpen(db, item.book.id, readerDevice));
+  // The player does not exist yet: an audiobook is no file for the reader.
+  const file = useLocalData((db) => {
+    const found = fileToOpen(db, item.book.id, readerDevice);
+    return found?.format === "audio" ? null : found;
+  });
   const downloaded = useLocalData((db) =>
     file ? isDownloaded(db, file.fileId) : false,
   );

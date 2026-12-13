@@ -92,7 +92,7 @@ export function isDownloaded(db: LocalDb, fileId: string) {
   return row !== null && row.how !== "declined";
 }
 
-/** The names the downloaded files have in the folder, `<fileId>.<format>`. */
+/** The names the downloaded files have in the folder: `<fileId>.<format>`, and `<fileId>` for an audiobook's folder. */
 export function downloadedFileNames(db: LocalDb) {
   return new Set(
     db
@@ -100,7 +100,9 @@ export function downloadedFileNames(db: LocalDb) {
       .from(download)
       .all()
       .filter((row) => row.how !== "declined")
-      .map((row) => `${row.fileId}.${row.format}`),
+      .map((row) =>
+        row.format === "audio" ? row.fileId : `${row.fileId}.${row.format}`,
+      ),
   );
 }
 
@@ -150,7 +152,7 @@ export function opensHere(
     case "pdf":
       return device.opensPdf;
     case "audio":
-      return false;
+      return true;
   }
 }
 
@@ -166,11 +168,14 @@ function chooseToOpen(
     .filter((file) => reachedAt.has(file.id))
     .sort((a, b) => (reachedAt.get(b.id) ?? 0) - (reachedAt.get(a.id) ?? 0))[0];
   return (
-    lastRead ?? openable.find((file) => file.format === "epub") ?? openable[0]
+    lastRead ??
+    (["epub", "pdf", "audio"] as const)
+      .map((format) => openable.find((file) => file.format === format))
+      .find((file) => file !== undefined)
   );
 }
 
-/** The file "Continue" opens: the one read last among those that open here, else the EPUB that opens; null when none opens. */
+/** The file "Continue" opens: the one read last among those that open here, else the EPUB, the PDF, the audiobook; null when none opens. */
 export function fileToOpen(
   db: LocalDb,
   bookId: string,
@@ -284,4 +289,18 @@ export function planAutomaticDownloads(
   replaced.sort((a, b) => (a.fileId < b.fileId ? -1 : 1));
 
   return { fetch: [...fresh, ...replaced], remove };
+}
+
+/** A track of an audiobook as the device stores it: `<position>.<ext>`. */
+type TrackFile = { position: number; size: number; ext: string };
+
+/** The tracks whose file in the audiobook's folder is missing or has another size. */
+export function tracksToFetch<Track extends TrackFile>(
+  tracks: readonly Track[],
+  onDisk: readonly { name: string; size: number }[],
+) {
+  const sizes = new Map(onDisk.map(({ name, size }) => [name, size]));
+  return tracks.filter(
+    ({ position, ext, size }) => sizes.get(`${position}.${ext}`) !== size,
+  );
 }

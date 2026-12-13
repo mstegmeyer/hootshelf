@@ -436,66 +436,123 @@ export function logPageReached(
     if (!raisesProgress(entries, { date, page, time: null }, totals)) {
       return null;
     }
-    const id = dayEntry(entries, date)?.id ?? actor.newId();
-    // A run raises `attempts` before it sends and deletes the row once
-    // answered, so only a row it has not taken may carry the new page.
-    const waitingEntry = tx
-      .select()
-      .from(queuedChange)
-      .where(
-        and(
-          eq(queuedChange.state, "waiting"),
-          eq(queuedChange.kind, "progress"),
-          eq(queuedChange.attempts, 0),
-        ),
-      )
-      .all()
-      .map(asChange)
-      .find(
-        (change) =>
-          change.kind === "progress" &&
-          change.refs.automatic &&
-          change.refs.progressId === id,
-      );
-    const row = waitingEntry
-      ? tx
-          .update(queuedChange)
-          .set({ body: { ...waitingEntry.body, page } })
-          .where(eq(queuedChange.seq, waitingEntry.seq))
-          .returning()
-          .get()
-      : tx
-          .insert(queuedChange)
-          .values({
-            kind: "progress",
-            method: "POST",
-            path: `${readingPath(bookId)}/progress`,
-            body: {
-              date,
-              page,
-              id,
-              ...(added ? { pageCount: added } : {}),
-              readingId: current.id,
-              automatic: true,
-            },
-            tables: added ? ["readingProgress", "book"] : ["readingProgress"],
-            refs: {
-              bookId,
-              title: found.title,
-              readingId: current.id,
-              progressId: id,
-              automatic: true,
-            },
-            userId: actor.userId,
-            state: "waiting",
-            queuedAt: Date.now(),
-            attempts: 0,
-          })
-          .returning()
-          .get();
-    applyChange(tx, asChange(row));
-    return id;
+    return queueAutomaticEntry(tx, actor, {
+      found,
+      current,
+      id: dayEntry(entries, date)?.id ?? actor.newId(),
+      date,
+      reached: { page },
+      added: added ? { pageCount: added } : {},
+    });
   });
+}
+
+/**
+ * Logs the time reached by listening in the player, as `logPageReached` does
+ * for pages: raises the day's entry of the current read-through, or adds it.
+ * A time beyond the book's length counts as its end. Returns the entry's id,
+ * or null when nothing was logged. Tells no subscribers.
+ */
+export function logTimeReached(
+  db: LocalDb,
+  actor: Actor,
+  input: { bookId: string; date: string; time: number },
+) {
+  const { bookId, date } = input;
+  if (!isDay(date) || !isTime(input.time) || input.time < 1) return null;
+  return db.transaction((tx) => {
+    const found = findBook(tx, bookId);
+    if (!found?.duration) return null;
+    const time = Math.min(input.time, found.duration);
+    const current = currentReading(tx, actor.userId, bookId);
+    if (current?.status !== "reading") return null;
+    const entries = progressOf(tx, current.id);
+    const totals = { pageCount: found.pageCount, duration: found.duration };
+    if (!raisesProgress(entries, { date, page: null, time }, totals)) {
+      return null;
+    }
+    return queueAutomaticEntry(tx, actor, {
+      found,
+      current,
+      id: dayEntry(entries, date, "time")?.id ?? actor.newId(),
+      date,
+      reached: { time },
+      added: {},
+    });
+  });
+}
+
+/** Queues an automatic entry, or rewrites the waiting one of the same entry, unless a run already took it (it raised `attempts` before sending); applies it to the local copy and returns its id. */
+function queueAutomaticEntry(
+  tx: LocalDb,
+  actor: Actor,
+  entry: {
+    found: { title: string };
+    current: { id: string; bookId: string };
+    id: string;
+    date: string;
+    reached: { page: number } | { time: number };
+    added: { pageCount?: number };
+  },
+) {
+  const { found, current, id, date, reached, added } = entry;
+  const bookId = current.bookId;
+  const waitingEntry = tx
+    .select()
+    .from(queuedChange)
+    .where(
+      and(
+        eq(queuedChange.state, "waiting"),
+        eq(queuedChange.kind, "progress"),
+        eq(queuedChange.attempts, 0),
+      ),
+    )
+    .all()
+    .map(asChange)
+    .find(
+      (change) =>
+        change.kind === "progress" &&
+        change.refs.automatic &&
+        change.refs.progressId === id,
+    );
+  const row = waitingEntry
+    ? tx
+        .update(queuedChange)
+        .set({ body: { ...waitingEntry.body, ...reached } })
+        .where(eq(queuedChange.seq, waitingEntry.seq))
+        .returning()
+        .get()
+    : tx
+        .insert(queuedChange)
+        .values({
+          kind: "progress",
+          method: "POST",
+          path: `${readingPath(bookId)}/progress`,
+          body: {
+            date,
+            ...reached,
+            id,
+            ...added,
+            readingId: current.id,
+            automatic: true,
+          },
+          tables: tablesWith(["readingProgress"], added),
+          refs: {
+            bookId,
+            title: found.title,
+            readingId: current.id,
+            progressId: id,
+            automatic: true,
+          },
+          userId: actor.userId,
+          state: "waiting",
+          queuedAt: Date.now(),
+          attempts: 0,
+        })
+        .returning()
+        .get();
+  applyChange(tx, asChange(row));
+  return id;
 }
 
 /**

@@ -32,6 +32,7 @@ export function useOpenFile() {
   };
 
   return async (file: DownloadTarget) => {
+    if (file.format === "audio") return;
     if (downloadedFileUri(file.fileId) !== null) return open(file);
     const result = await startDownload(file);
     if (result === "downloaded") {

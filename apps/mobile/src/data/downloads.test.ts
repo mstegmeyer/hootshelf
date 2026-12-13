@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   allowMobileData,
   type DownloadPlan,
@@ -16,6 +16,7 @@ import {
   opensHere,
   planAutomaticDownloads,
   recordDownload,
+  tracksToFetch,
   withoutHeld,
 } from "./downloads.ts";
 import { fold } from "./fold.ts";
@@ -91,7 +92,7 @@ const setStatus = (
 
 const target = (fileId: string, size = 1000): DownloadTarget => {
   const [bookId = "", format] = fileId.split(".");
-  return { fileId, bookId, format: format as "epub" | "pdf", size };
+  return { fileId, bookId, format: format as "epub" | "pdf" | "audio", size };
 };
 const plan = (db: LocalDb, opensPdf = true) =>
   planAutomaticDownloads(db, me, { opensPdf });
@@ -354,7 +355,8 @@ test("knows which files open here", () => {
     opensHere({ format: "epub", isProtected: true }, pdfToo),
     opensHere({ format: "pdf", isProtected: false }, noPdf),
     opensHere({ format: "pdf", isProtected: false }, pdfToo),
-  ]).toEqual([true, false, false, true]);
+    opensHere({ format: "audio", isProtected: true }, noPdf),
+  ]).toEqual([true, false, false, true, true]);
 });
 
 test("leaves a held file out of the plan", () => {
@@ -372,7 +374,7 @@ test("leaves a held file out of the plan", () => {
   expect(withoutHeld(plan, new Set())).toEqual(plan);
 });
 
-test("an audiobook is never fetched, beside an EPUB or alone", () => {
+test("fetches the audiobook of a book being read that has only one, and the EPUB when both exist", () => {
   const db = localCopy();
   for (const title of ["mixed", "audioOnly"]) {
     addBook(db, title);
@@ -380,23 +382,106 @@ test("an audiobook is never fetched, beside an EPUB or alone", () => {
   }
   addFile(db, "mixed", "epub");
   addFile(db, "mixed", "audio");
-  addFile(db, "audioOnly", "audio");
-  expect(fetched(db)).toEqual(["mixed.epub"]);
-  expect(fetched(db, false)).toEqual(["mixed.epub"]);
+  addFile(db, "audioOnly", "audio", { size: 5000 });
+  expect(fetched(db)).toEqual(["audioOnly.audio", "mixed.epub"]);
+  expect(fetched(db, false)).toEqual(["audioOnly.audio", "mixed.epub"]);
+  expect(plan(db).fetch[0]).toEqual({
+    ...target("audioOnly.audio", 5000),
+    how: "auto",
+  });
 });
 
-test("opens nothing for an audiobook, even one read last", () => {
+test("opens the audiobook read last, and the EPUB, then the PDF, then the audiobook without a position", () => {
   const db = localCopy();
   addBook(db, "Dune");
   addFile(db, "Dune", "audio");
-  savePosition(db, "Dune.audio", { locator: "{}", fraction: 0.2 }, 2000);
-  expect(fileToOpen(db, "Dune", pdfToo)).toBe(null);
+  expect(fileToOpen(db, "Dune", noPdf)?.fileId).toBe("Dune.audio");
+  addFile(db, "Dune", "pdf");
+  expect(fileToOpen(db, "Dune", noPdf)?.fileId).toBe("Dune.audio");
+  expect(fileToOpen(db, "Dune", pdfToo)?.fileId).toBe("Dune.pdf");
   addFile(db, "Dune", "epub");
   expect(fileToOpen(db, "Dune", pdfToo)?.fileId).toBe("Dune.epub");
+  savePosition(db, "Dune.epub", { locator: "{}", fraction: 0.2 }, 1000);
+  savePosition(db, "Dune.audio", { locator: "{}", fraction: 0.2 }, 2000);
+  expect(fileToOpen(db, "Dune", pdfToo)).toMatchObject({
+    fileId: "Dune.audio",
+    format: "audio",
+  });
+  savePosition(db, "Dune.pdf", { locator: "{}", fraction: 0.2 }, 3000);
+  expect(fileToOpen(db, "Dune", pdfToo)?.fileId).toBe("Dune.pdf");
+  expect(fileToOpen(db, "Dune", noPdf)?.fileId).toBe("Dune.audio");
 });
 
-test("an audiobook does not open here", () => {
+test("keeps the file read last for a book being read, the audiobook included", () => {
+  const db = localCopy();
+  addBook(db, "Dune");
+  addFile(db, "Dune", "epub");
+  addFile(db, "Dune", "audio");
+  setStatus(db, "Dune", "reading");
+  savePosition(db, "Dune.audio", { locator: "{}", fraction: 0.2 }, 2000);
+  expect(fetched(db)).toEqual(["Dune.audio"]);
+});
+
+test("an audiobook opens here", () => {
   expect(
-    opensHere({ format: "audio", isProtected: false }, { opensPdf: true }),
-  ).toBe(false);
+    opensHere({ format: "audio", isProtected: false }, { opensPdf: false }),
+  ).toBe(true);
+});
+
+test("fetches a replaced audiobook again as a whole, and removes one that left", () => {
+  const db = localCopy();
+  addBook(db, "Story");
+  addFile(db, "Story", "audio", { size: 9000 });
+  recordDownload(db, { ...target("Story.audio", 7000), how: "hand" });
+  recordDownload(db, { ...target("Gone.audio", 7000), how: "hand" });
+  expect(plan(db)).toEqual({
+    fetch: [{ ...target("Story.audio", 9000), how: "hand" }],
+    remove: ["Gone.audio"],
+  });
+});
+
+test("names a downloaded audiobook by its file id, a file by id and format", () => {
+  const db = localCopy();
+  recordDownload(db, { ...target("a.audio", 3000), how: "hand" });
+  recordDownload(db, { ...target("b.epub"), how: "auto" });
+  recordDownload(db, { ...target("c.audio"), how: "auto" });
+  declineDownload(db, target("c.audio"));
+  expect([...downloadedFileNames(db)].sort()).toEqual(
+    ["a.audio", "b.epub.epub"].sort(),
+  );
+});
+
+describe("which tracks still need fetching", () => {
+  const tracks = [
+    { position: 0, size: 100, ext: "mp3" },
+    { position: 1, size: 200, ext: "m4a" },
+  ];
+
+  test("all of them with nothing on disk", () => {
+    expect(tracksToFetch(tracks, [])).toEqual(tracks);
+  });
+
+  test("the second after the first is complete", () => {
+    expect(tracksToFetch(tracks, [{ name: "0.mp3", size: 100 }])).toEqual([
+      tracks[1],
+    ]);
+  });
+
+  test("a track of another size", () => {
+    expect(
+      tracksToFetch(tracks, [
+        { name: "0.mp3", size: 60 },
+        { name: "1.m4a", size: 200 },
+      ]),
+    ).toEqual([tracks[0]]);
+  });
+
+  test("a track whose file has another extension", () => {
+    expect(
+      tracksToFetch(tracks, [
+        { name: "0.mp3", size: 100 },
+        { name: "1.mp3", size: 200 },
+      ]),
+    ).toEqual([tracks[1]]);
+  });
 });

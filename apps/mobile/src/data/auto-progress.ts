@@ -34,18 +34,23 @@ export function raisesProgress(
   });
 }
 
-/** The entry a page reached on `date` raises: that day's page entry with the highest page (then the greatest id); null when the day has none. */
-export function dayEntry(entries: readonly LoggedEntry[], date: string) {
-  let found: (LoggedEntry & { page: number }) | null = null;
+/** The entry a page (or, with `unit` "time", a time) reached on `date` raises: that day's entry of the unit with the highest value (then the greatest id); null when the day has none. */
+export function dayEntry(
+  entries: readonly LoggedEntry[],
+  date: string,
+  unit: "page" | "time" = "page",
+) {
+  let found: { entry: LoggedEntry; value: number } | null = null;
   for (const entry of entries) {
-    if (entry.date !== date || entry.page === null) continue;
+    const value = entry[unit];
+    if (entry.date !== date || value === null) continue;
     if (
       !found ||
-      entry.page > found.page ||
-      (entry.page === found.page && entry.id > found.id)
+      value > found.value ||
+      (value === found.value && entry.id > found.entry.id)
     ) {
-      found = { ...entry, page: entry.page };
+      found = { entry, value };
     }
   }
-  return found;
+  return found?.entry ?? null;
 }

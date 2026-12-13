@@ -1,4 +1,5 @@
 import { createTestApp } from "@hootshelf/server/test";
+import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import { listContacts } from "./contacts.ts";
 import { getBook } from "./library.ts";
@@ -10,6 +11,7 @@ import {
   listRefused,
   logPageReached,
   logProgress,
+  logTimeReached,
   reapplyWaiting,
   returnLoan,
   setReadingStatus,
@@ -995,5 +997,136 @@ describe("finishing a book with an audiobook", () => {
     expect(finalEntry(added.withPdf)).toMatchObject({ page: 200, time: null });
 
     await expectSynced(h);
+  });
+});
+
+describe("time listened in the player", () => {
+  async function listening() {
+    const server = createTestApp();
+    const h = await queueHousehold(server);
+    const { only } = await addAudiobooks(server, h);
+    await pullInto(h.db, h.admin.api);
+    const length = getBook(h.db, only)?.duration ?? 0;
+    expect(length).toBeGreaterThan(10);
+    setReadingStatus(h.db, h.actor, {
+      bookId: only,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    const heard = (time: number, date = "2026-11-20") =>
+      logTimeReached(h.db, h.actor, { bookId: only, date, time });
+    const queuedTimes = () =>
+      h.db
+        .select()
+        .from(queuedChange)
+        .all()
+        .filter((change) => change.kind === "progress")
+        .map((change) => (change.body as { time?: number }).time);
+    return { ...h, only, length, heard, queuedTimes };
+  }
+
+  test("raises one waiting entry per day, marked automatic, and tells no one", async () => {
+    const h = await listening();
+    const listener = vi.fn();
+    const unsubscribe = subscribe(listener);
+    const first = Math.floor(h.length * 0.2);
+    const id = h.heard(first);
+    expect(id).not.toBe(null);
+    expect(h.heard(first + 5)).toBe(id);
+    unsubscribe();
+    expect(listener).not.toHaveBeenCalled();
+    const second = Math.floor(h.length * 0.5);
+    expect(h.heard(second)).toBe(id);
+    expect(h.queuedTimes().slice(-1)).toEqual([second]);
+    const change = h.db
+      .select()
+      .from(queuedChange)
+      .all()
+      .find((c) => c.kind === "progress");
+    expect(change?.body).toMatchObject({
+      date: "2026-11-20",
+      time: second,
+      id,
+      automatic: true,
+    });
+    expect(change?.refs).toMatchObject({ progressId: id, automatic: true });
+    expect(
+      h.db
+        .select()
+        .from(queuedChange)
+        .all()
+        .filter((c) => c.kind === "progress"),
+    ).toHaveLength(1);
+
+    await expectSynced(h);
+  });
+
+  test("changes nothing when it is not further than the day before", async () => {
+    const h = await listening();
+    const at = Math.floor(h.length * 0.5);
+    h.heard(at);
+    expect([h.heard(at), h.heard(at - 1), h.heard(1)]).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect(h.queuedTimes()).toEqual([at]);
+  });
+
+  test("queues a new entry once the waiting one was taken by a run", async () => {
+    const h = await listening();
+    const first = h.heard(Math.floor(h.length * 0.2));
+    h.db
+      .update(queuedChange)
+      .set({ attempts: 1 })
+      .where(eq(queuedChange.kind, "progress"))
+      .run();
+    const further = h.heard(Math.floor(h.length * 0.4));
+    expect(further).toBe(first);
+    expect(h.queuedTimes()).toHaveLength(2);
+  });
+
+  test("starts a new entry on a new day and never writes the day before", async () => {
+    const h = await listening();
+    const first = h.heard(Math.floor(h.length * 0.2), "2026-11-20");
+    expect(h.heard(Math.floor(h.length * 0.4), "2026-11-21")).not.toBe(first);
+    expect(h.heard(Math.floor(h.length * 0.6), "2026-11-20")).toBe(null);
+  });
+
+  test("logs nothing for a book that is not being read, or has no length", async () => {
+    const h = await listening();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.only,
+      status: "abandoned",
+      date: "2026-11-20",
+    });
+    expect(h.heard(Math.floor(h.length * 0.2))).toBe(null);
+    expect(
+      logTimeReached(h.db, h.actor, {
+        bookId: h.books.dune,
+        date: "2026-11-20",
+        time: 1000,
+      }),
+    ).toBe(null);
+    expect(
+      logTimeReached(h.db, h.actor, {
+        bookId: "nothing",
+        date: "2026-11-20",
+        time: 1000,
+      }),
+    ).toBe(null);
+    expect(h.queuedTimes()).toEqual([]);
+  });
+
+  test("caps a time beyond the length at the length", async () => {
+    const h = await listening();
+    expect(h.heard(h.length + 5000)).not.toBe(null);
+    expect(h.queuedTimes()).toEqual([h.length]);
+    expect(h.heard(h.length + 9000)).toBe(null);
+  });
+
+  test("logs nothing for an invalid date", async () => {
+    const h = await listening();
+    expect(h.heard(1000, "2026-13-40")).toBe(null);
   });
 });
