@@ -30,6 +30,8 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
   /// Edge taps that came while a page turned: each runs when the turn before it is done.
   private var queuedTurns: [Bool] = []
   private var propsWaiting = false
+  private var turnCount = 0
+  private var laidOutSize = CGSize.zero
   private var shownColor = UIColor.white
   private let pages = UIPageViewController(
     transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 16])
@@ -61,6 +63,10 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
   public override func layoutSubviews() {
     super.layoutSubviews()
     pages.view.frame = bounds.inset(by: UIEdgeInsets(top: insetTop, left: 0, bottom: insetBottom, right: 0))
+    if bounds.size != laidOutSize {
+      laidOutSize = bounds.size
+      if turning { DispatchQueue.main.async { [weak self] in self?.interruptTurn() } }
+    }
   }
 
   func applyProps() {
@@ -171,7 +177,26 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
       guard animated, let self else { return }
       self.turnFinished(completed: true)
     }
+    if animated {
+      // A rotation during the animation can cancel it without calling the completion, which would leave every tap queued.
+      turnCount += 1
+      let this = turnCount
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+        guard let self, self.turning, self.turnCount == this else { return }
+        self.interruptTurn()
+      }
+    }
     if !animated && notify { pageChanged(link: link) }
+  }
+
+  /// A rotation can cancel a turn halfway and leave the page controller between two spreads, with no completion: show the spread the turn was heading for.
+  private func interruptTurn() {
+    guard turning, document != nil else { return }
+    turnCount += 1
+    turning = false
+    queuedTurns = []
+    show(spread(containing: anchor), animated: false, notify: false)
+    if pendingPage != nil { goToPendingPage() } else { pageChanged() }
   }
 
   /// A jump asked during the turn is the only arrival reported: the turn's own spread is not, and queued taps are dropped.
