@@ -145,6 +145,7 @@ export const book = sqliteTable(
     foldedSearchText: text("folded_search_text").notNull().default(""),
     description: text("description"),
     pageCount: integer("page_count"),
+    duration: integer("duration"),
     publishedYear: integer("published_year"),
     language: text("language"),
     coverPath: text("cover_path"),
@@ -329,9 +330,16 @@ export const readingProgress = sqliteTable(
       .notNull()
       .references(() => reading.id, { onDelete: "cascade" }),
     date: text("date").notNull(),
-    page: integer("page").notNull(),
+    page: integer("page"),
+    time: integer("time"),
   },
-  (t) => [index("reading_progress_reading_id_idx").on(t.readingId, t.date)],
+  (t) => [
+    index("reading_progress_reading_id_idx").on(t.readingId, t.date),
+    check(
+      "reading_progress_unit_check",
+      sql`(${t.page} is null) <> (${t.time} is null)`,
+    ),
+  ],
 );
 
 /** Where a person is in an e-book file. Theirs alone: phones never get it through sync. */

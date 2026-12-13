@@ -1,4 +1,10 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
@@ -7,6 +13,7 @@ import {
   generateSQLiteMigration,
 } from "drizzle-kit/api";
 import { afterEach, expect, it } from "vitest";
+import { migrationsFolder } from "../config.ts";
 import { openDatabase } from "./client.ts";
 import * as schema from "./schema.ts";
 
@@ -80,4 +87,29 @@ it("builds the same database from the migrations as from schema.ts", async () =>
   expect(structure(migrated)).toEqual(structure(fresh));
   migrated.close();
   fresh.close();
+});
+
+it("keeps page entries through the listening-time migration", () => {
+  const dataDir = tempDir();
+  const before = tempDir();
+  cpSync(migrationsFolder, before, { recursive: true });
+  const journalPath = join(before, "meta", "_journal.json");
+  const journal = JSON.parse(readFileSync(journalPath, "utf8"));
+  journal.entries.pop();
+  writeFileSync(journalPath, JSON.stringify(journal));
+
+  const old = openDatabase(dataDir, before).$client;
+  old.exec(`
+    insert into user (id, name, email, created_at, updated_at) values ('u1', 'A', 'a@example.com', 1, 1);
+    insert into book (id, title, created_at, created_by, updated_at) values ('b1', 'T', 1, 'u1', 1);
+    insert into reading (id, user_id, book_id, status, created_at, updated_at) values ('r1', 'u1', 'b1', 'reading', 1, 1);
+    insert into reading_progress (id, reading_id, date, page) values ('p1', 'r1', '2026-01-02', 40);
+  `);
+  old.close();
+
+  const migrated = openDatabase(dataDir).$client;
+  expect(
+    migrated.prepare("select id, date, page, time from reading_progress").all(),
+  ).toEqual([{ id: "p1", date: "2026-01-02", page: 40, time: null }]);
+  migrated.close();
 });
