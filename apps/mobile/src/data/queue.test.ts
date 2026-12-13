@@ -598,7 +598,7 @@ describe("listening time", () => {
         kind: "progress",
         page: null,
         time: 20_000_000,
-        error: expect.objectContaining({ code: "beyond_end" }),
+        error: expect.objectContaining({ code: "bad_request" }),
       }),
     ]);
     expect(getBook(h.db, h.books.dune)?.duration).toBe(10_000_000);
