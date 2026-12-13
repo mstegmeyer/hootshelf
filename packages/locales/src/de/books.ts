@@ -32,7 +32,7 @@ export default {
       isbn: "ISBN",
       search: "Titelsuche",
       manual: "Von Hand eingeben",
-      upload: "E-Book hochladen",
+      upload: "Datei hochladen",
     },
     thisBookIs: "Dieses Buch ist",
     inLibrary: "In unserer Bibliothek",

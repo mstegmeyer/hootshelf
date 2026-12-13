@@ -23,7 +23,7 @@ const pdf = (text?: string) => ({
 async function uploadInDialog(page: Page, file: ReturnType<typeof epub>) {
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload e-book" }).click();
+  await dialog.getByRole("tab", { name: "Upload file" }).click();
   await dialog.getByLabel("EPUB or PDF file").setInputFiles(file);
   return dialog;
 }

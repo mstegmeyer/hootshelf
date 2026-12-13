@@ -30,7 +30,7 @@ const books = {
       isbn: "ISBN",
       search: "Search by title",
       manual: "Enter manually",
-      upload: "Upload e-book",
+      upload: "Upload file",
     },
     thisBookIs: "This book is",
     inLibrary: "In our library",
