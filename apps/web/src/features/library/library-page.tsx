@@ -201,6 +201,19 @@ export function LibraryPage() {
             {t("ebooksFilter")}
           </Pill>
         </span>
+        <span className="md:hidden">
+          <Pill
+            pressed={filters.format === "audiobook"}
+            onClick={() =>
+              setSearch({
+                format:
+                  filters.format === "audiobook" ? undefined : "audiobook",
+              })
+            }
+          >
+            {t("audiobooksFilter")}
+          </Pill>
+        </span>
         <span
           aria-hidden
           className="mx-2 hidden h-5 w-px bg-[#c9cdc7] md:block"

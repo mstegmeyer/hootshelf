@@ -15,6 +15,7 @@ export default {
   all: "Alle",
   lentOutFilter: "Verliehen",
   ebooksFilter: "E-Books",
+  audiobooksFilter: "Hörbücher",
   format: {
     label: "Format",
     any: "Alle",

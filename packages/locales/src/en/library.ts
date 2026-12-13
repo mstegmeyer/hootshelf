@@ -13,6 +13,7 @@ const library = {
   all: "All",
   lentOutFilter: "Lent out",
   ebooksFilter: "E-books",
+  audiobooksFilter: "Audiobooks",
   format: {
     label: "Format",
     any: "Any",

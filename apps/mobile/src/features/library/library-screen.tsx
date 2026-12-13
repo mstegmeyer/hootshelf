@@ -205,6 +205,11 @@ function Pills({ query, total }: { query: LibraryQuery; total: number }) {
         pressed={query.format === "ebook"}
         onPress={() => toggle("format", "ebook")}
       />
+      <Pill
+        label={t("audiobooksFilter")}
+        pressed={query.format === "audiobook"}
+        onPress={() => toggle("format", "audiobook")}
+      />
     </ScrollView>
   );
 }
