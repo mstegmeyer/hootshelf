@@ -49,4 +49,14 @@ describe("staged ids", () => {
     await discardStaged(audiobookDir, idOf("Spike.m4b"));
     expect(existsSync(file)).toBe(true);
   });
+
+  it("removes an upload folder on discard and tolerates one that is gone", async () => {
+    const { audiobookDir } = createTestApp();
+    const id = "00000000-0000-4000-8000-000000000001.audio";
+    const folder = join(audiobookDir, "_uploads", id);
+    copyFixture("book.m4b", join(folder, "a.m4b"));
+    await discardStaged(audiobookDir, id);
+    expect(existsSync(folder)).toBe(false);
+    await discardStaged(audiobookDir, id);
+  });
 });

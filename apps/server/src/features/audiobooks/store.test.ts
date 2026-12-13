@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
 import { importId, readStaged } from "./staged.ts";
 import { storeAudiobook } from "./store.ts";
+import { createUpload } from "./uploads.ts";
 
 type File = {
   id: string;
@@ -339,5 +340,109 @@ describe("an audiobook of a book", () => {
     expect(audio.body.items.map((b) => b.id)).toEqual([body.id]);
     const ebook = await call("/books?format=ebook");
     expect(ebook.body.items).toEqual([]);
+  });
+});
+
+describe("an uploaded audiobook", () => {
+  async function uploaded(name = "Two Files") {
+    const t = await setup();
+    const id = await createUpload(t.audiobookDir);
+    const folder = t.audioPath("_uploads", id);
+    copyFixture("01 one.mp3", join(folder, "01 one.mp3"));
+    copyFixture("02 two.mp3", join(folder, "02 two.mp3"));
+    t.twoFiles(name);
+    return { ...t, id, folder };
+  }
+
+  it("inspects like the import entry of the same files", async () => {
+    const { call, id } = await uploaded();
+    const fromUpload = await call(`/audiobooks/staged/${id}`);
+    const fromImport = await call(
+      `/audiobooks/staged/${importId("Two Files")}`,
+    );
+    expect(fromUpload.status).toBe(200);
+    const same = ({ size, duration, tracks, chapters, candidate }: never) => ({
+      size,
+      duration,
+      tracks,
+      chapters,
+      candidate,
+    });
+    const upload = same(fromUpload.body as never);
+    expect(upload).toEqual(same(fromImport.body as never));
+    expect(upload).toMatchObject({ tracks: 2 });
+  });
+
+  it("refuses an upload that is incomplete", async () => {
+    const { call, id, folder } = await uploaded();
+    writeFileSync(join(folder, "03 three.mp3.part"), "x");
+    const partial = await call(`/audiobooks/staged/${id}`);
+    expect(partial.status).toBe(409);
+    expect(partial.body.error).toMatchObject({ code: "conflict" });
+  });
+
+  it("refuses an upload with no file", async () => {
+    const { call, audiobookDir } = await setup();
+    const id = await createUpload(audiobookDir);
+    const res = await call(`/audiobooks/staged/${id}`);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("conflict");
+  });
+
+  it("answers 404 for an id of the right form that does not exist", async () => {
+    const { call } = await setup();
+    const res = await call(
+      "/audiobooks/staged/00000000-0000-4000-8000-000000000000.audio",
+    );
+    expect(res.status).toBe(404);
+  });
+
+  it("stores it as the book's audiobook and removes the upload", async () => {
+    const { call, id, audioPath } = await uploaded();
+    const { status, body } = await call("/books", "POST", {
+      title: "Two Files",
+      authors: ["Ada Author"],
+      upload: id,
+    });
+    expect(status).toBe(201);
+    expect(body.audiobook).toBe(true);
+    expect(existsSync(audioPath("Author, Ada/Two Files/01 one.mp3"))).toBe(
+      true,
+    );
+    expect(existsSync(audioPath("_uploads", id))).toBe(false);
+  });
+
+  it("is removed when discarded", async () => {
+    const { call, id, folder } = await uploaded();
+    const res = await call(`/audiobooks/staged/${id}`, "DELETE");
+    expect(res.status).toBe(204);
+    expect(existsSync(folder)).toBe(false);
+  });
+
+  it("refuses a second upload of the same audiobook and discards it", async () => {
+    const { call, audiobookDir, audioPath, id } = await uploaded();
+    const again = await createUpload(audiobookDir);
+    const folder = audioPath("_uploads", again);
+    mkdirSync(folder, { recursive: true });
+    copyFixture("01 one.mp3", join(folder, "01 one.mp3"));
+    copyFixture("02 two.mp3", join(folder, "02 two.mp3"));
+    const first = await call("/books", "POST", {
+      title: "Two Files",
+      authors: ["Ada Author"],
+      upload: id,
+    });
+    expect(first.status).toBe(201);
+    const second = await call("/books", "POST", {
+      title: "Again",
+      authors: ["Someone Else"],
+      upload: again,
+    });
+    expect(second.status).toBe(409);
+    expect(second.body.error).toMatchObject({ code: "duplicate_file" });
+    expect((await call(`/audiobooks/staged/${again}`)).status).toBe(409);
+    expect((await call(`/audiobooks/staged/${again}`, "DELETE")).status).toBe(
+      204,
+    );
+    expect(existsSync(folder)).toBe(false);
   });
 });

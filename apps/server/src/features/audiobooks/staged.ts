@@ -1,5 +1,5 @@
 import type { Dirent } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { and, eq, ne } from "drizzle-orm";
 import { parseFile } from "music-metadata";
@@ -65,12 +65,40 @@ function entryNameOf(id: string) {
   return name;
 }
 
+const notComplete = () =>
+  new ApiError(409, "conflict", "The upload is not complete");
+
+async function resolveUpload(audiobookDir: string, id: string): Promise<Entry> {
+  const path = uploadDir(audiobookDir, id);
+  if (!(await stat(path).catch(() => null))?.isDirectory()) throw notStaged();
+  const files = await filesIn(path);
+  if (files.length === 0 || files.some((file) => file.endsWith(".part"))) {
+    throw notComplete();
+  }
+  return { name: "Audiobook", path, single: false };
+}
+
 async function resolve(audiobookDir: string, id: string): Promise<Entry> {
+  if (id.endsWith(".audio")) return resolveUpload(audiobookDir, id);
   const name = entryNameOf(id);
   const path = join(audiobookDir, importFolder, name);
   const found = await stat(path).catch(() => null);
   if (!found) throw notStaged();
   return { name, path, single: found.isFile() };
+}
+
+/** Every file below `folder`, hidden ones and `.part` files too. */
+export async function filesIn(folder: string, prefix = ""): Promise<string[]> {
+  const entries = await readdir(join(folder, prefix), {
+    withFileTypes: true,
+  }).catch(() => [] as Dirent[]);
+  const found: string[] = [];
+  for (const entry of entries) {
+    const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) found.push(...(await filesIn(folder, path)));
+    else if (entry.isFile()) found.push(path);
+  }
+  return found;
 }
 
 async function audioFilesIn(folder: string, prefix = ""): Promise<string[]> {
@@ -257,8 +285,13 @@ export async function stagedCover(staged: Staged) {
 
 /**
  * An import entry is the user's own file and stays where it is; storing moves
- * it away, so an entry that is gone is not an error here.
+ * it away, so an entry that is gone is not an error here. An upload's folder
+ * is ours and goes.
  */
-export async function discardStaged(_audiobookDir: string, id: string) {
+export async function discardStaged(audiobookDir: string, id: string) {
+  if (id.endsWith(".audio")) {
+    await rm(uploadDir(audiobookDir, id), { recursive: true, force: true });
+    return;
+  }
   entryNameOf(id);
 }

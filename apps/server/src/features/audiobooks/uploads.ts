@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createWriteStream, type Dirent } from "node:fs";
+import { createWriteStream } from "node:fs";
 import { mkdir, readdir, rename, rm, stat, truncate } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -7,7 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { ApiError } from "../../api/errors.ts";
 import { safeName } from "../books/files.ts";
 import { isAudioFile } from "./read.ts";
-import { uploadDir, uploadsFolder } from "./staged.ts";
+import { filesIn, uploadDir, uploadsFolder } from "./staged.ts";
 
 export const maxTrackBytes = 4 * 1024 ** 3;
 export const maxPieceBytes = 16 * 1024 * 1024;
@@ -19,26 +19,9 @@ const notFound = () => new ApiError(404, "not_found", "Upload not found");
 const tooLarge = (message: string) =>
   new ApiError(413, "file_too_large", message);
 
-/** Every file below `folder` as a "/"-separated path, `.part` files included. */
-async function filesBelow(folder: string, prefix = ""): Promise<string[]> {
-  let entries: Dirent[];
-  try {
-    entries = await readdir(join(folder, prefix), { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  const found: string[] = [];
-  for (const entry of entries) {
-    const path = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) found.push(...(await filesBelow(folder, path)));
-    else if (entry.isFile()) found.push(path);
-  }
-  return found;
-}
-
 async function newestChange(folder: string) {
   let newest = (await stat(folder)).mtimeMs;
-  for (const file of await filesBelow(folder)) {
+  for (const file of await filesIn(folder)) {
     newest = Math.max(newest, (await stat(join(folder, file))).mtimeMs);
   }
   return newest;
@@ -73,7 +56,7 @@ async function existingUpload(audiobookDir: string, id: string) {
 export async function uploadState(audiobookDir: string, id: string) {
   const folder = await existingUpload(audiobookDir, id);
   const files = [];
-  for (const path of (await filesBelow(folder)).sort()) {
+  for (const path of (await filesIn(folder)).sort()) {
     const complete = !path.endsWith(partSuffix);
     files.push({
       name: complete ? path : path.slice(0, -partSuffix.length),
@@ -144,7 +127,7 @@ export async function appendPiece(
   const partial = await sizeOf(part);
   const held = finished ?? partial ?? 0;
   const isNew = finished === null && partial === null;
-  if (isNew && (await filesBelow(folder)).length >= maxFiles) {
+  if (isNew && (await filesIn(folder)).length >= maxFiles) {
     throw new ApiError(409, "conflict", "An upload holds up to 500 files");
   }
   if (offset !== held) {
