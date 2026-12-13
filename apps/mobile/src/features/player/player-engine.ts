@@ -50,6 +50,8 @@ export async function createEngine(
   lock: LockScreen,
   initialRate: number,
 ): Promise<Engine> {
+  // Closing the last player turned audio off, and a play is ignored until it is on again.
+  await setIsAudioActiveAsync(true);
   await setAudioModeAsync({
     playsInSilentMode: true,
     shouldPlayInBackground: true,
@@ -72,10 +74,22 @@ export async function createEngine(
   let lockScreenSet = false;
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
+  let startCheck: ReturnType<typeof setTimeout> | undefined;
+
   const playNow = () => {
     startedAt = Date.now();
     player.setPlaybackRate(rate);
     player.play();
+    // A play the system refuses sends no status, so the pause is reported here.
+    clearTimeout(startCheck);
+    startCheck = setTimeout(() => {
+      if (released || pending || startedAt === 0 || player.playing) return;
+      handlers.onStatus({
+        playing: false,
+        buffering: false,
+        offset: player.currentTime * 1000,
+      });
+    }, startMs);
   };
 
   /**
@@ -169,6 +183,7 @@ export async function createEngine(
     release() {
       released = true;
       clearTimeout(settleTimer);
+      clearTimeout(startCheck);
       listener.remove();
       player.clearLockScreenControls();
       player.pause();
