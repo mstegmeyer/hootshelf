@@ -92,6 +92,18 @@ export function todayIso() {
 export const percent = (page: number, pageCount: number) =>
   Math.min(100, Math.round((page / pageCount) * 100));
 
+/** The share of the book reached, by page or by time, `null` without its total. */
+export function reachedPercent(
+  reached: { page: number | null; time: number | null },
+  totals: { pageCount: number | null; duration: number | null },
+) {
+  if (reached.page !== null && totals.pageCount)
+    return percent(reached.page, totals.pageCount);
+  if (reached.time !== null && totals.duration)
+    return percent(reached.time, totals.duration);
+  return null;
+}
+
 /** Formats a `YYYY-MM-DD` date as a month and year ("March 2019"). */
 export function useMonthYear() {
   const { i18n } = useTranslation();

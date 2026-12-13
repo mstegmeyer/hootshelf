@@ -26,6 +26,15 @@ const common = {
     cancel: "Cancel",
     save: "Save",
   },
+  duration: {
+    hoursMinutes: "{{hours}} h {{minutes}} min",
+    minutes: "{{minutes}} min",
+  },
+  time: {
+    hours: "Hours",
+    minutes: "Minutes",
+    seconds: "Seconds",
+  },
   errors: {
     generic: "Something went wrong. Please try again.",
     network: "The server cannot be reached.",

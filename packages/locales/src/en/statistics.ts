@@ -12,6 +12,8 @@ const statistics = {
     pagesRead: "Pages read",
     perDay: "{{value}} a day on average",
     pagesPerDay: "Pages a day",
+    timeListened: "Time listened",
+    timePerDay: "Listened a day",
     outside: "From outside the library",
     ofBooks_one: "of {{count}} book",
     ofBooks_other: "of {{count}} books",
@@ -19,6 +21,8 @@ const statistics = {
   charts: {
     booksPerMonth: "Books finished per month",
     pagesPerMonth: "Pages read per month",
+    hoursPerMonth: "Hours listened per month",
+    hours: "hours",
     books: "Books",
     pages: "Pages",
     month: "Month",

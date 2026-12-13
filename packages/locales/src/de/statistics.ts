@@ -14,6 +14,8 @@ export default {
     pagesRead: "Seiten gelesen",
     perDay: "{{value}} pro Tag im Schnitt",
     pagesPerDay: "Seiten pro Tag",
+    timeListened: "Gehörte Zeit",
+    timePerDay: "Gehört pro Tag",
     outside: "Nicht aus der Bibliothek",
     ofBooks_one: "von {{count}} Buch",
     ofBooks_other: "von {{count}} Büchern",
@@ -21,6 +23,8 @@ export default {
   charts: {
     booksPerMonth: "Gelesene Bücher pro Monat",
     pagesPerMonth: "Gelesene Seiten pro Monat",
+    hoursPerMonth: "Gehörte Stunden pro Monat",
+    hours: "Stunden",
     books: "Bücher",
     pages: "Seiten",
     month: "Monat",

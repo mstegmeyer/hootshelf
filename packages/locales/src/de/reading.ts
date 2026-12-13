@@ -14,6 +14,7 @@ export default {
   },
   page: "Seite {{page}}",
   pageOf: "Seite {{page}} von {{total}}",
+  timeOf: "{{time}} von {{total}}",
   percent: "{{percent}} %",
   notInLibrary: "Nicht in der Bibliothek",
   borrowedFrom: "Geliehen von {{name}}",
@@ -61,6 +62,11 @@ export default {
     totalPagesHint:
       "Für das Buch ist noch keine Seitenzahl eingetragen; sie wird beim Buch gespeichert.",
     percent: "{{percent}} %",
+    unit: "Eintragen als",
+    unitPage: "Seite",
+    unitTime: "Zeit",
+    time: "Erreichte Zeit",
+    sinceTime: "{{amount}} seit dem letzten Mal",
     since_one: "{{count}} Seite seit dem letzten Mal",
     since_other: "{{count}} Seiten seit dem letzten Mal",
     date: "Gelesen am",
@@ -81,6 +87,7 @@ export default {
     beyondLastPage_one: "Das Buch hat nur {{count}} Seite.",
     beyondLastPage_other: "Das Buch hat nur {{count}} Seiten.",
     finished: "Ein beendetes Buch kann nicht abgebrochen werden.",
+    beyondEnd: "Das Hörbuch ist nur {{total}} lang.",
     invalid: "Prüf die Seitenzahlen.",
   },
   tabs: {

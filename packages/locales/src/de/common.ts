@@ -28,6 +28,15 @@ export default {
     cancel: "Abbrechen",
     save: "Speichern",
   },
+  duration: {
+    hoursMinutes: "{{hours}} Std. {{minutes}} Min.",
+    minutes: "{{minutes}} Min.",
+  },
+  time: {
+    hours: "Stunden",
+    minutes: "Minuten",
+    seconds: "Sekunden",
+  },
   errors: {
     generic: "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",
     network: "Der Server ist nicht erreichbar.",
