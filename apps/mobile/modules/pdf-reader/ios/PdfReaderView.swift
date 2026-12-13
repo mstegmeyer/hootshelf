@@ -126,7 +126,7 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
     guard let item else { return [] }
     return (0..<item.numberOfChildren).compactMap { item.child(at: $0) }.map { child in
       var entry: [String: Any] = ["title": child.label ?? "", "children": outline(of: child, in: document)]
-      if let page = child.destination?.page {
+      if let page = (child.destination ?? (child.action as? PDFActionGoTo)?.destination)?.page {
         let index = document.index(for: page)
         if index != NSNotFound { entry["page"] = index }
       }
