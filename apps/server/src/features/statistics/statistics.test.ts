@@ -23,31 +23,40 @@ async function setup() {
   );
   const mara = ids.Admin ?? "";
   const ben = ids.Ben ?? "";
-  const addBook = async (pageCount: number | null, owned = true) => {
+  const addBook = async (
+    pageCount: number | null,
+    owned = true,
+    duration: number | null = null,
+  ) => {
     const res = await call("/books", "POST", {
       title: "Book",
       pageCount,
+      duration,
       ...(owned ? { copy: {} } : {}),
     });
     return res.body.id as string;
   };
-  /** A read-through with its progress entries as [date, page] pairs. */
+  /** A read-through with its progress entries as [date, page or { time }] pairs. */
   const readThrough = (
     userId: string,
     bookId: string,
     status: "reading" | "read" | "abandoned",
     endedOn: string | null,
-    entries: [string, number][] = [],
+    entries: [string, number | { time: number }][] = [],
   ) => {
     const row = app.db
       .insert(reading)
       .values({ userId, bookId, status, endedOn })
       .returning()
       .get();
-    for (const [date, page] of entries) {
+    for (const [date, reached] of entries) {
       app.db
         .insert(readingProgress)
-        .values({ readingId: row.id, date, page })
+        .values({
+          readingId: row.id,
+          date,
+          ...(typeof reached === "number" ? { page: reached } : reached),
+        })
         .run();
     }
   };
@@ -231,5 +240,68 @@ describe("statistics", () => {
     expect((await call("/statistics?year=2025&userId=nobody")).status).toBe(
       404,
     );
+  });
+});
+
+describe("time listened", () => {
+  const hours = (n: number) => n * 3_600_000;
+
+  it("counts each entry's stretch in its own unit", async () => {
+    const { mara, addBook, readThrough, stats } = await setup();
+    const book = await addBook(400, true, hours(10));
+    readThrough(mara, book, "reading", null, [
+      ["2026-03-01", 120],
+      ["2026-03-02", { time: hours(6) }],
+      ["2026-04-03", 300],
+    ]);
+
+    const result = await stats(2026, mara);
+    expect(result.pagesPerMonth.slice(2, 4)).toEqual([120, 60]);
+    expect(result.timePerMonth.slice(2, 4)).toEqual([hours(3), 0]);
+    expect(result.pagesRead).toBe(180);
+    expect(result.timeListened).toBe(hours(3));
+  });
+
+  it("counts an entry without a share nothing and skips it as the previous entry", async () => {
+    const { mara, addBook, readThrough, stats } = await setup();
+    const book = await addBook(400);
+    readThrough(mara, book, "reading", null, [
+      ["2026-03-01", 100],
+      ["2026-03-02", { time: 5_000 }],
+      ["2026-03-03", 150],
+    ]);
+
+    const result = await stats(2026, mara);
+    expect(result.pagesRead).toBe(150);
+    expect(result.timeListened).toBe(0);
+  });
+
+  it("counts a dated listen without entries on its finish date", async () => {
+    const { mara, addBook, readThrough, stats } = await setup();
+    readThrough(
+      mara,
+      await addBook(null, true, hours(10)),
+      "read",
+      "2026-05-09",
+    );
+    readThrough(
+      mara,
+      await addBook(300, true, hours(10)),
+      "read",
+      "2026-06-09",
+    );
+
+    const result = await stats(2026, mara);
+    expect(result.timePerMonth[4]).toBe(hours(10));
+    expect(result.pagesPerMonth[5]).toBe(300);
+    expect(result.timePerMonth[5]).toBe(0);
+  });
+
+  it("lists a year that only has listening", async () => {
+    const { mara, addBook, readThrough, stats } = await setup();
+    readThrough(mara, await addBook(null, true, hours(10)), "reading", null, [
+      ["2022-02-01", { time: hours(1) }],
+    ]);
+    expect((await stats(2022, mara)).years).toEqual([2022]);
   });
 });

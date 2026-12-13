@@ -16,12 +16,19 @@ const Statistics = z
     pagesPerDay: z.number().int().openapi({
       description: "Over the days of the year that have passed",
     }),
+    timeListened: z.number().int().openapi({
+      description: "Milliseconds of audio listened to in the year",
+    }),
+    timePerDay: z.number().int().openapi({
+      description: "Milliseconds, over the days of the year that have passed",
+    }),
     notInLibrary: z.number().int().openapi({
       description:
         "Books finished this year that the household owns neither a copy nor an e-book file of",
     }),
     booksPerMonth: Months,
     pagesPerMonth: Months,
+    timePerMonth: Months.openapi({ description: "Milliseconds listened" }),
     byGenre: z
       .array(z.object({ genre: GenreRef.nullable(), books: z.number().int() }))
       .openapi({

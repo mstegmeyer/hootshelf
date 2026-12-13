@@ -10,6 +10,7 @@ import {
 } from "../../db/schema.ts";
 import type { GenreRef } from "../books/service.ts";
 import { owned, today } from "../reading/service.ts";
+import { shareOf } from "../reading/share.ts";
 
 /** Everyone in the household, for choosing whose statistics to show. */
 export function listMembers(db: Db) {
@@ -20,37 +21,72 @@ export function listMembers(db: Db) {
     .all();
 }
 
+type Unit = "pages" | "time";
+
 /**
- * Pages read per date. Each progress entry counts its increase over the
- * previous entry of the same read-through (the first from page 0); a dated
- * finished read without entries counts all its pages on the finish date.
- * Books without a page count contribute nothing.
+ * What was read or listened to per date. Each progress entry counts its
+ * stretch in its own unit, from where the previous entry of the same
+ * read-through left off (the first from the start); a dated finished read
+ * without entries counts the whole book on the finish date, in pages when the
+ * book has both totals. Entries without a share count nothing and are not the
+ * previous entry.
  */
-function pagesByDate(
+function reachedByDate(
   entries: {
     readingId: string;
     date: string;
-    page: number;
+    page: number | null;
+    time: number | null;
     pageCount: number | null;
+    duration: number | null;
   }[],
-  reads: { id: string; endedOn: string | null; pageCount: number | null }[],
+  reads: {
+    id: string;
+    endedOn: string | null;
+    pageCount: number | null;
+    duration: number | null;
+  }[],
 ) {
-  const pages: { date: string; pages: number }[] = [];
-  let previous = { readingId: "", page: 0 };
-  for (const entry of entries) {
-    if (entry.pageCount === null) continue;
-    const page = Math.min(entry.page, entry.pageCount);
-    const from = previous.readingId === entry.readingId ? previous.page : 0;
-    pages.push({ date: entry.date, pages: Math.max(0, page - from) });
-    previous = { readingId: entry.readingId, page };
+  const reached: { date: string; unit: Unit; n: number }[] = [];
+  const withShare = entries
+    .map((entry) => ({ entry, share: shareOf(entry, entry) }))
+    .filter(
+      (item): item is { entry: (typeof entries)[number]; share: number } =>
+        item.share !== null,
+    )
+    .sort(
+      (a, b) =>
+        a.entry.readingId.localeCompare(b.entry.readingId) ||
+        a.entry.date.localeCompare(b.entry.date) ||
+        a.share - b.share ||
+        (a.entry.page ?? 0) - (b.entry.page ?? 0) ||
+        (a.entry.time ?? 0) - (b.entry.time ?? 0),
+    );
+  let previous = { readingId: "", share: 0 };
+  for (const { entry, share } of withShare) {
+    const from = previous.readingId === entry.readingId ? previous.share : 0;
+    const [unit, total, value] =
+      entry.page !== null
+        ? (["pages", entry.pageCount, entry.page] as const)
+        : (["time", entry.duration, entry.time] as const);
+    const done = Math.min(value ?? 0, total ?? 0);
+    reached.push({
+      date: entry.date,
+      unit,
+      n: Math.max(0, done - Math.round(from * (total ?? 0))),
+    });
+    previous = { readingId: entry.readingId, share };
   }
   const withEntries = new Set(entries.map((entry) => entry.readingId));
   for (const read of reads) {
-    if (read.endedOn && read.pageCount && !withEntries.has(read.id)) {
-      pages.push({ date: read.endedOn, pages: read.pageCount });
+    if (!read.endedOn || withEntries.has(read.id)) continue;
+    if (read.pageCount) {
+      reached.push({ date: read.endedOn, unit: "pages", n: read.pageCount });
+    } else if (read.duration) {
+      reached.push({ date: read.endedOn, unit: "time", n: read.duration });
     }
   }
-  return pages;
+  return reached;
 }
 
 const yearOf = (date: string) => Number(date.slice(0, 4));
@@ -110,6 +146,7 @@ export function statistics(db: Db, userId: string | undefined, year: number) {
       id: reading.id,
       endedOn: reading.endedOn,
       pageCount: book.pageCount,
+      duration: book.duration,
       inLibrary: owned.mapWith(Boolean),
       genre: { id: genre.id, key: genre.key, name: genre.name },
     })
@@ -123,30 +160,30 @@ export function statistics(db: Db, userId: string | undefined, year: number) {
       readingId: readingProgress.readingId,
       date: readingProgress.date,
       page: readingProgress.page,
+      time: readingProgress.time,
       pageCount: book.pageCount,
+      duration: book.duration,
     })
     .from(readingProgress)
     .innerJoin(reading, eq(reading.id, readingProgress.readingId))
     .innerJoin(book, eq(book.id, reading.bookId))
     .where(who)
-    .orderBy(
-      asc(readingProgress.readingId),
-      asc(readingProgress.date),
-      asc(readingProgress.page),
-    )
     .all();
-  const pages = pagesByDate(entries, reads);
+  const reached = reachedByDate(entries, reads);
+  const inUnit = (unit: Unit) =>
+    reached
+      .filter((day) => day.unit === unit)
+      .map((day) => ({ date: day.date, n: day.n }));
 
   const finished = reads.filter((r) => r.endedOn && yearOf(r.endedOn) === year);
   const booksPerMonth = perMonth(
     finished.map((read) => ({ date: read.endedOn ?? "", n: 1 })),
     year,
   );
-  const pagesPerMonth = perMonth(
-    pages.map((day) => ({ date: day.date, n: day.pages })),
-    year,
-  );
+  const pagesPerMonth = perMonth(inUnit("pages"), year);
+  const timePerMonth = perMonth(inUnit("time"), year);
   const pagesRead = pagesPerMonth.reduce((sum, n) => sum + n, 0);
+  const timeListened = timePerMonth.reduce((sum, n) => sum + n, 0);
   const days = daysPassed(year);
 
   const perYear = new Map<number, number>();
@@ -165,9 +202,12 @@ export function statistics(db: Db, userId: string | undefined, year: number) {
     booksFinished: finished.length,
     pagesRead,
     pagesPerDay: days ? Math.round(pagesRead / days) : 0,
+    timeListened,
+    timePerDay: days ? Math.round(timeListened / days) : 0,
     notInLibrary: finished.filter((read) => !read.inLibrary).length,
     booksPerMonth,
     pagesPerMonth,
+    timePerMonth,
     byGenre: perGenre(finished),
     booksPerYear: [...perYear]
       .map(([y, books]) => ({ year: y, books }))

@@ -16,6 +16,7 @@ import { guessSortKey } from "./sort-key.ts";
 
 type Book = {
   id: string;
+  duration: number | null;
   copies: { id: string; location: { path: string[] } | null }[];
 };
 
