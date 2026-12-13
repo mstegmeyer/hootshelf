@@ -176,7 +176,7 @@ export const accountRoutes = createRouter()
         c.var.auth,
         c.req.raw.headers,
         toSessionUser(c.var.user),
-        c.var.demo,
+        c.var.config.demo,
         input,
       );
       for (const cookie of result.cookies) {
