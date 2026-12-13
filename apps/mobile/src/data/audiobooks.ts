@@ -1,0 +1,41 @@
+import { asc, eq } from "drizzle-orm";
+import { audioChapter, audioTrack, bookFile, type LocalDb } from "./schema.ts";
+
+function extensionOf(path: string) {
+  const dot = path.lastIndexOf(".");
+  return dot < 0 ? "" : path.slice(dot + 1).toLowerCase();
+}
+
+/** An audiobook's tracks and chapters from the local copy, as `GET /audiobooks/{fileId}` lists them (without the track addresses); `size` is the file's, `ext` the track's file name extension. */
+export function getAudiobook(db: LocalDb, fileId: string) {
+  const file = db.select().from(bookFile).where(eq(bookFile.id, fileId)).get();
+  if (file?.format !== "audio") return null;
+  const tracks = db
+    .select()
+    .from(audioTrack)
+    .where(eq(audioTrack.fileId, fileId))
+    .orderBy(asc(audioTrack.position))
+    .all()
+    .map((track) => ({
+      position: track.position,
+      title: track.title,
+      duration: track.duration,
+      size: track.size,
+      ext: extensionOf(track.path),
+    }));
+  const chapters = db
+    .select()
+    .from(audioChapter)
+    .where(eq(audioChapter.fileId, fileId))
+    .orderBy(asc(audioChapter.position))
+    .all()
+    .map(({ position, title, start }) => ({ position, title, start }));
+  return {
+    fileId,
+    bookId: file.bookId,
+    duration: tracks.reduce((sum, track) => sum + track.duration, 0),
+    size: file.size,
+    tracks,
+    chapters,
+  };
+}
