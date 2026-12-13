@@ -34,6 +34,8 @@ export type Paths = {
   importDir: string;
   /** The demo's cover cache, which its resets keep. */
   demoCacheDir: string;
+  /** The built web app, served in production. */
+  webDir: string;
 };
 
 /** Where the catalogues are asked, and which of them are. */
@@ -77,12 +79,14 @@ export function loadPaths(env: Env = process.env): Paths {
   });
 }
 
-/** All paths, from the three folders the settings name. */
+/** All paths, from the three folders the settings name (and the web app's). */
 export function pathsIn({
   dataDir,
   ebookDir,
   audiobookDir,
-}: Pick<Paths, "dataDir" | "ebookDir" | "audiobookDir">): Paths {
+  webDir = webRoot,
+}: Pick<Paths, "dataDir" | "ebookDir" | "audiobookDir"> &
+  Partial<Pick<Paths, "webDir">>): Paths {
   return {
     dataDir,
     ebookDir,
@@ -91,6 +95,7 @@ export function pathsIn({
     uploadsDir: join(audiobookDir, uploadsFolder),
     importDir: join(audiobookDir, importFolder),
     demoCacheDir: join(dataDir, demoCacheFolder),
+    webDir,
   };
 }
 

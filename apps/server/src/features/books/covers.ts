@@ -138,7 +138,10 @@ export async function readCover(
   if (!row?.coverPath) {
     throw new ApiError(404, "not_found", "This book has no cover");
   }
-  return readFile(join(paths.coversDir, fileName(row.coverPath, size)));
+  const image = await readFile(
+    join(paths.coversDir, fileName(row.coverPath, size)),
+  );
+  return { image, coverPath: row.coverPath };
 }
 
 export async function deleteCoverFiles(paths: Paths, coverPath: string) {

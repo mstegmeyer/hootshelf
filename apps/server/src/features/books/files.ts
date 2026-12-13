@@ -297,7 +297,7 @@ async function withMetadata(
       authors: target.authors,
       cover:
         withCover && target.coverPath
-          ? new Uint8Array(await readCover(db, paths, bookId, "full"))
+          ? new Uint8Array((await readCover(db, paths, bookId, "full")).image)
           : undefined,
     });
   } catch (error) {

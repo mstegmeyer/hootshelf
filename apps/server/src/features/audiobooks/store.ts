@@ -187,7 +187,7 @@ export async function storeAudiobook(
   }
   if (cover) {
     try {
-      await saveCover(db, paths, bookId, cover.bytes);
+      await saveCover(db, paths, bookId, cover);
     } catch (error) {
       console.warn(
         `Cover of the audiobook for book ${bookId} not stored: ${error}`,

@@ -114,6 +114,7 @@ export const accountRoutes = createRouter()
       path: "/",
       tags: ["Account"],
       summary: "Update the signed-in user's name",
+      description: "403 `demo_locked` for demo accounts.",
       request: {
         body: {
           content: {

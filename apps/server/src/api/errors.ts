@@ -41,6 +41,7 @@ export const errorCodes = [
   "duplicate_file",
   "format_exists",
   "file_too_large",
+  "body_too_large",
   "upload_incomplete",
   "is_audiobook",
   "too_many_files",

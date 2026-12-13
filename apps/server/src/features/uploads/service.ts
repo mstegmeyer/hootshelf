@@ -38,6 +38,7 @@ import {
   type Upload,
 } from "../books/files.ts";
 import { demoMaxFileBytes } from "../demo/limits.ts";
+import { imageTypeOf } from "./image-type.ts";
 
 export const maxTrackBytes = 4 * 1024 ** 3;
 export const maxPieceBytes = 16 * 1024 * 1024;
@@ -349,32 +350,24 @@ export async function openUpload(
   };
 }
 
-const imageTypes: [number[], string][] = [
-  [[0xff, 0xd8, 0xff], "image/jpeg"],
-  [[0x89, 0x50, 0x4e, 0x47], "image/png"],
-  [[0x47, 0x49, 0x46], "image/gif"],
-];
-
-/** The media type of an image, by its first bytes. */
-function imageTypeOf(bytes: Uint8Array) {
-  const found = imageTypes.find(([start]) =>
-    start.every((byte, index) => bytes[index] === byte),
-  );
-  if (found) return found[1];
-  const text = Buffer.from(bytes.subarray(0, 12)).toString("latin1");
-  return text.startsWith("RIFF") && text.endsWith("WEBP")
-    ? "image/webp"
-    : "application/octet-stream";
-}
-
-/** The cover the upload brings: an EPUB's, or an audiobook's picture. */
+/**
+ * The cover the upload brings, an EPUB's or an audiobook's picture, with its
+ * media type told by its bytes. Its file name or tags may claim any type, such
+ * as HTML or SVG that would run as a page of the server's own, so 400
+ * `invalid_image` for all but JPEG, PNG, WebP and GIF.
+ */
 export async function uploadCover(db: Db, paths: Paths, id: string) {
   const opened = await openUpload(db, paths, id);
-  if (opened.kind === "ebook") {
-    const cover = opened.upload.epub?.cover;
-    return cover ? { bytes: cover, type: imageTypeOf(cover) } : null;
+  const bytes =
+    opened.kind === "ebook"
+      ? opened.upload.epub?.cover
+      : await stagedCover(opened.staged);
+  if (!bytes) return null;
+  const type = imageTypeOf(bytes);
+  if (!type) {
+    throw new ApiError(400, "invalid_image", "The cover is not an image");
   }
-  return stagedCover(opened.staged);
+  return { bytes, type };
 }
 
 /**

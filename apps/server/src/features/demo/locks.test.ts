@@ -87,6 +87,40 @@ describe("demo locks", () => {
     expect(removed.status).toBe(204);
   });
 
+  it("refuses to rename a demo account", async () => {
+    const t = await demoApp();
+    const res = await t.request("/api/v1/account", {
+      method: "PATCH",
+      token: t.ben,
+      body: { name: "Someone Else" },
+    });
+    expect(res.status).toBe(403);
+    expect(await errorCode(res)).toBe("demo_locked");
+    const session = await t.request("/api/v1/session", { token: t.ben });
+    expect(await session.json()).toMatchObject({ user: { name: "Ben" } });
+  });
+
+  it("lets accounts that visitors add rename themselves", async () => {
+    const t = await demoApp();
+    await t.request("/api/v1/users", {
+      method: "POST",
+      token: t.mara,
+      body: {
+        name: "Visitor",
+        email: "visitor@example.org",
+        password: "visitor-pass-1",
+      },
+    });
+    const visitor =
+      (await t.signIn("visitor@example.org", "visitor-pass-1")).token ?? "";
+    const res = await t.request("/api/v1/account", {
+      method: "PATCH",
+      token: visitor,
+      body: { name: "Guest" },
+    });
+    expect(res.status).toBe(200);
+  });
+
   it("refuses password change for a demo account", async () => {
     const t = await demoApp();
     const res = await t.request("/api/v1/account/password", {

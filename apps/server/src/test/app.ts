@@ -16,11 +16,12 @@ afterEach(() => {
 
 /**
  * A fresh app on an empty temporary database, with `env` as its settings and
- * the system's clock unless a test passes its own (see `testClock`).
+ * the system's clock unless a test passes its own (see `testClock`). With
+ * `NODE_ENV: "production"` it serves the web app from `webDir`.
  */
 export function createTestApp(
   env: Record<string, string> = {},
-  { clock = systemClock }: { clock?: Clock } = {},
+  { clock = systemClock, webDir }: { clock?: Clock; webDir?: string } = {},
 ) {
   const dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-"));
   dirs.push(dataDir);
@@ -28,6 +29,7 @@ export function createTestApp(
     dataDir,
     ebookDir: join(dataDir, "ebook"),
     audiobookDir: env.AUDIOBOOK_DIR ?? join(dataDir, "audiobook"),
+    webDir: webDir ?? join(dataDir, "web"),
   });
   const config = loadConfig(paths, env);
   const db = openDatabase(paths.dataDir);

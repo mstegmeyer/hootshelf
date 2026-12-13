@@ -8,11 +8,12 @@ import { listImport } from "../audiobooks/staged.ts";
 import type { Upload } from "../books/files.ts";
 import { createMatcher } from "../books/matches.ts";
 import { BookMatch } from "../books/routes.ts";
-import { assertRoom } from "../demo/limits.ts";
+import { requireRoom } from "../demo/limits.ts";
 import { withGuesses } from "../metadata/guesses.ts";
 import { Candidate } from "../metadata/routes.ts";
 import { lookupIsbn, merge } from "../metadata/service.ts";
 import type { Candidate as CandidateValue } from "../metadata/source.ts";
+import { imageTypes } from "./image-type.ts";
 import {
   appendPiece,
   createUpload,
@@ -258,6 +259,7 @@ export const uploadsRoutes = createRouter()
       path: "/{id}/files",
       tags: ["Uploads"],
       summary: "Send a piece of a file",
+      middleware: [requireRoom] as const,
       description: `The body is the piece as raw bytes (up to ${maxPieceBytes / 1024 / 1024} MB). \`name\` is the file's path inside the upload, \`/\`-separated; \`offset\` must be the size the server holds, else 409 \`offset_mismatch\` with \`error.size\` to continue from; while another piece of the file is still arriving, 409 \`piece_in_progress\`, also with \`error.size\`. \`total\` is the file's size, at most 300 MB for an e-book. The file is complete when \`size\` reaches \`total\`. An upload holds one e-book or up to 500 audio files, 409 \`too_many_files\` beyond; other files than EPUB, PDF, MP3, M4A and M4B give 400 \`unsupported_file\`.`,
       request: {
         params: UploadParams,
@@ -282,9 +284,6 @@ export const uploadsRoutes = createRouter()
     }),
     async (c) => {
       const { config, paths } = c.var;
-      if (config.demo) {
-        await assertRoom([paths.dataDir, paths.ebookDir, paths.audiobookDir]);
-      }
       const { id } = c.req.valid("param");
       const { name, offset, total } = c.req.valid("query");
       const stored = await appendPiece(
@@ -305,10 +304,10 @@ export const uploadsRoutes = createRouter()
       tags: ["Uploads"],
       summary: "Get the cover an upload brings",
       description:
-        "An EPUB's cover, or an audiobook's picture inside a track or as `cover` or `folder` image file beside the tracks.",
+        "An EPUB's cover, or an audiobook's picture inside a track or as `cover` or `folder` image file beside the tracks. Its type is told by its bytes: 400 `invalid_image` for anything but JPEG, PNG, WebP and GIF.",
       request: { params: UploadParams },
       responses: {
-        200: binary("The image", ["image/jpeg", "image/png", "image/webp"]),
+        200: binary("The image", [...imageTypes]),
         ...errors,
       },
     }),

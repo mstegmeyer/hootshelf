@@ -140,8 +140,7 @@ describe("layoutOf", () => {
 describe("coverOf", () => {
   it("returns the embedded picture", async () => {
     const cover = await coverOf(fixture("cover.m4b"));
-    expect(cover?.type.startsWith("image/")).toBe(true);
-    expect(cover?.bytes.length).toBeGreaterThan(0);
+    expect(cover?.length).toBeGreaterThan(0);
   });
 
   it("returns null without one", async () => {

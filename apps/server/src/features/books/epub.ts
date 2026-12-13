@@ -64,17 +64,35 @@ const elements = (
 const textOf = (element: Element | undefined) =>
   element?.textContent?.replace(/\s+/g, " ").trim() || null;
 
+/** Most entries an EPUB may hold; real books have a few hundred. */
+export const maxEntries = 5000;
+/** Most bytes an EPUB's entries may hold unpacked together. */
+export const maxUnpackedBytes = 500 * 1024 * 1024;
+
 function open(bytes: Uint8Array): Epub {
   const stored = new Set<string>();
   let files: Record<string, Uint8Array>;
+  let count = 0;
+  let unpacked = 0;
   try {
     files = unzipSync(bytes, {
+      // Runs before each entry is inflated, with the size its header gives,
+      // which bounds the memory fflate allocates for it.
       filter: (file) => {
+        count += 1;
+        unpacked += file.originalSize;
+        if (count > maxEntries) {
+          throw new EpubError(`More than ${maxEntries} entries`);
+        }
+        if (unpacked > maxUnpackedBytes) {
+          throw new EpubError("Too large when unpacked");
+        }
         if (file.compression === 0) stored.add(file.name);
         return true;
       },
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof EpubError) throw error;
     throw new EpubError("Not a ZIP file");
   }
   const entries = new Map(

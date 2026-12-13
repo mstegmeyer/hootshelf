@@ -141,8 +141,11 @@ export function layoutOf(tracks: TrackInfo[]): Layout {
   };
 }
 
-export async function coverOf(file: string) {
+/**
+ * The bytes of the picture inside a track. Its tags' media type is not
+ * passed on: they are the file's word, not what the bytes are.
+ */
+export async function coverOf(file: string): Promise<Uint8Array | null> {
   const { common } = await parseFile(file);
-  const picture = common.picture?.[0];
-  return picture ? { bytes: picture.data, type: picture.format } : null;
+  return common.picture?.[0]?.data ?? null;
 }
