@@ -88,7 +88,15 @@ export function endServerSession(server: string, token: string) {
   }).catch(() => {});
 }
 
+const signOutListeners = new Set<() => void>();
+
+/** Calls `listener` when the person signs out, before the copy is emptied. */
+export function onSignOut(listener: () => void) {
+  signOutListeners.add(listener);
+}
+
 export function signOut() {
+  for (const listener of signOutListeners) listener();
   const { server, token } = session;
   if (server !== null && token !== null) endServerSession(server, token);
   wipe(localDb);

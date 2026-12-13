@@ -15,6 +15,7 @@ import { listLocations } from "../../data/locations.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
+import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { coverColumns } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
@@ -56,6 +57,7 @@ function LibraryGrid() {
   const coverWidth = (width - 2 * margin + gap) / columns - gap;
   const searchBar = useRef<SearchBarCommands>(null);
   const { refreshing, onRefresh } = usePullToRefresh();
+  const miniInset = useMiniPlayerInset();
   const accountMenu = useAccountMenu();
 
   const clearSearchAndFilters = () => {
@@ -142,7 +144,10 @@ function LibraryGrid() {
         // Otherwise a changed filter scrolls to wherever the first book
         // shown before is now.
         maintainVisibleContentPosition={{ disabled: true }}
-        contentContainerStyle={styles.grid}
+        contentContainerStyle={{
+          ...styles.grid,
+          paddingBottom: 24 + miniInset,
+        }}
         keyboardDismissMode="on-drag"
         refreshing={refreshing}
         onRefresh={onRefresh}

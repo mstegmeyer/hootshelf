@@ -18,6 +18,7 @@ import { NoneBox, Rows, Section } from "../books/section.tsx";
 import { RowButton, TextButton } from "../connect/form-controls.tsx";
 import { PeopleCard } from "../contacts/people-card.tsx";
 import { formatPath } from "../locations/path.ts";
+import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 import { openBook } from "../shell/chosen-book.ts";
@@ -50,6 +51,7 @@ function LoanLists() {
   const returned = useLocalData((db) => listLoans(db, "returned"));
   const [showReturned, setShowReturned] = useState(false);
   const { refreshing, onRefresh } = usePullToRefresh();
+  const miniInset = useMiniPlayerInset();
   const accountMenu = useAccountMenu();
 
   return (
@@ -65,7 +67,7 @@ function LoanLists() {
       </Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }

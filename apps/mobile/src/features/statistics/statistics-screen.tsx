@@ -14,6 +14,7 @@ import { toIsoDate, useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
+import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import { readableColumn } from "../shell/layout.ts";
@@ -39,6 +40,7 @@ export function StatisticsScreen() {
   const members = useLocalData(listMembers);
   const who = chosen ?? userId ?? household;
   const { refreshing, onRefresh } = usePullToRefresh();
+  const miniInset = useMiniPlayerInset();
   const stats = useLocalData((db) =>
     statistics(db, who === household ? undefined : who, year, todayIso),
   );
@@ -59,7 +61,7 @@ export function StatisticsScreen() {
       <Stack.Screen options={{ title: t("common:nav.statistics") }} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }

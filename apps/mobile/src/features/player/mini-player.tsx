@@ -1,0 +1,122 @@
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { chapterAt } from "../../data/audio-timeline.ts";
+import { colors } from "../../theme.ts";
+import { coverColor } from "../books/book-cover.tsx";
+import { IconButton } from "./controls.tsx";
+import { togglePlay, usePlayerSession } from "./player-session.ts";
+
+const miniHeight = 60;
+const cover = 40;
+
+/** Where the system has a tab bar accessory to hold the mini player (iOS 26 and later). */
+export const hasTabBarAccessory =
+  process.env.EXPO_OS === "ios" &&
+  Number.parseInt(String(Platform.Version), 10) >= 26;
+
+// The native tab bars' own heights, above the bottom safe area.
+const tabBarHeight = process.env.EXPO_OS === "android" ? 80 : 49;
+
+/** How much room the lists of the tabs leave below their last row for the mini player: none where the system's accessory makes it. */
+export function useMiniPlayerInset() {
+  const session = usePlayerSession();
+  return session && !hasTabBarAccessory ? miniHeight : 0;
+}
+
+/** Cover, title, chapter and play/pause of the open audiobook; a tap opens the full player. */
+export function MiniPlayerRow(): ReactNode {
+  const { t } = useTranslation("audiobooks");
+  const session = usePlayerSession();
+  if (!session) return null;
+  const chapter = chapterAt(session.line, session.time);
+  const chapterTitle =
+    chapter.title ||
+    (session.line.chapters.length > 0
+      ? t("player.chapter", { number: chapter.index + 1 })
+      : "");
+
+  return (
+    <View style={styles.row}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t("player.expand")}: ${session.title}`}
+        onPress={() => router.push("/player")}
+        style={styles.main}
+      >
+        {session.coverUri ? (
+          <Image
+            source={{ uri: session.coverUri }}
+            style={styles.cover}
+            accessibilityElementsHidden
+          />
+        ) : (
+          <View
+            style={[
+              styles.cover,
+              { backgroundColor: coverColor(session.bookId) },
+            ]}
+          />
+        )}
+        <View style={styles.text}>
+          <Text style={styles.title} numberOfLines={1}>
+            {session.title}
+          </Text>
+          {chapterTitle !== "" && (
+            <Text style={styles.chapter} numberOfLines={1}>
+              {chapterTitle}
+            </Text>
+          )}
+        </View>
+      </Pressable>
+      <IconButton
+        symbol={session.playing ? "pause.fill" : "play.fill"}
+        label={session.playing ? t("player.pause") : t("player.play")}
+        onPress={togglePlay}
+      />
+    </View>
+  );
+}
+
+/** The mini player above the tab bar where the system has no accessory for it. */
+export function MiniPlayerBar(): ReactNode {
+  const session = usePlayerSession();
+  const { bottom } = useSafeAreaInsets();
+  if (!session) return null;
+  return (
+    <View
+      accessibilityViewIsModal={false}
+      style={[styles.bar, { bottom: tabBarHeight + bottom }]}
+    >
+      <MiniPlayerRow />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: miniHeight,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  row: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingLeft: 14,
+    paddingRight: 6,
+    gap: 8,
+  },
+  main: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+  cover: { width: cover, height: cover, borderRadius: 4 },
+  text: { flex: 1, gap: 1 },
+  title: { fontSize: 15, lineHeight: 20, fontWeight: "600", color: colors.ink },
+  chapter: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+});

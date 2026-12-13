@@ -67,6 +67,12 @@ const audiobooks = {
     listenAgain: "Listen again",
     pickUp: "Pick up again",
     justLooking: "Just looking",
+    sleep: "Sleep timer",
+    sleepOff: "Off",
+    sleepMinutes: "{{count}} minutes",
+    sleepChapter: "End of chapter",
+    sleepOn: "Stops in {{time}}",
+    sleepOnChapter: "Stops at the end of the chapter",
     question: {
       start: "Are you listening to this book?",
       startText: "Hootshelf then logs your progress as you listen.",

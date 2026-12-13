@@ -19,6 +19,7 @@ import { Audiobook } from "../audiobooks/audiobook-section.tsx";
 import { RowButton, TextButton } from "../connect/form-controls.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
 import { formatPath } from "../locations/path.ts";
+import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -62,6 +63,7 @@ export function BookPage({
   const { t } = useTranslation("books");
   const twoColumns = usePaneWidth() >= twoColumnMinWidth;
   const book = useLocalData((db) => getBook(db, id));
+  const miniInset = useMiniPlayerInset();
 
   if (!book) {
     return (
@@ -82,7 +84,7 @@ export function BookPage({
   const yourReading = <YourReading book={book} onLeave={onLeave} />;
   const copies = <Copies book={book} onLeave={onLeave} />;
   const ebooks = <Ebooks book={book} onLeave={onLeave} />;
-  const audiobook = <Audiobook book={book} />;
+  const audiobook = <Audiobook book={book} onLeave={onLeave} />;
   const details = <Details book={book} />;
   const household = <HouseholdReading book={book} />;
 
@@ -91,7 +93,7 @@ export function BookPage({
       {!inPane && <BookToolbar book={book} />}
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
       >
         {inPane && <PaneButtons book={book} />}
         {twoColumns ? (

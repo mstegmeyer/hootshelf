@@ -441,6 +441,18 @@ const config: ExpoConfig = {
     ],
     // Scanning records no sound, so the app does not ask for the microphone.
     ["expo-camera", { microphonePermission: false, recordAudioAndroid: false }],
+    // Audiobooks play in the background with lock-screen controls (iOS
+    // UIBackgroundModes "audio", Android's media playback service); nothing
+    // records sound.
+    [
+      "expo-audio",
+      {
+        microphonePermission: false,
+        recordAudioAndroid: false,
+        enableBackgroundPlayback: true,
+        enableBackgroundRecording: false,
+      },
+    ],
     // Only still pictures are taken or chosen, as covers.
     [
       "expo-image-picker",

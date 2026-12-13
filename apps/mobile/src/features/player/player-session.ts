@@ -1,0 +1,301 @@
+import { useSyncExternalStore } from "react";
+import { AppState } from "react-native";
+import {
+  chapterAt,
+  opensAt,
+  type SleepTimer,
+  sleepDue,
+  timeOf,
+  trackAt,
+} from "../../data/audio-timeline.ts";
+import { getAudiobook } from "../../data/audiobooks.ts";
+import { isDownloaded } from "../../data/downloads.ts";
+import { getBook } from "../../data/library.ts";
+import {
+  type SleepChoice,
+  sleepAfterMove,
+  sleepFor,
+  timeOfPlace,
+} from "../../data/player-rules.ts";
+import {
+  playerSettings,
+  savePlayerSettings,
+} from "../../data/player-settings.ts";
+import { positionToOpen } from "../../data/positions.ts";
+import { getMyReading } from "../../data/reading.ts";
+import { subscribe } from "../../data/version.ts";
+import { localDb } from "../../local-db.ts";
+import { thumbnailFile } from "../books/thumbnails.ts";
+import { trackUri } from "../downloads/files.ts";
+import { getSession, onSignOut } from "../session/session.ts";
+import {
+  createEngine,
+  type Engine,
+  type EngineStatus,
+} from "./player-engine.ts";
+import {
+  logProgress,
+  savePlace,
+  sendLogged,
+  sendPositions,
+} from "./tracking.ts";
+
+type Line = NonNullable<ReturnType<typeof getAudiobook>>;
+
+export type PlayerSession = {
+  bookId: string;
+  fileId: string;
+  title: string;
+  authors: string[];
+  thumbnailUrl: string | null;
+  coverUri: string | null;
+  line: Line;
+  /** Milliseconds on the book's line. */
+  time: number;
+  playing: boolean;
+  rate: number;
+  sleep: SleepTimer;
+  atEnd: boolean;
+  /** A track file is missing from the device. */
+  failed: boolean;
+};
+
+const saveEvery = 10_000;
+const logEvery = 60_000;
+
+let session: PlayerSession | null = null;
+let engine: Engine | null = null;
+let trackIndex = 0;
+let generation = 0;
+let lastSaved = 0;
+let lastLogged = 0;
+let stopWatching: (() => void) | null = null;
+let opening: string | null = null;
+const listeners = new Set<() => void>();
+
+function publish(next: PlayerSession | null) {
+  session = next;
+  for (const listener of listeners) listener();
+}
+
+function update(change: Partial<PlayerSession>) {
+  if (session) publish({ ...session, ...change });
+}
+
+export const playerIsOpen = () => session !== null;
+
+/** The open audiobook, for the mini player and the full player. */
+export function usePlayerSession(): PlayerSession | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => session,
+  );
+}
+
+function flush(s: PlayerSession, time: number) {
+  savePlace(s.line, time);
+  logProgress(s.line, time);
+  lastSaved = lastLogged = Date.now();
+  sendLogged();
+  sendPositions();
+}
+
+function loadTrack(time: number, play: boolean) {
+  const s = session;
+  if (!s || !engine) return;
+  const { index, offset } = trackAt(s.line, time);
+  const track = s.line.tracks[index];
+  const uri = track ? trackUri(s.fileId, track) : null;
+  if (!uri) {
+    update({ time, playing: false, failed: true });
+    return;
+  }
+  trackIndex = index;
+  engine.load(uri, { offset, play });
+  update({ time, playing: play, atEnd: false, failed: false });
+}
+
+function pauseNow() {
+  const s = session;
+  if (!s) return;
+  engine?.pause();
+  update({ playing: false });
+  flush(s, s.time);
+}
+
+function onStatus(status: EngineStatus) {
+  const s = session;
+  if (!s) return;
+  const time = timeOf(s.line, trackIndex, status.offset);
+  const playing = status.playing || (status.buffering && s.playing);
+  update({ time, playing });
+  if (s.playing && !playing) {
+    // Paused from outside: the lock screen, a call, another app's sound.
+    flush(s, time);
+    return;
+  }
+  if (!playing) return;
+  const now = Date.now();
+  if (sleepDue(s.sleep, now, time)) {
+    update({ sleep: null });
+    pauseNow();
+    return;
+  }
+  if (now - lastSaved >= saveEvery) {
+    savePlace(s.line, time);
+    lastSaved = now;
+  }
+  if (now - lastLogged >= logEvery) {
+    logProgress(s.line, time);
+    lastLogged = now;
+  }
+}
+
+function onFinished() {
+  const s = session;
+  if (!s) return;
+  const next = trackIndex + 1;
+  if (next >= s.line.tracks.length) {
+    update({ time: s.line.duration, playing: false, atEnd: true });
+    flush(s, s.line.duration);
+    return;
+  }
+  const start = timeOf(s.line, next, 0);
+  const due = sleepDue(s.sleep, Date.now(), start);
+  if (due) update({ sleep: null });
+  loadTrack(start, !due);
+}
+
+/** Opens an audiobook and plays it from `from`, else from where the person left off; replaces one that is open. */
+export async function openPlayer(file: {
+  fileId: string;
+  bookId: string;
+  from?: number;
+}) {
+  if (session?.fileId === file.fileId || opening === file.fileId) return;
+  closePlayer();
+  const line = getAudiobook(localDb, file.fileId);
+  const book = getBook(localDb, file.bookId);
+  if (!line || !book) return;
+  const own = ++generation;
+  opening = file.fileId;
+  const userId = getSession().user?.id ?? "";
+  const start =
+    file.from ??
+    opensAt(
+      line,
+      timeOfPlace(positionToOpen(localDb, file.fileId)),
+      getMyReading(localDb, userId, file.bookId)?.current?.time ?? null,
+    );
+  const rate = playerSettings(localDb).rate;
+  const coverUri = book.thumbnailUrl ? thumbnailFile(book.thumbnailUrl) : null;
+  const opened = await createEngine(
+    { onStatus, onFinished },
+    {
+      title: book.title,
+      artist: book.authors.join(", "),
+      ...(coverUri && { artworkUrl: coverUri }),
+    },
+    rate,
+  );
+  if (generation !== own) {
+    opened.release();
+    return;
+  }
+  opening = null;
+  engine = opened;
+  lastSaved = lastLogged = Date.now();
+  publish({
+    bookId: file.bookId,
+    fileId: file.fileId,
+    title: book.title,
+    authors: book.authors,
+    thumbnailUrl: book.thumbnailUrl,
+    coverUri,
+    line,
+    time: start,
+    playing: false,
+    rate,
+    sleep: null,
+    atEnd: false,
+    failed: false,
+  });
+  const appState = AppState.addEventListener("change", (state) => {
+    if (state === "background" && session) flush(session, session.time);
+  });
+  const unsubscribe = subscribe(() => {
+    if (session && !isDownloaded(localDb, session.fileId)) closePlayer();
+  });
+  stopWatching = () => {
+    appState.remove();
+    unsubscribe();
+  };
+  loadTrack(start, true);
+}
+
+/** Stops the audiobook, keeps the place and removes the mini player. */
+export function closePlayer() {
+  const s = session;
+  opening = null;
+  generation++;
+  if (!s) return;
+  flush(s, s.time);
+  stopWatching?.();
+  stopWatching = null;
+  engine?.release();
+  engine = null;
+  publish(null);
+}
+
+export function togglePlay() {
+  const s = session;
+  if (!s || !engine) return;
+  if (s.playing) {
+    pauseNow();
+  } else if (s.atEnd || s.failed) {
+    loadTrack(s.atEnd ? 0 : s.time, true);
+  } else {
+    engine.play();
+    update({ playing: true });
+  }
+}
+
+export function seekTo(time: number) {
+  const s = session;
+  if (!s || !engine) return;
+  const target = Math.min(Math.max(time, 0), s.line.duration);
+  if (trackAt(s.line, target).index === trackIndex && !s.failed) {
+    engine.seek(trackAt(s.line, target).offset);
+    update({ time: target, atEnd: false });
+  } else {
+    loadTrack(target, s.playing);
+  }
+  update({ sleep: sleepAfterMove(s.sleep, s.line, target) });
+  savePlace(s.line, target);
+  lastSaved = Date.now();
+}
+
+export function skip(by: number) {
+  if (session) seekTo(session.time + by);
+}
+
+export function setRate(rate: number) {
+  engine?.setRate(rate);
+  update({ rate });
+  savePlayerSettings(localDb, { rate });
+}
+
+export function setSleep(choice: SleepChoice) {
+  const s = session;
+  if (s) update({ sleep: sleepFor(choice, Date.now(), s.line, s.time) });
+}
+
+/** The chapter the player is in. */
+export function chapterOf(s: PlayerSession) {
+  return chapterAt(s.line, s.time);
+}
+
+onSignOut(closePlayer);

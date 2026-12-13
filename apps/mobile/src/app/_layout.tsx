@@ -99,6 +99,14 @@ export default function RootLayout() {
               autoHideHomeIndicator: true,
             }}
           />
+          <Stack.Screen name="player" options={modal} />
+          <Stack.Screen
+            name="player-chapters"
+            options={{
+              ...readerSheet,
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
           <Stack.Screen name="reader-contents" options={readerSheet} />
           <Stack.Screen name="reader-search" options={readerSheet} />
           <Stack.Screen

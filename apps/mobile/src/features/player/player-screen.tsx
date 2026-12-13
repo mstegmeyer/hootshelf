@@ -1,0 +1,255 @@
+import { router, Stack } from "expo-router";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { chapterAt } from "../../data/audio-timeline.ts";
+import { clock } from "../../data/duration.ts";
+import {
+  type SleepChoice,
+  skipBack,
+  skipForward,
+} from "../../data/player-rules.ts";
+import { rates } from "../../data/player-settings.ts";
+import { getMyReading } from "../../data/reading.ts";
+import { useFormat } from "../../format.ts";
+import { colors, fonts } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { BookCover } from "../books/book-cover.tsx";
+import { RowButton } from "../connect/form-controls.tsx";
+import { palettes } from "../reader/palette.ts";
+import { ReaderSlider } from "../reader/slider.tsx";
+import { useSession } from "../session/session.ts";
+import { showActionMenu } from "../shell/action-menu";
+import { readableColumn } from "../shell/layout.ts";
+import { usePaneWidth } from "../shell/pane-width.tsx";
+import { IconButton, PillButton, skipBackBadge } from "./controls.tsx";
+import {
+  closePlayer,
+  seekTo,
+  setRate,
+  setSleep,
+  skip,
+  togglePlay,
+  usePlayerSession,
+} from "./player-session.ts";
+
+const sleepChoices: SleepChoice[] = ["off", 15, 30, 60, "chapter"];
+
+export function PlayerScreen() {
+  const { t } = useTranslation(["audiobooks", "common"]);
+  const format = useFormat();
+  const width = usePaneWidth();
+  const session = usePlayerSession();
+  const userId = useSession().user?.id ?? "";
+  const status = useLocalData(
+    (db) => getMyReading(db, userId, session?.bookId ?? "")?.current?.status,
+  );
+  const [scrub, setScrub] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!session) router.back();
+  }, [session]);
+  if (!session) return null;
+
+  const chapter = chapterAt(session.line, session.time);
+  const length = Math.max(1, chapter.end - chapter.start);
+  const elapsed =
+    scrub ?? Math.min(length, Math.max(0, session.time - chapter.start));
+  const chapterTitle =
+    chapter.title ||
+    (session.line.chapters.length > 0
+      ? t("player.chapter", { number: chapter.index + 1 })
+      : "");
+  const coverWidth = Math.min(width - 64, 240);
+
+  const sleepLabel = (choice: SleepChoice) =>
+    choice === "off"
+      ? t("player.sleepOff")
+      : choice === "chapter"
+        ? t("player.sleepChapter")
+        : t("player.sleepMinutes", { count: choice });
+  const sleepStatus = () => {
+    const { sleep } = session;
+    if (!sleep) return null;
+    return sleep.kind === "chapter"
+      ? t("player.sleepOnChapter")
+      : t("player.sleepOn", {
+          time: format.length(
+            Math.ceil(Math.max(0, sleep.until - Date.now()) / 60_000) * 60_000,
+          ),
+        });
+  };
+
+  const openSpeedMenu = () =>
+    showActionMenu({
+      title: t("player.speed"),
+      cancel: t("common:form.cancel"),
+      actions: rates.map((rate) => ({
+        label: `${rate === session.rate ? "✓ " : ""}${rate}×`,
+        onPress: () => setRate(rate),
+      })),
+    });
+  const openSleepMenu = () =>
+    showActionMenu({
+      title: t("player.sleep"),
+      message: sleepStatus() ?? undefined,
+      cancel: t("common:form.cancel"),
+      actions: sleepChoices.map((choice) => ({
+        label: sleepLabel(choice),
+        onPress: () => setSleep(choice),
+      })),
+    });
+  const finish = () =>
+    router.push({
+      pathname: "/finish-date",
+      params: { bookId: session.bookId },
+    });
+
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={styles.content}
+    >
+      <Stack.Screen options={{ title: "" }} />
+      <View
+        accessibilityLabel={t("player.region")}
+        style={[styles.column, readableColumn]}
+      >
+        <BookCover
+          id={session.bookId}
+          title={session.title}
+          authors={session.authors}
+          thumbnailUrl={session.thumbnailUrl}
+          size="page"
+          width={coverWidth}
+        />
+        <View style={styles.titles}>
+          <Text style={styles.title}>{session.title}</Text>
+          {session.authors.length > 0 && (
+            <Text style={styles.author}>{session.authors.join(", ")}</Text>
+          )}
+          {chapterTitle !== "" && (
+            <Text style={styles.chapter}>{chapterTitle}</Text>
+          )}
+        </View>
+
+        <View style={styles.scrubber}>
+          <ReaderSlider
+            value={elapsed}
+            min={0}
+            max={length}
+            label={t("player.position")}
+            valueText={clock(elapsed)}
+            palette={palettes.light}
+            onChange={setScrub}
+            onRelease={(value) => {
+              setScrub(null);
+              seekTo(chapter.start + value);
+            }}
+          />
+          <View style={styles.times}>
+            <Text style={styles.time}>{clock(elapsed)}</Text>
+            <Text style={styles.time}>{`−${clock(length - elapsed)}`}</Text>
+          </View>
+        </View>
+
+        <View style={styles.transport}>
+          <IconButton
+            symbol="gobackward.15"
+            label={t("player.back")}
+            badge={skipBackBadge}
+            size={36}
+            onPress={() => skip(-skipBack)}
+          />
+          <IconButton
+            symbol={session.playing ? "pause.fill" : "play.fill"}
+            label={session.playing ? t("player.pause") : t("player.play")}
+            size={52}
+            onPress={togglePlay}
+          />
+          <IconButton
+            symbol="goforward.30"
+            label={t("player.forward")}
+            size={36}
+            onPress={() => skip(skipForward)}
+          />
+        </View>
+
+        <View style={styles.pills}>
+          <PillButton
+            symbol="speedometer"
+            label={`${session.rate}×`}
+            accessibilityLabel={t("player.speed")}
+            onPress={openSpeedMenu}
+          />
+          <PillButton
+            symbol="moon.zzz"
+            label={sleepStatus() ?? t("player.sleep")}
+            accessibilityLabel={t("player.sleep")}
+            onPress={openSleepMenu}
+          />
+          {session.line.chapters.length > 0 && (
+            <PillButton
+              symbol="list.bullet"
+              label={t("player.chapters")}
+              accessibilityLabel={t("player.chapters")}
+              onPress={() => router.push("/player-chapters")}
+            />
+          )}
+        </View>
+
+        {session.failed && (
+          <Text style={styles.message}>{t("player.failed")}</Text>
+        )}
+        {session.atEnd && (
+          <View style={styles.end}>
+            <Text style={styles.message}>{t("player.ended")}</Text>
+            {status === "reading" && (
+              <RowButton primary label={t("player.finish")} onPress={finish} />
+            )}
+          </View>
+        )}
+
+        <RowButton label={t("player.close")} onPress={closePlayer} />
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, paddingBottom: 32 },
+  column: { alignItems: "center", gap: 24 },
+  titles: { alignItems: "center", gap: 4 },
+  title: {
+    fontFamily: fonts.title,
+    fontSize: 22,
+    lineHeight: 28,
+    textAlign: "center",
+    color: colors.ink,
+  },
+  author: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
+  chapter: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    textAlign: "center",
+    color: colors.accent,
+  },
+  scrubber: { width: "100%", gap: 2 },
+  times: { flexDirection: "row", justifyContent: "space-between" },
+  time: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.inkMuted,
+    fontVariant: ["tabular-nums"],
+  },
+  transport: { flexDirection: "row", alignItems: "center", gap: 28 },
+  pills: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 10,
+  },
+  end: { alignItems: "center", gap: 10 },
+  message: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
+});

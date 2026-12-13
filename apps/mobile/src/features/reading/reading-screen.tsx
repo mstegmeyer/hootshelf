@@ -11,6 +11,7 @@ import {
 import { listFinished } from "../../data/reading.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { TwoPane } from "../shell/two-pane.tsx";
@@ -41,13 +42,14 @@ function ReadingLists() {
   ).total;
   const [segment, setSegment] = useState<Segment>("reading");
   const { refreshing, onRefresh } = usePullToRefresh();
+  const miniInset = useMiniPlayerInset();
 
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.reading") }} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }

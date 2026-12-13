@@ -1,0 +1,83 @@
+import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { chapterAt } from "../../data/audio-timeline.ts";
+import { clock } from "../../data/duration.ts";
+import { colors, fonts } from "../../theme.ts";
+import { seekTo, usePlayerSession } from "./player-session.ts";
+
+const rowHeight = 52;
+
+export function ChaptersSheet() {
+  const { t } = useTranslation("audiobooks");
+  const session = usePlayerSession();
+  if (!session) return null;
+  const { chapters } = session.line;
+  const current = chapterAt(session.line, session.time).index;
+
+  return (
+    <View collapsable={false} style={styles.sheet}>
+      <Text style={styles.heading}>{t("player.chapters")}</Text>
+      <FlatList
+        data={chapters}
+        keyExtractor={(chapter) => String(chapter.position)}
+        getItemLayout={(_, index) => ({
+          length: rowHeight,
+          offset: rowHeight * index,
+          index,
+        })}
+        initialScrollIndex={Math.max(0, current - 3)}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        renderItem={({ item, index }) => {
+          const isCurrent = index === current;
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: isCurrent }}
+              onPress={() => {
+                seekTo(item.start);
+                router.back();
+              }}
+              style={styles.row}
+            >
+              <Text
+                numberOfLines={2}
+                style={[styles.title, isCurrent && styles.current]}
+              >
+                {item.title || t("player.chapter", { number: index + 1 })}
+              </Text>
+              <Text style={styles.start}>{clock(item.start)}</Text>
+            </Pressable>
+          );
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sheet: { flex: 1, paddingTop: 12 },
+  heading: {
+    fontFamily: fonts.title,
+    fontSize: 20,
+    lineHeight: 26,
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+    color: colors.ink,
+  },
+  row: {
+    height: rowHeight,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 20,
+  },
+  title: { flex: 1, fontSize: 16, lineHeight: 21, color: colors.ink },
+  current: { fontWeight: "700", color: colors.accent },
+  start: {
+    fontSize: 13,
+    color: colors.inkMuted,
+    fontVariant: ["tabular-nums"],
+  },
+  separator: { height: 1, marginLeft: 20, backgroundColor: colors.border },
+});

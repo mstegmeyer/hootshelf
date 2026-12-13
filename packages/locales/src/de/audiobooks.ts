@@ -70,6 +70,12 @@ export default {
     listenAgain: "Noch einmal hören",
     pickUp: "Wieder aufnehmen",
     justLooking: "Nur reinschauen",
+    sleep: "Einschlaftimer",
+    sleepOff: "Aus",
+    sleepMinutes: "{{count}} Minuten",
+    sleepChapter: "Ende des Kapitels",
+    sleepOn: "Stoppt in {{time}}",
+    sleepOnChapter: "Stoppt am Ende des Kapitels",
     question: {
       start: "Hörst du dieses Buch?",
       startText: "Dann trägt Hootshelf deinen Fortschritt beim Hören ein.",
