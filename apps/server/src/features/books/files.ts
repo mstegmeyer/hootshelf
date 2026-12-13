@@ -13,6 +13,8 @@ import {
 import { dirname, join } from "node:path";
 import { and, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
+import type { Clock } from "../../clock.ts";
+import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { getMeta, setMeta } from "../../db/meta.ts";
 import {
@@ -23,11 +25,7 @@ import {
   reading,
   readingProgress,
 } from "../../db/schema.ts";
-import {
-  type Dirs,
-  moveAudiobook,
-  removeAudiobook,
-} from "../audiobooks/store.ts";
+import { moveAudiobook, removeAudiobook } from "../audiobooks/store.ts";
 import { readCover, saveCover } from "./covers.ts";
 import {
   EpubError,
@@ -287,6 +285,7 @@ function findBook(db: Db, bookId: string) {
 /** The EPUB with the book's title, authors and, if asked, cover written in. */
 async function withMetadata(
   db: Db,
+  paths: Paths,
   bookId: string,
   bytes: Uint8Array,
   target: { title: string; authors: string[]; coverPath: string | null },
@@ -298,7 +297,7 @@ async function withMetadata(
       authors: target.authors,
       cover:
         withCover && target.coverPath
-          ? new Uint8Array(await readCover(db, bookId, "full"))
+          ? new Uint8Array(await readCover(db, paths, bookId, "full"))
           : undefined,
     });
   } catch (error) {
@@ -317,17 +316,19 @@ async function withMetadata(
  */
 export async function attachFile(
   db: Db,
-  ebookDir: string,
+  paths: Paths,
+  clock: Clock,
   userId: string,
   bookId: string,
   upload: Upload,
   replace = false,
 ) {
+  const { ebookDir } = paths;
   assertFormatFree(db, bookId, upload.format, replace);
   let coverFromFile = false;
   if (!findBook(db, bookId).coverPath && upload.epub?.cover) {
     try {
-      await saveCover(db, bookId, upload.epub.cover);
+      await saveCover(db, paths, bookId, upload.epub.cover);
       coverFromFile = true;
     } catch (error) {
       console.warn(`Cover of the EPUB for book ${bookId} not stored: ${error}`);
@@ -338,7 +339,14 @@ export async function attachFile(
   const isProtected = upload.epub?.isProtected ?? false;
   const rewritten =
     upload.bytes && upload.format === "epub" && !isProtected
-      ? await withMetadata(db, bookId, upload.bytes, target, !coverFromFile)
+      ? await withMetadata(
+          db,
+          paths,
+          bookId,
+          upload.bytes,
+          target,
+          !coverFromFile,
+        )
       : null;
 
   const existing = db
@@ -359,7 +367,7 @@ export async function attachFile(
     sha256: rewritten ? sha256(rewritten) : upload.sha256,
     uploadSha256: upload.sha256,
     isProtected,
-    createdAt: Date.now(),
+    createdAt: clock.now(),
     createdBy: userId,
   };
   if (existing) {
@@ -411,19 +419,15 @@ const estimatedMarker = "page-counts-estimated";
 const pageCountsEstimatedKey = "page_counts_estimated";
 
 /** `estimateMissingPageCounts` for the first start only; a failed pass leaves no record. */
-export async function estimateMissingPageCountsOnce(
-  db: Db,
-  dataDir: string,
-  ebookDir: string,
-) {
+export async function estimateMissingPageCountsOnce(db: Db, paths: Paths) {
   if (getMeta(db, pageCountsEstimatedKey)) return;
-  const marker = join(dataDir, estimatedMarker);
+  const marker = join(paths.dataDir, estimatedMarker);
   if (existsSync(marker)) {
     setMeta(db, pageCountsEstimatedKey, "1");
     await rm(marker, { force: true });
     return;
   }
-  await estimateMissingPageCounts(db, ebookDir);
+  await estimateMissingPageCounts(db, paths.ebookDir);
   setMeta(db, pageCountsEstimatedKey, "1");
 }
 
@@ -435,10 +439,11 @@ export async function estimateMissingPageCountsOnce(
  */
 export async function syncFiles(
   db: Db,
-  { ebookDir, audiobookDir }: Dirs,
+  paths: Paths,
   bookId: string,
   write: { metadata?: boolean; cover?: boolean } = {},
 ) {
+  const { ebookDir, audiobookDir } = paths;
   const target = findBook(db, bookId);
   const files = db
     .select()
@@ -460,6 +465,7 @@ export async function syncFiles(
     const full = join(ebookDir, path);
     const bytes = await withMetadata(
       db,
+      paths,
       bookId,
       new Uint8Array(await readFile(full)),
       target,
@@ -490,10 +496,11 @@ export function findFile(db: Db, bookId: string, fileId: string) {
  */
 export async function removeFile(
   db: Db,
-  { ebookDir, audiobookDir }: Dirs,
+  paths: Paths,
   bookId: string,
   fileId: string,
 ) {
+  const { ebookDir, audiobookDir } = paths;
   const file = findFile(db, bookId, fileId);
   if (file.format === "audio") {
     await removeAudiobook(db, audiobookDir, bookId, fileId);
@@ -502,7 +509,7 @@ export async function removeFile(
     await removeEmptyFolder(ebookDir, file.path);
     db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
   }
-  const { kept } = await deleteBookIfUnreferenced(db, bookId);
+  const { kept } = await deleteBookIfUnreferenced(db, paths, bookId);
   return { bookKept: kept };
 }
 

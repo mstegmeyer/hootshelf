@@ -303,7 +303,7 @@ describe("users", () => {
   });
 
   it("never removes the last admin", async () => {
-    const { db, request, setupAdmin } = createTestApp();
+    const { db, paths, request, setupAdmin } = createTestApp();
     const token = await setupAdmin();
     const { id } = await (
       await request("/api/v1/users", { method: "POST", token, body: member })
@@ -315,7 +315,9 @@ describe("users", () => {
       .get()?.id;
     // The route only lets admins remove others, so with one admin this case
     // cannot be reached over HTTP; the service guards it all the same.
-    await expect(removeUser(db, id, adminId ?? "")).rejects.toMatchObject({
+    await expect(
+      removeUser(db, paths, id, adminId ?? ""),
+    ).rejects.toMatchObject({
       status: 409,
     });
     expect(await db.$count(user)).toBe(2);

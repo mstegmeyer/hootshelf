@@ -17,6 +17,7 @@ import {
 } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
+import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import {
   audioTrack,
@@ -35,7 +36,7 @@ import {
   type readingStatuses,
   user,
 } from "../../db/schema.ts";
-import { audiobookMissing, type Dirs } from "../audiobooks/store.ts";
+import { audiobookMissing } from "../audiobooks/store.ts";
 import { fileUrl } from "../files/service.ts";
 import { assertGenreExists } from "../genres/service.ts";
 import {
@@ -439,7 +440,7 @@ export async function librarySummary(db: Db) {
 
 export async function getBook(
   db: Db,
-  { ebookDir, audiobookDir }: Dirs,
+  { ebookDir, audiobookDir }: Paths,
   id: string,
 ) {
   const [row] = await db
@@ -717,7 +718,12 @@ export async function updateCopy(
  * Removes a copy. When it was the book's last reference the book is deleted
  * too; `bookKept` tells whether it is still there.
  */
-export async function removeCopy(db: Db, bookId: string, copyId: string) {
+export async function removeCopy(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+  copyId: string,
+) {
   await findCopy(db, bookId, copyId);
   if (
     await db.$count(loan, and(eq(loan.copyId, copyId), isNull(loan.endedOn)))
@@ -725,7 +731,7 @@ export async function removeCopy(db: Db, bookId: string, copyId: string) {
     throw new ApiError(409, "copy_lent", "The copy is lent out");
   }
   await db.delete(copy).where(eq(copy.id, copyId));
-  const { kept } = await deleteBookIfUnreferenced(db, bookId);
+  const { kept } = await deleteBookIfUnreferenced(db, paths, bookId);
   return { bookKept: kept };
 }
 
@@ -734,7 +740,11 @@ export async function removeCopy(db: Db, bookId: string, copyId: string) {
  * more: no copies, files, reading records or loan records. Call it after
  * removing any of those. Returns whether the book was kept.
  */
-export async function deleteBookIfUnreferenced(db: Db, bookId: string) {
+export async function deleteBookIfUnreferenced(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+) {
   const referenced = (
     table: typeof copy | typeof bookFile | typeof reading | typeof loan,
   ) => db.$count(table, eq(table.bookId, bookId));
@@ -750,6 +760,6 @@ export async function deleteBookIfUnreferenced(db: Db, bookId: string) {
     .delete(book)
     .where(eq(book.id, bookId))
     .returning({ coverPath: book.coverPath });
-  if (deleted?.coverPath) await deleteCoverFiles(db, deleted.coverPath);
+  if (deleted?.coverPath) await deleteCoverFiles(paths, deleted.coverPath);
   return { kept: false };
 }

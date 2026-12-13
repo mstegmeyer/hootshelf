@@ -1,3 +1,4 @@
+import type { Catalogues } from "../../config.ts";
 import { dnb } from "./dnb.ts";
 import { googleBooks } from "./google-books.ts";
 import { openLibrary } from "./open-library.ts";
@@ -17,34 +18,15 @@ const imageHosts = [
 /** 978-3 is the registration group of the German-speaking countries. */
 const isGermanLanguageGroup = (isbn13: string) => isbn13.startsWith("9783");
 
-const withoutSlash = (url: string) => url.replace(/\/+$/, "");
-
-function baseUrls(env = process.env) {
+function sources(catalogues: Catalogues) {
+  const key = catalogues.googleBooksApiKey;
   return {
-    openLibrary: withoutSlash(
-      env.OPEN_LIBRARY_URL || "https://openlibrary.org",
+    openLibrary: openLibrary(
+      catalogues.openLibrary,
+      catalogues.openLibraryCovers,
     ),
-    openLibraryCovers: withoutSlash(
-      env.OPEN_LIBRARY_COVERS_URL || "https://covers.openlibrary.org",
-    ),
-    googleBooks: withoutSlash(
-      env.GOOGLE_BOOKS_URL || "https://www.googleapis.com",
-    ),
-    dnb: withoutSlash(env.DNB_SRU_URL || "https://services.dnb.de/sru/dnb"),
-    // Off unless configured: the DNB shows these covers under an agreement
-    // for libraries and sends everyone else to the VLB for re-use.
-    dnbCovers: env.DNB_COVERS_URL ? withoutSlash(env.DNB_COVERS_URL) : null,
-  };
-}
-
-function sources(env = process.env) {
-  const urls = baseUrls(env);
-  const key = env.GOOGLE_BOOKS_API_KEY;
-  return {
-    openLibrary: openLibrary(urls.openLibrary, urls.openLibraryCovers),
-    // Google requires an API key for every request, so it is only asked when one is configured.
-    googleBooks: key ? googleBooks(urls.googleBooks, key) : null,
-    dnb: dnb(urls.dnb, urls.dnbCovers),
+    googleBooks: key ? googleBooks(catalogues.googleBooks, key) : null,
+    dnb: dnb(catalogues.dnb, catalogues.dnbCovers),
   };
 }
 
@@ -96,9 +78,10 @@ export function merge(base: Candidate, extra: Candidate): Candidate {
 }
 
 export async function lookupIsbn(
+  catalogues: Catalogues,
   isbn13: string,
 ): Promise<Candidate | "not_found" | "unavailable"> {
-  const { openLibrary, googleBooks, dnb } = sources();
+  const { openLibrary, googleBooks, dnb } = sources(catalogues);
   const ordered = isGermanLanguageGroup(isbn13)
     ? [dnb, openLibrary, googleBooks]
     : [openLibrary, googleBooks, dnb];
@@ -127,9 +110,10 @@ export async function lookupIsbn(
 }
 
 export async function searchBooks(
+  catalogues: Catalogues,
   query: string,
 ): Promise<Candidate[] | "unavailable"> {
-  const { openLibrary, googleBooks, dnb } = sources();
+  const { openLibrary, googleBooks, dnb } = sources(catalogues);
   const { allFailed, answers } = await askAll(
     [openLibrary, googleBooks, dnb].filter((source) => source !== null),
     (source) => source.search(query),
@@ -162,16 +146,22 @@ export async function searchBooks(
  * service answers browsers with a bot check, so its covers only show once the
  * server has stored them.
  */
-export function previewOf(coverUrl: string | null) {
-  const { dnbCovers } = baseUrls();
+export function previewOf(catalogues: Catalogues, coverUrl: string | null) {
+  const { dnbCovers } = catalogues;
   return dnbCovers && coverUrl?.startsWith(dnbCovers) ? null : coverUrl;
 }
 
-function isAllowedCoverUrl(url: URL) {
+function isAllowedCoverUrl(catalogues: Catalogues, url: URL) {
   if (url.protocol !== "https:" && url.protocol !== "http:") return false;
-  const sourceHosts = Object.values(baseUrls()).flatMap((base) =>
-    base ? [new URL(base).host] : [],
-  );
+  const { openLibrary, openLibraryCovers, googleBooks, dnb, dnbCovers } =
+    catalogues;
+  const sourceHosts = [
+    openLibrary,
+    openLibraryCovers,
+    googleBooks,
+    dnb,
+    dnbCovers,
+  ].flatMap((base) => (base ? [new URL(base).host] : []));
   return (
     sourceHosts.includes(url.host) ||
     imageHosts.some(
@@ -186,11 +176,12 @@ function isAllowedCoverUrl(url: URL) {
  * reach other hosts.
  */
 export async function downloadCover(
+  catalogues: Catalogues,
   coverUrl: string,
 ): Promise<{ bytes: Uint8Array; contentType: string }> {
   let url = new URL(coverUrl);
   for (let redirects = 0; ; redirects++) {
-    if (!isAllowedCoverUrl(url)) {
+    if (!isAllowedCoverUrl(catalogues, url)) {
       throw new Error(`Covers are not downloaded from ${url.host}`);
     }
     const res = await fetch(url, {

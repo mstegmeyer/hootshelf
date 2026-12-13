@@ -1,10 +1,13 @@
+import type { Clock } from "../../clock.ts";
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
  * The server's own date as `YYYY-MM-DD`. Only the demo uses it, for the day
  * it resets to; everything a person records comes with their own day.
  */
-export function serverToday(now = new Date()): string {
+export function serverToday(clock: Clock): string {
+  const now = new Date(clock.now());
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 

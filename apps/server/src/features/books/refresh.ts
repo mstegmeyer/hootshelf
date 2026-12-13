@@ -1,5 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
+import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book, bookIdentifier, copy, genre } from "../../db/schema.ts";
 import { guessBinding } from "../metadata/guess-binding.ts";
@@ -13,11 +14,11 @@ const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
 /** The book's ISBNs looked up and combined, like a lookup when adding. */
-async function lookUp(isbns: string[]) {
+async function lookUp(catalogues: Catalogues, isbns: string[]) {
   let unreachable = false;
   const found: Candidate[] = [];
   for (const isbn13 of isbns) {
-    const result = await lookupIsbn(isbn13);
+    const result = await lookupIsbn(catalogues, isbn13);
     if (result === "unavailable") unreachable = true;
     else if (result !== "not_found") found.push(result);
   }
@@ -38,7 +39,12 @@ async function lookUp(isbns: string[]) {
  * metadata, cover and genre, and with a single ISBN the copies' format. What
  * the catalogues lack keeps its value. Returns what changed for the files.
  */
-export async function refreshFromCatalogue(db: Db, bookId: string) {
+export async function refreshFromCatalogue(
+  db: Db,
+  paths: Paths,
+  catalogues: Catalogues,
+  bookId: string,
+) {
   const current = db.select().from(book).where(eq(book.id, bookId)).get();
   if (!current) throw new ApiError(404, "not_found", "Book not found");
   const isbns = db
@@ -51,7 +57,7 @@ export async function refreshFromCatalogue(db: Db, bookId: string) {
   if (isbns.length === 0) {
     throw new ApiError(404, "metadata_not_found", "The book has no ISBN");
   }
-  const found = await lookUp(isbns);
+  const found = await lookUp(catalogues, isbns);
 
   const guessed = guessGenre(found.categories, found.subtitle).genre;
   const genreId = guessed
@@ -94,8 +100,8 @@ export async function refreshFromCatalogue(db: Db, bookId: string) {
   let coverStored = false;
   if (found.coverUrl) {
     try {
-      const { bytes } = await downloadCover(found.coverUrl);
-      await saveCover(db, bookId, bytes);
+      const { bytes } = await downloadCover(catalogues, found.coverUrl);
+      await saveCover(db, paths, bookId, bytes);
       coverStored = true;
     } catch (error) {
       console.warn(`Cover ${found.coverUrl} not stored: ${error}`);

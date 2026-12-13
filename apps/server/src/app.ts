@@ -6,9 +6,8 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ApiError, type ErrorCode, errorBody } from "./api/errors.ts";
 import { apiDescription } from "./api/openapi.ts";
 import { createPublicRouter, type PublicEnv } from "./api/router.ts";
-import type { Auth } from "./auth.ts";
-import { version } from "./config.ts";
-import type { Db } from "./db/client.ts";
+import { version, webRoot } from "./config.ts";
+import type { Deps } from "./deps.ts";
 import { features } from "./features/index.ts";
 import { instanceRoutes } from "./features/instance/routes.ts";
 import { publicSessionRoutes } from "./features/session/routes.ts";
@@ -27,26 +26,16 @@ const codeForStatus: Record<number, ErrorCode> = {
   409: "conflict",
 };
 
-export function createApp(
-  db: Db,
-  auth: Auth,
-  options: {
-    ebookDir: string;
-    audiobookDir: string;
-    buyLink: boolean;
-    demo: boolean;
-    webRoot?: string;
-  },
-) {
+export function createApp(deps: Deps) {
+  const { auth } = deps;
   const app = createPublicRouter();
 
   app.use("/api/*", async (c, next) => {
-    c.set("db", db);
+    c.set("config", deps.config);
+    c.set("paths", deps.paths);
+    c.set("clock", deps.clock);
+    c.set("db", deps.db);
     c.set("auth", auth);
-    c.set("ebookDir", options.ebookDir);
-    c.set("audiobookDir", options.audiobookDir);
-    c.set("buyLink", options.buyLink);
-    c.set("demo", options.demo);
     await next();
   });
   app.use("/api/v1/*", async (c, next) => {
@@ -85,8 +74,8 @@ export function createApp(
     return c.json(errorBody("internal", "Internal server error"), 500);
   });
 
-  if (options.webRoot) {
-    const root = options.webRoot;
+  if (deps.config.production) {
+    const root = webRoot;
     app.use("*", serveStatic({ root }));
     app.get("*", async (c, next) =>
       c.req.path.startsWith("/api/")

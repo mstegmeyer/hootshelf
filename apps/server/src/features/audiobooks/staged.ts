@@ -4,6 +4,7 @@ import { extname, join } from "node:path";
 import { and, eq, ne } from "drizzle-orm";
 import { parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
+import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { audioTrack, bookFile } from "../../db/schema.ts";
 import {
@@ -13,9 +14,6 @@ import {
   layoutOf,
   readTrack,
 } from "./read.ts";
-
-export const importFolder = "_import";
-export const uploadsFolder = "_uploads";
 
 /** An audiobook that waits to be added: an import entry, or the files of an upload. */
 export type Entry = { name: string; path: string; single: boolean };
@@ -44,11 +42,11 @@ const isPlainName = (name: string) =>
 
 /** The entry of the import folder with this name; 404 when there is none. */
 export async function importEntry(
-  audiobookDir: string,
+  { importDir }: Pick<Paths, "importDir">,
   name: string,
 ): Promise<Entry> {
   if (!isPlainName(name)) throw notStaged();
-  const path = join(audiobookDir, importFolder, name);
+  const path = join(importDir, name);
   const found = await stat(path).catch(() => null);
   if (!found) throw notStaged();
   return { name, path, single: found.isFile() };
@@ -99,13 +97,13 @@ const entryFiles = (entry: Entry) =>
       : []
     : audioFilesIn(entry.path);
 
-const entryRoot = (audiobookDir: string, entry: Entry) =>
-  entry.single ? join(audiobookDir, importFolder) : entry.path;
+const entryRoot = ({ importDir }: Pick<Paths, "importDir">, entry: Entry) =>
+  entry.single ? importDir : entry.path;
 
 /** The entry's audio files, as paths below `root`. */
-export async function audioOf(audiobookDir: string, entry: Entry) {
+export async function audioOf(paths: Pick<Paths, "importDir">, entry: Entry) {
   return {
-    root: entryRoot(audiobookDir, entry),
+    root: entryRoot(paths, entry),
     files: await entryFiles(entry),
   };
 }
@@ -119,9 +117,8 @@ async function quickDuration(file: string) {
   }
 }
 
-export async function listImport(audiobookDir: string) {
-  const dir = join(audiobookDir, importFolder);
-  const names = await readdir(dir).catch(() => [] as string[]);
+export async function listImport(paths: Pick<Paths, "importDir">) {
+  const names = await readdir(paths.importDir).catch(() => [] as string[]);
   const items: {
     name: string;
     files: number;
@@ -130,9 +127,9 @@ export async function listImport(audiobookDir: string) {
   }[] = [];
   for (const name of names.sort()) {
     if (name.startsWith(".")) continue;
-    const entry = await importEntry(audiobookDir, name).catch(() => null);
+    const entry = await importEntry(paths, name).catch(() => null);
     if (!entry) continue;
-    const { root, files } = await audioOf(audiobookDir, entry);
+    const { root, files } = await audioOf(paths, entry);
     if (files.length === 0) continue;
     let size = 0;
     let duration = 0;
@@ -204,10 +201,10 @@ export function assertNotInLibrary(
 /** Reads every track of the entry and refuses what the library has. */
 export async function readStaged(
   db: Db,
-  audiobookDir: string,
+  paths: Pick<Paths, "importDir">,
   entry: Entry,
 ): Promise<Staged> {
-  const { root, files } = await audioOf(audiobookDir, entry);
+  const { root, files } = await audioOf(paths, entry);
   if (files.length === 0) throw notStaged();
   const tracks = [];
   for (const file of files)

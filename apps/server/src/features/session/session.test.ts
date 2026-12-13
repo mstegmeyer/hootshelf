@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { createApp } from "../../app.ts";
-import { createAuth } from "../../auth.ts";
 import { session } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 
@@ -194,36 +192,16 @@ describe("session and account", () => {
   });
 
   it("forwards x-forwarded-for as the session client address when BASE_URL is set", async () => {
-    const { db, ebookDir, audiobookDir, setupAdmin } = createTestApp();
+    const { db, setupAdmin, request } = createTestApp({
+      BASE_URL: "http://localhost",
+    });
     await setupAdmin("admin@example.com");
-    const auth = createAuth(db, {
-      port: 0,
-      dataDir: "",
-      ebookDir,
-      audiobookDir,
-      authSecret: "a-test-secret-that-is-long-enough",
-      baseUrl: "http://localhost",
-      buyLink: true,
-      demo: false,
-    });
-    const app = createApp(db, auth, {
-      ebookDir,
-      audiobookDir,
-      buyLink: true,
-      demo: false,
-    });
     db.delete(session).run();
 
-    const res = await app.request("/api/v1/session", {
+    const res = await request("/api/v1/session", {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-forwarded-for": "198.51.100.1, 203.0.113.9",
-      },
-      body: JSON.stringify({
-        email: "admin@example.com",
-        password: "password123",
-      }),
+      headers: { "x-forwarded-for": "198.51.100.1, 203.0.113.9" },
+      body: { email: "admin@example.com", password: "password123" },
     });
     expect(res.status).toBe(200);
     expect(db.select().from(session).get()?.ipAddress).toBe("203.0.113.9");

@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -20,8 +20,8 @@ type Book = {
   copies: { id: string; location: { path: string[] } | null }[];
 };
 
-async function setup() {
-  const app = createTestApp();
+async function setup(env: Record<string, string> = {}) {
+  const app = createTestApp(env);
   const token = await app.setupAdmin();
   const userId = app.db.select({ id: user.id }).from(user).get()?.id ?? "";
   const call = async (path: string, method = "GET", body?: unknown) => {
@@ -468,7 +468,7 @@ describe("removing copies", () => {
   });
 
   it("keeps the book when it has a loan record", async () => {
-    const { db, addBook } = await setup();
+    const { db, paths, addBook } = await setup();
     const book = await addBook({ title: "Dune" });
     const lena = db.insert(contact).values({ name: "Lena" }).returning().get();
     db.insert(loan)
@@ -479,19 +479,19 @@ describe("removing copies", () => {
         startedOn: "2026-10-02",
       })
       .run();
-    expect(await deleteBookIfUnreferenced(db, book.id)).toEqual({
+    expect(await deleteBookIfUnreferenced(db, paths, book.id)).toEqual({
       kept: true,
     });
   });
 
   it("deletes a book without references and its cover files", async () => {
-    const { app, db, call, token } = await setup();
+    const { app, db, paths, call, token } = await setup();
     const book = (await call("/books", "POST", { title: "Dune" })).body;
     expect((await uploadCover(app, token, book.id)).status).toBe(200);
-    const covers = join(dirname(db.$client.name), "covers");
+    const covers = paths.coversDir;
     expect(readdirSync(covers)).toHaveLength(2);
 
-    expect(await deleteBookIfUnreferenced(db, book.id)).toEqual({
+    expect(await deleteBookIfUnreferenced(db, paths, book.id)).toEqual({
       kept: false,
     });
     expect(readdirSync(covers)).toHaveLength(0);
@@ -500,7 +500,7 @@ describe("removing copies", () => {
 
 describe("covers", () => {
   it("stores a cover and a thumbnail and serves both", async () => {
-    const { app, db, request, token, addBook } = await setup();
+    const { app, paths, request, token, addBook } = await setup();
     const book = await addBook({ title: "Dune" });
 
     const res = await uploadCover(app, token, book.id);
@@ -514,7 +514,7 @@ describe("covers", () => {
     expect((await sharp(await full.arrayBuffer()).metadata()).width).toBe(600);
     expect((await sharp(await thumb.arrayBuffer()).metadata()).width).toBe(320);
 
-    const covers = join(dirname(db.$client.name), "covers");
+    const covers = paths.coversDir;
     await uploadCover(app, token, book.id);
     expect(readdirSync(covers)).toHaveLength(2);
     expect(existsSync(join(covers, body.coverUrl.split("v=")[1]))).toBe(false);
@@ -548,7 +548,6 @@ describe("looking up a cover", () => {
           });
     });
     vi.stubGlobal("fetch", fetch);
-    vi.stubEnv("DNB_COVERS_URL", "https://portal.dnb.de/opac/mvb/cover");
     return fetch;
   }
 
@@ -558,7 +557,9 @@ describe("looking up a cover", () => {
   });
 
   it("tries the book's ISBNs in turn and stores the first cover found", async () => {
-    const { call, request, token, addBook } = await setup();
+    const { call, request, token, addBook } = await setup({
+      DNB_COVERS_URL: "https://portal.dnb.de/opac/mvb/cover",
+    });
     const book = await addBook({
       title: "Der Teepalast",
       isbns: ["9780000000002", "9783442492114"],

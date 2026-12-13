@@ -1,18 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { asc, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { ApiError } from "../../api/errors.ts";
+import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book, bookIdentifier } from "../../db/schema.ts";
 import { downloadCover, lookupIsbn } from "../metadata/service.ts";
 
 export type CoverSize = "full" | "thumb";
-
-// Covers live in DATA_DIR next to the database, so the database file tells us
-// where that is.
-const coversDir = (db: Db) => join(dirname(db.$client.name), "covers");
 
 const fileName = (coverPath: string, size: CoverSize) =>
   size === "full" ? coverPath : coverPath.replace(/\.jpg$/, "-thumb.jpg");
@@ -29,7 +26,12 @@ export const coverUrls = (bookId: string, coverPath: string | null) =>
  * Stores an uploaded image as the book's cover, re-encoded as JPEG, together
  * with a small thumbnail for the library grid. Replaces any previous cover.
  */
-export async function saveCover(db: Db, bookId: string, image: Uint8Array) {
+export async function saveCover(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+  image: Uint8Array,
+) {
   const [row] = await db
     .select({ coverPath: book.coverPath })
     .from(book)
@@ -63,13 +65,13 @@ export async function saveCover(db: Db, bookId: string, image: Uint8Array) {
     );
   }
 
-  const dir = coversDir(db);
+  const dir = paths.coversDir;
   await mkdir(dir, { recursive: true });
   const coverPath = `${randomUUID()}.jpg`;
   await writeFile(join(dir, fileName(coverPath, "full")), full);
   await writeFile(join(dir, fileName(coverPath, "thumb")), thumb);
   await db.update(book).set({ coverPath }).where(eq(book.id, bookId));
-  if (row.coverPath) await deleteCoverFiles(db, row.coverPath);
+  if (row.coverPath) await deleteCoverFiles(paths, row.coverPath);
   return coverPath;
 }
 
@@ -78,7 +80,12 @@ export async function saveCover(db: Db, bookId: string, image: Uint8Array) {
  * have, as `saveCover` does. 404 `cover_not_found` when none has one, 502
  * `metadata_unavailable` when a lookup could not reach them.
  */
-export async function lookUpCover(db: Db, bookId: string) {
+export async function lookUpCover(
+  db: Db,
+  paths: Paths,
+  catalogues: Catalogues,
+  bookId: string,
+) {
   const exists = db
     .select({ id: book.id })
     .from(book)
@@ -93,12 +100,12 @@ export async function lookUpCover(db: Db, bookId: string) {
     .all();
   let unreachable = false;
   for (const { isbn13 } of identifiers) {
-    const found = await lookupIsbn(isbn13);
+    const found = await lookupIsbn(catalogues, isbn13);
     if (found === "unavailable") unreachable = true;
     if (typeof found === "string" || !found.coverUrl) continue;
     try {
-      const { bytes } = await downloadCover(found.coverUrl);
-      await saveCover(db, bookId, bytes);
+      const { bytes } = await downloadCover(catalogues, found.coverUrl);
+      await saveCover(db, paths, bookId, bytes);
       return;
     } catch (error) {
       console.warn(`Cover ${found.coverUrl} not stored: ${error}`);
@@ -118,7 +125,12 @@ export async function lookUpCover(db: Db, bookId: string) {
   );
 }
 
-export async function readCover(db: Db, bookId: string, size: CoverSize) {
+export async function readCover(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+  size: CoverSize,
+) {
   const [row] = await db
     .select({ coverPath: book.coverPath })
     .from(book)
@@ -126,11 +138,13 @@ export async function readCover(db: Db, bookId: string, size: CoverSize) {
   if (!row?.coverPath) {
     throw new ApiError(404, "not_found", "This book has no cover");
   }
-  return readFile(join(coversDir(db), fileName(row.coverPath, size)));
+  return readFile(join(paths.coversDir, fileName(row.coverPath, size)));
 }
 
-export async function deleteCoverFiles(db: Db, coverPath: string) {
+export async function deleteCoverFiles(paths: Paths, coverPath: string) {
   for (const size of ["full", "thumb"] as const) {
-    await rm(join(coversDir(db), fileName(coverPath, size)), { force: true });
+    await rm(join(paths.coversDir, fileName(coverPath, size)), {
+      force: true,
+    });
   }
 }

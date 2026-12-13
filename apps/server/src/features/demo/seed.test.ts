@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { and, asc, desc, eq, like } from "drizzle-orm";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
@@ -15,7 +15,6 @@ import {
   readingProgress,
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
-import { uploadsFolder } from "../audiobooks/staged.ts";
 import { audiobookMissing } from "../audiobooks/store.ts";
 import { addDemoCovers } from "./covers.ts";
 import { daysBetween, shiftDate } from "./dates.ts";
@@ -25,12 +24,7 @@ const today = "2026-12-12";
 
 async function seeded() {
   const t = createTestApp();
-  const printed = await seedDemo(
-    t.db,
-    t.auth,
-    { ebookDir: t.ebookDir, audiobookDir: t.audiobookDir },
-    today,
-  );
+  const printed = await seedDemo(t, today);
   return { ...t, printed };
 }
 
@@ -76,7 +70,7 @@ describe("demo seed", () => {
   });
 
   it("seeds chaptered single-file and multi-file audiobooks", async () => {
-    const { db, audiobookDir } = await seeded();
+    const { db, audiobookDir, paths } = await seeded();
     const audioFiles = db
       .select()
       .from(bookFile)
@@ -145,9 +139,7 @@ describe("demo seed", () => {
       ),
     ).toBe(false);
 
-    const leftover = await readdir(join(audiobookDir, uploadsFolder)).catch(
-      () => [],
-    );
+    const leftover = await readdir(paths.uploadsDir).catch(() => []);
     expect(leftover).toEqual([]);
   });
 
@@ -191,10 +183,10 @@ describe("demo seed", () => {
 
   describe("covers", () => {
     async function oneBook() {
-      const { db } = await seeded();
+      const { db, paths, config } = await seeded();
       const row = db.select().from(book).where(eq(book.title, "Dune")).get();
-      const cache = join(dirname(db.$client.name), "demo-cache", "covers");
-      return { db, bookId: row?.id ?? "", cache };
+      const cache = join(paths.demoCacheDir, "covers");
+      return { db, paths, config, bookId: row?.id ?? "", cache };
     }
     const coverOf = (
       db: Awaited<ReturnType<typeof seeded>>["db"],
@@ -202,21 +194,29 @@ describe("demo seed", () => {
     ) => db.select().from(book).where(eq(book.id, id)).get()?.coverPath;
 
     it("uses a cached cover without asking the catalogues", async () => {
-      const { db, bookId, cache } = await oneBook();
+      const { db, paths, config, bookId, cache } = await oneBook();
       const { mkdir, writeFile } = await import("node:fs/promises");
       await mkdir(cache, { recursive: true });
       await writeFile(join(cache, "9780441172719"), await jpeg());
       const spy = vi.fn(async () => null);
-      await addDemoCovers(db, [{ bookId, isbn: "9780441172719" }], spy);
+      await addDemoCovers(
+        db,
+        paths,
+        config.catalogues,
+        [{ bookId, isbn: "9780441172719" }],
+        spy,
+      );
       expect(coverOf(db, bookId)).toBeTruthy();
       expect(spy).not.toHaveBeenCalled();
     });
 
     it("keeps a fetched cover in the cache", async () => {
-      const { db, bookId, cache } = await oneBook();
+      const { db, paths, config, bookId, cache } = await oneBook();
       const image = await jpeg();
       await addDemoCovers(
         db,
+        paths,
+        config.catalogues,
         [{ bookId, isbn: "9780441172719" }],
         async () => image,
       );
@@ -225,22 +225,30 @@ describe("demo seed", () => {
     });
 
     it("drops a cached cover that cannot be read", async () => {
-      const { db, bookId, cache } = await oneBook();
+      const { db, paths, config, bookId, cache } = await oneBook();
       const { mkdir, writeFile } = await import("node:fs/promises");
       await mkdir(cache, { recursive: true });
       const file = join(cache, "9780441172719");
       await writeFile(file, "not an image");
       const spy = vi.fn(async () => null);
-      await addDemoCovers(db, [{ bookId, isbn: "9780441172719" }], spy);
+      await addDemoCovers(
+        db,
+        paths,
+        config.catalogues,
+        [{ bookId, isbn: "9780441172719" }],
+        spy,
+      );
       expect(coverOf(db, bookId)).toBeNull();
       expect(existsSync(file)).toBe(false);
       expect(spy).not.toHaveBeenCalled();
     });
 
     it("leaves the book without a cover when the lookup fails", async () => {
-      const { db, bookId } = await oneBook();
+      const { db, paths, config, bookId } = await oneBook();
       await addDemoCovers(
         db,
+        paths,
+        config.catalogues,
         [{ bookId, isbn: "9780441172719" }],
         async () => null,
       );

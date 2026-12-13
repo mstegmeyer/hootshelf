@@ -1,7 +1,8 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
-import { folders, loadConfig, version, webRoot } from "./config.ts";
+import { systemClock } from "./clock.ts";
+import { demoRequested, loadConfig, loadPaths, version } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
 import { estimateMissingPageCountsOnce } from "./features/books/files.ts";
 import { addDemoCovers } from "./features/demo/covers.ts";
@@ -10,35 +11,33 @@ import { forgetDemo, resetForDemo } from "./features/demo/reset.ts";
 import { seedDemo } from "./features/demo/seed.ts";
 import { removeLegacyUploadsOnce } from "./features/uploads/service.ts";
 
+const paths = loadPaths();
 // Before loadConfig, which would create files an unmarked folder must not get.
-if (process.env.DEMO === "on") resetForDemo(folders());
-else forgetDemo(folders());
-const config = loadConfig();
-const db = openDatabase(config.dataDir);
+if (demoRequested()) resetForDemo(paths);
+else forgetDemo(paths);
+const config = loadConfig(paths);
+const clock = systemClock;
+const db = openDatabase(paths.dataDir);
 const auth = createAuth(db, config);
 if (config.demo) {
-  const printed = await seedDemo(db, auth, config, serverToday());
-  void addDemoCovers(db, printed);
+  const printed = await seedDemo(
+    { config, paths, clock, db, auth },
+    serverToday(clock),
+  );
+  void addDemoCovers(db, paths, config.catalogues, printed);
   console.log("Demo library ready");
 }
 // Books whose EPUB arrived before page counts were estimated.
-void estimateMissingPageCountsOnce(db, config.dataDir, config.ebookDir).catch(
-  (error) => console.warn(`Page counts not estimated: ${error}`),
+void estimateMissingPageCountsOnce(db, paths).catch((error) =>
+  console.warn(`Page counts not estimated: ${error}`),
 );
-void removeLegacyUploadsOnce(db, config.dataDir).catch((error) =>
+void removeLegacyUploadsOnce(db, paths).catch((error) =>
   console.warn(`Legacy uploads folder not removed: ${error}`),
 );
-const production = process.env.NODE_ENV === "production";
 
 const server = serve(
   {
-    fetch: createApp(db, auth, {
-      ebookDir: config.ebookDir,
-      audiobookDir: config.audiobookDir,
-      buyLink: config.buyLink,
-      demo: config.demo,
-      webRoot: production ? webRoot : undefined,
-    }).fetch,
+    fetch: createApp({ config, paths, clock, db, auth }).fetch,
     port: config.port,
   },
   (info) => console.log(`Hootshelf ${version} listening on port ${info.port}`),

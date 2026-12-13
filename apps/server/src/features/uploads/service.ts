@@ -14,6 +14,8 @@ import { basename, dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { ApiError } from "../../api/errors.ts";
+import type { Clock } from "../../clock.ts";
+import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { getMeta, setMeta } from "../../db/meta.ts";
 import { isAudioFile } from "../audiobooks/read.ts";
@@ -25,9 +27,8 @@ import {
   type Staged,
   stagedCover,
   uploadEntry,
-  uploadsFolder,
 } from "../audiobooks/staged.ts";
-import { type Dirs, storeAudiobook } from "../audiobooks/store.ts";
+import { storeAudiobook } from "../audiobooks/store.ts";
 import {
   type AnyFileFormat,
   attachFile,
@@ -57,9 +58,9 @@ const notComplete = () =>
 const isEbookName = (name: string) => /\.(epub|pdf)$/i.test(name);
 
 /** Where the upload lives: a folder for sent files, a file for an import entry. */
-function pathsOf(audiobookDir: string, id: string) {
+function pathsOf(paths: Paths, id: string) {
   if (!uploadId.test(id)) throw notFound();
-  const base = join(audiobookDir, uploadsFolder, id);
+  const base = join(paths.uploadsDir, id);
   return { folder: base, reference: `${base}${importSuffix}` };
 }
 
@@ -67,8 +68,8 @@ type Found =
   | { kind: "sent"; folder: string }
   | { kind: "import"; name: string };
 
-async function find(audiobookDir: string, id: string): Promise<Found> {
-  const { folder, reference } = pathsOf(audiobookDir, id);
+async function find(paths: Paths, id: string): Promise<Found> {
+  const { folder, reference } = pathsOf(paths, id);
   if ((await stat(folder).catch(() => null))?.isDirectory()) {
     return { kind: "sent", folder };
   }
@@ -85,13 +86,13 @@ async function newestChange(path: string) {
   return newest;
 }
 
-async function deleteStaleUploads(audiobookDir: string) {
-  const root = join(audiobookDir, uploadsFolder);
+async function deleteStaleUploads(paths: Paths, clock: Clock) {
+  const root = paths.uploadsDir;
   const names = await readdir(root).catch(() => [] as string[]);
   for (const name of names) {
     const path = join(root, name);
     const newest = await newestChange(path).catch(() => null);
-    if (newest !== null && Date.now() - newest > uploadMaxAge) {
+    if (newest !== null && clock.now() - newest > uploadMaxAge) {
       await rm(path, { recursive: true, force: true });
     }
   }
@@ -102,16 +103,17 @@ async function deleteStaleUploads(audiobookDir: string) {
  * import folder named `from.import`. Uploads nothing touched for a day go.
  */
 export async function createUpload(
-  audiobookDir: string,
+  paths: Paths,
+  clock: Clock,
   from: { import?: string } = {},
 ) {
-  await deleteStaleUploads(audiobookDir);
+  await deleteStaleUploads(paths, clock);
   const id = randomUUID();
-  const { folder, reference } = pathsOf(audiobookDir, id);
+  const { folder, reference } = pathsOf(paths, id);
   if (from.import === undefined) {
     await mkdir(folder, { recursive: true });
   } else {
-    await importEntry(audiobookDir, from.import);
+    await importEntry(paths, from.import);
     await mkdir(dirname(reference), { recursive: true });
     await writeFile(reference, from.import);
   }
@@ -120,26 +122,24 @@ export async function createUpload(
 
 /** An upload that holds `bytes` as the file `name`, as if it had been sent. */
 export async function createUploadOf(
-  audiobookDir: string,
+  paths: Paths,
+  clock: Clock,
   name: string,
   bytes: Uint8Array,
 ) {
-  const id = await createUpload(audiobookDir);
-  await writeFile(
-    join(pathsOf(audiobookDir, id).folder, safeName(name)),
-    bytes,
-  );
+  const id = await createUpload(paths, clock);
+  await writeFile(join(pathsOf(paths, id).folder, safeName(name)), bytes);
   return id;
 }
 
 /** The upload's files; a file that is not complete holds `size` bytes so far. */
-export async function uploadState(audiobookDir: string, id: string) {
-  const found = await find(audiobookDir, id);
+export async function uploadState(paths: Paths, id: string) {
+  const found = await find(paths, id);
   const files = [];
   if (found.kind === "import") {
-    const entry = await importEntry(audiobookDir, found.name);
-    const { root, files: paths } = await audioOf(audiobookDir, entry);
-    for (const path of paths.sort()) {
+    const entry = await importEntry(paths, found.name);
+    const { root, files: audio } = await audioOf(paths, entry);
+    for (const path of audio.sort()) {
       const { size } = await stat(join(root, path));
       files.push({ name: path, size, complete: true });
     }
@@ -202,14 +202,14 @@ function limitOf(path: string, demo: boolean) {
  * An upload holds audio files, or one e-book.
  */
 export async function appendPiece(
-  audiobookDir: string,
+  paths: Paths,
   id: string,
   name: string,
   at: { offset: number; total: number },
   body: ReadableStream<Uint8Array>,
   demo = false,
 ) {
-  const found = await find(audiobookDir, id);
+  const found = await find(paths, id);
   if (found.kind === "import") {
     throw new ApiError(
       400,
@@ -320,15 +320,15 @@ export type Opened =
  */
 export async function openUpload(
   db: Db,
-  audiobookDir: string,
+  paths: Paths,
   id: string,
 ): Promise<Opened> {
-  const found = await find(audiobookDir, id);
+  const found = await find(paths, id);
   if (found.kind === "import") {
-    const entry = await importEntry(audiobookDir, found.name);
+    const entry = await importEntry(paths, found.name);
     return {
       kind: "audiobook",
-      staged: await readStaged(db, audiobookDir, entry),
+      staged: await readStaged(db, paths, entry),
     };
   }
   const files = await filesIn(found.folder);
@@ -345,7 +345,7 @@ export async function openUpload(
   }
   return {
     kind: "audiobook",
-    staged: await readStaged(db, audiobookDir, uploadEntry(found.folder)),
+    staged: await readStaged(db, paths, uploadEntry(found.folder)),
   };
 }
 
@@ -368,8 +368,8 @@ function imageTypeOf(bytes: Uint8Array) {
 }
 
 /** The cover the upload brings: an EPUB's, or an audiobook's picture. */
-export async function uploadCover(db: Db, audiobookDir: string, id: string) {
-  const opened = await openUpload(db, audiobookDir, id);
+export async function uploadCover(db: Db, paths: Paths, id: string) {
+  const opened = await openUpload(db, paths, id);
   if (opened.kind === "ebook") {
     const cover = opened.upload.epub?.cover;
     return cover ? { bytes: cover, type: imageTypeOf(cover) } : null;
@@ -381,8 +381,8 @@ export async function uploadCover(db: Db, audiobookDir: string, id: string) {
  * Deletes the upload. An import entry is the user's own and stays where it
  * is; adding moves it away. An upload that is gone already is no error.
  */
-export async function discardUpload(audiobookDir: string, id: string) {
-  const { folder, reference } = pathsOf(audiobookDir, id);
+export async function discardUpload(paths: Paths, id: string) {
+  const { folder, reference } = pathsOf(paths, id);
   await rm(folder, { recursive: true, force: true });
   await rm(reference, { force: true });
 }
@@ -396,32 +396,26 @@ export type Pending = {
 
 export async function pendingUpload(
   db: Db,
-  dirs: Dirs,
+  paths: Paths,
+  clock: Clock,
   userId: string,
   id: string,
 ): Promise<Pending> {
-  const opened = await openUpload(db, dirs.audiobookDir, id);
-  const discard = () => discardUpload(dirs.audiobookDir, id);
+  const opened = await openUpload(db, paths, id);
+  const discard = () => discardUpload(paths, id);
   if (opened.kind === "ebook") {
     const { upload } = opened;
     return {
       format: upload.format,
       attach: (bookId, replace) =>
-        attachFile(db, dirs.ebookDir, userId, bookId, upload, replace),
+        attachFile(db, paths, clock, userId, bookId, upload, replace),
       discard,
     };
   }
   return {
     format: "audio",
     attach: (bookId, replace) =>
-      storeAudiobook(
-        db,
-        dirs.audiobookDir,
-        userId,
-        bookId,
-        opened.staged,
-        replace,
-      ),
+      storeAudiobook(db, paths, clock, userId, bookId, opened.staged, replace),
     discard,
   };
 }
@@ -429,8 +423,8 @@ export async function pendingUpload(
 const legacyUploadsRemovedKey = "legacy_uploads_removed";
 
 /** Removes the pre-1.0 `DATA_DIR/uploads` folder once. */
-export async function removeLegacyUploadsOnce(db: Db, dataDir: string) {
+export async function removeLegacyUploadsOnce(db: Db, paths: Paths) {
   if (getMeta(db, legacyUploadsRemovedKey)) return;
-  await rm(join(dataDir, "uploads"), { recursive: true, force: true });
+  await rm(join(paths.dataDir, "uploads"), { recursive: true, force: true });
   setMeta(db, legacyUploadsRemovedKey, "1");
 }

@@ -88,7 +88,7 @@ export const usersRoutes = router
     async (c) => {
       const { id } = c.req.valid("param");
       const { password } = c.req.valid("json");
-      await assertChangeable(c.var.db, c.var.demo, id);
+      await assertChangeable(c.var.db, c.var.config.demo, id);
       await setPassword(c.var.auth, c.req.raw.headers, id, password);
       return c.body(null, 204);
     },
@@ -113,8 +113,8 @@ export const usersRoutes = router
     async (c) => {
       const { id } = c.req.valid("param");
       const { role } = c.req.valid("json");
-      await assertChangeable(c.var.db, c.var.demo, id);
-      return c.json(await setRole(c.var.db, id, role), 200);
+      await assertChangeable(c.var.db, c.var.config.demo, id);
+      return c.json(await setRole(c.var.db, c.var.clock, id, role), 200);
     },
   )
   .openapi(
@@ -130,8 +130,8 @@ export const usersRoutes = router
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      await assertChangeable(c.var.db, c.var.demo, id);
-      await removeUser(c.var.db, c.var.user.id, id);
+      await assertChangeable(c.var.db, c.var.config.demo, id);
+      await removeUser(c.var.db, c.var.paths, c.var.user.id, id);
       return c.body(null, 204);
     },
   );

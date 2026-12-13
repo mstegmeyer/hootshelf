@@ -248,7 +248,7 @@ export const readingRoutes = createRouter()
       const { bookId } = c.req.valid("param");
       const { id } = c.var.user;
       const { status, date, ...replay } = c.req.valid("json");
-      setStatus(c.var.db, id, bookId, status, date, replay);
+      setStatus(c.var.db, c.var.clock, id, bookId, status, date, replay);
       return c.json(getMyReading(c.var.db, id, bookId), 200);
     },
   )
@@ -268,7 +268,10 @@ export const readingRoutes = createRouter()
     }),
     async (c) => {
       const { bookId } = c.req.valid("param");
-      return c.json(await clearStatus(c.var.db, c.var.user.id, bookId), 200);
+      return c.json(
+        await clearStatus(c.var.db, c.var.paths, c.var.user.id, bookId),
+        200,
+      );
     },
   )
   .openapi(
@@ -423,7 +426,13 @@ export const readingRoutes = createRouter()
     (c) => {
       const { fileId } = c.req.valid("param");
       return c.json(
-        savePosition(c.var.db, c.var.user.id, fileId, c.req.valid("json")),
+        savePosition(
+          c.var.db,
+          c.var.user.id,
+          fileId,
+          c.req.valid("json"),
+          c.var.clock,
+        ),
         200,
       );
     },

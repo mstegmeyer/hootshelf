@@ -75,7 +75,7 @@ export const filesRoutes = createRouter()
         );
       }
       return sendFile(c, {
-        path: join(c.var.ebookDir, file.path),
+        path: join(c.var.paths.ebookDir, file.path),
         type: mediaTypes[file.format],
         sha256: file.sha256,
         name: downloadName(file.path),
@@ -118,7 +118,7 @@ export const filesRoutes = createRouter()
       const { fileId, position } = c.req.valid("param");
       const { track, folder } = findTrack(c.var.db, fileId, position);
       return sendFile(c, {
-        path: join(c.var.audiobookDir, folder, track.path),
+        path: join(c.var.paths.audiobookDir, folder, track.path),
         type: audioMediaType(track.path),
         sha256: track.sha256,
       });
@@ -140,14 +140,8 @@ export const filesRoutes = createRouter()
     }),
     async (c) => {
       const file = findFileById(c.var.db, c.req.valid("param").fileId);
-      const { ebookDir, audiobookDir } = c.var;
       return c.json(
-        await removeFile(
-          c.var.db,
-          { ebookDir, audiobookDir },
-          file.bookId,
-          file.id,
-        ),
+        await removeFile(c.var.db, c.var.paths, file.bookId, file.id),
         200,
       );
     },

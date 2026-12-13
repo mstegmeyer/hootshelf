@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { Clock } from "../../clock.ts";
 import { readingPosition } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+import { testClock } from "../../test/clock.ts";
 import { buildEpub } from "../../test/epub.ts";
 import type { Position } from "./positions.ts";
 
-async function setup() {
-  const app = createTestApp();
+async function setup(clock?: Clock) {
+  const app = createTestApp({}, { clock });
   const adminToken = await app.setupAdmin();
   const as = (token: string) => {
     const call = async (path: string, method = "GET", body?: unknown) => {
@@ -117,6 +119,17 @@ describe("reading positions", () => {
     const res = await admin.put(fileId, at(before + 86_400_000));
     expect(res.body.reachedAt).toBeGreaterThanOrEqual(before);
     expect(res.body.reachedAt).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("takes now from the server's clock", async () => {
+    const clock = testClock(Date.UTC(2026, 11, 1));
+    const { admin, addEpub } = await setup(clock);
+    const { fileId } = await addEpub("Dune");
+    const res = await admin.put(fileId, at(Date.UTC(2026, 11, 2)));
+    expect(res.body.reachedAt).toBe(Date.UTC(2026, 11, 1));
+    clock.advance(1000);
+    const later = await admin.put(fileId, at(Date.UTC(2026, 11, 2), 0.5));
+    expect(later.body.reachedAt).toBe(Date.UTC(2026, 11, 1) + 1000);
   });
 
   it("stores a time of zero but lets any later one win", async () => {

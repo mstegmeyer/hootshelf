@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, lt, or, type SQL, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
+import type { Clock } from "../../clock.ts";
 import type { Db } from "../../db/client.ts";
 import { bookFile, readingPosition } from "../../db/schema.ts";
 
@@ -66,8 +67,9 @@ export function savePosition(
   userId: string,
   fileId: string,
   input: { locator: string; fraction: number; reachedAt: number },
-  now = Date.now(),
+  clock: Clock,
 ): Position {
+  const now = clock.now();
   return db.transaction((tx) => {
     const file = tx
       .select({ id: bookFile.id })

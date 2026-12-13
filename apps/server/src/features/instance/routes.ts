@@ -74,8 +74,8 @@ export const instanceRoutes = createPublicRouter()
           setupRequired: (await countUsers(c.var.db)) === 0,
           version,
           syncFormats,
-          buyLink: c.var.buyLink,
-          ...(c.var.demo && {
+          buyLink: c.var.config.buyLink,
+          ...(c.var.config.demo && {
             demo: {
               password: demoPassword,
               accounts: demoAccounts.map(({ name, email, role }) => ({

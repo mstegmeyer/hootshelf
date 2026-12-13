@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
+import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book } from "../../db/schema.ts";
-import type { Dirs } from "../audiobooks/store.ts";
+import type { Deps } from "../../deps.ts";
 import type { ContactInput } from "../contacts/service.ts";
 import { borrowBook } from "../loans/service.ts";
 import { downloadCover } from "../metadata/service.ts";
@@ -36,7 +37,13 @@ export type AddInput = BookInput &
     sources?: SourceName[];
   };
 
-async function storeCover(db: Db, bookId: string, coverUrl: string) {
+async function storeCover(
+  db: Db,
+  paths: Paths,
+  catalogues: Catalogues,
+  bookId: string,
+  coverUrl: string,
+) {
   const current = db
     .select({ coverPath: book.coverPath })
     .from(book)
@@ -44,8 +51,8 @@ async function storeCover(db: Db, bookId: string, coverUrl: string) {
     .get();
   if (current?.coverPath) return;
   try {
-    const { bytes } = await downloadCover(coverUrl);
-    await saveCover(db, bookId, bytes);
+    const { bytes } = await downloadCover(catalogues, coverUrl);
+    await saveCover(db, paths, bookId, bytes);
   } catch (error) {
     console.warn(`Cover for book ${bookId} not stored: ${error}`);
   }
@@ -58,13 +65,12 @@ async function storeCover(db: Db, bookId: string, coverUrl: string) {
  * cover is downloaded; without one, the book takes the upload's.
  */
 export async function addBook(
-  db: Db,
-  dirs: Dirs,
+  { db, paths, clock, config }: Pick<Deps, "db" | "paths" | "clock" | "config">,
   userId: string,
   input: AddInput,
 ) {
   const upload = input.upload
-    ? await pendingUpload(db, dirs, userId, input.upload)
+    ? await pendingUpload(db, paths, clock, userId, input.upload)
     : undefined;
 
   const bookId = db.transaction(() => {
@@ -86,17 +92,19 @@ export async function addBook(
         startedOn: input.borrowedOn,
       });
     }
-    if (input.wantToRead) setStatus(db, userId, id, "want", null);
+    if (input.wantToRead) setStatus(db, clock, userId, id, "want", null);
     return id;
   });
 
-  if (input.coverUrl) await storeCover(db, bookId, input.coverUrl);
+  if (input.coverUrl) {
+    await storeCover(db, paths, config.catalogues, bookId, input.coverUrl);
+  }
   if (upload) {
     try {
       await upload.attach(bookId);
     } catch (error) {
       // A book created only to hold the file must not stay behind without it.
-      await deleteBookIfUnreferenced(db, bookId);
+      await deleteBookIfUnreferenced(db, paths, bookId);
       throw error;
     }
     await upload.discard();

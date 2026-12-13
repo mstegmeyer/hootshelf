@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
+import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book, contact, copy, loan } from "../../db/schema.ts";
 import { coverUrls } from "../books/covers.ts";
@@ -288,8 +289,8 @@ export function updateLoan(db: Db, id: string, changes: LoanChanges) {
 }
 
 /** Deletes a loan record; a book that nothing refers to any more goes too. */
-export async function deleteLoan(db: Db, id: string) {
+export async function deleteLoan(db: Db, paths: Paths, id: string) {
   const found = findLoan(db, id);
   await db.delete(loan).where(eq(loan.id, id));
-  await deleteBookIfUnreferenced(db, found.bookId);
+  await deleteBookIfUnreferenced(db, paths, found.bookId);
 }

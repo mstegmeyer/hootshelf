@@ -3,6 +3,8 @@ import { and, asc, eq, gt, or } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Auth, Role } from "../../auth.ts";
+import type { Clock } from "../../clock.ts";
+import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { reading, user } from "../../db/schema.ts";
 import { deleteBookIfUnreferenced } from "../books/service.ts";
@@ -106,12 +108,17 @@ async function assertNotLastAdmin(db: Db, target: { role: string | null }) {
   }
 }
 
-export async function setRole(db: Db, userId: string, role: Role) {
+export async function setRole(
+  db: Db,
+  clock: Clock,
+  userId: string,
+  role: Role,
+) {
   const target = await findUser(db, userId);
   if (role === "member") await assertNotLastAdmin(db, target);
   const [updated] = await db
     .update(user)
-    .set({ role, updatedAt: new Date() })
+    .set({ role, updatedAt: new Date(clock.now()) })
     .where(eq(user.id, userId))
     .returning();
   return toDto(updated ?? target);
@@ -121,7 +128,12 @@ export async function setRole(db: Db, userId: string, role: Role) {
  * Removes a user with their reading history and sessions. Books and copies
  * they added stay; a book that only their reading history kept is deleted.
  */
-export async function removeUser(db: Db, actorId: string, userId: string) {
+export async function removeUser(
+  db: Db,
+  paths: Paths,
+  actorId: string,
+  userId: string,
+) {
   if (userId === actorId) {
     throw new ApiError(
       409,
@@ -135,7 +147,7 @@ export async function removeUser(db: Db, actorId: string, userId: string) {
     .where(eq(reading.userId, userId))
     .returning({ bookId: reading.bookId });
   for (const bookId of new Set(readings.map((r) => r.bookId))) {
-    await deleteBookIfUnreferenced(db, bookId);
+    await deleteBookIfUnreferenced(db, paths, bookId);
   }
   await db.delete(user).where(eq(user.id, userId));
 }

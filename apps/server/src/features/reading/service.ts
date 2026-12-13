@@ -16,6 +16,8 @@ import {
 } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
+import type { Clock } from "../../clock.ts";
+import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book, reading, readingProgress, user } from "../../db/schema.ts";
 import { coverUrls } from "../books/covers.ts";
@@ -158,8 +160,8 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
 }
 
 /** A new row must sort after the current one even within the same millisecond. */
-const nextCreatedAt = (current?: { createdAt: number }) =>
-  Math.max(Date.now(), (current?.createdAt ?? 0) + 1);
+const nextCreatedAt = (clock: Clock, current?: { createdAt: number }) =>
+  Math.max(clock.now(), (current?.createdAt ?? 0) + 1);
 
 /**
  * `date` is the day of the change in the reader's calendar, which starting to
@@ -167,6 +169,7 @@ const nextCreatedAt = (current?: { createdAt: number }) =>
  */
 export function setStatus(
   db: Db,
+  clock: Clock,
   userId: string,
   bookId: string,
   status: ActiveStatus,
@@ -202,7 +205,7 @@ export function setStatus(
           status,
           startedOn: status === "reading" ? date : null,
           endedOn: status === "abandoned" ? date : null,
-          createdAt: nextCreatedAt(current),
+          createdAt: nextCreatedAt(clock, current),
         })
         .run();
     } else if (current.status !== status) {
@@ -534,12 +537,17 @@ function raiseAutomaticProgress(
  * Removes the current read-through with its progress, so an earlier one
  * becomes current again. Deletes the book when nothing refers to it any more.
  */
-export async function clearStatus(db: Db, userId: string, bookId: string) {
+export async function clearStatus(
+  db: Db,
+  paths: Paths,
+  userId: string,
+  bookId: string,
+) {
   findBook(db, bookId);
   const [current] = readThroughs(db, userId, bookId);
   if (!current) throw new ApiError(404, "not_found", "No reading status");
   db.delete(reading).where(eq(reading.id, current.id)).run();
-  const { kept } = await deleteBookIfUnreferenced(db, bookId);
+  const { kept } = await deleteBookIfUnreferenced(db, paths, bookId);
   return { bookKept: kept };
 }
 
