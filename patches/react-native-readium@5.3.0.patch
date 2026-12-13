@@ -74,8 +74,30 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..06b05240bde0921d35186a6cbf990f61
            onPublicationReady?.invoke(PublicationReadyEvent(
              tableOfContents = flattenReadiumLinks(event.tableOfContents).toTypedArray(),
              positions = event.positions.map { readiumLocatorToNitro(it) }.toTypedArray(),
+diff --git a/android/src/main/java/com/reactnativereadium/reader/BaseReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/BaseReaderFragment.kt
+index 2f3fecec2da207f4b4726f0d2f20a8495dd05639..d83512d3997cb0253999aedc37d13fb1c69c5947 100644
+--- a/android/src/main/java/com/reactnativereadium/reader/BaseReaderFragment.kt
++++ b/android/src/main/java/com/reactnativereadium/reader/BaseReaderFragment.kt
+@@ -83,9 +83,14 @@ abstract class BaseReaderFragment : Fragment() {
+       )
+     }
+ 
+-    navigator.currentLocator
+-      .onEach { channel.send(ReaderViewModel.Event.LocatorUpdate(it)) }
+-      .launchIn(viewScope)
++    // Hootshelf: an EPUB reports through EpubReaderFragment.reportLocation, once per laid-out
++    // page. This flow starts with the initial locator, so the app would get that one first and
++    // the computed place after it, and take the second for a page turn.
++    if (navigator !is org.readium.r2.navigator.epub.EpubNavigatorFragment) {
++      navigator.currentLocator
++        .onEach { channel.send(ReaderViewModel.Event.LocatorUpdate(it)) }
++        .launchIn(viewScope)
++    }
+ 
+     // Apply any pending decorations now that navigator is ready
+     pendingDecorations?.let { applyDecorations(it) }
 diff --git a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
-index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..0c46aee115742e859d0f66d6f71739c4ea93fb09 100644
+index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9b4bdca67 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 @@ -14,7 +14,11 @@ import androidx.fragment.app.commitNow
@@ -108,12 +130,25 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..0c46aee115742e859d0f66d6f71739c4
  import org.readium.r2.shared.publication.services.search.SearchIterator
  import org.readium.r2.shared.publication.services.search.SearchService
  import org.readium.r2.shared.publication.services.search.search
-@@ -64,6 +73,15 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -64,6 +73,28 @@ class EpubReaderFragment : VisualReaderFragment() {
      @OptIn(ExperimentalReadiumApi::class)
      private var tapInputListener: InputListener? = null
  
 +    @OptIn(ExperimentalReadiumApi::class)
 +    private var centerTapListener: InputListener? = null
++
++    private var lastReportedLocator: Locator? = null
++
++    /**
++     * Hootshelf: the navigator calls this after each place it works out, also when that equals
++     * the one before (which its StateFlow would swallow), so a book that opens at its start
++     * still reports once. Nothing is reported before the first page is laid out.
++     */
++    private fun reportLocation(locator: Locator) {
++        if (locator == lastReportedLocator) return
++        lastReportedLocator = locator
++        channel.send(ReaderViewModel.Event.LocatorUpdate(locator))
++    }
 +
 +    /** Hootshelf: a tap between the page-turning edges. Set by HybridReadiumView. */
 +    var onCenterTap: (() -> Unit)? = null
@@ -124,7 +159,19 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..0c46aee115742e859d0f66d6f71739c4
      private lateinit var userPreferences: EpubPreferences
  
      // Accessibility
-@@ -227,6 +245,27 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -212,6 +243,11 @@ class EpubReaderFragment : VisualReaderFragment() {
+             navigatorFactory.createFragmentFactory(
+               initialLocator = model.initialLocation,
+               initialPreferences = userPreferences,
++              paginationListener = object : EpubNavigatorFragment.PaginationListener {
++                override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
++                  reportLocation(locator)
++                }
++              },
+               configuration = EpubNavigatorFragment.Configuration {
+                 if (selectionActions.isNotEmpty()) {
+                   selectionActionModeCallback = customSelectionActionModeCallback
+@@ -227,6 +263,27 @@ class EpubReaderFragment : VisualReaderFragment() {
                  // (40dp portrait, 20dp landscape, Readium's own dimension);
                  // what it no longer does is guess at the window.
                  shouldApplyInsetsPadding = false
@@ -152,7 +199,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..0c46aee115742e859d0f66d6f71739c4
                }
              )
  
-@@ -254,6 +293,17 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -254,6 +311,17 @@ class EpubReaderFragment : VisualReaderFragment() {
          tapInputListener = tapListener
          navigatorFragment.addInputListener(tapListener)
  
@@ -170,7 +217,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..0c46aee115742e859d0f66d6f71739c4
          applyPendingPreferencesIfNeeded()
  
          return view
-@@ -264,6 +314,8 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -264,6 +332,8 @@ class EpubReaderFragment : VisualReaderFragment() {
          // Via the nullable field: onCreateView can fail before navigatorFragment is assigned.
          tapInputListener?.let { navigatorFragment.removeInputListener(it) }
          tapInputListener = null
@@ -179,7 +226,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..0c46aee115742e859d0f66d6f71739c4
          super.onDestroyView()
      }
  
-@@ -271,6 +323,47 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -271,6 +341,47 @@ class EpubReaderFragment : VisualReaderFragment() {
          super.onViewCreated(view, savedInstanceState)
          applyReadingMargin(R.dimen.rnr_reader_vertical_padding)
          viewLifecycleOwner.lifecycleScope.launch { followNavigatorColors() }
@@ -227,7 +274,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..0c46aee115742e859d0f66d6f71739c4
      }
  
      /**
-@@ -429,6 +522,9 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -429,6 +540,9 @@ class EpubReaderFragment : VisualReaderFragment() {
           */
          private const val PAGE_REPAINT_TIMEOUT_MS = 500L
  
