@@ -58,7 +58,6 @@ export function PdfEngine(props: EngineProps) {
       goTo(target) {
         const page = pageOf(target);
         if (page === null || !view.current) return;
-        jumping.current = true;
         void view.current.goToPage(page);
       },
       search: async (query) =>
@@ -99,6 +98,7 @@ export function PdfEngine(props: EngineProps) {
           latest.current.onJumping();
           jumping.current = true;
         }
+        // A jump inside the spread on screen is not an arrival: no way back is offered.
         if (first === shownFirst.current && !jumping.current) return;
         shownFirst.current = first;
         jumping.current = false;
