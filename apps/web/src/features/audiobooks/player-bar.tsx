@@ -1,0 +1,328 @@
+import { Link } from "@tanstack/react-router";
+import { ChevronDown, Pause, Play, RotateCcw, RotateCw, X } from "lucide-react";
+import { Slider } from "radix-ui";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "../../components/ui/button";
+import { Dialog, DialogContent } from "../../components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
+import { cn } from "../../lib/cn";
+import { clock } from "../../lib/duration";
+import { useFormat } from "../../lib/format";
+import { BookCover } from "../books/book-cover";
+import { DateDialog } from "../reading/date-dialog";
+import { todayIso } from "../reading/queries";
+import { ChapterList, useChapterName } from "./chapter-list";
+import {
+  backMs,
+  forwardMs,
+  type PlayerBook,
+  speeds,
+  usePlayer,
+} from "./player";
+import { chapterAt } from "./timeline";
+
+const iconButton =
+  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-sidebar md:size-10";
+
+function useNow() {
+  const { line, time, book } = usePlayer();
+  const chapterName = useChapterName();
+  if (!line || !book) return null;
+  const chapter = chapterAt(line, time);
+  return {
+    book,
+    chapter,
+    name: chapterName(chapter),
+    ended: time >= line.duration,
+  };
+}
+
+function Cover({ book, size }: { book: PlayerBook; size: "spine" | "page" }) {
+  return (
+    <BookCover
+      id={book.id}
+      title={book.title}
+      authors={book.authors}
+      imageUrl={book.coverUrl}
+      size={size}
+    />
+  );
+}
+
+function PlayPause({ className }: { className?: string }) {
+  const { t } = useTranslation("audiobooks");
+  const { isPlaying, toggle } = usePlayer();
+  const Icon = isPlaying ? Pause : Play;
+  return (
+    <button
+      type="button"
+      aria-label={isPlaying ? t("player.pause") : t("player.play")}
+      onClick={toggle}
+      className={cn(
+        "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover",
+        className,
+      )}
+    >
+      <Icon aria-hidden size={20} fill="currentColor" />
+    </button>
+  );
+}
+
+function Skips() {
+  const { t } = useTranslation("audiobooks");
+  const { skip } = usePlayer();
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={t("player.back")}
+        onClick={() => skip(-backMs)}
+        className={iconButton}
+      >
+        <RotateCcw aria-hidden size={20} />
+        <span aria-hidden className="absolute font-semibold text-[8px]">
+          15
+        </span>
+      </button>
+      <PlayPause />
+      <button
+        type="button"
+        aria-label={t("player.forward")}
+        onClick={() => skip(forwardMs)}
+        className={iconButton}
+      >
+        <RotateCw aria-hidden size={20} />
+        <span aria-hidden className="absolute font-semibold text-[8px]">
+          30
+        </span>
+      </button>
+    </>
+  );
+}
+
+/** The scrubber over the current chapter, with the time into it and what is left. */
+function Scrubber({ className }: { className?: string }) {
+  const { t } = useTranslation("audiobooks");
+  const { time, seek } = usePlayer();
+  const now = useNow();
+  if (!now) return null;
+  const { start, end } = now.chapter;
+  const max = Math.max(end, start + 1);
+  const value = Math.min(Math.max(time, start), max);
+
+  return (
+    <div className={cn("flex min-w-0 items-center gap-3", className)}>
+      <span className="w-14 text-right text-ink-muted text-xs tabular-nums">
+        {clock(value - start)}
+      </span>
+      <Slider.Root
+        min={start}
+        max={max}
+        step={1000}
+        value={[value]}
+        onValueChange={([next]) => seek(next ?? start)}
+        className="relative flex h-6 min-w-24 flex-1 touch-none select-none items-center"
+      >
+        <Slider.Track className="relative h-1 grow rounded-full bg-border">
+          <Slider.Range className="absolute h-full rounded-full bg-accent" />
+        </Slider.Track>
+        <Slider.Thumb
+          aria-label={t("player.position")}
+          aria-valuetext={clock(value - start)}
+          className="block size-4 cursor-pointer rounded-full bg-accent shadow focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+        />
+      </Slider.Root>
+      <span className="w-14 text-ink-muted text-xs tabular-nums">
+        −{clock(max - value)}
+      </span>
+    </div>
+  );
+}
+
+function SpeedMenu() {
+  const { t } = useTranslation("audiobooks");
+  const format = useFormat();
+  const { rate, setRate } = usePlayer();
+  const label = (speed: number) => `${format.number(speed)}×`;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          aria-label={t("player.speed")}
+          className="px-2.5 tabular-nums"
+        >
+          {label(rate)}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuRadioGroup
+          value={String(rate)}
+          onValueChange={(value) => setRate(Number(value))}
+        >
+          {speeds.map((speed) => (
+            <DropdownMenuRadioItem key={speed} value={String(speed)}>
+              {label(speed)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function CloseButton() {
+  const { t } = useTranslation("audiobooks");
+  const { close } = usePlayer();
+  return (
+    <button
+      type="button"
+      aria-label={t("player.close")}
+      onClick={close}
+      className={iconButton}
+    >
+      <X aria-hidden size={20} />
+    </button>
+  );
+}
+
+/** What the bar says instead of the scrubber when the audio cannot play or has ended. */
+function Status({ className }: { className?: string }) {
+  const { t } = useTranslation("audiobooks");
+  const { failed } = usePlayer();
+  const now = useNow();
+  if (failed) {
+    return (
+      <p role="alert" className={cn("text-danger text-sm", className)}>
+        {t("player.failed")}
+      </p>
+    );
+  }
+  if (!now?.ended) return null;
+  return (
+    <div className={cn("flex flex-wrap items-center gap-3", className)}>
+      <p className="text-sm">{t("player.ended")}</p>
+      <DateDialog
+        bookId={now.book.id}
+        kind="finish"
+        value={todayIso()}
+        trigger={<Button className="h-9">{t("player.finish")}</Button>}
+      />
+    </div>
+  );
+}
+
+function DesktopBar() {
+  const { t } = useTranslation("audiobooks");
+  const now = useNow();
+  if (!now) return null;
+  const { book } = now;
+  return (
+    <div className="hidden items-center gap-4 px-6 py-3 md:flex">
+      <Link
+        to="/books/$bookId"
+        params={{ bookId: book.id }}
+        aria-label={t("player.openBook")}
+        className="shrink-0"
+      >
+        <Cover book={book} size="spine" />
+      </Link>
+      <div className="flex w-56 shrink-0 flex-col">
+        <span className="truncate font-semibold text-sm">{book.title}</span>
+        <span className="truncate text-ink-muted text-xs">
+          <span>{now.name}</span>
+          {book.authors.length > 0 && ` · ${book.authors.join(", ")}`}
+        </span>
+      </div>
+      <div className="relative flex shrink-0 items-center gap-1">
+        <Skips />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-center">
+        <Scrubber />
+        <Status className="justify-center" />
+      </div>
+      <SpeedMenu />
+      <ChapterList />
+      <CloseButton />
+    </div>
+  );
+}
+
+function CompactBar() {
+  const { t } = useTranslation(["audiobooks", "common"]);
+  const [expanded, setExpanded] = useState(false);
+  const now = useNow();
+  if (!now) return null;
+  const { book } = now;
+  return (
+    <div className="flex items-center gap-3 px-3 py-2 md:hidden">
+      <button
+        type="button"
+        aria-label={t("player.expand")}
+        onClick={() => setExpanded(true)}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+      >
+        <Cover book={book} size="spine" />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-semibold text-sm">{now.name}</span>
+          <span className="truncate text-ink-muted text-xs">{book.title}</span>
+        </span>
+      </button>
+      <PlayPause />
+      <Dialog open={expanded} onOpenChange={setExpanded}>
+        <DialogContent
+          title={book.title}
+          closeLabel={t("common:form.cancel")}
+          layout="sheet"
+        >
+          <div className="flex flex-col items-center gap-4">
+            <Cover book={book} size="page" />
+            <p className="font-semibold text-base">{now.name}</p>
+            <Scrubber className="w-full" />
+            <Status />
+            <div className="relative flex items-center gap-4">
+              <Skips />
+            </div>
+            <div className="flex items-center gap-2">
+              <SpeedMenu />
+              <ChapterList />
+              <CloseButton />
+            </div>
+            <Link
+              to="/books/$bookId"
+              params={{ bookId: book.id }}
+              onClick={() => setExpanded(false)}
+              className="flex items-center gap-1 text-sm"
+            >
+              <ChevronDown aria-hidden size={16} className="-rotate-90" />
+              {t("player.openBook")}
+            </Link>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+/** The bar fixed at the bottom of every signed-in page while an audiobook is open. */
+export function PlayerBar() {
+  const { t } = useTranslation("audiobooks");
+  const { playing } = usePlayer();
+  if (!playing) return null;
+  return (
+    <section
+      aria-label={t("player.region")}
+      className="fixed inset-x-0 bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] z-20 border-border border-t bg-surface md:bottom-0 md:left-[232px]"
+    >
+      <DesktopBar />
+      <CompactBar />
+    </section>
+  );
+}

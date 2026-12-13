@@ -1,8 +1,20 @@
 import { Outlet } from "@tanstack/react-router";
+import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
+import { PlayerBar } from "../../features/audiobooks/player-bar";
+import { cn } from "../../lib/cn";
 import { Sidebar } from "./sidebar";
 import { TabBar } from "./tab-bar";
 
 export function AppShell() {
+  return (
+    <PlayerProvider>
+      <Shell />
+    </PlayerProvider>
+  );
+}
+
+function Shell() {
+  const { playing } = usePlayer();
   return (
     <div className="min-h-dvh md:flex">
       {/* Where the page scrolls under the status bar, keep it readable. */}
@@ -13,12 +25,18 @@ export function AppShell() {
       <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 border-border border-r bg-sidebar md:block">
         <Sidebar />
       </aside>
-      <main className="min-w-0 flex-1 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-28 md:px-10 md:pt-8 md:pb-12">
+      <main
+        className={cn(
+          "min-w-0 flex-1 px-4 pt-[max(env(safe-area-inset-top),16px)] md:px-10 md:pt-8",
+          playing ? "pb-44 md:pb-28" : "pb-28 md:pb-12",
+        )}
+      >
         <Outlet />
       </main>
       <div className="md:hidden">
         <TabBar />
       </div>
+      <PlayerBar />
     </div>
   );
 }

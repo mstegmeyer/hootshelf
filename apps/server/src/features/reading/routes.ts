@@ -3,7 +3,7 @@ import { errors, json } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
 import { readingStatuses } from "../../db/schema.ts";
-import { listPositions, savePosition } from "./positions.ts";
+import { listPositions, readPosition, savePosition } from "./positions.ts";
 import {
   addProgress,
   clearStatus,
@@ -388,6 +388,21 @@ export const readingRoutes = createRouter()
     }),
     (c) =>
       c.json(listPositions(c.var.db, c.var.user.id, c.req.valid("query")), 200),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/positions/{fileId}",
+      tags: ["Reading"],
+      summary: "Where the signed-in user is in one file",
+      request: { params: z.object({ fileId: z.string() }) },
+      responses: { 200: json(Position, "What is stored"), ...errors },
+    }),
+    (c) =>
+      c.json(
+        readPosition(c.var.db, c.var.user.id, c.req.valid("param").fileId),
+        200,
+      ),
   )
   .openapi(
     createRoute({

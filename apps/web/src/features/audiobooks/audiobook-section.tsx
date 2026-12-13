@@ -20,6 +20,7 @@ import {
   refreshCatalogue,
 } from "../books/queries";
 import { AddAudiobook, AudiobookError } from "./add-audiobook";
+import { ListenButton } from "./listen-button";
 import { audiobookOf, type StagedAudiobook } from "./queries";
 
 const rowButton =
@@ -185,6 +186,9 @@ function AudiobookRow({ book, file }: { book: BookDetail; file: FileDetail }) {
         )}
       </div>
       <div className="flex gap-2">
+        {!file.missing && (
+          <ListenButton book={book} fileId={file.id} className={rowButton} />
+        )}
         <RemoveAudiobookDialog book={book} file={file} />
       </div>
     </li>

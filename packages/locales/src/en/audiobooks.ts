@@ -42,6 +42,37 @@ const audiobooks = {
     duplicate: "This audiobook is already in the library.",
     incomplete: "The upload is not complete.",
   },
+  listen: "Listen",
+  continue: "Continue listening",
+  player: {
+    play: "Play",
+    pause: "Pause",
+    back: "Back 15 seconds",
+    forward: "Forward 30 seconds",
+    speed: "Speed",
+    chapters: "Chapters",
+    chapter: "Chapter {{number}}",
+    position: "Position in the chapter",
+    close: "Close the player",
+    openBook: "Open the book",
+    expand: "Show the player controls",
+    region: "Audiobook player",
+    finish: "Finish book",
+    ended: "You reached the end.",
+    failed: "This audiobook cannot be played right now.",
+    startListening: "Start listening",
+    listenAgain: "Listen again",
+    pickUp: "Pick up again",
+    justLooking: "Just looking",
+    question: {
+      start: "Are you listening to this book?",
+      startText: "Hootshelf then logs your progress as you listen.",
+      again: "Listen to this book again?",
+      pickUp: "Pick this book up again?",
+      againText:
+        "Hootshelf then goes to the beginning and logs your progress as you listen.",
+    },
+  },
 };
 
 export default audiobooks;

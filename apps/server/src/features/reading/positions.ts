@@ -48,6 +48,19 @@ export function listPositions(
   return toPage(rows, query.limit, (row) => [row.reachedAt, row.fileId]);
 }
 
+export function readPosition(db: Db, userId: string, fileId: string) {
+  const position = selectPosition(db)
+    .where(
+      and(
+        eq(readingPosition.userId, userId),
+        eq(readingPosition.fileId, fileId),
+      ),
+    )
+    .get();
+  if (!position) throw new ApiError(404, "not_found", "Position not found");
+  return position;
+}
+
 export function savePosition(
   db: Db,
   userId: string,

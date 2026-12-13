@@ -18,6 +18,7 @@ async function setup() {
       put: (fileId: string, body: unknown) =>
         call(`/reading/positions/${fileId}`, "PUT", body),
       list: () => call("/reading/positions"),
+      get: (fileId: string) => call(`/reading/positions/${fileId}`),
     };
   };
   const admin = as(adminToken);
@@ -79,6 +80,22 @@ describe("reading positions", () => {
     expect((await member.list()).body.items).toEqual([]);
     await member.put(fileId, at(5000, 0.9));
     expect((await admin.list()).body.items[0].fraction).toBe(0.25);
+  });
+
+  it("reads one position, only the person's own", async () => {
+    const { admin, addEpub, addMember } = await setup();
+    const { bookId, fileId } = await addEpub("Dune");
+    const member = await addMember();
+    expect((await admin.get(fileId)).status).toBe(404);
+    await admin.put(fileId, at(1000));
+    expect((await admin.get(fileId)).body).toEqual({
+      fileId,
+      bookId,
+      ...at(1000),
+    });
+    const other = await member.get(fileId);
+    expect(other.status).toBe(404);
+    expect(other.body.error.code).toBe("not_found");
   });
 
   it("keeps the later position whichever arrives last", async () => {
