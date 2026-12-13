@@ -29,7 +29,6 @@ import {
   loan,
   location,
   reading,
-  readingProgress,
   type readingStatuses,
   user,
 } from "../../db/schema.ts";
@@ -39,6 +38,7 @@ import {
   locationPaths,
   locationWithDescendants,
 } from "../locations/service.ts";
+import { latestEntry, shareOf } from "../reading/share.ts";
 import { coverUrls, deleteCoverFiles } from "./covers.ts";
 import { fold, withFolded } from "./fold.ts";
 import { normalizeIsbn } from "./isbn.ts";
@@ -255,6 +255,7 @@ export async function listLibrary(db: Db, userId: string, query: LibraryQuery) {
       foldedTitle: book.foldedTitle,
       foldedSortKey: book.foldedSortKey,
       pageCount: book.pageCount,
+      duration: book.duration,
       coverPath: book.coverPath,
       createdAt: book.createdAt,
       ebook: sql`${hasFile}`.mapWith(Boolean),
@@ -284,6 +285,7 @@ async function toLibraryItems(
     title: string;
     authors: string[];
     pageCount: number | null;
+    duration: number | null;
     coverPath: string | null;
     ebook: boolean;
     genre: GenreRef | null;
@@ -300,6 +302,7 @@ async function toLibraryItems(
     const own = copies.filter((c) => c.bookId === row.id);
     const available = own.find((c) => c.contactName === null);
     const current = readings.get(row.id);
+    const share = current ? shareOf(current, row) : null;
     return {
       id: row.id,
       title: row.title,
@@ -319,13 +322,8 @@ async function toLibraryItems(
         ? {
             status: current.status,
             progress:
-              current.status === "reading" &&
-              current.page !== null &&
-              row.pageCount
-                ? Math.min(
-                    100,
-                    Math.round((current.page / row.pageCount) * 100),
-                  )
+              current.status === "reading" && share !== null
+                ? Math.round(share * 100)
                 : null,
           }
         : null,
@@ -357,7 +355,7 @@ async function copiesWithLoans(db: Db, bookIds: string[]) {
 async function currentReadings(db: Db, userId: string, bookIds: string[]) {
   const latest = new Map<
     string,
-    { status: ReadingStatus; page: number | null }
+    { status: ReadingStatus; page: number | null; time: number | null }
   >();
   if (bookIds.length === 0) return latest;
   const rows = await db
@@ -367,15 +365,15 @@ async function currentReadings(db: Db, userId: string, bookIds: string[]) {
     .orderBy(desc(reading.createdAt), desc(reading.id));
   for (const row of rows) {
     if (latest.has(row.bookId)) continue;
-    const [progress] = await db
-      .select({ page: readingProgress.page })
-      .from(readingProgress)
-      .where(eq(readingProgress.readingId, row.id))
-      .orderBy(desc(readingProgress.date), desc(readingProgress.page))
-      .limit(1);
+    const progress = db
+      .select(latestEntry)
+      .from(reading)
+      .where(eq(reading.id, row.id))
+      .get();
     latest.set(row.bookId, {
       status: row.status,
       page: progress?.page ?? null,
+      time: progress?.time ?? null,
     });
   }
   return latest;

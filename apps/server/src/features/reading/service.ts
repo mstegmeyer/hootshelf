@@ -20,6 +20,7 @@ import type { Db } from "../../db/client.ts";
 import { book, reading, readingProgress, user } from "../../db/schema.ts";
 import { coverUrls } from "../books/covers.ts";
 import { deleteBookIfUnreferenced, updateBook } from "../books/service.ts";
+import { latestEntry } from "./share.ts";
 
 /** The statuses a user picks directly; "read" is set by finishing. */
 export type ActiveStatus = "want" | "reading" | "abandoned";
@@ -112,11 +113,6 @@ function assertSeen(
   }
 }
 
-// Written out with table names: Drizzle leaves columns unqualified in
-// single-table queries, which would bind them to the subquery's table.
-const lastPage = sql<
-  number | null
->`(select "page" from "reading_progress" where "reading_progress"."reading_id" = "reading"."id" order by "date" desc, "page" desc limit 1)`;
 /** Whether the household owns the read book as a copy or an e-book file. */
 export const owned = sql`(exists (select 1 from "copy" where "copy"."book_id" = "reading"."book_id") or exists (select 1 from "book_file" where "book_file"."book_id" = "reading"."book_id"))`;
 const borrowed = sql`exists (select 1 from "loan" where "loan"."book_id" = "reading"."book_id" and "loan"."direction" = 'borrowed' and "loan"."ended_on" is null)`;
@@ -128,13 +124,13 @@ const borrowedFrom = sql<
 export function getMyReading(db: Db, userId: string, bookId: string) {
   findBook(db, bookId);
   const [current, ...earlier] = readThroughs(db, userId, bookId);
-  const page = current
-    ? (db
-        .select({ page: lastPage })
+  const latest = current
+    ? db
+        .select(latestEntry)
         .from(reading)
         .where(eq(reading.id, current.id))
-        .get()?.page ?? null)
-    : null;
+        .get()
+    : undefined;
   const onWishlist =
     current?.status === "want" &&
     db
@@ -150,7 +146,8 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
           startedOn: current.startedOn,
           endedOn: current.endedOn,
           createdAt: current.createdAt,
-          page,
+          page: latest?.page ?? null,
+          time: latest?.time ?? null,
         }
       : null,
     earlier: earlier.map((r) => ({
@@ -313,7 +310,7 @@ export function finish(
     }
     if (!input.date || !pageCount) return;
     const page = tx
-      .select({ page: lastPage })
+      .select({ page: latestEntry.page })
       .from(reading)
       .where(eq(reading.id, id))
       .get()?.page;
@@ -493,13 +490,14 @@ const listColumns = {
   startedOn: reading.startedOn,
   endedOn: reading.endedOn,
   createdAt: reading.createdAt,
-  page: lastPage,
+  ...latestEntry,
   inLibrary: owned.mapWith(Boolean),
   borrowedFrom,
   bookId: book.id,
   title: book.title,
   authors: book.authors,
   pageCount: book.pageCount,
+  duration: book.duration,
   coverPath: book.coverPath,
 };
 
@@ -516,6 +514,7 @@ const toItem = ({
   title,
   authors,
   pageCount,
+  duration,
   coverPath,
   createdAt: _,
   ...rest
@@ -526,6 +525,7 @@ const toItem = ({
     title,
     authors,
     pageCount,
+    duration,
     ...coverUrls(bookId, coverPath),
   },
 });

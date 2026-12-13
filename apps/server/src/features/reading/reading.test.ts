@@ -1,6 +1,12 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { contact, loan, reading, readingProgress } from "../../db/schema.ts";
+import {
+  book,
+  contact,
+  loan,
+  reading,
+  readingProgress,
+} from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { today } from "./service.ts";
 
@@ -10,6 +16,7 @@ type State = {
     startedOn: string | null;
     endedOn: string | null;
     page: number | null;
+    time?: number | null;
   } | null;
   earlier: { status: string; endedOn: string | null }[];
   onWishlist: boolean;
@@ -569,6 +576,27 @@ describe("reading lists", () => {
     expect(abandoned.total).toBe(1);
     expect(abandoned.items).toMatchObject([
       { page: 148, endedOn: today(), inLibrary: false },
+    ]);
+  });
+
+  it("takes the latest entry of a day as the one further into the book", async () => {
+    const { addBook, setStatus, call, db } = await setup();
+    const id = await addBook({ title: "Heard", pageCount: 400 });
+    db.update(book).set({ duration: 36_000_000 }).where(eq(book.id, id)).run();
+    const readingId: string = (await setStatus(id, "reading")).body.current.id;
+    db.insert(readingProgress)
+      .values([
+        { readingId, date: "2026-03-01", page: 120 },
+        { readingId, date: "2026-03-01", time: 21_600_000 },
+      ])
+      .run();
+
+    expect((await call(`/reading/books/${id}`)).body.current).toMatchObject({
+      page: null,
+      time: 21_600_000,
+    });
+    expect((await call("/reading/current")).body.items).toMatchObject([
+      { page: null, time: 21_600_000, book: { duration: 36_000_000 } },
     ]);
   });
 });

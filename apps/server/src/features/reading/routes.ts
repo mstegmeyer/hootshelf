@@ -50,6 +50,10 @@ const MyReading = z
       page: z.number().int().nullable().openapi({
         description: "The page of the latest progress entry",
       }),
+      time: z.number().int().nullable().openapi({
+        description:
+          "The time into the audio of the latest progress entry, in milliseconds",
+      }),
     }).nullable(),
     earlier: z.array(ReadThrough).openapi({
       description: "Earlier (finished) read-throughs, newest first",
@@ -72,6 +76,10 @@ const HouseholdReading = z
 
 const ReadingItem = ReadThrough.extend({
   page: z.number().int().nullable(),
+  time: z.number().int().nullable().openapi({
+    description:
+      "The time into the audio of the latest progress entry, in milliseconds",
+  }),
   inLibrary: z
     .boolean()
     .openapi({ description: "The household owns a copy or an e-book file" }),
@@ -84,6 +92,7 @@ const ReadingItem = ReadThrough.extend({
     title: z.string(),
     authors: z.array(z.string()),
     pageCount: z.number().int().nullable(),
+    duration: z.number().int().nullable(),
     coverUrl: z.string().nullable(),
     thumbnailUrl: z.string().nullable(),
   }),
