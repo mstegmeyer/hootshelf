@@ -27,6 +27,9 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
   /// UIPageViewController loses track of its pages when it is told to turn while it turns.
   private var turning = false
   private var pendingPage: Int?
+  /// Edge taps that came while a page turned: each runs when the turn before it is done.
+  private var queuedTurns: [Bool] = []
+  private var propsWaiting = false
   private var shownColor = UIColor.white
   private let pages = UIPageViewController(
     transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 16])
@@ -66,6 +69,10 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
     setNeedsLayout()
     if uri != openedUri { open() }
     guard let document, startPage >= 0 else { return }
+    guard !turning else {
+      propsWaiting = true
+      return
+    }
     if let shown = currentSpread {
       if columns != shownColumns {
         show(spread(containing: anchor), animated: false)
@@ -105,6 +112,8 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
     document = nil
     anchor = 0
     pendingPage = nil
+    queuedTurns = []
+    propsWaiting = false
     turning = false
     // The page controller cannot be emptied: a bare controller replaces the old file's pages.
     pages.setViewControllers([UIViewController()], direction: .forward, animated: false)
@@ -160,11 +169,26 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
     pages.setViewControllers([controller], direction: forward ? .forward : .reverse, animated: animated) {
       [weak self] _ in
       guard animated, let self else { return }
-      self.turning = false
-      self.pageChanged()
-      self.goToPendingPage()
+      self.turnFinished(completed: true)
     }
     if !animated && notify { pageChanged(link: link) }
+  }
+
+  /// A jump asked during the turn is the only arrival reported: the turn's own spread is not, and queued taps are dropped.
+  private func turnFinished(completed: Bool) {
+    turning = false
+    if pendingPage != nil {
+      queuedTurns = []
+      goToPendingPage()
+    } else if completed {
+      if let shown = currentSpread { anchor = shown.range.lowerBound }
+      pageChanged()
+    }
+    if propsWaiting {
+      propsWaiting = false
+      applyProps()
+    }
+    if !turning, !queuedTurns.isEmpty { turn(forward: queuedTurns.removeFirst()) }
   }
 
   private func goToPendingPage() {
@@ -179,7 +203,11 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
   }
 
   private func turn(forward: Bool) {
-    guard !turning, let document, let shown = currentSpread else { return }
+    guard let document, let shown = currentSpread else { return }
+    guard !turning else {
+      if queuedTurns.count < 4 { queuedTurns.append(forward) }
+      return
+    }
     let page = forward ? shown.range.upperBound + 1 : shown.range.lowerBound - 1
     guard page >= 0, page < document.pageCount else { return }
     anchor = spread(containing: page).lowerBound
@@ -234,11 +262,7 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
     _ pageViewController: UIPageViewController, didFinishAnimating finished: Bool,
     previousViewControllers: [UIViewController], transitionCompleted completed: Bool
   ) {
-    turning = false
-    defer { goToPendingPage() }
-    guard completed, let shown = currentSpread else { return }
-    anchor = shown.range.lowerBound
-    pageChanged()
+    turnFinished(completed: completed)
   }
 
   // MARK: - UIGestureRecognizerDelegate
