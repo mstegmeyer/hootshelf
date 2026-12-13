@@ -59,8 +59,11 @@ export function keepRange(ranges: Ranges, range: Range): Ranges {
  */
 export function farMove(fraction: number, { older, newer }: Ranges): boolean {
   if (!newer) return false;
+  // The next screen starts a hair inside this one's end, so the last tenth
+  // of a screen does not count as held.
+  const edge = Math.max(tolerance, 0.1 * (newer.end - newer.start));
   const holds =
-    fraction >= newer.start - tolerance && fraction < newer.end - tolerance;
+    fraction >= newer.start - tolerance && fraction < newer.end - edge;
   if (holds) {
     if (!older) return false;
     const spans = [older.end - older.start, newer.end - newer.start];

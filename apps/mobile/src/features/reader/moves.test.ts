@@ -120,6 +120,11 @@ describe("a move that does not adjoin the screen it left", () => {
     expect(farMove(0.0199, seen(r(0, 0.02), r(0.0199, 0.0399)))).toBe(false);
   });
 
+  test("the turn after a link is a turn though the next screen starts a hair inside the one reached", () => {
+    const afterLink = seen(r(0, 0.0159), r(0.8889, 0.9028));
+    expect(farMove(0.90275, afterLink)).toBe(false);
+  });
+
   test("a link ten screens on is far, with both ranges or only the screen left", () => {
     expect(farMove(0.5, seen(r(0.1, 0.104), r(0.5, 0.504)))).toBe(true);
     expect(farMove(0.5, seen(r(0.1, 0.104)))).toBe(true);
