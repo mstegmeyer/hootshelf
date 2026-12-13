@@ -103,7 +103,7 @@ test("removing the last copy of a book without history deletes it", async ({
   expect(res.status()).toBe(404);
 });
 
-test("adding a book whose ISBN is known offers another copy", async ({
+test("entering a taken ISBN by hand refuses it and links to that book", async ({
   page,
 }) => {
   await setupAdmin(page);
@@ -125,38 +125,42 @@ test("adding a book whose ISBN is known offers another copy", async ({
   await dialog.getByRole("textbox", { name: "ISBN" }).fill("0-15-600131-4");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
 
-  const prompt = dialog.getByRole("region", {
-    name: "This book is already in your library",
-  });
-  await expect(prompt).toContainText("The Name of the Rose");
-  await expect(prompt).toContainText("Home");
-  await dialog.getByRole("button", { name: "Add another copy" }).click();
-  await expect(dialog).toBeHidden();
-
-  const res = await page.request.get(`/api/v1/books/${book.id}`);
-  expect((await res.json()).copies).toHaveLength(2);
-  await expect(page.getByRole("link", { name: /Rose/ })).toHaveCount(1);
+  await expect(
+    dialog.getByText("Another book already has this ISBN."),
+  ).toBeVisible();
+  await dialog.getByRole("link", { name: "Open that book" }).click();
+  await expect(page).toHaveURL(new RegExp(`/books/${book.id}$`));
 });
 
-test("the duplicate prompt can be skipped", async ({ page }) => {
+test("a matched book can be skipped while adding several", async ({ page }) => {
   await setupAdmin(page);
   await createBook(page, {
-    title: "Dune",
-    isbns: ["9780156001311"],
+    title: "Fantastic Mr. Fox",
+    isbns: ["9780140328721"],
     copy: {},
   });
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Enter manually" }).click();
-  await dialog.getByLabel("Title", { exact: true }).fill("Dune");
-  await dialog.getByRole("textbox", { name: "ISBN" }).fill("9780156001311");
+  await dialog.getByRole("textbox", { name: "ISBN" }).fill("9780547928227");
+  await dialog.getByRole("button", { name: "Look up" }).click();
   await dialog.getByRole("button", { name: "Add and enter next" }).click();
+  await expect(dialog.getByRole("status")).toHaveText(
+    "“The Hobbit” was added.",
+  );
+
+  await dialog.getByRole("textbox", { name: "ISBN" }).fill("9780140328721");
+  await dialog.getByRole("button", { name: "Look up" }).click();
+  await expect(
+    dialog.getByRole("region", {
+      name: "This book is already in your library",
+    }),
+  ).toBeVisible();
   await dialog.getByRole("button", { name: "Skip" }).click();
 
   await expect(dialog.getByRole("textbox", { name: "ISBN" })).toBeFocused();
   await expect(dialog.getByRole("textbox", { name: "ISBN" })).toHaveValue("");
   await page.keyboard.press("Escape");
-  await expect(page.getByText("1 of 1 shown")).toBeVisible();
+  await expect(page.getByText("2 of 2 shown")).toBeVisible();
 });
 
 test("the book page names the book's language", async ({ page }) => {

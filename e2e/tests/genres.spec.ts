@@ -140,7 +140,6 @@ test("an ISBN lookup prefills the genre and the format", async ({ page }) => {
   await dialog.getByRole("button", { name: "Look up" }).click();
   await expect(dialog).toContainText("Kochen mit Bibi Blocksberg");
   await expect(dialog.getByLabel("Genre")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toContainText("This book is already in your library");
   await expect(
     dialog.getByLabel("Format").locator("option:checked"),

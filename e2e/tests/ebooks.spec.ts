@@ -156,11 +156,11 @@ test("an EPUB with the ISBN of a wishlist book moves it into the library", async
     epub({ title: "Fantastic Mr Fox", isbn: "9780140328721" }),
   );
   await expect(dialog).toContainText("Roald Dahl");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog.getByRole("status")).toHaveText(
-    "“Fantastic Mr. Fox” was already known. The e-book was added to it.",
-  );
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(
+    dialog.getByRole("region", { name: "This book is already known" }),
+  ).toContainText("Fantastic Mr. Fox");
+  await dialog.getByRole("button", { name: "Add to this book" }).click();
+  await expect(dialog).toBeHidden();
 
   const book = page.getByRole("link", { name: /Fantastic Mr\. Fox/ });
   await expect(book).toBeVisible();

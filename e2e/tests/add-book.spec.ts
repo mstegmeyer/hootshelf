@@ -235,11 +235,13 @@ test("the ISBN of a wishlist book moves it into the library", async ({
   expect(res.status()).toBe(201);
   const dialog = await openDialog(page);
   await lookUp(dialog, "9780140328721");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog.getByRole("status")).toHaveText(
-    "“Fantastic Mr Fox” was already known. It is now in your library.",
-  );
-  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  const known = dialog.getByRole("region", {
+    name: "This book is already known",
+  });
+  await expect(known).toContainText("Fantastic Mr Fox");
+  await expect(known).toContainText("Your status: Want to read");
+  await dialog.getByRole("button", { name: "Add to this book" }).click();
+  await expect(dialog).toBeHidden();
   await expect(
     page.getByRole("link", { name: /Fantastic Mr Fox/ }),
   ).toBeVisible();
@@ -257,21 +259,20 @@ test("an ISBN already in the library offers another copy", async ({ page }) => {
   });
   const dialog = await openDialog(page);
   await lookUp(dialog, "9780140328721");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
 
   const prompt = dialog.getByRole("region", {
     name: "This book is already in your library",
   });
   await expect(prompt).toContainText("Fantastic Mr Fox");
   await expect(prompt).toContainText("Home");
-  await prompt.getByRole("button", { name: "Add another copy" }).click();
+  await dialog.getByRole("button", { name: "Add another copy" }).click();
   await expect(dialog).toBeHidden();
   const res = await page.request.get(`/api/v1/books/${book.id}`);
   expect((await res.json()).copies).toHaveLength(2);
 });
 
 test.describe("the same book under another ISBN", () => {
-  async function askSameBook(page: Page) {
+  async function findSameBook(page: Page) {
     await setupAdmin(page);
     const existing = await createBook(page, {
       title: "Der Vorleser",
@@ -281,15 +282,14 @@ test.describe("the same book under another ISBN", () => {
     });
     const dialog = await openDialog(page);
     await lookUp(dialog, "9783257229530");
-    await dialog.getByRole("button", { name: "Add", exact: true }).click();
     const question = dialog.getByRole("region", { name: "Same book?" });
     await expect(question).toContainText("Der Vorleser");
     return { dialog, question, existing };
   }
 
   test("is added to that book", async ({ page }) => {
-    const { dialog, question, existing } = await askSameBook(page);
-    await question.getByRole("button", { name: "Add to that book" }).click();
+    const { dialog, existing } = await findSameBook(page);
+    await dialog.getByRole("button", { name: "Add to that book" }).click();
     await expect(dialog).toBeHidden();
     const res = await page.request.get(`/api/v1/books/${existing.id}`);
     expect(await res.json()).toMatchObject({
@@ -300,10 +300,11 @@ test.describe("the same book under another ISBN", () => {
   });
 
   test("is kept as a separate book", async ({ page }) => {
-    const { dialog, question } = await askSameBook(page);
+    const { dialog, question } = await findSameBook(page);
     await question
-      .getByRole("button", { name: "Keep as a separate book" })
-      .click();
+      .getByRole("radio", { name: "Keep as a separate book" })
+      .check();
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText("2 of 2 shown")).toBeVisible();
   });

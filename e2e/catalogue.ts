@@ -120,7 +120,7 @@ export async function placeInImport(
   }
 }
 
-/** Places an audiobook in the import folder and adds it as a book. */
+/** Places an audiobook in the import folder and adds it as a book, or attaches it to one. */
 export async function importAudiobook(
   page: Page,
   audiobookDir: string,
@@ -130,15 +130,24 @@ export async function importAudiobook(
 ): Promise<SeededBook> {
   await placeInImport(audiobookDir, name, files);
   const id = await startUpload(page, { import: name });
+  if (extra.attachTo) {
+    const res = await page.request.post(
+      `/api/v1/books/${extra.attachTo}/files`,
+      {
+        data: { upload: id },
+      },
+    );
+    expect(res.status()).toBe(201);
+    return res.json();
+  }
   const staged = await page.request.get(`/api/v1/uploads/${id}`);
   expect(staged.status()).toBe(200);
-  const { candidate } = (await staged.json()).contents;
+  const { matches: _, ...candidate } = (await staged.json()).contents.candidate;
   const res = await page.request.post("/api/v1/books", {
     data: {
       ...candidate,
       publishedYear: candidate.publishedYear ?? undefined,
       upload: id,
-      ...extra,
     },
   });
   expect(res.status()).toBe(201);

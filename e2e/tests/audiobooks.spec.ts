@@ -164,6 +164,33 @@ test("adding an audiobook from the import folder", async ({
   await expect(section.getByText("2 files")).toBeVisible();
 });
 
+test("an imported audiobook matching a book attaches to it", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const existing = await createBook(page, {
+    title: "Two Files",
+    authors: ["Ada Author"],
+    copy: {},
+  });
+  await placeInImport(audiobookDir, "Two Files", twoFiles);
+  await page.goto("/library?add=true");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Upload file" }).click();
+  await dialog.getByRole("button", { name: /Two Files/ }).click();
+
+  await expect(
+    dialog.getByRole("region", { name: "Same book?" }),
+  ).toContainText("Two Files");
+  await dialog.getByRole("button", { name: "Add to that book" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.goto(`/books/${existing.id}`);
+  const section = page.getByRole("region", { name: "Audiobook" });
+  await expect(section.getByText("2 files")).toBeVisible();
+});
+
 test("an import entry already in the library", async ({
   page,
   audiobookDir,
