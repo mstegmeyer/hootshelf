@@ -36,8 +36,8 @@ async function setup() {
     });
     if (res.status !== 201) throw new Error(await res.text());
   };
-  const pull = async (have?: Record<string, string>) => {
-    const res = await call("/sync/pull", "POST", { format: 1, have });
+  const pull = async (have?: Record<string, string>, format = 1) => {
+    const res = await call("/sync/pull", "POST", { format, have });
     expect(res.status).toBe(200);
     return res.body as Pull;
   };
@@ -246,9 +246,51 @@ describe("sync", () => {
     expect(contradictory).toEqual([]);
   });
 
+  describe("with a time entry", () => {
+    async function listened() {
+      const app = await setup();
+      const book = await app.addBook({ title: "Heard", duration: 36_000_000 });
+      const user = app.db.select().from(schema.user).get();
+      const read = app.db
+        .insert(schema.reading)
+        .values({ userId: user?.id ?? "", bookId: book.id, status: "reading" })
+        .returning()
+        .get();
+      app.db
+        .insert(schema.readingProgress)
+        .values([
+          { readingId: read.id, date: "2026-03-01", page: 10 },
+          { readingId: read.id, date: "2026-03-02", time: 3_600_000 },
+        ])
+        .run();
+      return app;
+    }
+
+    it("format 1 leaves out what old phones cannot hold", async () => {
+      const { pull } = await listened();
+      const { tables } = await pull();
+      expect(tables.readingProgress?.columns).toEqual([
+        "id",
+        "readingId",
+        "date",
+        "page",
+      ]);
+      expect(tables.readingProgress?.rows).toHaveLength(1);
+      expect(tables.book?.columns).not.toContain("duration");
+    });
+
+    it("format 2 carries durations and time entries", async () => {
+      const { pull } = await listened();
+      const { tables } = await pull(undefined, 2);
+      expect(tables.readingProgress?.columns).toContain("time");
+      expect(tables.readingProgress?.rows).toHaveLength(2);
+      expect(tables.book?.columns).toContain("duration");
+    });
+  });
+
   it("refuses a format it does not know", async () => {
     const { call } = await setup();
-    const res = await call("/sync/pull", "POST", { format: 2 });
+    const res = await call("/sync/pull", "POST", { format: 3 });
     expect(res.status).toBe(400);
     expect(res.body).toMatchObject({
       error: { code: "sync_format_unsupported" },
