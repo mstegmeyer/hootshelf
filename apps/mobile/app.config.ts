@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ExpoConfig } from "expo/config";
 import {
@@ -7,9 +7,12 @@ import {
   IOSConfig,
   withAndroidManifest,
   withAndroidStyles,
+  withAppBuildGradle,
   withDangerousMod,
+  withGradleProperties,
   withMainActivity,
   withPodfile,
+  withSettingsGradle,
   withXcodeProject,
 } from "expo/config-plugins";
 import { colors } from "./src/theme.ts";
@@ -190,10 +193,103 @@ const withPhonePortraitLock: ConfigPlugin = (config) => {
   });
 };
 
+// Kept whole in the release build: the wrapper creates its view model by
+// reflection, and Nitro and Readium's pages reach classes by name.
+const readiumKeepRules = `
+# react-native-readium (withReadiumAndroid in app.config.ts)
+-keep class com.reactnativereadium.** { *; }
+-keep class com.margelo.nitro.** { *; }
+-keep class org.readium.** { *; }
+`;
+
+// pnpm links the package into node_modules, and its real folder name holds an
+// "=" (patch_hash=...). Two tools of the build each break on one of the two
+// paths: AGP's layout processing (the wrapper turns on view binding) rejects
+// the linked path, and Prefab's command line reads any argument with "=" as an
+// option. So the library is built from its real path with its build folder
+// elsewhere, which is where Prefab's arguments point.
+const readiumProjectDirFix = `
+gradle.settingsEvaluated {
+  def readium = project(':react-native-readium')
+  readium.projectDir = readium.projectDir.canonicalFile
+}
+gradle.beforeProject { p ->
+  if (p.path == ':react-native-readium') {
+    p.layout.buildDirectory = new File(rootDir, "build/react-native-readium")
+  }
+}
+`;
+
+/**
+ * Builds the e-book reader on Android: Readium's Kotlin libraries need Kotlin
+ * 2.3.20 and core library desugaring (the wrapper's and Readium's install
+ * notes), and R8 must keep what is reached by name.
+ */
+const withReadiumAndroid: ConfigPlugin = (config) => {
+  config = withGradleProperties(config, (config) => {
+    const settings = {
+      "android.kotlinVersion": "2.3.20",
+      // R8 over Readium's libraries runs out of the default 512 MB of Metaspace.
+      "org.gradle.jvmargs": "-Xmx4096m -XX:MaxMetaspaceSize=1024m",
+    };
+    config.modResults = config.modResults.filter(
+      (item) => item.type !== "property" || !(item.key in settings),
+    );
+    for (const [key, value] of Object.entries(settings)) {
+      config.modResults.push({ type: "property", key, value });
+    }
+    return config;
+  });
+  config = withAppBuildGradle(config, (config) => {
+    let gradle = config.modResults.contents;
+    if (gradle.includes("coreLibraryDesugaring")) return config;
+    const insertAfter = (anchor: RegExp, what: string, text: string) => {
+      if (!anchor.test(gradle)) {
+        throw new Error(
+          `withReadiumAndroid: ${what} not found in app/build.gradle`,
+        );
+      }
+      gradle = gradle.replace(anchor, (match) => `${match}${text}`);
+    };
+    insertAfter(
+      /^android \{\n/m,
+      "the android block",
+      "    compileOptions {\n        coreLibraryDesugaringEnabled = true\n    }\n",
+    );
+    insertAfter(
+      /^dependencies \{\n/m,
+      "the dependencies block",
+      '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n',
+    );
+    config.modResults.contents = gradle;
+    return config;
+  });
+  config = withSettingsGradle(config, (config) => {
+    if (!config.modResults.contents.includes(readiumProjectDirFix)) {
+      config.modResults.contents += readiumProjectDirFix;
+    }
+    return config;
+  });
+  return withDangerousMod(config, [
+    "android",
+    (config) => {
+      const file = join(
+        config.modRequest.platformProjectRoot,
+        "app/proguard-rules.pro",
+      );
+      const rules = readFileSync(file, "utf8");
+      if (!rules.includes("org.readium")) {
+        writeFileSync(file, `${rules}${readiumKeepRules}`);
+      }
+      return config;
+    },
+  ]);
+};
+
 /**
  * Links the e-book reader's iOS pods: Readium's podspecs live in their own
  * source, and the wrapper brings scripts that declare the pods and fix their
- * build settings. Android leaves the wrapper out (package.json, autolinking).
+ * build settings.
  */
 const withReadiumPods: ConfigPlugin = (config) =>
   withPodfile(config, (config) => {
@@ -356,12 +452,14 @@ const config: ExpoConfig = {
 };
 
 export default withReadiumPods(
-  withPhonePortraitLock(
-    withLightAccentTheme(
-      withCleartextTraffic(
-        withEbooksOutOfBackup(withAccentColor(config, colors.accent)),
+  withReadiumAndroid(
+    withPhonePortraitLock(
+      withLightAccentTheme(
+        withCleartextTraffic(
+          withEbooksOutOfBackup(withAccentColor(config, colors.accent)),
+        ),
+        colors.accent,
       ),
-      colors.accent,
     ),
   ),
 );

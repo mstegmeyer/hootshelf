@@ -10,16 +10,6 @@
     "typecheck": "tsc && tsc -p tsconfig.node.json",
     "test": "vitest run"
   },
-  "expo": {
-    "autolinking": {
-      "android": {
-        "exclude": [
-          "react-native-nitro-modules",
-          "react-native-readium"
-        ]
-      }
-    }
-  },
   "dependencies": {
     "@expo-google-fonts/literata": "0.4.3",
     "@hootshelf/locales": "workspace:*",

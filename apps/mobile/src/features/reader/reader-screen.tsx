@@ -29,7 +29,7 @@ import {
   ScrubPanel,
   TopBar,
 } from "./controls.tsx";
-import { ReaderEngine } from "./engine";
+import { ReaderEngine } from "./engine.tsx";
 import type { EngineHandle, Look } from "./engine-types.ts";
 import { FinishOffer } from "./finish-offer.tsx";
 import { ReaderFooter } from "./footer.tsx";
