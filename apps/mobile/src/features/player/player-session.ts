@@ -27,13 +27,14 @@ import { subscribe } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { thumbnailFile } from "../books/thumbnails.ts";
 import { holdFile, trackUri } from "../downloads/files.ts";
-import { getSession, onSignOut } from "../session/session.ts";
+import { getSession, onSessionReset } from "../session/session.ts";
 import {
   createEngine,
   type Engine,
   type EngineStatus,
 } from "./player-engine.ts";
 import {
+  forgetLogged,
   logProgress,
   savePlace,
   sendLogged,
@@ -246,11 +247,15 @@ export async function openPlayer(file: {
 
 /** Stops the audiobook, keeps the place and removes the mini player. */
 export function closePlayer() {
+  stopPlayer(true);
+}
+
+function stopPlayer(keepPlace: boolean) {
   const s = session;
   opening = null;
   generation++;
   if (!s) return;
-  flush(s, s.time);
+  if (keepPlace) flush(s, s.time);
   stopWatching?.();
   stopWatching = null;
   engine?.release();
@@ -308,4 +313,9 @@ export function chapterOf(s: PlayerSession) {
   return chapterAt(s.line, s.time);
 }
 
-onSignOut(closePlayer);
+// The phone's copy is about to be emptied, maybe for someone else: the place
+// and the progress belong to the person leaving and stay out of it.
+onSessionReset(() => {
+  stopPlayer(false);
+  forgetLogged();
+});
