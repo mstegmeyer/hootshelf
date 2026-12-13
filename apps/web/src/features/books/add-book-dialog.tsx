@@ -1,27 +1,36 @@
+import { Link } from "@tanstack/react-router";
 import { Tabs } from "radix-ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
+import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { AddAudiobook, StagedAudiobookCard } from "../audiobooks/add-audiobook";
 import { GenreSelect } from "../genres/genre-select";
 import type { Staged, StagedAudiobook } from "../uploads/queries";
 import { discardUpload, forgetUpload } from "../uploads/upload";
 import {
-  AddQuestion,
+  type AddBookFlow,
   type BookPayload,
   fromCandidate,
-  KnownBook,
+  MatchesChoice,
   useAddBook,
 } from "./add-book-flow";
 import { IsbnLookup, TitleSearch } from "./add-book-lookup";
 import { EbookUpload } from "./add-book-upload";
 import { BookForm, useBookErrorMessage } from "./book-form";
 import { CopyFormatSelect } from "./copy-dialogs";
+import {
+  extraIsbns,
+  hasReadingUnchanged,
+  isbnMatchOf,
+  matchesToChoose,
+  replacesExistingFile,
+} from "./match-plan";
 import { OwnershipFieldset, type OwnershipKind } from "./ownership";
-import type { Candidate } from "./queries";
+import type { BookMatch, Candidate } from "./queries";
 
 type Tab = "isbn" | "search" | "manual" | "upload";
 type Intent = "add" | "next";
@@ -45,22 +54,7 @@ const withGenre = (payload: BookPayload, form: HTMLFormElement) => ({
   genreId: String(new FormData(form).get("genreId") ?? "") || null,
 });
 
-/**
- * The genre for a book a lookup found, prefilled with the guess. A book the
- * library has already keeps its genre, so there is nothing to choose.
- */
-function FoundGenre({ candidate }: { candidate: Candidate }) {
-  if (candidate.bookId) return null;
-  return (
-    <GenreSelect
-      key={`${candidate.isbn13}${candidate.title}`}
-      name="genreId"
-      defaultValue={candidate.genreId ?? ""}
-    />
-  );
-}
-
-/** "Add a book": by ISBN, by a title search or by hand. */
+/** "Add a book": by ISBN, by a title search, by hand or from a file. */
 export function AddBookDialog({
   open,
   onOpenChange,
@@ -110,8 +104,6 @@ function AddBook({
 }) {
   const { t } = useTranslation("books");
   const { t: tAudiobooks } = useTranslation("audiobooks");
-  const bookErrorMessage = useBookErrorMessage();
-  const format = useFormat();
   const [tab, setTab] = useState<Tab>(isbn ? "manual" : "isbn");
   const [isbnKey, setIsbnKey] = useState(0);
   const [manual, setManual] = useState<{
@@ -131,10 +123,9 @@ function AddBook({
   useEffect(() => () => dropFile(fileRef.current), []);
   const [intent, setIntent] = useState<Intent>("add");
   const [added, setAdded] = useState<string>();
-  const [notice, setNotice] = useState<string>();
 
   const startNext = () => {
-    flow.skip();
+    flow.reset();
     replaceFile(undefined);
     setTab("isbn");
     setIsbnKey((key) => key + 1);
@@ -143,96 +134,34 @@ function AddBook({
   const flow = useAddBook({
     own,
     file,
-    onAdded: (message, known) => {
+    onAdded: (message) => {
       onAdded?.(message);
       replaceFile(undefined);
-      if (intent === "add") return known ? setNotice(message) : onDone();
+      if (intent === "add") return onDone();
       setAdded(message);
       startNext();
     },
   });
   const skip = () => (intent === "add" ? onDone() : startNext());
 
-  const submit = (payload: BookPayload, cover: File | null, next: Intent) => {
+  const createBook = (
+    payload: BookPayload,
+    cover: File | null,
+    next: Intent,
+  ) => {
     setIntent(next);
     setAdded(undefined);
-    flow.submit(payload, cover);
+    flow.create(payload, cover);
   };
-
-  const footer = (
-    <>
-      {file ? (
-        <p className="flex flex-wrap items-center gap-x-3 text-sm">
-          {file.kind === "ebook"
-            ? t("upload.withFile", {
-                name: file.name,
-                size: format.fileSize(file.size),
-              })
-            : tAudiobooks("add.withAudiobook", {
-                name: file.candidate.title || file.name,
-                length: format.length(file.duration),
-              })}
-          <button
-            type="button"
-            onClick={() => replaceFile(undefined)}
-            className="cursor-pointer text-accent underline hover:text-accent-hover"
-          >
-            {file.kind === "ebook"
-              ? t("upload.removeFile")
-              : tAudiobooks("add.leaveOut")}
-          </button>
-        </p>
-      ) : (
-        <OwnershipFieldset
-          value={flow.ownership}
-          onChange={flow.setOwnership}
-        />
-      )}
-      {!file && flow.ownership.kind === "library" && (
-        <CopyFormatSelect
-          value={flow.ownership.format}
-          onChange={(event) =>
-            flow.setOwnership({ ...flow.ownership, format: event.target.value })
-          }
-        />
-      )}
-      {flow.personMissing && <FormError>{t("add.choosePerson")}</FormError>}
-      <FormError>
-        {flow.error ? bookErrorMessage(flow.error) : undefined}
-      </FormError>
-      <div className="mt-2 flex flex-wrap justify-end gap-2">
-        <Button
-          type="submit"
-          value="add"
-          variant="secondary"
-          disabled={flow.isPending}
-        >
-          {t("add.submit")}
-        </Button>
-        <Button type="submit" value="next" disabled={flow.isPending}>
-          {t("add.submitNext")}
-        </Button>
-      </div>
-    </>
-  );
-
-  const addFound = (candidate: Candidate) => (
-    <form
-      onSubmit={(event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const submitter = (event.nativeEvent as SubmitEvent).submitter;
-        submit(
-          withGenre(fromCandidate(candidate), event.currentTarget),
-          null,
-          intentOf(submitter?.getAttribute("value") ?? undefined),
-        );
-      }}
-      className="flex flex-col gap-5"
-    >
-      <FoundGenre candidate={candidate} />
-      {footer}
-    </form>
-  );
+  const addToMatch = (
+    match: BookMatch,
+    isbn13: string | null,
+    next: Intent,
+  ) => {
+    setIntent(next);
+    setAdded(undefined);
+    flow.addToMatch(match, isbn13);
+  };
 
   const openManual = (values: Partial<BookPayload>, coverPreview?: string) => {
     setManual((m) => ({ key: m.key + 1, values, coverPreview }));
@@ -257,66 +186,49 @@ function AddBook({
     genreId: null,
     isbns: [],
   });
+
+  const renderCandidateActions = (
+    matches: BookMatch[],
+    isbn13: string | null,
+    defaultGenreId: string | null,
+    payload: BookPayload,
+  ) => (
+    <CandidateActions
+      key={`${isbn13 ?? ""}:${payload.title}:${matches.map((m) => m.book.id).join(",")}`}
+      matches={matches}
+      isbn13={isbn13}
+      defaultGenreId={defaultGenreId}
+      payload={payload}
+      file={file}
+      onRemoveFile={() => replaceFile(undefined)}
+      flow={flow}
+      onCreate={(nextPayload, nextIntent) =>
+        createBook(nextPayload, null, nextIntent)
+      }
+      onAddToMatch={addToMatch}
+      onSkip={skip}
+      onOpenBook={onDone}
+    />
+  );
+
   const lookupProps = {
     onNotRight: (candidate: Candidate) => openManual(fromCandidate(candidate)),
-    onManual: (isbn?: string) => {
+    onManual: (entered?: string) => {
       flow.prefillFormat(null);
-      openManual(isbn ? { isbns: [isbn] } : {});
+      openManual(entered ? { isbns: [entered] } : {});
     },
-    onFound: flow.prefillFormat,
-    children: addFound,
+    onFound: (candidate: Candidate) => {
+      flow.reset();
+      flow.prefillFormat(candidate);
+    },
+    children: (candidate: Candidate) =>
+      renderCandidateActions(
+        candidate.matches,
+        candidate.isbn13,
+        candidate.genreId,
+        fromCandidate(candidate),
+      ),
   };
-
-  if (notice) {
-    return (
-      <div className="flex flex-col gap-5">
-        <p role="status" className="text-sm">
-          {notice}
-        </p>
-        <div className="flex justify-end">
-          <Button onClick={onDone}>{t("add.close")}</Button>
-        </div>
-      </div>
-    );
-  }
-
-  const { question } = flow;
-  if (question?.code === "format_exists" && file) {
-    return (
-      <KnownBook
-        bookId={question.bookId}
-        title={
-          file.kind === "ebook"
-            ? t("upload.replaceTitle", { format: file.format.toUpperCase() })
-            : tAudiobooks("add.replaceTitle")
-        }
-      >
-        <p className="text-sm">
-          {file.kind === "ebook"
-            ? t("upload.replaceText")
-            : tAudiobooks("add.replaceText")}
-        </p>
-        <FormError>
-          {flow.error ? bookErrorMessage(flow.error) : undefined}
-        </FormError>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" onClick={skip}>
-            {t("upload.skip")}
-          </Button>
-          <Button
-            disabled={flow.isPending}
-            onClick={() => flow.answer({ replace: true })}
-          >
-            {t("upload.replace")}
-          </Button>
-        </div>
-      </KnownBook>
-    );
-  }
-
-  if (question?.code === "isbn_taken" || question?.code === "same_book") {
-    return <AddQuestion flow={flow} onSkip={skip} />;
-  }
 
   // At phone width the four tabs share the row equally, on two lines if need be.
   const tabClass =
@@ -358,8 +270,8 @@ function AddBook({
           id="add-book"
           initialValues={manual.values}
           coverUrl={manual.coverPreview ?? manual.values.coverUrl}
-          onSubmit={({ sortAs: _, ...values }, cover, intent) =>
-            submit(
+          onSubmit={({ sortAs: _, ...values }, cover, nextIntent) =>
+            createBook(
               {
                 ...values,
                 // A chosen image replaces the one the lookup found.
@@ -367,17 +279,26 @@ function AddBook({
                 sources: manual.values.sources,
               },
               cover,
-              intentOf(intent),
+              intentOf(nextIntent),
             )
           }
         >
-          {footer}
+          <OwnershipOrFile
+            file={file}
+            onRemoveFile={() => replaceFile(undefined)}
+            flow={flow}
+            onOpenBook={onDone}
+          />
+          <CreateButtons isPending={flow.isPending} />
         </BookForm>
       </Tabs.Content>
       <Tabs.Content value="upload">
         <EbookUpload
           staged={file?.kind === "ebook" ? file : undefined}
-          onStaged={replaceFile}
+          onStaged={(staged) => {
+            flow.reset();
+            replaceFile(staged);
+          }}
           onNotRight={(candidate) =>
             openManual(
               fromEbook(candidate),
@@ -386,23 +307,14 @@ function AddBook({
           }
           onOpenBook={onDone}
         >
-          {(candidate) => (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                const submitter = (event.nativeEvent as SubmitEvent).submitter;
-                submit(
-                  withGenre(fromEbook(candidate), event.currentTarget),
-                  null,
-                  intentOf(submitter?.getAttribute("value") ?? undefined),
-                );
-              }}
-              className="flex flex-col gap-5"
-            >
-              <FoundGenre candidate={candidate} />
-              {footer}
-            </form>
-          )}
+          {(candidate) =>
+            renderCandidateActions(
+              candidate.matches,
+              candidate.isbn13,
+              candidate.genreId,
+              fromEbook(candidate),
+            )
+          }
         </EbookUpload>
         <section
           aria-labelledby="add-audiobook-title"
@@ -411,33 +323,263 @@ function AddBook({
           <h3 id="add-audiobook-title" className="font-semibold text-base">
             {tAudiobooks("add.title")}
           </h3>
-          <AddAudiobook onStaged={replaceFile} onOpenBook={onDone} />
+          <AddAudiobook
+            onStaged={(staged) => {
+              flow.reset();
+              replaceFile(staged);
+            }}
+            onOpenBook={onDone}
+          />
           {file?.kind === "audiobook" && (
             <>
               <StagedAudiobookCard
                 staged={file}
                 onNotRight={() => openManual(fromAudiobook(file))}
               />
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const submitter = (event.nativeEvent as SubmitEvent)
-                    .submitter;
-                  submit(
-                    withGenre(fromAudiobook(file), event.currentTarget),
-                    null,
-                    intentOf(submitter?.getAttribute("value") ?? undefined),
-                  );
-                }}
-                className="flex flex-col gap-5"
-              >
-                <GenreSelect name="genreId" defaultValue="" />
-                {footer}
-              </form>
+              {renderCandidateActions(
+                file.candidate.matches,
+                null,
+                null,
+                fromAudiobook(file),
+              )}
             </>
           )}
         </section>
       </Tabs.Content>
     </Tabs.Root>
+  );
+}
+
+/**
+ * The match choice (when the library already has a matching book), genre
+ * selector (when creating a new book), ownership or file details, and the
+ * submit buttons for a lookup or upload candidate.
+ */
+function CandidateActions({
+  matches,
+  isbn13,
+  defaultGenreId,
+  payload,
+  file,
+  onRemoveFile,
+  flow,
+  onCreate,
+  onAddToMatch,
+  onSkip,
+  onOpenBook,
+}: {
+  matches: BookMatch[];
+  isbn13: string | null;
+  defaultGenreId: string | null;
+  payload: BookPayload;
+  file?: Staged;
+  onRemoveFile: () => void;
+  flow: AddBookFlow;
+  onCreate: (payload: BookPayload, intent: Intent) => void;
+  onAddToMatch: (
+    match: BookMatch,
+    isbn13: string | null,
+    intent: Intent,
+  ) => void;
+  onSkip: () => void;
+  onOpenBook: () => void;
+}) {
+  const { t } = useTranslation("books");
+  const { t: tAudiobooks } = useTranslation("audiobooks");
+  const choices = matchesToChoose(matches);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => choices[0]?.book.id ?? null,
+  );
+  const selectedMatch =
+    choices.find((match) => match.book.id === selectedId) ?? null;
+  const isExactIsbn = isbnMatchOf(matches) !== null;
+  const replacesFile =
+    selectedMatch !== null &&
+    file !== undefined &&
+    replacesExistingFile(selectedMatch, file);
+  const readingKept = hasReadingUnchanged(selectedMatch, flow.ownership, file);
+  const nothingToAdd =
+    selectedMatch !== null &&
+    readingKept &&
+    extraIsbns(selectedMatch, isbn13) === null;
+
+  const submitLabel = !selectedMatch
+    ? t("add.submit")
+    : replacesFile
+      ? t("upload.replace")
+      : isExactIsbn
+        ? !file &&
+          flow.ownership.kind === "library" &&
+          selectedMatch.copies.length > 0
+          ? t("duplicate.addCopy")
+          : t("duplicate.addToBook")
+        : t("same.attach");
+
+  return (
+    <form
+      onSubmit={(event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const submitter = (event.nativeEvent as SubmitEvent).submitter;
+        const nextIntent = intentOf(
+          submitter?.getAttribute("value") ?? undefined,
+        );
+        if (selectedMatch) {
+          onAddToMatch(selectedMatch, isbn13, nextIntent);
+        } else {
+          onCreate(withGenre(payload, event.currentTarget), nextIntent);
+        }
+      }}
+      className="flex flex-col gap-5"
+    >
+      {matches.length > 0 && (
+        <MatchesChoice
+          matches={matches}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          hasIsbn={isbn13 !== null}
+          onOpenBook={onOpenBook}
+        />
+      )}
+      {!selectedMatch && (
+        <GenreSelect name="genreId" defaultValue={defaultGenreId ?? ""} />
+      )}
+      {replacesFile && file && (
+        <div className="rounded-xl bg-sidebar px-3.5 py-3 text-ink-nav text-sm leading-5">
+          <p className="font-semibold text-ink">
+            {file.kind === "ebook"
+              ? t("upload.replaceTitle", { format: file.format.toUpperCase() })
+              : tAudiobooks("add.replaceTitle")}
+          </p>
+          <p className="mt-1">
+            {file.kind === "ebook"
+              ? t("upload.replaceText")
+              : tAudiobooks("add.replaceText")}
+          </p>
+        </div>
+      )}
+      <OwnershipOrFile
+        file={file}
+        onRemoveFile={onRemoveFile}
+        flow={flow}
+        onOpenBook={onOpenBook}
+      />
+      {readingKept && (
+        <p className="text-ink-muted text-sm">
+          {t("duplicate.readingUnchanged")}
+        </p>
+      )}
+      {selectedMatch ? (
+        <div className="mt-2 flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" onClick={onSkip}>
+            {t("duplicate.skip")}
+          </Button>
+          <Button
+            type="submit"
+            value="add"
+            disabled={flow.isPending || nothingToAdd}
+          >
+            {submitLabel}
+          </Button>
+        </div>
+      ) : (
+        <CreateButtons isPending={flow.isPending} />
+      )}
+    </form>
+  );
+}
+
+function OwnershipOrFile({
+  file,
+  onRemoveFile,
+  flow,
+  onOpenBook,
+}: {
+  file?: Staged;
+  onRemoveFile: () => void;
+  flow: AddBookFlow;
+  onOpenBook: () => void;
+}) {
+  const { t } = useTranslation("books");
+  const { t: tAudiobooks } = useTranslation("audiobooks");
+  const bookErrorMessage = useBookErrorMessage();
+  const format = useFormat();
+  const otherBookId =
+    flow.error instanceof ApiError && flow.error.code === "isbn_taken"
+      ? String(flow.error.details.bookId)
+      : undefined;
+
+  return (
+    <>
+      {file ? (
+        <p className="flex flex-wrap items-center gap-x-3 text-sm">
+          {file.kind === "ebook"
+            ? t("upload.withFile", {
+                name: file.name,
+                size: format.fileSize(file.size),
+              })
+            : tAudiobooks("add.withAudiobook", {
+                name: file.candidate.title || file.name,
+                length: format.length(file.duration),
+              })}
+          <button
+            type="button"
+            onClick={onRemoveFile}
+            className="cursor-pointer text-accent underline hover:text-accent-hover"
+          >
+            {file.kind === "ebook"
+              ? t("upload.removeFile")
+              : tAudiobooks("add.leaveOut")}
+          </button>
+        </p>
+      ) : (
+        <OwnershipFieldset
+          value={flow.ownership}
+          onChange={flow.setOwnership}
+        />
+      )}
+      {!file && flow.ownership.kind === "library" && (
+        <CopyFormatSelect
+          value={flow.ownership.format}
+          onChange={(event) =>
+            flow.setOwnership({ ...flow.ownership, format: event.target.value })
+          }
+        />
+      )}
+      {flow.personMissing && <FormError>{t("add.choosePerson")}</FormError>}
+      <FormError>
+        {flow.error ? bookErrorMessage(flow.error) : undefined}
+        {otherBookId && (
+          <>
+            {" "}
+            <Link
+              to="/books/$bookId"
+              params={{ bookId: otherBookId }}
+              onClick={onOpenBook}
+            >
+              {t("edit.openOther")}
+            </Link>
+          </>
+        )}
+      </FormError>
+    </>
+  );
+}
+
+function CreateButtons({ isPending }: { isPending: boolean }) {
+  const { t } = useTranslation("books");
+  return (
+    <div className="mt-2 flex flex-wrap justify-end gap-2">
+      <Button
+        type="submit"
+        value="add"
+        variant="secondary"
+        disabled={isPending}
+      >
+        {t("add.submit")}
+      </Button>
+      <Button type="submit" value="next" disabled={isPending}>
+        {t("add.submitNext")}
+      </Button>
+    </div>
   );
 }

@@ -41,6 +41,8 @@ export const searchCatalogues = async (q: string) =>
 
 /** A book found in the catalogues. */
 export type Candidate = Awaited<ReturnType<typeof lookupIsbn>>;
+/** A book of the library that a lookup or upload may belong to. */
+export type BookMatch = Candidate["matches"][number];
 
 /** Gives the book the e-book or audiobook of a finished upload. */
 export const attachUpload = (

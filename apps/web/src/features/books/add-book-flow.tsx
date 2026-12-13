@@ -1,21 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
-import { FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
-import { useErrorMessage } from "../../lib/use-error-message";
 import { useChosenName } from "../contacts/person-picker";
 import { formatPath, locationsQuery } from "../locations/queries";
+import { todayIso } from "../reading/queries";
 import type { Staged } from "../uploads/queries";
 import { BookCover } from "./book-cover";
-import { type BookFormValues, useBookErrorMessage } from "./book-form";
-import { CopyFormatSelect, copyFormat } from "./copy-dialogs";
+import type { BookFormValues } from "./book-form";
+import { isbnMatchOf, matchesToChoose, planAddToMatch } from "./match-plan";
 import { type Ownership, type OwnershipKind, ownershipJson } from "./ownership";
 import {
-  bookQuery,
+  attachUpload,
+  type BookMatch,
   type Candidate,
   fromIsoDate,
   refreshCatalogue,
@@ -30,26 +29,9 @@ export type BookPayload = Omit<BookFormValues, "sortAs"> & {
   sources?: Candidate["sources"];
 };
 
-/** The answers to "Same book?" and to replacing the book's file. */
-type Answer = { attachTo?: string; keepSeparate?: true; replace?: true };
-
-type Save = { payload: BookPayload; cover: File | null; answer?: Answer };
-
-/**
- * The server asks first: the book is in the library, the same book exists,
- * or it has a file of this format already.
- */
-type Question = {
-  code: "isbn_taken" | "same_book" | "format_exists";
-  bookId: string;
-  save: Save;
-};
-
-const isQuestion = (error: Error | null) =>
-  error instanceof ApiError &&
-  (error.code === "isbn_taken" ||
-    error.code === "same_book" ||
-    error.code === "format_exists");
+type Save =
+  | { kind: "create"; payload: BookPayload; cover: File | null }
+  | { kind: "match"; match: BookMatch; isbn13: string | null };
 
 export const fromCandidate = (candidate: Candidate): BookPayload => ({
   title: candidate.title,
@@ -68,8 +50,9 @@ export const fromCandidate = (candidate: Candidate): BookPayload => ({
 export type AddBookFlow = ReturnType<typeof useAddBook>;
 
 /**
- * The ownership (with the remembered shelf), saving, and the questions the
- * server asks before a book is added.
+ * The ownership (with the remembered shelf) and saving: either creating a new
+ * book (`POST /books`) or adding to a matched book through that book's own
+ * routes.
  */
 export function useAddBook({
   own,
@@ -80,8 +63,7 @@ export function useAddBook({
   own?: OwnershipKind;
   /** An e-book or audiobook the book is added with, instead of an ownership. */
   file?: Staged;
-  /** `known` when the book was in the system already. */
-  onAdded: (message: string, known: boolean) => void;
+  onAdded: (message: string) => void;
 }) {
   const { t } = useTranslation("books");
   const queryClient = useQueryClient();
@@ -93,7 +75,6 @@ export function useAddBook({
     person: null,
   }));
   const [personMissing, setPersonMissing] = useState(false);
-  const [question, setQuestion] = useState<Question>();
   const personName = useChosenName(ownership.person);
   // A remembered location may have been deleted since.
   const current = {
@@ -103,7 +84,15 @@ export function useAddBook({
       : "",
   };
 
-  const finish = async (message: string, known: boolean) => {
+  const ready = () => {
+    if (!file && current.kind === "borrowed" && !personName) {
+      setPersonMissing(true);
+      return false;
+    }
+    return true;
+  };
+
+  const finish = async (message: string) => {
     localStorage.setItem(lastLocationKey, current.locationId);
     await Promise.all([
       refreshCatalogue(queryClient),
@@ -111,48 +100,94 @@ export function useAddBook({
         queryClient.invalidateQueries({ queryKey: [key] }),
       ),
     ]);
-    setQuestion(undefined);
-    onAdded(message, known);
+    onAdded(message);
   };
 
   const save = useMutation({
-    mutationFn: async ({ payload, cover, answer }: Save) => {
-      const book = await unwrap(
-        api.books.$post({
-          json: {
-            ...payload,
-            ...(file ? { upload: file.id } : ownershipJson(current)),
-            ...answer,
-          },
-        }),
-      );
-      if (cover && book.outcome === "created") {
-        await uploadCover(book.id, cover);
+    mutationFn: async (request: Save) => {
+      if (request.kind === "create") {
+        const book = await unwrap(
+          api.books.$post({
+            json: {
+              ...request.payload,
+              ...(file ? { upload: file.id } : ownershipJson(current)),
+            },
+          }),
+        );
+        if (request.cover) await uploadCover(book.id, request.cover);
+        return { title: book.title, statusKept: false };
       }
-      return book;
-    },
-    onSuccess: (book) => {
-      const known = book.outcome === "known" || book.statusKept;
-      const message = book.statusKept
-        ? t("add.statusKept", { title: book.title })
-        : book.outcome === "known"
-          ? file?.kind === "audiobook"
-            ? t("add.added", { title: book.title })
-            : t(`add.known.${file ? "ebook" : current.kind}`, {
-                title: book.title,
-              })
-          : t("add.added", { title: book.title });
-      return finish(message, known);
-    },
-    onError: (error, variables) => {
-      if (error instanceof ApiError && isQuestion(error)) {
-        setQuestion({
-          code: error.code as Question["code"],
-          bookId: String(error.details.bookId),
-          save: variables,
-        });
+
+      const plan = planAddToMatch(request.match, {
+        file,
+        ownership: current,
+        isbn13: request.isbn13,
+        today: todayIso(),
+      });
+      if (plan.patchIsbns) {
+        await unwrap(
+          api.books[":id"].$patch({
+            param: { id: request.match.book.id },
+            json: { isbns: plan.patchIsbns },
+          }),
+        );
       }
+      const { action } = plan;
+      if (action.kind === "file") {
+        const updated = await attachUpload(
+          action.bookId,
+          action.upload,
+          action.replace,
+        );
+        return { title: updated.title, statusKept: false };
+      }
+      if (action.kind === "copy") {
+        const updated = await unwrap(
+          api.books[":id"].copies.$post({
+            param: { id: action.bookId },
+            json: { locationId: action.locationId, format: action.format },
+          }),
+        );
+        return { title: updated.title, statusKept: false };
+      }
+      if (action.kind === "borrowed") {
+        await unwrap(
+          api.loans.borrowed.$post({
+            json: {
+              bookId: action.bookId,
+              contact: action.contact,
+              startedOn: action.startedOn,
+            },
+          }),
+        );
+        return { title: request.match.book.title, statusKept: false };
+      }
+      if (action.kind === "want") {
+        try {
+          await unwrap(
+            api.reading.books[":bookId"].$put({
+              param: { bookId: action.bookId },
+              json: {
+                status: "want",
+                date: action.date,
+                ifCurrent: null,
+              },
+            }),
+          );
+          return { title: request.match.book.title, statusKept: false };
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "reading_changed") {
+            return { title: request.match.book.title, statusKept: true };
+          }
+          throw error;
+        }
+      }
+      return { title: request.match.book.title, statusKept: true };
     },
+    onSuccess: ({ title, statusKept }) =>
+      finish(
+        statusKept ? t("add.statusKept", { title }) : t("add.added", { title }),
+      ),
   });
 
   return {
@@ -165,194 +200,183 @@ export function useAddBook({
     /** Starts the new copy's format from what a lookup found. */
     prefillFormat: (candidate: Candidate | null) =>
       setOwnership((value) => ({ ...value, format: candidate?.format ?? "" })),
-    submit: (payload: BookPayload, cover: File | null) => {
-      if (!file && current.kind === "borrowed" && !personName) {
-        setPersonMissing(true);
-        return;
-      }
-      save.mutate({ payload, cover });
+    create: (payload: BookPayload, cover: File | null) => {
+      if (ready()) save.mutate({ kind: "create", payload, cover });
     },
-    question,
-    answer: (answer: Answer) => {
-      if (question) {
-        save.mutate({
-          ...question.save,
-          answer: { ...question.save.answer, ...answer },
-        });
-      }
+    addToMatch: (match: BookMatch, isbn13: string | null) => {
+      if (ready()) save.mutate({ kind: "match", match, isbn13 });
     },
-    addedCopy: (title: string) => finish(t("add.added", { title }), false),
-    skip: () => setQuestion(undefined),
+    reset: () => save.reset(),
     isPending: save.isPending,
-    /** A failure that is not one of the questions. */
-    error: save.error && !isQuestion(save.error) ? save.error : null,
+    error: save.error,
   };
 }
 
-/** "Already in your library?" and "Same book?", once the server asks. */
-export function AddQuestion({
-  flow,
-  onSkip,
+/** A book the library already has, with what the household has of it. */
+export function MatchCard({
+  match,
+  onOpenBook,
 }: {
-  flow: AddBookFlow;
-  onSkip: () => void;
+  match: BookMatch;
+  onOpenBook?: () => void;
+}) {
+  const { t } = useTranslation(["books", "reading"]);
+  const format = useFormat();
+  const { book, copies, files, borrowed, reading } = match;
+  const fileLabels = files.map((file) =>
+    file.format === "audio"
+      ? t("books:audiobook.title")
+      : file.format.toUpperCase(),
+  );
+  const hasNothingOwned =
+    copies.length === 0 && files.length === 0 && !borrowed;
+
+  return (
+    <div className="flex gap-4 rounded-xl border border-border bg-ground p-4">
+      <BookCover
+        id={book.id}
+        title={book.title}
+        authors={book.authors}
+        imageUrl={book.thumbnailUrl}
+        size="small"
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-semibold font-serif text-lg leading-6">
+          {book.title}
+        </span>
+        {book.authors.length > 0 && (
+          <span className="text-sm">{book.authors.join(", ")}</span>
+        )}
+        {hasNothingOwned && (
+          <span className="text-[13px] text-ink-muted">
+            {t("books:duplicate.noCopies")}
+          </span>
+        )}
+        {copies.length > 0 && (
+          <ul className="mt-1 text-[13px] text-ink-muted leading-[18px]">
+            {copies.map((copy) => (
+              <li key={copy.id}>
+                {copy.loan
+                  ? t("books:copies.lentTo", {
+                      name: copy.loan.contactName,
+                      date: format.date(fromIsoDate(copy.loan.startedOn)),
+                    })
+                  : copy.location
+                    ? formatPath(copy.location.path)
+                    : t("books:copies.noLocation")}
+              </li>
+            ))}
+          </ul>
+        )}
+        {fileLabels.length > 0 && (
+          <span className="text-[13px] text-ink-muted leading-[18px]">
+            {fileLabels.join(" · ")}
+          </span>
+        )}
+        {borrowed && (
+          <span className="text-[13px] text-ink-muted leading-[18px]">
+            {t("books:duplicate.borrowedFrom", {
+              name: borrowed.contactName,
+              date: format.date(fromIsoDate(borrowed.startedOn)),
+            })}
+          </span>
+        )}
+        {reading && (
+          <span className="text-[13px] text-ink-muted leading-[18px]">
+            {t("books:duplicate.reading", {
+              status: t(`reading:statuses.${reading.status}`),
+            })}
+          </span>
+        )}
+        <Link
+          to="/books/$bookId"
+          params={{ bookId: book.id }}
+          onClick={onOpenBook}
+          className="mt-auto pt-1 text-[13px]"
+        >
+          {t("books:duplicate.open")}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Shown when a lookup or upload matches one or more books in the library:
+ * either an exact ISBN match (can only add to it) or title-and-author matches
+ * (choose between adding to one of them and creating a separate book).
+ */
+export function MatchesChoice({
+  matches,
+  selectedId,
+  onSelect,
+  hasIsbn,
+  onOpenBook,
+}: {
+  matches: BookMatch[];
+  /** The match chosen to add to, or null to create a separate book. */
+  selectedId: string | null;
+  onSelect: (bookId: string | null) => void;
+  hasIsbn: boolean;
+  onOpenBook?: () => void;
 }) {
   const { t } = useTranslation("books");
-  const bookErrorMessage = useBookErrorMessage();
-  const { question } = flow;
-  if (question?.code === "isbn_taken") {
+  const headingId = useId();
+  const isbnMatch = isbnMatchOf(matches);
+  if (isbnMatch) {
+    const owned = isbnMatch.copies.length > 0 || isbnMatch.files.length > 0;
     return (
-      <AlreadyInLibrary
-        bookId={question.bookId}
-        locationId={flow.ownership.locationId}
-        format={flow.ownership.format}
-        onAdded={flow.addedCopy}
-        onSkip={() => {
-          flow.skip();
-          onSkip();
-        }}
-      />
+      <section aria-labelledby={headingId} className="flex flex-col gap-3">
+        <h3 id={headingId} className="font-semibold text-base">
+          {owned ? t("duplicate.title") : t("duplicate.knownTitle")}
+        </h3>
+        <MatchCard match={isbnMatch} onOpenBook={onOpenBook} />
+      </section>
     );
   }
-  if (question?.code !== "same_book") return null;
-  return (
-    <KnownBook bookId={question.bookId} title={t("same.title")}>
-      <p className="text-sm">{t("same.text")}</p>
-      <FormError>
-        {flow.error ? bookErrorMessage(flow.error) : undefined}
-      </FormError>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          variant="secondary"
-          disabled={flow.isPending}
-          onClick={() => flow.answer({ keepSeparate: true })}
-        >
-          {t("same.separate")}
-        </Button>
-        <Button
-          disabled={flow.isPending}
-          onClick={() => flow.answer({ attachTo: question.bookId })}
-        >
-          {t("same.attach")}
-        </Button>
-      </div>
-    </KnownBook>
-  );
-}
 
-/** A book the system already has, with where its copies are. */
-export function KnownBook({
-  bookId,
-  title,
-  children,
-}: {
-  bookId: string;
-  title: string;
-  children: ReactNode;
-}) {
-  const { t } = useTranslation("books");
-  const format = useFormat();
-  const { data: book } = useQuery(bookQuery(bookId));
-  if (!book) return null;
+  const choices = matchesToChoose(matches);
+  if (choices.length === 0) return null;
 
   return (
-    <section aria-labelledby="known-title" className="flex flex-col gap-4">
-      <h3 id="known-title" className="font-semibold text-base">
-        {title}
+    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+      <h3 id={headingId} className="font-semibold text-base">
+        {t("same.title")}
       </h3>
-      <div className="flex gap-4 rounded-xl border border-border bg-ground p-4">
-        <BookCover
-          id={book.id}
-          title={book.title}
-          authors={book.authors}
-          imageUrl={book.thumbnailUrl}
-          size="small"
-        />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="font-semibold font-serif text-lg leading-6">
-            {book.title}
-          </span>
-          <span className="text-sm">{book.authors.join(", ")}</span>
-          {book.copies.length === 0 ? (
-            <span className="text-[13px] text-ink-muted">
-              {t("duplicate.noCopies")}
-            </span>
-          ) : (
-            <ul className="mt-1 text-[13px] text-ink-muted leading-[18px]">
-              {book.copies.map((copy) => (
-                <li key={copy.id}>
-                  {copy.loan
-                    ? t("copies.lentTo", {
-                        name: copy.loan.contactName,
-                        date: format.date(fromIsoDate(copy.loan.startedOn)),
-                      })
-                    : copy.location
-                      ? formatPath(copy.location.path)
-                      : t("copies.noLocation")}
-                </li>
-              ))}
-            </ul>
-          )}
-          <Link
-            to="/books/$bookId"
-            params={{ bookId: book.id }}
-            className="mt-auto pt-1 text-[13px]"
-          >
-            {t("duplicate.open")}
-          </Link>
-        </div>
+      <p className="text-sm">
+        {hasIsbn ? t("same.text") : t("same.textNoIsbn")}
+      </p>
+      <div className="flex flex-col gap-3">
+        {choices.map((match) => (
+          <div key={match.book.id} className="flex flex-col gap-2">
+            <label className="flex cursor-pointer items-center gap-2.5 font-medium text-sm">
+              <input
+                type="radio"
+                name="match-choice"
+                checked={selectedId === match.book.id}
+                onChange={() => onSelect(match.book.id)}
+                className="size-[18px] shrink-0 accent-accent"
+              />
+              <span>
+                {choices.length > 1
+                  ? `${t("same.attach")}: ${match.book.title}`
+                  : t("same.attach")}
+              </span>
+            </label>
+            <MatchCard match={match} onOpenBook={onOpenBook} />
+          </div>
+        ))}
+        <label className="flex cursor-pointer items-center gap-2.5 font-medium text-sm">
+          <input
+            type="radio"
+            name="match-choice"
+            checked={selectedId === null}
+            onChange={() => onSelect(null)}
+            className="size-[18px] shrink-0 accent-accent"
+          />
+          <span>{t("same.separate")}</span>
+        </label>
       </div>
-      {children}
     </section>
-  );
-}
-
-/** Shown when the ISBN belongs to a book the household already has. */
-function AlreadyInLibrary({
-  bookId,
-  locationId,
-  format: initialFormat,
-  onAdded,
-  onSkip,
-}: {
-  bookId: string;
-  locationId: string;
-  /** The new copy's format as the lookup found it. */
-  format: string;
-  onAdded: (title: string) => void;
-  onSkip: () => void;
-}) {
-  const { t } = useTranslation("books");
-  const errorMessage = useErrorMessage();
-  const [format, setFormat] = useState(initialFormat);
-  const addCopy = useMutation({
-    mutationFn: () =>
-      unwrap(
-        api.books[":id"].copies.$post({
-          param: { id: bookId },
-          json: { locationId: locationId || null, format: copyFormat(format) },
-        }),
-      ),
-    onSuccess: (updated) => onAdded(updated.title),
-  });
-
-  return (
-    <KnownBook bookId={bookId} title={t("duplicate.title")}>
-      <CopyFormatSelect
-        value={format}
-        onChange={(event) => setFormat(event.target.value)}
-      />
-      <FormError>
-        {addCopy.error ? errorMessage(addCopy.error) : undefined}
-      </FormError>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" onClick={onSkip}>
-          {t("duplicate.skip")}
-        </Button>
-        <Button disabled={addCopy.isPending} onClick={() => addCopy.mutate()}>
-          {t("duplicate.addCopy")}
-        </Button>
-      </div>
-    </KnownBook>
   );
 }
