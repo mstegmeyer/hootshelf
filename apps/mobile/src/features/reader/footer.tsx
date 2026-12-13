@@ -4,7 +4,7 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pagesLeftInChapter, percentAt, shownPages } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
-import { footerBottom } from "./footer-bottom.ts";
+import { footerBottom, sideMargin } from "./footer-bottom.ts";
 import type { Palette } from "./palette.ts";
 import type { ReaderSession } from "./reader-session.ts";
 
@@ -50,7 +50,14 @@ export function ReaderFooter({
       entering={FadeIn.duration(150)}
       exiting={FadeOut.duration(150)}
       pointerEvents="none"
-      style={[styles.row, { bottom: footerBottom(insets.bottom) }]}
+      style={[
+        styles.row,
+        {
+          bottom: footerBottom(insets.bottom),
+          left: sideMargin(24, insets.left),
+          right: sideMargin(24, insets.right),
+        },
+      ]}
     >
       <Text
         numberOfLines={1}
@@ -73,8 +80,6 @@ export function ReaderFooter({
 const styles = StyleSheet.create({
   row: {
     position: "absolute",
-    left: 24,
-    right: 24,
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 12,

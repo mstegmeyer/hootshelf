@@ -21,7 +21,7 @@ import {
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
 import { readableColumn } from "../shell/layout.ts";
-import { footerBottom } from "./footer-bottom.ts";
+import { footerBottom, sideMargin } from "./footer-bottom.ts";
 import type { Palette } from "./palette.ts";
 import { jumpInReader, type ReaderSession } from "./reader-session.ts";
 import { ReaderSlider } from "./slider.tsx";
@@ -134,7 +134,14 @@ export function ScrubPanel({
 
   return (
     <View
-      style={[styles.scrubWrap, { bottom: insets.bottom + 8 }]}
+      style={[
+        styles.scrubWrap,
+        {
+          bottom: insets.bottom + 8,
+          left: sideMargin(16, insets.left),
+          right: sideMargin(16, insets.right),
+        },
+      ]}
       pointerEvents="box-none"
     >
       <Glass palette={palette} style={[styles.scrub, readableColumn]}>
@@ -301,7 +308,14 @@ export function TopBar({
   const insets = useSafeAreaInsets();
   return (
     <View
-      style={[styles.bar, { top: insets.top + 8 }]}
+      style={[
+        styles.bar,
+        {
+          top: insets.top + 8,
+          left: sideMargin(16, insets.left),
+          right: sideMargin(16, insets.right),
+        },
+      ]}
       pointerEvents="box-none"
     >
       <Glass palette={palette} style={styles.round}>
@@ -336,8 +350,6 @@ export function TopBar({
 const styles = StyleSheet.create({
   bar: {
     position: "absolute",
-    left: 16,
-    right: 16,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
@@ -376,7 +388,7 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.5 },
   text: { fontSize: 17, fontWeight: "600" },
-  scrubWrap: { position: "absolute", left: 16, right: 16 },
+  scrubWrap: { position: "absolute" },
   scrub: {
     minHeight: scrubPanelHeight,
     borderRadius: 18,
