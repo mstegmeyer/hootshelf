@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Chapter } from "../../data/pages.ts";
+import { onSessionReset } from "../session/session.ts";
 import type { EngineHandle, Place, Target } from "./engine-types.ts";
 import {
   farMove,
@@ -109,7 +110,10 @@ export function openReaderSession(
 
 /** Closes the session only if it is still the one `openReaderSession` returned `own` for. */
 export function closeReaderSession(own: object) {
-  if (identity !== own) return;
+  if (identity === own) endReaderSession();
+}
+
+function endReaderSession() {
   identity = null;
   searchStore.reset();
   moves = startMoves();
@@ -129,6 +133,8 @@ export function updateReaderSession(change: Partial<ReaderSession>) {
  * the screen left is a jump, as a link is.
  */
 export function readerMoved(place: Place): { save: boolean; turned: boolean } {
+  // A reader still on screen after its session ended keeps nothing.
+  if (identity === null) return { save: false, turned: false };
   const far = moves.last !== null && farMove(place.fraction, ranges);
   const result = moved(moves, place, Date.now(), far);
   moves = result.moves;
@@ -176,3 +182,10 @@ export function searchInReader(query: string): Promise<void> {
 export function moreSearchResults(): Promise<void> {
   return searchStore.more();
 }
+
+// The phone's copy is about to be emptied, maybe for someone else: a reader
+// still on screen must not save the person's place into it.
+onSessionReset(() => {
+  requestedUntil = 0;
+  endReaderSession();
+});

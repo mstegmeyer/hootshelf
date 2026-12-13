@@ -1,10 +1,20 @@
 import { Image, type ImageSource } from "expo-image";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { colors, fonts } from "../../theme.ts";
-import { useSession } from "../session/session.ts";
+import { onSessionReset, useSession } from "../session/session.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import { thumbnailFile } from "./thumbnails.ts";
+
+// Cached images are keyed by the address on the server, not by the server
+// or the person: they go with the copy they belong to.
+onSessionReset(() => {
+  void Image.clearMemoryCache();
+  void Image.clearDiskCache();
+});
+
+// Enough for the few addresses one cover tries at a time.
+const failuresKept = 8;
 
 /** Cloth colours for books without a cover image, as on the web. */
 const coverColors = [
@@ -131,6 +141,10 @@ export function BookCover({
   // Kept per address, since the list recycles a cover for other books.
   const [failed, setFailed] = useState<string[]>([]);
   const style = sizes[size];
+  // Back in reach, the server gets another chance at what failed while away.
+  useEffect(() => {
+    if (reachable) setFailed((urls) => (urls.length > 0 ? [] : urls));
+  }, [reachable]);
 
   const fromServer = (url: string | null | undefined): ImageSource | null =>
     url && reachable && server && token
@@ -164,7 +178,13 @@ export function BookCover({
           recyclingKey={id}
           contentFit="cover"
           style={StyleSheet.absoluteFill}
-          onError={() => setFailed((urls) => [...urls, source.uri as string])}
+          onError={() =>
+            setFailed((urls) =>
+              urls.includes(source.uri as string)
+                ? urls
+                : [...urls.slice(1 - failuresKept), source.uri as string],
+            )
+          }
         />
       ) : (
         <>

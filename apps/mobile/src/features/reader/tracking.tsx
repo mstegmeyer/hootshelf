@@ -15,7 +15,7 @@ import { toIsoDate } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useReadingRefusal } from "../reading/refusal.ts";
-import { getSession, useSession } from "../session/session.ts";
+import { getSession, onSessionReset, useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { refresh } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
@@ -24,6 +24,11 @@ import type { Palette } from "./palette.ts";
 import { jumpInReader, useReaderSession } from "./reader-session.ts";
 
 let logged = false;
+
+// Progress logged before the phone's copy is emptied went with it.
+onSessionReset(() => {
+  logged = false;
+});
 
 /** Logs the page a turn reached while the person is reading the book; `filePages` (a PDF's) stands in for a missing page count. */
 export function logTurn(

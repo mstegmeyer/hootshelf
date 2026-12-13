@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { onSessionReset } from "../session/session.ts";
 
 type Added = {
   /** Books added since the scanner opened. */
@@ -36,3 +37,6 @@ export const reportMessage = (message: string | undefined) =>
   update({ ...added, message });
 
 export const startSession = () => update({ count: 0, message: undefined });
+
+// The count and the message name books of the copy that is about to be emptied.
+onSessionReset(startSession);

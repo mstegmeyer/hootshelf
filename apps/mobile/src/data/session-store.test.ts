@@ -1,0 +1,150 @@
+import { expect, test, vi } from "vitest";
+import { positionToOpen, savePosition } from "./positions.ts";
+import { readingPosition } from "./schema.ts";
+import {
+  createSessionStore,
+  parseSession,
+  type Session,
+} from "./session-store.ts";
+import { wipe } from "./sync.ts";
+import { localCopy } from "./test/fixture.ts";
+import { subscribe } from "./version.ts";
+
+type User = { id: string; name: string };
+const anna = { id: "anna", name: "Anna" };
+const ben = { id: "ben", name: "Ben" };
+const server = "https://books.example";
+
+function setup(stored: Session<User>) {
+  const db = localCopy();
+  const steps: string[] = [];
+  const saved: Session<User>[] = [];
+  const store = createSessionStore<User>({
+    stored,
+    save: (next) => saved.push(next),
+    emptyCopy: () => {
+      steps.push("empty");
+      wipe(db);
+    },
+  });
+  return { db, steps, saved, store };
+}
+
+/**
+ * Stands in for the audiobook player: while open it saves its place on
+ * every change of the data, as closing it on a change does.
+ */
+function openPlayer(
+  h: ReturnType<typeof setup>,
+  fileId: string,
+  locator: string,
+) {
+  let open = true;
+  const stop = subscribe(() => {
+    if (!open) return;
+    savePosition(h.db, fileId, { locator, fraction: 0.5 });
+  });
+  h.store.onReset(() => {
+    h.steps.push("player closed");
+    open = false;
+    stop();
+  });
+}
+
+test("a sign-in as someone else after an expired session keeps none of the person's places", () => {
+  const h = setup({ server, token: null, user: anna });
+  savePosition(h.db, "file-1", { locator: "anna's page", fraction: 0.25 });
+  openPlayer(h, "file-2", "anna's minute");
+
+  h.store.signedIn(server, "token-ben", ben);
+
+  expect(h.steps).toEqual(["player closed", "empty"]);
+  expect(h.db.select().from(readingPosition).all()).toEqual([]);
+  expect(positionToOpen(h.db, "file-2")).toBeNull();
+  expect(h.store.get()).toEqual({ server, token: "token-ben", user: ben });
+});
+
+test("a sign-in on another server empties the copy too", () => {
+  const h = setup({ server, token: null, user: anna });
+  savePosition(h.db, "file-1", { locator: "a", fraction: 0.25 });
+  const reset = vi.fn();
+  h.store.onReset(reset);
+  h.store.signedIn("https://other.example", "token", anna);
+  expect(reset).toHaveBeenCalledOnce();
+  expect(h.db.select().from(readingPosition).all()).toEqual([]);
+});
+
+test("the same person signing in again keeps the copy and the player", () => {
+  const h = setup({ server, token: null, user: anna });
+  savePosition(h.db, "file-1", { locator: "a", fraction: 0.25 });
+  const reset = vi.fn();
+  h.store.onReset(reset);
+  h.store.signedIn(server, "token-2", anna);
+  expect(reset).not.toHaveBeenCalled();
+  expect(h.steps).toEqual([]);
+  expect(positionToOpen(h.db, "file-1")?.locator).toBe("a");
+});
+
+test("a first sign-in empties nothing", () => {
+  const h = setup({ server: null, token: null, user: null });
+  h.store.signedIn(server, "token", anna);
+  expect(h.steps).toEqual([]);
+  expect(h.saved).toEqual([{ server, token: "token", user: anna }]);
+});
+
+test("signing out lets go of everything before the copy is emptied, and keeps the server", () => {
+  const h = setup({ server, token: "token", user: anna });
+  openPlayer(h, "file-2", "anna's minute");
+  const listener = vi.fn();
+  h.store.subscribe(listener);
+  h.store.signOut();
+  expect(h.steps).toEqual(["player closed", "empty"]);
+  expect(h.db.select().from(readingPosition).all()).toEqual([]);
+  expect(h.store.get()).toEqual({ server, token: null, user: null });
+  expect(listener).toHaveBeenCalledOnce();
+});
+
+test("an expired session keeps the person and the copy", () => {
+  const h = setup({ server, token: "token", user: anna });
+  h.store.expired();
+  expect(h.store.get()).toEqual({ server, token: null, user: anna });
+  expect(h.steps).toEqual([]);
+});
+
+test("a new address of the same server keeps the session", () => {
+  const h = setup({ server, token: "token", user: anna });
+  h.store.changeServer("https://new.example");
+  expect(h.store.get()).toEqual({
+    server: "https://new.example",
+    token: "token",
+    user: anna,
+  });
+  expect(h.steps).toEqual([]);
+});
+
+test("reads a stored session", () => {
+  const session = { server, token: "token", user: anna };
+  expect(parseSession<User>(JSON.stringify(session))).toEqual(session);
+  expect(
+    parseSession<User>(JSON.stringify({ server, token: null, user: null })),
+  ).toEqual({ server, token: null, user: null });
+});
+
+test("a stored session that cannot be read counts as none", () => {
+  const none = { server: null, token: null, user: null };
+  for (const stored of [
+    null,
+    "",
+    "{",
+    "null",
+    "42",
+    '"session"',
+    "[]",
+    JSON.stringify({ server: 1, token: null, user: null }),
+    JSON.stringify({ server, token: {}, user: null }),
+    JSON.stringify({ server, token: "token", user: "anna" }),
+    JSON.stringify({ server, token: "token", user: { name: "Anna" } }),
+  ]) {
+    expect(parseSession<User>(stored)).toEqual(none);
+  }
+});

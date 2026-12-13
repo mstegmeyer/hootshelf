@@ -41,6 +41,11 @@ export function sendLogged() {
   void refresh();
 }
 
+/** Drops the mark of progress logged, when the phone's copy is emptied. */
+export function forgetLogged() {
+  logged = false;
+}
+
 export function sendPositions() {
   const { server, token } = getSession();
   if (server && token) void syncPositions(localDb, { baseUrl: server, token });

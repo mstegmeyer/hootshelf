@@ -73,7 +73,11 @@ export async function refresh(): Promise<void> {
     getSession().server === server &&
     getSession().token === token
   ) {
-    downloadThumbnails(server, token);
+    downloadThumbnails(
+      server,
+      token,
+      () => getSession().server === server && getSession().token === token,
+    );
     // Positions decide which file of a book the automatic pass fetches; a
     // save does not wait for them.
     void syncPositions(localDb, { baseUrl: server, token })

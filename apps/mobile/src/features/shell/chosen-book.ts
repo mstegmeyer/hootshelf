@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useSyncExternalStore } from "react";
 import { bookHref } from "../books/book-href.ts";
+import { onSessionReset } from "../session/session.ts";
 
 export type BookTab = "library" | "reading" | "loans";
 
@@ -35,6 +36,13 @@ export function chooseBook(tab: BookTab, id: string | null) {
   chosen[tab] = id;
   for (const listener of listeners) listener();
 }
+
+// The books chosen belong to the copy that is about to be emptied.
+onSessionReset(() => {
+  for (const tab of ["library", "reading", "loans"] as const) {
+    chooseBook(tab, null);
+  }
+});
 
 /** Set by the tabs while they show a pane, so that taps know what to do. */
 export function setPaneShown(shown: boolean) {

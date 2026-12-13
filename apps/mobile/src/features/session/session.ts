@@ -1,6 +1,11 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { createApi } from "../../data/api.ts";
+import {
+  createSessionStore,
+  parseSession,
+  type Session as StoredSession,
+} from "../../data/session-store.ts";
 import { wipe } from "../../data/sync.ts";
 import { localDb } from "../../local-db.ts";
 import { clearThumbnails } from "../books/thumbnails.ts";
@@ -9,43 +14,29 @@ import { clearDownloads } from "../downloads/files.ts";
 
 export type { User };
 
-export type Session = {
-  /** The server's origin; it stays after signing out. */
-  server: string | null;
-  token: string | null;
-  /** Whose library the phone's copy holds; it stays when the session expires. */
-  user: User | null;
-};
+export type Session = StoredSession<User>;
 
 // One keychain item, so that every change is written at once.
 const key = "session";
 
-const stored = SecureStore.getItem(key);
-let session: Session = stored
-  ? (JSON.parse(stored) as Session)
-  : { server: null, token: null, user: null };
-const listeners = new Set<() => void>();
+const store = createSessionStore<User>({
+  // An item that cannot be read leaves the phone signed out, not stuck.
+  stored: parseSession<User>(SecureStore.getItem(key)),
+  save: (next) => SecureStore.setItem(key, JSON.stringify(next)),
+  emptyCopy: () => {
+    wipe(localDb);
+    clearThumbnails();
+    clearDownloads();
+  },
+});
 
-function update(next: Session) {
-  session = next;
-  SecureStore.setItem(key, JSON.stringify(next));
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-export const getSession = () => session;
+export const getSession = store.get;
 
 export const isSignedIn = (s: Session) =>
   s.server !== null && s.token !== null && s.user !== null;
 
 export function useSession() {
-  return useSyncExternalStore(subscribe, getSession);
+  return useSyncExternalStore(store.subscribe, store.get);
 }
 
 /**
@@ -53,35 +44,26 @@ export function useSession() {
  * kept when the same person signs in again on the same server after their
  * session expired.
  */
-export function replacesCopy(server: string, user: User) {
-  const previous = session.user;
-  return (
-    previous !== null && (previous.id !== user.id || session.server !== server)
-  );
-}
+export const replacesCopy = store.replacesCopy;
 
-export function signedIn(server: string, token: string, user: User) {
-  if (replacesCopy(server, user)) {
-    wipe(localDb);
-    clearThumbnails();
-    clearDownloads();
-  }
-  update({ server, token, user });
-}
+export const signedIn = store.signedIn;
 
 /**
  * Updates the server origin while keeping the session and the phone's local
  * copy. Only call after verifying the new address belongs to the same server.
  */
-export function changeServer(server: string) {
-  if (!isSignedIn(session) || session.server === server) return;
-  update({ ...session, server });
-}
+export const changeServer = store.changeServer;
 
 /** The server no longer accepts the token. */
-export function sessionExpired() {
-  update({ ...session, token: null });
-}
+export const sessionExpired = store.expired;
+
+/**
+ * Calls `listener` whenever the phone's copy is about to be emptied: when the
+ * person signs out, and when someone else (or the same person on another
+ * server) signs in. Everything that holds the person's state lets go here,
+ * before the copy is emptied, without writing to it.
+ */
+export const onSessionReset = store.onReset;
 
 /**
  * Ends a session on the server when it can be reached; the phone does not
@@ -93,19 +75,8 @@ export function endServerSession(server: string, token: string) {
     .catch(() => {});
 }
 
-const signOutListeners = new Set<() => void>();
-
-/** Calls `listener` when the person signs out, before the copy is emptied. */
-export function onSignOut(listener: () => void) {
-  signOutListeners.add(listener);
-}
-
 export function signOut() {
-  for (const listener of signOutListeners) listener();
-  const { server, token } = session;
+  const { server, token } = store.get();
+  store.signOut();
   if (server !== null && token !== null) endServerSession(server, token);
-  wipe(localDb);
-  clearThumbnails();
-  clearDownloads();
-  update({ server, token: null, user: null });
 }

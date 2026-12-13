@@ -15,7 +15,8 @@ const fileName = (thumbnailUrl: string) =>
   thumbnailUrl.replace(/[^\w.-]+/g, "_");
 
 let names: Set<string> | undefined;
-let generation = 0;
+// Aborts the run in progress when the thumbnails are deleted.
+let run = new AbortController();
 
 function downloaded() {
   if (names === undefined) {
@@ -43,12 +44,19 @@ let running = false;
 /**
  * Downloads the thumbnails of every book that has a cover and deletes those
  * no book uses any more. Only on Wi-Fi (thousands of covers are 50 to 100
- * MB); a call while a run is in progress does nothing.
+ * MB); a call while a run is in progress does nothing. The run stops, and
+ * keeps nothing it was fetching, once `current` says the session it was
+ * started for is gone or the thumbnails are deleted.
  */
-export async function downloadThumbnails(server: string, token: string) {
+export async function downloadThumbnails(
+  server: string,
+  token: string,
+  current: () => boolean,
+) {
   if (running) return;
   running = true;
-  const started = generation;
+  const { signal } = run;
+  const stopped = () => signal.aborted || !current();
   try {
     const wanted = new Map<string, string>();
     for (const row of localDb
@@ -68,20 +76,24 @@ export async function downloadThumbnails(server: string, token: string) {
 
     const missing = [...wanted].filter(([name]) => !have.has(name));
     for (let i = 0; i < missing.length; i += parallelDownloads) {
-      if (generation !== started || !(await onWifi())) return;
+      if (stopped() || !(await onWifi()) || stopped()) return;
       const results = await Promise.allSettled(
         missing.slice(i, i + parallelDownloads).map(async ([name, url]) => {
-          await File.downloadFileAsync(
-            `${server}${url}`,
-            new File(folder, name),
-            {
-              headers: { Authorization: `Bearer ${token}` },
-              idempotent: true,
-            },
-          );
+          const file = new File(folder, name);
+          await File.downloadFileAsync(`${server}${url}`, file, {
+            headers: { Authorization: `Bearer ${token}` },
+            idempotent: true,
+            signal,
+          });
+          // Finished after the thumbnails were deleted or the session ended.
+          if (stopped()) {
+            if (file.exists) file.delete();
+            return;
+          }
           have.add(name);
         }),
       );
+      if (stopped()) return;
       // The server stopped answering; the next refresh tries again.
       if (results.every((result) => result.status === "rejected")) return;
     }
@@ -97,7 +109,8 @@ async function onWifi() {
 
 /** Deletes every thumbnail, with the rest of the phone's copy. */
 export function clearThumbnails() {
-  generation++;
+  run.abort();
+  run = new AbortController();
   if (folder.exists) folder.delete();
   names = undefined;
 }
