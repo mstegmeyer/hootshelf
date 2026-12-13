@@ -159,7 +159,12 @@ function onFinished() {
   if (!s) return;
   const next = trackIndex + 1;
   if (next >= s.line.tracks.length) {
-    update({ time: s.line.duration, playing: false, atEnd: true });
+    update({
+      time: s.line.duration,
+      playing: false,
+      atEnd: true,
+      sleep: null,
+    });
     flush(s, s.line.duration);
     return;
   }

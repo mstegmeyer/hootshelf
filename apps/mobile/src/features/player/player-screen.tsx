@@ -60,7 +60,7 @@ export function PlayerScreen() {
     (session.line.chapters.length > 0
       ? t("player.chapter", { number: chapter.index + 1 })
       : "");
-  const coverWidth = Math.min(width - 64, 240);
+  const coverWidth = Math.min(width - 64, 180);
 
   const sleepLabel = (choice: SleepChoice) =>
     choice === "off"
@@ -80,6 +80,11 @@ export function PlayerScreen() {
         });
   };
 
+  // The row holds three buttons on a phone only with a short text here.
+  const sleepPill = () =>
+    session.sleep?.kind === "chapter"
+      ? t("player.sleepChapter")
+      : (sleepStatus() ?? t("player.sleep"));
   const openSpeedMenu = () =>
     showActionMenu({
       title: t("player.speed"),
@@ -133,6 +138,18 @@ export function PlayerScreen() {
           )}
         </View>
 
+        {session.failed && (
+          <Text style={styles.message}>{t("player.failed")}</Text>
+        )}
+        {session.atEnd && (
+          <View style={styles.end}>
+            <Text style={styles.message}>{t("player.ended")}</Text>
+            {status === "reading" && (
+              <RowButton primary label={t("player.finish")} onPress={finish} />
+            )}
+          </View>
+        )}
+
         <View style={styles.scrubber}>
           <ReaderSlider
             value={elapsed}
@@ -184,7 +201,7 @@ export function PlayerScreen() {
           />
           <PillButton
             symbol="moon.zzz"
-            label={sleepStatus() ?? t("player.sleep")}
+            label={sleepPill()}
             accessibilityLabel={t("player.sleep")}
             onPress={openSleepMenu}
           />
@@ -197,18 +214,6 @@ export function PlayerScreen() {
             />
           )}
         </View>
-
-        {session.failed && (
-          <Text style={styles.message}>{t("player.failed")}</Text>
-        )}
-        {session.atEnd && (
-          <View style={styles.end}>
-            <Text style={styles.message}>{t("player.ended")}</Text>
-            {status === "reading" && (
-              <RowButton primary label={t("player.finish")} onPress={finish} />
-            )}
-          </View>
-        )}
 
         <RowButton label={t("player.close")} onPress={closePlayer} />
       </View>
