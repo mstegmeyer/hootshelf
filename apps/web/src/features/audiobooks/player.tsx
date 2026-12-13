@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { api } from "../../lib/api";
 import { myReadingQuery, refreshReading, todayIso } from "../reading/queries";
 import { audiobookQuery, positionQuery } from "./queries";
 import { chapterAt, opensAt, type Timeline, timeOf, trackAt } from "./timeline";
@@ -20,13 +21,7 @@ const placeEveryMs = 30_000;
 const progressEveryMs = 60_000;
 
 /** Sent with `keepalive` so that it still goes out when the page is closing. */
-const send = (url: string, method: "PUT" | "POST", body: unknown) =>
-  fetch(url, {
-    method,
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-    keepalive: true,
-  });
+const lasting = { init: { keepalive: true } };
 
 export type PlayerBook = {
   id: string;
@@ -135,11 +130,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const current = loadedRef.current;
     if (!current) return;
     const { fileId, line } = current;
-    send(
-      `/api/v1/reading/positions/${fileId}`,
-      "PUT",
-      placeBody(at, line.duration, Date.now()),
-    )
+    api.reading.positions[":fileId"]
+      .$put(
+        { param: { fileId }, json: placeBody(at, line.duration, Date.now()) },
+        lasting,
+      )
       .then((res) => (res.ok ? res.json() : null))
       .then((position) => {
         if (position) {
@@ -162,12 +157,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const id = localStorage.getItem(key) ?? crypto.randomUUID();
     localStorage.setItem(key, id);
     loggedRef.current = at;
-    send(`/api/v1/reading/books/${book.id}/progress`, "POST", {
-      date,
-      time: at,
-      id,
-      automatic: true,
-    })
+    api.reading.books[":bookId"].progress
+      .$post(
+        {
+          param: { bookId: book.id },
+          json: { date, time: at, id, automatic: true },
+        },
+        lasting,
+      )
       // A refusal is expected, for example after the status changed.
       .catch(() => {})
       .finally(() => void refreshReading(queryClient));
