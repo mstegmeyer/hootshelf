@@ -11,6 +11,7 @@ import { applyPull } from "./pull.ts";
 import { book, type LocalDb } from "./schema.ts";
 import {
   type Api,
+  addListeningCases,
   allPages,
   buildLibrary,
   foldedColumns,
@@ -172,6 +173,34 @@ describe("library parity", () => {
     });
     expect(res.status).toBe(404);
     expect(getBook(db, "unknown")).toBeNull();
+  });
+});
+
+describe("library parity with listening time", () => {
+  test("items and books with a length equal the API's", async () => {
+    const server = createTestApp();
+    const library = await buildLibrary(server);
+    const added = await addListeningCases(server, library);
+    const db = localCopy();
+    await pullInto(db, library.admin.api);
+    const { admin } = library;
+
+    expect(listLibrary(db, admin.id)).toEqual(
+      await fetchLibrary(admin.api, {}),
+    );
+    const item = (id: string) =>
+      listLibrary(db, admin.id).items.find((i) => i.id === id);
+    expect(item(added.both)).toMatchObject({
+      duration: 36_000_000,
+      reading: { status: "reading", progress: 75 },
+    });
+    expect(item(added.orphan)?.reading?.progress).toBe(38);
+    for (const id of Object.values(added)) {
+      const remote = await ok(admin.api.books[":id"].$get({ param: { id } }));
+      expect(withoutMissing(getBook(db, id) as BookDetail)).toEqual(
+        withoutMissing(remote),
+      );
+    }
   });
 });
 

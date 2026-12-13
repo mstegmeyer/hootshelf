@@ -227,6 +227,7 @@ describe("chains made offline", () => {
         endedOn: "2026-11-20",
         createdAt: expect.any(Number),
         page: 300,
+        time: null,
       },
       earlier: [],
       onWishlist: false,

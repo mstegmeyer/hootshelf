@@ -26,8 +26,8 @@ import {
   loan,
   member,
   reading,
-  readingProgress,
 } from "./schema.ts";
+import { latestEntry } from "./share.ts";
 
 type ReadingApi = ReturnType<typeof createApi>["reading"];
 export type CurrentReading = InferResponseType<
@@ -51,9 +51,6 @@ export type HouseholdReading = InferResponseType<
 // These are correlated with the reading row, which only works in selects that
 // join another table: in the fields of a select from one table Drizzle leaves
 // out the table names.
-const lastPage = sql<
-  number | null
->`(select ${readingProgress.page} from ${readingProgress} where ${readingProgress.readingId} = ${reading.id} order by ${readingProgress.date} desc, ${readingProgress.page} desc limit 1)`;
 /** Whether the household owns the read book as a copy or an e-book file. */
 export const owned = sql`(exists (select 1 from ${copy} where ${copy.bookId} = ${reading.bookId}) or exists (select 1 from ${bookFile} where ${bookFile.bookId} = ${reading.bookId}))`;
 const activeBorrow = and(
@@ -71,13 +68,14 @@ const listColumns = {
   status: reading.status,
   startedOn: reading.startedOn,
   endedOn: reading.endedOn,
-  page: lastPage,
+  ...latestEntry,
   inLibrary: owned.mapWith(Boolean),
   borrowedFrom,
   bookId: book.id,
   title: book.title,
   authors: book.authors,
   pageCount: book.pageCount,
+  duration: book.duration,
   coverPath: book.coverPath,
 };
 
@@ -94,16 +92,27 @@ function readingList(
     .where(where)
     .orderBy(desc(sortBy), desc(reading.id))
     .all()
-    .map(({ bookId, title, authors, pageCount, coverPath, ...rest }) => ({
-      ...rest,
-      book: {
-        id: bookId,
+    .map(
+      ({
+        bookId,
         title,
         authors,
         pageCount,
-        ...coverUrls(bookId, coverPath),
-      },
-    }));
+        duration,
+        coverPath,
+        ...rest
+      }) => ({
+        ...rest,
+        book: {
+          id: bookId,
+          title,
+          authors,
+          pageCount,
+          duration,
+          ...coverUrls(bookId, coverPath),
+        },
+      }),
+    );
   return { items, total: items.length };
 }
 
@@ -191,11 +200,9 @@ export function getMyReading(
     .all();
   if (!current) return { current: null, earlier: [], onWishlist: false };
   const latest = db
-    .select({ page: readingProgress.page })
-    .from(readingProgress)
-    .where(eq(readingProgress.readingId, current.id))
-    .orderBy(desc(readingProgress.date), desc(readingProgress.page))
-    .limit(1)
+    .select(latestEntry)
+    .from(reading)
+    .where(eq(reading.id, current.id))
     .get();
   const onWishlist =
     current.status === "want" &&
@@ -207,7 +214,11 @@ export function getMyReading(
       )
       .get() !== undefined;
   return {
-    current: { ...current, page: latest?.page ?? null },
+    current: {
+      ...current,
+      page: latest?.page ?? null,
+      time: latest?.time ?? null,
+    },
     earlier: earlier.map(({ createdAt: _, ...readThrough }) => readThrough),
     onWishlist,
   };

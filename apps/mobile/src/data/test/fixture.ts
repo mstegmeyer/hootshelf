@@ -2,7 +2,7 @@
 // built through its API, and local copies pulled from it. Tests only; it
 // runs on Node.
 
-import { type DrizzleConfig, sql } from "drizzle-orm";
+import { type DrizzleConfig, type SQL, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { createApi } from "../api.ts";
@@ -704,5 +704,96 @@ export function largeLibrary(size: number): PullResponse {
       reading: tableOf(readings),
       readingProgress: tableOf(progress),
     },
+  };
+}
+
+/**
+ * Books with time entries beside the page entries of the other fixtures: a
+ * book with both totals and a read-through mixing both units (one day has a
+ * page and a time), a book with only a length, a dated finish that got its
+ * length later, and a time entry on a book that has no length (put in
+ * directly, as the API refuses it).
+ */
+export async function addListeningCases(
+  server: TestApp & { db: { run(query: SQL): unknown } },
+  { admin, member }: Pick<Library, "admin" | "member">,
+) {
+  const { api } = admin;
+  const add = (title: string, pageCount?: number, duration?: number) =>
+    ok(
+      api.books.$post({
+        json: { title, authors: [], pageCount, duration, copy: {} },
+      }),
+    );
+  const setStatus = (by: Api, bookId: string, date: string) =>
+    ok(
+      by.reading.books[":bookId"].$put({
+        param: { bookId },
+        json: { status: "reading", date },
+      }),
+    );
+  const log = (
+    by: Api,
+    bookId: string,
+    date: string,
+    reached: { page: number } | { time: number },
+  ) =>
+    ok(
+      by.reading.books[":bookId"].progress.$post({
+        param: { bookId },
+        json: { date, ...reached },
+      }),
+    );
+
+  const both = await add("Both Totals", 400, 36_000_000);
+  await setStatus(api, both.id, "2026-03-01");
+  await log(api, both.id, "2026-03-01", { page: 120 });
+  await log(api, both.id, "2026-03-02", { time: 21_600_000 });
+  await log(api, both.id, "2026-04-03", { page: 300 });
+  await log(api, both.id, "2026-04-03", { time: 25_000_000 });
+
+  const audio = await add("Audio Only", undefined, 36_000_000);
+  await setStatus(api, audio.id, "2026-02-01");
+  await log(api, audio.id, "2026-02-01", { time: 3_600_000 });
+  await log(api, audio.id, "2026-02-03", { time: 14_400_000 });
+  await ok(
+    api.reading.books[":bookId"].finish.$post({
+      param: { bookId: audio.id },
+      json: { date: "2026-02-10" },
+    }),
+  );
+  await setStatus(member.api, audio.id, "2026-02-01");
+  await log(member.api, audio.id, "2026-02-02", { time: 7_200_000 });
+
+  const late = await add("Late Audio");
+  await ok(
+    api.reading.books[":bookId"].finish.$post({
+      param: { bookId: late.id },
+      json: { date: "2026-05-10" },
+    }),
+  );
+  await ok(
+    api.books[":id"].$patch({
+      param: { id: late.id },
+      json: { duration: 18_000_000 },
+    }),
+  );
+
+  const orphan = await add("Orphan Time", 400);
+  await setStatus(api, orphan.id, "2026-06-01");
+  await log(api, orphan.id, "2026-06-01", { page: 100 });
+  const { current } = await ok(
+    api.reading.books[":bookId"].$get({ param: { bookId: orphan.id } }),
+  );
+  server.db.run(
+    sql`insert into reading_progress (id, reading_id, date, time) values ('orphan-time', ${current?.id}, '2026-06-02', 5000)`,
+  );
+  await log(api, orphan.id, "2026-06-03", { page: 150 });
+
+  return {
+    both: both.id,
+    audio: audio.id,
+    late: late.id,
+    orphan: orphan.id,
   };
 }

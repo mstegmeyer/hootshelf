@@ -5,12 +5,14 @@ import type { LocalDb } from "./schema.ts";
 import { listMembers, statistics } from "./statistics.ts";
 import {
   type Api,
+  addListeningCases,
   buildLibrary,
   type Library,
   largeLibrary,
   localCopy,
   ok,
   pullInto,
+  signInAdmin,
 } from "./test/fixture.ts";
 
 /**
@@ -158,6 +160,49 @@ describe("statistics parity", () => {
       admin.id,
       ...[member.id, namesake].sort(),
     ]);
+  });
+});
+
+describe("statistics parity with listening time", () => {
+  test("equal GET /statistics with time entries, for every member and year", async () => {
+    const server = createTestApp();
+    const library = await buildLibrary(server);
+    await addListeningCases(server, library);
+    const db = localCopy();
+    await pullInto(db, library.admin.api);
+    const { admin, member } = library;
+    const today = serverToday();
+    for (const userId of [admin.id, member.id, undefined]) {
+      for (const year of [2025, 2026, Number(today.slice(0, 4))]) {
+        const remote = await ok(
+          member.api.statistics.$get({ query: { year: String(year), userId } }),
+        );
+        expect(
+          statistics(db, userId, year, today),
+          `${userId} ${year}`,
+        ).toEqual(remote);
+      }
+    }
+  });
+
+  test("counts each entry's stretch in its own unit", async () => {
+    const server = createTestApp();
+    const { admin, addMember } = await signInAdmin(server);
+    const member = await addMember("Ben", "ben@example.com");
+    await addListeningCases(server, { admin, member });
+    const db = localCopy();
+    await pullInto(db, admin.api);
+    const mine = statistics(db, admin.id, 2026, "2026-12-31");
+    // Both Totals: 120 pages, then 21.6 h (10.8 h more), then on 3 April 25 h
+    // (3.4 h more) before page 300, which adds only the 22 pages beyond that
+    // share. Audio Only: 4 h, 10 h more, the finish adds the other 22 h.
+    // Late Audio: its length on the finish date. Orphan Time: the time entry
+    // has no share, so 100 and 50 pages.
+    expect(mine?.pagesPerMonth.slice(2, 6)).toEqual([120, 22, 0, 150]);
+    expect(mine?.timePerMonth.slice(1, 5)).toEqual([
+      36_000_000, 10_800_000, 3_400_000, 18_000_000,
+    ]);
+    expect(mine?.timeListened).toBe(68_200_000);
   });
 });
 

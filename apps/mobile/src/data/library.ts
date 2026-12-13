@@ -38,6 +38,7 @@ import {
   reading,
   readingProgress,
 } from "./schema.ts";
+import { latestOf, shareOf } from "./share.ts";
 
 type Api = ReturnType<typeof createApi>;
 type LibraryPage = InferResponseType<Api["books"]["$get"], 200>;
@@ -174,6 +175,7 @@ export function listLibrary(
       title: book.title,
       authors: book.authors,
       pageCount: book.pageCount,
+      duration: book.duration,
       coverPath: book.coverPath,
       // Correlated with book.id, which only works because of the join below:
       // in a select from one table Drizzle leaves out the table names here.
@@ -198,11 +200,13 @@ export function listLibrary(
     const own = copies.get(row.id) ?? [];
     const available = own.find((c) => c.contactName === null);
     const current = readings.get(row.id);
+    const share = current ? shareOf(current, row) : null;
     return {
       id: row.id,
       title: row.title,
       authors: row.authors,
       pageCount: row.pageCount,
+      duration: row.duration,
       ...coverUrls(row.id, row.coverPath),
       copyCount: own.length,
       ebook: row.ebook,
@@ -217,13 +221,8 @@ export function listLibrary(
         ? {
             status: current.status,
             progress:
-              current.status === "reading" &&
-              current.page !== null &&
-              row.pageCount
-                ? Math.min(
-                    100,
-                    Math.round((current.page / row.pageCount) * 100),
-                  )
+              current.status === "reading" && share !== null
+                ? Math.round(share * 100)
                 : null,
           }
         : null,
@@ -276,6 +275,7 @@ export function getBook(db: LocalDb, id: string): BookDetail | null {
     sortAs: b.sortKey,
     description: b.description,
     pageCount: b.pageCount,
+    duration: b.duration,
     publishedYear: b.publishedYear,
     language: b.language,
     genre: row.genre,
@@ -341,37 +341,53 @@ function copiesWithLoans(db: LocalDb, bookId?: string) {
     .all();
 }
 
-/** The user's latest reading of each book, with the last page reached. */
+/** The user's latest reading of each book, with its latest entry. */
 function currentReadings(db: LocalDb, userId: string) {
   const readings = db
-    .select({ id: reading.id, bookId: reading.bookId, status: reading.status })
+    .select({
+      id: reading.id,
+      bookId: reading.bookId,
+      status: reading.status,
+      pageCount: book.pageCount,
+      duration: book.duration,
+    })
     .from(reading)
+    .innerJoin(book, eq(book.id, reading.bookId))
     .where(eq(reading.userId, userId))
     .orderBy(desc(reading.createdAt), desc(reading.id))
     .all();
-  const progress = db
+  const entries = db
     .select({
       readingId: readingProgress.readingId,
+      date: readingProgress.date,
       page: readingProgress.page,
+      time: readingProgress.time,
     })
     .from(readingProgress)
     .innerJoin(reading, eq(reading.id, readingProgress.readingId))
     .where(eq(reading.userId, userId))
-    .orderBy(desc(readingProgress.date), desc(readingProgress.page))
     .all();
-  const lastPage = new Map<string, number>();
-  for (const { readingId, page } of progress) {
-    if (!lastPage.has(readingId)) lastPage.set(readingId, page);
+  const entriesOf = new Map<string, typeof entries>();
+  for (const entry of entries) {
+    const own = entriesOf.get(entry.readingId);
+    if (own) own.push(entry);
+    else entriesOf.set(entry.readingId, [entry]);
   }
   const latest = new Map<
     string,
-    { status: (typeof readings)[number]["status"]; page: number | null }
+    {
+      status: (typeof readings)[number]["status"];
+      page: number | null;
+      time: number | null;
+    }
   >();
   for (const row of readings) {
     if (latest.has(row.bookId)) continue;
+    const last = latestOf(entriesOf.get(row.id) ?? [], row);
     latest.set(row.bookId, {
       status: row.status,
-      page: lastPage.get(row.id) ?? null,
+      page: last?.page ?? null,
+      time: last?.time ?? null,
     });
   }
   return latest;

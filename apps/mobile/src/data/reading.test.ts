@@ -13,6 +13,7 @@ import {
 import type { LocalDb } from "./schema.ts";
 import {
   type Api,
+  addListeningCases,
   allPages,
   buildLibrary,
   type Library,
@@ -315,5 +316,53 @@ describe("reading at the size of a real household", () => {
       expect(many.statements).toBe(small(query).statements);
       expect(many.ms).toBeLessThan(250);
     }
+  });
+});
+
+describe("reading parity with listening time", () => {
+  test("lists and a book's reading equal the API's with time entries", async () => {
+    const server = createTestApp();
+    const library = await buildLibrary(server);
+    const added = await addListeningCases(server, library);
+    const db = localCopy();
+    await pullInto(db, library.admin.api);
+    const { admin, member } = library;
+
+    for (const user of [admin, member]) {
+      const { reading } = user.api;
+      expect(listCurrent(db, user.id)).toEqual(
+        await ok(reading.current.$get()),
+      );
+      for (const year of [2026, "undated"] as const) {
+        expect(listFinished(db, user.id, year), String(year)).toEqual(
+          await allPages((cursor) =>
+            ok(
+              reading.finished.$get({
+                query: { year: String(year), cursor, limit },
+              }),
+            ),
+          ),
+        );
+      }
+      for (const bookId of Object.values(added)) {
+        expect(getMyReading(db, user.id, bookId), bookId).toEqual(
+          await ok(reading.books[":bookId"].$get({ param: { bookId } })),
+        );
+      }
+    }
+    const items = listCurrent(db, admin.id).items;
+    expect(items.find((i) => i.book.id === added.both)).toMatchObject({
+      page: 300,
+      time: null,
+      book: { duration: 36_000_000 },
+    });
+    expect(getMyReading(db, member.id, added.audio)?.current).toMatchObject({
+      page: null,
+      time: 7_200_000,
+    });
+    expect(getMyReading(db, admin.id, added.audio)?.current).toMatchObject({
+      page: null,
+      time: 36_000_000,
+    });
   });
 });
