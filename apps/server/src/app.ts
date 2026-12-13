@@ -1,4 +1,3 @@
-import type { HttpBindings } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { APIError } from "better-auth/api";
 import { createMiddleware } from "hono/factory";
@@ -7,11 +6,12 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ApiError, type ErrorCode, errorBody } from "./api/errors.ts";
 import { apiDescription } from "./api/openapi.ts";
 import { createPublicRouter, type PublicEnv } from "./api/router.ts";
-import { type Auth, handleAuthRequest } from "./auth.ts";
+import type { Auth } from "./auth.ts";
 import { version } from "./config.ts";
 import type { Db } from "./db/client.ts";
 import { features } from "./features/index.ts";
 import { instanceRoutes } from "./features/instance/routes.ts";
+import { publicSessionRoutes } from "./features/session/routes.ts";
 
 const requireUser = createMiddleware<PublicEnv>(async (c, next) => {
   if (!c.var.user) throw new ApiError(401, "unauthorized", "Not signed in");
@@ -49,15 +49,6 @@ export function createApp(
     c.set("demo", options.demo);
     await next();
   });
-  app.on(["GET", "POST"], "/api/auth/*", (c) => {
-    // Node's server passes the connection; app.request() in tests does not.
-    const env = c.env as Partial<HttpBindings> | undefined;
-    return handleAuthRequest(
-      auth,
-      c.req.raw,
-      env?.incoming?.socket.remoteAddress,
-    );
-  });
   app.use("/api/v1/*", async (c, next) => {
     const session = await auth.api.getSession({ headers: c.req.raw.headers });
     c.set("user", session?.user ?? null);
@@ -71,6 +62,7 @@ export function createApp(
 
   const routes = app
     .route("/api/v1", instanceRoutes)
+    .route("/api/v1", publicSessionRoutes)
     .use("/api/v1/*", requireUser)
     .route("/api/v1", features);
 

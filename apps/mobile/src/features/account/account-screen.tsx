@@ -12,13 +12,13 @@ import {
   type VerifySameServerResult,
   verifySameServer,
 } from "../connect/server.ts";
-import { errorCode, useErrorMessage } from "../server/call.ts";
+import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { changeServer, getSession, useSession } from "../session/session.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
-import { postAuth, updateSession } from "./auth-call.ts";
+import { updateSession } from "./auth-call.ts";
 
 /**
  * Your name and password, as the web's account page, and the server the
@@ -158,7 +158,7 @@ function NameCard({ reachable }: { reachable: boolean }) {
 
   const rename = useMutation({
     mutationFn: async (next: string) => {
-      await postAuth("update-user", { name: next });
+      await callServer((api) => api.account.$patch({ json: { name: next } }));
       updateSession({ name: next });
     },
   });
@@ -197,11 +197,12 @@ function PasswordCard({ reachable }: { reachable: boolean }) {
     mutationFn: async () => {
       // Changing the password ends the other sessions; the server answers
       // with the token of a fresh one for this phone.
-      const token = await postAuth("change-password", {
-        currentPassword,
-        newPassword,
-      });
-      updateSession({ token: token ?? undefined });
+      const { token } = await callServer((api) =>
+        api.account.password.$put({
+          json: { currentPassword, newPassword, token: true },
+        }),
+      );
+      updateSession({ token });
     },
     onSuccess: () => {
       setCurrentPassword("");
@@ -238,7 +239,7 @@ function PasswordCard({ reachable }: { reachable: boolean }) {
       <RefusalText
         message={
           change.error
-            ? errorCode(change.error) === "INVALID_PASSWORD"
+            ? errorCode(change.error) === "wrong_password"
               ? t("wrongPassword")
               : errorMessage(change.error)
             : null

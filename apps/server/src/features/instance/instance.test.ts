@@ -72,7 +72,7 @@ describe("instance", () => {
     const cookie = res.headers.get("set-cookie")?.split(";")[0] ?? "";
     expect(cookie).toContain("session_token");
 
-    const session = await request("/api/auth/get-session", {
+    const session = await request("/api/v1/session", {
       headers: { cookie },
     });
     expect(await session.json()).toMatchObject({

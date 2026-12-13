@@ -59,7 +59,7 @@ export async function signIn(
   request: APIRequestContext,
   member: { email: string; password: string },
 ) {
-  const res = await request.post("/api/auth/sign-in/email", {
+  const res = await request.post("/api/v1/session", {
     data: { email: member.email, password: member.password },
   });
   expect(res.status()).toBe(200);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { syncFormat } from "../../data/pull.ts";
-import { checkTimeoutSeconds, verifySameServer } from "./server.ts";
+import { checkTimeoutSeconds, signIn, verifySameServer } from "./server.ts";
 
 const instanceOk = () =>
   new Response(
@@ -22,7 +22,7 @@ describe("verifySameServer", () => {
       if (url === "https://books.example.net/api/v1/instance") {
         return instanceOk();
       }
-      if (url === "https://books.example.net/api/auth/get-session") {
+      if (url === "https://books.example.net/api/v1/session") {
         return new Response(
           JSON.stringify({
             user: { id: "user-1", name: "Ada", role: "admin" },
@@ -44,7 +44,7 @@ describe("verifySameServer", () => {
     expect(seen).toEqual([
       { url: "https://books.example.net/api/v1/instance", auth: null },
       {
-        url: "https://books.example.net/api/auth/get-session",
+        url: "https://books.example.net/api/v1/session",
         auth: "Bearer tok-123",
       },
     ]);
@@ -195,5 +195,66 @@ describe("verifySameServer", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("signIn", () => {
+  it("posts to /api/v1/session with token: true and returns token and user", async () => {
+    const fakeFetch: typeof fetch = async (input, init) => {
+      expect(String(input)).toBe("https://books.example.net/api/v1/session");
+      expect(init?.method).toBe("POST");
+      expect(JSON.parse(String(init?.body))).toEqual({
+        email: "ada@example.com",
+        password: "password123",
+        token: true,
+      });
+      return new Response(
+        JSON.stringify({
+          token: "tok-123",
+          user: {
+            id: "u1",
+            name: "Ada",
+            email: "ada@example.com",
+            role: "admin",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    expect(
+      await signIn(
+        "https://books.example.net",
+        "ada@example.com",
+        "password123",
+        fakeFetch,
+      ),
+    ).toEqual({
+      ok: true,
+      token: "tok-123",
+      user: { id: "u1", name: "Ada", role: "admin" },
+    });
+  });
+
+  it("maps invalid_credentials to invalid", async () => {
+    const fakeFetch: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "invalid_credentials",
+            message: "Invalid email or password",
+          },
+        }),
+        { status: 401, headers: { "Content-Type": "application/json" } },
+      );
+
+    expect(
+      await signIn(
+        "https://books.example.net",
+        "ada@example.com",
+        "wrong",
+        fakeFetch,
+      ),
+    ).toEqual({ ok: false, error: "invalid" });
   });
 });

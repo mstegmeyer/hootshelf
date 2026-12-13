@@ -1,3 +1,4 @@
+import { createApi } from "../../data/api.ts";
 import { syncFormat } from "../../data/pull.ts";
 import { addressProblem, serverOrigin } from "../../data/server-address.ts";
 import { type DemoInfo, demoOf } from "../demo/demo.ts";
@@ -156,32 +157,32 @@ export type SignInResult =
   | { ok: true; token: string; user: User }
   | { ok: false; error: "invalid" | "network" | "failed" };
 
-const postJson = (url: string, body: unknown) =>
-  fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    credentials: "omit",
-  });
-
-export function signIn(origin: string, email: string, password: string) {
-  return startSession(origin, () =>
-    postJson(`${origin}/api/auth/sign-in/email`, { email, password }),
-  );
-}
-
-async function startSession(
+export async function signIn(
   origin: string,
-  send: () => Promise<{ ok: boolean; status: number; headers: Headers }>,
+  email: string,
+  password: string,
+  fetchImpl: typeof fetch = fetch,
 ): Promise<SignInResult> {
   try {
-    const res = await send();
-    if (res.status === 401) return { ok: false, error: "invalid" };
-    const token = res.ok ? res.headers.get("set-auth-token") : null;
-    const user = token ? await currentUser(origin, token) : null;
-    return token && user
-      ? { ok: true, token, user }
-      : { ok: false, error: "failed" };
+    const res = await createApi(origin, undefined, fetchImpl).session.$post({
+      json: { email, password, token: true },
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as {
+        error?: { code?: string };
+      } | null;
+      return body?.error?.code === "invalid_credentials" ||
+        Number(res.status) === 401
+        ? { ok: false, error: "invalid" }
+        : { ok: false, error: "failed" };
+    }
+    const body = (await res.json().catch(() => null)) as {
+      token?: string;
+      user?: User;
+    } | null;
+    if (!body?.token || !body.user) return { ok: false, error: "failed" };
+    const { id, name, role } = body.user;
+    return { ok: true, token: body.token, user: { id, name, role } };
   } catch {
     return { ok: false, error: "network" };
   }
@@ -193,11 +194,10 @@ async function currentUser(
   fetchImpl: typeof fetch = fetch,
   signal?: AbortSignal,
 ) {
-  const res = await fetchImpl(`${origin}/api/auth/get-session`, {
-    headers: { Authorization: `Bearer ${token}` },
-    credentials: "omit",
-    signal,
-  });
+  const res = await createApi(origin, token, fetchImpl).session.$get(
+    {},
+    signal ? { init: { signal } } : undefined,
+  );
   const body = res.ok
     ? ((await res.json().catch(() => null)) as { user?: User } | null)
     : undefined;

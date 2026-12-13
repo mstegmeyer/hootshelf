@@ -8,7 +8,8 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { Field, FormError } from "../../components/ui/field";
-import { authClient, sessionQuery } from "../../lib/session";
+import { ApiError, api, unwrap } from "../../lib/api";
+import { sessionQuery } from "../../lib/session";
 
 function Section({
   title,
@@ -50,8 +51,11 @@ function NameForm() {
   const queryClient = useQueryClient();
   const rename = useMutation({
     mutationFn: async (name: string) => {
-      const { error } = await authClient.updateUser({ name });
-      if (error) throw new Error(t("common:errors.generic"));
+      try {
+        await unwrap(api.account.$patch({ json: { name } }));
+      } catch {
+        throw new Error(t("common:errors.generic"));
+      }
     },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey }),
@@ -97,12 +101,13 @@ function PasswordForm() {
       currentPassword: string;
       newPassword: string;
     }) => {
-      const { error } = await authClient.changePassword(input);
-      if (error) {
+      try {
+        await unwrap(api.account.password.$put({ json: input }));
+      } catch (error) {
         throw new Error(
-          error.code === "INVALID_PASSWORD"
+          error instanceof ApiError && error.code === "wrong_password"
             ? t("wrongPassword")
-            : error.code === "demo_locked"
+            : error instanceof ApiError && error.code === "demo_locked"
               ? t("demo:locked")
               : t("common:errors.generic"),
         );

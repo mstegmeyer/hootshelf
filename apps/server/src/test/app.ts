@@ -61,11 +61,14 @@ export function createTestApp(env: Record<string, string> = {}) {
   };
 
   const signIn = async (email: string, password: string) => {
-    const res = await request("/api/auth/sign-in/email", {
+    const res = await request("/api/v1/session", {
       method: "POST",
-      body: { email, password },
+      body: { email, password, token: true },
     });
-    return { res, token: res.headers.get("set-auth-token") };
+    const body = res.ok
+      ? ((await res.clone().json()) as { token?: string })
+      : null;
+    return { res, token: body?.token ?? null };
   };
 
   /** Starts an upload as the user of `token` and returns its id. */
