@@ -23,7 +23,7 @@ export function onVisibleRange(listener: (range: VisibleRange) => void): {
   return readerSupport().addListener("onVisibleRange", listener);
 }
 
-/** The device's own appearance, whatever the app's light-only setting. Android: always "light". */
+/** The device's own appearance, whatever the app's light-only setting. */
 export function deviceAppearance(): Promise<"light" | "dark"> {
   return readerSupport().deviceAppearance();
 }

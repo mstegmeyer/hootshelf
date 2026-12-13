@@ -2,6 +2,9 @@
 /ios/
 /android/
 
+# Gradle output of a local module's Android side.
+/modules/*/android/build/
+
 .expo/
 expo-env.d.ts
 dist/
