@@ -64,24 +64,31 @@ after that there is no public sign-up, and the admin adds household members on
 the Users page.
 
 All data lives in the `/data` volume (`library.db` and the generated auth
-secret). E-book files live in the `/library` volume, organised as
+secret). E-book files live in the `/ebook` volume, organised as
 `<author>/<title>.epub` (or `.pdf`), with the author written surname first as
-the book's "Sort as" value. The server owns that folder: it renames and moves
-files when a book's title or "Sort as" changes, and writes title, authors and
-cover into EPUBs that are not copy-protected. The folder may be synced
-elsewhere, for example to an e-reader, but nothing else should write into it.
-Back up both volumes.
+the book's "Sort as" value. Audiobook files will live in the `/audiobook`
+volume, as `<author>/<title>/` with the tracks inside. The server owns both
+folders: it renames and moves files when a book's title or "Sort as" changes,
+and writes title, authors and cover into EPUBs that are not copy-protected. The
+folders may be synced elsewhere, for example to an e-reader, but nothing else
+should write into them. Back up all three volumes.
+
+Updating from 0.3 or earlier: the e-book folder moved. Change the mount
+`/library` to `/ebook` (and `LIBRARY_DIR` to `EBOOK_DIR`), and add a mount for
+`/audiobook`. The container refuses to start while something is mounted at
+`/library`.
 
 ### Configuration
 
-| Variable      | Default                            | Purpose                                                                                                                                               |
-| ------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`        | `3000`                             | HTTP port                                                                                                                                             |
-| `DATA_DIR`    | `./data` (`/data` in Docker)       | Where the database lives; keep it on a local disk                                                                                                     |
-| `LIBRARY_DIR` | `./library` (`/library` in Docker) | Where the e-book files live; may be a synced or network folder                                                                                        |
-| `AUTH_SECRET` | generated into `DATA_DIR`          | Signs sessions                                                                                                                                        |
-| `BASE_URL`    | unset                              | Public address, such as `https://books.example.net`. Set it behind an HTTPS reverse proxy; then only that address is accepted and cookies are secure. |
-| `BUY_LINK`    | on                                 | `off` removes the buy link on wishlist books                                                                                                          |
+| Variable        | Default                                | Purpose                                                                                                                                               |
+| --------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`          | `3000`                                 | HTTP port                                                                                                                                             |
+| `DATA_DIR`      | `./data` (`/data` in Docker)           | Where the database lives; keep it on a local disk                                                                                                     |
+| `EBOOK_DIR`     | `./ebook` (`/ebook` in Docker)         | Where the e-book files live; may be a synced or network folder                                                                                        |
+| `AUDIOBOOK_DIR` | `./audiobook` (`/audiobook` in Docker) | Where the audiobook files live; may be a synced or network folder                                                                                     |
+| `AUTH_SECRET`   | generated into `DATA_DIR`              | Signs sessions                                                                                                                                        |
+| `BASE_URL`      | unset                                  | Public address, such as `https://books.example.net`. Set it behind an HTTPS reverse proxy; then only that address is accepted and cookies are secure. |
+| `BUY_LINK`      | on                                     | `off` removes the buy link on wishlist books                                                                                                          |
 
 Sign-in and the other account requests are rate limited per client address.
 Without `BASE_URL` that is the address of the connection. With `BASE_URL` the
@@ -131,9 +138,9 @@ services:
 ```
 
 The server runs as the owner of `/data`, so a host folder such as a NAS share
-works without changing its permissions; `/library` must be writable by the
-same user. A named volume, or a folder Docker creates, belongs to the
-unprivileged `node` user (uid 1000). The server never runs as root.
+works without changing its permissions; `/ebook` and `/audiobook` must be
+writable by the same user. A named volume, or a folder Docker creates, belongs
+to the unprivileged `node` user (uid 1000). The server never runs as root.
 
 To run a public demo that resets itself, see [docs/demo.md](docs/demo.md).
 

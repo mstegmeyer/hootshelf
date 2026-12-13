@@ -13,7 +13,7 @@ accounts and say when the demo resets.
 | `theo@example.com` | member | `hootshelf` |
 
 The demo accounts cannot be locked out: their password, address and role are
-fixed. Uploads are capped at 20 MB per file and 1 GB for the data and library
+fixed. Uploads are capped at 20 MB per file and 1 GB for the data and e-book
 folders together.
 
 ## Compose file
@@ -28,7 +28,8 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - demo-data:/data
-      - demo-library:/library
+      - demo-library:/ebook
+      - demo-audiobooks:/audiobook
     environment:
       DEMO: "on"
       BASE_URL: https://demo.example.net
@@ -37,6 +38,7 @@ services:
 volumes:
   demo-data:
   demo-library:
+  demo-audiobooks:
 ```
 
 Put an HTTPS reverse proxy (Caddy, nginx, Traefik) in front of port 3000 for
@@ -55,10 +57,10 @@ Add this line to the crontab of the host:
 
 ## Use dedicated volumes
 
-`DEMO=on` deletes everything in `DATA_DIR` and `LIBRARY_DIR` on every start. It
-only does so in folders that it filled itself, which it recognises by a marker
-file, `.hootshelf-demo`. If either folder holds a library the demo did not
-create, the server refuses to start and deletes nothing. Never point a demo at
+`DEMO=on` deletes everything in `DATA_DIR`, `EBOOK_DIR` and `AUDIOBOOK_DIR` on
+every start. It only does so in folders that it filled itself, which it
+recognises by a marker file, `.hootshelf-demo`. If any of them holds a library
+the demo did not create, the server refuses to start and deletes nothing. Never point a demo at
 the volumes of a real library, and never switch a real library to `DEMO=on`.
 
 ## The client address
