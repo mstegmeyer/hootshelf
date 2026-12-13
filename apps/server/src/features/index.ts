@@ -7,6 +7,7 @@ import { loansRoutes } from "./loans/routes.ts";
 import { locationsRoutes } from "./locations/routes.ts";
 import { metadataRoutes } from "./metadata/routes.ts";
 import { readingRoutes } from "./reading/routes.ts";
+import { accountRoutes, sessionRoutes } from "./session/routes.ts";
 import { statisticsRoutes } from "./statistics/routes.ts";
 import { syncRoutes } from "./sync/routes.ts";
 import { uploadsRoutes } from "./uploads/routes.ts";
@@ -14,6 +15,8 @@ import { usersRoutes } from "./users/routes.ts";
 
 // Every feature that needs a signed-in user is mounted here, under /api/v1.
 export const features = createRouter()
+  .route("/session", sessionRoutes)
+  .route("/account", accountRoutes)
   .route("/users", usersRoutes)
   .route("/locations", locationsRoutes)
   .route("/genres", genresRoutes)

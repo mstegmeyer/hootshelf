@@ -63,15 +63,13 @@ describe("auth", () => {
   it("lets users change their own name", async () => {
     const { request, setupAdmin } = createTestApp();
     const token = await setupAdmin();
-    const res = await request("/api/auth/update-user", {
-      method: "POST",
+    const res = await request("/api/v1/account", {
+      method: "PATCH",
       token,
       body: { name: "Mara K." },
     });
     expect(res.status).toBe(200);
-    const current = await (
-      await request("/api/auth/get-session", { token })
-    ).json();
+    const current = await (await request("/api/v1/session", { token })).json();
     expect(current.user.name).toBe("Mara K.");
   });
 
@@ -80,10 +78,14 @@ describe("auth", () => {
     const token = await setupAdmin("admin@example.com");
     const other = (await signIn("admin@example.com", "password123")).token;
     const change = (currentPassword: string) =>
-      request("/api/auth/change-password", {
-        method: "POST",
+      request("/api/v1/account/password", {
+        method: "PUT",
         token,
-        body: { currentPassword, newPassword: "another-password" },
+        body: {
+          currentPassword,
+          newPassword: "another-password",
+          token: true,
+        },
       });
 
     expect((await change("wrong-password")).status).toBe(400);

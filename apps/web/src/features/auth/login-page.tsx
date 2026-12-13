@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
-import { authClient, instanceQuery, sessionQuery } from "../../lib/session";
+import { ApiError, api, unwrap } from "../../lib/api";
+import { instanceQuery, sessionQuery } from "../../lib/session";
 import { DemoAccounts } from "../demo/demo-accounts";
 import { AuthForm, authInputClass } from "./auth-form";
 
@@ -14,10 +15,11 @@ export function LoginPage() {
 
   const signIn = useMutation({
     mutationFn: async (credentials: { email: string; password: string }) => {
-      const { error } = await authClient.signIn.email(credentials);
-      if (error) {
+      try {
+        await unwrap(api.session.$post({ json: credentials }));
+      } catch (error) {
         throw new Error(
-          error.status === 401
+          error instanceof ApiError && error.code === "invalid_credentials"
             ? t("login.invalid")
             : t("common:errors.generic"),
         );

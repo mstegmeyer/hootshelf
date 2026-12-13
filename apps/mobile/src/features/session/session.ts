@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
+import { createApi } from "../../data/api.ts";
 import { wipe } from "../../data/sync.ts";
 import { localDb } from "../../local-db.ts";
 import { clearThumbnails } from "../books/thumbnails.ts";
@@ -87,15 +88,9 @@ export function sessionExpired() {
  * wait for it.
  */
 export function endServerSession(server: string, token: string) {
-  fetch(`${server}/api/auth/sign-out`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: "{}",
-    credentials: "omit",
-  }).catch(() => {});
+  createApi(server, token)
+    .session.$delete()
+    .catch(() => {});
 }
 
 const signOutListeners = new Set<() => void>();

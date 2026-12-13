@@ -47,6 +47,10 @@ export const errorCodes = [
   "piece_in_progress",
   "offset_mismatch",
   "sync_format_unsupported",
+  "invalid_credentials",
+  "wrong_password",
+  "password_too_short",
+  "too_many_requests",
   "demo_locked",
   "demo_full",
 ] as const;

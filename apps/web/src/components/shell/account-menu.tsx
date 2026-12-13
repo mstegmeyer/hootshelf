@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { type Language, languages } from "../../i18n";
-import { authClient, sessionQuery } from "../../lib/session";
+import { api } from "../../lib/api";
+import { sessionQuery } from "../../lib/session";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -58,7 +59,7 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
     // the failed import for a new deployment and reloads, hijacking their
     // navigation.
     await Promise.all([
-      authClient.signOut(),
+      api.session.$delete(),
       router.loadRouteChunk(router.routesByPath["/login"]),
     ]);
     queryClient.clear();
