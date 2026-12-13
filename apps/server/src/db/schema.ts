@@ -161,9 +161,19 @@ export const book = sqliteTable(
     updatedAt: timestamp("updated_at").$onUpdateFn(() => Date.now()),
   },
   (t) => [
-    index("book_title_idx").on(t.title),
+    // The Library's sorts by title and by author, with their keyset pages.
+    index("book_folded_title_idx").on(t.foldedTitle),
+    index("book_folded_sort_key_idx").on(t.foldedSortKey, t.foldedTitle),
     index("book_created_at_idx").on(t.createdAt),
     index("book_genre_id_idx").on(t.genreId),
+    check(
+      "book_page_count_check",
+      sql`${t.pageCount} is null or ${t.pageCount} > 0`,
+    ),
+    check(
+      "book_duration_check",
+      sql`${t.duration} is null or ${t.duration} > 0`,
+    ),
   ],
 );
 
@@ -336,9 +346,21 @@ export const loan = sqliteTable(
     index("loan_copy_id_idx").on(t.copyId),
     index("loan_contact_id_idx").on(t.contactId),
     index("loan_ended_on_idx").on(t.endedOn),
+    // A copy is lent to one person at a time.
+    uniqueIndex("loan_active_copy_idx")
+      .on(t.copyId)
+      .where(sql`${t.copyId} is not null and ${t.endedOn} is null`),
     check(
       "loan_direction_check",
       sql`${t.direction} = 'lent' or ${t.copyId} is null`,
+    ),
+    check(
+      "loan_direction_value_check",
+      sql`${t.direction} in ('lent', 'borrowed')`,
+    ),
+    check(
+      "loan_dates_check",
+      sql`${t.endedOn} is null or ${t.endedOn} >= ${t.startedOn}`,
     ),
   ],
 );
@@ -385,6 +407,10 @@ export const readingProgress = sqliteTable(
     check(
       "reading_progress_unit_check",
       sql`(${t.page} is null) <> (${t.time} is null)`,
+    ),
+    check(
+      "reading_progress_range_check",
+      sql`(${t.page} is null or ${t.page} >= 0) and (${t.time} is null or ${t.time} >= 0)`,
     ),
   ],
 );

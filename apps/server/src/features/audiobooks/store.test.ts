@@ -277,6 +277,24 @@ describe("adding an audiobook", () => {
     ).toEqual([]);
   });
 
+  it("leaves the book without a length when no track has one", async () => {
+    const { call, imported, audioPath } = await setup();
+    // An ID3 tag and nothing else: an MP3 without a frame to measure.
+    const folder = audioPath("_import", "Silent");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, "01 silent.mp3"),
+      Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]),
+    );
+    const { status, body } = await call("/books", "POST", {
+      title: "Silent",
+      upload: await imported("Silent"),
+    });
+    expect(status).toBe(201);
+    expect(body.audiobook).toBe(true);
+    expect(body.duration).toBeNull();
+  });
+
   it("does not take the top-level names _import and _uploads", async () => {
     const { call, twoFiles, imported } = await setup();
     twoFiles();

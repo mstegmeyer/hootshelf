@@ -165,8 +165,9 @@ export async function storeAudiobook(
           .values({ ...chapter, fileId, position })
           .run();
       });
+      // Tracks whose length cannot be read add up to none, not to zero.
       tx.update(book)
-        .set({ duration: layout.duration })
+        .set({ duration: layout.duration || null })
         .where(eq(book.id, bookId))
         .run();
     });
