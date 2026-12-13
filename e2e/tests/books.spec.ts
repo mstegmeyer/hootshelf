@@ -174,3 +174,26 @@ test("the book page names the book's language", async ({ page }) => {
   await page.goto(`/books/${unknown.id}`);
   await expect(page.getByText("xx", { exact: true })).toBeVisible();
 });
+
+test("a book's length is set, shown and cleared", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await page.getByRole("button", { name: /^Edit/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  const length = dialog.getByRole("group", { name: "Length" });
+  await length.getByLabel("Hours").fill("10");
+  await length.getByLabel("Minutes").fill("5");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("10 h 5 min to listen to")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Edit/ }).first().click();
+  await expect(length.getByLabel("Hours")).toHaveValue("10");
+  await expect(length.getByLabel("Minutes")).toHaveValue("5");
+  await length.getByLabel("Hours").fill("");
+  await length.getByLabel("Minutes").fill("");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("to listen to")).toHaveCount(0);
+});

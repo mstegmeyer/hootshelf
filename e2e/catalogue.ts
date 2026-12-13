@@ -30,6 +30,7 @@ export async function createBook(
     authors?: string[];
     isbns?: string[];
     pageCount?: number;
+    duration?: number;
     publishedYear?: number;
     language?: string;
     description?: string;

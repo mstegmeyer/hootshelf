@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { fromParts, toParts } from "../../lib/duration";
@@ -18,6 +18,7 @@ const partsOf = (value: number | null): Parts => {
 /** Hours, minutes and optionally seconds, as one time in milliseconds. */
 export function TimeField({
   label,
+  hint,
   value,
   onChange,
   withSeconds = false,
@@ -25,6 +26,7 @@ export function TimeField({
   size,
 }: {
   label: string;
+  hint?: string;
   value: number | null;
   onChange: (ms: number | null) => void;
   withSeconds?: boolean;
@@ -32,6 +34,7 @@ export function TimeField({
   size?: "large";
 }) {
   const { t } = useTranslation("common");
+  const hintId = useId();
   const [parts, setParts] = useState(() => partsOf(value));
 
   useEffect(() => {
@@ -53,7 +56,10 @@ export function TimeField({
   ];
 
   return (
-    <fieldset className="flex min-w-0 flex-col gap-1.5">
+    <fieldset
+      aria-describedby={hint ? hintId : undefined}
+      className="flex min-w-0 flex-col gap-1.5"
+    >
       <legend className="mb-1.5 font-semibold text-[13px] leading-[18px]">
         {label}
       </legend>
@@ -86,6 +92,11 @@ export function TimeField({
           </label>
         ))}
       </div>
+      {hint && (
+        <p id={hintId} className="text-[13px] text-ink-muted leading-[18px]">
+          {hint}
+        </p>
+      )}
       {name && (
         <input type="hidden" name={name} value={value === null ? "" : value} />
       )}

@@ -127,6 +127,7 @@ function BookHeader({
   const facts = [
     book.publishedYear,
     book.pageCount && t("page.pages", { count: book.pageCount }),
+    book.duration && t("page.length", { length: format.length(book.duration) }),
     book.language && format.language(book.language),
   ].filter(Boolean);
 

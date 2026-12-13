@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
 import { TextareaField } from "../../components/ui/textarea-field";
+import { TimeField } from "../../components/ui/time-field";
 import { ApiError } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { GenreSelect } from "../genres/genre-select";
@@ -15,6 +16,8 @@ export type BookFormValues = {
   sortAs?: string;
   description: string | null;
   pageCount: number | null;
+  /** The audiobook's length in milliseconds. */
+  duration?: number | null;
   publishedYear: number | null;
   language: string | null;
   genreId: string | null;
@@ -63,6 +66,7 @@ export function BookForm({
   const { t } = useTranslation("books");
   const [cover, setCover] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [duration, setDuration] = useState(initialValues.duration ?? null);
 
   useEffect(() => {
     if (!cover) return;
@@ -83,6 +87,7 @@ export function BookForm({
         sortAs: withSortAs ? String(data.get("sortAs")).trim() : undefined,
         description: text(data.get("description")),
         pageCount: number(data.get("pageCount")),
+        duration: number(data.get("duration")) || null,
         publishedYear: number(data.get("publishedYear")),
         language: text(data.get("language")),
         genreId: text(data.get("genreId")),
@@ -152,6 +157,13 @@ export function BookForm({
           className="w-full min-w-0"
         />
       </div>
+      <TimeField
+        label={t("form.length")}
+        hint={t("form.lengthHint")}
+        name="duration"
+        value={duration}
+        onChange={setDuration}
+      />
       <GenreSelect name="genreId" defaultValue={initialValues.genreId ?? ""} />
       <Field
         label={t("form.isbns")}
