@@ -9,6 +9,7 @@ export default defineConfig({
       "src/features/reader/moves.test.ts",
       "src/features/reader/search-store.test.ts",
       "src/features/reader/slider-math.test.ts",
+      "src/features/reader/viewport.test.ts",
     ],
     environment: "node",
   },
