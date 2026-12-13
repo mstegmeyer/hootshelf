@@ -9,7 +9,7 @@ import {
   user,
 } from "../../db/schema.ts";
 import type { GenreRef } from "../books/service.ts";
-import { owned, today } from "../reading/service.ts";
+import { audiobookOnly, owned, today } from "../reading/service.ts";
 import { shareOf } from "../reading/share.ts";
 
 /** Everyone in the household, for choosing whose statistics to show. */
@@ -28,7 +28,7 @@ type Unit = "pages" | "time";
  * stretch in its own unit, from where the previous entry of the same
  * read-through left off (the first from the start); a dated finished read
  * without entries counts the whole book on the finish date, in pages when the
- * book has both totals. Entries without a share count nothing and are not the
+ * book has both totals, unless an audiobook is its only form. Entries without a share count nothing and are not the
  * previous entry.
  */
 function reachedByDate(
@@ -45,6 +45,7 @@ function reachedByDate(
     endedOn: string | null;
     pageCount: number | null;
     duration: number | null;
+    audiobookOnly: boolean;
   }[],
 ) {
   const reached: { date: string; unit: Unit; n: number }[] = [];
@@ -80,7 +81,7 @@ function reachedByDate(
   const withEntries = new Set(entries.map((entry) => entry.readingId));
   for (const read of reads) {
     if (!read.endedOn || withEntries.has(read.id)) continue;
-    if (read.pageCount) {
+    if (read.pageCount && !(read.audiobookOnly && read.duration)) {
       reached.push({ date: read.endedOn, unit: "pages", n: read.pageCount });
     } else if (read.duration) {
       reached.push({ date: read.endedOn, unit: "time", n: read.duration });
@@ -147,6 +148,7 @@ export function statistics(db: Db, userId: string | undefined, year: number) {
       endedOn: reading.endedOn,
       pageCount: book.pageCount,
       duration: book.duration,
+      audiobookOnly: audiobookOnly(book.id).mapWith(Boolean),
       inLibrary: owned.mapWith(Boolean),
       genre: { id: genre.id, key: genre.key, name: genre.name },
     })

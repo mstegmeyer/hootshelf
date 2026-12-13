@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   book,
+  bookFile,
   contact,
   loan,
   reading,
@@ -238,6 +239,46 @@ describe("reading status", () => {
       page: 200,
     });
     expect(await stats()).toBe(200);
+  });
+
+  it("finishing without entries counts as time when the audiobook is the book's only form", async () => {
+    const { addBook, finish, state, db } = await setup();
+    const addAudio = (bookId: string) =>
+      db
+        .insert(bookFile)
+        .values({
+          bookId,
+          format: "audio",
+          path: `Audio ${bookId}`,
+          size: 1,
+          sha256: bookId,
+          uploadSha256: bookId,
+        })
+        .run();
+    const listened = await addBook({
+      title: "Heard",
+      pageCount: 300,
+      duration: 3_600_000,
+    });
+    addAudio(listened);
+    await finish(listened, "2026-11-10");
+    expect((await state(listened)).current).toMatchObject({
+      time: 3_600_000,
+      page: null,
+    });
+
+    const both = await addBook({
+      title: "Both",
+      pageCount: 300,
+      duration: 3_600_000,
+      copy: {},
+    });
+    addAudio(both);
+    await finish(both, "2026-11-10");
+    expect((await state(both)).current).toMatchObject({
+      page: 300,
+      time: null,
+    });
   });
 
   it("saves the page count when finishing a book without one", async () => {

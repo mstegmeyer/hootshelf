@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  type Column,
   count,
   desc,
   eq,
@@ -114,6 +115,9 @@ function assertSeen(
 
 /** Whether the household owns the read book as a copy or an e-book file. */
 export const owned = sql`(exists (select 1 from "copy" where "copy"."book_id" = "reading"."book_id") or exists (select 1 from "book_file" where "book_file"."book_id" = "reading"."book_id"))`;
+/** Whether a book's only form is an audiobook: no copy, no EPUB, no PDF. */
+export const audiobookOnly = (bookId: SQL | string | Column) =>
+  sql`(exists (select 1 from "book_file" where "book_file"."book_id" = ${bookId} and "book_file"."format" = 'audio') and not exists (select 1 from "copy" where "copy"."book_id" = ${bookId}) and not exists (select 1 from "book_file" where "book_file"."book_id" = ${bookId} and "book_file"."format" <> 'audio'))`;
 const borrowed = sql`exists (select 1 from "loan" where "loan"."book_id" = "reading"."book_id" and "loan"."direction" = 'borrowed' and "loan"."ended_on" is null)`;
 const borrowedFrom = sql<
   string | null
@@ -365,8 +369,14 @@ export function finish(
       .from(reading)
       .where(eq(reading.id, id))
       .get();
+    const listenedOnly = tx
+      .select({ only: audiobookOnly(bookId).mapWith(Boolean) })
+      .from(book)
+      .where(eq(book.id, bookId))
+      .get()?.only;
     const unit =
-      latest?.time != null || (latest?.page == null && !pageCount)
+      latest?.time != null ||
+      (latest?.page == null && (!pageCount || listenedOnly))
         ? "time"
         : "page";
     const total = unit === "time" ? duration : pageCount;

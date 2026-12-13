@@ -177,6 +177,32 @@ describe("statistics", () => {
     });
   });
 
+  it("counts a read without entries as time when the audiobook is the book's only form", async () => {
+    const { app, mara, addBook, readThrough, stats } = await setup();
+    const addAudio = (bookId: string) =>
+      app.db
+        .insert(bookFile)
+        .values({
+          bookId,
+          format: "audio",
+          path: `Audio ${bookId}`,
+          size: 1,
+          sha256: bookId,
+          uploadSha256: bookId,
+        })
+        .run();
+    const heard = await addBook(300, false, 3_600_000);
+    addAudio(heard);
+    readThrough(mara, heard, "read", "2025-03-01");
+    const both = await addBook(200, true, 3_600_000);
+    addAudio(both);
+    readThrough(mara, both, "read", "2025-03-02");
+
+    const result = await stats(2025, mara);
+    expect(result.timePerMonth[2]).toBe(3_600_000);
+    expect(result.pagesPerMonth[2]).toBe(200);
+  });
+
   it("breaks the year's finished books down by genre", async () => {
     const { call, mara, ben, readThrough, stats } = await setup();
     const genres: { id: string; key: string }[] = (await call("/genres")).body
