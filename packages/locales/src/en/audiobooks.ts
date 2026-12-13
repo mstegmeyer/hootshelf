@@ -53,6 +53,8 @@ const audiobooks = {
     back: "Back 15 seconds",
     forward: "Forward 30 seconds",
     speed: "Speed",
+    slower: "Slower",
+    faster: "Faster",
     chapters: "Chapters",
     chapter: "Chapter {{number}}",
     position: "Position in the chapter",

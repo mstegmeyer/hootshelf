@@ -107,6 +107,14 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: colors.surface },
             }}
           />
+          <Stack.Screen
+            name="player-speed"
+            options={{
+              ...readerSheet,
+              sheetAllowedDetents: "fitToContents",
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
           <Stack.Screen name="reader-contents" options={readerSheet} />
           <Stack.Screen name="reader-search" options={readerSheet} />
           <Stack.Screen

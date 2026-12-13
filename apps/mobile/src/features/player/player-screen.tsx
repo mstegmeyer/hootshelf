@@ -10,7 +10,6 @@ import {
   skipBack,
   skipForward,
 } from "../../data/player-rules.ts";
-import { rates } from "../../data/player-settings.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
@@ -27,7 +26,6 @@ import { IconButton, PillButton, skipBackBadge } from "./controls.tsx";
 import {
   closePlayer,
   seekTo,
-  setRate,
   setSleep,
   skip,
   togglePlay,
@@ -87,15 +85,6 @@ export function PlayerScreen() {
     session.sleep?.kind === "chapter"
       ? t("player.sleepChapter")
       : (sleepStatus() ?? t("player.sleep"));
-  const openSpeedMenu = () =>
-    showActionMenu({
-      title: t("player.speed"),
-      cancel: t("common:form.cancel"),
-      actions: rates.map((rate) => ({
-        label: `${rate === session.rate ? "✓ " : ""}${rate}×`,
-        onPress: () => setRate(rate),
-      })),
-    });
   const openSleepMenu = () =>
     showActionMenu({
       title: t("player.sleep"),
@@ -200,9 +189,9 @@ export function PlayerScreen() {
         <View style={styles.pills}>
           <PillButton
             symbol="speedometer"
-            label={`${session.rate}×`}
+            label={`${format.number(session.rate)}×`}
             accessibilityLabel={t("player.speed")}
-            onPress={openSpeedMenu}
+            onPress={() => router.push("/player-speed")}
           />
           <PillButton
             symbol="moon.zzz"

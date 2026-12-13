@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import {
+  nearestRate,
   playerSettings,
-  rates,
   savePlayerSettings,
 } from "./player-settings.ts";
 import { setting } from "./schema.ts";
@@ -19,8 +19,13 @@ test("keeps the chosen speed and tells subscribers", () => {
   expect(playerSettings(db)).toEqual({ rate: 1.5 });
   expect(listener).toHaveBeenCalled();
 });
-test("offers the speeds of the web player", () => {
-  expect(rates).toEqual([0.75, 1, 1.25, 1.5, 1.75, 2]);
+test("offers every speed of the web player and the steps between", () => {
+  expect([0.75, 1, 1.25, 1.5, 1.75, 2].map(nearestRate)).toEqual([
+    0.75, 1, 1.25, 1.5, 1.75, 2,
+  ]);
+  expect([0.1, 0.52, 1.13, 1.4, 5].map(nearestRate)).toEqual([
+    0.5, 0.5, 1.15, 1.4, 2,
+  ]);
 });
 test("reads a speed it does not know as 1", () => {
   const db = localCopy();

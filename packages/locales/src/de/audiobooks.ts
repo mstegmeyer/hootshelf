@@ -56,6 +56,8 @@ export default {
     back: "15 Sekunden zurück",
     forward: "30 Sekunden vor",
     speed: "Geschwindigkeit",
+    slower: "Langsamer",
+    faster: "Schneller",
     chapters: "Kapitel",
     chapter: "Kapitel {{number}}",
     position: "Stelle im Kapitel",

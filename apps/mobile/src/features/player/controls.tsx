@@ -11,6 +11,8 @@ const androidSymbols: Record<string, AndroidSymbol> = {
   "list.bullet": "toc",
   "moon.zzz": "bedtime",
   speedometer: "speed",
+  minus: "remove",
+  plus: "add",
   xmark: "close",
 };
 
