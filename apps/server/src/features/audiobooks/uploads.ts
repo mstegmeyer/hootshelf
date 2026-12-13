@@ -84,6 +84,9 @@ function pathOf(name: string) {
   return segments.join("/");
 }
 
+/** Files a piece is being written to: a second piece would interleave with it. */
+const receiving = new Set<string>();
+
 const sizeOf = async (path: string) =>
   (await stat(path).catch(() => null))?.size ?? null;
 
@@ -113,7 +116,7 @@ export async function appendPiece(
 ) {
   const folder = await existingUpload(audiobookDir, id);
   const path = pathOf(name);
-  const { offset, total } = at;
+  const { total } = at;
   if (total < 1) {
     throw new ApiError(400, "bad_request", "A file has at least one byte");
   }
@@ -122,6 +125,25 @@ export async function appendPiece(
   }
 
   const final = join(folder, path);
+  if (receiving.has(final)) {
+    throw new ApiError(409, "conflict", "A piece of this file is on its way", {
+      size: (await sizeOf(`${final}${partSuffix}`)) ?? 0,
+    });
+  }
+  receiving.add(final);
+  try {
+    return await receivePiece(folder, final, at, body);
+  } finally {
+    receiving.delete(final);
+  }
+}
+
+async function receivePiece(
+  folder: string,
+  final: string,
+  { offset, total }: { offset: number; total: number },
+  body: ReadableStream<Uint8Array>,
+) {
   const part = `${final}${partSuffix}`;
   const finished = await sizeOf(final);
   const partial = await sizeOf(part);

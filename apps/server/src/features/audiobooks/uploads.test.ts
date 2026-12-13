@@ -3,6 +3,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  statSync,
   truncateSync,
   utimesSync,
   writeFileSync,
@@ -61,6 +62,19 @@ async function setup(env: Record<string, string> = {}) {
 const pieceSize = 3000;
 
 describe("receiving pieces", () => {
+  it("takes one piece of a file at a time", async () => {
+    const { create, put, folder } = await setup();
+    const bytes = fixture("01 one.mp3");
+    const piece = bytes.subarray(0, pieceSize);
+    const id = await create();
+    const answers = await Promise.all([
+      put(id, "one.mp3", 0, bytes.length, piece),
+      put(id, "one.mp3", 0, bytes.length, piece),
+    ]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
+    expect(statSync(join(folder(id), "one.mp3.part")).size).toBe(pieceSize);
+  });
+
   it("assembles a file from pieces and drops .part at the end", async () => {
     const { create, state, put, folder } = await setup();
     const bytes = fixture("01 one.mp3");
