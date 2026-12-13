@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
-import type { Db } from "../../db/client.ts";
+import { countRows, type Db } from "../../db/client.ts";
 import { contact, loan, type loanDirections } from "../../db/schema.ts";
 import { fold } from "../books/fold.ts";
 
@@ -20,8 +20,8 @@ const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * Everyone, by name, with how many active loans they have in each direction.
  * Sorted here because SQLite cannot fold accents; the list is never long.
  */
-export async function listContacts(db: Db) {
-  const rows = await db
+export function listContacts(db: Db) {
+  const rows = db
     .select({
       id: contact.id,
       name: contact.name,
@@ -30,44 +30,46 @@ export async function listContacts(db: Db) {
     })
     .from(contact)
     .leftJoin(loan, eq(loan.contactId, contact.id))
-    .groupBy(contact.id);
+    .groupBy(contact.id)
+    .all();
   return rows.sort(
     (a, b) => compare(fold(a.name), fold(b.name)) || compare(a.id, b.id),
   );
 }
 
-async function getContact(db: Db, id: string) {
-  const found = (await listContacts(db)).find((c) => c.id === id);
+function getContact(db: Db, id: string) {
+  const found = listContacts(db).find((c) => c.id === id);
   if (!found) throw notFound();
   return found;
 }
 
-export async function createContact(db: Db, name: string) {
+export function createContact(db: Db, name: string) {
   const created = db.insert(contact).values({ name }).returning().get();
   return getContact(db, created.id);
 }
 
-export async function renameContact(db: Db, id: string, name: string) {
-  const [renamed] = await db
+export function renameContact(db: Db, id: string, name: string) {
+  const renamed = db
     .update(contact)
     .set({ name })
     .where(eq(contact.id, id))
-    .returning();
+    .returning()
+    .get();
   if (!renamed) throw notFound();
   return getContact(db, id);
 }
 
 /** Deletes a person unless a loan, active or finished, refers to them. */
-export async function deleteContact(db: Db, id: string) {
-  await getContact(db, id);
-  if (await db.$count(loan, eq(loan.contactId, id))) {
+export function deleteContact(db: Db, id: string) {
+  getContact(db, id);
+  if (countRows(db, loan, eq(loan.contactId, id))) {
     throw new ApiError(
       409,
       "contact_has_loans",
       "The person still has loans and cannot be deleted",
     );
   }
-  await db.delete(contact).where(eq(contact.id, id));
+  db.delete(contact).where(eq(contact.id, id)).run();
 }
 
 /** Throws unless the referenced person exists; a new name is always valid. */

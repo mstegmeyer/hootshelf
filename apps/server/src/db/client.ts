@@ -1,7 +1,9 @@
 import { join } from "node:path";
 import Database from "better-sqlite3";
+import { count, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { migrationsFolder } from "../config.ts";
 import { refoldBooks } from "../features/books/fold.ts";
 import * as schema from "./schema.ts";
@@ -29,3 +31,15 @@ export function openDatabase(dataDir: string, migrations = migrationsFolder) {
 }
 
 export type Db = ReturnType<typeof openDatabase>;
+
+/** Accepts either the database or an active transaction. */
+export type DbOrTx = Pick<Db, "select" | "insert" | "update" | "delete">;
+
+/** Synchronous row count for better-sqlite3 (Drizzle's `$count` is async). */
+export function countRows(
+  db: Pick<Db, "select">,
+  table: SQLiteTable,
+  where?: SQL,
+) {
+  return db.select({ n: count() }).from(table).where(where).get()?.n ?? 0;
+}

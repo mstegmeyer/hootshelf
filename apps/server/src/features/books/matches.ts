@@ -57,7 +57,7 @@ export function createMatcher(db: Db, userId: string) {
     return titles.filter((b) => sameTitleAndAuthor(b, wanted)).map((b) => b.id);
   };
 
-  return async (wanted: Wanted) => {
+  return (wanted: Wanted) => {
     const byIsbn =
       wanted.isbns.length > 0
         ? db
@@ -77,7 +77,7 @@ export function createMatcher(db: Db, userId: string) {
   };
 }
 
-async function describeMatches(
+function describeMatches(
   db: Db,
   userId: string,
   found: Map<string, MatchReason>,
@@ -134,7 +134,7 @@ async function describeMatches(
     .where(and(eq(reading.userId, userId), inArray(reading.bookId, ids)))
     .orderBy(desc(reading.createdAt), desc(reading.id))
     .all();
-  const copies = await copyDetails(db, ids);
+  const copies = copyDetails(db, ids);
 
   return ids.flatMap((id) => {
     const b = books.find((row) => row.id === id);
@@ -171,6 +171,4 @@ async function describeMatches(
   });
 }
 
-export type Match = Awaited<
-  ReturnType<ReturnType<typeof createMatcher>>
->[number];
+export type Match = ReturnType<ReturnType<typeof createMatcher>>[number];

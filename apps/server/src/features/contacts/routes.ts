@@ -48,7 +48,7 @@ export const contactsRoutes = createRouter()
         ...errors,
       },
     }),
-    async (c) => c.json({ items: await listContacts(c.var.db) }, 200),
+    (c) => c.json({ items: listContacts(c.var.db) }, 200),
   )
   .openapi(
     createRoute({
@@ -59,8 +59,7 @@ export const contactsRoutes = createRouter()
       request: { body: ContactBody },
       responses: { 201: json(Contact, "The new person"), ...errors },
     }),
-    async (c) =>
-      c.json(await createContact(c.var.db, c.req.valid("json").name), 201),
+    (c) => c.json(createContact(c.var.db, c.req.valid("json").name), 201),
   )
   .openapi(
     createRoute({
@@ -71,9 +70,9 @@ export const contactsRoutes = createRouter()
       request: { params: ContactParams, body: ContactBody },
       responses: { 200: json(Contact, "The renamed person"), ...errors },
     }),
-    async (c) =>
+    (c) =>
       c.json(
-        await renameContact(
+        renameContact(
           c.var.db,
           c.req.valid("param").id,
           c.req.valid("json").name,
@@ -92,8 +91,8 @@ export const contactsRoutes = createRouter()
       request: { params: ContactParams },
       responses: { 204: { description: "Deleted" }, ...errors },
     }),
-    async (c) => {
-      await deleteContact(c.var.db, c.req.valid("param").id);
+    (c) => {
+      deleteContact(c.var.db, c.req.valid("param").id);
       return c.body(null, 204);
     },
   );

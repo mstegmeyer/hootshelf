@@ -1,6 +1,6 @@
 import { asc, eq, isNotNull, isNull, max } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
-import type { Db } from "../../db/client.ts";
+import { countRows, type Db } from "../../db/client.ts";
 import { copy, location } from "../../db/schema.ts";
 
 type LocationRow = typeof location.$inferSelect;
@@ -17,16 +17,17 @@ export type LocationNode = {
 
 const notFound = () => new ApiError(404, "not_found", "Location not found");
 
-async function loadLocations(db: Db) {
+function loadLocations(db: Db) {
   return db
     .select()
     .from(location)
-    .orderBy(asc(location.position), asc(location.name));
+    .orderBy(asc(location.position), asc(location.name))
+    .all();
 }
 
 /** Full paths of every location, keyed by id. */
-export async function locationPaths(db: Db) {
-  return pathsOf(await loadLocations(db));
+export function locationPaths(db: Db) {
+  return pathsOf(loadLocations(db));
 }
 
 function pathsOf(rows: LocationRow[]) {
@@ -45,8 +46,8 @@ function pathsOf(rows: LocationRow[]) {
 }
 
 /** The location and every location inside it, at any depth. */
-export async function locationWithDescendants(db: Db, id: string) {
-  const rows = await loadLocations(db);
+export function locationWithDescendants(db: Db, id: string) {
+  const rows = loadLocations(db);
   const ids = [id];
   for (let i = 0; i < ids.length; i++) {
     for (const row of rows) if (row.parentId === ids[i]) ids.push(row.id);
@@ -55,16 +56,17 @@ export async function locationWithDescendants(db: Db, id: string) {
 }
 
 /** Every location in depth-first order, parents before their children. */
-export async function listLocations(db: Db): Promise<LocationNode[]> {
-  const rows = await loadLocations(db);
+export function listLocations(db: Db): LocationNode[] {
+  const rows = loadLocations(db);
   const byId = new Map(rows.map((row) => [row.id, row]));
   const paths = pathsOf(rows);
 
   const books = new Map<string, Set<string>>();
-  const placed = await db
+  const placed = db
     .selectDistinct({ locationId: copy.locationId, bookId: copy.bookId })
     .from(copy)
-    .where(isNotNull(copy.locationId));
+    .where(isNotNull(copy.locationId))
+    .all();
   for (const { locationId, bookId } of placed) {
     for (
       let row = locationId ? byId.get(locationId) : undefined;
@@ -95,8 +97,8 @@ export async function listLocations(db: Db): Promise<LocationNode[]> {
   return nodes;
 }
 
-async function getNode(db: Db, id: string) {
-  const node = (await listLocations(db)).find((n) => n.id === id);
+function getNode(db: Db, id: string) {
+  const node = listLocations(db).find((n) => n.id === id);
   if (!node) throw notFound();
   return node;
 }
@@ -104,54 +106,56 @@ async function getNode(db: Db, id: string) {
 const childrenOf = (parentId: string | null) =>
   parentId ? eq(location.parentId, parentId) : isNull(location.parentId);
 
-async function nextPosition(db: Db, parentId: string | null) {
-  const [row] = await db
+function nextPosition(db: Db, parentId: string | null) {
+  const row = db
     .select({ last: max(location.position) })
     .from(location)
-    .where(childrenOf(parentId));
+    .where(childrenOf(parentId))
+    .get();
   return (row?.last ?? -1) + 1;
 }
 
-async function assertExists(db: Db, id: string) {
-  const [row] = await db
+function assertExists(db: Db, id: string) {
+  const row = db
     .select({ id: location.id })
     .from(location)
-    .where(eq(location.id, id));
+    .where(eq(location.id, id))
+    .get();
   if (!row) throw notFound();
 }
 
-export async function createLocation(
+export function createLocation(
   db: Db,
   input: { name: string; parentId?: string | null },
 ) {
   const parentId = input.parentId ?? null;
-  if (parentId) await assertExists(db, parentId);
-  const [row] = await db
+  if (parentId) assertExists(db, parentId);
+  const row = db
     .insert(location)
     .values({
       name: input.name,
       parentId,
-      position: await nextPosition(db, parentId),
+      position: nextPosition(db, parentId),
     })
-    .returning();
-  if (!row) throw new Error("insert returned no row");
+    .returning()
+    .get();
   return getNode(db, row.id);
 }
 
-export async function updateLocation(
+export function updateLocation(
   db: Db,
   id: string,
   input: { name?: string; parentId?: string | null },
 ) {
-  const [current] = await db.select().from(location).where(eq(location.id, id));
+  const current = db.select().from(location).where(eq(location.id, id)).get();
   if (!current) throw notFound();
 
   const changes: Partial<LocationRow> = {};
   if (input.name !== undefined) changes.name = input.name;
   if (input.parentId !== undefined && input.parentId !== current.parentId) {
     if (input.parentId) {
-      await assertExists(db, input.parentId);
-      if ((await locationWithDescendants(db, id)).includes(input.parentId)) {
+      assertExists(db, input.parentId);
+      if (locationWithDescendants(db, id).includes(input.parentId)) {
         throw new ApiError(
           409,
           "location_cycle",
@@ -160,28 +164,28 @@ export async function updateLocation(
       }
     }
     changes.parentId = input.parentId;
-    changes.position = await nextPosition(db, input.parentId);
+    changes.position = nextPosition(db, input.parentId);
   }
   if (Object.keys(changes).length > 0) {
-    await db.update(location).set(changes).where(eq(location.id, id));
+    db.update(location).set(changes).where(eq(location.id, id)).run();
   }
   return getNode(db, id);
 }
 
-export async function deleteLocation(db: Db, id: string) {
-  await assertExists(db, id);
+export function deleteLocation(db: Db, id: string) {
+  assertExists(db, id);
   const notEmpty = (message: string) =>
     new ApiError(409, "location_not_empty", message);
-  if (await db.$count(location, childrenOf(id))) {
+  if (countRows(db, location, childrenOf(id))) {
     throw notEmpty("The location still contains other locations");
   }
-  if (await db.$count(copy, eq(copy.locationId, id))) {
+  if (countRows(db, copy, eq(copy.locationId, id))) {
     throw notEmpty("The location still holds copies");
   }
-  await db.delete(location).where(eq(location.id, id));
+  db.delete(location).where(eq(location.id, id)).run();
 }
 
 /** Number of top-level locations, the places of the household. */
-export async function countPlaces(db: Db) {
-  return db.$count(location, childrenOf(null));
+export function countPlaces(db: Db) {
+  return countRows(db, location, childrenOf(null));
 }

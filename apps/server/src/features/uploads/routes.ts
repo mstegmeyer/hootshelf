@@ -218,12 +218,7 @@ export const uploadsRoutes = createRouter()
               isProtected: upload.epub?.isProtected ?? false,
               candidate:
                 candidate &&
-                (await withGuesses(
-                  db,
-                  c.var.config.catalogues,
-                  match,
-                  candidate,
-                )),
+                withGuesses(db, c.var.config.catalogues, match, candidate),
               coverUrl: upload.epub?.cover ? coverUrlOf(id) : null,
             },
           },
@@ -244,7 +239,7 @@ export const uploadsRoutes = createRouter()
             chapters: staged.layout.chapters.length,
             candidate: {
               ...staged.candidate,
-              matches: await match({ isbns: [], ...staged.candidate }),
+              matches: match({ isbns: [], ...staged.candidate }),
             },
             coverUrl: staged.coverFile ? coverUrlOf(id) : null,
           },
