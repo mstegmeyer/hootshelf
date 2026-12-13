@@ -5,7 +5,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { book } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
@@ -743,33 +743,33 @@ describe("estimating page counts", () => {
 
   it("makes the start-up pass only once", async () => {
     const { app, addFile, pageCountOf } = await setup();
-    const dataDir = dirname(app.ebookDir);
+    const { dataDir } = app.paths;
     const added = await addFile(buildEpub({ title: "Old", text: long }), {
       title: "Old",
     });
     app.db.update(book).set({ pageCount: null }).run();
-    await estimateMissingPageCountsOnce(app.db, dataDir, app.ebookDir);
+    await estimateMissingPageCountsOnce(app.db, app.paths);
     expect(await pageCountOf(added.body.id)).toBe(30);
     expect(existsSync(join(dataDir, "page-counts-estimated"))).toBe(false);
     app.db.update(book).set({ pageCount: null }).run();
-    await estimateMissingPageCountsOnce(app.db, dataDir, app.ebookDir);
+    await estimateMissingPageCountsOnce(app.db, app.paths);
     expect(await pageCountOf(added.body.id)).toBeNull();
   });
 
   it("migrates the legacy marker file without re-running the pass", async () => {
     const { app, addFile, pageCountOf } = await setup();
-    const dataDir = dirname(app.ebookDir);
+    const { dataDir } = app.paths;
     const marker = join(dataDir, "page-counts-estimated");
     const added = await addFile(buildEpub({ title: "Old", text: long }), {
       title: "Old",
     });
     app.db.update(book).set({ pageCount: null }).run();
     writeFileSync(marker, "");
-    await estimateMissingPageCountsOnce(app.db, dataDir, app.ebookDir);
+    await estimateMissingPageCountsOnce(app.db, app.paths);
     expect(await pageCountOf(added.body.id)).toBeNull();
     expect(existsSync(marker)).toBe(false);
     // Still skipped on subsequent starts once the marker file is gone.
-    await estimateMissingPageCountsOnce(app.db, dataDir, app.ebookDir);
+    await estimateMissingPageCountsOnce(app.db, app.paths);
     expect(await pageCountOf(added.body.id)).toBeNull();
   });
 });

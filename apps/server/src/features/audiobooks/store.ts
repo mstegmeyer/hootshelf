@@ -4,6 +4,8 @@ import { mkdir, rename, rm, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
+import type { Clock } from "../../clock.ts";
+import { importFolder, type Paths, uploadsFolder } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { audioChapter, audioTrack, book, bookFile } from "../../db/schema.ts";
 import { saveCover } from "../books/covers.ts";
@@ -13,15 +15,7 @@ import {
   safeName,
   unknownAuthorFolder,
 } from "../books/files.ts";
-import {
-  assertNotInLibrary,
-  importFolder,
-  type Staged,
-  stagedCover,
-  uploadsFolder,
-} from "./staged.ts";
-
-export type Dirs = { ebookDir: string; audiobookDir: string };
+import { assertNotInLibrary, type Staged, stagedCover } from "./staged.ts";
 
 const reservedTopLevel = [importFolder, uploadsFolder];
 
@@ -106,12 +100,14 @@ async function moveIn(audiobookDir: string, staged: Staged, path: string) {
  */
 export async function storeAudiobook(
   db: Db,
-  audiobookDir: string,
+  paths: Paths,
+  clock: Clock,
   userId: string,
   bookId: string,
   staged: Staged,
   replace = false,
 ) {
+  const { audiobookDir } = paths;
   assertFormatFree(db, bookId, "audio", replace);
   const target = findBook(db, bookId);
   const existing = audioFileOf(db, bookId);
@@ -143,7 +139,7 @@ export async function storeAudiobook(
         sha256: layout.sha256,
         uploadSha256: layout.sha256,
         isProtected: false,
-        createdAt: Date.now(),
+        createdAt: clock.now(),
         createdBy: userId,
       };
       let fileId: string;
@@ -191,7 +187,7 @@ export async function storeAudiobook(
   }
   if (cover) {
     try {
-      await saveCover(db, bookId, cover.bytes);
+      await saveCover(db, paths, bookId, cover.bytes);
     } catch (error) {
       console.warn(
         `Cover of the audiobook for book ${bookId} not stored: ${error}`,

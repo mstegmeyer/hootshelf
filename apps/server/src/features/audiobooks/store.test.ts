@@ -215,7 +215,8 @@ describe("adding an audiobook", () => {
   it("keeps the audiobook when replacing it fails", async () => {
     const {
       db,
-      audiobookDir,
+      paths,
+      clock,
       call,
       addTwoFiles,
       twoFiles,
@@ -225,8 +226,8 @@ describe("adding an audiobook", () => {
     twoFiles("Second");
     const second = await readStaged(
       db,
-      audiobookDir,
-      await importEntry(audiobookDir, "Second"),
+      paths,
+      await importEntry(paths, "Second"),
     );
     await addTwoFiles("First");
     inImport("book.m4b", "Spike Book.m4b");
@@ -237,7 +238,7 @@ describe("adding an audiobook", () => {
     });
     const userId = db.select({ id: user.id }).from(user).get()?.id ?? "";
     await expect(
-      storeAudiobook(db, audiobookDir, userId, spike.body.id, second, true),
+      storeAudiobook(db, paths, clock, userId, spike.body.id, second, true),
     ).rejects.toMatchObject({ status: 409, code: "duplicate_file" });
 
     const after = await call(`/books/${spike.body.id}`);
@@ -248,13 +249,13 @@ describe("adding an audiobook", () => {
   });
 
   it("puts the folder back when storing fails", async () => {
-    const { db, audiobookDir, call, addTwoFiles, twoFiles, audioPath } =
+    const { db, paths, clock, call, addTwoFiles, twoFiles, audioPath } =
       await setup();
     twoFiles("Second");
     const second = await readStaged(
       db,
-      audiobookDir,
-      await importEntry(audiobookDir, "Second"),
+      paths,
+      await importEntry(paths, "Second"),
     );
     await addTwoFiles("First");
     const other = await call("/books", "POST", {
@@ -263,7 +264,7 @@ describe("adding an audiobook", () => {
     });
     const userId = db.select({ id: user.id }).from(user).get()?.id ?? "";
     await expect(
-      storeAudiobook(db, audiobookDir, userId, other.body.id, second),
+      storeAudiobook(db, paths, clock, userId, other.body.id, second),
     ).rejects.toMatchObject({ status: 409, code: "duplicate_file" });
     expect(existsSync(audioPath("_import/Second/01 one.mp3"))).toBe(true);
     expect(existsSync(audioPath("Unknown author"))).toBe(false);
@@ -407,7 +408,7 @@ describe("an audiobook of a book", () => {
 describe("an uploaded audiobook", () => {
   async function uploaded(name = "Two Files") {
     const t = await setup();
-    const id = await createUpload(t.audiobookDir);
+    const id = await createUpload(t.paths, t.clock);
     const folder = t.audioPath("_uploads", id);
     copyFixture("01 one.mp3", join(folder, "01 one.mp3"));
     copyFixture("02 two.mp3", join(folder, "02 two.mp3"));
@@ -446,8 +447,8 @@ describe("an uploaded audiobook", () => {
   });
 
   it("refuses an upload with no file", async () => {
-    const { call, audiobookDir } = await setup();
-    const id = await createUpload(audiobookDir);
+    const { call, paths, clock } = await setup();
+    const id = await createUpload(paths, clock);
     const res = await call("/books", "POST", { title: "X", upload: id });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe("upload_incomplete");
@@ -504,8 +505,8 @@ describe("an uploaded audiobook", () => {
   });
 
   it("refuses a second upload of the same audiobook and discards it", async () => {
-    const { call, audiobookDir, audioPath, id } = await uploaded();
-    const again = await createUpload(audiobookDir);
+    const { call, paths, clock, audioPath, id } = await uploaded();
+    const again = await createUpload(paths, clock);
     const folder = audioPath("_uploads", again);
     mkdirSync(folder, { recursive: true });
     copyFixture("01 one.mp3", join(folder, "01 one.mp3"));

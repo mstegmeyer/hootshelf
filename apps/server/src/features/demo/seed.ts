@@ -5,8 +5,7 @@ import type { Auth } from "../../auth.ts";
 import { demoFolder } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { copy } from "../../db/schema.ts";
-import { uploadsFolder } from "../audiobooks/staged.ts";
-import type { Dirs } from "../audiobooks/store.ts";
+import type { Deps } from "../../deps.ts";
 import { addBook } from "../books/add.ts";
 import { listGenres } from "../genres/service.ts";
 import { lendCopy } from "../loans/service.ts";
@@ -76,11 +75,10 @@ async function createPlaces(db: Db): Promise<Record<Place, string>> {
  * the household's day is `today`. Returns the printed books that want covers.
  */
 export async function seedDemo(
-  db: Db,
-  auth: Auth,
-  dirs: Dirs,
+  deps: Deps,
   today: string,
 ): Promise<{ bookId: string; isbn: string }[]> {
+  const { db, auth, paths, clock } = deps;
   const people = await createDemoAccounts(auth);
   const places = await createPlaces(db);
   const genres = new Map(listGenres(db).map((g) => [g.key, g.id]));
@@ -102,8 +100,8 @@ export async function seedDemo(
   });
 
   // Books are added one millisecond apart so the Library keeps this order.
-  const add = async (key: string, input: Parameters<typeof addBook>[3]) => {
-    const bookId = await addBook(db, dirs, mara, input);
+  const add = async (key: string, input: Parameters<typeof addBook>[2]) => {
+    const bookId = await addBook(deps, mara, input);
     bookIds.set(key, bookId);
     await new Promise((resolve) => setTimeout(resolve, 2));
     return bookId;
@@ -136,8 +134,8 @@ export async function seedDemo(
 
   for (const { file, genre, title, copy: place } of ebooks) {
     const bytes = new Uint8Array(await readFile(join(demoFolder, file)));
-    const uploadId = await createUploadOf(dirs.audiobookDir, file, bytes);
-    const opened = await openUpload(db, dirs.audiobookDir, uploadId);
+    const uploadId = await createUploadOf(paths, clock, file, bytes);
+    const opened = await openUpload(db, paths, uploadId);
     const epub = opened.kind === "ebook" ? opened.upload.epub : null;
     await add(file, {
       title: title ?? epub?.title ?? file,
@@ -155,15 +153,15 @@ export async function seedDemo(
 
   for (const entry of audiobooks) {
     const source = join(demoFolder, entry.source);
-    const uploadId = await createUpload(dirs.audiobookDir);
-    const stagedDir = join(dirs.audiobookDir, uploadsFolder, uploadId);
+    const uploadId = await createUpload(paths, clock);
+    const stagedDir = join(paths.uploadsDir, uploadId);
     const info = await stat(source);
     await cp(
       source,
       info.isDirectory() ? stagedDir : join(stagedDir, basename(source)),
       { recursive: true },
     );
-    const opened = await openUpload(db, dirs.audiobookDir, uploadId);
+    const opened = await openUpload(db, paths, uploadId);
     if (opened.kind !== "audiobook") {
       throw new Error(`Demo audiobook ${entry.source} is not an audiobook`);
     }
@@ -186,7 +184,14 @@ export async function seedDemo(
     }
   }
   for (const r of reading) {
-    setStatus(db, people[r.member], idOf(r.book), "reading", date(r.since));
+    setStatus(
+      db,
+      clock,
+      people[r.member],
+      idOf(r.book),
+      "reading",
+      date(r.since),
+    );
     for (const [day, page] of r.progress) {
       addProgress(db, people[r.member], idOf(r.book), {
         date: date(day),
@@ -195,10 +200,17 @@ export async function seedDemo(
     }
   }
   for (const w of wanted) {
-    setStatus(db, people[w.member], idOf(w.book), "want", null);
+    setStatus(db, clock, people[w.member], idOf(w.book), "want", null);
   }
   for (const a of abandoned) {
-    setStatus(db, people[a.member], idOf(a.book), "abandoned", date(a.on));
+    setStatus(
+      db,
+      clock,
+      people[a.member],
+      idOf(a.book),
+      "abandoned",
+      date(a.on),
+    );
   }
   for (const l of lent) {
     const owner = db

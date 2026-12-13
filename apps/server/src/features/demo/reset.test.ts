@@ -9,13 +9,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadConfig } from "../../config.ts";
-import {
-  coverCacheFolder,
-  demoMarker,
-  forgetDemo,
-  resetForDemo,
-} from "./reset.ts";
+import { demoCacheFolder, loadConfig, pathsIn } from "../../config.ts";
+import { demoMarker, forgetDemo, resetForDemo } from "./reset.ts";
 
 let root: string;
 let dataDir: string;
@@ -40,14 +35,10 @@ afterEach(() => {
 
 describe("demo flag", () => {
   it("reads DEMO=on", () => {
-    const env = {
-      DATA_DIR: dataDir,
-      EBOOK_DIR: ebookDir,
-      AUDIOBOOK_DIR: audiobookDir,
-    };
-    expect(loadConfig({ ...env, DEMO: "on" }).demo).toBe(true);
-    expect(loadConfig(env).demo).toBe(false);
-    expect(loadConfig({ ...env, DEMO: "yes" }).demo).toBe(false);
+    const paths = pathsIn({ dataDir, ebookDir, audiobookDir });
+    expect(loadConfig(paths, { DEMO: "on" }).demo).toBe(true);
+    expect(loadConfig(paths, {}).demo).toBe(false);
+    expect(loadConfig(paths, { DEMO: "yes" }).demo).toBe(false);
   });
 });
 
@@ -60,7 +51,7 @@ describe("resetForDemo", () => {
   });
 
   it("empties marked folders but keeps the cover cache", () => {
-    const cachedCover = join(coverCacheFolder, "covers", "9780000000001");
+    const cachedCover = join(demoCacheFolder, "covers", "9780000000001");
     for (const file of [
       demoMarker,
       "library.db",
@@ -75,7 +66,7 @@ describe("resetForDemo", () => {
 
     resetForDemo({ dataDir, ebookDir, audiobookDir });
 
-    expect(readdirSync(dataDir).sort()).toEqual([demoMarker, coverCacheFolder]);
+    expect(readdirSync(dataDir).sort()).toEqual([demoMarker, demoCacheFolder]);
     expect(existsSync(join(dataDir, cachedCover))).toBe(true);
     expect(readdirSync(ebookDir)).toEqual([demoMarker]);
   });

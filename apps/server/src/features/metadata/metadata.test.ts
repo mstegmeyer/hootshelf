@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadCatalogues } from "../../config.ts";
 import { createTestApp } from "../../test/app.ts";
 import { recordedResponse } from "./fixtures/recorded.ts";
 import { downloadCover } from "./service.ts";
@@ -37,11 +38,13 @@ const requestedUrls = () =>
 const dnbCovers = "https://portal.dnb.de/opac/mvb/cover";
 const dnbCoverUrl = (isbn: string) => `${dnbCovers}?isbn=${isbn}`;
 
+/** The settings of the catalogues for most tests. */
+const env = { GOOGLE_BOOKS_API_KEY: "test-key", DNB_COVERS_URL: dnbCovers };
+const catalogues = loadCatalogues(env);
+
 let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  vi.stubEnv("GOOGLE_BOOKS_API_KEY", "test-key");
-  vi.stubEnv("DNB_COVERS_URL", dnbCovers);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -49,8 +52,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function signedIn() {
-  const { request, setupAdmin } = createTestApp();
+async function signedIn(settings: Record<string, string> = env) {
+  const { request, setupAdmin } = createTestApp(settings);
   const token = await setupAdmin();
   return (path: string) => request(`/api/v1/metadata${path}`, { token });
 }
@@ -122,8 +125,7 @@ describe("ISBN lookup", () => {
   });
 
   it("leaves the DNB's cover service alone unless it is configured", async () => {
-    vi.stubEnv("DNB_COVERS_URL", "");
-    const get = await signedIn();
+    const get = await signedIn({ GOOGLE_BOOKS_API_KEY: "test-key" });
     stubSources();
     const res = await get("/isbn/9783442492114");
     expect(await res.json()).toMatchObject({
@@ -203,11 +205,33 @@ describe("ISBN lookup", () => {
   });
 
   it("does not ask Google Books without an API key", async () => {
-    vi.stubEnv("GOOGLE_BOOKS_API_KEY", "");
-    const get = await signedIn();
+    const get = await signedIn({ DNB_COVERS_URL: dnbCovers });
     const asked = stubSources();
     await get("/isbn/9780140328721");
     expect(asked).toEqual(["openlibrary", "dnb"]);
+  });
+
+  it("follows the settings it was built with, not the environment", async () => {
+    vi.stubEnv("GOOGLE_BOOKS_API_KEY", "");
+    vi.stubEnv("DNB_COVERS_URL", "");
+    const configured = await signedIn();
+    const askedConfigured = stubSources();
+    expect(
+      await (await configured("/isbn/9783442492114")).json(),
+    ).toMatchObject({ coverUrl: dnbCoverUrl("9783442492114") });
+    expect(askedConfigured).toContain("googlebooks");
+
+    vi.stubEnv("GOOGLE_BOOKS_API_KEY", "env-key");
+    vi.stubEnv("DNB_COVERS_URL", dnbCovers);
+    const unconfigured = await signedIn({});
+    const asked = stubSources();
+    expect(
+      await (await unconfigured("/isbn/9783442492114")).json(),
+    ).toMatchObject({ coverUrl: null });
+    expect(asked).not.toContain("googlebooks");
+    expect(requestedUrls()).not.toContainEqual(
+      expect.stringContaining("portal.dnb.de"),
+    );
   });
 
   it("answers 404 when no source knows the ISBN", async () => {
@@ -527,6 +551,7 @@ describe("downloadCover", () => {
     );
     vi.stubGlobal("fetch", fetch);
     const cover = await downloadCover(
+      catalogues,
       "https://covers.openlibrary.org/b/id/1-L.jpg",
     );
     expect(cover).toEqual({
@@ -545,12 +570,12 @@ describe("downloadCover", () => {
         }),
     );
     vi.stubGlobal("fetch", fetch);
-    await expect(downloadCover("https://example.com/a.jpg")).rejects.toThrow(
-      "example.com",
-    );
+    await expect(
+      downloadCover(catalogues, "https://example.com/a.jpg"),
+    ).rejects.toThrow("example.com");
     expect(fetch).not.toHaveBeenCalled();
     await expect(
-      downloadCover("https://books.google.com/books/content?id=1"),
+      downloadCover(catalogues, "https://books.google.com/books/content?id=1"),
     ).rejects.toThrow("192.168.1.1");
   });
 
@@ -561,7 +586,7 @@ describe("downloadCover", () => {
         new Response("<html>", { headers: { "content-type": "text/html" } }),
     );
     await expect(
-      downloadCover("https://covers.openlibrary.org/b/id/1-L.jpg"),
+      downloadCover(catalogues, "https://covers.openlibrary.org/b/id/1-L.jpg"),
     ).rejects.toThrow("not an image");
   });
 
@@ -581,27 +606,29 @@ describe("downloadCover", () => {
         ),
     );
     await expect(
-      downloadCover("https://covers.openlibrary.org/b/id/1-L.jpg"),
+      downloadCover(catalogues, "https://covers.openlibrary.org/b/id/1-L.jpg"),
     ).rejects.toThrow("too large");
   });
 
   it("allows the configured source hosts", async () => {
-    vi.stubEnv("OPEN_LIBRARY_URL", "http://localhost:4010");
-    vi.stubEnv("DNB_COVERS_URL", "http://localhost:4020/opac/mvb/cover");
+    const local = loadCatalogues({
+      OPEN_LIBRARY_URL: "http://localhost:4010",
+      DNB_COVERS_URL: "http://localhost:4020/opac/mvb/cover",
+    });
     vi.stubGlobal(
       "fetch",
       async () =>
         new Response(jpeg, { headers: { "content-type": "image/jpeg" } }),
     );
     await expect(
-      downloadCover("http://localhost:4010/b/id/1-L.jpg"),
+      downloadCover(local, "http://localhost:4010/b/id/1-L.jpg"),
     ).resolves.toMatchObject({ contentType: "image/jpeg" });
     await expect(
-      downloadCover("http://localhost:4020/opac/mvb/cover?isbn=1"),
+      downloadCover(local, "http://localhost:4020/opac/mvb/cover?isbn=1"),
     ).resolves.toMatchObject({ contentType: "image/jpeg" });
-    await expect(downloadCover(dnbCoverUrl("9783442492114"))).rejects.toThrow(
-      "portal.dnb.de",
-    );
+    await expect(
+      downloadCover(local, dnbCoverUrl("9783442492114")),
+    ).rejects.toThrow("portal.dnb.de");
   });
 
   it("downloads from the DNB cover service", async () => {
@@ -613,7 +640,7 @@ describe("downloadCover", () => {
         }),
     );
     await expect(
-      downloadCover(dnbCoverUrl("9783442492114")),
+      downloadCover(catalogues, dnbCoverUrl("9783442492114")),
     ).resolves.toMatchObject({ contentType: "image/jpeg" });
   });
 });

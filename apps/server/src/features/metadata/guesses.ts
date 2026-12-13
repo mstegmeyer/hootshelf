@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import type { Catalogues } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { genre } from "../../db/schema.ts";
 import type { createMatcher } from "../books/matches.ts";
@@ -17,6 +18,7 @@ import type { Candidate } from "./source.ts";
  */
 export async function withGuesses(
   db: Db,
+  catalogues: Catalogues,
   match: ReturnType<typeof createMatcher>,
   found: Candidate,
 ) {
@@ -35,7 +37,7 @@ export async function withGuesses(
     : null;
   return {
     ...candidate,
-    coverPreviewUrl: previewOf(found.coverUrl),
+    coverPreviewUrl: previewOf(catalogues, found.coverUrl),
     matches,
     genreId,
     format: guessBinding(bindings),

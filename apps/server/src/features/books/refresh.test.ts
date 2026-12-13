@@ -6,8 +6,11 @@ import { createTestApp } from "../../test/app.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import { withFolded } from "./fold.ts";
 
-async function setup() {
-  const app = createTestApp();
+/** The recorded catalogues answer with the DNB's covers too. */
+const dnbCovers = { DNB_COVERS_URL: "https://portal.dnb.de/opac/mvb/cover" };
+
+async function setup(env: Record<string, string> = dnbCovers) {
+  const app = createTestApp(env);
   const token = await app.setupAdmin();
   const call = async (path: string, method = "GET", body?: unknown) => {
     const res = await app.request(`/api/v1${path}`, { method, token, body });
@@ -22,7 +25,6 @@ async function setup() {
 
 /** The recorded catalogues, with a real image for every cover. */
 async function stubCatalogues() {
-  vi.stubEnv("DNB_COVERS_URL", "https://portal.dnb.de/opac/mvb/cover");
   const png = await sharp({
     create: { width: 4, height: 6, channels: 3, background: "#aa5500" },
   })
@@ -90,8 +92,10 @@ describe("updating a book from the catalogues", () => {
   });
 
   it("keeps what the catalogues lack, and the genre without a guess", async () => {
-    const { call, genreId } = await setup();
-    vi.stubEnv("GOOGLE_BOOKS_API_KEY", "test-key");
+    const { call, genreId } = await setup({
+      ...dnbCovers,
+      GOOGLE_BOOKS_API_KEY: "test-key",
+    });
     const book = (
       await call("/books", "POST", {
         title: "Mr Fox",

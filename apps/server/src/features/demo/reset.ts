@@ -6,15 +6,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { demoCacheFolder, type Paths } from "../../config.ts";
 
 export const demoMarker = ".hootshelf-demo";
-export const coverCacheFolder = "demo-cache";
 
-type Folders = {
-  dataDir: string;
-  ebookDir: string;
-  audiobookDir: string;
-};
+type Folders = Pick<Paths, "dataDir" | "ebookDir" | "audiobookDir">;
 
 /**
  * Empties the three folders and marks them as the demo's. A folder that holds
@@ -26,7 +22,7 @@ export function resetForDemo({
   audiobookDir,
 }: Folders): void {
   for (const dir of [dataDir, ebookDir, audiobookDir]) refuseUnmarked(dir);
-  empty(dataDir, [demoMarker, coverCacheFolder]);
+  empty(dataDir, [demoMarker, demoCacheFolder]);
   empty(ebookDir, [demoMarker]);
   empty(audiobookDir, [demoMarker]);
   for (const dir of [dataDir, ebookDir, audiobookDir]) {

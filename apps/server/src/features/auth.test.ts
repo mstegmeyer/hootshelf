@@ -114,17 +114,12 @@ describe("auth", () => {
       headers: Record<string, string>,
       connectionAddress: string | undefined,
     ) {
-      const { db, setupAdmin } = createTestApp();
+      const { db, config, setupAdmin } = createTestApp();
       await setupAdmin("admin@example.com");
       const auth = createAuth(db, {
-        port: 0,
-        dataDir: "",
-        ebookDir: "",
-        audiobookDir: "",
+        ...config,
         authSecret: "a-test-secret-that-is-long-enough",
         baseUrl,
-        buyLink: true,
-        demo: false,
       });
       db.delete(session).run();
       const res = await handleAuthRequest(

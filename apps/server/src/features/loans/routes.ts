@@ -230,7 +230,7 @@ export const loansRoutes = createRouter()
       responses: { 204: { description: "Deleted" }, ...errors },
     }),
     async (c) => {
-      await deleteLoan(c.var.db, c.req.valid("param").id);
+      await deleteLoan(c.var.db, c.var.paths, c.req.valid("param").id);
       return c.body(null, 204);
     },
   );

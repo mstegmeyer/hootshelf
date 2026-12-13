@@ -1,17 +1,18 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { saveCover } from "../books/covers.ts";
 import { downloadCover, lookupIsbn } from "../metadata/service.ts";
-import { coverCacheFolder } from "./reset.ts";
 
 type Printed = { bookId: string; isbn: string };
 
 export async function lookUpDemoCover(
+  catalogues: Catalogues,
   isbn: string,
 ): Promise<Uint8Array | null> {
   try {
-    const found = await lookupIsbn(isbn);
+    const found = await lookupIsbn(catalogues, isbn);
     if (typeof found === "string") {
       console.warn(`No demo cover for ${isbn}: ${found}`);
       return null;
@@ -20,7 +21,7 @@ export async function lookUpDemoCover(
       console.warn(`No demo cover for ${isbn}: the catalogues list no cover`);
       return null;
     }
-    return (await downloadCover(found.coverUrl)).bytes;
+    return (await downloadCover(catalogues, found.coverUrl)).bytes;
   } catch (error) {
     console.warn(`No demo cover for ${isbn}: ${error}`);
     return null;
@@ -34,10 +35,12 @@ export async function lookUpDemoCover(
  */
 export async function addDemoCovers(
   db: Db,
+  paths: Paths,
+  catalogues: Catalogues,
   books: Printed[],
-  fetchCover = lookUpDemoCover,
+  fetchCover = (isbn: string) => lookUpDemoCover(catalogues, isbn),
 ): Promise<void> {
-  const cache = join(dirname(db.$client.name), coverCacheFolder, "covers");
+  const cache = join(paths.demoCacheDir, "covers");
   for (const { bookId, isbn } of books) {
     const file = join(cache, isbn);
     const cached = await readFile(file).catch(() => null);
@@ -48,7 +51,7 @@ export async function addDemoCovers(
         await mkdir(cache, { recursive: true });
         await writeFile(file, image);
       }
-      await saveCover(db, bookId, image);
+      await saveCover(db, paths, bookId, image);
     } catch (error) {
       console.warn(`Demo cover for ${isbn} not stored: ${error}`);
       // A broken cached copy would be trusted again after every reset.

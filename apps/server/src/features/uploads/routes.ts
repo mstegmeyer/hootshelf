@@ -1,8 +1,8 @@
-import { dirname } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
 import { ApiError } from "../../api/errors.ts";
 import { binary, errors, fileErrors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
+import type { Catalogues } from "../../config.ts";
 import { fileFormats } from "../../db/schema.ts";
 import { listImport } from "../audiobooks/staged.ts";
 import type { Upload } from "../books/files.ts";
@@ -102,7 +102,10 @@ const PieceQuery = z.object({
 });
 
 /** The file's own metadata, completed by a catalogue lookup of its ISBN. */
-async function candidateOf(upload: Upload): Promise<CandidateValue | null> {
+async function candidateOf(
+  catalogues: Catalogues,
+  upload: Upload,
+): Promise<CandidateValue | null> {
   const epub = upload.epub;
   const fromFile: CandidateValue | null = epub?.title
     ? {
@@ -121,7 +124,7 @@ async function candidateOf(upload: Upload): Promise<CandidateValue | null> {
       }
     : null;
   const isbn = epub?.isbns[0];
-  const found = isbn ? await lookupIsbn(isbn) : null;
+  const found = isbn ? await lookupIsbn(catalogues, isbn) : null;
   if (found === null || typeof found === "string") return fromFile;
   return fromFile ? merge(fromFile, found) : found;
 }
@@ -142,7 +145,7 @@ export const uploadsRoutes = createRouter()
         ...errors,
       },
     }),
-    async (c) => c.json({ items: await listImport(c.var.audiobookDir) }, 200),
+    async (c) => c.json({ items: await listImport(c.var.paths) }, 200),
   )
   .openapi(
     createRoute({
@@ -174,7 +177,7 @@ export const uploadsRoutes = createRouter()
     async (c) =>
       c.json(
         {
-          id: await createUpload(c.var.audiobookDir, c.req.valid("json")),
+          id: await createUpload(c.var.paths, c.var.clock, c.req.valid("json")),
         },
         201,
       ),
@@ -192,16 +195,16 @@ export const uploadsRoutes = createRouter()
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      const { audiobookDir, db } = c.var;
-      const { files } = await uploadState(audiobookDir, id);
+      const { paths, db } = c.var;
+      const { files } = await uploadState(paths, id);
       if (files.length === 0 || files.some((file) => !file.complete)) {
         return c.json({ id, files, contents: null }, 200);
       }
-      const opened = await openUpload(db, audiobookDir, id);
+      const opened = await openUpload(db, paths, id);
       const match = createMatcher(db, c.var.user.id);
       if (opened.kind === "ebook") {
         const { upload, name } = opened;
-        const candidate = await candidateOf(upload);
+        const candidate = await candidateOf(c.var.config.catalogues, upload);
         return c.json(
           {
             id,
@@ -212,7 +215,14 @@ export const uploadsRoutes = createRouter()
               format: upload.format,
               size: upload.size,
               isProtected: upload.epub?.isProtected ?? false,
-              candidate: candidate && (await withGuesses(db, match, candidate)),
+              candidate:
+                candidate &&
+                (await withGuesses(
+                  db,
+                  c.var.config.catalogues,
+                  match,
+                  candidate,
+                )),
               coverUrl: upload.epub?.cover ? coverUrlOf(id) : null,
             },
           },
@@ -271,22 +281,19 @@ export const uploadsRoutes = createRouter()
       },
     }),
     async (c) => {
-      if (c.var.demo) {
-        await assertRoom([
-          dirname(c.var.db.$client.name),
-          c.var.ebookDir,
-          c.var.audiobookDir,
-        ]);
+      const { config, paths } = c.var;
+      if (config.demo) {
+        await assertRoom([paths.dataDir, paths.ebookDir, paths.audiobookDir]);
       }
       const { id } = c.req.valid("param");
       const { name, offset, total } = c.req.valid("query");
       const stored = await appendPiece(
-        c.var.audiobookDir,
+        paths,
         id,
         name,
         { offset, total },
         c.req.raw.body ?? new Blob([]).stream(),
-        c.var.demo,
+        config.demo,
       );
       return c.json(stored, 200);
     },
@@ -307,7 +314,7 @@ export const uploadsRoutes = createRouter()
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      const cover = await uploadCover(c.var.db, c.var.audiobookDir, id);
+      const cover = await uploadCover(c.var.db, c.var.paths, id);
       if (!cover) {
         throw new ApiError(404, "not_found", "The upload has no cover");
       }
@@ -329,7 +336,7 @@ export const uploadsRoutes = createRouter()
       responses: { 204: { description: "Discarded" }, ...errors },
     }),
     async (c) => {
-      await discardUpload(c.var.audiobookDir, c.req.valid("param").id);
+      await discardUpload(c.var.paths, c.req.valid("param").id);
       return c.body(null, 204);
     },
   );

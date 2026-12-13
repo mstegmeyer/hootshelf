@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { afterEach } from "vitest";
 import { createApp } from "../app.ts";
 import { createAuth } from "../auth.ts";
-import { loadConfig } from "../config.ts";
+import { type Clock, systemClock } from "../clock.ts";
+import { loadConfig, pathsIn } from "../config.ts";
 import { openDatabase } from "../db/client.ts";
 
 const dirs: string[] = [];
@@ -13,24 +14,26 @@ afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
 });
 
-/** A fresh app on an empty temporary database, with `env` as its settings. */
-export function createTestApp(env: Record<string, string> = {}) {
+/**
+ * A fresh app on an empty temporary database, with `env` as its settings and
+ * the system's clock unless a test passes its own.
+ */
+export function createTestApp(
+  env: Record<string, string> = {},
+  { clock = systemClock }: { clock?: Clock } = {},
+) {
   const dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-"));
   dirs.push(dataDir);
-  const config = loadConfig({
-    ...env,
-    DATA_DIR: dataDir,
-    EBOOK_DIR: join(dataDir, "ebook"),
-    AUDIOBOOK_DIR: env.AUDIOBOOK_DIR ?? join(dataDir, "audiobook"),
+  const paths = pathsIn({
+    dataDir,
+    ebookDir: join(dataDir, "ebook"),
+    audiobookDir: env.AUDIOBOOK_DIR ?? join(dataDir, "audiobook"),
   });
-  const db = openDatabase(config.dataDir);
+  const config = loadConfig(paths, env);
+  const db = openDatabase(paths.dataDir);
   const auth = createAuth(db, config);
-  const app = createApp(db, auth, {
-    ebookDir: config.ebookDir,
-    audiobookDir: config.audiobookDir,
-    buyLink: config.buyLink,
-    demo: config.demo,
-  });
+  const deps = { config, paths, clock, db, auth };
+  const app = createApp(deps);
 
   const request = (
     path: string,
@@ -113,11 +116,10 @@ export function createTestApp(env: Record<string, string> = {}) {
   };
 
   return {
+    ...deps,
     app,
-    auth,
-    db,
-    ebookDir: config.ebookDir,
-    audiobookDir: config.audiobookDir,
+    ebookDir: paths.ebookDir,
+    audiobookDir: paths.audiobookDir,
     request,
     setupAdmin,
     signIn,

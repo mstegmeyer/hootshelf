@@ -1,27 +1,18 @@
 import { OpenAPIHono, type z } from "@hono/zod-openapi";
 import type { Auth } from "../auth.ts";
-import type { Db } from "../db/client.ts";
+import type { Deps } from "../deps.ts";
 import { errorBody } from "./errors.ts";
 
 type Session = Auth["$Infer"]["Session"];
 export type SessionUser = Session["user"];
 
-type Services = {
-  db: Db;
-  auth: Auth;
-  ebookDir: string;
-  audiobookDir: string;
-  buyLink: boolean;
-  demo: boolean;
-};
-
 export type PublicEnv = {
-  Variables: Services & { user: SessionUser | null };
+  Variables: Deps & { user: SessionUser | null };
 };
 
 /** Routes behind the session guard: `c.var.user` is always set. */
 export type AppEnv = {
-  Variables: Services & { user: SessionUser };
+  Variables: Deps & { user: SessionUser };
 };
 
 const defaultHook = (
