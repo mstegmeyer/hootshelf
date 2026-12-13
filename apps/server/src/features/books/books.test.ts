@@ -103,6 +103,21 @@ describe("books", () => {
     });
   });
 
+  it("stores the length of an audiobook in milliseconds", async () => {
+    const { call, addBook } = await setup();
+    const book = await addBook({ title: "Heard", duration: 36_000_000 });
+    expect(book.duration).toBe(36_000_000);
+
+    const edited = await call(`/books/${book.id}`, "PATCH", {
+      duration: 40_000_000,
+    });
+    expect(edited.body.duration).toBe(40_000_000);
+    expect((await call(`/books/${book.id}`)).body.duration).toBe(40_000_000);
+    expect(
+      (await call(`/books/${book.id}`, "PATCH", { duration: 0 })).status,
+    ).toBe(400);
+  });
+
   it("answers 409 with the existing book for a known ISBN", async () => {
     const { call, addBook } = await setup();
     const rose = await addBook({ title: "Rose", isbns: ["9780156001311"] });

@@ -17,10 +17,15 @@ import {
   setStartDate,
   setStatus,
 } from "./service.ts";
+import { maxDuration } from "./share.ts";
 
 const IsoDate = z.iso.date().openapi({ description: "`YYYY-MM-DD`" });
 const PageCount = z.number().int().min(1).max(100_000).optional().openapi({
   description: "Saved on the book when it has no page count yet",
+});
+
+const Duration = z.number().int().min(1).max(maxDuration).optional().openapi({
+  description: "Saved on the book when it has no duration yet, in milliseconds",
 });
 
 const Status = z.enum(readingStatuses);
@@ -269,20 +274,29 @@ export const readingRoutes = createRouter()
       method: "post",
       path: "/books/{bookId}/progress",
       tags: ["Reading"],
-      summary: "Record the page reached",
+      summary: "Record the page or time reached",
       description:
-        "Without `readingId` only while the status is `reading`, otherwise 409. `readingId` adds the entry to that read-through whatever its status; when it is not one of the user's for this book (any more), the request is refused with 409 `reading_changed`. `id` names the entry; when it is already recorded for this book, the request adds nothing, and an `id` taken elsewhere is refused with 409 `conflict`. With `automatic` the entry is the day's entry the app logs while reading: sending its `id` again raises its page, and the request changes nothing unless `page` is above every page of the read-through and none of its entries is dated after the entry's date.",
+        "Without `readingId` only while the status is `reading`, otherwise 409. `readingId` adds the entry to that read-through whatever its status; when it is not one of the user's for this book (any more), the request is refused with 409 `reading_changed`. `id` names the entry; when it is already recorded for this book, the request adds nothing, and an `id` taken elsewhere is refused with 409 `conflict`. With `automatic` the entry is the day's entry the app logs while reading: sending its `id` again raises its page, and the request changes nothing unless `page` or `time` is further into the book than every entry of the read-through (compared by value within a unit, by share of the book across units) and none of its entries is dated after the entry's date. Exactly one of `page` and `time` is sent; a `time` needs the book's duration or `duration`, 400 otherwise.",
       request: {
         params: BookParams,
         ...jsonBody(
-          z.object({
-            date: IsoDate,
-            page: z.number().int().min(0).max(100_000),
-            pageCount: PageCount,
-            id: z.uuid().optional(),
-            readingId: z.string().optional(),
-            automatic: z.boolean().optional(),
-          }),
+          z
+            .object({
+              date: IsoDate,
+              page: z.number().int().min(0).max(100_000).optional(),
+              time: z.number().int().min(0).max(maxDuration).optional(),
+              pageCount: PageCount,
+              duration: Duration,
+              id: z.uuid().optional(),
+              readingId: z.string().optional(),
+              automatic: z.boolean().optional(),
+            })
+            .refine(
+              (body) => (body.page === undefined) !== (body.time === undefined),
+              {
+                message: "Send either page or time",
+              },
+            ),
         ),
       },
       responses: { 200: json(MyReading, "The new state"), ...errors },

@@ -67,6 +67,7 @@ export type BookInput = {
   authors?: string[];
   description?: string | null;
   pageCount?: number | null;
+  duration?: number | null;
   publishedYear?: number | null;
   language?: string | null;
   genreId?: string | null;
@@ -308,6 +309,7 @@ async function toLibraryItems(
       title: row.title,
       authors: row.authors,
       pageCount: row.pageCount,
+      duration: row.duration,
       ...coverUrls(row.id, row.coverPath),
       copyCount: own.length,
       ebook: row.ebook,
@@ -419,6 +421,7 @@ export async function getBook(db: Db, ebookDir: string, id: string) {
     sortAs: b.sortKey,
     description: b.description,
     pageCount: b.pageCount,
+    duration: b.duration,
     publishedYear: b.publishedYear,
     language: b.language,
     genre: row.genre,
@@ -493,6 +496,7 @@ const bookFields = (input: Partial<BookInput>) => ({
   subtitle: input.subtitle,
   description: input.description,
   pageCount: input.pageCount,
+  duration: input.duration,
   publishedYear: input.publishedYear,
   language: input.language,
   genreId: input.genreId,

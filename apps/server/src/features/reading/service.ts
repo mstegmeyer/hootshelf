@@ -4,7 +4,6 @@ import {
   count,
   desc,
   eq,
-  gt,
   gte,
   isNull,
   like,
@@ -20,7 +19,7 @@ import type { Db } from "../../db/client.ts";
 import { book, reading, readingProgress, user } from "../../db/schema.ts";
 import { coverUrls } from "../books/covers.ts";
 import { deleteBookIfUnreferenced, updateBook } from "../books/service.ts";
-import { latestEntry } from "./share.ts";
+import { latestEntry, shareOf } from "./share.ts";
 
 /** The statuses a user picks directly; "read" is set by finishing. */
 export type ActiveStatus = "want" | "reading" | "abandoned";
@@ -55,7 +54,7 @@ type Owner = { userId: string; bookId: string };
 
 function findBook(db: Db | Tx, bookId: string) {
   const found = db
-    .select({ id: book.id, pageCount: book.pageCount })
+    .select({ id: book.id, pageCount: book.pageCount, duration: book.duration })
     .from(book)
     .where(eq(book.id, bookId))
     .get();
@@ -247,10 +246,54 @@ function completePageCount(
   return pageCount;
 }
 
+/** Saves the audiobook's length on a book that has none yet. */
+function completeDuration(
+  db: Db,
+  found: { id: string; duration: number | null },
+  duration: number | undefined,
+) {
+  if (found.duration !== null || !duration) return found.duration;
+  updateBook(db, found.id, { duration });
+  return duration;
+}
+
+type Reach = {
+  page?: number;
+  time?: number;
+  pageCount?: number;
+  duration?: number;
+};
+type Totals = { pageCount: number | null; duration: number | null };
+
+/** The book's totals, filled from what the request sent where the book has none. */
+const totalsFor = (
+  found: Totals,
+  input: { pageCount?: number; duration?: number },
+): Totals => ({
+  pageCount: found.pageCount ?? input.pageCount ?? null,
+  duration: found.duration ?? input.duration ?? null,
+});
+
+/** Refuses an entry beyond the end of the book, or a time on a book with no length. */
+function assertWithinBook({ page, time }: Reach, totals: Totals) {
+  if (time !== undefined) {
+    if (!totals.duration) {
+      throw new ApiError(400, "bad_request", "The book has no length");
+    }
+    if (time > totals.duration) {
+      throw new ApiError(400, "bad_request", "The book is shorter");
+    }
+  }
+  if (page !== undefined && totals.pageCount && page > totals.pageCount) {
+    throw new ApiError(400, "bad_request", "The book has fewer pages");
+  }
+}
+
 /**
  * Marks the book as read on `date` (null: the user does not remember). On a
  * book already read this changes the finish date. With a date and a known
- * page count the read-through ends with a progress entry on the last page.
+ * total the read-through ends with a progress entry at the end of the book, in
+ * the unit of its latest entry.
  */
 export function finish(
   db: Db,
@@ -276,6 +319,7 @@ export function finish(
     }
     assertSeen(current, seen);
     const pageCount = completePageCount(db, found, input.pageCount);
+    const { duration } = found;
     let id: string;
     if (!current) {
       id = tx
@@ -292,13 +336,20 @@ export function finish(
     } else {
       id = current.id;
       // The final entry follows the finish date when that changes.
-      if (current.status === "read" && current.endedOn && pageCount) {
+      if (
+        current.status === "read" &&
+        current.endedOn &&
+        (pageCount || duration)
+      ) {
         tx.delete(readingProgress)
           .where(
             and(
               eq(readingProgress.readingId, id),
               eq(readingProgress.date, current.endedOn),
-              gte(readingProgress.page, pageCount),
+              or(
+                pageCount ? gte(readingProgress.page, pageCount) : undefined,
+                duration ? gte(readingProgress.time, duration) : undefined,
+              ),
             ),
           )
           .run();
@@ -308,15 +359,22 @@ export function finish(
         .where(eq(reading.id, id))
         .run();
     }
-    if (!input.date || !pageCount) return;
-    const page = tx
-      .select({ page: latestEntry.page })
+    if (!input.date) return;
+    const latest = tx
+      .select(latestEntry)
       .from(reading)
       .where(eq(reading.id, id))
-      .get()?.page;
-    if (page == null || page < pageCount) {
+      .get();
+    const unit =
+      latest?.time != null || (latest?.page == null && !pageCount)
+        ? "time"
+        : "page";
+    const total = unit === "time" ? duration : pageCount;
+    if (!total) return;
+    const reached = unit === "time" ? latest?.time : latest?.page;
+    if (reached == null || reached < total) {
       tx.insert(readingProgress)
-        .values({ readingId: id, date: input.date, page: pageCount })
+        .values({ readingId: id, date: input.date, [unit]: total })
         .run();
     }
   });
@@ -328,8 +386,10 @@ export function addProgress(
   bookId: string,
   input: {
     date: string;
-    page: number;
+    page?: number;
+    time?: number;
     pageCount?: number;
+    duration?: number;
     id?: string;
     readingId?: string;
     automatic?: boolean;
@@ -358,32 +418,39 @@ export function addProgress(
       }
       readingId = current.id;
     }
-    const pageCount = found.pageCount ?? input.pageCount;
-    if (pageCount && input.page > pageCount) {
-      throw new ApiError(400, "bad_request", "The book has fewer pages");
-    }
+    assertWithinBook(input, totalsFor(found, input));
     completePageCount(db, found, input.pageCount);
+    completeDuration(db, found, input.duration);
     tx.insert(readingProgress)
-      .values({ id: input.id, readingId, date: input.date, page: input.page })
+      .values({
+        id: input.id,
+        readingId,
+        date: input.date,
+        page: input.page,
+        time: input.time,
+      })
       .run();
   });
 }
 
 /**
  * The day's entry the app logs while reading: raises the entry `id` names, or
- * adds it. Changes nothing unless the page is above every page of the
- * read-through and none of its entries is dated after the entry's date.
+ * adds it. Changes nothing unless it is further into the book than every entry
+ * of the read-through and none of them is dated after its date. Entries of
+ * the same unit compare by value, entries of the other unit by share.
  */
 function raiseAutomaticProgress(
   db: Db,
   tx: Tx,
   userId: string,
   bookId: string,
-  found: { id: string; pageCount: number | null },
+  found: { id: string; pageCount: number | null; duration: number | null },
   input: {
     date: string;
-    page: number;
+    page?: number;
+    time?: number;
     pageCount?: number;
+    duration?: number;
     id?: string;
     readingId?: string;
   },
@@ -393,6 +460,7 @@ function raiseAutomaticProgress(
         .select({
           readingId: readingProgress.readingId,
           date: readingProgress.date,
+          page: readingProgress.page,
         })
         .from(readingProgress)
         .where(eq(readingProgress.id, input.id))
@@ -413,35 +481,43 @@ function raiseAutomaticProgress(
     readingId = current.id;
   }
   if (!readingId) return;
-  const pageCount = found.pageCount ?? input.pageCount;
-  if (pageCount && input.page > pageCount) {
-    throw new ApiError(400, "bad_request", "The book has fewer pages");
-  }
+  const totals = totalsFor(found, input);
+  assertWithinBook(input, totals);
+  const isPage = input.page !== undefined;
+  if (existing && (existing.page !== null) !== isPage) return;
   const date = existing?.date ?? input.date;
-  const blocking = tx
-    .select({ id: readingProgress.id })
+  const own = { page: input.page ?? null, time: input.time ?? null };
+  const ownShare = shareOf(own, totals);
+  const blocked = tx
+    .select({
+      date: readingProgress.date,
+      page: readingProgress.page,
+      time: readingProgress.time,
+    })
     .from(readingProgress)
-    .where(
-      and(
-        eq(readingProgress.readingId, readingId),
-        or(
-          gte(readingProgress.page, input.page),
-          gt(readingProgress.date, date),
-        ),
-      ),
-    )
-    .limit(1)
-    .get();
-  if (blocking) return;
+    .where(eq(readingProgress.readingId, readingId))
+    .all()
+    .some((entry) => {
+      if (entry.date > date) return true;
+      const sameUnit = (entry.page !== null) === isPage;
+      if (sameUnit)
+        return (
+          (entry.page ?? entry.time ?? 0) >= (input.page ?? input.time ?? 0)
+        );
+      const share = shareOf(entry, totals);
+      return share !== null && ownShare !== null && share >= ownShare;
+    });
+  if (blocked) return;
   completePageCount(db, found, input.pageCount);
+  completeDuration(db, found, input.duration);
   if (existing && input.id) {
     tx.update(readingProgress)
-      .set({ page: input.page })
+      .set(own)
       .where(eq(readingProgress.id, input.id))
       .run();
   } else {
     tx.insert(readingProgress)
-      .values({ id: input.id, readingId, date, page: input.page })
+      .values({ id: input.id, readingId, date, ...own })
       .run();
   }
 }

@@ -19,6 +19,7 @@ import {
   type Candidate as CandidateValue,
   sourceNames,
 } from "../metadata/source.ts";
+import { maxDuration } from "../reading/share.ts";
 import { addBook } from "./add.ts";
 import { lookUpCover, readCover, saveCover } from "./covers.ts";
 import {
@@ -99,6 +100,14 @@ const BookFields = z.object({
   authors: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
   description: Text(10_000),
   pageCount: z.number().int().min(1).max(100_000).nullable().optional(),
+  duration: z
+    .number()
+    .int()
+    .min(1)
+    .max(maxDuration)
+    .nullable()
+    .optional()
+    .openapi({ description: "Length of the audiobook in milliseconds" }),
   publishedYear: z.number().int().min(0).max(9999).nullable().optional(),
   language: Text(50),
   genreId: z.string().nullable().optional(),
@@ -122,6 +131,11 @@ const LibraryItem = z
     title: z.string(),
     authors: z.array(z.string()),
     pageCount: z.number().int().nullable(),
+    duration: z
+      .number()
+      .int()
+      .nullable()
+      .openapi({ description: "Length of the audiobook in milliseconds" }),
     coverUrl: z.string().nullable(),
     thumbnailUrl: z.string().nullable(),
     copyCount: z.number().int(),
@@ -185,6 +199,11 @@ const Book = z
     }),
     description: z.string().nullable(),
     pageCount: z.number().int().nullable(),
+    duration: z
+      .number()
+      .int()
+      .nullable()
+      .openapi({ description: "Length of the audiobook in milliseconds" }),
     publishedYear: z.number().int().nullable(),
     language: z.string().nullable(),
     genre: GenreRef.nullable(),

@@ -601,6 +601,155 @@ describe("reading lists", () => {
   });
 });
 
+describe("listening time", () => {
+  it("logs a time while reading and within the book", async () => {
+    const { addBook, setStatus, call, state } = await setup();
+    const id = await addBook({ title: "Heard" });
+    await setStatus(id, "reading");
+    const send = (body: Record<string, unknown>, bookId = id) =>
+      call(`/reading/books/${bookId}/progress`, "POST", body);
+
+    expect(
+      (
+        await send({
+          date: "2026-11-01",
+          time: 3_600_000,
+          duration: 36_000_000,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await state(id)).current?.time).toBe(3_600_000);
+    expect((await call(`/books/${id}`)).body.duration).toBe(36_000_000);
+
+    const tooLong = await send({ date: "2026-11-02", time: 36_000_001 });
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.body.error.message).toBe("The book is shorter");
+
+    const other = await addBook({ title: "No length" });
+    await setStatus(other, "reading");
+    const noLength = await send({ date: "2026-11-02", time: 1 }, other);
+    expect(noLength.status).toBe(400);
+    expect(noLength.body.error.message).toBe("The book has no length");
+  });
+
+  it("takes a page or a time, never both or neither", async () => {
+    const { addBook, setStatus, call } = await setup();
+    const id = await addBook({ title: "Heard", duration: 36_000_000 });
+    await setStatus(id, "reading");
+    for (const body of [
+      { date: "2026-11-01", page: 1, time: 1 },
+      { date: "2026-11-01" },
+    ]) {
+      const res = await call(`/reading/books/${id}/progress`, "POST", body);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("validation_failed");
+    }
+  });
+
+  it("raises an automatic entry only above everything reached", async () => {
+    const { addBook, setStatus, progress, call, db } = await setup();
+    const id = await addBook({
+      title: "Both",
+      pageCount: 400,
+      duration: 36_000_000,
+    });
+    await setStatus(id, "reading");
+    await progress(id, "2026-11-01", 300);
+    const auto = (body: Record<string, unknown>) =>
+      call(`/reading/books/${id}/progress`, "POST", {
+        date: "2026-11-02",
+        ...body,
+        automatic: true,
+      });
+    const entries = () =>
+      db
+        .select({
+          id: readingProgress.id,
+          page: readingProgress.page,
+          time: readingProgress.time,
+        })
+        .from(readingProgress)
+        .orderBy(readingProgress.date)
+        .all();
+    const X = crypto.randomUUID();
+
+    await auto({ time: 4_320_000 });
+    expect(entries()).toMatchObject([{ page: 300, time: null }]);
+
+    await auto({ id: X, time: 28_800_000 });
+    expect(entries()).toMatchObject([
+      { page: 300 },
+      { id: X, time: 28_800_000 },
+    ]);
+
+    await auto({ id: X, time: 30_000_000 });
+    expect(entries()).toMatchObject([
+      { page: 300 },
+      { id: X, time: 30_000_000 },
+    ]);
+
+    await auto({ id: X, page: 390 });
+    await auto({ page: 310 });
+    expect(entries()).toMatchObject([
+      { page: 300 },
+      { id: X, time: 30_000_000 },
+    ]);
+  });
+
+  it("finishes in the unit of the latest entry", async () => {
+    const { addBook, setStatus, finish, call, db } = await setup();
+    const id = await addBook({ title: "Heard", duration: 36_000_000 });
+    await setStatus(id, "reading");
+    await call(`/reading/books/${id}/progress`, "POST", {
+      date: "2026-11-01",
+      time: 28_800_000,
+    });
+    const entries = () =>
+      db
+        .select({
+          date: readingProgress.date,
+          page: readingProgress.page,
+          time: readingProgress.time,
+        })
+        .from(readingProgress)
+        .orderBy(readingProgress.date)
+        .all();
+
+    await finish(id, "2026-11-10");
+    expect(entries()).toEqual([
+      { date: "2026-11-01", page: null, time: 28_800_000 },
+      { date: "2026-11-10", page: null, time: 36_000_000 },
+    ]);
+    await finish(id, "2026-11-12");
+    expect(entries().at(-1)).toEqual({
+      date: "2026-11-12",
+      page: null,
+      time: 36_000_000,
+    });
+    expect(entries()).toHaveLength(2);
+  });
+
+  it("finishes without entries in the unit the book has", async () => {
+    const { addBook, finish, db } = await setup();
+    const heard = await addBook({ title: "Heard", duration: 36_000_000 });
+    const both = await addBook({
+      title: "Both",
+      pageCount: 400,
+      duration: 36_000_000,
+    });
+    await finish(heard, "2026-11-10");
+    await finish(both, "2026-11-10");
+    const entries = db
+      .select({ page: readingProgress.page, time: readingProgress.time })
+      .from(readingProgress)
+      .all();
+    expect(entries).toEqual([
+      { page: null, time: 36_000_000 },
+      { page: 400, time: null },
+    ]);
+  });
+});
+
 describe("household reading", () => {
   it("shows the other members' current status", async () => {
     const { addBook, finish, addMember, call } = await setup();
