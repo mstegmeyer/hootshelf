@@ -119,6 +119,22 @@ export function StatisticsPage() {
               value={format.number(stats.pagesPerDay)}
               className="md:hidden"
             />
+            {stats.timeListened > 0 && (
+              <>
+                <Tile
+                  label={t("tiles.timeListened")}
+                  value={format.length(stats.timeListened)}
+                  note={t("tiles.perDay", {
+                    value: format.length(stats.timePerDay),
+                  })}
+                />
+                <Tile
+                  label={t("tiles.timePerDay")}
+                  value={format.length(stats.timePerDay)}
+                  className="md:hidden"
+                />
+              </>
+            )}
             <Tile
               label={t("tiles.outside")}
               value={format.number(stats.notInLibrary)}
@@ -138,6 +154,16 @@ export function StatisticsPage() {
               values={stats.pagesPerMonth}
               currentMonth={year === thisYear ? new Date().getMonth() : null}
             />
+            {stats.timeListened > 0 && (
+              <MonthChart
+                title={t("charts.hoursPerMonth")}
+                unit={t("charts.hours")}
+                values={stats.timePerMonth.map(
+                  (ms) => Math.round(ms / 360_000) / 10,
+                )}
+                currentMonth={year === thisYear ? new Date().getMonth() : null}
+              />
+            )}
             <Card title={t("perYear.title")}>
               <PerYear
                 rows={[

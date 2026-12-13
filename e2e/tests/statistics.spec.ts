@@ -1,7 +1,14 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
-import { addProgress, finishBook, setStatus, signIn } from "../reading.ts";
+import {
+  addProgress,
+  addTimeProgress,
+  finishBook,
+  setStatus,
+  signIn,
+  today,
+} from "../reading.ts";
 
 const tile = (page: Page, name: string, value: string) =>
   page
@@ -66,4 +73,32 @@ test("statistics for a member and the household", async ({
   await expect(
     page.getByRole("region", { name: "Books finished per year" }),
   ).toContainText("All time: 3 books.");
+});
+
+test("time listened shows once there is some", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Dune",
+    pageCount: 100,
+    duration: 36_000_000,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading");
+  await addProgress(page.request, book.id, today(), 40);
+
+  await page.goto("/statistics");
+  await expect(tile(page, "Pages read", "40")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Time listened", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Hours listened per month" }),
+  ).toHaveCount(0);
+
+  await addTimeProgress(page.request, book.id, today(), 10_800_000);
+  await page.reload();
+  await expect(tile(page, "Time listened", "3 h 0 min")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Hours listened per month" }),
+  ).toBeVisible();
 });
