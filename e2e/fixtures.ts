@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
@@ -13,6 +14,17 @@ export const admin = {
   password: "password123",
 };
 
+function findFreePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, () => {
+      const { port } = server.address() as AddressInfo;
+      server.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
+
 /**
  * Starts the production server on a free port with an empty DATA_DIR and
  * e-book and audiobook folders. Its metadata lookups go where `metadataEnv` points: tests
@@ -25,6 +37,7 @@ export async function startInstance(
   const dataDir = await mkdtemp(join(tmpdir(), "hootshelf-e2e-"));
   const ebookDir = join(dataDir, "ebook");
   const audiobookDir = join(dataDir, "audiobook");
+  const freePort = await findFreePort();
   const server = spawn(process.execPath, [serverMain], {
     env: {
       ...process.env,
@@ -34,7 +47,7 @@ export async function startInstance(
       DATA_DIR: dataDir,
       EBOOK_DIR: ebookDir,
       AUDIOBOOK_DIR: audiobookDir,
-      PORT: "0",
+      PORT: String(freePort),
     },
     stdio: ["ignore", "pipe", "inherit"],
   });

@@ -57,6 +57,7 @@ export const publicSessionRoutes = createPublicRouter().openapi(
       c.var.auth,
       c.req.raw,
       env?.incoming?.socket.remoteAddress,
+      c.var.config.trustProxy,
       input,
     );
     for (const cookie of result.cookies) {

@@ -87,23 +87,30 @@ Updating from 0.3 or earlier: the e-book folder moved. Change the mount
 
 ### Configuration
 
-| Variable        | Default                                | Purpose                                                                                                                                               |
-| --------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`          | `3000`                                 | HTTP port                                                                                                                                             |
-| `DATA_DIR`      | `./data` (`/data` in Docker)           | Where the database lives; keep it on a local disk                                                                                                     |
-| `EBOOK_DIR`     | `./ebook` (`/ebook` in Docker)         | Where the e-book files live; may be a synced or network folder                                                                                        |
-| `AUDIOBOOK_DIR` | `./audiobook` (`/audiobook` in Docker) | Where the audiobook files live; may be a synced or network folder                                                                                     |
-| `AUTH_SECRET`   | generated into `DATA_DIR`              | Signs sessions                                                                                                                                        |
-| `BASE_URL`      | unset                                  | Public address, such as `https://books.example.net`. Set it behind an HTTPS reverse proxy; then only that address is accepted and cookies are secure. |
-| `BUY_LINK`      | on                                     | `off` removes the buy link on wishlist books                                                                                                          |
+| Variable          | Default                                | Purpose                                                                                                                                                                       |
+| ----------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`            | `3000`                                 | HTTP port (`1`–`65535`)                                                                                                                                                       |
+| `HOST`            | unset (all interfaces)                 | Interface address to bind, such as `127.0.0.1` behind a local reverse proxy                                                                                                   |
+| `DATA_DIR`        | `./data` (`/data` in Docker)           | Where the database lives; keep it on a local disk                                                                                                                             |
+| `EBOOK_DIR`       | `./ebook` (`/ebook` in Docker)         | Where the e-book files live; may be a synced or network folder                                                                                                                |
+| `AUDIOBOOK_DIR`   | `./audiobook` (`/audiobook` in Docker) | Where the audiobook files live; may be a synced or network folder                                                                                                             |
+| `AUTH_SECRET`     | generated into `DATA_DIR`              | Signs sessions (at least 32 characters when set)                                                                                                                              |
+| `BASE_URL`        | unset                                  | Public `http://` or `https://` address, such as `https://books.example.net`. Set it behind an HTTPS reverse proxy; then only that address is accepted and cookies are secure. |
+| `TRUSTED_ORIGINS` | unset                                  | Comma-separated extra `http://` or `https://` origins accepted alongside `BASE_URL`, e.g. for households reaching the server over both LAN and an external proxy              |
+| `TRUST_PROXY`     | `off`                                  | Reverse-proxy hops to trust for `X-Forwarded-For`: `off`/`false`/`0` (ignore it), `on`/`true`/`1` (1 hop), or a positive integer `N` (`N` hops from the right)                |
+| `BUY_LINK`        | `on`                                   | Whether wishlist books show a buy link (`on`/`true`/`1` or `off`/`false`/`0`)                                                                                                 |
+
+Boolean settings (`BUY_LINK`, `DEMO`) accept `on`/`true`/`1` and `off`/`false`/`0` (case-insensitive) and refuse other values on startup.
 
 Sign-in and the other account requests are rate limited per client address.
-Without `BASE_URL` that is the address of the connection. With `BASE_URL` the
-server assumes it sits behind a reverse proxy and takes the client address from
-the last entry of `X-Forwarded-For`, so the proxy must set or append that
-header (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`;
-Caddy and Traefik do it by default). Do not expose the server directly when
-`BASE_URL` is set, or clients could choose their own address.
+With `TRUST_PROXY=off` (the default), that is the address of the connection and
+`X-Forwarded-For` is ignored even when `BASE_URL` is set. Set `TRUST_PROXY=1`
+(or `on`) behind a reverse proxy so the server takes the client address from the
+last entry of `X-Forwarded-For`, or `TRUST_PROXY=2` behind two proxies (such as
+a CDN in front of a reverse proxy). Each proxy must set or append that header
+(nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`; Caddy
+and Traefik do it by default). Do not expose the server directly when
+`TRUST_PROXY` is enabled, or clients could choose their own address.
 
 Book metadata is looked up in Open Library and the catalogue of the Deutsche
 Nationalbibliothek. Google Books needs an API key and is only asked when one is

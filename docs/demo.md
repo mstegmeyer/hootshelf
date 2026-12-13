@@ -1,6 +1,7 @@
 # Running a public demo
 
-With `DEMO=on`, every start of the server empties the instance and fills it
+With `DEMO=on` (boolean settings accept `on`/`true`/`1` and `off`/`false`/`0`),
+every start of the server empties the instance and fills it
 with a demo household: three members, a library of books (including
 public-domain e-books and audiobooks) with reading history, loans and a
 wishlist. A cron job restarts the container every 4 hours, so whatever visitors
@@ -34,6 +35,7 @@ services:
     environment:
       DEMO: "on"
       BASE_URL: https://demo.example.net
+      TRUST_PROXY: "1"
     restart: unless-stopped
 
 volumes:
@@ -66,10 +68,11 @@ the volumes of a real library, and never switch a real library to `DEMO=on`.
 
 ## The client address
 
-Sign-ins are rate limited per client address. With `BASE_URL` set, the server
-takes that address from the last entry of `X-Forwarded-For`, so the proxy chain
-must leave the visitor's address there. If something in front of your proxy
-(a CDN, for example) makes the last entry its own address, every visitor
+Sign-ins are rate limited per client address. With `TRUST_PROXY=1` (or `on`),
+the server takes that address from the last entry of `X-Forwarded-For`, so the
+proxy chain must leave the visitor's address there. If something in front of
+your proxy (a CDN, for example) adds another hop, set `TRUST_PROXY=2` instead
+so the server reads the entry before the CDN's address; otherwise every visitor
 shares one limit and a few wrong passwords lock everyone out, including App
 Review.
 

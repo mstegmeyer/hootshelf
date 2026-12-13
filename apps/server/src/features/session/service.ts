@@ -97,6 +97,7 @@ export async function signInWithEmail(
   auth: Auth,
   request: Request,
   connectionAddress: string | undefined,
+  trustProxy: number,
   input: { email: string; password: string; token?: boolean },
 ): Promise<{ user: SessionUser; token?: string; cookies: string[] }> {
   const headers = new Headers();
@@ -118,7 +119,12 @@ export async function signInWithEmail(
     headers,
     body: JSON.stringify({ email: input.email, password: input.password }),
   });
-  const res = await handleAuthRequest(auth, authRequest, connectionAddress);
+  const res = await handleAuthRequest(
+    auth,
+    authRequest,
+    connectionAddress,
+    trustProxy,
+  );
   const body = (await res.json().catch(() => null)) as {
     code?: string;
     message?: string;
