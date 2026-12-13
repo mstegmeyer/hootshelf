@@ -10,7 +10,9 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { Clock } from "../../clock.ts";
 import { createTestApp } from "../../test/app.ts";
+import { testClock } from "../../test/clock.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import {
   maxPieceBytes,
@@ -29,8 +31,8 @@ type State = {
 };
 type Piece = { size: number; complete: boolean; error?: { code: string } };
 
-async function setup(env: Record<string, string> = {}) {
-  const t = createTestApp(env);
+async function setup(env: Record<string, string> = {}, clock?: Clock) {
+  const t = createTestApp(env, { clock });
   const token = await t.setupAdmin();
   const headers = { authorization: `Bearer ${token}` };
   const create = async () => {
@@ -243,6 +245,19 @@ describe("receiving pieces", () => {
     );
     expect(existsSync(folder(empty))).toBe(false);
     expect(existsSync(folder(fresh))).toBe(true);
+  });
+
+  it("counts an upload's age by the server's clock", async () => {
+    const clock = testClock(Date.now());
+    const { create, put, folder } = await setup({}, clock);
+    const kept = await create();
+    await put(kept, "a.mp3", 0, 3, Buffer.from("abc"));
+    clock.advance(23 * 60 * 60 * 1000);
+    await create();
+    expect(existsSync(folder(kept))).toBe(true);
+    clock.advance(2 * 60 * 60 * 1000);
+    await create();
+    expect(existsSync(folder(kept))).toBe(false);
   });
 
   it("caps a file at the demo limit", async () => {

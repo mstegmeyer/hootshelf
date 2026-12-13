@@ -16,7 +16,7 @@ afterEach(() => {
 
 /**
  * A fresh app on an empty temporary database, with `env` as its settings and
- * the system's clock unless a test passes its own.
+ * the system's clock unless a test passes its own (see `testClock`).
  */
 export function createTestApp(
   env: Record<string, string> = {},
