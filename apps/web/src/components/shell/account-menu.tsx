@@ -10,9 +10,11 @@ import {
   Users,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { usePlayer } from "../../features/audiobooks/player";
 import { type Language, languages } from "../../i18n";
 import { api } from "../../lib/api";
 import { sessionQuery } from "../../lib/session";
+import { clearUserStorage } from "../../lib/storage";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,9 +53,13 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
+  const player = usePlayer();
   const name = session?.user.name ?? "";
 
   const signOut = async () => {
+    // Flush the last listening position before the session is invalidated.
+    await player.close();
+    clearUserStorage();
     // Load the login page's code before the URL changes. If the visitor leaves
     // while that chunk is still loading, Safari aborts it and the router takes
     // the failed import for a new deployment and reloads, hijacking their

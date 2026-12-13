@@ -25,6 +25,7 @@ import {
   type PlayerBook,
   speeds,
   usePlayer,
+  usePlayerTime,
 } from "./player";
 import { chapterAt } from "./timeline";
 
@@ -32,7 +33,8 @@ const iconButton =
   "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-sidebar md:size-10";
 
 function useNow() {
-  const { line, time, book } = usePlayer();
+  const { line, book } = usePlayer();
+  const time = usePlayerTime();
   const chapterName = useChapterName();
   if (!line || !book) return null;
   const chapter = chapterAt(line, time);
@@ -110,7 +112,8 @@ function Skips() {
 /** The scrubber over the current chapter, with the time into it and what is left. */
 function Scrubber({ className }: { className?: string }) {
   const { t } = useTranslation("audiobooks");
-  const { time, seek, save } = usePlayer();
+  const { seek, save } = usePlayer();
+  const time = usePlayerTime();
   const now = useNow();
   if (!now) return null;
   const { start, end } = now.chapter;
@@ -186,7 +189,7 @@ function CloseButton({ withText = false }: { withText?: boolean }) {
   const { close } = usePlayer();
   if (withText) {
     return (
-      <Button variant="ghost" onClick={close} className="px-2.5">
+      <Button variant="ghost" onClick={() => void close()} className="px-2.5">
         {t("player.close")}
       </Button>
     );
@@ -195,7 +198,7 @@ function CloseButton({ withText = false }: { withText?: boolean }) {
     <button
       type="button"
       aria-label={t("player.close")}
-      onClick={close}
+      onClick={() => void close()}
       className={iconButton}
     >
       <X aria-hidden size={20} />

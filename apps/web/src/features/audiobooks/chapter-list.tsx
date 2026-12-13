@@ -9,7 +9,7 @@ import {
 } from "../../components/ui/dialog";
 import { cn } from "../../lib/cn";
 import { clock } from "../../lib/duration";
-import { usePlayer } from "./player";
+import { usePlayer, usePlayerTime } from "./player";
 import { chapterAt } from "./timeline";
 
 /** The name of a chapter; chapters without one are numbered. */
@@ -22,7 +22,8 @@ export function useChapterName() {
 /** The chapters with their lengths; choosing one jumps to it. */
 export function ChapterList({ className }: { className?: string }) {
   const { t } = useTranslation(["audiobooks", "common"]);
-  const { line, time, jumpToChapter } = usePlayer();
+  const { line, jumpToChapter } = usePlayer();
+  const time = usePlayerTime();
   const chapterName = useChapterName();
   const [open, setOpen] = useState(false);
   if (!line || line.chapters.length === 0) return null;

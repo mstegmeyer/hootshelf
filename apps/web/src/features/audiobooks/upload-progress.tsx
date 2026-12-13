@@ -36,7 +36,9 @@ export function UploadProgress({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-ink-muted leading-[18px]">
         <span>
-          {label} · {t("upload.file", { number: file, count })}
+          {count > 1
+            ? `${label} · ${t("upload.file", { number: file, count })}`
+            : label}
         </span>
         <Button variant="secondary" onClick={onCancel}>
           {t("upload.cancel")}

@@ -80,6 +80,8 @@ export default {
     chooseFile: "Datei auswählen",
     hint: "Die Datei kommt in den Bibliotheksordner und wird nach dem Buch benannt.",
     reading: "Die Datei wird gelesen …",
+    stopped:
+      "Der Upload wurde unterbrochen. Wähle dieselbe Datei noch einmal aus, um fortzufahren.",
     unsupported: "Nur EPUB- und PDF-Dateien können hinzugefügt werden.",
     tooLarge: "Diese Datei ist zu groß.",
     duplicate: "Diese Datei ist schon in der Bibliothek.",

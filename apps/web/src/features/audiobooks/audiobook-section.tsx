@@ -24,6 +24,7 @@ import type { StagedAudiobook } from "../uploads/queries";
 import { discardUpload, forgetUpload } from "../uploads/upload";
 import { AddAudiobook, AudiobookError } from "./add-audiobook";
 import { ListenButton } from "./listen-button";
+import { usePlayer } from "./player";
 import { audiobookOf } from "./queries";
 
 const rowButton =
@@ -91,12 +92,18 @@ function AddAudiobookDialog({
 }) {
   const { t } = useTranslation(["audiobooks", "common"]);
   const queryClient = useQueryClient();
+  const player = usePlayer();
   const [staged, setStaged] = useState<StagedAudiobook>();
   const attach = useMutation({
     mutationFn: ({ id, replace }: { id: string; replace: boolean }) =>
       attachUpload(book.id, id, replace),
-    onSuccess: async () => {
-      forgetUpload();
+    onSuccess: async (attached, { id, replace }) => {
+      forgetUpload(id);
+      if (replace && player.playing?.bookId === book.id) {
+        const wasPlaying = player.isPlaying;
+        await player.close();
+        if (wasPlaying) void player.open(book, attached.id);
+      }
       await refreshCatalogue(queryClient);
       close(false);
     },
@@ -107,7 +114,7 @@ function AddAudiobookDialog({
     if (!next) {
       // An upload that was not attached is not needed any more.
       if (staged && !attach.isSuccess) {
-        forgetUpload();
+        forgetUpload(staged.id);
         void discardUpload(staged.id);
       }
       setStaged(undefined);
@@ -205,10 +212,12 @@ function RemoveAudiobookDialog({
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const player = usePlayer();
   const [open, setOpen] = useState(false);
   const remove = useMutation({
     mutationFn: () => removeFile(file.id),
     onSuccess: async ({ bookKept }) => {
+      if (player.playing?.fileId === file.id) await player.close();
       if (!bookKept) await navigate({ to: "/library", replace: true });
       await refreshCatalogue(queryClient);
       setOpen(false);

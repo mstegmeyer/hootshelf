@@ -1,17 +1,26 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { api } from "../../lib/api";
 import { myReadingQuery, refreshReading, todayIso } from "../reading/queries";
 import { audiobookQuery, positionQuery } from "./queries";
 import { chapterAt, opensAt, type Timeline, timeOf, trackAt } from "./timeline";
-import { entryKey, placeBody } from "./tracking";
+import {
+  entryIdFor,
+  placeBody,
+  pruneEntryKeys,
+  seekTimeToMs,
+  shouldLogProgress,
+  syncPositionState,
+} from "./tracking";
 
 export const backMs = 15_000;
 export const forwardMs = 30_000;
@@ -37,8 +46,6 @@ type Player = {
   playing: { bookId: string; fileId: string } | null;
   book: PlayerBook | null;
   line: Timeline | null;
-  /** The place on the book's line, in milliseconds: the truth for the interface. */
-  time: number;
   isPlaying: boolean;
   rate: number;
   failed: boolean;
@@ -47,7 +54,7 @@ type Player = {
     fileId: string,
     options?: { fromStart?: boolean },
   ): Promise<void>;
-  close(): void;
+  close(): Promise<void>;
   toggle(): void;
   /** Moves to a time; `save: false` while a scrubber is still being dragged. */
   seek(time: number, options?: { save?: boolean }): void;
@@ -58,7 +65,33 @@ type Player = {
   setRate(rate: number): void;
 };
 
+type TimeStore = {
+  get(): number;
+  set(next: number): void;
+  subscribe(listener: () => void): () => void;
+};
+
+function createTimeStore(): TimeStore {
+  let current = 0;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => current,
+    set: (next) => {
+      if (current === next) return;
+      current = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
 const PlayerContext = createContext<Player | null>(null);
+const PlayerTimeContext = createContext<TimeStore | null>(null);
 
 export function usePlayer() {
   const player = useContext(PlayerContext);
@@ -66,17 +99,29 @@ export function usePlayer() {
   return player;
 }
 
+/** The place on the book's line, in milliseconds; updates without re-rendering other controls. */
+export function usePlayerTime() {
+  const store = useContext(PlayerTimeContext);
+  if (!store) throw new Error("usePlayerTime needs a PlayerProvider");
+  return useSyncExternalStore(store.subscribe, store.get, store.get);
+}
+
 function storedRate() {
   const rate = Number(localStorage.getItem(rateKey));
   return speeds.includes(rate) ? rate : 1;
+}
+
+function mediaSessionOf() {
+  return "mediaSession" in navigator ? navigator.mediaSession : undefined;
 }
 
 /** Owns the one audio element of the app and the state of what it plays. */
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const audioRef = useRef<HTMLAudioElement>(null);
+  const [timeStore] = useState(createTimeStore);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [time, setTime] = useState(0);
+  const [chapterIndex, setChapterIndex] = useState<number | undefined>();
   const [isPlaying, setPlaying] = useState(false);
   const [rate, setRateState] = useState(storedRate);
   const [failed, setFailed] = useState(false);
@@ -89,6 +134,37 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const rateRef = useRef(rate);
   const timeRef = useRef(0);
   const loggedRef = useRef<number | null>(null);
+  const openSeqRef = useRef(0);
+
+  // Keep the playing book's reading status subscribed so navigating away from
+  // /books/$bookId does not let TanStack Query GC it and halt progress logging.
+  const loadedBookId = loaded?.book.id;
+  useQuery({
+    ...myReadingQuery(loadedBookId ?? ""),
+    enabled: loadedBookId !== undefined,
+  });
+
+  useEffect(() => {
+    pruneEntryKeys(localStorage, todayIso());
+  }, []);
+
+  const setTimeNow = (next: number) => {
+    timeRef.current = next;
+    timeStore.set(next);
+    const current = loadedRef.current;
+    if (current) {
+      const nextChapter = chapterAt(current.line, next).index;
+      setChapterIndex((prev) => (prev === nextChapter ? prev : nextChapter));
+      syncPositionState(
+        mediaSessionOf(),
+        current.line.duration,
+        next,
+        rateRef.current,
+      );
+    } else {
+      setChapterIndex(undefined);
+    }
+  };
 
   const setPlayingNow = (next: boolean) => {
     playingRef.current = next;
@@ -126,11 +202,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (play) playAudio();
   };
 
-  const savePlace = (at: number) => {
+  const savePlace = (at: number): Promise<void> => {
     const current = loadedRef.current;
-    if (!current) return;
+    if (!current) return Promise.resolve();
     const { fileId, line } = current;
-    api.reading.positions[":fileId"]
+    return api.reading.positions[":fileId"]
       .$put(
         { param: { fileId }, json: placeBody(at, line.duration, Date.now()) },
         lasting,
@@ -145,35 +221,37 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   };
 
   /** One entry a day, raised as the listening goes on; only while reading the book. */
-  const logProgress = (at: number) => {
+  const logProgress = (at: number): Promise<void> => {
     const current = loadedRef.current;
-    if (!current || at <= 0 || at === loggedRef.current) return;
+    if (!current) return Promise.resolve();
     const { book } = current;
     const status = queryClient.getQueryData(myReadingQuery(book.id).queryKey)
       ?.current?.status;
-    if (status !== "reading") return;
+    if (!shouldLogProgress(status, at, loggedRef.current)) {
+      return Promise.resolve();
+    }
     const date = todayIso();
-    const key = entryKey(book.id, date);
-    const id = localStorage.getItem(key) ?? crypto.randomUUID();
-    localStorage.setItem(key, id);
+    const id = entryIdFor(localStorage, book.id, date);
     loggedRef.current = at;
-    api.reading.books[":bookId"].progress
-      .$post(
-        {
-          param: { bookId: book.id },
-          json: { date, time: at, id, automatic: true },
-        },
-        lasting,
-      )
-      // A refusal is expected, for example after the status changed.
-      .catch(() => {})
-      .finally(() => void refreshReading(queryClient));
+    return (
+      api.reading.books[":bookId"].progress
+        .$post(
+          {
+            param: { bookId: book.id },
+            json: { date, time: at, id, automatic: true },
+          },
+          lasting,
+        )
+        // A refusal is expected, for example after the status changed.
+        .catch(() => {})
+        .then(() => {
+          void refreshReading(queryClient);
+        })
+    );
   };
 
-  const flush = (at = timeRef.current) => {
-    savePlace(at);
-    logProgress(at);
-  };
+  const flush = (at = timeRef.current): Promise<void> =>
+    Promise.all([savePlace(at), logProgress(at)]).then(() => {});
 
   const seek: Player["seek"] = (target, options) => {
     const current = loadedRef.current;
@@ -182,15 +260,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       Math.min(Math.max(target, 0), current.line.duration),
     );
     const atEnd = place >= current.line.duration;
-    setTime(place);
-    timeRef.current = place;
+    setTimeNow(place);
     const { index, offset } = trackAt(current.line, place);
     goTo(index, offset, playingRef.current && !atEnd);
     if (atEnd && playingRef.current) {
       audioRef.current?.pause();
       setPlayingNow(false);
     }
-    if (options?.save !== false) savePlace(place);
+    if (options?.save !== false) void savePlace(place);
   };
 
   const play = () => {
@@ -198,8 +275,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!current) return;
     setFailed(false);
     if (timeRef.current >= current.line.duration) {
-      setTime(0);
-      timeRef.current = 0;
+      setTimeNow(0);
       goTo(0, 0, true);
     } else if (trackRef.current < 0) {
       const { index, offset } = trackAt(current.line, timeRef.current);
@@ -225,18 +301,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     pendingRef.current = null;
   };
 
-  const close = () => {
-    flush();
+  const close: Player["close"] = () => {
+    openSeqRef.current++;
+    const flushed = flush();
     stopAudio();
     loadedRef.current = null;
     setLoaded(null);
     setPlayingNow(false);
     setFailed(false);
-    setTime(0);
-    timeRef.current = 0;
+    setTimeNow(0);
+    return flushed;
   };
 
   const open: Player["open"] = async (book, fileId, options) => {
+    const seq = ++openSeqRef.current;
     if (loadedRef.current?.fileId === fileId) {
       if (!playingRef.current) play();
       return;
@@ -247,6 +325,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       queryClient.fetchQuery({ ...positionQuery(fileId), ...fresh }),
       queryClient.fetchQuery({ ...myReadingQuery(book.id), ...fresh }),
     ]);
+    if (openSeqRef.current !== seq) return;
     const line: Timeline = {
       duration: detail.duration,
       tracks: detail.tracks,
@@ -261,15 +340,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           reading.current?.time ?? null,
         );
 
-    if (loadedRef.current) flush();
+    if (loadedRef.current) void flush();
     stopAudio();
     const next = { book, fileId, line };
     loadedRef.current = next;
     loggedRef.current = null;
     setLoaded(next);
     setFailed(false);
-    setTime(start);
-    timeRef.current = start;
+    setTimeNow(start);
     const { index, offset } = trackAt(line, start);
     goTo(index, offset, true);
     setPlayingNow(true);
@@ -280,6 +358,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(rateKey, String(next));
     setRateState(next);
     applyRate();
+    const current = loadedRef.current;
+    if (current) {
+      syncPositionState(
+        mediaSessionOf(),
+        current.line.duration,
+        timeRef.current,
+        next,
+      );
+    }
   };
 
   const jumpToChapter = (index: number) => {
@@ -297,8 +384,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const at = Math.round(
       timeOf(current.line, trackRef.current, audio.currentTime * 1000),
     );
-    timeRef.current = at;
-    setTime(at);
+    setTimeNow(at);
   };
 
   const onLoadedMetadata = () => {
@@ -317,13 +403,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (trackRef.current < current.line.tracks.length - 1) {
       const next = trackRef.current + 1;
       const at = timeOf(current.line, next, 0);
-      timeRef.current = at;
-      setTime(at);
+      setTimeNow(at);
       goTo(next, 0, true);
       return;
     }
-    setTime(current.line.duration);
-    timeRef.current = current.line.duration;
+    setTimeNow(current.line.duration);
     setPlayingNow(false);
   };
 
@@ -334,19 +418,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   };
 
   const latest = useRef({
+    open,
+    close,
     play,
     pause,
     seek,
     jumpToChapter,
+    setRate,
     flush,
     savePlace: () => savePlace(timeRef.current),
     logProgress: () => logProgress(timeRef.current),
   });
   latest.current = {
+    open,
+    close,
     play,
     pause,
     seek,
     jumpToChapter,
+    setRate,
     flush,
     savePlace: () => savePlace(timeRef.current),
     logProgress: () => logProgress(timeRef.current),
@@ -365,16 +455,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const wasPlaying = useRef(false);
   useEffect(() => {
-    if (wasPlaying.current && !isPlaying) latest.current.flush();
+    if (wasPlaying.current && !isPlaying) void latest.current.flush();
     wasPlaying.current = isPlaying;
   }, [isPlaying]);
 
   const isOpen = loaded !== null;
   useEffect(() => {
     if (!isOpen || !isPlaying) return;
-    const place = setInterval(() => latest.current.savePlace(), placeEveryMs);
+    const place = setInterval(
+      () => void latest.current.savePlace(),
+      placeEveryMs,
+    );
     const progress = setInterval(
-      () => latest.current.logProgress(),
+      () => void latest.current.logProgress(),
       progressEveryMs,
     );
     return () => {
@@ -385,7 +478,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isOpen) return;
-    const leave = () => latest.current.flush();
+    const leave = () => void latest.current.flush();
     const hide = () => document.visibilityState === "hidden" && leave();
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("pagehide", leave);
@@ -398,6 +491,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const audio = audioRef.current;
     return () => {
+      if (loadedRef.current) void latest.current.flush();
       if (!audio) return;
       audio.pause();
       audio.removeAttribute("src");
@@ -405,49 +499,60 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const chapter = loaded ? chapterAt(loaded.line, time) : null;
-  const chapterIndex = chapter?.index;
+  const chapterTitle =
+    loaded && chapterIndex !== undefined
+      ? (loaded.line.chapters[chapterIndex]?.title ?? "")
+      : undefined;
   useMediaSession(
     loaded,
-    chapter?.title,
+    chapterTitle,
     chapterIndex,
     isPlaying,
+    rate,
     latest,
     timeRef,
   );
 
-  const value: Player = {
-    playing: loaded ? { bookId: loaded.book.id, fileId: loaded.fileId } : null,
-    book: loaded?.book ?? null,
-    line: loaded?.line ?? null,
-    time,
-    isPlaying,
-    rate,
-    failed,
-    open,
-    close,
-    toggle: () => (playingRef.current ? pause() : play()),
-    seek,
-    save: () => savePlace(timeRef.current),
-    skip: (ms) => seek(timeRef.current + ms),
-    jumpToChapter,
-    setRate,
-  };
+  const value = useMemo<Player>(
+    () => ({
+      playing: loaded
+        ? { bookId: loaded.book.id, fileId: loaded.fileId }
+        : null,
+      book: loaded?.book ?? null,
+      line: loaded?.line ?? null,
+      isPlaying,
+      rate,
+      failed,
+      open: (book, fileId, options) =>
+        latest.current.open(book, fileId, options),
+      close: () => latest.current.close(),
+      toggle: () =>
+        playingRef.current ? latest.current.pause() : latest.current.play(),
+      seek: (target, options) => latest.current.seek(target, options),
+      save: () => void latest.current.savePlace(),
+      skip: (ms) => latest.current.seek(timeRef.current + ms),
+      jumpToChapter: (index) => latest.current.jumpToChapter(index),
+      setRate: (next) => latest.current.setRate(next),
+    }),
+    [loaded, isPlaying, rate, failed],
+  );
 
   return (
     <PlayerContext.Provider value={value}>
-      {children}
-      {/* biome-ignore lint/a11y/useMediaCaption: spoken audiobooks have no captions */}
-      <audio
-        ref={audioRef}
-        preload="auto"
-        onTimeUpdate={onTimeUpdate}
-        onLoadedMetadata={onLoadedMetadata}
-        onEnded={onEnded}
-        onError={onError}
-        onPlay={onPlay}
-        onPause={onPause}
-      />
+      <PlayerTimeContext.Provider value={timeStore}>
+        {children}
+        {/* biome-ignore lint/a11y/useMediaCaption: spoken audiobooks have no captions */}
+        <audio
+          ref={audioRef}
+          preload="auto"
+          onTimeUpdate={onTimeUpdate}
+          onLoadedMetadata={onLoadedMetadata}
+          onEnded={onEnded}
+          onError={onError}
+          onPlay={onPlay}
+          onPause={onPause}
+        />
+      </PlayerTimeContext.Provider>
     </PlayerContext.Provider>
   );
 }
@@ -458,6 +563,7 @@ function useMediaSession(
   chapterTitle: string | undefined,
   chapterIndex: number | undefined,
   isPlaying: boolean,
+  rate: number,
   latest: React.RefObject<{
     play(): void;
     pause(): void;
@@ -468,6 +574,7 @@ function useMediaSession(
 ) {
   const book = loaded?.book;
   const chapters = loaded?.line.chapters;
+  const duration = loaded?.line.duration;
   const bookId = book?.id;
 
   useEffect(() => {
@@ -479,7 +586,7 @@ function useMediaSession(
       ["pause", () => latest.current.pause()],
       ["seekbackward", () => move(-backMs)],
       ["seekforward", () => move(forwardMs)],
-      ["seekto", (details) => latest.current.seek(details.seekTime ?? 0)],
+      ["seekto", (details) => latest.current.seek(seekTimeToMs(details))],
     ];
     for (const [action, handler] of handlers) {
       mediaSession.setActionHandler(action, handler);
@@ -489,6 +596,9 @@ function useMediaSession(
         mediaSession.setActionHandler(action, null);
       }
       mediaSession.metadata = null;
+      try {
+        mediaSession.setPositionState?.();
+      } catch {}
     };
   }, [bookId, latest, timeRef]);
 
@@ -531,5 +641,8 @@ function useMediaSession(
   useEffect(() => {
     if (!bookId || !("mediaSession" in navigator)) return;
     navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
-  }, [bookId, isPlaying]);
+    if (duration !== undefined) {
+      syncPositionState(mediaSessionOf(), duration, timeRef.current, rate);
+    }
+  }, [bookId, duration, isPlaying, rate, timeRef]);
 }
