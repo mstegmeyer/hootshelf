@@ -188,8 +188,18 @@ public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPa
       propsWaiting = false
       applyProps()
     }
-    if !turning, !queuedTurns.isEmpty { turn(forward: queuedTurns.removeFirst()) }
+    runQueuedTurn()
   }
+
+  // Turning again from inside the completion leaves the page controller blank, so the next turn waits for a later run loop.
+  private func runQueuedTurn() {
+    guard !turning, !queuedTurns.isEmpty else { return }
+    turning = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+      guard let self else { return }
+      self.turning = false
+      if !self.queuedTurns.isEmpty { self.turn(forward: self.queuedTurns.removeFirst()) }
+    }  }
 
   private func goToPendingPage() {
     guard let page = pendingPage else { return }
