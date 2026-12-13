@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Play } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { api, unwrap } from "../../lib/api";
@@ -10,6 +10,7 @@ import { myReadingQuery, refreshReading, todayIso } from "../reading/queries";
 import { ListenQuestion, type Question } from "./listen-question";
 import { type PlayerBook, usePlayer } from "./player";
 import { positionQuery } from "./queries";
+import { lookingKey, lookingState, stillLooking } from "./tracking";
 
 const questionFor = {
   read: "again",
@@ -34,6 +35,7 @@ export function ListenButton({
   const [question, setQuestion] = useState<Question | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Error>();
+  const seen = useRef<{ id: string; status: string } | null>(null);
 
   const run = async (task: () => Promise<void>) => {
     setPending(true);
@@ -54,7 +56,18 @@ export function ListenButton({
         staleTime: 0,
       });
       const status = current?.status;
-      if (player.playing?.fileId === fileId || status === "reading") {
+      seen.current = current
+        ? { id: current.id, status: current.status }
+        : null;
+      const looking = stillLooking(
+        localStorage.getItem(lookingKey(book.id)),
+        seen.current,
+      );
+      if (
+        player.playing?.fileId === fileId ||
+        status === "reading" ||
+        looking
+      ) {
         await player.open(book, fileId);
         return;
       }
@@ -75,6 +88,8 @@ export function ListenButton({
           }),
         );
         await refreshReading(queryClient);
+      } else {
+        localStorage.setItem(lookingKey(book.id), lookingState(seen.current));
       }
       await player.open(book, fileId, {
         fromStart: choice === "start" && question === "again",

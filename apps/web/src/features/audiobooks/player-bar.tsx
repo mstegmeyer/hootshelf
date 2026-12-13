@@ -110,12 +110,14 @@ function Skips() {
 /** The scrubber over the current chapter, with the time into it and what is left. */
 function Scrubber({ className }: { className?: string }) {
   const { t } = useTranslation("audiobooks");
-  const { time, seek } = usePlayer();
+  const { time, seek, save } = usePlayer();
   const now = useNow();
   if (!now) return null;
   const { start, end } = now.chapter;
   const max = Math.max(end, start + 1);
   const value = Math.min(Math.max(time, start), max);
+  // Steps of about a second that end exactly at the chapter's end.
+  const step = (max - start) / Math.max(1, Math.round((max - start) / 1000));
 
   return (
     <div className={cn("flex min-w-0 items-center gap-3", className)}>
@@ -125,9 +127,10 @@ function Scrubber({ className }: { className?: string }) {
       <Slider.Root
         min={start}
         max={max}
-        step={1000}
+        step={step}
         value={[value]}
-        onValueChange={([next]) => seek(next ?? start)}
+        onValueChange={([next]) => seek(next ?? start, { save: false })}
+        onValueCommit={save}
         className="relative flex h-6 min-w-24 flex-1 touch-none select-none items-center"
       >
         <Slider.Track className="relative h-1 grow rounded-full bg-border">
@@ -198,24 +201,24 @@ function Status({ className }: { className?: string }) {
   const { t } = useTranslation("audiobooks");
   const { failed } = usePlayer();
   const now = useNow();
-  if (failed) {
+  if (now?.ended) {
     return (
-      <p role="alert" className={cn("text-danger text-sm", className)}>
-        {t("player.failed")}
-      </p>
+      <div className={cn("flex flex-wrap items-center gap-3", className)}>
+        <p className="text-sm">{t("player.ended")}</p>
+        <DateDialog
+          bookId={now.book.id}
+          kind="finish"
+          value={todayIso()}
+          trigger={<Button className="h-9">{t("player.finish")}</Button>}
+        />
+      </div>
     );
   }
-  if (!now?.ended) return null;
+  if (!failed) return null;
   return (
-    <div className={cn("flex flex-wrap items-center gap-3", className)}>
-      <p className="text-sm">{t("player.ended")}</p>
-      <DateDialog
-        bookId={now.book.id}
-        kind="finish"
-        value={todayIso()}
-        trigger={<Button className="h-9">{t("player.finish")}</Button>}
-      />
-    </div>
+    <p role="alert" className={cn("text-danger text-sm", className)}>
+      {t("player.failed")}
+    </p>
   );
 }
 
@@ -262,7 +265,7 @@ function CompactBar() {
   if (!now) return null;
   const { book } = now;
   return (
-    <div className="flex items-center gap-3 px-3 py-2 md:hidden">
+    <div className="flex flex-wrap items-center gap-3 px-3 py-2 md:hidden">
       <button
         type="button"
         aria-label={t("player.expand")}
@@ -276,6 +279,7 @@ function CompactBar() {
         </span>
       </button>
       <PlayPause />
+      {now.ended && <Status className="basis-full" />}
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent
           title={book.title}

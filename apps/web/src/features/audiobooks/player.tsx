@@ -7,14 +7,26 @@ import {
   useRef,
   useState,
 } from "react";
-import { myReadingQuery } from "../reading/queries";
+import { myReadingQuery, refreshReading, todayIso } from "../reading/queries";
 import { audiobookQuery, positionQuery } from "./queries";
 import { chapterAt, opensAt, type Timeline, timeOf, trackAt } from "./timeline";
+import { entryKey, placeBody } from "./tracking";
 
 export const backMs = 15_000;
 export const forwardMs = 30_000;
 export const speeds = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const rateKey = "player.rate";
+const placeEveryMs = 30_000;
+const progressEveryMs = 60_000;
+
+/** Sent with `keepalive` so that it still goes out when the page is closing. */
+const send = (url: string, method: "PUT" | "POST", body: unknown) =>
+  fetch(url, {
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    keepalive: true,
+  });
 
 export type PlayerBook = {
   id: string;
@@ -42,7 +54,10 @@ type Player = {
   ): Promise<void>;
   close(): void;
   toggle(): void;
-  seek(time: number): void;
+  /** Moves to a time; `save: false` while a scrubber is still being dragged. */
+  seek(time: number, options?: { save?: boolean }): void;
+  /** Saves the place now. */
+  save(): void;
   skip(ms: number): void;
   jumpToChapter(index: number): void;
   setRate(rate: number): void;
@@ -77,6 +92,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const pendingRef = useRef<number | null>(null);
   const playingRef = useRef(false);
   const rateRef = useRef(rate);
+  const timeRef = useRef(0);
+  const loggedRef = useRef<number | null>(null);
 
   const setPlayingNow = (next: boolean) => {
     playingRef.current = next;
@@ -103,7 +120,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const track = loadedRef.current?.line.tracks[index];
     if (!audio || !track) return;
     if (trackRef.current === index) {
-      audio.currentTime = offset / 1000;
+      if (pendingRef.current !== null) pendingRef.current = offset;
+      else audio.currentTime = offset / 1000;
     } else {
       trackRef.current = index;
       pendingRef.current = offset;
@@ -113,29 +131,81 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (play) playAudio();
   };
 
-  const seek = (target: number) => {
+  const savePlace = (at: number) => {
     const current = loadedRef.current;
     if (!current) return;
-    const place = Math.min(Math.max(target, 0), current.line.duration);
+    const { fileId, line } = current;
+    send(
+      `/api/v1/reading/positions/${fileId}`,
+      "PUT",
+      placeBody(at, line.duration, Date.now()),
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((position) => {
+        if (position) {
+          queryClient.setQueryData(positionQuery(fileId).queryKey, position);
+        }
+      })
+      .catch(() => {});
+  };
+
+  /** One entry a day, raised as the listening goes on; only while reading the book. */
+  const logProgress = (at: number) => {
+    const current = loadedRef.current;
+    if (!current || at <= 0 || at === loggedRef.current) return;
+    const { book } = current;
+    const status = queryClient.getQueryData(myReadingQuery(book.id).queryKey)
+      ?.current?.status;
+    if (status !== "reading") return;
+    const date = todayIso();
+    const key = entryKey(book.id, date);
+    const id = localStorage.getItem(key) ?? crypto.randomUUID();
+    localStorage.setItem(key, id);
+    loggedRef.current = at;
+    send(`/api/v1/reading/books/${book.id}/progress`, "POST", {
+      date,
+      time: at,
+      id,
+      automatic: true,
+    })
+      // A refusal is expected, for example after the status changed.
+      .catch(() => {})
+      .finally(() => void refreshReading(queryClient));
+  };
+
+  const flush = (at = timeRef.current) => {
+    savePlace(at);
+    logProgress(at);
+  };
+
+  const seek: Player["seek"] = (target, options) => {
+    const current = loadedRef.current;
+    if (!current) return;
+    const place = Math.round(
+      Math.min(Math.max(target, 0), current.line.duration),
+    );
     const atEnd = place >= current.line.duration;
     setTime(place);
+    timeRef.current = place;
     const { index, offset } = trackAt(current.line, place);
     goTo(index, offset, playingRef.current && !atEnd);
     if (atEnd && playingRef.current) {
       audioRef.current?.pause();
       setPlayingNow(false);
     }
+    if (options?.save !== false) savePlace(place);
   };
 
   const play = () => {
     const current = loadedRef.current;
     if (!current) return;
     setFailed(false);
-    if (time >= current.line.duration) {
+    if (timeRef.current >= current.line.duration) {
       setTime(0);
+      timeRef.current = 0;
       goTo(0, 0, true);
     } else if (trackRef.current < 0) {
-      const { index, offset } = trackAt(current.line, time);
+      const { index, offset } = trackAt(current.line, timeRef.current);
       goTo(index, offset, true);
     } else {
       playAudio();
@@ -159,12 +229,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   };
 
   const close = () => {
+    flush();
     stopAudio();
     loadedRef.current = null;
     setLoaded(null);
     setPlayingNow(false);
     setFailed(false);
     setTime(0);
+    timeRef.current = 0;
   };
 
   const open: Player["open"] = async (book, fileId, options) => {
@@ -192,12 +264,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           reading.current?.time ?? null,
         );
 
+    if (loadedRef.current) flush();
     stopAudio();
     const next = { book, fileId, line };
     loadedRef.current = next;
+    loggedRef.current = null;
     setLoaded(next);
     setFailed(false);
     setTime(start);
+    timeRef.current = start;
     const { index, offset } = trackAt(line, start);
     goTo(index, offset, true);
     setPlayingNow(true);
@@ -218,8 +293,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const onTimeUpdate = () => {
     const audio = audioRef.current;
     const current = loadedRef.current;
-    if (!audio || !current || pendingRef.current !== null) return;
-    setTime(timeOf(current.line, trackRef.current, audio.currentTime * 1000));
+    // Not playing, the time we set is the truth: the element may clamp it.
+    if (!audio || !current || audio.paused || pendingRef.current !== null) {
+      return;
+    }
+    const at = timeOf(current.line, trackRef.current, audio.currentTime * 1000);
+    timeRef.current = at;
+    setTime(at);
   };
 
   const onLoadedMetadata = () => {
@@ -237,11 +317,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!current) return;
     if (trackRef.current < current.line.tracks.length - 1) {
       const next = trackRef.current + 1;
-      setTime(timeOf(current.line, next, 0));
+      const at = timeOf(current.line, next, 0);
+      timeRef.current = at;
+      setTime(at);
       goTo(next, 0, true);
       return;
     }
     setTime(current.line.duration);
+    timeRef.current = current.line.duration;
     setPlayingNow(false);
   };
 
@@ -251,10 +334,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setPlayingNow(false);
   };
 
-  const latest = useRef({ play, pause, seek, jumpToChapter });
-  latest.current = { play, pause, seek, jumpToChapter };
-  const timeRef = useRef(time);
-  timeRef.current = time;
+  const latest = useRef({
+    play,
+    pause,
+    seek,
+    jumpToChapter,
+    flush,
+    savePlace: () => savePlace(timeRef.current),
+    logProgress: () => logProgress(timeRef.current),
+  });
+  latest.current = {
+    play,
+    pause,
+    seek,
+    jumpToChapter,
+    flush,
+    savePlace: () => savePlace(timeRef.current),
+    logProgress: () => logProgress(timeRef.current),
+  };
 
   // Whatever the element does itself, such as a media key pausing it.
   const onPlay = () => {
@@ -266,6 +363,38 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setPlayingNow(false);
     }
   };
+
+  const wasPlaying = useRef(false);
+  useEffect(() => {
+    if (wasPlaying.current && !isPlaying) latest.current.flush();
+    wasPlaying.current = isPlaying;
+  }, [isPlaying]);
+
+  const isOpen = loaded !== null;
+  useEffect(() => {
+    if (!isOpen || !isPlaying) return;
+    const place = setInterval(() => latest.current.savePlace(), placeEveryMs);
+    const progress = setInterval(
+      () => latest.current.logProgress(),
+      progressEveryMs,
+    );
+    return () => {
+      clearInterval(place);
+      clearInterval(progress);
+    };
+  }, [isOpen, isPlaying]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const leave = () => latest.current.flush();
+    const hide = () => document.visibilityState === "hidden" && leave();
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", leave);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -300,6 +429,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     close,
     toggle: () => (playingRef.current ? pause() : play()),
     seek,
+    save: () => savePlace(timeRef.current),
     skip: (ms) => seek(timeRef.current + ms),
     jumpToChapter,
     setRate,

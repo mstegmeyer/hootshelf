@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { importAudiobook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
+import { setStatus, today } from "../reading.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
 const title = "Two Files";
@@ -126,4 +127,108 @@ test("Start listening sets the status", async ({ page, audiobookDir }) => {
   await expect(
     page.getByRole("button", { name: "Reading", pressed: true }),
   ).toBeVisible();
+});
+
+const reading = (page: Page, bookId: string) =>
+  page.request
+    .get(`/api/v1/reading/books/${bookId}`)
+    .then((res) => res.json())
+    .then(
+      (body: { current: { status: string; time: number | null } | null }) =>
+        body.current,
+    );
+
+const savedPlace = (page: Page) =>
+  expect
+    .poll(async () => {
+      const res = await page.request.get("/api/v1/reading/positions");
+      return ((await res.json()) as { items: { locator: string }[] }).items[0]
+        ?.locator;
+    })
+    .toBeDefined();
+
+/** Jumps to the second chapter and pauses. */
+async function jumpToTwoAndPause(page: Page) {
+  const player = await controls(page);
+  await player.getByRole("button", { name: "Chapters" }).click();
+  await page
+    .getByRole("dialog", { name: "Chapters" })
+    .getByRole("button", { name: /^Two/ })
+    .click();
+  await expect(shown(player, "Two")).toBeVisible();
+  await player.getByRole("button", { name: "Pause" }).click();
+  return player;
+}
+
+test("the place is kept", async ({ page, audiobookDir }) => {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  await jumpToTwoAndPause(page);
+  await savedPlace(page);
+
+  await page.reload();
+  await page
+    .getByRole("region", { name: "Audiobook" })
+    .getByRole("button", { name: "Continue listening" })
+    .click();
+  await expect(bar(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Just looking" })).toBeHidden();
+  await expect(shown(bar(page), "Two")).toBeVisible();
+});
+
+test("listening logs progress while reading", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, twoFiles);
+  await setStatus(page.request, book.id, "reading");
+  await page.goto(`/books/${book.id}`);
+  await listen(page);
+  await jumpToTwoAndPause(page);
+  await expect
+    .poll(async () => (await reading(page, book.id))?.time ?? 0)
+    .toBeGreaterThanOrEqual(2000);
+
+  await page.goto(`/books/${book.id}`);
+  await expect(page.getByText(/^0:00:0[2-9] of /)).toBeVisible();
+  await expect(page.getByText(/^\d+%$/).first()).toBeVisible();
+  await page.goto("/statistics");
+  await expect(page.getByText("Time listened").first()).toBeVisible();
+});
+
+test("just looking logs nothing", async ({ page, audiobookDir }) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, twoFiles);
+  await setStatus(page.request, book.id, "want");
+  await page.goto(`/books/${book.id}`);
+  await listen(page);
+  await jumpToTwoAndPause(page);
+  await savedPlace(page);
+
+  expect((await reading(page, book.id))?.time).toBeNull();
+  await page.goto(`/books/${book.id}`);
+  await expect(page.getByText(/^0:00:0\d of /)).toBeHidden();
+});
+
+test("the end offers to finish", async ({ page, audiobookDir }) => {
+  const book = await setUp(page, audiobookDir);
+  await listen(page);
+  const player = await jumpToTwoAndPause(page);
+  await player
+    .getByRole("slider", { name: "Position in the chapter" })
+    .press("End");
+  await expect(shown(player, "You reached the end.")).toBeVisible();
+  await player.getByRole("button", { name: "Finish book" }).click();
+  await page
+    .getByRole("dialog", { name: "When did you finish?" })
+    .getByRole("button", { name: "Save" })
+    .click();
+  await expect
+    .poll(async () => (await reading(page, book.id))?.status)
+    .toBe("read");
+  const finished = await page.request
+    .get(`/api/v1/reading/books/${book.id}`)
+    .then((res) => res.json());
+  expect(finished.current.endedOn).toBe(today());
 });
