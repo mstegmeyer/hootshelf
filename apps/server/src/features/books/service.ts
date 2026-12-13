@@ -18,7 +18,7 @@ import {
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Paths } from "../../config.ts";
-import type { Db } from "../../db/client.ts";
+import { countRows, type Db, type DbOrTx } from "../../db/client.ts";
 import {
   audioTrack,
   book,
@@ -196,14 +196,14 @@ function after(keys: SortKey[], dir: "asc" | "desc", values: unknown[]) {
  * The books the household owns, filtered and sorted for the Library. `total`
  * counts every match, not just this page.
  */
-export async function listLibrary(db: Db, userId: string, query: LibraryQuery) {
+export function listLibrary(db: Db, userId: string, query: LibraryQuery) {
   const sort = sorts[query.sort ?? "added"];
   const conditions: (SQL | undefined)[] = [ownedBook];
 
   const q = query.q?.trim();
   if (q) conditions.push(searchCondition(q));
   if (query.locationId) {
-    const ids = await locationWithDescendants(db, query.locationId);
+    const ids = locationWithDescendants(db, query.locationId);
     conditions.push(
       exists(
         db
@@ -254,13 +254,13 @@ export async function listLibrary(db: Db, userId: string, query: LibraryQuery) {
   }
   if (query.genre === "none") conditions.push(isNull(book.genreId));
   else if (query.genre) conditions.push(eq(book.genreId, query.genre));
-  const total = await db.$count(book, and(...conditions));
+  const total = countRows(db, book, and(...conditions));
   if (query.cursor) {
     conditions.push(after(sort.keys, sort.dir, decodeCursor(query.cursor)));
   }
 
   const order = sort.dir === "asc" ? asc : desc;
-  const rows = await db
+  const rows = db
     .select({
       id: book.id,
       title: book.title,
@@ -280,19 +280,20 @@ export async function listLibrary(db: Db, userId: string, query: LibraryQuery) {
     .leftJoin(genre, eq(genre.id, book.genreId))
     .where(and(...conditions))
     .orderBy(...sort.keys.map((key) => order(key.expr)))
-    .limit(query.limit + 1);
+    .limit(query.limit + 1)
+    .all();
 
   const page = toPage(rows, query.limit, (row) =>
     sort.keys.map((key) => key.of(row)),
   );
   return {
-    items: await toLibraryItems(db, userId, page.items),
+    items: toLibraryItems(db, userId, page.items),
     nextCursor: page.nextCursor,
     total,
   };
 }
 
-async function toLibraryItems(
+function toLibraryItems(
   db: Db,
   userId: string,
   rows: {
@@ -308,11 +309,9 @@ async function toLibraryItems(
   }[],
 ) {
   const ids = rows.map((row) => row.id);
-  const [copies, readings, paths] = await Promise.all([
-    copiesWithLoans(db, ids),
-    currentReadings(db, userId, ids),
-    locationPaths(db),
-  ]);
+  const copies = copiesWithLoans(db, ids);
+  const readings = currentReadings(db, userId, ids);
+  const paths = locationPaths(db);
 
   return rows.map((row) => {
     const own = copies.filter((c) => c.bookId === row.id);
@@ -350,11 +349,9 @@ async function toLibraryItems(
 }
 
 /** The books' copies as the API shows them, by book: where each is and who has it. */
-export async function copyDetails(db: Db, bookIds: string[]) {
-  const [copies, paths] = await Promise.all([
-    copiesWithLoans(db, bookIds),
-    locationPaths(db),
-  ]);
+export function copyDetails(db: Db, bookIds: string[]) {
+  const copies = copiesWithLoans(db, bookIds);
+  const paths = locationPaths(db);
   const byBook = new Map(bookIds.map((id) => [id, [] as CopyDetail[]]));
   for (const c of copies) {
     byBook.get(c.bookId)?.push({
@@ -381,7 +378,7 @@ type CopyDetail = {
   loan: { contactName: string; startedOn: string } | null;
 };
 
-async function copiesWithLoans(db: Db, bookIds: string[]) {
+function copiesWithLoans(db: Db, bookIds: string[]) {
   if (bookIds.length === 0) return [];
   return db
     .select({
@@ -398,21 +395,23 @@ async function copiesWithLoans(db: Db, bookIds: string[]) {
     .leftJoin(loan, and(eq(loan.copyId, copy.id), isActiveLend))
     .leftJoin(contact, eq(contact.id, loan.contactId))
     .where(inArray(copy.bookId, bookIds))
-    .orderBy(asc(copy.createdAt), asc(copy.id));
+    .orderBy(asc(copy.createdAt), asc(copy.id))
+    .all();
 }
 
 /** The user's latest reading of each book, with the last page reached. */
-async function currentReadings(db: Db, userId: string, bookIds: string[]) {
+function currentReadings(db: Db, userId: string, bookIds: string[]) {
   const latest = new Map<
     string,
     { status: ReadingStatus; page: number | null; time: number | null }
   >();
   if (bookIds.length === 0) return latest;
-  const rows = await db
+  const rows = db
     .select({ id: reading.id, bookId: reading.bookId, status: reading.status })
     .from(reading)
     .where(and(eq(reading.userId, userId), inArray(reading.bookId, bookIds)))
-    .orderBy(desc(reading.createdAt), desc(reading.id));
+    .orderBy(desc(reading.createdAt), desc(reading.id))
+    .all();
   for (const row of rows) {
     if (latest.has(row.bookId)) continue;
     const progress = db
@@ -430,40 +429,37 @@ async function currentReadings(db: Db, userId: string, bookIds: string[]) {
 }
 
 /** Figures for the Library header. */
-export async function librarySummary(db: Db) {
+export function librarySummary(db: Db) {
   return {
-    books: await db.$count(book, ownedBook),
-    places: await countPlaces(db),
-    lentOut: await db.$count(loan, isActiveLend),
+    books: countRows(db, book, ownedBook),
+    places: countPlaces(db),
+    lentOut: countRows(db, loan, isActiveLend),
   };
 }
 
-export async function getBook(
-  db: Db,
-  { ebookDir, audiobookDir }: Paths,
-  id: string,
-) {
-  const [row] = await db
+export function getBook(db: Db, { ebookDir, audiobookDir }: Paths, id: string) {
+  const row = db
     .select({ book, createdByName: user.name, genre: genreRef })
     .from(book)
     .leftJoin(user, eq(user.id, book.createdBy))
     .leftJoin(genre, eq(genre.id, book.genreId))
-    .where(eq(book.id, id));
+    .where(eq(book.id, id))
+    .get();
   if (!row) throw bookNotFound();
-  const [identifiers, copies, files] = await Promise.all([
-    db
-      .select({ isbn13: bookIdentifier.isbn13 })
-      .from(bookIdentifier)
-      .where(eq(bookIdentifier.bookId, id))
-      .orderBy(asc(bookIdentifier.isbn13)),
-    copyDetails(db, [id]),
-    db
-      .select()
-      .from(bookFile)
-      .where(eq(bookFile.bookId, id))
-      .orderBy(asc(bookFile.format)),
-  ]);
-  const audioTracks = await db
+  const identifiers = db
+    .select({ isbn13: bookIdentifier.isbn13 })
+    .from(bookIdentifier)
+    .where(eq(bookIdentifier.bookId, id))
+    .orderBy(asc(bookIdentifier.isbn13))
+    .all();
+  const copies = copyDetails(db, [id]);
+  const files = db
+    .select()
+    .from(bookFile)
+    .where(eq(bookFile.bookId, id))
+    .orderBy(asc(bookFile.format))
+    .all();
+  const audioTracks = db
     .select({
       fileId: audioTrack.fileId,
       path: audioTrack.path,
@@ -471,7 +467,8 @@ export async function getBook(
     })
     .from(audioTrack)
     .innerJoin(bookFile, eq(bookFile.id, audioTrack.fileId))
-    .where(eq(bookFile.bookId, id));
+    .where(eq(bookFile.bookId, id))
+    .all();
   const b = row.book;
   return {
     id: b.id,
@@ -678,39 +675,43 @@ export function updateBook(
   return { titleOrAuthorsChanged };
 }
 
-export async function addCopy(
+export function addCopy(
   db: Db,
   userId: string,
   bookId: string,
   input: CopyInput,
 ) {
-  const [found] = await db
+  const found = db
     .select({ id: book.id })
     .from(book)
-    .where(eq(book.id, bookId));
+    .where(eq(book.id, bookId))
+    .get();
   if (!found) throw bookNotFound();
   assertLocationExists(db, input.locationId);
-  await db.insert(copy).values({ ...input, bookId, createdBy: userId });
+  db.insert(copy)
+    .values({ ...input, bookId, createdBy: userId })
+    .run();
 }
 
-async function findCopy(db: Db, bookId: string, copyId: string) {
-  const [found] = await db
+function findCopy(db: Pick<Db, "select">, bookId: string, copyId: string) {
+  const found = db
     .select({ id: copy.id })
     .from(copy)
-    .where(and(eq(copy.id, copyId), eq(copy.bookId, bookId)));
+    .where(and(eq(copy.id, copyId), eq(copy.bookId, bookId)))
+    .get();
   if (!found) throw copyNotFound();
 }
 
-export async function updateCopy(
+export function updateCopy(
   db: Db,
   bookId: string,
   copyId: string,
   input: CopyInput,
 ) {
-  await findCopy(db, bookId, copyId);
+  findCopy(db, bookId, copyId);
   assertLocationExists(db, input.locationId);
   if (Object.values(input).some((value) => value !== undefined)) {
-    await db.update(copy).set(input).where(eq(copy.id, copyId));
+    db.update(copy).set(input).where(eq(copy.id, copyId)).run();
   }
 }
 
@@ -724,15 +725,46 @@ export async function removeCopy(
   bookId: string,
   copyId: string,
 ) {
-  await findCopy(db, bookId, copyId);
-  if (
-    await db.$count(loan, and(eq(loan.copyId, copyId), isNull(loan.endedOn)))
-  ) {
-    throw new ApiError(409, "copy_lent", "The copy is lent out");
-  }
-  await db.delete(copy).where(eq(copy.id, copyId));
-  const { kept } = await deleteBookIfUnreferenced(db, paths, bookId);
+  const { kept, coverPath } = db.transaction((tx) => {
+    findCopy(tx, bookId, copyId);
+    if (
+      countRows(tx, loan, and(eq(loan.copyId, copyId), isNull(loan.endedOn)))
+    ) {
+      throw new ApiError(409, "copy_lent", "The copy is lent out");
+    }
+    tx.delete(copy).where(eq(copy.id, copyId)).run();
+    return deleteUnreferencedBook(tx, bookId);
+  });
+  if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { bookKept: kept };
+}
+
+/**
+ * Synchronous database half of `deleteBookIfUnreferenced`, for callers that
+ * combine removing a reference and pruning the book in one transaction. The
+ * caller deletes `coverPath` on disk once the transaction commits.
+ */
+export function deleteUnreferencedBook(
+  tx: Pick<DbOrTx, "select" | "delete">,
+  bookId: string,
+) {
+  const referenced = (
+    table: typeof copy | typeof bookFile | typeof reading | typeof loan,
+  ) => countRows(tx, table, eq(table.bookId, bookId));
+  if (
+    referenced(copy) ||
+    referenced(bookFile) ||
+    referenced(reading) ||
+    referenced(loan)
+  ) {
+    return { kept: true as const, coverPath: null };
+  }
+  const deleted = tx
+    .delete(book)
+    .where(eq(book.id, bookId))
+    .returning({ coverPath: book.coverPath })
+    .get();
+  return { kept: false as const, coverPath: deleted?.coverPath ?? null };
 }
 
 /**
@@ -745,21 +777,7 @@ export async function deleteBookIfUnreferenced(
   paths: Paths,
   bookId: string,
 ) {
-  const referenced = (
-    table: typeof copy | typeof bookFile | typeof reading | typeof loan,
-  ) => db.$count(table, eq(table.bookId, bookId));
-  if (
-    (await referenced(copy)) ||
-    (await referenced(bookFile)) ||
-    (await referenced(reading)) ||
-    (await referenced(loan))
-  ) {
-    return { kept: true };
-  }
-  const [deleted] = await db
-    .delete(book)
-    .where(eq(book.id, bookId))
-    .returning({ coverPath: book.coverPath });
-  if (deleted?.coverPath) await deleteCoverFiles(paths, deleted.coverPath);
-  return { kept: false };
+  const { kept, coverPath } = deleteUnreferencedBook(db, bookId);
+  if (coverPath) await deleteCoverFiles(paths, coverPath);
+  return { kept };
 }

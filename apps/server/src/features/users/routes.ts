@@ -46,7 +46,7 @@ export const usersRoutes = router
       request: { query: PaginationQuery },
       responses: { 200: json(page(User), "A page of users"), ...errors },
     }),
-    async (c) => c.json(await listUsers(c.var.db, c.req.valid("query")), 200),
+    (c) => c.json(listUsers(c.var.db, c.req.valid("query")), 200),
   )
   .openapi(
     createRoute({
@@ -88,7 +88,7 @@ export const usersRoutes = router
     async (c) => {
       const { id } = c.req.valid("param");
       const { password } = c.req.valid("json");
-      await assertChangeable(c.var.db, c.var.config.demo, id);
+      assertChangeable(c.var.db, c.var.config.demo, id);
       await setPassword(c.var.auth, c.req.raw.headers, id, password);
       return c.body(null, 204);
     },
@@ -110,11 +110,11 @@ export const usersRoutes = router
       },
       responses: { 200: json(User, "The updated user"), ...errors },
     }),
-    async (c) => {
+    (c) => {
       const { id } = c.req.valid("param");
       const { role } = c.req.valid("json");
-      await assertChangeable(c.var.db, c.var.config.demo, id);
-      return c.json(await setRole(c.var.db, c.var.clock, id, role), 200);
+      assertChangeable(c.var.db, c.var.config.demo, id);
+      return c.json(setRole(c.var.db, c.var.clock, id, role), 200);
     },
   )
   .openapi(
@@ -130,7 +130,7 @@ export const usersRoutes = router
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      await assertChangeable(c.var.db, c.var.config.demo, id);
+      assertChangeable(c.var.db, c.var.config.demo, id);
       await removeUser(c.var.db, c.var.paths, c.var.user.id, id);
       return c.body(null, 204);
     },

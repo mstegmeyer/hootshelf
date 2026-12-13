@@ -85,17 +85,19 @@ export async function refreshFromCatalogue(
         !same(value, current[key as keyof typeof current]),
     ),
   ) as Partial<BookInput>;
-  const { titleOrAuthorsChanged } = updateBook(db, bookId, changes);
-  db.update(book)
-    .set({ metadataSource: found.sources.join(",") })
-    .where(eq(book.id, bookId))
-    .run();
-
   // Which copy is which edition is unknown once the book has several ISBNs.
   const format = isbns.length === 1 ? guessBinding(found.bindings) : null;
-  if (format) {
-    db.update(copy).set({ format }).where(eq(copy.bookId, bookId)).run();
-  }
+  const { titleOrAuthorsChanged } = db.transaction((tx) => {
+    const result = updateBook(db, bookId, changes);
+    tx.update(book)
+      .set({ metadataSource: found.sources.join(",") })
+      .where(eq(book.id, bookId))
+      .run();
+    if (format) {
+      tx.update(copy).set({ format }).where(eq(copy.bookId, bookId)).run();
+    }
+    return result;
+  });
 
   let coverStored = false;
   if (found.coverUrl) {

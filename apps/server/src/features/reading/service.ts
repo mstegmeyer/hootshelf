@@ -20,8 +20,8 @@ import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book, reading, readingProgress, user } from "../../db/schema.ts";
-import { coverUrls } from "../books/covers.ts";
-import { deleteBookIfUnreferenced, updateBook } from "../books/service.ts";
+import { coverUrls, deleteCoverFiles } from "../books/covers.ts";
+import { deleteUnreferencedBook, updateBook } from "../books/service.ts";
 import { latestEntry, shareOf } from "./share.ts";
 
 /** The statuses a user picks directly; "read" is set by finishing. */
@@ -543,11 +543,14 @@ export async function clearStatus(
   userId: string,
   bookId: string,
 ) {
-  findBook(db, bookId);
-  const [current] = readThroughs(db, userId, bookId);
-  if (!current) throw new ApiError(404, "not_found", "No reading status");
-  db.delete(reading).where(eq(reading.id, current.id)).run();
-  const { kept } = await deleteBookIfUnreferenced(db, paths, bookId);
+  const { kept, coverPath } = db.transaction((tx) => {
+    findBook(db, bookId);
+    const [current] = readThroughs(db, userId, bookId);
+    if (!current) throw new ApiError(404, "not_found", "No reading status");
+    tx.delete(reading).where(eq(reading.id, current.id)).run();
+    return deleteUnreferencedBook(tx, bookId);
+  });
+  if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { bookKept: kept };
 }
 

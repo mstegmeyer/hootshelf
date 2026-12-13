@@ -89,8 +89,7 @@ export const loansRoutes = createRouter()
       "Books lent out",
       "Active loans of our copies, most recent first.",
     ),
-    async (c) =>
-      c.json(await listLoans(c.var.db, "lent", c.req.valid("query")), 200),
+    (c) => c.json(listLoans(c.var.db, "lent", c.req.valid("query")), 200),
   )
   .openapi(
     listRoute(
@@ -98,8 +97,7 @@ export const loansRoutes = createRouter()
       "Borrowed books",
       "Active loans of books others lent us, most recent first.",
     ),
-    async (c) =>
-      c.json(await listLoans(c.var.db, "borrowed", c.req.valid("query")), 200),
+    (c) => c.json(listLoans(c.var.db, "borrowed", c.req.valid("query")), 200),
   )
   .openapi(
     listRoute(
@@ -107,8 +105,7 @@ export const loansRoutes = createRouter()
       "Loan history",
       "Finished loans of both directions, most recently returned first.",
     ),
-    async (c) =>
-      c.json(await listLoans(c.var.db, "returned", c.req.valid("query")), 200),
+    (c) => c.json(listLoans(c.var.db, "returned", c.req.valid("query")), 200),
   )
   .openapi(
     createRoute({
@@ -132,10 +129,10 @@ export const loansRoutes = createRouter()
       },
       responses: { 201: json(Loan, "The new loan"), ...errors },
     }),
-    async (c) => {
+    (c) => {
       const { copyId, ...input } = c.req.valid("json");
       const id = lendCopy(c.var.db, copyId, input);
-      return c.json(await getLoan(c.var.db, id), 201);
+      return c.json(getLoan(c.var.db, id), 201);
     },
   )
   .openapi(
@@ -157,10 +154,10 @@ export const loansRoutes = createRouter()
       },
       responses: { 201: json(Loan, "The new loan"), ...errors },
     }),
-    async (c) => {
+    (c) => {
       const { bookId, ...input } = c.req.valid("json");
       const id = borrowBook(c.var.db, bookId, input);
-      return c.json(await getLoan(c.var.db, id), 201);
+      return c.json(getLoan(c.var.db, id), 201);
     },
   )
   .openapi(
@@ -181,10 +178,10 @@ export const loansRoutes = createRouter()
       },
       responses: { 200: json(Loan, "The finished loan"), ...errors },
     }),
-    async (c) => {
+    (c) => {
       const { id } = c.req.valid("param");
       returnLoan(c.var.db, id, c.req.valid("json").endedOn);
-      return c.json(await getLoan(c.var.db, id), 200);
+      return c.json(getLoan(c.var.db, id), 200);
     },
   )
   .openapi(
@@ -212,10 +209,10 @@ export const loansRoutes = createRouter()
       },
       responses: { 200: json(Loan, "The corrected loan"), ...errors },
     }),
-    async (c) => {
+    (c) => {
       const { id } = c.req.valid("param");
       updateLoan(c.var.db, id, c.req.valid("json"));
-      return c.json(await getLoan(c.var.db, id), 200);
+      return c.json(getLoan(c.var.db, id), 200);
     },
   )
   .openapi(

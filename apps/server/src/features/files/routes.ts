@@ -94,8 +94,7 @@ export const filesRoutes = createRouter()
         ...errors,
       },
     }),
-    async (c) =>
-      c.json(audiobookDetail(c.var.db, c.req.valid("param").fileId), 200),
+    (c) => c.json(audiobookDetail(c.var.db, c.req.valid("param").fileId), 200),
   )
   .openapi(
     createRoute({

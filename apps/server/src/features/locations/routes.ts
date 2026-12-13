@@ -35,7 +35,7 @@ export const locationsRoutes = createRouter()
         ...errors,
       },
     }),
-    async (c) => c.json({ items: await listLocations(c.var.db) }, 200),
+    (c) => c.json({ items: listLocations(c.var.db) }, 200),
   )
   .openapi(
     createRoute({
@@ -57,8 +57,7 @@ export const locationsRoutes = createRouter()
       },
       responses: { 201: json(Location, "The new location"), ...errors },
     }),
-    async (c) =>
-      c.json(await createLocation(c.var.db, c.req.valid("json")), 201),
+    (c) => c.json(createLocation(c.var.db, c.req.valid("json")), 201),
   )
   .openapi(
     createRoute({
@@ -81,13 +80,9 @@ export const locationsRoutes = createRouter()
       },
       responses: { 200: json(Location, "The changed location"), ...errors },
     }),
-    async (c) =>
+    (c) =>
       c.json(
-        await updateLocation(
-          c.var.db,
-          c.req.valid("param").id,
-          c.req.valid("json"),
-        ),
+        updateLocation(c.var.db, c.req.valid("param").id, c.req.valid("json")),
         200,
       ),
   )
@@ -102,8 +97,8 @@ export const locationsRoutes = createRouter()
       request: { params: LocationParams },
       responses: { 204: { description: "Deleted" }, ...errors },
     }),
-    async (c) => {
-      await deleteLocation(c.var.db, c.req.valid("param").id);
+    (c) => {
+      deleteLocation(c.var.db, c.req.valid("param").id);
       return c.body(null, 204);
     },
   );

@@ -5,9 +5,10 @@ import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Auth, Role } from "../../auth.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
-import type { Db } from "../../db/client.ts";
+import { countRows, type Db } from "../../db/client.ts";
 import { reading, user } from "../../db/schema.ts";
-import { deleteBookIfUnreferenced } from "../books/service.ts";
+import { deleteCoverFiles } from "../books/covers.ts";
+import { deleteUnreferencedBook } from "../books/service.ts";
 
 export type NewUser = { name: string; email: string; password: string };
 
@@ -36,21 +37,22 @@ function after(cursor: string) {
   );
 }
 
-export async function listUsers(
+export function listUsers(
   db: Db,
   { cursor, limit }: { cursor?: string; limit: number },
 ) {
-  const rows = await db
+  const rows = db
     .select()
     .from(user)
     .where(cursor ? after(cursor) : undefined)
     .orderBy(asc(user.createdAt), asc(user.id))
-    .limit(limit + 1);
+    .limit(limit + 1)
+    .all();
   return toPage(rows.map(toDto), limit, (u) => [u.createdAt, u.id]);
 }
 
-export async function countUsers(db: Db) {
-  return db.$count(user);
+export function countUsers(db: Db) {
+  return countRows(db, user);
 }
 
 /** Without `headers` Better Auth trusts the call; first-run setup relies on that. */
@@ -93,34 +95,33 @@ export async function setPassword(
   await auth.api.revokeUserSessions({ body: { userId }, headers });
 }
 
-async function findUser(db: Db, userId: string) {
-  const [row] = await db.select().from(user).where(eq(user.id, userId));
+function findUser(db: Pick<Db, "select">, userId: string) {
+  const row = db.select().from(user).where(eq(user.id, userId)).get();
   if (!row) throw new ApiError(404, "not_found", "User not found");
   return row;
 }
 
-async function assertNotLastAdmin(db: Db, target: { role: string | null }) {
+function assertNotLastAdmin(
+  db: Pick<Db, "select">,
+  target: { role: string | null },
+) {
   if (
     target.role === "admin" &&
-    (await db.$count(user, eq(user.role, "admin"))) <= 1
+    countRows(db, user, eq(user.role, "admin")) <= 1
   ) {
     throw new ApiError(409, "last_admin", "The last admin must stay an admin");
   }
 }
 
-export async function setRole(
-  db: Db,
-  clock: Clock,
-  userId: string,
-  role: Role,
-) {
-  const target = await findUser(db, userId);
-  if (role === "member") await assertNotLastAdmin(db, target);
-  const [updated] = await db
+export function setRole(db: Db, clock: Clock, userId: string, role: Role) {
+  const target = findUser(db, userId);
+  if (role === "member") assertNotLastAdmin(db, target);
+  const updated = db
     .update(user)
     .set({ role, updatedAt: new Date(clock.now()) })
     .where(eq(user.id, userId))
-    .returning();
+    .returning()
+    .get();
   return toDto(updated ?? target);
 }
 
@@ -141,13 +142,22 @@ export async function removeUser(
       "You cannot remove your own account",
     );
   }
-  await assertNotLastAdmin(db, await findUser(db, userId));
-  const readings = await db
-    .delete(reading)
-    .where(eq(reading.userId, userId))
-    .returning({ bookId: reading.bookId });
-  for (const bookId of new Set(readings.map((r) => r.bookId))) {
-    await deleteBookIfUnreferenced(db, paths, bookId);
+  const coverPaths = db.transaction((tx) => {
+    assertNotLastAdmin(tx, findUser(tx, userId));
+    const readings = tx
+      .delete(reading)
+      .where(eq(reading.userId, userId))
+      .returning({ bookId: reading.bookId })
+      .all();
+    const covers: string[] = [];
+    for (const bookId of new Set(readings.map((r) => r.bookId))) {
+      const { coverPath } = deleteUnreferencedBook(tx, bookId);
+      if (coverPath) covers.push(coverPath);
+    }
+    tx.delete(user).where(eq(user.id, userId)).run();
+    return covers;
+  });
+  for (const coverPath of coverPaths) {
+    await deleteCoverFiles(paths, coverPath);
   }
-  await db.delete(user).where(eq(user.id, userId));
 }

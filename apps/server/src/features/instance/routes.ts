@@ -68,10 +68,10 @@ export const instanceRoutes = createPublicRouter()
         ),
       },
     }),
-    async (c) =>
+    (c) =>
       c.json(
         {
-          setupRequired: (await countUsers(c.var.db)) === 0,
+          setupRequired: countUsers(c.var.db) === 0,
           version,
           syncFormats,
           buyLink: c.var.config.buyLink,
@@ -110,7 +110,7 @@ export const instanceRoutes = createPublicRouter()
       if (setupRunning) throw setupDone();
       setupRunning = true;
       try {
-        if ((await countUsers(c.var.db)) > 0) throw setupDone();
+        if (countUsers(c.var.db) > 0) throw setupDone();
         const admin = await createUser(c.var.auth, { ...input, role: "admin" });
         const { headers } = await c.var.auth.api.signInEmail({
           body: { email: input.email, password: input.password },

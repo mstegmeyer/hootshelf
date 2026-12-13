@@ -85,7 +85,7 @@ export const metadataRoutes = createRouter()
         );
       }
       return c.json(
-        await withGuesses(
+        withGuesses(
           c.var.db,
           c.var.config.catalogues,
           createMatcher(c.var.db, c.var.user.id),
@@ -119,12 +119,9 @@ export const metadataRoutes = createRouter()
       );
       if (result === "unavailable") throw unavailableError();
       const match = createMatcher(c.var.db, c.var.user.id);
-      const items = [];
-      for (const found of result) {
-        items.push(
-          await withGuesses(c.var.db, c.var.config.catalogues, match, found),
-        );
-      }
+      const items = result.map((found) =>
+        withGuesses(c.var.db, c.var.config.catalogues, match, found),
+      );
       return c.json({ items }, 200);
     },
   );

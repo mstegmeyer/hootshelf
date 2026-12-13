@@ -291,11 +291,8 @@ export const booksRoutes = createRouter()
         ...errors,
       },
     }),
-    async (c) =>
-      c.json(
-        await listLibrary(c.var.db, c.var.user.id, c.req.valid("query")),
-        200,
-      ),
+    (c) =>
+      c.json(listLibrary(c.var.db, c.var.user.id, c.req.valid("query")), 200),
   )
   .openapi(
     createRoute({
@@ -315,7 +312,7 @@ export const booksRoutes = createRouter()
         ...errors,
       },
     }),
-    async (c) => c.json(await librarySummary(c.var.db), 200),
+    (c) => c.json(librarySummary(c.var.db), 200),
   )
   .openapi(
     createRoute({
@@ -366,7 +363,7 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
     }),
     async (c) => {
       const bookId = await addBook(c.var, c.var.user.id, c.req.valid("json"));
-      return c.json(await getBook(c.var.db, c.var.paths, bookId), 201);
+      return c.json(getBook(c.var.db, c.var.paths, bookId), 201);
     },
   )
   .openapi(
@@ -378,11 +375,7 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       request: { params: BookParams },
       responses: { 200: json(Book, "The book"), ...errors },
     }),
-    async (c) =>
-      c.json(
-        await getBook(c.var.db, c.var.paths, c.req.valid("param").id),
-        200,
-      ),
+    (c) => c.json(getBook(c.var.db, c.var.paths, c.req.valid("param").id), 200),
   )
   .openapi(
     createRoute({
@@ -416,7 +409,7 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       await syncFiles(c.var.db, c.var.paths, id, {
         metadata: titleOrAuthorsChanged,
       });
-      return c.json(await getBook(c.var.db, c.var.paths, id), 200);
+      return c.json(getBook(c.var.db, c.var.paths, id), 200);
     },
   )
   .openapi(
@@ -501,7 +494,7 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
         new Uint8Array(await file.arrayBuffer()),
       );
       await syncFiles(c.var.db, c.var.paths, id, { cover: true });
-      return c.json(await getBook(c.var.db, c.var.paths, id), 200);
+      return c.json(getBook(c.var.db, c.var.paths, id), 200);
     },
   )
   .openapi(
@@ -523,7 +516,7 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       const { id } = c.req.valid("param");
       await lookUpCover(c.var.db, c.var.paths, c.var.config.catalogues, id);
       await syncFiles(c.var.db, c.var.paths, id, { cover: true });
-      return c.json(await getBook(c.var.db, c.var.paths, id), 200);
+      return c.json(getBook(c.var.db, c.var.paths, id), 200);
     },
   )
   .openapi(
@@ -553,7 +546,7 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
         metadata: titleOrAuthorsChanged,
         cover: coverStored,
       });
-      return c.json(await getBook(c.var.db, c.var.paths, id), 200);
+      return c.json(getBook(c.var.db, c.var.paths, id), 200);
     },
   )
   .openapi(
@@ -568,10 +561,10 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       },
       responses: { 201: json(Book, "The book with its copies"), ...errors },
     }),
-    async (c) => {
+    (c) => {
       const { id } = c.req.valid("param");
-      await addCopy(c.var.db, c.var.user.id, id, c.req.valid("json"));
-      return c.json(await getBook(c.var.db, c.var.paths, id), 201);
+      addCopy(c.var.db, c.var.user.id, id, c.req.valid("json"));
+      return c.json(getBook(c.var.db, c.var.paths, id), 201);
     },
   )
   .openapi(
@@ -586,10 +579,10 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       },
       responses: { 200: json(Book, "The book with its copies"), ...errors },
     }),
-    async (c) => {
+    (c) => {
       const { id, copyId } = c.req.valid("param");
-      await updateCopy(c.var.db, id, copyId, c.req.valid("json"));
-      return c.json(await getBook(c.var.db, c.var.paths, id), 200);
+      updateCopy(c.var.db, id, copyId, c.req.valid("json"));
+      return c.json(getBook(c.var.db, c.var.paths, id), 200);
     },
   )
   .openapi(
@@ -650,6 +643,6 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       );
       await pending.attach(id, replace);
       await pending.discard();
-      return c.json(await getBook(c.var.db, c.var.paths, id), 201);
+      return c.json(getBook(c.var.db, c.var.paths, id), 201);
     },
   );

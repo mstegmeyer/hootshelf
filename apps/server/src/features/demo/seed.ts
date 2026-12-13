@@ -49,18 +49,18 @@ export async function createDemoAccounts(
   return ids;
 }
 
-async function createPlaces(db: Db): Promise<Record<Place, string>> {
-  const living = await createLocation(db, { name: "Living room" });
-  const bigShelf = await createLocation(db, {
+function createPlaces(db: Db): Record<Place, string> {
+  const living = createLocation(db, { name: "Living room" });
+  const bigShelf = createLocation(db, {
     name: "Big shelf",
     parentId: living.id,
   });
-  const windowSill = await createLocation(db, {
+  const windowSill = createLocation(db, {
     name: "Window sill",
     parentId: living.id,
   });
-  const study = await createLocation(db, { name: "Study" });
-  const bedroom = await createLocation(db, { name: "Bedroom" });
+  const study = createLocation(db, { name: "Study" });
+  const bedroom = createLocation(db, { name: "Bedroom" });
   return {
     living: living.id,
     bigShelf: bigShelf.id,
@@ -80,7 +80,7 @@ export async function seedDemo(
 ): Promise<{ bookId: string; isbn: string }[]> {
   const { db, auth, paths, clock } = deps;
   const people = await createDemoAccounts(auth);
-  const places = await createPlaces(db);
+  const places = createPlaces(db);
   const genres = new Map(listGenres(db).map((g) => [g.key, g.id]));
   const shift = daysBetween(householdToday, today);
   const date = (day: string) => shiftDate(day, shift);

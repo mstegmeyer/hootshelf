@@ -16,14 +16,14 @@ import type { Candidate } from "./source.ts";
  * because it can only be added to that book, which keeps its genre; a copy
  * added to it still takes the format.
  */
-export async function withGuesses(
+export function withGuesses(
   db: Db,
   catalogues: Catalogues,
   match: ReturnType<typeof createMatcher>,
   found: Candidate,
 ) {
   const { categories, bindings, ...candidate } = found;
-  const matches = await match({
+  const matches = match({
     isbns: found.isbn13 ? [found.isbn13] : [],
     title: found.title,
     authors: found.authors,

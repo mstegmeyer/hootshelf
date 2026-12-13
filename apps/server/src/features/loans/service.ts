@@ -12,10 +12,10 @@ import {
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Paths } from "../../config.ts";
-import type { Db } from "../../db/client.ts";
+import { countRows, type Db } from "../../db/client.ts";
 import { book, contact, copy, loan } from "../../db/schema.ts";
-import { coverUrls } from "../books/covers.ts";
-import { deleteBookIfUnreferenced } from "../books/service.ts";
+import { coverUrls, deleteCoverFiles } from "../books/covers.ts";
+import { deleteUnreferencedBook } from "../books/service.ts";
 import { assertContact, type ContactInput } from "../contacts/service.ts";
 import { locationPaths } from "../locations/service.ts";
 
@@ -74,12 +74,10 @@ const selectLoans = (db: Db) =>
     .innerJoin(contact, eq(contact.id, loan.contactId))
     .leftJoin(copy, eq(copy.id, loan.copyId));
 
-type LoanRow = Awaited<
-  ReturnType<ReturnType<typeof selectLoans>["all"]>
->[number];
+type LoanRow = ReturnType<ReturnType<typeof selectLoans>["all"]>[number];
 
-async function toLoans(db: Db, rows: LoanRow[]) {
-  const paths = await locationPaths(db);
+function toLoans(db: Db, rows: LoanRow[]) {
+  const paths = locationPaths(db);
   return rows.map((row) => ({
     id: row.id,
     direction: row.direction,
@@ -107,7 +105,7 @@ async function toLoans(db: Db, rows: LoanRow[]) {
  * Active lent or borrowed loans, newest first, or finished loans of both
  * directions, most recently returned first. `total` counts the whole list.
  */
-export async function listLoans(
+export function listLoans(
   db: Db,
   list: LoanList,
   query: { copyId?: string; cursor?: string; limit: number },
@@ -117,7 +115,7 @@ export async function listLoans(
     where,
     query.copyId ? eq(loan.copyId, query.copyId) : undefined,
   ];
-  const total = await db.$count(loan, and(...conditions));
+  const total = countRows(db, loan, and(...conditions));
   if (query.cursor) {
     const [day, id] = decodeCursor(query.cursor);
     conditions.push(
@@ -127,25 +125,26 @@ export async function listLoans(
       ),
     );
   }
-  const rows = await selectLoans(db)
+  const rows = selectLoans(db)
     .where(and(...conditions))
     .orderBy(desc(date), desc(loan.id))
-    .limit(query.limit + 1);
+    .limit(query.limit + 1)
+    .all();
   const page = toPage(rows, query.limit, (row) => [
     (list === "returned" ? row.endedOn : row.startedOn) ?? "",
     row.id,
   ]);
   return {
-    items: await toLoans(db, page.items),
+    items: toLoans(db, page.items),
     nextCursor: page.nextCursor,
     total,
   };
 }
 
-export async function getLoan(db: Db, id: string) {
-  const [row] = await selectLoans(db).where(eq(loan.id, id));
+export function getLoan(db: Db, id: string) {
+  const row = selectLoans(db).where(eq(loan.id, id)).get();
   if (!row) throw notFound();
-  const [found] = await toLoans(db, [row]);
+  const [found] = toLoans(db, [row]);
   return found as NonNullable<typeof found>;
 }
 
@@ -252,7 +251,7 @@ export function borrowBook(db: Db, bookId: string, input: LoanInput) {
   );
 }
 
-function findLoan(db: Db, id: string) {
+function findLoan(db: Pick<Db, "select">, id: string) {
   const found = db.select().from(loan).where(eq(loan.id, id)).get();
   if (!found) throw notFound();
   return found;
@@ -290,7 +289,10 @@ export function updateLoan(db: Db, id: string, changes: LoanChanges) {
 
 /** Deletes a loan record; a book that nothing refers to any more goes too. */
 export async function deleteLoan(db: Db, paths: Paths, id: string) {
-  const found = findLoan(db, id);
-  await db.delete(loan).where(eq(loan.id, id));
-  await deleteBookIfUnreferenced(db, paths, found.bookId);
+  const { coverPath } = db.transaction((tx) => {
+    const found = findLoan(tx, id);
+    tx.delete(loan).where(eq(loan.id, id)).run();
+    return deleteUnreferencedBook(tx, found.bookId);
+  });
+  if (coverPath) await deleteCoverFiles(paths, coverPath);
 }

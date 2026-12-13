@@ -32,10 +32,11 @@ export async function saveCover(
   bookId: string,
   image: Uint8Array,
 ) {
-  const [row] = await db
+  const row = db
     .select({ coverPath: book.coverPath })
     .from(book)
-    .where(eq(book.id, bookId));
+    .where(eq(book.id, bookId))
+    .get();
   if (!row) throw new ApiError(404, "not_found", "Book not found");
 
   let full: Buffer;
@@ -70,7 +71,7 @@ export async function saveCover(
   const coverPath = `${randomUUID()}.jpg`;
   await writeFile(join(dir, fileName(coverPath, "full")), full);
   await writeFile(join(dir, fileName(coverPath, "thumb")), thumb);
-  await db.update(book).set({ coverPath }).where(eq(book.id, bookId));
+  db.update(book).set({ coverPath }).where(eq(book.id, bookId)).run();
   if (row.coverPath) await deleteCoverFiles(paths, row.coverPath);
   return coverPath;
 }
@@ -131,10 +132,11 @@ export async function readCover(
   bookId: string,
   size: CoverSize,
 ) {
-  const [row] = await db
+  const row = db
     .select({ coverPath: book.coverPath })
     .from(book)
-    .where(eq(book.id, bookId));
+    .where(eq(book.id, bookId))
+    .get();
   if (!row?.coverPath) {
     throw new ApiError(404, "not_found", "This book has no cover");
   }

@@ -26,7 +26,7 @@ import {
   readingProgress,
 } from "../../db/schema.ts";
 import { moveAudiobook, removeAudiobook } from "../audiobooks/store.ts";
-import { readCover, saveCover } from "./covers.ts";
+import { deleteCoverFiles, readCover, saveCover } from "./covers.ts";
 import {
   EpubError,
   type EpubMetadata,
@@ -34,7 +34,7 @@ import {
   readEpub,
   writeEpub,
 } from "./epub.ts";
-import { deleteBookIfUnreferenced } from "./service.ts";
+import { deleteUnreferencedBook } from "./service.ts";
 
 export type FileFormat = (typeof ebookFormats)[number];
 export type AnyFileFormat = (typeof fileFormats)[number];
@@ -370,18 +370,20 @@ export async function attachFile(
     createdAt: clock.now(),
     createdBy: userId,
   };
-  if (existing) {
-    db.update(bookFile).set(fields).where(eq(bookFile.id, existing.id)).run();
-  } else {
-    db.insert(bookFile)
-      .values({ ...fields, bookId, format: upload.format })
-      .run();
-  }
-
-  if (target.pageCount === null) {
-    const pageCount = estimatePageCount(upload.epub?.characters ?? null);
+  const pageCount =
+    target.pageCount === null
+      ? estimatePageCount(upload.epub?.characters ?? null)
+      : null;
+  db.transaction((tx) => {
+    if (existing) {
+      tx.update(bookFile).set(fields).where(eq(bookFile.id, existing.id)).run();
+    } else {
+      tx.insert(bookFile)
+        .values({ ...fields, bookId, format: upload.format })
+        .run();
+    }
     if (pageCount !== null) fillPageCount(db, bookId, pageCount);
-  }
+  });
 }
 
 /** Fills the page count of books that have an unprotected EPUB and none; returns how many. */
@@ -502,14 +504,20 @@ export async function removeFile(
 ) {
   const { ebookDir, audiobookDir } = paths;
   const file = findFile(db, bookId, fileId);
+  let kept: boolean;
+  let coverPath: string | null;
   if (file.format === "audio") {
     await removeAudiobook(db, audiobookDir, bookId, fileId);
+    ({ kept, coverPath } = deleteUnreferencedBook(db, bookId));
   } else {
     await rm(join(ebookDir, file.path), { force: true });
     await removeEmptyFolder(ebookDir, file.path);
-    db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
+    ({ kept, coverPath } = db.transaction((tx) => {
+      tx.delete(bookFile).where(eq(bookFile.id, file.id)).run();
+      return deleteUnreferencedBook(tx, bookId);
+    }));
   }
-  const { kept } = await deleteBookIfUnreferenced(db, paths, bookId);
+  if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { bookKept: kept };
 }
 
