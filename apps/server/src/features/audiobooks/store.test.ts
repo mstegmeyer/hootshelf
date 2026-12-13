@@ -137,7 +137,7 @@ describe("adding an audiobook", () => {
     expect(existsSync(audioPath("_import/Spike Book.m4b"))).toBe(false);
   });
 
-  it("attaches to a book and asks before replacing", async () => {
+  it("names a matching book in matches, attaches to it and asks before replacing", async () => {
     const { call, inImport, twoFiles, audioPath, imported } = await setup();
     const typed = await call("/books", "POST", {
       title: "Two Files",
@@ -146,26 +146,39 @@ describe("adding an audiobook", () => {
       wantToRead: true,
     });
     twoFiles();
-    const attached = await call("/books", "POST", {
-      title: "Two Files",
-      attachTo: typed.body.id,
-      upload: await imported("Two Files"),
+    const firstUpload = await imported("Two Files");
+    const inspected = (await call(`/uploads/${firstUpload}`))
+      .body as unknown as {
+      contents: { candidate: { matches: unknown[] } };
+    };
+    expect(inspected.contents.candidate.matches).toMatchObject([
+      {
+        book: { id: typed.body.id, title: "Two Files" },
+        reason: "title_author",
+        files: [],
+        reading: { status: "want" },
+      },
+    ]);
+
+    const attached = await call(`/books/${typed.body.id}/files`, "POST", {
+      upload: firstUpload,
     });
     expect(attached.status).toBe(201);
     expect(attached.body.duration).not.toBe(999);
     const first = attached.body.files[0];
 
     inImport("book.m4b", "Spike Book.m4b");
-    const again = {
-      title: "Two Files",
-      attachTo: typed.body.id,
-      upload: await imported("Spike Book.m4b"),
-    };
-    const refused = await call("/books", "POST", again);
+    const secondUpload = await imported("Spike Book.m4b");
+    const refused = await call(`/books/${typed.body.id}/files`, "POST", {
+      upload: secondUpload,
+    });
     expect(refused.status).toBe(409);
     expect(refused.body.error.code).toBe("format_exists");
 
-    const replaced = await call("/books", "POST", { ...again, replace: true });
+    const replaced = await call(`/books/${typed.body.id}/files`, "POST", {
+      upload: secondUpload,
+      replace: true,
+    });
     expect(replaced.status).toBe(201);
     expect(replaced.body.files).toHaveLength(1);
     expect(replaced.body.files[0]).toMatchObject({ id: first?.id, tracks: 1 });
@@ -272,9 +285,7 @@ describe("adding an audiobook", () => {
       wantToRead: true,
     });
     await call(`/books/${created.body.id}`, "PATCH", { sortAs: "_import" });
-    const { body } = await call("/books", "POST", {
-      title: "Two Files",
-      attachTo: created.body.id,
+    const { body } = await call(`/books/${created.body.id}/files`, "POST", {
       upload: await imported("Two Files"),
     });
     expect(body.files[0]?.path).toBe("_import (2)/Two Files");
@@ -359,9 +370,7 @@ describe("an audiobook of a book", () => {
       authors: ["Ada Author"],
       wantToRead: true,
     });
-    const { body } = await call("/books", "POST", {
-      title: "Spike Book",
-      attachTo: wanted.body.id,
+    const { body } = await call(`/books/${wanted.body.id}/files`, "POST", {
       upload: await imported("Spike Book.m4b"),
     });
     const file = body.files[0];

@@ -133,6 +133,49 @@ const Copy = z
   })
   .openapi("Copy");
 
+/** A book of the library that a lookup's result may be; see `createMatcher`. */
+export const BookMatch = z
+  .object({
+    book: z.object({
+      id: z.string(),
+      title: z.string(),
+      authors: z.array(z.string()),
+      isbns: z.array(z.string()).openapi({
+        description:
+          "Send them with a new one as `isbns` to `PATCH /books/{id}` to give the book another ISBN",
+      }),
+      coverUrl: z.string().nullable(),
+      thumbnailUrl: z.string().nullable(),
+    }),
+    reason: z.enum(["isbn", "title_author"]).openapi({
+      description:
+        "`isbn`: the book has the ISBN, so a new book cannot take it; `title_author`: same title and first author, e.g. another edition",
+    }),
+    copies: z.array(Copy).openapi({ description: "The household's copies" }),
+    files: z
+      .array(z.object({ id: z.string(), format: z.enum(fileFormats) }))
+      .openapi({
+        description:
+          "The book's e-books and audiobook, one per format; `POST /books/{id}/files` replaces one only with `replace`",
+      }),
+    borrowed: z
+      .object({
+        id: z.string(),
+        contactName: z.string(),
+        startedOn: z.string(),
+      })
+      .nullable()
+      .openapi({ description: "The loan of the book borrowed from someone" }),
+    reading: z
+      .object({ id: z.string(), status: z.enum(readingStatuses) })
+      .nullable()
+      .openapi({
+        description:
+          "The signed-in user's current read-through; send it as `ifCurrent` when setting the status",
+      }),
+  })
+  .openapi("BookMatch");
+
 const BookFile = z
   .object({
     id: z.string(),
@@ -276,15 +319,11 @@ export const booksRoutes = createRouter()
       path: "/",
       tags: ["Books"],
       summary: "Add a book",
-      description: `Creates a book with at most one kind of ownership: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, which is then needed, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (the id of an upload, \`POST /uploads\`, whose e-book or audiobook becomes the book's file; one that is not complete gives 409 \`upload_incomplete\`, and the upload is deleted once the file is the book's). \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped.
+      description: `Always creates a new book, with at most one first ownership: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, which is then needed, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (the id of an upload, \`POST /uploads\`, whose e-book or audiobook becomes the book's file; one that is not complete gives 409 \`upload_incomplete\`, and the upload is deleted once the file is the book's). \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped, and a book without a cover takes the one the upload brings.
 
-When an ISBN already belongs to a book, the ownership is applied to that book (\`outcome: "known"\`). It is refused with 409 \`isbn_taken\` and the book's id as \`error.bookId\` when no ownership is given, or when a copy is to be added to a book the household already owns; add another copy through \`POST /books/{id}/copies\` instead.
+To add to a book the library has, first find it: \`GET /metadata/isbn/{isbn}\`, \`GET /metadata/search\` and \`GET /uploads/{id}\` give each result's \`matches\`. Then use that book's own routes: \`POST /books/{id}/copies\`, \`POST /books/{id}/files\`, \`POST /loans/borrowed\` with \`bookId\`, \`PUT /reading/books/{bookId}\` (with the match's \`reading\` as \`ifCurrent\`, so that a status set meanwhile stays as it is), and \`PATCH /books/{id}\` with \`isbns\` for another ISBN of it.
 
-When the ISBNs are new but the title and first author match an existing book, it is refused with 409 \`same_book\` and that book's id as \`error.bookId\`. Send the request again with \`attachTo\` set to that id to add the ISBNs and the ownership to it (\`outcome: "attached"\`), or with \`keepSeparate: true\` to create a new book.
-
-A file of a format the book already has is refused with 409 \`format_exists\`; send \`replace: true\` to replace it. Without ISBNs, an upload also asks \`same_book\` for a matching title and first author. A book without a cover takes the lookup's \`coverUrl\`, or else the cover the upload brings.
-
-\`statusKept\` is true when \`wantToRead\` left an existing reading status unchanged.`,
+An ISBN that belongs to a book already, for instance one added since the lookup, is refused with 409 \`isbn_taken\` and that book's id as \`error.bookId\`.`,
       request: {
         body: {
           content: {
@@ -295,11 +334,8 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
                 borrowedOn: z.iso.date().optional(),
                 wantToRead: z.boolean().optional(),
                 upload: z.string().optional(),
-                replace: z.boolean().optional(),
                 coverUrl: z.url().max(2000).optional(),
                 sources: z.array(z.enum(sourceNames)).optional(),
-                attachTo: z.string().optional(),
-                keepSeparate: z.boolean().optional(),
               })
                 .refine(
                   (input) =>
@@ -320,27 +356,18 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
         },
       },
       responses: {
-        201: json(
-          Book.extend({
-            outcome: z.enum(["created", "known", "attached"]),
-            statusKept: z.boolean(),
-          }),
-          "The book that was added to",
-        ),
+        201: json(Book, "The new book"),
         ...errors,
       },
     }),
     async (c) => {
-      const { bookId, ...added } = await addBook(
+      const bookId = await addBook(
         c.var.db,
         dirs(c),
         c.var.user.id,
         c.req.valid("json"),
       );
-      return c.json(
-        { ...(await getBook(c.var.db, dirs(c), bookId)), ...added },
-        201,
-      );
+      return c.json(await getBook(c.var.db, dirs(c), bookId), 201);
     },
   )
   .openapi(

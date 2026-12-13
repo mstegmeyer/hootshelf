@@ -54,10 +54,11 @@ describe("adding from a lookup", () => {
     });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
-      outcome: "created",
       metadataSource: "openlibrary,dnb",
       coverUrl: expect.stringMatching(/cover\?v=/),
     });
+    expect(res.body).not.toHaveProperty("outcome");
+    expect(res.body).not.toHaveProperty("statusKept");
     expect(fetch).toHaveBeenCalledOnce();
     const cover = await call(`/books/${res.body.id}`);
     expect(cover.body.thumbnailUrl).not.toBeNull();
@@ -84,7 +85,6 @@ describe("ownership", () => {
     const shelf = (await call("/locations", "POST", { name: "Shelf A" })).body;
     const res = await add({ ...rose, copy: { locationId: shelf.id } });
     expect(res.body).toMatchObject({
-      outcome: "created",
       metadataSource: null,
       copies: [{ location: { path: ["Shelf A"] } }],
     });
@@ -98,7 +98,7 @@ describe("ownership", () => {
       borrowedFrom: { name: "Lena" },
       borrowedOn: "2026-11-02",
     });
-    expect(res.body).toMatchObject({ outcome: "created", copies: [] });
+    expect(res.body).toMatchObject({ copies: [] });
     const borrowed = (await call("/loans/borrowed")).body.items;
     expect(borrowed).toMatchObject([
       {
@@ -122,7 +122,7 @@ describe("ownership", () => {
   it("puts the book on the reading list without a copy", async () => {
     const { add, call, reading } = await setup();
     const res = await add({ ...rose, wantToRead: true });
-    expect(res.body).toMatchObject({ copies: [], statusKept: false });
+    expect(res.body).toMatchObject({ copies: [] });
     expect(await reading(res.body.id)).toBe("want");
     expect((await call("/books")).body.total).toBe(0);
   });
@@ -142,120 +142,96 @@ describe("ownership", () => {
     });
     expect(res.status).toBe(400);
     const again = await add({ ...rose, wantToRead: true });
-    expect(again.body.outcome).toBe("created");
+    expect(again.status).toBe(201);
   });
 });
 
-describe("an ISBN the system knows", () => {
-  it("asks before adding a copy to a book the household owns", async () => {
+describe("always creating a new book", () => {
+  it("refuses an ISBN taken meanwhile with 409 isbn_taken", async () => {
     const { add } = await setup();
-    const owned = (await add({ ...rose, copy: {} })).body;
-    const res = await add({ ...rose, isbns: ["0-15-600131-4"], copy: {} });
-    expect(res.status).toBe(409);
-    expect(res.body.error).toMatchObject({
-      code: "isbn_taken",
-      bookId: owned.id,
-    });
+    const existing = (await add({ ...rose, wantToRead: true })).body;
+    for (const extra of [
+      { copy: {} },
+      { wantToRead: true },
+      { borrowedFrom: { name: "Lena" }, borrowedOn: "2026-11-02" },
+      {},
+    ]) {
+      const res = await add({
+        ...rose,
+        isbns: ["0-15-600131-4"],
+        ...extra,
+      });
+      expect(res.status).toBe(409);
+      expect(res.body.error).toMatchObject({
+        code: "isbn_taken",
+        bookId: existing.id,
+      });
+    }
   });
 
-  it("moves a wishlist book into the library", async () => {
+  it("creates a separate book when title and first author match another ISBN", async () => {
     const { add, call } = await setup();
-    const wished = (await add({ ...rose, wantToRead: true })).body;
+    const existing = (await add({ ...rose, copy: {} })).body;
     const res = await add({
-      title: "Other title",
-      isbns: rose.isbns,
+      title: "the name of the rose.",
+      authors: [" UMBERTO ECO "],
+      isbns: ["9780544176560"],
       copy: {},
     });
     expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({
-      id: wished.id,
-      title: "The Name of the Rose",
-      outcome: "known",
-      copies: [{}],
-    });
-    expect((await call("/books")).body.total).toBe(1);
+    expect(res.body.id).not.toBe(existing.id);
+    expect((await call("/books")).body.total).toBe(2);
   });
+});
 
-  it("adds a borrowed loan, also when the household owns a copy", async () => {
+describe("adding to a known book through its own routes", () => {
+  it("adds a copy, a borrowed loan and another ISBN to a known book", async () => {
     const { add, call } = await setup();
-    const owned = (await add({ ...rose, copy: {} })).body;
-    const res = await add({
-      ...rose,
-      borrowedFrom: { name: "Lena" },
-      borrowedOn: "2026-11-02",
+    const existing = (await add({ ...rose, wantToRead: true })).body;
+
+    const withIsbn = await call(`/books/${existing.id}`, "PATCH", {
+      isbns: [...existing.isbns, "9780544176560"],
     });
-    expect(res.body).toMatchObject({ id: owned.id, outcome: "known" });
+    expect(withIsbn.status).toBe(200);
+    expect(withIsbn.body.isbns).toEqual(["9780156001311", "9780544176560"]);
+
+    const withCopy = await call(`/books/${existing.id}/copies`, "POST", {});
+    expect(withCopy.status).toBe(201);
+    expect(withCopy.body.copies).toHaveLength(1);
+    expect((await call("/books")).body.total).toBe(1);
+
+    const borrowed = await call("/loans/borrowed", "POST", {
+      bookId: existing.id,
+      contact: { name: "Lena" },
+      startedOn: "2026-11-02",
+    });
+    expect(borrowed.status).toBe(201);
     expect((await call("/loans/borrowed")).body.total).toBe(1);
   });
 
-  it("sets want to read only when the user has no status", async () => {
+  it("leaves an existing reading status unchanged when ifCurrent is null", async () => {
     const { add, call, reading } = await setup();
     const owned = (await add({ ...rose, copy: {} })).body;
-    const first = await add({ ...rose, wantToRead: true });
-    expect(first.body).toMatchObject({ outcome: "known", statusKept: false });
+
+    const first = await call(`/reading/books/${owned.id}`, "PUT", {
+      status: "want",
+      date: "2026-11-01",
+      ifCurrent: null,
+    });
+    expect(first.status).toBe(200);
     expect(await reading(owned.id)).toBe("want");
 
     await call(`/reading/books/${owned.id}`, "PUT", {
       status: "reading",
       date: "2026-11-01",
     });
-    const again = await add({ ...rose, wantToRead: true });
-    expect(again.body).toMatchObject({ outcome: "known", statusKept: true });
+    const refused = await call(`/reading/books/${owned.id}`, "PUT", {
+      status: "want",
+      date: "2026-11-02",
+      ifCurrent: null,
+    });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe("reading_changed");
     expect(await reading(owned.id)).toBe("reading");
-  });
-});
-
-describe("the same book under another ISBN", () => {
-  const hardcover = {
-    title: "the name of the rose.",
-    authors: [" UMBERTO ECO "],
-    isbns: ["9780544176560"],
-    copy: {},
-  };
-
-  it("asks when title and first author match", async () => {
-    const { add } = await setup();
-    const existing = (await add({ ...rose, wantToRead: true })).body;
-    const res = await add(hardcover);
-    expect(res.status).toBe(409);
-    expect(res.body.error).toMatchObject({
-      code: "same_book",
-      bookId: existing.id,
-    });
-    const otherAuthor = await add({ ...hardcover, authors: ["Someone"] });
-    expect(otherAuthor.status).toBe(201);
-  });
-
-  it("adds the ISBN and the ownership to that book", async () => {
-    const { add, call } = await setup();
-    const existing = (await add({ ...rose, wantToRead: true })).body;
-    const res = await add({ ...hardcover, attachTo: existing.id });
-    expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({
-      id: existing.id,
-      outcome: "attached",
-      isbns: ["9780156001311", "9780544176560"],
-      copies: [{}],
-    });
-    expect((await call("/books")).body.total).toBe(1);
-  });
-
-  it("keeps a separate book when asked to", async () => {
-    const { add } = await setup();
-    const existing = (await add({ ...rose, copy: {} })).body;
-    const res = await add({ ...hardcover, keepSeparate: true });
-    expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({
-      outcome: "created",
-      isbns: ["9780544176560"],
-    });
-    expect(res.body.id).not.toBe(existing.id);
-  });
-
-  it("does not ask for books without an ISBN", async () => {
-    const { add } = await setup();
-    await add({ ...rose, copy: {} });
-    const res = await add({ ...hardcover, isbns: [] });
-    expect(res.status).toBe(201);
   });
 });

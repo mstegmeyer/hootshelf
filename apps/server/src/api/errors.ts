@@ -19,7 +19,6 @@ export const errorCodes = [
   "own_account",
   "id_taken",
   "isbn_taken",
-  "same_book",
   "copy_lent",
   "contact_has_loans",
   "ends_before_start",
@@ -56,7 +55,7 @@ export type ErrorCode = (typeof errorCodes)[number];
 
 /** Extra fields some errors carry next to `code` and `message`. */
 export type ErrorDetails = {
-  /** The book the request ran into, for `isbn_taken`, `same_book`, `duplicate_file` and `format_exists`. */
+  /** The book the request ran into, for `isbn_taken`, `duplicate_file` and `format_exists`. */
   bookId?: string;
   /** The bytes the server holds of the file, for `piece_in_progress` and `offset_mismatch`. */
   size?: number;

@@ -11,7 +11,7 @@ export const ErrorSchema = z
       message: z.string(),
       bookId: z.string().optional().openapi({
         description:
-          "The book the request ran into, for `isbn_taken`, `same_book`, `duplicate_file` and `format_exists`",
+          "The book the request ran into, for `isbn_taken`, `duplicate_file` and `format_exists`",
       }),
       size: z.number().int().optional().openapi({
         description:
@@ -65,6 +65,10 @@ Every error is \`{ "error": { "code": …, "message": … } }\`. \`code\` is one
 ## Days
 
 Timestamps are integer milliseconds. A day is \`YYYY-MM-DD\` in the calendar of the person making the change. The server keeps no "today" of its own, since it may run in another time zone than the household: a request that records a day sends it, and the statistics take the client's \`today\`.
+
+## Adding books
+
+A client learns what the library has before it adds: the ISBN lookup, the catalogue search and an upload's contents give each result's \`matches\`, the books it may be with what the household has of each. It then sends the one request that does what the user chose: \`POST /books\` always creates a new book, and adding a copy, a file, a borrowed loan, a reading status or an ISBN to a known book goes through that book's own routes. A 409 there means that the library changed since the lookup.
 
 ## Sending a change again
 

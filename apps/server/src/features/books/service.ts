@@ -348,6 +348,38 @@ async function toLibraryItems(
   });
 }
 
+/** The books' copies as the API shows them, by book: where each is and who has it. */
+export async function copyDetails(db: Db, bookIds: string[]) {
+  const [copies, paths] = await Promise.all([
+    copiesWithLoans(db, bookIds),
+    locationPaths(db),
+  ]);
+  const byBook = new Map(bookIds.map((id) => [id, [] as CopyDetail[]]));
+  for (const c of copies) {
+    byBook.get(c.bookId)?.push({
+      id: c.id,
+      format: c.format,
+      note: c.note,
+      location: c.locationId
+        ? { id: c.locationId, path: paths.get(c.locationId) ?? [] }
+        : null,
+      loan:
+        c.contactName !== null && c.lentSince !== null
+          ? { contactName: c.contactName, startedOn: c.lentSince }
+          : null,
+    });
+  }
+  return byBook;
+}
+
+type CopyDetail = {
+  id: string;
+  format: BookFormat | null;
+  note: string | null;
+  location: { id: string; path: string[] } | null;
+  loan: { contactName: string; startedOn: string } | null;
+};
+
 async function copiesWithLoans(db: Db, bookIds: string[]) {
   if (bookIds.length === 0) return [];
   return db
@@ -417,14 +449,13 @@ export async function getBook(
     .leftJoin(genre, eq(genre.id, book.genreId))
     .where(eq(book.id, id));
   if (!row) throw bookNotFound();
-  const [identifiers, copies, paths, files] = await Promise.all([
+  const [identifiers, copies, files] = await Promise.all([
     db
       .select({ isbn13: bookIdentifier.isbn13 })
       .from(bookIdentifier)
       .where(eq(bookIdentifier.bookId, id))
       .orderBy(asc(bookIdentifier.isbn13)),
-    copiesWithLoans(db, [id]),
-    locationPaths(db),
+    copyDetails(db, [id]),
     db
       .select()
       .from(bookFile)
@@ -461,18 +492,7 @@ export async function getBook(
       b.createdBy && row.createdByName
         ? { id: b.createdBy, name: row.createdByName }
         : null,
-    copies: copies.map((c) => ({
-      id: c.id,
-      format: c.format,
-      note: c.note,
-      location: c.locationId
-        ? { id: c.locationId, path: paths.get(c.locationId) ?? [] }
-        : null,
-      loan:
-        c.contactName !== null && c.lentSince !== null
-          ? { contactName: c.contactName, startedOn: c.lentSince }
-          : null,
-    })),
+    copies: copies.get(id) ?? [],
     audiobook: files.some((f) => f.format === "audio"),
     files: files.map((f) => {
       const tracks = audioTracks.filter((t) => t.fileId === f.id);

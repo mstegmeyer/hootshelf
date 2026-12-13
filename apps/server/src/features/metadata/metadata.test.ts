@@ -74,7 +74,7 @@ describe("ISBN lookup", () => {
       coverUrl: dnbCoverUrl("9783257229530"),
       coverPreviewUrl: null,
       sources: ["dnb", "googlebooks"],
-      bookId: null,
+      matches: [],
       genreId: expect.any(String),
       format: "paperback",
     });
@@ -258,7 +258,7 @@ describe("genre and binding guesses", () => {
     const { call, idOf } = await setup();
     const found = await call("/metadata/isbn/9783957334466");
     expect(found).toMatchObject({
-      bookId: null,
+      matches: [],
       genreId: idOf("travel-guide"),
     });
     expect(found).not.toHaveProperty("categories");
@@ -304,10 +304,164 @@ describe("genre and binding guesses", () => {
     });
     // Another copy of it still takes the binding.
     expect(await call("/metadata/isbn/9783957334466")).toMatchObject({
-      bookId: book.id,
+      matches: [{ book: { id: book.id }, reason: "isbn" }],
       genreId: null,
       format: "paperback",
     });
+  });
+});
+
+describe("matches in the library", () => {
+  async function setup() {
+    const app = createTestApp();
+    const token = await app.setupAdmin();
+    const call = async (
+      path: string,
+      method = "GET",
+      body?: unknown,
+      as = token,
+    ) => {
+      const res = await app.request(`/api/v1${path}`, {
+        method,
+        token: as,
+        body,
+      });
+      return res.status === 204 ? null : res.json();
+    };
+    stubSources();
+    return { app, call, token };
+  }
+
+  it("reports ISBN and title-author matches with copies, files, loans and reading", async () => {
+    const { app, call } = await setup();
+    const home = await call("/locations", "POST", { name: "Home" });
+    const shelf = await call("/locations", "POST", {
+      name: "Shelf A",
+      parentId: home.id,
+    });
+    const exact = await call("/books", "POST", {
+      title: "Der Vorleser",
+      authors: ["Bernhard Schlink"],
+      isbns: ["9783257229530"],
+      copy: { locationId: shelf.id, format: "paperback" },
+    });
+    await call("/loans/lent", "POST", {
+      copyId: exact.copies[0].id,
+      contact: { name: "Tom" },
+      startedOn: "2026-10-01",
+    });
+    await call("/loans/borrowed", "POST", {
+      bookId: exact.id,
+      contact: { name: "Lena" },
+      startedOn: "2026-10-05",
+    });
+    const myReading = await call(`/reading/books/${exact.id}`, "PUT", {
+      status: "reading",
+      date: "2026-10-06",
+    });
+    // Another member's reading does not show as the signed-in user's.
+    const member = await call("/users", "POST", {
+      name: "Sam",
+      email: "sam@example.com",
+      password: "secret-password",
+      role: "member",
+    });
+    const memberToken = (await app.signIn(member.email, "secret-password"))
+      .token as string;
+
+    const edition = await call("/books", "POST", {
+      title: "der vorleser!",
+      authors: [" Bernhard Schlink "],
+      isbns: ["9783257073690"],
+      copy: {},
+    });
+
+    const found = await call("/metadata/isbn/9783257229530");
+    expect(found.matches).toEqual([
+      {
+        book: {
+          id: exact.id,
+          title: "Der Vorleser",
+          authors: ["Bernhard Schlink"],
+          isbns: ["9783257229530"],
+          coverUrl: null,
+          thumbnailUrl: null,
+        },
+        reason: "isbn",
+        copies: [
+          {
+            id: exact.copies[0].id,
+            format: "paperback",
+            note: null,
+            location: { id: shelf.id, path: ["Home", "Shelf A"] },
+            loan: { contactName: "Tom", startedOn: "2026-10-01" },
+          },
+        ],
+        files: [],
+        borrowed: {
+          id: expect.any(String),
+          contactName: "Lena",
+          startedOn: "2026-10-05",
+        },
+        reading: { id: myReading.current.id, status: "reading" },
+      },
+      {
+        book: {
+          id: edition.id,
+          title: "der vorleser!",
+          authors: ["Bernhard Schlink"],
+          isbns: ["9783257073690"],
+          coverUrl: null,
+          thumbnailUrl: null,
+        },
+        reason: "title_author",
+        copies: [
+          {
+            id: edition.copies[0].id,
+            format: null,
+            note: null,
+            location: null,
+            loan: null,
+          },
+        ],
+        files: [],
+        borrowed: null,
+        reading: null,
+      },
+    ]);
+
+    const asMember = await call(
+      "/metadata/isbn/9783257229530",
+      "GET",
+      undefined,
+      memberToken,
+    );
+    expect(asMember.matches[0].reading).toBeNull();
+  });
+
+  it("includes matches on catalogue search results", async () => {
+    const { call } = await setup();
+    const book = await call("/books", "POST", {
+      title: "Der Vorleser",
+      authors: ["Bernhard Schlink"],
+      isbns: ["9783257229530"],
+      copy: {},
+    });
+    const { items } = await call("/metadata/search?q=der%20vorleser");
+    const byIsbn = items.find(
+      (item: { isbn13: string }) => item.isbn13 === "9783257229530",
+    );
+    const otherEdition = items.find(
+      (item: { isbn13: string }) => item.isbn13 === "9783257073690",
+    );
+    expect(byIsbn.matches).toMatchObject([
+      { book: { id: book.id }, reason: "isbn" },
+    ]);
+    expect(otherEdition.matches).toMatchObject([
+      { book: { id: book.id }, reason: "title_author" },
+    ]);
+    // A title-author match still guesses the genre for the case the user creates a new book.
+    expect(byIsbn.genreId).toBeNull();
   });
 });
 

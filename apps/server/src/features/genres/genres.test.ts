@@ -159,10 +159,9 @@ describe("a book's genre", () => {
     expect(res.status).toBe(400);
   });
 
-  it("is left alone when a scan adds to a book the library has", async () => {
+  it("is left alone when a copy or another ISBN is added to the book", async () => {
     const { call, builtIn } = await setup();
     const crime = await builtIn("crime");
-    const thriller = await builtIn("thriller");
     const isbns = ["9783453432413"];
     const first = await call("/books", "POST", {
       title: "Book",
@@ -170,24 +169,15 @@ describe("a book's genre", () => {
       genreId: crime.id,
       wantToRead: true,
     });
-    const known = await call("/books", "POST", {
-      title: "Book",
-      isbns,
-      genreId: thriller.id,
-      copy: {},
-    });
-    expect(known.body).toMatchObject({ outcome: "known" });
-    expect(known.body.genre).toMatchObject({ key: "crime" });
+    const withCopy = await call(`/books/${first.body.id}/copies`, "POST", {});
+    expect(withCopy.status).toBe(201);
+    expect(withCopy.body.genre).toMatchObject({ key: "crime" });
 
-    const attached = await call("/books", "POST", {
-      title: "Book",
-      isbns: ["9783442492114"],
-      genreId: thriller.id,
-      attachTo: first.body.id,
-      copy: {},
+    const withIsbn = await call(`/books/${first.body.id}`, "PATCH", {
+      isbns: [...isbns, "9783442492114"],
     });
-    expect(attached.body).toMatchObject({ outcome: "attached" });
-    expect(attached.body.genre).toMatchObject({ key: "crime" });
+    expect(withIsbn.status).toBe(200);
+    expect(withIsbn.body.genre).toMatchObject({ key: "crime" });
   });
 
   it("filters the library by genre and by no genre", async () => {

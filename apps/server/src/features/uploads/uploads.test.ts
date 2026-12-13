@@ -351,4 +351,74 @@ describe("what an upload holds", () => {
     expect(res.status).toBe(409);
     expect(res.body.error).toMatchObject({ code: "duplicate_file", bookId });
   });
+
+  it("reports matches for e-book and audiobook uploads", async () => {
+    const { create, state, put, token, request } = await setup();
+    const ebookBook = (await (
+      await request("/api/v1/books", {
+        method: "POST",
+        token,
+        body: {
+          title: "The Name of the Rose",
+          authors: ["Umberto Eco"],
+          isbns: ["9780156001311"],
+          copy: {},
+        },
+      })
+    ).json()) as { id: string };
+    const audioBook = (await (
+      await request("/api/v1/books", {
+        method: "POST",
+        token,
+        body: {
+          title: "Two Files",
+          authors: ["Ada Author"],
+          wantToRead: true,
+        },
+      })
+    ).json()) as { id: string };
+
+    const epub = buildEpub({
+      title: "The Name of the Rose",
+      authors: ["Umberto Eco"],
+    });
+    const epubUpload = await create();
+    await put(epubUpload, "Rose.epub", 0, epub.length, epub);
+    expect((await state(epubUpload)).body.contents).toMatchObject({
+      kind: "ebook",
+      candidate: {
+        matches: [
+          {
+            book: { id: ebookBook.id, title: "The Name of the Rose" },
+            reason: "title_author",
+            copies: [{}],
+            files: [],
+            borrowed: null,
+            reading: null,
+          },
+        ],
+      },
+    });
+
+    const audioUpload = await create();
+    for (const name of ["01 one.mp3", "02 two.mp3"]) {
+      const bytes = fixture(name);
+      await put(audioUpload, name, 0, bytes.length, bytes);
+    }
+    expect((await state(audioUpload)).body.contents).toMatchObject({
+      kind: "audiobook",
+      candidate: {
+        matches: [
+          {
+            book: { id: audioBook.id, title: "Two Files" },
+            reason: "title_author",
+            copies: [],
+            files: [],
+            borrowed: null,
+            reading: { status: "want" },
+          },
+        ],
+      },
+    });
+  });
 });

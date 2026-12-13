@@ -29,7 +29,6 @@ type Book = {
   coverUrl: string | null;
   copies: unknown[];
   files: BookFile[];
-  outcome?: string;
 };
 
 async function setup() {
@@ -192,7 +191,6 @@ describe("uploading an EPUB", () => {
     );
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
-      outcome: "created",
       metadataSource: "epub",
       copies: [],
       files: [
@@ -318,29 +316,50 @@ describe("uploading a PDF", () => {
 });
 
 describe("attaching to known books", () => {
-  it("attaches the file to the book with the same ISBN", async () => {
-    const { call, addFile } = await setup();
+  it("names the book with the same ISBN in matches and attaches the file to it", async () => {
+    vi.stubGlobal("fetch", vi.fn(recordedCatalogues));
+    const { call, stage } = await setup();
     const known = (
       await call("/books", "POST", {
         title: "Der Vorleser",
+        authors: ["Bernhard Schlink"],
         isbns: ["9783257229530"],
         copy: {},
       })
     ).body as Book;
-    const res = await addFile(buildPdf(), {
-      title: "The Reader",
-      isbns: ["9783257229530"],
+    const staged = await stage(
+      buildEpub({ title: "The Reader", isbn: "9783257229530" }),
+    );
+    expect(staged.body.candidate.matches).toMatchObject([
+      {
+        book: { id: known.id, title: "Der Vorleser" },
+        reason: "isbn",
+        copies: [{}],
+        files: [],
+        borrowed: null,
+        reading: null,
+      },
+    ]);
+
+    const res = await call(`/books/${known.id}/files`, "POST", {
+      upload: staged.body.id,
     });
+    expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
       id: known.id,
-      outcome: "known",
       copies: [{}],
-      files: [{ format: "pdf", path: "Unknown author/Der Vorleser.pdf" }],
+      files: [
+        {
+          format: "epub",
+          path: "Schlink, Bernhard/Der Vorleser.epub",
+        },
+      ],
     });
   });
 
   it("moves a wishlist book into the library", async () => {
-    const { call, addFile, titles } = await setup();
+    vi.stubGlobal("fetch", vi.fn(recordedCatalogues));
+    const { call, stage, titles } = await setup();
     const wanted = (
       await call("/books", "POST", {
         title: "Piranesi",
@@ -353,17 +372,29 @@ describe("attaching to known books", () => {
     const wishlist = () => call("/reading/want?reach=wishlist");
     expect((await wishlist()).body.total).toBe(1);
 
-    const res = await addFile(buildEpub({ title: "Piranesi" }), {
-      title: "Piranesi",
-      isbns: ["9781635575637"],
+    const staged = await stage(
+      buildEpub({ title: "Piranesi", isbn: "9781635575637" }),
+    );
+    expect(staged.body.candidate.matches).toMatchObject([
+      {
+        book: { id: wanted.id },
+        reason: "isbn",
+        copies: [],
+        reading: { status: "want" },
+      },
+    ]);
+
+    const res = await call(`/books/${wanted.id}/files`, "POST", {
+      upload: staged.body.id,
     });
-    expect(res.body).toMatchObject({ id: wanted.id, outcome: "known" });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ id: wanted.id });
     expect(await titles()).toEqual(["Piranesi"]);
     expect((await wishlist()).body.total).toBe(0);
     expect((await call("/reading/want?reach=within")).body.total).toBe(1);
   });
 
-  it("asks whether a file without ISBN belongs to the book with its title and author", async () => {
+  it("matches a file without ISBN by title and author", async () => {
     const { call, stage } = await setup();
     const known = (
       await call("/books", "POST", {
@@ -372,81 +403,67 @@ describe("attaching to known books", () => {
         copy: {},
       })
     ).body as Book;
-    const staged = await stage(buildPdf());
-    const input = {
-      title: "Stoner",
-      authors: ["John Williams"],
+    const staged = await stage(
+      buildEpub({ title: "stoner.", authors: [" JOHN WILLIAMS "] }),
+    );
+    expect(staged.body.candidate.matches).toMatchObject([
+      {
+        book: { id: known.id, title: "Stoner" },
+        reason: "title_author",
+        copies: [{}],
+        files: [],
+      },
+    ]);
+
+    const res = await call(`/books/${known.id}/files`, "POST", {
       upload: staged.body.id,
-    };
-
-    const asked = await call("/books", "POST", input);
-    expect(asked.status).toBe(409);
-    expect(asked.body.error).toMatchObject({
-      code: "same_book",
-      bookId: known.id,
     });
-
-    const res = await call("/books", "POST", { ...input, attachTo: known.id });
-    expect(res.body).toMatchObject({ id: known.id, outcome: "attached" });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ id: known.id });
     expect(res.body.files).toHaveLength(1);
   });
 
-  it("asks before replacing the known book's file of the same format", async () => {
+  it("shows existing files in matches and replaces when asked", async () => {
+    vi.stubGlobal("fetch", vi.fn(recordedCatalogues));
     const { call, stage, attach } = await setup();
     const book = (
       await call("/books", "POST", {
         title: "Dune",
+        authors: ["Frank Herbert"],
         isbns: ["9780441172719"],
         copy: {},
       })
     ).body as Book;
-    await attach(book.id, buildPdf("first"));
-    const staged = await stage(buildPdf("second"));
-    const input = {
-      title: "Dune",
-      isbns: ["9780441172719"],
-      upload: staged.body.id,
-    };
+    const first = (
+      await attach(book.id, buildEpub({ title: "Dune", text: "first" }))
+    ).body as Book;
 
-    const asked = await call("/books", "POST", input);
-    expect(asked.status).toBe(409);
-    expect(asked.body.error).toMatchObject({
+    const staged = await stage(
+      buildEpub({ title: "Dune", text: "second", isbn: "9780441172719" }),
+    );
+    expect(staged.body.candidate.matches).toMatchObject([
+      {
+        book: { id: book.id },
+        reason: "isbn",
+        files: [{ id: first.files[0]?.id, format: "epub" }],
+      },
+    ]);
+
+    const refused = await call(`/books/${book.id}/files`, "POST", {
+      upload: staged.body.id,
+    });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toMatchObject({
       code: "format_exists",
       bookId: book.id,
     });
-    const res = await call("/books", "POST", { ...input, replace: true });
-    expect(res.body).toMatchObject({
-      outcome: "known",
-      files: [{ format: "pdf" }],
-    });
-  });
 
-  it("stores the lookup's cover on a known book that has none", async () => {
-    const { call } = await setup();
-    const known = (
-      await call("/books", "POST", {
-        title: "Dune",
-        isbns: ["9780441172719"],
-        wantToRead: true,
-      })
-    ).body as Book;
-    expect(known.coverUrl).toBeNull();
-    const png = await image("png");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        async () =>
-          new Response(png, { headers: { "content-type": "image/png" } }),
-      ),
-    );
-    const res = await call("/books", "POST", {
-      title: "Dune",
-      isbns: ["9780441172719"],
-      copy: {},
-      coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg",
+    const replaced = await call(`/books/${book.id}/files`, "POST", {
+      upload: staged.body.id,
+      replace: true,
     });
-    expect(res.body).toMatchObject({ id: known.id, outcome: "known" });
-    expect(res.body.coverUrl).not.toBeNull();
+    expect(replaced.status).toBe(201);
+    expect(replaced.body.files).toHaveLength(1);
   });
 });
 
@@ -524,7 +541,6 @@ describe("the folder follows the catalogue", () => {
     const second = await addFile(buildPdf("2"), {
       title: "poems",
       authors: ["Anon Ymous"],
-      keepSeparate: true,
     });
     expect(first.body.files[0].path).toBe("Ymous, Anon/Poems.pdf");
     expect(second.body.files[0].path).toBe("Ymous, Anon/poems (2).pdf");

@@ -1,0 +1,176 @@
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import type { Db } from "../../db/client.ts";
+import {
+  book,
+  bookFile,
+  bookIdentifier,
+  contact,
+  loan,
+  reading,
+} from "../../db/schema.ts";
+import { coverUrls } from "./covers.ts";
+import { copyDetails } from "./service.ts";
+
+/** What a lookup found, as compared with the books the library has. */
+export type Wanted = {
+  isbns: string[];
+  title: string;
+  authors: string[];
+};
+
+export type MatchReason = "isbn" | "title_author";
+
+const comparable = (text = "") =>
+  text.toLowerCase().replace(/\p{P}/gu, "").replace(/\s+/g, " ").trim();
+
+/**
+ * Whether two books are the same book, e.g. other editions of it: their
+ * titles and first authors match, ignoring case, punctuation and spacing.
+ */
+export const sameTitleAndAuthor = (
+  a: { title: string; authors: string[] },
+  b: { title: string; authors: string[] },
+) => {
+  const title = comparable(a.title);
+  return (
+    title.length > 0 &&
+    title === comparable(b.title) &&
+    comparable(a.authors[0]) === comparable(b.authors[0])
+  );
+};
+
+/**
+ * Finds the books of the library a lookup's results may be: the book that has
+ * one of their ISBNs, then the books with the same title and first author. A
+ * match tells what the household has of the book and the user's reading of
+ * it, so that a client can choose between adding to it and adding a new book.
+ * Made once per request; the library's titles are read only once.
+ */
+export function createMatcher(db: Db, userId: string) {
+  let titles: { id: string; title: string; authors: string[] }[] | undefined;
+  const byTitle = (wanted: Wanted) => {
+    titles ??= db
+      .select({ id: book.id, title: book.title, authors: book.authors })
+      .from(book)
+      .orderBy(asc(book.createdAt), asc(book.id))
+      .all();
+    return titles.filter((b) => sameTitleAndAuthor(b, wanted)).map((b) => b.id);
+  };
+
+  return async (wanted: Wanted) => {
+    const byIsbn =
+      wanted.isbns.length > 0
+        ? db
+            .selectDistinct({ bookId: bookIdentifier.bookId })
+            .from(bookIdentifier)
+            .where(inArray(bookIdentifier.isbn13, wanted.isbns))
+            .all()
+            .map((row) => row.bookId)
+        : [];
+    const found = new Map<string, MatchReason>(
+      byIsbn.map((id) => [id, "isbn"]),
+    );
+    for (const id of byTitle(wanted)) {
+      if (!found.has(id)) found.set(id, "title_author");
+    }
+    return describeMatches(db, userId, found);
+  };
+}
+
+async function describeMatches(
+  db: Db,
+  userId: string,
+  found: Map<string, MatchReason>,
+) {
+  const ids = [...found.keys()];
+  if (ids.length === 0) return [];
+  const books = db
+    .select({
+      id: book.id,
+      title: book.title,
+      authors: book.authors,
+      coverPath: book.coverPath,
+    })
+    .from(book)
+    .where(inArray(book.id, ids))
+    .all();
+  const identifiers = db
+    .select({ bookId: bookIdentifier.bookId, isbn13: bookIdentifier.isbn13 })
+    .from(bookIdentifier)
+    .where(inArray(bookIdentifier.bookId, ids))
+    .orderBy(asc(bookIdentifier.isbn13))
+    .all();
+  const files = db
+    .select({
+      bookId: bookFile.bookId,
+      id: bookFile.id,
+      format: bookFile.format,
+    })
+    .from(bookFile)
+    .where(inArray(bookFile.bookId, ids))
+    .orderBy(asc(bookFile.format))
+    .all();
+  const borrowed = db
+    .select({
+      bookId: loan.bookId,
+      id: loan.id,
+      contactName: contact.name,
+      startedOn: loan.startedOn,
+    })
+    .from(loan)
+    .innerJoin(contact, eq(contact.id, loan.contactId))
+    .where(
+      and(
+        inArray(loan.bookId, ids),
+        eq(loan.direction, "borrowed"),
+        isNull(loan.endedOn),
+      ),
+    )
+    .orderBy(desc(loan.startedOn), desc(loan.id))
+    .all();
+  const readings = db
+    .select({ bookId: reading.bookId, id: reading.id, status: reading.status })
+    .from(reading)
+    .where(and(eq(reading.userId, userId), inArray(reading.bookId, ids)))
+    .orderBy(desc(reading.createdAt), desc(reading.id))
+    .all();
+  const copies = await copyDetails(db, ids);
+
+  return ids.flatMap((id) => {
+    const b = books.find((row) => row.id === id);
+    const reason = found.get(id);
+    if (!b || !reason) return [];
+    const loanOf = borrowed.find((row) => row.bookId === id);
+    const current = readings.find((row) => row.bookId === id);
+    return [
+      {
+        book: {
+          id,
+          title: b.title,
+          authors: b.authors,
+          isbns: identifiers
+            .filter((row) => row.bookId === id)
+            .map((row) => row.isbn13),
+          ...coverUrls(id, b.coverPath),
+        },
+        reason,
+        copies: copies.get(id) ?? [],
+        files: files
+          .filter((row) => row.bookId === id)
+          .map((row) => ({ id: row.id, format: row.format })),
+        borrowed: loanOf
+          ? {
+              id: loanOf.id,
+              contactName: loanOf.contactName,
+              startedOn: loanOf.startedOn,
+            }
+          : null,
+        reading: current ? { id: current.id, status: current.status } : null,
+      },
+    ];
+  });
+}
+
+export type Match = Awaited<
+  ReturnType<ReturnType<typeof createMatcher>>
+>[number];

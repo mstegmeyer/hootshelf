@@ -8,6 +8,8 @@ import {
 } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { normalizeIsbn } from "../books/isbn.ts";
+import { createMatcher } from "../books/matches.ts";
+import { BookMatch } from "../books/routes.ts";
 import { withGuesses } from "./guesses.ts";
 import { lookupIsbn, searchBooks } from "./service.ts";
 import { sourceNames } from "./source.ts";
@@ -30,12 +32,13 @@ export const Candidate = z
         "`coverUrl` when a browser can load it; null for a cover only the server can fetch",
     }),
     sources: z.array(z.enum(sourceNames)),
-    bookId: z.string().nullable().openapi({
-      description: "The book that already has this ISBN",
+    matches: z.array(BookMatch).openapi({
+      description:
+        "Books of the library this may be: the one with its ISBN, then those with the same title and first author. Add to one through its own routes, or create a new book with `POST /books`.",
     }),
     genreId: z.string().nullable().openapi({
       description:
-        "The built-in genre the sources' categories point to; null when they leave it unclear or `bookId` is set",
+        "The built-in genre the sources' categories point to; null when they leave it unclear or a book of the library has the ISBN",
     }),
     format: z.enum(["paperback", "hardcover"]).nullable().openapi({
       description:
@@ -58,6 +61,8 @@ export const metadataRoutes = createRouter()
       path: "/isbn/{isbn}",
       tags: ["Metadata"],
       summary: "Look up a book by ISBN",
+      description:
+        "`matches` names the books of the library it may be, with what the household has of each, so that a client can choose between adding to one of them and `POST /books`.",
       request: { params: z.object({ isbn: z.string() }) },
       responses: {
         200: json(Candidate, "The combined metadata of all sources"),
@@ -79,7 +84,14 @@ export const metadataRoutes = createRouter()
           "No source knows this ISBN",
         );
       }
-      return c.json(withGuesses(c.var.db, result), 200);
+      return c.json(
+        await withGuesses(
+          c.var.db,
+          createMatcher(c.var.db, c.var.user.id),
+          result,
+        ),
+        200,
+      );
     },
   )
   .openapi(
@@ -88,6 +100,8 @@ export const metadataRoutes = createRouter()
       path: "/search",
       tags: ["Metadata"],
       summary: "Search books by title or author",
+      description:
+        "Each result's `matches` names the books of the library it may be, as for `GET /metadata/isbn/{isbn}`.",
       request: {
         query: z.object({ q: z.string().trim().min(1).max(200) }),
       },
@@ -100,9 +114,11 @@ export const metadataRoutes = createRouter()
     async (c) => {
       const result = await searchBooks(c.req.valid("query").q);
       if (result === "unavailable") throw unavailableError();
-      return c.json(
-        { items: result.map((found) => withGuesses(c.var.db, found)) },
-        200,
-      );
+      const match = createMatcher(c.var.db, c.var.user.id);
+      const items = [];
+      for (const found of result) {
+        items.push(await withGuesses(c.var.db, match, found));
+      }
+      return c.json({ items }, 200);
     },
   );
