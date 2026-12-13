@@ -411,7 +411,9 @@ const config: ExpoConfig = {
           ],
         },
         // Android names a font by the family set here, as iOS by its
-        // PostScript name, which src/theme.ts uses on both.
+        // PostScript name, which src/theme.ts uses on both. Plain paths are
+        // assets, where the reader's pages find Literata and React Native
+        // finds a font by its file name.
         android: {
           fonts: [
             {
@@ -423,6 +425,9 @@ const config: ExpoConfig = {
                 },
               ],
             },
+            "./node_modules/@expo-google-fonts/literata/400Regular/Literata_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/literata/400Regular_Italic/Literata_400Regular_Italic.ttf",
+            "./node_modules/@expo-google-fonts/literata/700Bold/Literata_700Bold.ttf",
           ],
         },
       },

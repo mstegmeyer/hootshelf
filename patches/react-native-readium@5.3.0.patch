@@ -1,3 +1,306 @@
+diff --git a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
+index 0ec3afe33087e6d2b08235d5307c09d623616a15..17cf0d1be03cd76308800c03bf08648e93fdfc73 100644
+--- a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
++++ b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
+@@ -16,6 +16,7 @@ import com.reactnativereadium.reader.ReaderViewModel
+ import com.reactnativereadium.reader.SearchPageData
+ import com.reactnativereadium.reader.SelectionAction as FragmentSelectionAction
+ import com.reactnativereadium.utils.nitroPreferencesToEpub
++import com.reactnativereadium.utils.withTotalProgressionWithinFile
+ import com.reactnativereadium.utils.nitroPreferencesToPdf
+ import com.reactnativereadium.utils.nitroLocatorToReadium
+ import com.reactnativereadium.utils.nitroDecorationToReadium
+@@ -26,6 +27,7 @@ import com.reactnativereadium.utils.readiumCapabilities
+ import com.reactnativereadium.utils.readiumMetadataToNitro
+ import com.reactnativereadium.utils.nitroSearchOptionsToReadium
+ import com.reactnativereadium.utils.nitroSearchResultFromReadium
++import com.facebook.react.bridge.Arguments
+ import com.margelo.nitro.core.Promise
+ import org.readium.r2.shared.publication.services.isProtected
+ import org.readium.r2.shared.publication.services.protectionScheme
+@@ -465,6 +467,13 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+     }
+   }
+ 
++  private var readiumPositions: List<org.readium.r2.shared.publication.Locator> = emptyList()
++
++  private fun emitDeviceEvent(name: String, payload: Any?) {
++    (context as? com.facebook.react.uimanager.ThemedReactContext)?.reactApplicationContext
++      ?.emitDeviceEvent(name, payload)
++  }
++
+   private fun addFragment(frag: BaseReaderFragment) {
+     if (isFragmentAdded) return
+ 
+@@ -495,6 +504,13 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+       }
+     }
+ 
++    // Hootshelf: middle taps and the screen's reach go to JavaScript as device events,
++    // heard by src/features/reader/reader-support.android.ts.
++    if (frag is EpubReaderFragment) {
++      frag.onCenterTap = { emitDeviceEvent("HootshelfReaderCenterTap", null) }
++      frag.onViewport = { viewport -> emitDeviceEvent("HootshelfReaderViewport", Arguments.makeNativeMap(viewport)) }
++    }
++
+     activity.supportFragmentManager
+       .beginTransaction()
+       .replace(containerId, frag, containerId.toString())
+@@ -524,9 +540,11 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+     frag.channel.receive(frag) { event ->
+       when (event) {
+         is ReaderViewModel.Event.LocatorUpdate -> {
+-          onLocationChange?.invoke(readiumLocatorToNitro(event.locator))
++          // Hootshelf: the total progression follows the screen, see withTotalProgressionWithinFile.
++          onLocationChange?.invoke(readiumLocatorToNitro(readiumPositions.withTotalProgressionWithinFile(event.locator)))
+         }
+         is ReaderViewModel.Event.PublicationReady -> {
++          readiumPositions = event.positions
+           onPublicationReady?.invoke(PublicationReadyEvent(
+             tableOfContents = flattenReadiumLinks(event.tableOfContents).toTypedArray(),
+             positions = event.positions.map { readiumLocatorToNitro(it) }.toTypedArray(),
+diff --git a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
+index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a9004da21af626ecbd16d4dd85129afac5f82079 100644
+--- a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
++++ b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
+@@ -14,7 +14,10 @@ import androidx.fragment.app.commitNow
+ import androidx.lifecycle.ViewModelProvider
+ import androidx.lifecycle.lifecycleScope
+ import com.reactnativereadium.R
++import com.reactnativereadium.utils.fileSpanOf
++import kotlinx.coroutines.delay
+ import kotlinx.coroutines.flow.collectLatest
++import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withTimeoutOrNull
+ import kotlinx.coroutines.yield
+@@ -24,12 +27,17 @@ import org.readium.r2.navigator.epub.EpubNavigatorFragment
+ import org.readium.r2.navigator.Navigator
+ import org.readium.r2.navigator.epub.EpubPreferences
+ import org.readium.r2.navigator.epub.EpubNavigatorFactory
++import org.readium.r2.navigator.epub.css.FontStyle
++import org.readium.r2.navigator.epub.css.FontWeight
+ import org.readium.r2.navigator.input.InputListener
++import org.readium.r2.navigator.input.TapEvent
++import org.readium.r2.navigator.preferences.FontFamily
+ import org.readium.r2.navigator.util.DirectionalNavigationAdapter
+ import org.readium.r2.shared.publication.Locator
+ import org.readium.r2.shared.publication.Publication
+ import org.readium.r2.navigator.preferences.Theme
+ import org.readium.r2.shared.ExperimentalReadiumApi
++import org.readium.r2.shared.publication.services.positions
+ import org.readium.r2.shared.publication.services.search.SearchIterator
+ import org.readium.r2.shared.publication.services.search.SearchService
+ import org.readium.r2.shared.publication.services.search.search
+@@ -64,6 +72,15 @@ class EpubReaderFragment : VisualReaderFragment() {
+     @OptIn(ExperimentalReadiumApi::class)
+     private var tapInputListener: InputListener? = null
+ 
++    @OptIn(ExperimentalReadiumApi::class)
++    private var centerTapListener: InputListener? = null
++
++    /** Hootshelf: a tap between the page-turning edges. Set by HybridReadiumView. */
++    var onCenterTap: (() -> Unit)? = null
++
++    /** Hootshelf: where the screen starts and how far it reaches, see reportViewport. Set by HybridReadiumView. */
++    var onViewport: ((Map<String, Double>) -> Unit)? = null
++
+     private lateinit var userPreferences: EpubPreferences
+ 
+     // Accessibility
+@@ -227,6 +244,27 @@ class EpubReaderFragment : VisualReaderFragment() {
+                 // (40dp portrait, 20dp landscape, Readium's own dimension);
+                 // what it no longer does is guess at the window.
+                 shouldApplyInsetsPadding = false
++
++                // Hootshelf: Literata for the reader's typeface choice, from the app's
++                // assets, where expo-font puts it.
++                servedAssets += "fonts/.*"
++                addFontFamilyDeclaration(FontFamily("Literata")) {
++                    addFontFace {
++                        addSource("fonts/Literata_400Regular.ttf")
++                        setFontStyle(FontStyle.NORMAL)
++                        setFontWeight(FontWeight.NORMAL)
++                    }
++                    addFontFace {
++                        addSource("fonts/Literata_400Regular_Italic.ttf")
++                        setFontStyle(FontStyle.ITALIC)
++                        setFontWeight(FontWeight.NORMAL)
++                    }
++                    addFontFace {
++                        addSource("fonts/Literata_700Bold.ttf")
++                        setFontStyle(FontStyle.NORMAL)
++                        setFontWeight(FontWeight.BOLD)
++                    }
++                }
+               }
+             )
+ 
+@@ -254,6 +292,17 @@ class EpubReaderFragment : VisualReaderFragment() {
+         tapInputListener = tapListener
+         navigatorFragment.addInputListener(tapListener)
+ 
++        // Hootshelf: added after the edges' adapter, so it hears only the taps that one leaves.
++        val centerTap = object : InputListener {
++            override fun onTap(event: TapEvent): Boolean {
++                val report = onCenterTap ?: return false
++                report()
++                return true
++            }
++        }
++        centerTapListener = centerTap
++        navigatorFragment.addInputListener(centerTap)
++
+         applyPendingPreferencesIfNeeded()
+ 
+         return view
+@@ -264,6 +313,8 @@ class EpubReaderFragment : VisualReaderFragment() {
+         // Via the nullable field: onCreateView can fail before navigatorFragment is assigned.
+         tapInputListener?.let { navigatorFragment.removeInputListener(it) }
+         tapInputListener = null
++        centerTapListener?.let { navigatorFragment.removeInputListener(it) }
++        centerTapListener = null
+         super.onDestroyView()
+     }
+ 
+@@ -271,6 +322,46 @@ class EpubReaderFragment : VisualReaderFragment() {
+         super.onViewCreated(view, savedInstanceState)
+         applyReadingMargin(R.dimen.rnr_reader_vertical_padding)
+         viewLifecycleOwner.lifecycleScope.launch { followNavigatorColors() }
++        viewLifecycleOwner.lifecycleScope.launch { reportViewport() }
++    }
++
++    /**
++     * Hootshelf: Readium's Kotlin navigator, unlike Swift's, reports no visible range,
++     * so for each location (and each change of settings, which can repaginate) this
++     * sends what the app needs to work it out (src/features/reader/viewport.ts).
++     */
++    private suspend fun reportViewport() {
++        val epub = navigator as? EpubNavigatorFragment ?: return
++        val positions = publication.positions()
++        combine(epub.currentLocator, epub.settings) { locator, _ -> locator }
++            .collectLatest { locator ->
++                // After Readium's own scripts, as in followNavigatorColors, so a new layout has applied.
++                yield()
++                val report = onViewport ?: return@collectLatest
++                val progression = locator.locations.progression ?: return@collectLatest
++                val span = spanOf(epub) ?: return@collectLatest
++                val file = positions.fileSpanOf(locator) ?: return@collectLatest
++                val resourceStart = file.start
++                val resourceEnd = file.end
++                val start = resourceStart + progression * (resourceEnd - resourceStart)
++                report(mapOf(
++                    "start" to start,
++                    "progression" to progression,
++                    "span" to span,
++                    "resourceStart" to resourceStart,
++                    "resourceEnd" to resourceEnd,
++                ))
++            }
++    }
++
++    /** Hootshelf: the share of the shown file one screen holds, once the page has a width. */
++    private suspend fun spanOf(epub: EpubNavigatorFragment): Double? {
++        repeat(20) {
++            runCatching { epub.evaluateJavascript(VIEWPORT_SPAN_SCRIPT) }
++                .getOrNull()?.toDoubleOrNull()?.let { return it }
++            delay(100)
++        }
++        return null
+     }
+ 
+     /**
+@@ -429,6 +520,9 @@ class EpubReaderFragment : VisualReaderFragment() {
+          */
+         private const val PAGE_REPAINT_TIMEOUT_MS = 500L
+ 
++        private const val VIEWPORT_SPAN_SCRIPT =
++            "(function(){var e=document.scrollingElement;return e&&e.scrollWidth>0?window.innerWidth/e.scrollWidth:null})()"
++
+         fun newInstance(): EpubReaderFragment {
+             return EpubReaderFragment()
+         }
+diff --git a/android/src/main/java/com/reactnativereadium/reader/PositionLabelManager.kt b/android/src/main/java/com/reactnativereadium/reader/PositionLabelManager.kt
+index 3c746db78c1aff6a8fa61746a889df82bb93f42d..ad13898018d64209313c6995abef5d4d999724c3 100644
+--- a/android/src/main/java/com/reactnativereadium/reader/PositionLabelManager.kt
++++ b/android/src/main/java/com/reactnativereadium/reader/PositionLabelManager.kt
+@@ -42,10 +42,10 @@ class PositionLabelManager(
+         label.setTextColor(text)
+     }
+ 
+-    /** Shown only when it has something to say, so it costs no space when not. */
++    /** Hootshelf: never shown; the app draws its own footer. */
+     private fun show(text: String?) {
+         label.text = text
+-        label.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
++        label.visibility = View.GONE
+     }
+ 
+     /**
+diff --git a/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt
+index 5c97294f296c85e08a5296147d552cb594a19463..5e6dd1ab0f172965cf91131f1ae4df74642007e5 100644
+--- a/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt
++++ b/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt
+@@ -12,6 +12,8 @@ import android.view.LayoutInflater
+ import android.view.View
+ import android.view.ViewGroup
+ import android.widget.FrameLayout
++import androidx.core.view.ViewCompat
++import androidx.core.view.WindowInsetsCompat
+ import androidx.fragment.app.Fragment
+ import androidx.lifecycle.lifecycleScope
+ import com.reactnativereadium.R
+@@ -92,7 +94,16 @@ abstract class VisualReaderFragment : BaseReaderFragment() {
+      */
+     protected fun applyReadingMargin(@DimenRes dimen: Int) {
+         val padding = resources.getDimensionPixelSize(dimen)
+-        binding.fragmentReaderContainer.setPadding(0, padding, 0, padding)
++        val container = binding.fragmentReaderContainer
++        container.setPadding(0, padding, 0, padding)
++        // Hootshelf: the margin begins beyond the system bars, as iOS's begins beyond the
++        // safe area, and whether they are shown or not, so hiding the status bar moves no text.
++        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
++            val bars = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
++            view.setPadding(0, padding + bars.top, 0, padding + bars.bottom)
++            insets
++        }
++        ViewCompat.requestApplyInsets(container)
+     }
+ 
+ }
+\ No newline at end of file
+diff --git a/android/src/main/java/com/reactnativereadium/utils/FileSpan.kt b/android/src/main/java/com/reactnativereadium/utils/FileSpan.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ad6a30597804ced9b0871433dd39740ad3282bc
+--- /dev/null
++++ b/android/src/main/java/com/reactnativereadium/utils/FileSpan.kt
+@@ -0,0 +1,26 @@
++package com.reactnativereadium.utils
++
++import org.readium.r2.shared.publication.Locator
++
++/** Hootshelf: where a file starts and where the next one starts (1 after the last), as total progressions. */
++data class FileSpan(val start: Double, val end: Double)
++
++fun List<Locator>.fileSpanOf(locator: Locator): FileSpan? {
++    val first = indexOfFirst { it.href == locator.href }
++    if (first < 0) return null
++    val start = this[first].locations.totalProgression ?: return null
++    val end = drop(first).firstOrNull { it.href != locator.href }?.locations?.totalProgression ?: 1.0
++    return FileSpan(start, end)
++}
++
++/**
++ * Hootshelf: Readium's Kotlin navigator gives a total progression that only steps from
++ * position to position, and positions follow the file's compressed size, so in a short or
++ * repetitive book a whole file is one step. The app wants it to follow the screen.
++ */
++fun List<Locator>.withTotalProgressionWithinFile(locator: Locator): Locator {
++    val progression = locator.locations.progression ?: return locator
++    val span = fileSpanOf(locator) ?: return locator
++    val total = span.start + progression * (span.end - span.start)
++    return locator.copy(locations = locator.locations.copy(totalProgression = total))
++}
 diff --git a/ios/Reader/Common/ReaderViewController.swift b/ios/Reader/Common/ReaderViewController.swift
 index 16800d7f0fca94366cf5529da93a50e6551e5dc7..b7a8c07c088ef0b241389cc25dee7deafd9c64db 100644
 --- a/ios/Reader/Common/ReaderViewController.swift
