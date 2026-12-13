@@ -59,11 +59,11 @@ export async function stopInstance(server: ChildProcess, dataDir: string) {
 
 /**
  * Every test runs against its own fresh server instance, so tests never share
- * data and may run in any order. `libraryDir` is that server's e-book folder.
+ * data and may run in any order. `ebookDir` is that server's e-book folder.
  */
 export const test = base.extend<{
   instance: { url: string; ebookDir: string };
-  libraryDir: string;
+  ebookDir: string;
   instanceEnv: Record<string, string>;
 }>({
   instanceEnv: [{}, { option: true }],
@@ -78,7 +78,7 @@ export const test = base.extend<{
     await stub.close();
   },
   baseURL: async ({ instance }, use) => use(instance.url),
-  libraryDir: async ({ instance }, use) => use(instance.ebookDir),
+  ebookDir: async ({ instance }, use) => use(instance.ebookDir),
 });
 
 /** Creates the admin through the setup API; the page is then signed in. */

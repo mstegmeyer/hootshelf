@@ -28,10 +28,7 @@ async function uploadInDialog(page: Page, file: ReturnType<typeof epub>) {
   return dialog;
 }
 
-test("uploading an EPUB through the add dialog", async ({
-  page,
-  libraryDir,
-}) => {
+test("uploading an EPUB through the add dialog", async ({ page, ebookDir }) => {
   await setupAdmin(page);
   const dialog = await uploadInDialog(
     page,
@@ -48,7 +45,7 @@ test("uploading an EPUB through the add dialog", async ({
   await expect(book).toBeVisible();
   await expect(book.getByText("E-book", { exact: true })).toBeVisible();
   expect(
-    existsSync(join(libraryDir, "Eco, Umberto/The Name of the Rose.epub")),
+    existsSync(join(ebookDir, "Eco, Umberto/The Name of the Rose.epub")),
   ).toBe(true);
 });
 
@@ -74,7 +71,7 @@ test("the book page shows the file and downloads it", async ({ page }) => {
   expect(saved.subarray(0, 2).toString()).toBe("PK");
 });
 
-test("renaming a book moves its file", async ({ page, libraryDir }) => {
+test("renaming a book moves its file", async ({ page, ebookDir }) => {
   await setupAdmin(page);
   const book = await createBook(page, {
     title: "Name of the Rose",
@@ -97,12 +94,12 @@ test("renaming a book moves its file", async ({ page, libraryDir }) => {
   await expect(
     section.getByText("Eco, Umberto/Der Name der Rose.pdf"),
   ).toBeVisible();
-  expect(
-    existsSync(join(libraryDir, "Eco, Umberto/Der Name der Rose.pdf")),
-  ).toBe(true);
-  expect(
-    existsSync(join(libraryDir, "Eco, Umberto/Name of the Rose.pdf")),
-  ).toBe(false);
+  expect(existsSync(join(ebookDir, "Eco, Umberto/Der Name der Rose.pdf"))).toBe(
+    true,
+  );
+  expect(existsSync(join(ebookDir, "Eco, Umberto/Name of the Rose.pdf"))).toBe(
+    false,
+  );
 });
 
 test("attaching a PDF to a book on its page", async ({ page }) => {
@@ -170,7 +167,7 @@ test("an EPUB with the ISBN of a wishlist book moves it into the library", async
   await expect(book.getByText("E-book", { exact: true })).toBeVisible();
 });
 
-test("removing a file", async ({ page, libraryDir }) => {
+test("removing a file", async ({ page, ebookDir }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   const { files } = await addFile(page, book.id, pdf());
@@ -184,7 +181,7 @@ test("removing a file", async ({ page, libraryDir }) => {
   await expect(
     section.getByText("There is no e-book file of this book."),
   ).toBeVisible();
-  expect(existsSync(join(libraryDir, files[0]?.path ?? ""))).toBe(false);
+  expect(existsSync(join(ebookDir, files[0]?.path ?? ""))).toBe(false);
 });
 
 test("the e-book section in German", async ({ page }) => {
