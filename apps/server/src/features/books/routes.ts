@@ -64,7 +64,7 @@ const demoFileLimit = fileSizeLimit(demoMaxFileBytes);
 
 const limitFileSize = createMiddleware<AppEnv>(async (c, next) => {
   if (!c.var.demo) return normalFileLimit(c, next);
-  await assertRoom([dirname(c.var.db.$client.name), c.var.libraryDir]);
+  await assertRoom([dirname(c.var.db.$client.name), c.var.ebookDir]);
   return demoFileLimit(c, next);
 });
 
@@ -163,13 +163,13 @@ const BookFile = z
     format: z.enum(fileFormats),
     size: z.number().int(),
     path: z.string().openapi({
-      description: "Where the file is in the library folder",
+      description: "Where the file is in the e-book folder",
     }),
     isProtected: z.boolean().openapi({
       description: "Copy-protected (DRM): nothing is written into the file",
     }),
     missing: z.boolean().openapi({
-      description: "The file is no longer in the library folder",
+      description: "The file is no longer in the e-book folder",
     }),
   })
   .openapi("BookFile");
@@ -264,7 +264,7 @@ router.get("/uploads/:upload/cover", async (c) => {
 
 router.get("/:id/files/:fileId", async (c) => {
   const file = findFile(c.var.db, c.req.param("id"), c.req.param("fileId"));
-  const stream = createReadStream(join(c.var.libraryDir, file.path));
+  const stream = createReadStream(join(c.var.ebookDir, file.path));
   await new Promise<void>((resolve, reject) => {
     stream.once("open", () => resolve());
     stream.once("error", () =>
@@ -392,12 +392,12 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
     async (c) => {
       const { bookId, ...added } = await addBook(
         c.var.db,
-        c.var.libraryDir,
+        c.var.ebookDir,
         c.var.user.id,
         c.req.valid("json"),
       );
       return c.json(
-        { ...(await getBook(c.var.db, c.var.libraryDir, bookId)), ...added },
+        { ...(await getBook(c.var.db, c.var.ebookDir, bookId)), ...added },
         201,
       );
     },
@@ -413,7 +413,7 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
     }),
     async (c) =>
       c.json(
-        await getBook(c.var.db, c.var.libraryDir, c.req.valid("param").id),
+        await getBook(c.var.db, c.var.ebookDir, c.req.valid("param").id),
         200,
       ),
   )
@@ -446,10 +446,10 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
         id,
         c.req.valid("json"),
       );
-      await syncFiles(c.var.db, c.var.libraryDir, id, {
+      await syncFiles(c.var.db, c.var.ebookDir, id, {
         metadata: titleOrAuthorsChanged,
       });
-      return c.json(await getBook(c.var.db, c.var.libraryDir, id), 200);
+      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 200);
     },
   )
   .openapi(
@@ -482,8 +482,8 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
         throw new ApiError(400, "bad_request", "The image is too large");
       }
       await saveCover(c.var.db, id, new Uint8Array(await file.arrayBuffer()));
-      await syncFiles(c.var.db, c.var.libraryDir, id, { cover: true });
-      return c.json(await getBook(c.var.db, c.var.libraryDir, id), 200);
+      await syncFiles(c.var.db, c.var.ebookDir, id, { cover: true });
+      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 200);
     },
   )
   .openapi(
@@ -500,8 +500,8 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
     async (c) => {
       const { id } = c.req.valid("param");
       await lookUpCover(c.var.db, id);
-      await syncFiles(c.var.db, c.var.libraryDir, id, { cover: true });
-      return c.json(await getBook(c.var.db, c.var.libraryDir, id), 200);
+      await syncFiles(c.var.db, c.var.ebookDir, id, { cover: true });
+      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 200);
     },
   )
   .openapi(
@@ -521,11 +521,11 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
         c.var.db,
         id,
       );
-      await syncFiles(c.var.db, c.var.libraryDir, id, {
+      await syncFiles(c.var.db, c.var.ebookDir, id, {
         metadata: titleOrAuthorsChanged,
         cover: coverStored,
       });
-      return c.json(await getBook(c.var.db, c.var.libraryDir, id), 200);
+      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 200);
     },
   )
   .openapi(
@@ -543,7 +543,7 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
     async (c) => {
       const { id } = c.req.valid("param");
       await addCopy(c.var.db, c.var.user.id, id, c.req.valid("json"));
-      return c.json(await getBook(c.var.db, c.var.libraryDir, id), 201);
+      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 201);
     },
   )
   .openapi(
@@ -561,7 +561,7 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
     async (c) => {
       const { id, copyId } = c.req.valid("param");
       await updateCopy(c.var.db, id, copyId, c.req.valid("json"));
-      return c.json(await getBook(c.var.db, c.var.libraryDir, id), 200);
+      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 200);
     },
   )
   .openapi(
@@ -659,13 +659,13 @@ A file that is already in the library is refused with 409 \`duplicate_file\` and
       );
       await attachFile(
         c.var.db,
-        c.var.libraryDir,
+        c.var.ebookDir,
         c.var.user.id,
         id,
         upload,
         c.req.valid("query").replace,
       );
-      return c.json(await getBook(c.var.db, c.var.libraryDir, id), 201);
+      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 201);
     },
   )
   .openapi(
@@ -675,7 +675,7 @@ A file that is already in the library is refused with 409 \`duplicate_file\` and
       tags: ["Books"],
       summary: "Remove an e-book file",
       description:
-        "Deletes the file from the library folder (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened. Download a file with `GET /books/{id}/files/{fileId}`.",
+        "Deletes the file from the e-book folder (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened. Download a file with `GET /books/{id}/files/{fileId}`.",
       request: { params: FileParams },
       responses: {
         200: json(z.object({ bookKept: z.boolean() }), "The file is gone"),
@@ -685,7 +685,7 @@ A file that is already in the library is refused with 409 \`duplicate_file\` and
     async (c) => {
       const { id, fileId } = c.req.valid("param");
       return c.json(
-        await removeFile(c.var.db, c.var.libraryDir, id, fileId),
+        await removeFile(c.var.db, c.var.ebookDir, id, fileId),
         200,
       );
     },

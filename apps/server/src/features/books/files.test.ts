@@ -64,7 +64,7 @@ async function setup() {
     if (staged.status !== 201) return staged;
     return call("/books", "POST", { ...input, upload: staged.body.id });
   };
-  const onDisk = (path: string) => join(app.libraryDir, path);
+  const onDisk = (path: string) => join(app.ebookDir, path);
   const titles = async (query = "") =>
     (await call(`/books?${query}`)).body.items.map((b: Book) => b.title);
   const pageCountOf = async (id: string) =>
@@ -156,7 +156,7 @@ describe("uploading an EPUB", () => {
     expect(res.body.candidate.coverUrl).toMatch(/^https:/);
   });
 
-  it("stores the confirmed book in the library folder with the metadata written in", async () => {
+  it("stores the confirmed book in the e-book folder with the metadata written in", async () => {
     const { addFile, onDisk, call, titles } = await setup();
     const res = await addFile(
       buildEpub({ title: "Name of the Rose", authors: ["U. Eco"] }),
@@ -679,10 +679,10 @@ describe("estimating page counts", () => {
     app.db.update(book).set({ pageCount: null }).run();
     const goneFile = (await call(`/books/${gone.body.id}`)).body.files[0];
     rmSync(onDisk(goneFile.path));
-    expect(await estimateMissingPageCounts(app.db, app.libraryDir)).toBe(1);
+    expect(await estimateMissingPageCounts(app.db, app.ebookDir)).toBe(1);
     expect(await pageCountOf(added.body.id)).toBe(30);
     expect(await pageCountOf(gone.body.id)).toBeNull();
-    expect(await estimateMissingPageCounts(app.db, app.libraryDir)).toBe(0);
+    expect(await estimateMissingPageCounts(app.db, app.ebookDir)).toBe(0);
   });
 
   it("sets a page count only where there is none", async () => {
@@ -710,22 +710,22 @@ describe("estimating page counts", () => {
       { date: "2026-11-01", page: 120 },
     );
     expect(progress.status).toBe(200);
-    expect(await estimateMissingPageCounts(app.db, app.libraryDir)).toBe(0);
+    expect(await estimateMissingPageCounts(app.db, app.ebookDir)).toBe(0);
     expect(await pageCountOf(added.body.id)).toBeNull();
   });
 
   it("makes the start-up pass only once", async () => {
     const { app, addFile, pageCountOf } = await setup();
-    const dataDir = dirname(app.libraryDir);
+    const dataDir = dirname(app.ebookDir);
     const added = await addFile(buildEpub({ title: "Old", text: long }), {
       title: "Old",
     });
     app.db.update(book).set({ pageCount: null }).run();
-    await estimateMissingPageCountsOnce(app.db, dataDir, app.libraryDir);
+    await estimateMissingPageCountsOnce(app.db, dataDir, app.ebookDir);
     expect(await pageCountOf(added.body.id)).toBe(30);
     expect(existsSync(join(dataDir, "page-counts-estimated"))).toBe(true);
     app.db.update(book).set({ pageCount: null }).run();
-    await estimateMissingPageCountsOnce(app.db, dataDir, app.libraryDir);
+    await estimateMissingPageCountsOnce(app.db, dataDir, app.ebookDir);
     expect(await pageCountOf(added.body.id)).toBeNull();
   });
 });

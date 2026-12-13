@@ -9,7 +9,8 @@ export type SessionUser = Session["user"];
 type Services = {
   db: Db;
   auth: Auth;
-  libraryDir: string;
+  ebookDir: string;
+  audiobookDir: string;
   buyLink: boolean;
   demo: boolean;
 };

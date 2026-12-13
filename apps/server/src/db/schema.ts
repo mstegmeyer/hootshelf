@@ -222,7 +222,7 @@ export const copy = sqliteTable(
 
 export const fileFormats = ["epub", "pdf"] as const;
 
-/** An e-book file in the library folder. */
+/** An e-book file in the e-book folder. */
 export const bookFile = sqliteTable(
   "book_file",
   {
@@ -231,7 +231,7 @@ export const bookFile = sqliteTable(
       .notNull()
       .references(() => book.id, { onDelete: "restrict" }),
     format: text("format", { enum: fileFormats }).notNull(),
-    // Relative to the library folder, with "/" separators.
+    // Relative to the e-book folder, with "/" separators.
     path: text("path").notNull().unique(),
     size: integer("size").notNull(),
     // Of the file as it is on disk, which differs from the upload once

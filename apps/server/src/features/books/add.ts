@@ -156,7 +156,7 @@ async function storeCover(db: Db, bookId: string, coverUrl: string) {
  */
 export async function addBook(
   db: Db,
-  libraryDir: string,
+  ebookDir: string,
   userId: string,
   input: AddInput,
 ): Promise<{ bookId: string; outcome: AddOutcome; statusKept: boolean }> {
@@ -166,7 +166,7 @@ export async function addBook(
     if (input.coverUrl) await storeCover(db, bookId, input.coverUrl);
     if (!upload || !input.upload) return;
     try {
-      await attachFile(db, libraryDir, userId, bookId, upload, input.replace);
+      await attachFile(db, ebookDir, userId, bookId, upload, input.replace);
     } catch (error) {
       // A book created only to hold the file must not stay behind without it.
       if (outcome === "created") await deleteBookIfUnreferenced(db, bookId);

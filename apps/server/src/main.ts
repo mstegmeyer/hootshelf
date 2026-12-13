@@ -16,12 +16,12 @@ const config = loadConfig();
 const db = openDatabase(config.dataDir);
 const auth = createAuth(db, config);
 if (config.demo) {
-  const printed = await seedDemo(db, auth, config.libraryDir, today());
+  const printed = await seedDemo(db, auth, config.ebookDir, today());
   void addDemoCovers(db, printed);
   console.log("Demo library ready");
 }
 // Books whose EPUB arrived before page counts were estimated.
-void estimateMissingPageCountsOnce(db, config.dataDir, config.libraryDir).catch(
+void estimateMissingPageCountsOnce(db, config.dataDir, config.ebookDir).catch(
   (error) => console.warn(`Page counts not estimated: ${error}`),
 );
 const production = process.env.NODE_ENV === "production";
@@ -29,7 +29,8 @@ const production = process.env.NODE_ENV === "production";
 const server = serve(
   {
     fetch: createApp(db, auth, {
-      libraryDir: config.libraryDir,
+      ebookDir: config.ebookDir,
+      audiobookDir: config.audiobookDir,
       buyLink: config.buyLink,
       demo: config.demo,
       webRoot: production ? webRoot : undefined,

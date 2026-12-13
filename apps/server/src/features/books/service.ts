@@ -390,7 +390,7 @@ export async function librarySummary(db: Db) {
   };
 }
 
-export async function getBook(db: Db, libraryDir: string, id: string) {
+export async function getBook(db: Db, ebookDir: string, id: string) {
   const [row] = await db
     .select({ book, createdByName: user.name, genre: genreRef })
     .from(book)
@@ -450,7 +450,7 @@ export async function getBook(db: Db, libraryDir: string, id: string) {
       size: f.size,
       path: f.path,
       isProtected: f.isProtected,
-      missing: !existsSync(join(libraryDir, f.path)),
+      missing: !existsSync(join(ebookDir, f.path)),
     })),
   };
 }

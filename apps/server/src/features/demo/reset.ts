@@ -10,17 +10,17 @@ import { join } from "node:path";
 export const demoMarker = ".hootshelf-demo";
 export const coverCacheFolder = "demo-cache";
 
-type Folders = { dataDir: string; libraryDir: string };
+type Folders = { dataDir: string; ebookDir: string };
 
 /**
  * Empties both folders and marks them as the demo's. A folder that holds
  * anything without the marker is a real library, so nothing is touched then.
  */
-export function resetForDemo({ dataDir, libraryDir }: Folders): void {
-  for (const dir of [dataDir, libraryDir]) refuseUnmarked(dir);
+export function resetForDemo({ dataDir, ebookDir }: Folders): void {
+  for (const dir of [dataDir, ebookDir]) refuseUnmarked(dir);
   empty(dataDir, [demoMarker, coverCacheFolder]);
-  empty(libraryDir, [demoMarker]);
-  for (const dir of [dataDir, libraryDir]) {
+  empty(ebookDir, [demoMarker]);
+  for (const dir of [dataDir, ebookDir]) {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, demoMarker), "");
   }
@@ -30,8 +30,8 @@ export function resetForDemo({ dataDir, libraryDir }: Folders): void {
  * A start without DEMO=on ends the folders' time as the demo's, so a library
  * that grew there later is never mistaken for one the demo may empty.
  */
-export function forgetDemo({ dataDir, libraryDir }: Folders): void {
-  for (const dir of [dataDir, libraryDir]) {
+export function forgetDemo({ dataDir, ebookDir }: Folders): void {
+  for (const dir of [dataDir, ebookDir]) {
     rmSync(join(dir, demoMarker), { force: true });
   }
 }
@@ -41,7 +41,7 @@ function refuseUnmarked(dir: string): void {
   const entries = readdirSync(dir);
   if (entries.length === 0 || entries.includes(demoMarker)) return;
   throw new Error(
-    `Refusing to start in demo mode: ${dir} holds data that the demo did not create. DEMO=on empties DATA_DIR and LIBRARY_DIR on every start.`,
+    `Refusing to start in demo mode: ${dir} holds data that the demo did not create. DEMO=on empties DATA_DIR and EBOOK_DIR on every start.`,
   );
 }
 

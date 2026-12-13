@@ -29,7 +29,8 @@ export function createApp(
   db: Db,
   auth: Auth,
   options: {
-    libraryDir: string;
+    ebookDir: string;
+    audiobookDir: string;
     buyLink: boolean;
     demo: boolean;
     webRoot?: string;
@@ -40,7 +41,8 @@ export function createApp(
   app.use("/api/*", async (c, next) => {
     c.set("db", db);
     c.set("auth", auth);
-    c.set("libraryDir", options.libraryDir);
+    c.set("ebookDir", options.ebookDir);
+    c.set("audiobookDir", options.audiobookDir);
     c.set("buyLink", options.buyLink);
     c.set("demo", options.demo);
     await next();

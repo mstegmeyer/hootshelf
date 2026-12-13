@@ -20,12 +20,14 @@ export function createTestApp(env: Record<string, string> = {}) {
   const config = loadConfig({
     ...env,
     DATA_DIR: dataDir,
-    LIBRARY_DIR: join(dataDir, "library"),
+    EBOOK_DIR: join(dataDir, "ebook"),
+    AUDIOBOOK_DIR: join(dataDir, "audiobook"),
   });
   const db = openDatabase(config.dataDir);
   const auth = createAuth(db, config);
   const app = createApp(db, auth, {
-    libraryDir: config.libraryDir,
+    ebookDir: config.ebookDir,
+    audiobookDir: config.audiobookDir,
     buyLink: config.buyLink,
     demo: config.demo,
   });
@@ -70,7 +72,7 @@ export function createTestApp(env: Record<string, string> = {}) {
     app,
     auth,
     db,
-    libraryDir: config.libraryDir,
+    ebookDir: config.ebookDir,
     request,
     setupAdmin,
     signIn,

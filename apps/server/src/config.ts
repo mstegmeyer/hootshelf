@@ -15,7 +15,9 @@ export type Config = {
   port: number;
   dataDir: string;
   /** Where e-book files live; may be a synced or network folder. */
-  libraryDir: string;
+  ebookDir: string;
+  /** Where audiobook files live; may be a synced or network folder. */
+  audiobookDir: string;
   authSecret: string;
   baseUrl: string | undefined;
   /** The apps show a buy link on wishlist books unless `BUY_LINK=off`. */
@@ -26,22 +28,31 @@ export type Config = {
 
 export function folders(env = process.env): {
   dataDir: string;
-  libraryDir: string;
+  ebookDir: string;
+  audiobookDir: string;
 } {
+  if (env.LIBRARY_DIR && !env.EBOOK_DIR) {
+    throw new Error(
+      "LIBRARY_DIR is now EBOOK_DIR: rename the setting. Audiobooks go to AUDIOBOOK_DIR.",
+    );
+  }
   return {
     dataDir: resolve(env.DATA_DIR ?? "./data"),
-    libraryDir: resolve(env.LIBRARY_DIR ?? "./library"),
+    ebookDir: resolve(env.EBOOK_DIR ?? "./ebook"),
+    audiobookDir: resolve(env.AUDIOBOOK_DIR ?? "./audiobook"),
   };
 }
 
 export function loadConfig(env = process.env): Config {
-  const { dataDir, libraryDir } = folders(env);
+  const { dataDir, ebookDir, audiobookDir } = folders(env);
   mkdirSync(dataDir, { recursive: true });
-  mkdirSync(libraryDir, { recursive: true });
+  mkdirSync(ebookDir, { recursive: true });
+  mkdirSync(audiobookDir, { recursive: true });
   return {
     port: Number(env.PORT ?? 3000),
     dataDir,
-    libraryDir,
+    ebookDir,
+    audiobookDir,
     authSecret: env.AUTH_SECRET || persistedSecret(dataDir),
     baseUrl: env.BASE_URL || undefined,
     buyLink: env.BUY_LINK !== "off",

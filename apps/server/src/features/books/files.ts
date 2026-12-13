@@ -72,7 +72,7 @@ export function fillPageCount(db: Db, bookId: string, pageCount: number) {
   );
 }
 
-/** A file as it was uploaded, before it goes into the library folder. */
+/** A file as it was uploaded, before it goes into the e-book folder. */
 export type Upload = {
   format: FileFormat;
   bytes: Uint8Array;
@@ -230,7 +230,7 @@ export function safeName(text: string) {
  */
 function freePath(
   db: Db,
-  libraryDir: string,
+  ebookDir: string,
   target: { title: string; sortKey: string },
   format: FileFormat,
   file?: { id: string; path: string },
@@ -252,7 +252,7 @@ function freePath(
         ),
       )
       .get();
-    if (!takenByRow && !existsSync(join(libraryDir, path))) return path;
+    if (!takenByRow && !existsSync(join(ebookDir, path))) return path;
   }
 }
 
@@ -265,9 +265,9 @@ async function writeAtomically(path: string, bytes: Uint8Array) {
 }
 
 /** Keeps the folder tidy: an author folder goes with its last file. */
-async function removeEmptyFolder(libraryDir: string, path: string) {
-  const folder = dirname(join(libraryDir, path));
-  if (folder === libraryDir) return;
+async function removeEmptyFolder(ebookDir: string, path: string) {
+  const folder = dirname(join(ebookDir, path));
+  if (folder === ebookDir) return;
   await rmdir(folder).catch(() => {});
 }
 
@@ -314,13 +314,13 @@ async function withMetadata(
 }
 
 /**
- * Puts an uploaded file into the library folder as the book's file of its
+ * Puts an uploaded file into the e-book folder as the book's file of its
  * format, replacing one of that format when `replace` is set. A book without
  * a cover takes the EPUB's; otherwise the book's cover is written into it.
  */
 export async function attachFile(
   db: Db,
-  libraryDir: string,
+  ebookDir: string,
   userId: string,
   bookId: string,
   upload: Upload,
@@ -349,12 +349,12 @@ export async function attachFile(
     .from(bookFile)
     .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, upload.format)))
     .get();
-  const path = freePath(db, libraryDir, target, upload.format, existing);
+  const path = freePath(db, ebookDir, target, upload.format, existing);
   if (existing && existing.path !== path) {
-    await rm(join(libraryDir, existing.path), { force: true });
-    await removeEmptyFolder(libraryDir, existing.path);
+    await rm(join(ebookDir, existing.path), { force: true });
+    await removeEmptyFolder(ebookDir, existing.path);
   }
-  await writeAtomically(join(libraryDir, path), bytes);
+  await writeAtomically(join(ebookDir, path), bytes);
 
   const fields = {
     path,
@@ -380,7 +380,7 @@ export async function attachFile(
 }
 
 /** Fills the page count of books that have an unprotected EPUB and none; returns how many. */
-export async function estimateMissingPageCounts(db: Db, libraryDir: string) {
+export async function estimateMissingPageCounts(db: Db, ebookDir: string) {
   const files = db
     .select({ bookId: bookFile.bookId, path: bookFile.path })
     .from(bookFile)
@@ -395,7 +395,7 @@ export async function estimateMissingPageCounts(db: Db, libraryDir: string) {
     .all();
   let filled = 0;
   for (const file of files) {
-    const full = join(libraryDir, file.path);
+    const full = join(ebookDir, file.path);
     if (!existsSync(full)) continue;
     try {
       const { characters } = readEpub(new Uint8Array(await readFile(full)));
@@ -416,11 +416,11 @@ const estimatedMarker = "page-counts-estimated";
 export async function estimateMissingPageCountsOnce(
   db: Db,
   dataDir: string,
-  libraryDir: string,
+  ebookDir: string,
 ) {
   const marker = join(dataDir, estimatedMarker);
   if (existsSync(marker)) return;
-  await estimateMissingPageCounts(db, libraryDir);
+  await estimateMissingPageCounts(db, ebookDir);
   await writeFile(marker, "");
 }
 
@@ -432,7 +432,7 @@ export async function estimateMissingPageCountsOnce(
  */
 export async function syncFiles(
   db: Db,
-  libraryDir: string,
+  ebookDir: string,
   bookId: string,
   write: { metadata?: boolean; cover?: boolean } = {},
 ) {
@@ -443,17 +443,17 @@ export async function syncFiles(
     .where(eq(bookFile.bookId, bookId))
     .all();
   for (const file of files) {
-    if (!existsSync(join(libraryDir, file.path))) continue;
-    const path = freePath(db, libraryDir, target, file.format, file);
+    if (!existsSync(join(ebookDir, file.path))) continue;
+    const path = freePath(db, ebookDir, target, file.format, file);
     if (path !== file.path) {
-      await mkdir(dirname(join(libraryDir, path)), { recursive: true });
-      await rename(join(libraryDir, file.path), join(libraryDir, path));
+      await mkdir(dirname(join(ebookDir, path)), { recursive: true });
+      await rename(join(ebookDir, file.path), join(ebookDir, path));
       db.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
-      await removeEmptyFolder(libraryDir, file.path);
+      await removeEmptyFolder(ebookDir, file.path);
     }
     if (file.format !== "epub" || file.isProtected) continue;
     if (!write.metadata && !(write.cover && target.coverPath)) continue;
-    const full = join(libraryDir, path);
+    const full = join(ebookDir, path);
     const bytes = await withMetadata(
       db,
       bookId,
@@ -485,13 +485,13 @@ export function findFile(db: Db, bookId: string, fileId: string) {
  */
 export async function removeFile(
   db: Db,
-  libraryDir: string,
+  ebookDir: string,
   bookId: string,
   fileId: string,
 ) {
   const file = findFile(db, bookId, fileId);
-  await rm(join(libraryDir, file.path), { force: true });
-  await removeEmptyFolder(libraryDir, file.path);
+  await rm(join(ebookDir, file.path), { force: true });
+  await removeEmptyFolder(ebookDir, file.path);
   db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
   const { kept } = await deleteBookIfUnreferenced(db, bookId);
   return { bookKept: kept };

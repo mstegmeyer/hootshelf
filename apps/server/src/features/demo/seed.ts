@@ -71,7 +71,7 @@ async function createPlaces(db: Db): Promise<Record<Place, string>> {
 export async function seedDemo(
   db: Db,
   auth: Auth,
-  libraryDir: string,
+  ebookDir: string,
   today: string,
 ): Promise<{ bookId: string; isbn: string }[]> {
   const people = await createDemoAccounts(auth);
@@ -96,7 +96,7 @@ export async function seedDemo(
 
   // Books are added one millisecond apart so the Library keeps this order.
   const add = async (key: string, input: Parameters<typeof addBook>[3]) => {
-    const { bookId } = await addBook(db, libraryDir, mara, input);
+    const { bookId } = await addBook(db, ebookDir, mara, input);
     bookIds.set(key, bookId);
     await new Promise((resolve) => setTimeout(resolve, 2));
     return bookId;

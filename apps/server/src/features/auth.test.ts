@@ -117,7 +117,8 @@ describe("auth", () => {
       const auth = createAuth(db, {
         port: 0,
         dataDir: "",
-        libraryDir: "",
+        ebookDir: "",
+        audiobookDir: "",
         authSecret: "a-test-secret-that-is-long-enough",
         baseUrl,
         buyLink: true,
