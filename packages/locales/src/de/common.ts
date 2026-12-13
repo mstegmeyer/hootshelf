@@ -36,6 +36,9 @@ export default {
     hours: "Stunden",
     minutes: "Minuten",
     seconds: "Sekunden",
+    hoursUnit: "Std.",
+    minutesUnit: "Min.",
+    secondsUnit: "Sek.",
   },
   errors: {
     generic: "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",

@@ -48,10 +48,16 @@ export function TimeField({
   };
 
   const units: { key: keyof Parts; name: string; unit: string }[] = [
-    { key: "hours", name: t("time.hours"), unit: "h" },
-    { key: "minutes", name: t("time.minutes"), unit: "min" },
+    { key: "hours", name: t("time.hours"), unit: t("time.hoursUnit") },
+    { key: "minutes", name: t("time.minutes"), unit: t("time.minutesUnit") },
     ...(withSeconds
-      ? [{ key: "seconds" as const, name: t("time.seconds"), unit: "s" }]
+      ? [
+          {
+            key: "seconds" as const,
+            name: t("time.seconds"),
+            unit: t("time.secondsUnit"),
+          },
+        ]
       : []),
   ];
 

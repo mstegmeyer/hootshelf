@@ -34,6 +34,9 @@ const common = {
     hours: "Hours",
     minutes: "Minutes",
     seconds: "Seconds",
+    hoursUnit: "h",
+    minutesUnit: "min",
+    secondsUnit: "s",
   },
   errors: {
     generic: "Something went wrong. Please try again.",
