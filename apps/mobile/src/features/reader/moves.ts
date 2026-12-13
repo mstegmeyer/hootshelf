@@ -59,7 +59,7 @@ export function moved<P>(
   }
   if (now <= moves.reflowUntil) {
     return {
-      moves: { ...moves, last: place, backTo: null },
+      moves: { ...moves, last: place },
       save: true,
       turned: false,
     };

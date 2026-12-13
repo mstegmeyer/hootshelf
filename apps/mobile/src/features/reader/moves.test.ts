@@ -67,19 +67,20 @@ test("an announced jump survives the opening event, and its arrival is not a tur
   expect(arrival.moves.pending).toBeNull();
 });
 
-test("every event inside a reflow window is not a turn and keeps no way back", () => {
-  const m = reflowed(opened(), 100);
-  const first = moved(m, "p2", 200);
-  const second = moved(first.moves, "p3", 900);
+test("every event inside a reflow window is not a turn and keeps the way back", () => {
+  const away = moved(jumped(opened(), true, 50), "p9", 60).moves;
+  const m = reflowed(away, 100);
+  const first = moved(m, "p9b", 200);
+  const second = moved(first.moves, "p9c", 900);
   for (const result of [first, second]) {
     expect([result.save, result.turned, result.moves.backTo]).toEqual([
       true,
       false,
-      null,
+      "p1",
     ]);
   }
-  const after = moved(second.moves, "p4", 1101);
-  expect(after.turned).toBe(true);
+  const after = moved(second.moves, "p10", 1101);
+  expect([after.turned, after.moves.backTo]).toEqual([true, null]);
 });
 
 test("a jump announced during a reflow window still arrives as a jump with its way back", () => {
