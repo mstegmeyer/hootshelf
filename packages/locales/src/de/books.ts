@@ -49,17 +49,8 @@ export default {
     submit: "Hinzufügen",
     submitNext: "Hinzufügen und nächstes",
     added: "„{{title}}“ wurde hinzugefügt.",
-    known: {
-      library:
-        "„{{title}}“ war schon bekannt. Es ist jetzt in eurer Bibliothek.",
-      borrowed:
-        "„{{title}}“ war schon bekannt. Es steht jetzt unter Ausgeliehen.",
-      "reading-list":
-        "„{{title}}“ war schon bekannt. Es ist jetzt auf deiner Leseliste.",
-      ebook: "„{{title}}“ war schon bekannt. Das E-Book wurde hinzugefügt.",
-    },
     statusKept:
-      "„{{title}}“ war schon bekannt und hat bereits einen Lesestatus von dir. Der bleibt, wie er ist.",
+      "„{{title}}“ hat bereits einen Lesestatus von dir. Der bleibt, wie er ist.",
     close: "Schließen",
   },
   lookup: {
@@ -131,14 +122,22 @@ export default {
   same: {
     title: "Dasselbe Buch?",
     text: "Ein Buch mit diesem Titel und dieser Autorin oder diesem Autor ist unter einer anderen ISBN schon bekannt, etwa als andere Ausgabe.",
+    textNoIsbn:
+      "Ein Buch mit diesem Titel und dieser Autorin oder diesem Autor gibt es schon in eurer Bibliothek.",
     attach: "Zu diesem Buch hinzufügen",
     separate: "Als eigenes Buch behalten",
   },
   duplicate: {
     title: "Dieses Buch ist schon in eurer Bibliothek",
+    knownTitle: "Dieses Buch ist schon bekannt",
     noCopies:
       "Dieses Buch ist schon bekannt, aber ihr habt noch kein Exemplar davon.",
+    borrowedFrom: "Geliehen von {{name}} seit {{date}}",
+    reading: "Dein Status: {{status}}",
+    readingUnchanged:
+      "Dieses Buch hat bereits einen Lesestatus von dir, der bleibt, wie er ist.",
     addCopy: "Weiteres Exemplar hinzufügen",
+    addToBook: "Zu diesem Buch hinzufügen",
     skip: "Überspringen",
     open: "Buch öffnen",
   },

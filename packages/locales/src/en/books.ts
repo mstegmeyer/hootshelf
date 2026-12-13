@@ -47,15 +47,8 @@ const books = {
     submit: "Add",
     submitNext: "Add and enter next",
     added: "“{{title}}” was added.",
-    known: {
-      library: "“{{title}}” was already known. It is now in your library.",
-      borrowed: "“{{title}}” was already known. It is now under Borrowed.",
-      "reading-list":
-        "“{{title}}” was already known. It is now on your reading list.",
-      ebook: "“{{title}}” was already known. The e-book was added to it.",
-    },
     statusKept:
-      "“{{title}}” was already known and already has a reading status of yours, so that was left as it is.",
+      "“{{title}}” already has a reading status of yours, so that was left as it is.",
     close: "Close",
   },
   lookup: {
@@ -127,13 +120,20 @@ const books = {
   same: {
     title: "Same book?",
     text: "A book with this title and author is already known under another ISBN, for example as another edition.",
+    textNoIsbn: "A book with this title and author is already in your library.",
     attach: "Add to that book",
     separate: "Keep as a separate book",
   },
   duplicate: {
     title: "This book is already in your library",
+    knownTitle: "This book is already known",
     noCopies: "This book is already known, but you have no copy of it yet.",
+    borrowedFrom: "Borrowed from {{name}} since {{date}}",
+    reading: "Your status: {{status}}",
+    readingUnchanged:
+      "This book already has a reading status of yours, so that will stay as it is.",
     addCopy: "Add another copy",
+    addToBook: "Add to this book",
     skip: "Skip",
     open: "Open the book",
   },
