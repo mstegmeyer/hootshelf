@@ -8,7 +8,6 @@ import { localDb } from "../../local-db.ts";
 import { colors } from "../../theme.ts";
 import { lookupIsbn, useAddBook } from "../books/add-book-flow.ts";
 import { Problem } from "../books/add-book-sheet.tsx";
-import { AddQuestion } from "../books/add-question.tsx";
 import { reportAdded } from "../books/added.ts";
 import { SecondaryButton, TextButton } from "../connect/form-controls.tsx";
 import { errorCode, useErrorMessage } from "../server/call.ts";
@@ -65,11 +64,10 @@ export function ConfirmToAddSheet() {
   const code = errorCode(lookup.error);
 
   let content: ReactNode;
-  if (flow.question) {
-    content = <AddQuestion flow={flow} onSkip={discard} />;
-  } else if (lookup.data) {
+  if (lookup.data) {
     content = (
       <FoundCard
+        key={`${lookup.data.isbn13 ?? ""}:${lookup.data.title}:${lookup.data.matches.map((m) => m.book.id).join(",")}`}
         candidate={lookup.data}
         flow={flow}
         genreId={genreId}

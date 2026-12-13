@@ -34,7 +34,7 @@ import {
   useAddBook,
 } from "../books/add-book-flow.ts";
 import { Problem } from "../books/add-book-sheet.tsx";
-import { AddQuestion, KnownBook } from "../books/add-question.tsx";
+import { KnownBook } from "../books/add-question.tsx";
 import {
   reportAdded,
   reportMessage,
@@ -182,7 +182,6 @@ export function ScanScreen() {
   const showing =
     lookup.isPending ||
     lookup.data !== undefined ||
-    flow.question !== undefined ||
     (offline?.isbn13 != null && offline.bookId === null);
 
   const onCode = (code: string) => {
@@ -227,11 +226,10 @@ export function ScanScreen() {
   const code = errorCode(lookup.error);
 
   let sheet: ReactNode;
-  if (flow.question) {
-    sheet = <AddQuestion flow={flow} onSkip={() => lookup.reset()} />;
-  } else if (lookup.data) {
+  if (lookup.data) {
     sheet = (
       <FoundCard
+        key={`${lookup.data.isbn13 ?? ""}:${lookup.data.title}:${lookup.data.matches.map((m) => m.book.id).join(",")}`}
         candidate={lookup.data}
         flow={flow}
         genreId={genreId}

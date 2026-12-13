@@ -8,6 +8,8 @@
   },
   "include": [
     "src/data",
+    "src/features/books/match-plan.ts",
+    "src/features/books/match-plan.test.ts",
     "src/features/connect/server.ts",
     "src/features/connect/server.test.ts",
     "src/features/demo/demo.ts",

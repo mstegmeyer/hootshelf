@@ -22,6 +22,8 @@ import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { Toolbar } from "../shell/toolbar";
 import {
+  type AddBookFlow,
+  type BookMatch,
   type BookPayload,
   type Candidate,
   fromCandidate,
@@ -32,11 +34,18 @@ import {
   useBookErrorMessage,
 } from "./add-book-flow.ts";
 import { EbookUpload } from "./add-book-upload.tsx";
-import { AddQuestion, KnownBook } from "./add-question.tsx";
+import { MatchesChoice } from "./add-question.tsx";
 import { reportAdded } from "./added.ts";
 import { BookCover } from "./book-cover.tsx";
 import { BookFormFields, useBookForm } from "./book-form.tsx";
 import { CandidateCard } from "./candidate.tsx";
+import {
+  extraIsbns,
+  hasReadingUnchanged,
+  isbnMatchOf,
+  matchesToChoose,
+  replacesExistingFile,
+} from "./match-plan.ts";
 import { type Ownership, OwnershipFields } from "./ownership.tsx";
 
 type Tab = "isbn" | "search" | "manual" | "upload";
@@ -79,11 +88,10 @@ export function AddBookSheet() {
   const [ebook, setEbook] = useState<Staged>();
   const [intent, setIntent] = useState<Intent>("add");
   const [added, setAdded] = useState<string>();
-  const [notice, setNotice] = useState<string>();
   const unlisted = useRef(false);
 
   const startNext = () => {
-    flow.skip();
+    flow.reset();
     setEbook(undefined);
     setTab("isbn");
     setIsbnKey((key) => key + 1);
@@ -96,7 +104,7 @@ export function AddBookSheet() {
         ? borrowed
         : undefined,
     ebook,
-    onAdded: (message, known) => {
+    onAdded: (message) => {
       reportAdded(message);
       setEbook(undefined);
       if (entry && !unlisted.current) {
@@ -104,8 +112,7 @@ export function AddBookSheet() {
         removeToAdd(localDb, entry.seq);
       }
       if (intent === "add") {
-        if (known) setNotice(message);
-        else router.back();
+        router.back();
         return;
       }
       setAdded(message);
@@ -114,55 +121,60 @@ export function AddBookSheet() {
   });
   const skip = () => (intent === "add" ? router.back() : startNext());
 
-  const submit = (payload: BookPayload, next: Intent) => {
+  const createBook = (payload: BookPayload, next: Intent) => {
     setIntent(next);
     setAdded(undefined);
-    flow.submit(payload);
+    flow.create(payload);
+  };
+  const addToMatch = (
+    match: BookMatch,
+    isbn13: string | null,
+    next: Intent,
+  ) => {
+    setIntent(next);
+    setAdded(undefined);
+    flow.addToMatch(match, isbn13);
   };
 
-  const footer = (payload: () => BookPayload, complete = true) => (
+  const manualFooter = (payload: () => BookPayload, complete = true) => (
     <View style={styles.footer}>
-      {ebook ? (
-        <View style={styles.withFile}>
-          <Text style={styles.text}>
-            {t("upload.withFile", {
-              name: ebook.name,
-              size: format.fileSize(ebook.size),
-            })}
-          </Text>
-          <TextButton
-            label={t("upload.removeFile")}
-            onPress={() => setEbook(undefined)}
-          />
-        </View>
-      ) : (
-        <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
-      )}
-      <RefusalText
-        message={flow.personMissing ? t("add.choosePerson") : null}
+      <OwnershipOrFile
+        ebook={ebook}
+        onRemoveFile={() => setEbook(undefined)}
+        flow={flow}
+        format={format}
+        bookErrorMessage={bookErrorMessage}
       />
-      <RefusalText message={flow.error ? bookErrorMessage(flow.error) : null} />
       <PrimaryButton
         label={t("add.submitNext")}
         busy={flow.isPending && intent === "next"}
         disabled={!complete || flow.isPending}
-        onPress={() => submit(payload(), "next")}
+        onPress={() => createBook(payload(), "next")}
       />
       <SecondaryButton
         label={t("add.submit")}
         disabled={!complete || flow.isPending}
-        onPress={() => submit(payload(), "add")}
+        onPress={() => createBook(payload(), "add")}
       />
     </View>
   );
 
-  const addFound = (candidate: Candidate) => (
-    <FoundFooter
-      key={`${candidate.isbn13}${candidate.title}`}
+  const renderCandidateActions = (
+    candidate: Candidate,
+    toPayload: (candidate: Candidate) => BookPayload,
+  ) => (
+    <CandidateActions
+      key={`${candidate.isbn13 ?? ""}:${candidate.title}:${candidate.matches.map((m) => m.book.id).join(",")}`}
       candidate={candidate}
-    >
-      {(genreId) => footer(() => ({ ...fromCandidate(candidate), genreId }))}
-    </FoundFooter>
+      payload={toPayload(candidate)}
+      ebook={ebook}
+      onRemoveFile={() => setEbook(undefined)}
+      flow={flow}
+      intent={intent}
+      onCreate={createBook}
+      onAddToMatch={addToMatch}
+      onSkip={skip}
+    />
   );
 
   const openManual = (values: Partial<BookPayload>) => {
@@ -176,54 +188,32 @@ export function AddBookSheet() {
   });
   const lookupProps: LookupProps = {
     onNotRight: (candidate) => openManual(fromCandidate(candidate)),
-    onManual: (isbn) => {
+    onManual: (entered) => {
       flow.prefillFormat(null);
-      openManual(isbn ? { isbns: [isbn] } : {});
+      openManual(entered ? { isbns: [entered] } : {});
     },
-    onFound: flow.prefillFormat,
-    children: addFound,
+    onFound: (candidate) => {
+      flow.reset();
+      flow.prefillFormat(candidate);
+    },
+    children: (candidate) => renderCandidateActions(candidate, fromCandidate),
   };
 
-  let content: ReactNode;
-  if (notice) {
-    content = (
-      <>
-        <Text style={styles.text} accessibilityLiveRegion="polite">
-          {notice}
-        </Text>
-        <PrimaryButton label={t("add.close")} onPress={() => router.back()} />
-      </>
-    );
-  } else if (flow.question?.code === "format_exists" && ebook) {
-    const { question } = flow;
-    content = (
-      <KnownBook
-        bookId={question.bookId}
-        title={t("upload.replaceTitle", { format: ebook.format.toUpperCase() })}
+  return (
+    <>
+      <Stack.Screen options={{ title: t("add.title") }} />
+      <Toolbar placement="left">
+        <Toolbar.Button onPress={() => router.back()}>
+          {t("common:form.cancel")}
+        </Toolbar.Button>
+      </Toolbar>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
       >
-        <Text style={styles.text}>{t("upload.replaceText")}</Text>
-        <RefusalText
-          message={flow.error ? bookErrorMessage(flow.error) : null}
-        />
-        <View style={styles.footer}>
-          <PrimaryButton
-            label={t("upload.replace")}
-            busy={flow.isPending}
-            onPress={() => flow.answer({ replace: true })}
-          />
-          <SecondaryButton
-            label={t("upload.skip")}
-            disabled={flow.isPending}
-            onPress={skip}
-          />
-        </View>
-      </KnownBook>
-    );
-  } else if (flow.question) {
-    content = <AddQuestion flow={flow} onSkip={skip} />;
-  } else {
-    content = (
-      <>
         <SegmentedControl
           label={t("add.title")}
           value={tab}
@@ -245,69 +235,183 @@ export function AddBookSheet() {
         {tab === "search" && <TitleSearch {...lookupProps} />}
         {tab === "manual" && (
           <ManualEntry key={manual.key} values={manual.values}>
-            {(payload, complete) => footer(payload, complete)}
+            {(payload, complete) => manualFooter(payload, complete)}
           </ManualEntry>
         )}
         {tab === "upload" && (
           <EbookUpload
             staged={ebook}
-            onStaged={setEbook}
+            onStaged={(staged) => {
+              flow.reset();
+              setEbook(staged);
+            }}
             onNotRight={(candidate) => openManual(fromEbook(candidate))}
             onOpenBook={(bookId) => {
               router.dismissAll();
               router.push({ pathname: "/books/[id]", params: { id: bookId } });
             }}
           >
-            {(candidate) => (
-              <FoundFooter
-                key={`${candidate.isbn13}${candidate.title}`}
-                candidate={candidate}
-              >
-                {(genreId) =>
-                  footer(() => ({ ...fromEbook(candidate), genreId }))
-                }
-              </FoundFooter>
-            )}
+            {(candidate) => renderCandidateActions(candidate, fromEbook)}
           </EbookUpload>
         )}
-      </>
-    );
-  }
-
-  return (
-    <>
-      <Stack.Screen options={{ title: t("add.title") }} />
-      <Toolbar placement="left">
-        <Toolbar.Button onPress={() => router.back()}>
-          {t("common:form.cancel")}
-        </Toolbar.Button>
-      </Toolbar>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-      >
-        {content}
       </ScrollView>
     </>
   );
 }
 
-/** The genre for a book a lookup found, prefilled with the guess. */
-function FoundFooter({
+function CandidateActions({
   candidate,
-  children,
+  payload,
+  ebook,
+  onRemoveFile,
+  flow,
+  intent,
+  onCreate,
+  onAddToMatch,
+  onSkip,
 }: {
   candidate: Candidate;
-  children: (genreId: string | null) => ReactNode;
+  payload: BookPayload;
+  ebook: Staged | undefined;
+  onRemoveFile: () => void;
+  flow: AddBookFlow;
+  intent: Intent;
+  onCreate: (payload: BookPayload, intent: Intent) => void;
+  onAddToMatch: (
+    match: BookMatch,
+    isbn13: string | null,
+    intent: Intent,
+  ) => void;
+  onSkip: () => void;
 }) {
+  const { t } = useTranslation("books");
+  const format = useFormat();
+  const bookErrorMessage = useBookErrorMessage();
+  const choices = matchesToChoose(candidate.matches);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => choices[0]?.book.id ?? null,
+  );
   const [genreId, setGenreId] = useState(candidate.genreId);
+  const selectedMatch =
+    choices.find((match) => match.book.id === selectedId) ?? null;
+  const isExactIsbn = isbnMatchOf(candidate.matches) !== null;
+  const replacesFile =
+    selectedMatch !== null &&
+    ebook !== undefined &&
+    replacesExistingFile(selectedMatch, ebook);
+  const readingKept = hasReadingUnchanged(selectedMatch, flow.ownership, ebook);
+  const nothingToAdd =
+    selectedMatch !== null &&
+    readingKept &&
+    extraIsbns(selectedMatch, candidate.isbn13) === null;
+
+  const submitLabel = !selectedMatch
+    ? t("add.submit")
+    : replacesFile
+      ? t("upload.replace")
+      : isExactIsbn
+        ? !ebook &&
+          flow.ownership.kind === "library" &&
+          selectedMatch.copies.length > 0
+          ? t("duplicate.addCopy")
+          : t("duplicate.addToBook")
+        : t("same.attach");
+
+  return (
+    <View style={styles.footer}>
+      {candidate.matches.length > 0 && (
+        <MatchesChoice
+          matches={candidate.matches}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          hasIsbn={candidate.isbn13 !== null}
+        />
+      )}
+      {!selectedMatch && <GenreRow value={genreId} onChange={setGenreId} />}
+      {replacesFile && ebook && (
+        <View style={styles.notice}>
+          <Text style={styles.noticeTitle}>
+            {t("upload.replaceTitle", { format: ebook.format.toUpperCase() })}
+          </Text>
+          <Text style={styles.noticeText}>{t("upload.replaceText")}</Text>
+        </View>
+      )}
+      <OwnershipOrFile
+        ebook={ebook}
+        onRemoveFile={onRemoveFile}
+        flow={flow}
+        format={format}
+        bookErrorMessage={bookErrorMessage}
+      />
+      {readingKept && (
+        <Text style={styles.muted}>{t("duplicate.readingUnchanged")}</Text>
+      )}
+      {selectedMatch ? (
+        <>
+          <PrimaryButton
+            label={submitLabel}
+            busy={flow.isPending}
+            disabled={flow.isPending || nothingToAdd}
+            onPress={() => onAddToMatch(selectedMatch, candidate.isbn13, "add")}
+          />
+          <SecondaryButton
+            label={t("duplicate.skip")}
+            disabled={flow.isPending}
+            onPress={onSkip}
+          />
+        </>
+      ) : (
+        <>
+          <PrimaryButton
+            label={t("add.submitNext")}
+            busy={flow.isPending && intent === "next"}
+            disabled={flow.isPending}
+            onPress={() => onCreate({ ...payload, genreId }, "next")}
+          />
+          <SecondaryButton
+            label={t("add.submit")}
+            disabled={flow.isPending}
+            onPress={() => onCreate({ ...payload, genreId }, "add")}
+          />
+        </>
+      )}
+    </View>
+  );
+}
+
+function OwnershipOrFile({
+  ebook,
+  onRemoveFile,
+  flow,
+  format,
+  bookErrorMessage,
+}: {
+  ebook: Staged | undefined;
+  onRemoveFile: () => void;
+  flow: AddBookFlow;
+  format: ReturnType<typeof useFormat>;
+  bookErrorMessage: (error: Error) => string;
+}) {
+  const { t } = useTranslation("books");
   return (
     <>
-      {!candidate.bookId && <GenreRow value={genreId} onChange={setGenreId} />}
-      {children(genreId)}
+      {ebook ? (
+        <View style={styles.withFile}>
+          <Text style={styles.text}>
+            {t("upload.withFile", {
+              name: ebook.name,
+              size: format.fileSize(ebook.size),
+            })}
+          </Text>
+          <TextButton label={t("upload.removeFile")} onPress={onRemoveFile} />
+        </View>
+      ) : (
+        <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
+      )}
+      <RefusalText
+        message={flow.personMissing ? t("add.choosePerson") : null}
+      />
+      <RefusalText message={flow.error ? bookErrorMessage(flow.error) : null} />
     </>
   );
 }
@@ -563,6 +667,20 @@ const styles = StyleSheet.create({
   text: { fontSize: 14, lineHeight: 20, color: colors.ink },
   muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   added: { fontSize: 14, lineHeight: 20, color: colors.accent },
+  notice: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: colors.sidebar,
+    gap: 4,
+  },
+  noticeTitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+  noticeText: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
   problem: { gap: 12 },
   result: {
     flexDirection: "row",

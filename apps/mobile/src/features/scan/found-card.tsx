@@ -1,22 +1,30 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { colors } from "../../theme.ts";
 import {
   type AddBookFlow,
   type Candidate,
   fromCandidate,
   useBookErrorMessage,
 } from "../books/add-book-flow.ts";
+import { MatchesChoice } from "../books/add-question.tsx";
 import { ScannedBook } from "../books/candidate.tsx";
+import {
+  extraIsbns,
+  hasReadingUnchanged,
+  isbnMatchOf,
+  matchesToChoose,
+} from "../books/match-plan.ts";
 import { OwnershipFields } from "../books/ownership.tsx";
 import { PrimaryButton } from "../connect/form-controls.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 
 /**
- * The book a lookup found with the genre guess, where it goes and the button
- * that adds it, as the scan board's card. A book the library has already
- * keeps its genre, so there is none to choose.
+ * The book a lookup found with any matching books in the library, the genre
+ * guess (when creating a new book), where it goes and the button that adds it,
+ * as the scan board's card.
  */
 export function FoundCard({
   candidate,
@@ -36,21 +44,60 @@ export function FoundCard({
 }) {
   const { t } = useTranslation("books");
   const bookErrorMessage = useBookErrorMessage();
+  const choices = matchesToChoose(candidate.matches);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => choices[0]?.book.id ?? null,
+  );
+  const selectedMatch =
+    choices.find((match) => match.book.id === selectedId) ?? null;
+  const isExactIsbn = isbnMatchOf(candidate.matches) !== null;
+  const readingKept = hasReadingUnchanged(
+    selectedMatch,
+    flow.ownership,
+    undefined,
+  );
+  const nothingToAdd =
+    selectedMatch !== null &&
+    readingKept &&
+    extraIsbns(selectedMatch, candidate.isbn13) === null;
+
+  const buttonLabel = !selectedMatch
+    ? addLabel
+    : isExactIsbn
+      ? flow.ownership.kind === "library" && selectedMatch.copies.length > 0
+        ? t("duplicate.addCopy")
+        : t("duplicate.addToBook")
+      : t("same.attach");
+
   return (
     <>
       <ScannedBook candidate={candidate} />
-      {!candidate.bookId && (
-        <GenreRow value={genreId} onChange={onGenreChange} />
+      {candidate.matches.length > 0 && (
+        <MatchesChoice
+          matches={candidate.matches}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          hasIsbn={candidate.isbn13 !== null}
+        />
       )}
+      {!selectedMatch && <GenreRow value={genreId} onChange={onGenreChange} />}
       <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
+      {readingKept && (
+        <Text style={styles.muted}>{t("duplicate.readingUnchanged")}</Text>
+      )}
       <RefusalText
         message={flow.personMissing ? t("add.choosePerson") : null}
       />
       <RefusalText message={flow.error ? bookErrorMessage(flow.error) : null} />
       <PrimaryButton
-        label={addLabel}
+        label={buttonLabel}
         busy={flow.isPending}
-        onPress={() => flow.submit({ ...fromCandidate(candidate), genreId })}
+        disabled={flow.isPending || nothingToAdd}
+        onPress={() =>
+          selectedMatch
+            ? flow.addToMatch(selectedMatch, candidate.isbn13)
+            : flow.create({ ...fromCandidate(candidate), genreId })
+        }
       />
       <View style={styles.actions}>{children}</View>
     </>
@@ -59,4 +106,5 @@ export function FoundCard({
 
 const styles = StyleSheet.create({
   actions: { flexDirection: "row", justifyContent: "space-evenly", gap: 8 },
+  muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
 });

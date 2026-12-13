@@ -1,68 +1,17 @@
-import { useMutation } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { getBook } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { PrimaryButton, SecondaryButton } from "../connect/form-controls.tsx";
 import { formatPath } from "../locations/path.ts";
-import { callServer, useErrorMessage } from "../server/call.ts";
-import { RefusalText } from "../shell/sheet.tsx";
-import { type AddBookFlow, useBookErrorMessage } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
-import { type CopyFormat, FormatRow } from "./ownership.tsx";
-
-/** "Already in your library?" and "Same book?", once the server asks. */
-export function AddQuestion({
-  flow,
-  onSkip,
-}: {
-  flow: AddBookFlow;
-  onSkip: () => void;
-}) {
-  const { t } = useTranslation("books");
-  const bookErrorMessage = useBookErrorMessage();
-  const { question } = flow;
-  if (question?.code === "isbn_taken") {
-    return (
-      <AlreadyInLibrary
-        bookId={question.bookId}
-        locationId={flow.ownership.locationId}
-        format={flow.ownership.format}
-        onAdded={flow.addedCopy}
-        onSkip={() => {
-          flow.skip();
-          onSkip();
-        }}
-      />
-    );
-  }
-  if (question?.code !== "same_book") return null;
-  return (
-    <KnownBook bookId={question.bookId} title={t("same.title")}>
-      <Text style={styles.text}>{t("same.text")}</Text>
-      <RefusalText message={flow.error ? bookErrorMessage(flow.error) : null} />
-      <View style={styles.buttons}>
-        <PrimaryButton
-          label={t("same.attach")}
-          busy={flow.isPending}
-          onPress={() => flow.answer({ attachTo: question.bookId })}
-        />
-        <SecondaryButton
-          label={t("same.separate")}
-          disabled={flow.isPending}
-          onPress={() => flow.answer({ keepSeparate: true })}
-        />
-      </View>
-    </KnownBook>
-  );
-}
+import { type BookMatch, isbnMatchOf, matchesToChoose } from "./match-plan.ts";
 
 /**
- * A book the system already has, with where its copies are, from the phone's
- * copy; the question shows without it until a refresh brings the book.
+ * A book the system already has, from the phone's local copy; used by the
+ * offline scanner when the server cannot be reached.
  */
 export function KnownBook({
   bookId,
@@ -125,55 +74,169 @@ export function KnownBook({
   );
 }
 
-/** Shown when the ISBN belongs to a book the household already has. */
-function AlreadyInLibrary({
-  bookId,
-  locationId,
-  format: initialFormat,
-  onAdded,
-  onSkip,
-}: {
-  bookId: string;
-  locationId: string | null;
-  /** The new copy's format as the lookup found it. */
-  format: CopyFormat | null;
-  onAdded: (title: string) => void;
-  onSkip: () => void;
-}) {
-  const { t } = useTranslation("books");
-  const errorMessage = useErrorMessage();
-  const [format, setFormat] = useState(initialFormat);
-  const addCopy = useMutation({
-    mutationFn: () =>
-      callServer((api) =>
-        api.books[":id"].copies.$post({
-          param: { id: bookId },
-          json: { locationId, format },
-        }),
-      ),
-    onSuccess: (updated) => onAdded(updated.title),
-  });
+/** A matched book from `matches`, with what the household has of it. */
+export function MatchCard({ match }: { match: BookMatch }) {
+  const { t } = useTranslation(["books", "reading"]);
+  const format = useFormat();
+  const { book, copies, files, borrowed, reading } = match;
+  const fileLabels = files.map((file) =>
+    file.format === "audio"
+      ? t("books:audiobook.title")
+      : file.format.toUpperCase(),
+  );
+  const hasNothingOwned =
+    copies.length === 0 && files.length === 0 && !borrowed;
 
   return (
-    <KnownBook bookId={bookId} title={t("duplicate.title")}>
-      <FormatRow value={format} onChange={setFormat} />
-      <RefusalText
-        message={addCopy.error ? errorMessage(addCopy.error) : null}
+    <View style={styles.card}>
+      <BookCover
+        id={book.id}
+        title={book.title}
+        authors={book.authors}
+        thumbnailUrl={book.thumbnailUrl}
+        size="small"
+        width={56}
       />
-      <View style={styles.buttons}>
-        <PrimaryButton
-          label={t("duplicate.addCopy")}
-          busy={addCopy.isPending}
-          onPress={() => addCopy.mutate()}
-        />
-        <SecondaryButton label={t("duplicate.skip")} onPress={onSkip} />
+      <View style={styles.cardText}>
+        <Text style={styles.title}>{book.title}</Text>
+        {book.authors.length > 0 && (
+          <Text style={styles.authors}>{book.authors.join(", ")}</Text>
+        )}
+        {hasNothingOwned && (
+          <Text style={styles.copy}>{t("books:duplicate.noCopies")}</Text>
+        )}
+        {copies.length > 0 && (
+          <View style={styles.copies}>
+            {copies.map((copy) => (
+              <Text key={copy.id} style={styles.copy}>
+                {copy.loan
+                  ? t("books:copies.lentTo", {
+                      name: copy.loan.contactName,
+                      date: format.day(copy.loan.startedOn),
+                    })
+                  : copy.location
+                    ? formatPath(copy.location.path)
+                    : t("books:copies.noLocation")}
+              </Text>
+            ))}
+          </View>
+        )}
+        {fileLabels.length > 0 && (
+          <Text style={styles.copy}>{fileLabels.join(" · ")}</Text>
+        )}
+        {borrowed && (
+          <Text style={styles.copy}>
+            {t("books:duplicate.borrowedFrom", {
+              name: borrowed.contactName,
+              date: format.day(borrowed.startedOn),
+            })}
+          </Text>
+        )}
+        {reading && (
+          <Text style={styles.copy}>
+            {t("books:duplicate.reading", {
+              status: t(`reading:statuses.${reading.status}`),
+            })}
+          </Text>
+        )}
       </View>
-    </KnownBook>
+    </View>
+  );
+}
+
+/**
+ * Shown when a lookup or upload matches books in the library: either an exact
+ * ISBN match (can only add to it) or title-and-author matches (choose between
+ * adding to one of them and keeping a separate book).
+ */
+export function MatchesChoice({
+  matches,
+  selectedId,
+  onSelect,
+  hasIsbn,
+}: {
+  matches: BookMatch[];
+  /** The match chosen to add to, or null to create a separate book. */
+  selectedId: string | null;
+  onSelect: (bookId: string | null) => void;
+  hasIsbn: boolean;
+}) {
+  const { t } = useTranslation("books");
+  const isbnMatch = isbnMatchOf(matches);
+  if (isbnMatch) {
+    const owned = isbnMatch.copies.length > 0 || isbnMatch.files.length > 0;
+    return (
+      <View style={styles.known}>
+        <Text style={styles.heading} accessibilityRole="header">
+          {owned ? t("duplicate.title") : t("duplicate.knownTitle")}
+        </Text>
+        <MatchCard match={isbnMatch} />
+      </View>
+    );
+  }
+
+  const choices = matchesToChoose(matches);
+  if (choices.length === 0) return null;
+
+  return (
+    <View style={styles.known}>
+      <Text style={styles.heading} accessibilityRole="header">
+        {t("same.title")}
+      </Text>
+      <Text style={styles.text}>
+        {hasIsbn ? t("same.text") : t("same.textNoIsbn")}
+      </Text>
+      <View style={styles.options}>
+        {choices.map((match) => (
+          <View key={match.book.id} style={styles.optionBlock}>
+            <ChoiceOption
+              label={
+                choices.length > 1
+                  ? `${t("same.attach")}: ${match.book.title}`
+                  : t("same.attach")
+              }
+              selected={selectedId === match.book.id}
+              onPress={() => onSelect(match.book.id)}
+            />
+            <MatchCard match={match} />
+          </View>
+        ))}
+        <ChoiceOption
+          label={t("same.separate")}
+          selected={selectedId === null}
+          onPress={() => onSelect(null)}
+        />
+      </View>
+    </View>
+  );
+}
+
+function ChoiceOption({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      onPress={onPress}
+      style={styles.radioRow}
+    >
+      <View style={[styles.radio, selected && styles.radioSelected]}>
+        {selected && <View style={styles.radioDot} />}
+      </View>
+      <Text style={styles.radioLabel}>{label}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  known: { gap: 14 },
+  known: { gap: 12 },
   heading: {
     fontSize: 16,
     lineHeight: 22,
@@ -200,5 +263,35 @@ const styles = StyleSheet.create({
   copies: { marginTop: 4 },
   copy: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
   text: { fontSize: 14, lineHeight: 20, color: colors.ink },
-  buttons: { gap: 8 },
+  options: { gap: 12 },
+  optionBlock: { gap: 8 },
+  radioRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 32,
+  },
+  radio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: colors.inkMuted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioSelected: { borderColor: colors.accent },
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.accent,
+  },
+  radioLabel: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: colors.ink,
+  },
 });

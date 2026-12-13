@@ -1,0 +1,145 @@
+import type { InferResponseType } from "hono/client";
+import type { createApi } from "../../data/api.ts";
+
+type Api = ReturnType<typeof createApi>;
+
+/** A book of the library that a lookup or upload may belong to. */
+export type BookMatch = InferResponseType<
+  Api["metadata"]["isbn"][":isbn"]["$get"],
+  200
+>["matches"][number];
+
+export type MatchOwnership = {
+  kind: "library" | "borrowed" | "reading-list";
+  locationId: string | null;
+  format: "paperback" | "hardcover" | "other" | null;
+  person: { id: string } | { name: string } | null;
+  borrowedOn?: string;
+};
+
+export type MatchFile = {
+  id: string;
+  format: "epub" | "pdf" | "audio";
+};
+
+export type MatchAction =
+  | { kind: "file"; bookId: string; upload: string; replace: boolean }
+  | {
+      kind: "copy";
+      bookId: string;
+      locationId: string | null;
+      format: "paperback" | "hardcover" | "other" | null;
+    }
+  | {
+      kind: "borrowed";
+      bookId: string;
+      contact: { id: string } | { name: string };
+      startedOn: string;
+    }
+  | { kind: "want"; bookId: string; date: string }
+  | { kind: "status-kept"; bookId: string };
+
+export type AddToMatchPlan = {
+  /** Sent to `PATCH /books/{id}` when the lookup brings an ISBN the book lacks. */
+  patchIsbns: string[] | null;
+  action: MatchAction;
+};
+
+/** The match that already carries the lookup's ISBN, if there is one. */
+export const isbnMatchOf = (matches: readonly BookMatch[]) =>
+  matches.find((match) => match.reason === "isbn") ?? null;
+
+/**
+ * The matches a user chooses between. When one book already has the ISBN, it
+ * is the only book that can take it; otherwise every title-and-author match is
+ * offered alongside creating a new book.
+ */
+export const matchesToChoose = (matches: readonly BookMatch[]) => {
+  const exact = isbnMatchOf(matches);
+  return exact ? [exact] : [...matches];
+};
+
+/** Whether attaching `file` to `match` will replace an existing file of the same format. */
+export const replacesExistingFile = (
+  match: BookMatch,
+  file: Pick<MatchFile, "format">,
+) => match.files.some((existing) => existing.format === file.format);
+
+/** The book's ISBNs with `isbn13` added, or null when it already has it (or there is none). */
+export const extraIsbns = (match: BookMatch, isbn13: string | null) =>
+  isbn13 && !match.book.isbns.includes(isbn13)
+    ? [...match.book.isbns, isbn13]
+    : null;
+
+/** Whether choosing "reading list" on `match` would leave an existing status as it is. */
+export const hasReadingUnchanged = (
+  match: BookMatch | null,
+  ownership: MatchOwnership,
+  file: unknown,
+) =>
+  !file &&
+  match !== null &&
+  ownership.kind === "reading-list" &&
+  match.reading !== null;
+
+/**
+ * Decides the exact requests to add to a known book: optionally adding a new
+ * ISBN, then adding a file, a copy, a borrowed loan or "want to read" (without
+ * overwriting an existing reading status).
+ */
+export function planAddToMatch(
+  match: BookMatch,
+  {
+    file,
+    ownership,
+    isbn13,
+    today,
+  }: {
+    file?: MatchFile;
+    ownership: MatchOwnership;
+    isbn13: string | null;
+    today: string;
+  },
+): AddToMatchPlan {
+  const patchIsbns = extraIsbns(match, isbn13);
+  if (file) {
+    return {
+      patchIsbns,
+      action: {
+        kind: "file",
+        bookId: match.book.id,
+        upload: file.id,
+        replace: replacesExistingFile(match, file),
+      },
+    };
+  }
+  if (ownership.kind === "borrowed" && ownership.person) {
+    const person = ownership.person;
+    return {
+      patchIsbns,
+      action: {
+        kind: "borrowed",
+        bookId: match.book.id,
+        contact: "name" in person ? { name: person.name.trim() } : person,
+        startedOn: ownership.borrowedOn ?? today,
+      },
+    };
+  }
+  if (ownership.kind === "reading-list") {
+    return {
+      patchIsbns,
+      action: match.reading
+        ? { kind: "status-kept", bookId: match.book.id }
+        : { kind: "want", bookId: match.book.id, date: today },
+    };
+  }
+  return {
+    patchIsbns,
+    action: {
+      kind: "copy",
+      bookId: match.book.id,
+      locationId: ownership.locationId,
+      format: ownership.format,
+    },
+  };
+}

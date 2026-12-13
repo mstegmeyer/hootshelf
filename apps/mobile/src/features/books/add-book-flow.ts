@@ -4,6 +4,7 @@ import type { InferRequestType, InferResponseType } from "hono/client";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listLocations } from "../../data/locations.ts";
+import { toIsoDate } from "../../format.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useChosenName } from "../contacts/person-picker.tsx";
 import {
@@ -13,10 +14,13 @@ import {
   useErrorMessage,
 } from "../server/call.ts";
 import { refresh } from "../sync/refresh.ts";
+import { type BookMatch, planAddToMatch } from "./match-plan.ts";
 import { type Ownership, ownershipJson } from "./ownership.tsx";
 
 // Adding a book, shared by the scanner, the Add sheet and the To add list,
 // as the web's add-book-flow.
+
+export type { BookMatch };
 
 /** A book found in the catalogues. */
 export type Candidate = InferResponseType<
@@ -50,26 +54,9 @@ type Contents = NonNullable<
 /** An e-book file uploaded to add a book with, under its upload's id. */
 export type Staged = Extract<Contents, { kind: "ebook" }> & { id: string };
 
-/** The answers to "Same book?" and to replacing the book's file. */
-type Answer = { attachTo?: string; keepSeparate?: true; replace?: true };
-
-type Save = { payload: BookPayload; answer?: Answer };
-
-/**
- * The server asks first: the book is in the library, the same book exists,
- * or it has a file of this format already.
- */
-type Question = {
-  code: "isbn_taken" | "same_book" | "format_exists";
-  bookId: string;
-  save: Save;
-};
-
-const isQuestion = (error: Error | null) =>
-  error instanceof ApiError &&
-  (error.code === "isbn_taken" ||
-    error.code === "same_book" ||
-    error.code === "format_exists");
+type Save =
+  | { kind: "create"; payload: BookPayload }
+  | { kind: "match"; match: BookMatch; isbn13: string | null };
 
 export const fromCandidate = (candidate: Candidate): BookPayload => ({
   title: candidate.title,
@@ -118,9 +105,10 @@ export const rememberLocation = (locationId: string | null) =>
 export type AddBookFlow = ReturnType<typeof useAddBook>;
 
 /**
- * The ownership (with the remembered place), saving, and the questions the
- * server asks before a book is added. Each added book refreshes the phone's
- * copy, so that it shows in the Library.
+ * The ownership (with the remembered place) and saving: either creating a new
+ * book (`POST /books`) or adding to a matched book through that book's own
+ * routes. Each added book refreshes the phone's copy, so that it shows in the
+ * Library.
  */
 export function useAddBook({
   initial,
@@ -131,8 +119,7 @@ export function useAddBook({
   initial?: Ownership;
   /** An e-book file the book is added with, instead of an ownership. */
   ebook?: Staged;
-  /** `known` when the book was in the system already. */
-  onAdded: (message: string, known: boolean) => void;
+  onAdded: (message: string) => void;
 }) {
   const { t } = useTranslation("books");
   const locations = useLocalData(listLocations);
@@ -146,7 +133,6 @@ export function useAddBook({
       },
   );
   const [personMissing, setPersonMissing] = useState(false);
-  const [question, setQuestion] = useState<Question>();
   const personName = useChosenName(ownership.person);
   // A remembered place may have been deleted since.
   const current = {
@@ -165,47 +151,97 @@ export function useAddBook({
     return true;
   };
 
-  const finish = (message: string, known: boolean) => {
+  const finish = (message: string) => {
     rememberLocation(current.locationId);
     refresh();
-    setQuestion(undefined);
-    onAdded(message, known);
+    onAdded(message);
   };
 
   const save = useMutation({
-    mutationFn: ({ payload, answer }: Save) =>
-      callServer((api) =>
-        api.books.$post({
-          json: {
-            ...payload,
-            ...(ebook ? { upload: ebook.id } : ownershipJson(current)),
-            ...answer,
-          },
-        }),
-      ),
-    onSuccess: (book) => {
-      const known = book.outcome === "known" || book.statusKept;
-      const message = book.statusKept
-        ? t("add.statusKept", { title: book.title })
-        : book.outcome === "known"
-          ? t(`add.known.${ebook ? "ebook" : current.kind}`, {
-              title: book.title,
-            })
-          : t("add.added", { title: book.title });
-      finish(message, known);
-    },
-    onError: (error, variables) => {
-      if (error instanceof ApiError && isQuestion(error)) {
-        setQuestion({
-          code: error.code as Question["code"],
-          bookId: String(error.details.bookId),
-          save: variables,
-        });
-        // The questions show the book from the phone's copy, which may not
-        // have it yet when it was added elsewhere.
-        refresh();
+    mutationFn: async (request: Save) => {
+      if (request.kind === "create") {
+        const book = await callServer((api) =>
+          api.books.$post({
+            json: {
+              ...request.payload,
+              ...(ebook ? { upload: ebook.id } : ownershipJson(current)),
+            },
+          }),
+        );
+        return { title: book.title, statusKept: false };
       }
+
+      const plan = planAddToMatch(request.match, {
+        file: ebook ? { id: ebook.id, format: ebook.format } : undefined,
+        ownership: current,
+        isbn13: request.isbn13,
+        today: toIsoDate(new Date()),
+      });
+      if (plan.patchIsbns) {
+        await callServer((api) =>
+          api.books[":id"].$patch({
+            param: { id: request.match.book.id },
+            json: { isbns: plan.patchIsbns ?? undefined },
+          }),
+        );
+      }
+      const { action } = plan;
+      if (action.kind === "file") {
+        const updated = await callServer((api) =>
+          api.books[":id"].files.$post({
+            param: { id: action.bookId },
+            json: { upload: action.upload, replace: action.replace },
+          }),
+        );
+        return { title: updated.title, statusKept: false };
+      }
+      if (action.kind === "copy") {
+        const updated = await callServer((api) =>
+          api.books[":id"].copies.$post({
+            param: { id: action.bookId },
+            json: { locationId: action.locationId, format: action.format },
+          }),
+        );
+        return { title: updated.title, statusKept: false };
+      }
+      if (action.kind === "borrowed") {
+        await callServer((api) =>
+          api.loans.borrowed.$post({
+            json: {
+              bookId: action.bookId,
+              contact: action.contact,
+              startedOn: action.startedOn,
+            },
+          }),
+        );
+        return { title: request.match.book.title, statusKept: false };
+      }
+      if (action.kind === "want") {
+        try {
+          await callServer((api) =>
+            api.reading.books[":bookId"].$put({
+              param: { bookId: action.bookId },
+              json: {
+                status: "want",
+                date: action.date,
+                ifCurrent: null,
+              },
+            }),
+          );
+          return { title: request.match.book.title, statusKept: false };
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "reading_changed") {
+            return { title: request.match.book.title, statusKept: true };
+          }
+          throw error;
+        }
+      }
+      return { title: request.match.book.title, statusKept: true };
     },
+    onSuccess: ({ title, statusKept }) =>
+      finish(
+        statusKept ? t("add.statusKept", { title }) : t("add.added", { title }),
+      ),
   });
 
   return {
@@ -222,23 +258,14 @@ export function useAddBook({
         format: candidate?.format ?? null,
       })),
     ready,
-    submit: (payload: BookPayload) => {
-      if (ready()) save.mutate({ payload });
+    create: (payload: BookPayload) => {
+      if (ready()) save.mutate({ kind: "create", payload });
     },
-    question,
-    answer: (answer: Answer) => {
-      if (question) {
-        save.mutate({
-          ...question.save,
-          answer: { ...question.save.answer, ...answer },
-        });
-      }
+    addToMatch: (match: BookMatch, isbn13: string | null) => {
+      if (ready()) save.mutate({ kind: "match", match, isbn13 });
     },
-    addedCopy: (title: string) => finish(t("add.added", { title }), false),
-    skip: () => setQuestion(undefined),
     isPending: save.isPending,
-    /** A failure that is not one of the questions. */
-    error: save.error && !isQuestion(save.error) ? save.error : null,
+    error: save.error,
     reset: () => save.reset(),
   };
 }
