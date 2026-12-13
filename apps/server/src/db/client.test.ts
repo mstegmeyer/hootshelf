@@ -50,6 +50,13 @@ function migrationsUpTo(tag: string) {
   return folder;
 }
 
+it("waits for locks and writes ahead", () => {
+  const sqlite = openDatabase(tempDir()).$client;
+  expect(sqlite.pragma("busy_timeout", { simple: true })).toBe(5000);
+  expect(sqlite.pragma("journal_mode", { simple: true })).toBe("wal");
+  sqlite.close();
+});
+
 it("migrates a database that already holds data", () => {
   const dataDir = tempDir();
   const old = openDatabase(dataDir, migrationsUpTo("0000_init")).$client;

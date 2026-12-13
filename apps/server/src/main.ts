@@ -43,5 +43,29 @@ const server = serve(
   (info) => console.log(`Hootshelf ${version} listening on port ${info.port}`),
 );
 
+/** How long requests that are under way may take to finish at shutdown. */
+const drainMs = 5000;
+
+let stopping = false;
+/**
+ * Stops taking requests, lets those under way finish for a while and then
+ * closes the database, which folds its write-ahead log into the file.
+ */
+function shutDown(signal: string) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal}: shutting down`);
+  const exit = () => {
+    db.$client.close();
+    process.exit(0);
+  };
+  server.close(exit);
+  if ("closeIdleConnections" in server) server.closeIdleConnections();
+  setTimeout(() => {
+    if ("closeAllConnections" in server) server.closeAllConnections();
+  }, drainMs).unref();
+}
+
 // As PID 1 in a container Node ignores SIGTERM unless it is handled.
-process.on("SIGTERM", () => server.close(() => process.exit(0)));
+process.on("SIGTERM", () => shutDown("SIGTERM"));
+process.on("SIGINT", () => shutDown("SIGINT"));
