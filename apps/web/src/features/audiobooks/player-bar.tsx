@@ -181,9 +181,16 @@ function SpeedMenu() {
   );
 }
 
-function CloseButton() {
+function CloseButton({ withText = false }: { withText?: boolean }) {
   const { t } = useTranslation("audiobooks");
   const { close } = usePlayer();
+  if (withText) {
+    return (
+      <Button variant="ghost" onClick={close} className="px-2.5">
+        {t("player.close")}
+      </Button>
+    );
+  }
   return (
     <button
       type="button"
@@ -228,7 +235,7 @@ function DesktopBar() {
   if (!now) return null;
   const { book } = now;
   return (
-    <div className="hidden items-center gap-4 px-6 py-3 md:flex">
+    <div className="hidden flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3 md:flex">
       <Link
         to="/books/$bookId"
         params={{ bookId: book.id }}
@@ -237,7 +244,7 @@ function DesktopBar() {
       >
         <Cover book={book} size="spine" />
       </Link>
-      <div className="flex w-56 shrink-0 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col xl:w-56 xl:flex-none">
         <span className="truncate font-semibold text-sm">{book.title}</span>
         <span className="truncate text-ink-muted text-xs">
           <span>{now.name}</span>
@@ -247,7 +254,7 @@ function DesktopBar() {
       <div className="relative flex shrink-0 items-center gap-1">
         <Skips />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col justify-center">
+      <div className="order-first flex min-w-0 basis-full flex-col justify-center xl:order-none xl:flex-1 xl:basis-0">
         <Scrubber />
         <Status className="justify-center" />
       </div>
@@ -297,7 +304,7 @@ function CompactBar() {
             <div className="flex items-center gap-2">
               <SpeedMenu />
               <ChapterList />
-              <CloseButton />
+              <CloseButton withText />
             </div>
             <Link
               to="/books/$bookId"
