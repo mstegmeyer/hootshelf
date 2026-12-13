@@ -176,10 +176,10 @@ export async function storeAudiobook(
     });
   } catch (error) {
     await moveBack?.().catch(() => {});
-    await removeEmptyAuthorFolder(audiobookDir, path);
     if (aside && existing) {
       await rename(aside, join(audiobookDir, existing.path)).catch(() => {});
     }
+    await removeEmptyAuthorFolder(audiobookDir, path);
     throw error;
   }
 

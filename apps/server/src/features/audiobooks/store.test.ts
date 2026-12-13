@@ -187,6 +187,30 @@ describe("adding an audiobook", () => {
     expect(list.body.items).toHaveLength(1);
   });
 
+  it("keeps the audiobook when replacing it fails", async () => {
+    const { db, audiobookDir, call, addTwoFiles, twoFiles, inImport } =
+      await setup();
+    twoFiles("Second");
+    const second = await readStaged(db, audiobookDir, importId("Second"));
+    await addTwoFiles("First");
+    inImport("book.m4b", "Spike Book.m4b");
+    const spike = await call("/books", "POST", {
+      title: "Spike Book",
+      authors: ["Someone Else"],
+      upload: importId("Spike Book.m4b"),
+    });
+    const userId = db.select({ id: user.id }).from(user).get()?.id ?? "";
+    await expect(
+      storeAudiobook(db, audiobookDir, userId, spike.body.id, second, true),
+    ).rejects.toMatchObject({ status: 409, code: "duplicate_file" });
+
+    const after = await call(`/books/${spike.body.id}`);
+    expect(after.body.files[0]).toMatchObject({
+      path: spike.body.files[0]?.path,
+      missing: false,
+    });
+  });
+
   it("puts the folder back when storing fails", async () => {
     const { db, audiobookDir, call, addTwoFiles, twoFiles, audioPath } =
       await setup();
