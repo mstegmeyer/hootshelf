@@ -1,7 +1,9 @@
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTestApp } from "../../test/app.ts";
-import { copyFixture } from "../../test/audio.ts";
+import { copyFixture, copyWithPicture } from "../../test/audio.ts";
+import { image } from "../../test/epub.ts";
 
 async function setup() {
   const app = createTestApp();
@@ -85,6 +87,44 @@ describe("the import folder", () => {
     expect(cover.status).toBe(200);
     expect(cover.headers.get("content-type")).toMatch(/^image\//);
     expect(cover.headers.get("cache-control")).toBe("private, max-age=86400");
+  });
+
+  it("serves an embedded picture as what its bytes are", async () => {
+    const { audiobookDir, get, startImport } = await setup();
+    copyWithPicture("01 one.mp3", join(audiobookDir, "_import", "Tagged.mp3"), {
+      type: "text/html",
+      data: await image("png"),
+    });
+    const id = await startImport("Tagged.mp3");
+    const cover = await get(`/uploads/${id}/cover`);
+    expect(cover.status).toBe(200);
+    expect(cover.headers.get("content-type")).toBe("image/png");
+    expect(cover.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("refuses to serve a cover that is no image", async () => {
+    const { audiobookDir, get, putIn, startImport } = await setup();
+    const svg = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+    );
+    copyWithPicture("01 one.mp3", join(audiobookDir, "_import", "Svg.mp3"), {
+      type: "image/svg+xml",
+      data: svg,
+    });
+    putIn("01 one.mp3", "Html/01 one.mp3");
+    putIn("02 two.mp3", "Html/02 two.mp3");
+    writeFileSync(
+      join(audiobookDir, "_import", "Html", "cover.jpg"),
+      "<!doctype html><script>alert(1)</script>",
+    );
+    for (const name of ["Svg.mp3", "Html"]) {
+      const id = await startImport(name);
+      const cover = await get(`/uploads/${id}/cover`);
+      expect(cover.status, name).toBe(400);
+      expect(await cover.json()).toMatchObject({
+        error: { code: "invalid_image" },
+      });
+    }
   });
 
   it("has no cover to serve for a file without one", async () => {

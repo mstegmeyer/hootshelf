@@ -147,15 +147,7 @@ export async function listImport(paths: Pick<Paths, "importDir">) {
   return items;
 }
 
-const imageTypes: Record<string, string> = {
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".png": "image/png",
-  ".webp": "image/webp",
-};
-
-export const imageType = (file: string) =>
-  imageTypes[extname(file).toLowerCase()] ?? "application/octet-stream";
+const imageExtensions = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 
 async function coverImageIn(folder: string) {
   const names = await readdir(folder).catch(() => [] as string[]);
@@ -164,7 +156,7 @@ async function coverImageIn(folder: string) {
     .find(
       (name) =>
         /^(cover|folder)\./i.test(name) &&
-        extname(name).toLowerCase() in imageTypes,
+        imageExtensions.has(extname(name).toLowerCase()),
     );
   return image ? join(folder, image) : null;
 }
@@ -242,13 +234,13 @@ async function firstWithPicture(root: string, layout: Layout) {
   return null;
 }
 
-/** The cover to give the book: a picture inside a track, else an image file. */
+/**
+ * The cover to give the book, a picture inside a track, else an image file;
+ * as bytes, which may be anything.
+ */
 export async function stagedCover(staged: Staged) {
   if (!staged.coverFile) return null;
   const embedded = await coverOf(staged.coverFile).catch(() => null);
   if (embedded) return embedded;
-  return {
-    bytes: new Uint8Array(await readFile(staged.coverFile)),
-    type: imageType(staged.coverFile),
-  };
+  return new Uint8Array(await readFile(staged.coverFile));
 }

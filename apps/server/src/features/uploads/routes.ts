@@ -13,6 +13,7 @@ import { withGuesses } from "../metadata/guesses.ts";
 import { Candidate } from "../metadata/routes.ts";
 import { lookupIsbn, merge } from "../metadata/service.ts";
 import type { Candidate as CandidateValue } from "../metadata/source.ts";
+import { imageTypes } from "./image-type.ts";
 import {
   appendPiece,
   createUpload,
@@ -305,10 +306,10 @@ export const uploadsRoutes = createRouter()
       tags: ["Uploads"],
       summary: "Get the cover an upload brings",
       description:
-        "An EPUB's cover, or an audiobook's picture inside a track or as `cover` or `folder` image file beside the tracks.",
+        "An EPUB's cover, or an audiobook's picture inside a track or as `cover` or `folder` image file beside the tracks. Its type is told by its bytes: 400 `invalid_image` for anything but JPEG, PNG, WebP and GIF.",
       request: { params: UploadParams },
       responses: {
-        200: binary("The image", ["image/jpeg", "image/png", "image/webp"]),
+        200: binary("The image", [...imageTypes]),
         ...errors,
       },
     }),
