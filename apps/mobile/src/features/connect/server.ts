@@ -1,5 +1,3 @@
-import type { AppType } from "@hootshelf/server";
-import { hc } from "hono/client";
 import { syncFormat } from "../../data/pull.ts";
 import { addressProblem, serverOrigin } from "../../data/server-address.ts";
 import { type DemoInfo, demoOf } from "../demo/demo.ts";
@@ -115,18 +113,6 @@ const postJson = (url: string, body: unknown) =>
 export function signIn(origin: string, email: string, password: string) {
   return startSession(origin, () =>
     postJson(`${origin}/api/auth/sign-in/email`, { email, password }),
-  );
-}
-
-/** Creates the first admin, which also signs them in. */
-export function setUp(
-  origin: string,
-  admin: { name: string; email: string; password: string },
-) {
-  return startSession(origin, () =>
-    hc<AppType>(origin, { init: { credentials: "omit" } }).api.v1.setup.$post({
-      json: admin,
-    }),
   );
 }
 

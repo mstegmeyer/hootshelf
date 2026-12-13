@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Image,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -24,13 +25,12 @@ import {
   useSession,
 } from "../session/session.ts";
 import { readableColumn } from "../shell/layout.ts";
-import { Field, PrimaryButton } from "./form-controls.tsx";
+import { Field, PrimaryButton, SecondaryButton } from "./form-controls.tsx";
 import {
   checkServer,
   checkTimeoutSeconds,
   type ServerCheck,
   type SignInResult,
-  setUp,
   signIn,
 } from "./server.ts";
 
@@ -129,7 +129,10 @@ export function ConnectScreen() {
             onPress={connect}
           />
         ) : found.setupRequired ? (
-          <SetupForm server={found} firstField={firstField} />
+          <SetupInBrowser
+            server={found}
+            onCheckAgain={() => startCheck(address, setCheck)}
+          />
         ) : (
           <SignInForm server={found} firstField={firstField} />
         )}
@@ -270,84 +273,27 @@ function SignInForm({ server, firstField }: FormProps) {
   );
 }
 
-// The web's setup form asks for at least as many characters.
-const minPasswordLength = 8;
-
-function SetupForm({ server, firstField }: FormProps) {
-  const { t } = useTranslation(["auth", "common"]);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const emailField = useRef<TextInputInstance>(null);
-  const passwordField = useRef<TextInputInstance>(null);
-  const { busy, error, start } = useStartSession(server);
-  const complete =
-    name.trim() !== "" &&
-    email.trim() !== "" &&
-    password.length >= minPasswordLength;
-  const submit = () => {
-    if (complete) {
-      start(() =>
-        setUp(server.origin, {
-          name: name.trim(),
-          email: email.trim(),
-          password,
-        }),
-      );
-    }
-  };
-
+/**
+ * The app creates no accounts, so the first admin is created on the server's
+ * own web page. An app that creates accounts must also delete them (App Store
+ * Review Guideline 5.1.1(v)).
+ */
+function SetupInBrowser({
+  server,
+  onCheckAgain,
+}: {
+  server: Found;
+  onCheckAgain: () => void;
+}) {
+  const { t } = useTranslation("connect");
   return (
     <>
-      <Text style={styles.intro}>{t("setup.intro")}</Text>
-      <Field
-        ref={firstField}
-        label={t("common:form.name")}
-        value={name}
-        onChangeText={setName}
-        textContentType="name"
-        autoComplete="name"
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => emailField.current?.focus()}
-      />
-      <Field
-        ref={emailField}
-        label={t("common:form.email")}
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        textContentType="username"
-        autoComplete="email"
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => passwordField.current?.focus()}
-      />
-      <Field
-        ref={passwordField}
-        label={t("common:form.password")}
-        hint={t("common:form.passwordHint")}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        textContentType="newPassword"
-        autoComplete="new-password"
-        returnKeyType="go"
-        onSubmitEditing={submit}
-      />
-      {error && (
-        <Text style={styles.problem} accessibilityRole="alert">
-          {error}
-        </Text>
-      )}
+      <Text style={styles.intro}>{t("setupInBrowser")}</Text>
       <PrimaryButton
-        label={t("setup.submit")}
-        busy={busy}
-        disabled={!complete}
-        onPress={submit}
+        label={t("openInBrowser")}
+        onPress={() => Linking.openURL(server.origin)}
       />
+      <SecondaryButton label={t("checkAgain")} onPress={onCheckAgain} />
     </>
   );
 }

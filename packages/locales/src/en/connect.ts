@@ -6,6 +6,10 @@ const connect = {
   connect: "Connect",
   tryAgain: "Try again",
   found: "Server found · version {{version}}",
+  setupInBrowser:
+    "This server has no administrator yet. Create the administrator account in a web browser, then sign in here.",
+  openInBrowser: "Open in browser",
+  checkAgain: "Check again",
   problems: {
     invalidAddress:
       "Enter the address of your server, for example books.example.net.",

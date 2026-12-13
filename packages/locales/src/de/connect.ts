@@ -8,6 +8,10 @@ export default {
   connect: "Verbinden",
   tryAgain: "Erneut versuchen",
   found: "Server gefunden · Version {{version}}",
+  setupInBrowser:
+    "Dieser Server hat noch keinen Administrator. Lege das Administratorkonto im Webbrowser an und melde dich dann hier an.",
+  openInBrowser: "Im Browser öffnen",
+  checkAgain: "Erneut prüfen",
   problems: {
     invalidAddress:
       "Gib die Adresse deines Servers ein, zum Beispiel books.example.net.",
