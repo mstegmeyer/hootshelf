@@ -5,15 +5,18 @@ import type { Auth } from "../../auth.ts";
 import { demoFolder } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { copy } from "../../db/schema.ts";
-import { readStaged, uploadDir } from "../audiobooks/staged.ts";
+import { uploadsFolder } from "../audiobooks/staged.ts";
 import type { Dirs } from "../audiobooks/store.ts";
-import { createUpload } from "../audiobooks/uploads.ts";
 import { addBook } from "../books/add.ts";
 import { listGenres } from "../genres/service.ts";
 import { lendCopy } from "../loans/service.ts";
 import { createLocation } from "../locations/service.ts";
 import { addProgress, finish, setStatus } from "../reading/service.ts";
-import { createUploadOf, openUpload } from "../uploads/service.ts";
+import {
+  createUpload,
+  createUploadOf,
+  openUpload,
+} from "../uploads/service.ts";
 import { createUser } from "../users/service.ts";
 import { demoAccounts, demoPassword } from "./accounts.ts";
 import { daysBetween, shiftDate } from "./dates.ts";
@@ -153,14 +156,18 @@ export async function seedDemo(
   for (const entry of audiobooks) {
     const source = join(demoFolder, entry.source);
     const uploadId = await createUpload(dirs.audiobookDir);
-    const stagedDir = uploadDir(dirs.audiobookDir, uploadId);
+    const stagedDir = join(dirs.audiobookDir, uploadsFolder, uploadId);
     const info = await stat(source);
     await cp(
       source,
       info.isDirectory() ? stagedDir : join(stagedDir, basename(source)),
       { recursive: true },
     );
-    const staged = await readStaged(db, dirs.audiobookDir, uploadId);
+    const opened = await openUpload(db, dirs.audiobookDir, uploadId);
+    if (opened.kind !== "audiobook") {
+      throw new Error(`Demo audiobook ${entry.source} is not an audiobook`);
+    }
+    const { staged } = opened;
     await add(entry.source, {
       title: entry.title ?? staged.candidate.title,
       authors: entry.authors ?? staged.candidate.authors,
