@@ -26,7 +26,7 @@ import { getMyReading } from "../../data/reading.ts";
 import { subscribe } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { thumbnailFile } from "../books/thumbnails.ts";
-import { trackUri } from "../downloads/files.ts";
+import { holdFile, trackUri } from "../downloads/files.ts";
 import { getSession, onSignOut } from "../session/session.ts";
 import {
   createEngine,
@@ -229,9 +229,12 @@ export async function openPlayer(file: {
   const unsubscribe = subscribe(() => {
     if (session && !isDownloaded(localDb, session.fileId)) closePlayer();
   });
+  // An update of the audiobook must not swap the files under the player.
+  const release = holdFile(file.fileId);
   stopWatching = () => {
     appState.remove();
     unsubscribe();
+    release();
   };
   loadTrack(start, true);
 }
@@ -258,6 +261,8 @@ export function togglePlay() {
   } else if (s.atEnd || s.failed) {
     loadTrack(s.atEnd ? 0 : s.time, true);
   } else {
+    // A timer that ran out while paused would stop this play at once.
+    if (sleepDue(s.sleep, Date.now(), s.time)) update({ sleep: null });
     engine.play();
     update({ playing: true });
   }
