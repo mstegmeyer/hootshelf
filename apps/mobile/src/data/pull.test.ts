@@ -110,7 +110,7 @@ describe("pull", () => {
   test("ignores tables and columns it does not know and stores missing ones as null", async () => {
     const { admin, db, dune } = await setup();
     const response = await ok(
-      admin.api.sync.pull.$post({ json: { format: 1 } }),
+      admin.api.sync.pull.$post({ json: { format: syncFormat } }),
     );
     const book = response.tables.book;
     if (!book?.columns || !book.rows) throw new Error("no books pulled");

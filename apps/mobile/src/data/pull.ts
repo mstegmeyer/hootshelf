@@ -12,7 +12,7 @@ export type PullRequest = InferRequestType<
 export type PullResponse = InferResponseType<Api["sync"]["pull"]["$post"], 200>;
 
 /** The sync format the local tables are made for. */
-export const syncFormat = 1;
+export const syncFormat = 2;
 
 // The lowest limit on bound parameters any SQLite build has.
 const maxParameters = 999;

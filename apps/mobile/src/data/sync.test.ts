@@ -475,7 +475,7 @@ describe("sync formats", () => {
       },
     });
 
-    expect(await sync(h.db, offering([2]))).toEqual({
+    expect(await sync(h.db, offering([3]))).toEqual({
       status: "unsupported",
       update: "app",
     });
@@ -612,7 +612,7 @@ describe("what the runs found", () => {
           ? Response.json({
               setupRequired: false,
               version: "2.0.0",
-              syncFormats: [2],
+              syncFormats: [3],
             })
           : h.net.fetch(request);
       },

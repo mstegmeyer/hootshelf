@@ -690,7 +690,7 @@ export function largeLibrary(size: number): PullResponse {
     }
   }
   return {
-    format: 1,
+    format: 2,
     tables: {
       member: tableOf(users.map((id, i) => ({ id, name: `Member ${i}` }))),
       genre: tableOf(genres),
