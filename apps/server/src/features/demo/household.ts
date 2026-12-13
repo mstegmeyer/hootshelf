@@ -459,3 +459,25 @@ export const ebooks: {
   { file: "franz-kafka_die-verwandlung.epub", genre: "classic", copy: "study" },
   { file: "theodor-fontane_effi-briest.epub", genre: "classic" },
 ];
+
+/** Audiobooks of the demo instance: files or folders in `apps/server/demo`. */
+export const audiobooks: {
+  source: string;
+  genre: string;
+  language: "en" | "de";
+  title?: string;
+  authors?: string[];
+  publishedYear?: number;
+  description?: string;
+}[] = [
+  {
+    source: "aesop_aesops-fables.m4b",
+    genre: "classic",
+    language: "en",
+  },
+  {
+    source: "hans-christian-andersen_fairy-tales-and-stories",
+    genre: "classic",
+    language: "en",
+  },
+];

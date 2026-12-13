@@ -23,7 +23,7 @@ The two audiobooks of the demo instance, from LibriVox
 before 1956). The recordings were re-encoded to mono 24 kbps (AAC `.m4b` with
 chapter markers and MP3 files) to keep the repository and image small.
 
-| File / folder                                      | Source                                                                    | Author died |
-| -------------------------------------------------- | ------------------------------------------------------------------------- | ----------- |
-| `aesop_aesops-fables.m4b`                          | https://librivox.org/aesops-fables-volume-12-fables-276-284/              | c. 564 BCE  |
+| File / folder                                      | Source                                                                   | Author died |
+| -------------------------------------------------- | ------------------------------------------------------------------------ | ----------- |
+| `aesop_aesops-fables.m4b`                          | https://librivox.org/aesops-fables-volume-12-fables-276-284/             | c. 564 BCE  |
 | `hans-christian-andersen_fairy-tales-and-stories/` | https://librivox.org/fairy-tales-and-stories-by-hans-christian-andersen/ | 1875        |

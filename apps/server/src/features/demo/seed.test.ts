@@ -1,9 +1,12 @@
 import { existsSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { and, desc, eq, like } from "drizzle-orm";
+import { and, asc, desc, eq, like } from "drizzle-orm";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import {
+  audioChapter,
+  audioTrack,
   book,
   bookFile,
   loan,
@@ -12,6 +15,8 @@ import {
   readingProgress,
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+import { uploadsFolder } from "../audiobooks/staged.ts";
+import { audiobookMissing } from "../audiobooks/store.ts";
 import { addDemoCovers } from "./covers.ts";
 import { daysBetween, shiftDate } from "./dates.ts";
 import { seedDemo } from "./seed.ts";
@@ -63,11 +68,87 @@ describe("demo seed", () => {
 
   it("fills the library", async () => {
     const { db } = await seeded();
-    expect(await db.$count(book)).toBe(31);
-    expect(await db.$count(bookFile)).toBe(5);
+    expect(await db.$count(book)).toBe(33);
+    expect(await db.$count(bookFile)).toBe(7);
     expect(await db.$count(location)).toBe(5);
     expect(await db.$count(loan)).toBe(3);
     expect(await db.$count(book, eq(book.title, "A Christmas Carol"))).toBe(1);
+  });
+
+  it("seeds chaptered single-file and multi-file audiobooks", async () => {
+    const { db, audiobookDir } = await seeded();
+    const audioFiles = db
+      .select()
+      .from(bookFile)
+      .where(eq(bookFile.format, "audio"))
+      .all();
+    expect(audioFiles).toHaveLength(2);
+
+    const byTitle = new Map(
+      audioFiles.map((file) => {
+        const row = db
+          .select()
+          .from(book)
+          .where(eq(book.id, file.bookId))
+          .get();
+        const tracks = db
+          .select()
+          .from(audioTrack)
+          .where(eq(audioTrack.fileId, file.id))
+          .orderBy(asc(audioTrack.position))
+          .all();
+        const chapters = db
+          .select()
+          .from(audioChapter)
+          .where(eq(audioChapter.fileId, file.id))
+          .orderBy(asc(audioChapter.position))
+          .all();
+        return [row?.title ?? "", { file, row, tracks, chapters }];
+      }),
+    );
+
+    const m4b = byTitle.get("Aesop's Fables");
+    expect(m4b).toBeDefined();
+    expect(m4b?.tracks).toHaveLength(1);
+    expect(m4b?.chapters).toHaveLength(9);
+    expect(m4b?.row?.duration).toBeGreaterThan(0);
+    expect(m4b?.row?.coverPath).toBeTruthy();
+    expect(
+      m4b?.chapters.every(
+        (ch, i) => i === 0 || ch.start > (m4b.chapters[i - 1]?.start ?? -1),
+      ),
+    ).toBe(true);
+    expect(
+      audiobookMissing(
+        audiobookDir,
+        m4b?.file ?? { path: "" },
+        m4b?.tracks ?? [],
+      ),
+    ).toBe(false);
+
+    const multi = byTitle.get("Fairy Tales and Stories");
+    expect(multi).toBeDefined();
+    expect(multi?.tracks).toHaveLength(3);
+    expect(multi?.chapters).toHaveLength(3);
+    expect(multi?.row?.duration).toBeGreaterThan(0);
+    expect(multi?.row?.coverPath).toBeTruthy();
+    expect(
+      multi?.chapters.every(
+        (ch, i) => i === 0 || ch.start > (multi.chapters[i - 1]?.start ?? -1),
+      ),
+    ).toBe(true);
+    expect(
+      audiobookMissing(
+        audiobookDir,
+        multi?.file ?? { path: "" },
+        multi?.tracks ?? [],
+      ),
+    ).toBe(false);
+
+    const leftover = await readdir(join(audiobookDir, uploadsFolder)).catch(
+      () => [],
+    );
+    expect(leftover).toEqual([]);
   });
 
   it("moves the dates to the reset day", async () => {

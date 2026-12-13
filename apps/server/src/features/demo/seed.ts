@@ -1,11 +1,13 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { cp, readFile, stat } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { eq } from "drizzle-orm";
 import type { Auth } from "../../auth.ts";
 import { demoFolder } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { copy } from "../../db/schema.ts";
+import { readStaged, uploadDir } from "../audiobooks/staged.ts";
 import type { Dirs } from "../audiobooks/store.ts";
+import { createUpload } from "../audiobooks/uploads.ts";
 import { addBook } from "../books/add.ts";
 import { inspect, stageUpload } from "../books/files.ts";
 import { listGenres } from "../genres/service.ts";
@@ -17,6 +19,7 @@ import { demoAccounts, demoPassword } from "./accounts.ts";
 import { daysBetween, shiftDate } from "./dates.ts";
 import {
   abandoned,
+  audiobooks,
   borrowed,
   borrowedFrom,
   type DemoBook,
@@ -143,6 +146,29 @@ export async function seedDemo(
       copy: place
         ? { locationId: places[place], format: "paperback" }
         : undefined,
+      upload: uploadId,
+    });
+  }
+
+  for (const entry of audiobooks) {
+    const source = join(demoFolder, entry.source);
+    const uploadId = await createUpload(dirs.audiobookDir);
+    const stagedDir = uploadDir(dirs.audiobookDir, uploadId);
+    const info = await stat(source);
+    await cp(
+      source,
+      info.isDirectory() ? stagedDir : join(stagedDir, basename(source)),
+      { recursive: true },
+    );
+    const staged = await readStaged(db, dirs.audiobookDir, uploadId);
+    await add(entry.source, {
+      title: entry.title ?? staged.candidate.title,
+      authors: entry.authors ?? staged.candidate.authors,
+      language: entry.language,
+      publishedYear:
+        entry.publishedYear ?? staged.candidate.publishedYear ?? undefined,
+      description: entry.description,
+      genreId: genres.get(entry.genre),
       upload: uploadId,
     });
   }

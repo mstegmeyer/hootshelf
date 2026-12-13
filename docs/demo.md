@@ -1,10 +1,11 @@
 # Running a public demo
 
 With `DEMO=on`, every start of the server empties the instance and fills it
-with a demo household: three members, a library of books with reading history,
-loans and a wishlist. A cron job restarts the container every 4 hours, so
-whatever visitors do is gone by the next reset. The sign-in pages list the demo
-accounts and say when the demo resets.
+with a demo household: three members, a library of books (including
+public-domain e-books and audiobooks) with reading history, loans and a
+wishlist. A cron job restarts the container every 4 hours, so whatever visitors
+do is gone by the next reset. The sign-in pages list the demo accounts and say
+when the demo resets.
 
 | Account            | Role   | Password    |
 | ------------------ | ------ | ----------- |
