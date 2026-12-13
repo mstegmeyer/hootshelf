@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Field, FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
+import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "./book-cover";
 import { type Candidate, lookupIsbn, searchCatalogues } from "./queries";
@@ -260,10 +261,9 @@ export function CandidateCard({
   onNotRight: (candidate: Candidate) => void;
 }) {
   const { t, i18n } = useTranslation("books");
+  const format = useFormat();
   const locale = i18n.resolvedLanguage;
-  const language =
-    candidate.language &&
-    new Intl.DisplayNames(locale, { type: "language" }).of(candidate.language);
+  const language = candidate.language && format.language(candidate.language);
   const facts = [
     candidate.publishedYear,
     candidate.pageCount && t("page.pages", { count: candidate.pageCount }),

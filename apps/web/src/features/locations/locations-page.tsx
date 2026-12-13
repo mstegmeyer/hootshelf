@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import {
@@ -23,7 +24,8 @@ import { formatPath, type LocationNode, locationsQuery } from "./queries";
 
 export function LocationsPage() {
   const { t } = useTranslation("locations");
-  const { data: locations } = useQuery(locationsQuery);
+  const query = useQuery(locationsQuery);
+  const locations = query.data;
   const [selectedId, setSelectedId] = useState<string>();
   const selected = locations?.find((node) => node.id === selectedId);
 
@@ -39,6 +41,9 @@ export function LocationsPage() {
           />
         }
       />
+      {query.isError && (
+        <QueryError error={query.error} onRetry={() => void query.refetch()} />
+      )}
       {locations?.length === 0 && <EmptyState>{t("empty")}</EmptyState>}
       {locations && locations.length > 0 && (
         <div className="flex flex-wrap items-start gap-8">

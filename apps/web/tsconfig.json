@@ -5,8 +5,8 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "lib": ["es2024", "dom", "dom.iterable"],
-    "types": ["vite/client", "node"],
+    "types": ["vite/client"],
     "resolveJsonModule": true
   },
-  "include": ["src", "*.config.ts"]
+  "include": ["src"]
 }

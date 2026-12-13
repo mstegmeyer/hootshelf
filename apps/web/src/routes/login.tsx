@@ -1,13 +1,19 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { LoginPage } from "../features/auth/login-page";
+import { sanitizeRedirect } from "../lib/redirect";
 import { instanceQuery, sessionQuery } from "../lib/session";
 
 export const Route = createFileRoute("/login")({
-  beforeLoad: async ({ context: { queryClient } }) => {
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+    redirect: sanitizeRedirect(search.redirect),
+  }),
+  beforeLoad: async ({ context: { queryClient }, search }) => {
     const instance = await queryClient.ensureQueryData(instanceQuery);
     if (instance.setupRequired) throw redirect({ to: "/setup" });
     if (await queryClient.ensureQueryData(sessionQuery)) {
-      throw redirect({ to: "/library" });
+      throw search.redirect
+        ? redirect({ href: search.redirect })
+        : redirect({ to: "/library" });
     }
   },
   component: LoginPage,

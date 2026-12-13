@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import {
@@ -35,7 +36,7 @@ function useGenreErrorMessage() {
 
 export function GenresPage() {
   const { t } = useTranslation("genres");
-  const { isSuccess } = useQuery(genresQuery);
+  const query = useQuery(genresQuery);
   const genres = useSortedGenres();
   const [selectedId, setSelectedId] = useState<string>();
   const selected = genres.find((genre) => genre.id === selectedId);
@@ -53,7 +54,10 @@ export function GenresPage() {
         subtitle={t("subtitle")}
         actions={<AddGenreDialog onCreated={setSelectedId} />}
       />
-      {isSuccess && genres.length === 0 && (
+      {query.isError && (
+        <QueryError error={query.error} onRetry={() => void query.refetch()} />
+      )}
+      {query.isSuccess && genres.length === 0 && (
         <EmptyState>{t("empty")}</EmptyState>
       )}
       {genres.length > 0 && (

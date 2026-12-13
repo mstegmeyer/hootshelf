@@ -2,18 +2,50 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/literata";
 import "./styles.css";
 import "./i18n";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { NotFoundPage, RouteError } from "./components/shell/error-states";
+import { createAppQueryClient } from "./lib/query-client";
+import { queryKeys } from "./lib/query-keys";
+import { loginRedirectSearch } from "./lib/redirect";
+import { clearUserStorage } from "./lib/storage";
 import { routeTree } from "./routeTree.gen";
 
-const queryClient = new QueryClient();
+let handlingUnauthorized = false;
+
+const queryClient = createAppQueryClient(() => {
+  const { pathname, href } = router.state.location;
+  if (handlingUnauthorized || pathname === "/login" || pathname === "/setup") {
+    return;
+  }
+  handlingUnauthorized = true;
+  clearUserStorage();
+  queryClient.setQueryData(queryKeys.session, null);
+  queryClient.removeQueries({
+    predicate: (query) =>
+      query.queryKey[0] !== queryKeys.instance[0] &&
+      query.queryKey[0] !== queryKeys.session[0],
+  });
+  void router
+    .navigate({
+      to: "/login",
+      search: loginRedirectSearch(href),
+      replace: true,
+    })
+    .finally(() => {
+      handlingUnauthorized = false;
+    });
+});
+
 const router = createRouter({
   routeTree,
   context: { queryClient },
   defaultPreload: "intent",
   scrollRestoration: true,
+  defaultErrorComponent: RouteError,
+  defaultNotFoundComponent: NotFoundPage,
 });
 
 declare module "@tanstack/react-router" {

@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { Select } from "../../components/ui/select";
@@ -195,8 +196,19 @@ const useFinish = () => {
 function CurrentlyReading() {
   const { t } = useTranslation("reading");
   const format = useFormat();
-  const { data } = useQuery(currentQuery);
+  const current = useQuery(currentQuery);
   const finish = useFinish();
+  if (current.isError) {
+    return (
+      <Section id="current-title" title={t("current.title")}>
+        <QueryError
+          error={current.error}
+          onRetry={() => void current.refetch()}
+        />
+      </Section>
+    );
+  }
+  const { data } = current;
   if (!data) return null;
 
   return (
@@ -318,11 +330,19 @@ function WantSection({
   const { ref, columns } = useColumns();
   const pages = list.data?.pages ?? [];
   const first = pages[0];
+  const key = reach === "within" ? "want" : "wishlist";
+  const id = upNext ? "up-next-title" : `${key}-title`;
+  if (list.isError) {
+    if (upNext) return null;
+    return (
+      <Section id={id} title={t(`${key}.title`)}>
+        <QueryError error={list.error} onRetry={() => void list.refetch()} />
+      </Section>
+    );
+  }
   if (!first || (upNext && first.total === 0)) return null;
 
   const items = pages.flatMap((page) => page.items);
-  const key = reach === "within" ? "want" : "wishlist";
-  const id = upNext ? "up-next-title" : `${key}-title`;
   return (
     <Section
       id={id}
@@ -500,7 +520,9 @@ function FinishedSection() {
         </div>
       }
     >
-      {first?.total === 0 ? (
+      {list.isError ? (
+        <QueryError error={list.error} onRetry={() => void list.refetch()} />
+      ) : first?.total === 0 ? (
         <p className={muted}>
           {year === "undated"
             ? t("finished.emptyUndated")
@@ -593,6 +615,13 @@ function AbandonedSection() {
   });
   const pages = list.data?.pages ?? [];
   const first = pages[0];
+  if (list.isError) {
+    return (
+      <Section id="abandoned-title" title={t("abandoned.title")}>
+        <QueryError error={list.error} onRetry={() => void list.refetch()} />
+      </Section>
+    );
+  }
   if (!first) return null;
   const items = pages.flatMap((page) => page.items);
 

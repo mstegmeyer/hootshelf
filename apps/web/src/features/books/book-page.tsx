@@ -3,6 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { EmptyState } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { ApiError } from "../../lib/api";
@@ -39,8 +40,8 @@ const rowButton =
 export function BookPage() {
   const { t } = useTranslation("books");
   const { bookId } = useParams({ from: "/_app/books/$bookId" });
-  const { data: book, error } = useQuery(bookQuery(bookId));
-  const back = useReturnToLibrary();
+  const { data: book, error, isError, refetch } = useQuery(bookQuery(bookId));
+  const back = useReturnToLibrary(bookId);
   const [editing, setEditing] = useState(false);
 
   if (error instanceof ApiError && error.status === 404) {
@@ -52,6 +53,9 @@ export function BookPage() {
         </Link>
       </EmptyState>
     );
+  }
+  if (isError) {
+    return <QueryError error={error} onRetry={() => void refetch()} />;
   }
   if (!book) return null;
 
