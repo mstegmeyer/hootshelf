@@ -139,7 +139,10 @@ const LibraryItem = z
     coverUrl: z.string().nullable(),
     thumbnailUrl: z.string().nullable(),
     copyCount: z.number().int(),
-    ebook: z.boolean().openapi({ description: "The book has an e-book file" }),
+    ebook: z.boolean().openapi({ description: "The book has an EPUB or PDF" }),
+    audiobook: z
+      .boolean()
+      .openapi({ description: "The book has an audiobook" }),
     genre: GenreRef.nullable(),
     availability: z.enum(["shelf", "lent"]).openapi({
       description:
@@ -177,13 +180,21 @@ const BookFile = z
     format: z.enum(fileFormats),
     size: z.number().int(),
     path: z.string().openapi({
-      description: "Where the file is in the e-book folder",
+      description:
+        "Where the file is in the e-book folder; an audiobook is a folder in the audiobook folder",
     }),
     isProtected: z.boolean().openapi({
       description: "Copy-protected (DRM): nothing is written into the file",
     }),
     missing: z.boolean().openapi({
-      description: "The file is no longer in the e-book folder",
+      description:
+        "The file is no longer in its folder; for an audiobook, the folder or a track is gone",
+    }),
+    duration: z.number().int().nullable().openapi({
+      description: "Length of an audiobook in milliseconds; null for e-books",
+    }),
+    tracks: z.number().int().nullable().openapi({
+      description: "Number of tracks of an audiobook; null for e-books",
     }),
   })
   .openapi("BookFile");
@@ -213,6 +224,9 @@ const Book = z
     metadataSource: z.string().nullable(),
     createdAt: z.number().int(),
     createdBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+    audiobook: z
+      .boolean()
+      .openapi({ description: "The book has an audiobook" }),
     copies: z.array(Copy),
     files: z.array(BookFile),
   })
@@ -224,8 +238,9 @@ const LibraryQuery = PaginationQuery.extend({
     description: "Only books with a copy here or in a location inside",
   }),
   availability: z.enum(["shelf", "lent"]).optional(),
-  format: z.enum(["print", "ebook"]).optional().openapi({
-    description: "`print`: with a copy; `ebook`: with an e-book file",
+  format: z.enum(["print", "ebook", "audiobook"]).optional().openapi({
+    description:
+      "`print`: with a copy; `ebook`: with an EPUB or PDF; `audiobook`: with an audiobook",
   }),
   reading: z
     .enum([...readingStatuses, "none"])
@@ -267,6 +282,12 @@ async function candidateOf(upload: Upload): Promise<CandidateValue | null> {
   return fromFile ? merge(fromFile, found) : found;
 }
 const CopyParams = z.object({ id: z.string(), copyId: z.string() });
+
+/** Where the signed-in request's files live. */
+const dirs = (c: { var: { ebookDir: string; audiobookDir: string } }) => ({
+  ebookDir: c.var.ebookDir,
+  audiobookDir: c.var.audiobookDir,
+});
 
 const router = createRouter();
 
@@ -418,12 +439,12 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
     async (c) => {
       const { bookId, ...added } = await addBook(
         c.var.db,
-        c.var.ebookDir,
+        dirs(c),
         c.var.user.id,
         c.req.valid("json"),
       );
       return c.json(
-        { ...(await getBook(c.var.db, c.var.ebookDir, bookId)), ...added },
+        { ...(await getBook(c.var.db, dirs(c), bookId)), ...added },
         201,
       );
     },
@@ -438,10 +459,7 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
       responses: { 200: json(Book, "The book"), ...errors },
     }),
     async (c) =>
-      c.json(
-        await getBook(c.var.db, c.var.ebookDir, c.req.valid("param").id),
-        200,
-      ),
+      c.json(await getBook(c.var.db, dirs(c), c.req.valid("param").id), 200),
   )
   .openapi(
     createRoute({
@@ -472,10 +490,10 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
         id,
         c.req.valid("json"),
       );
-      await syncFiles(c.var.db, c.var.ebookDir, id, {
+      await syncFiles(c.var.db, dirs(c), id, {
         metadata: titleOrAuthorsChanged,
       });
-      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 200);
+      return c.json(await getBook(c.var.db, dirs(c), id), 200);
     },
   )
   .openapi(
@@ -508,8 +526,8 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
         throw new ApiError(400, "bad_request", "The image is too large");
       }
       await saveCover(c.var.db, id, new Uint8Array(await file.arrayBuffer()));
-      await syncFiles(c.var.db, c.var.ebookDir, id, { cover: true });
-      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 200);
+      await syncFiles(c.var.db, dirs(c), id, { cover: true });
+      return c.json(await getBook(c.var.db, dirs(c), id), 200);
     },
   )
   .openapi(
@@ -526,8 +544,8 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
     async (c) => {
       const { id } = c.req.valid("param");
       await lookUpCover(c.var.db, id);
-      await syncFiles(c.var.db, c.var.ebookDir, id, { cover: true });
-      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 200);
+      await syncFiles(c.var.db, dirs(c), id, { cover: true });
+      return c.json(await getBook(c.var.db, dirs(c), id), 200);
     },
   )
   .openapi(
@@ -547,11 +565,11 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
         c.var.db,
         id,
       );
-      await syncFiles(c.var.db, c.var.ebookDir, id, {
+      await syncFiles(c.var.db, dirs(c), id, {
         metadata: titleOrAuthorsChanged,
         cover: coverStored,
       });
-      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 200);
+      return c.json(await getBook(c.var.db, dirs(c), id), 200);
     },
   )
   .openapi(
@@ -569,7 +587,7 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
     async (c) => {
       const { id } = c.req.valid("param");
       await addCopy(c.var.db, c.var.user.id, id, c.req.valid("json"));
-      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 201);
+      return c.json(await getBook(c.var.db, dirs(c), id), 201);
     },
   )
   .openapi(
@@ -587,7 +605,7 @@ A file of a format the book already has is refused with 409 \`format_exists\`; s
     async (c) => {
       const { id, copyId } = c.req.valid("param");
       await updateCopy(c.var.db, id, copyId, c.req.valid("json"));
-      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 200);
+      return c.json(await getBook(c.var.db, dirs(c), id), 200);
     },
   )
   .openapi(
@@ -691,7 +709,7 @@ A file that is already in the library is refused with 409 \`duplicate_file\` and
         upload,
         c.req.valid("query").replace,
       );
-      return c.json(await getBook(c.var.db, c.var.ebookDir, id), 201);
+      return c.json(await getBook(c.var.db, dirs(c), id), 201);
     },
   )
   .openapi(
@@ -710,9 +728,6 @@ A file that is already in the library is refused with 409 \`duplicate_file\` and
     }),
     async (c) => {
       const { id, fileId } = c.req.valid("param");
-      return c.json(
-        await removeFile(c.var.db, c.var.ebookDir, id, fileId),
-        200,
-      );
+      return c.json(await removeFile(c.var.db, dirs(c), id, fileId), 200);
     },
   );

@@ -5,6 +5,7 @@ import type { Auth } from "../../auth.ts";
 import { demoFolder } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { copy } from "../../db/schema.ts";
+import type { Dirs } from "../audiobooks/store.ts";
 import { addBook } from "../books/add.ts";
 import { inspect, stageUpload } from "../books/files.ts";
 import { listGenres } from "../genres/service.ts";
@@ -71,7 +72,7 @@ async function createPlaces(db: Db): Promise<Record<Place, string>> {
 export async function seedDemo(
   db: Db,
   auth: Auth,
-  ebookDir: string,
+  dirs: Dirs,
   today: string,
 ): Promise<{ bookId: string; isbn: string }[]> {
   const people = await createDemoAccounts(auth);
@@ -96,7 +97,7 @@ export async function seedDemo(
 
   // Books are added one millisecond apart so the Library keeps this order.
   const add = async (key: string, input: Parameters<typeof addBook>[3]) => {
-    const { bookId } = await addBook(db, ebookDir, mara, input);
+    const { bookId } = await addBook(db, dirs, mara, input);
     bookIds.set(key, bookId);
     await new Promise((resolve) => setTimeout(resolve, 2));
     return bookId;

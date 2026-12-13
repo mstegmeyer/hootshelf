@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
@@ -35,6 +35,10 @@ const notStaged = () => new ApiError(404, "not_found", "Audiobook not found");
 
 const importPrefix = "import.";
 
+/** Whether the id names a staged audiobook rather than an uploaded e-book. */
+export const isStagedAudiobook = (id: string) =>
+  id.startsWith(importPrefix) || id.endsWith(".audio");
+
 type Entry = { name: string; path: string; single: boolean };
 
 const isPlainName = (name: string) =>
@@ -45,12 +49,17 @@ const isPlainName = (name: string) =>
   !name.includes("\0");
 
 /** One more kind of staged audiobook is one more case here. */
-async function resolve(audiobookDir: string, id: string): Promise<Entry> {
+function entryNameOf(id: string) {
   if (!id.startsWith(importPrefix)) throw notStaged();
   const name = Buffer.from(id.slice(importPrefix.length), "base64url").toString(
     "utf8",
   );
   if (!isPlainName(name)) throw notStaged();
+  return name;
+}
+
+async function resolve(audiobookDir: string, id: string): Promise<Entry> {
+  const name = entryNameOf(id);
   const path = join(audiobookDir, importFolder, name);
   const found = await stat(path).catch(() => null);
   if (!found) throw notStaged();
@@ -152,13 +161,23 @@ async function coverImageIn(folder: string) {
   return image ? join(folder, image) : null;
 }
 
-function assertNotInLibrary(db: Db, hashes: string[]) {
+/** 409 `duplicate_file` for a track the library has, apart from `exceptFileId`'s own. */
+export function assertNotInLibrary(
+  db: Db,
+  hashes: string[],
+  exceptFileId?: string,
+) {
   for (const hash of hashes) {
     const existing = db
       .select({ bookId: bookFile.bookId })
       .from(audioTrack)
       .innerJoin(bookFile, eq(bookFile.id, audioTrack.fileId))
-      .where(eq(audioTrack.sha256, hash))
+      .where(
+        and(
+          eq(audioTrack.sha256, hash),
+          exceptFileId ? ne(audioTrack.fileId, exceptFileId) : undefined,
+        ),
+      )
       .get();
     if (existing) {
       throw new ApiError(
@@ -218,7 +237,21 @@ async function firstWithPicture(root: string, layout: Layout) {
   return null;
 }
 
-/** An import entry is the user's own file and stays where it is. */
-export async function discardStaged(audiobookDir: string, id: string) {
-  await resolve(audiobookDir, id);
+/** The cover to give the book: a picture inside a track, else an image file. */
+export async function stagedCover(staged: Staged) {
+  if (!staged.coverFile) return null;
+  const embedded = await coverOf(staged.coverFile).catch(() => null);
+  if (embedded) return embedded;
+  return {
+    bytes: new Uint8Array(await readFile(staged.coverFile)),
+    type: imageType(staged.coverFile),
+  };
+}
+
+/**
+ * An import entry is the user's own file and stays where it is; storing moves
+ * it away, so an entry that is gone is not an error here.
+ */
+export async function discardStaged(_audiobookDir: string, id: string) {
+  entryNameOf(id);
 }

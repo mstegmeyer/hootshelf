@@ -19,12 +19,15 @@ import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Db } from "../../db/client.ts";
 import {
+  audioTrack,
   book,
   bookFile,
   type bookFormats,
   bookIdentifier,
   contact,
   copy,
+  ebookFormats,
+  type fileFormats,
   genre,
   loan,
   location,
@@ -32,6 +35,7 @@ import {
   type readingStatuses,
   user,
 } from "../../db/schema.ts";
+import { audiobookMissing, type Dirs } from "../audiobooks/store.ts";
 import { assertGenreExists } from "../genres/service.ts";
 import {
   countPlaces,
@@ -52,7 +56,7 @@ export type LibraryQuery = {
   q?: string;
   locationId?: string;
   availability?: "shelf" | "lent";
-  format?: "print" | "ebook";
+  format?: "print" | "ebook" | "audiobook";
   reading?: ReadingStatus | "none";
   /** A genre's id, or "none" for books without one. */
   genre?: string;
@@ -96,7 +100,13 @@ const hasCopy = exists(
 const hasFile = exists(
   sql`(select 1 from ${bookFile} where ${bookFile.bookId} = ${book.id})`,
 );
-/** A copy or an e-book file: either puts the book in the Library. */
+const hasFileOf = (formats: (typeof fileFormats)[number][]) =>
+  exists(
+    sql`(select 1 from ${bookFile} where ${bookFile.bookId} = ${book.id} and ${inArray(bookFile.format, formats)})`,
+  );
+const hasEbook = hasFileOf([...ebookFormats]);
+const hasAudiobook = hasFileOf(["audio"]);
+/** A copy or a file: either puts the book in the Library. */
 const ownedBook = or(hasCopy, hasFile);
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
@@ -233,7 +243,8 @@ export async function listLibrary(db: Db, userId: string, query: LibraryQuery) {
     );
   }
   if (query.format === "print") conditions.push(hasCopy);
-  if (query.format === "ebook") conditions.push(hasFile);
+  if (query.format === "ebook") conditions.push(hasEbook);
+  if (query.format === "audiobook") conditions.push(hasAudiobook);
   if (query.reading === "none") {
     conditions.push(sql`${currentReadingStatus(userId)} is null`);
   } else if (query.reading) {
@@ -259,7 +270,8 @@ export async function listLibrary(db: Db, userId: string, query: LibraryQuery) {
       duration: book.duration,
       coverPath: book.coverPath,
       createdAt: book.createdAt,
-      ebook: sql`${hasFile}`.mapWith(Boolean),
+      ebook: sql`${hasEbook}`.mapWith(Boolean),
+      audiobook: sql`${hasAudiobook}`.mapWith(Boolean),
       genre: genreRef,
     })
     .from(book)
@@ -289,6 +301,7 @@ async function toLibraryItems(
     duration: number | null;
     coverPath: string | null;
     ebook: boolean;
+    audiobook: boolean;
     genre: GenreRef | null;
   }[],
 ) {
@@ -313,6 +326,7 @@ async function toLibraryItems(
       ...coverUrls(row.id, row.coverPath),
       copyCount: own.length,
       ebook: row.ebook,
+      audiobook: row.audiobook,
       genre: row.genre,
       availability:
         own.length > 0 && !available ? ("lent" as const) : ("shelf" as const),
@@ -390,7 +404,11 @@ export async function librarySummary(db: Db) {
   };
 }
 
-export async function getBook(db: Db, ebookDir: string, id: string) {
+export async function getBook(
+  db: Db,
+  { ebookDir, audiobookDir }: Dirs,
+  id: string,
+) {
   const [row] = await db
     .select({ book, createdByName: user.name, genre: genreRef })
     .from(book)
@@ -412,6 +430,15 @@ export async function getBook(db: Db, ebookDir: string, id: string) {
       .where(eq(bookFile.bookId, id))
       .orderBy(asc(bookFile.format)),
   ]);
+  const audioTracks = await db
+    .select({
+      fileId: audioTrack.fileId,
+      path: audioTrack.path,
+      duration: audioTrack.duration,
+    })
+    .from(audioTrack)
+    .innerJoin(bookFile, eq(bookFile.id, audioTrack.fileId))
+    .where(eq(bookFile.bookId, id));
   const b = row.book;
   return {
     id: b.id,
@@ -445,14 +472,26 @@ export async function getBook(db: Db, ebookDir: string, id: string) {
           ? { contactName: c.contactName, startedOn: c.lentSince }
           : null,
     })),
-    files: files.map((f) => ({
-      id: f.id,
-      format: f.format,
-      size: f.size,
-      path: f.path,
-      isProtected: f.isProtected,
-      missing: !existsSync(join(ebookDir, f.path)),
-    })),
+    audiobook: files.some((f) => f.format === "audio"),
+    files: files.map((f) => {
+      const tracks = audioTracks.filter((t) => t.fileId === f.id);
+      return {
+        id: f.id,
+        format: f.format,
+        size: f.size,
+        path: f.path,
+        isProtected: f.isProtected,
+        missing:
+          f.format === "audio"
+            ? audiobookMissing(audiobookDir, f, tracks)
+            : !existsSync(join(ebookDir, f.path)),
+        duration:
+          f.format === "audio"
+            ? tracks.reduce((sum, t) => sum + t.duration, 0)
+            : null,
+        tracks: f.format === "audio" ? tracks.length : null,
+      };
+    }),
   };
 }
 
@@ -553,11 +592,30 @@ export function updateBook(
   input: Partial<BookInput> & { sortAs?: string },
 ) {
   const current = db
-    .select({ title: book.title, authors: book.authors, sortKey: book.sortKey })
+    .select({
+      title: book.title,
+      authors: book.authors,
+      sortKey: book.sortKey,
+      duration: book.duration,
+    })
     .from(book)
     .where(eq(book.id, id))
     .get();
   if (!current) throw bookNotFound();
+  if (input.duration !== undefined && input.duration !== current.duration) {
+    const audiobook = db
+      .select({ id: bookFile.id })
+      .from(bookFile)
+      .where(and(eq(bookFile.bookId, id), eq(bookFile.format, "audio")))
+      .get();
+    if (audiobook) {
+      throw new ApiError(
+        409,
+        "conflict",
+        "The length comes from the audiobook",
+      );
+    }
+  }
   const titleOrAuthorsChanged =
     (input.title !== undefined && input.title !== current.title) ||
     (input.authors !== undefined &&

@@ -1,0 +1,343 @@
+import { existsSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { audioChapter, audioTrack, bookFile, user } from "../../db/schema.ts";
+import { createTestApp } from "../../test/app.ts";
+import { copyFixture } from "../../test/audio.ts";
+import { importId, readStaged } from "./staged.ts";
+import { storeAudiobook } from "./store.ts";
+
+type File = {
+  id: string;
+  format: string;
+  path: string;
+  missing: boolean;
+  duration: number | null;
+  tracks: number | null;
+};
+type Book = {
+  id: string;
+  title: string;
+  duration: number | null;
+  audiobook: boolean;
+  files: File[];
+  error?: { code: string; bookId?: string };
+};
+
+async function setup() {
+  const app = createTestApp();
+  const token = await app.setupAdmin();
+  const call = async (path: string, method = "GET", body?: unknown) => {
+    const res = await app.request(`/api/v1${path}`, { method, token, body });
+    const text = await res.text();
+    return {
+      status: res.status,
+      body: (text ? JSON.parse(text) : null) as Book & {
+        items: { id: string; audiobook: boolean; ebook: boolean }[];
+        error: { code: string; bookId?: string };
+      },
+    };
+  };
+  const inImport = (fixture: string, to: string) =>
+    copyFixture(fixture, join(app.audiobookDir, "_import", to));
+  const twoFiles = (name = "Two Files") => {
+    inImport("01 one.mp3", `${name}/01 one.mp3`);
+    inImport("02 two.mp3", `${name}/02 two.mp3`);
+    inImport("02 two.mp3", `${name}/notes.txt`);
+  };
+  const addTwoFiles = async (name = "Two Files") => {
+    twoFiles(name);
+    return call("/books", "POST", {
+      title: name,
+      authors: ["Ada Author"],
+      upload: importId(name),
+    });
+  };
+  const audioPath = (...parts: string[]) => join(app.audiobookDir, ...parts);
+  return { ...app, token, call, inImport, twoFiles, addTwoFiles, audioPath };
+}
+
+describe("adding an audiobook", () => {
+  it("adds an audiobook from the import folder as a new book", async () => {
+    const { call, addTwoFiles, audioPath } = await setup();
+    const { status, body } = await addTwoFiles();
+    expect(status).toBe(201);
+    expect(body.audiobook).toBe(true);
+    const staged = await call("/audiobooks/import");
+    expect(staged.body.items).toEqual([]);
+    expect(body.files).toHaveLength(1);
+    expect(body.files[0]).toMatchObject({
+      format: "audio",
+      path: "Author, Ada/Two Files",
+      tracks: 2,
+      missing: false,
+    });
+    expect(body.duration).toBeGreaterThan(5000);
+    expect(body.files[0]?.duration).toBe(body.duration);
+    expect(existsSync(audioPath("Author, Ada/Two Files/01 one.mp3"))).toBe(
+      true,
+    );
+    expect(existsSync(audioPath("Author, Ada/Two Files/notes.txt"))).toBe(true);
+    expect(existsSync(audioPath("_import/Two Files"))).toBe(false);
+
+    const list = await call("/books");
+    expect(list.body.items[0]).toMatchObject({ audiobook: true, ebook: false });
+  });
+
+  it("stores the tracks and chapters in order", async () => {
+    const { db, addTwoFiles } = await setup();
+    const { body } = await addTwoFiles();
+    const fileId = body.files[0]?.id ?? "";
+    const tracks = db
+      .select()
+      .from(audioTrack)
+      .where(eq(audioTrack.fileId, fileId))
+      .orderBy(audioTrack.position)
+      .all();
+    expect(tracks.map((t) => [t.position, t.path, t.title])).toEqual([
+      [0, "01 one.mp3", "One"],
+      [1, "02 two.mp3", "Two"],
+    ]);
+    const chapters = db
+      .select()
+      .from(audioChapter)
+      .where(eq(audioChapter.fileId, fileId))
+      .orderBy(audioChapter.position)
+      .all();
+    expect(chapters.map((c) => c.title)).toEqual(["One", "Two"]);
+    expect(chapters[1]?.start).toBe(tracks[0]?.duration);
+  });
+
+  it("gives a single file its own folder", async () => {
+    const { call, inImport, audioPath } = await setup();
+    inImport("book.m4b", "Spike Book.m4b");
+    const { body } = await call("/books", "POST", {
+      title: "Spike Book",
+      authors: ["Ada Author"],
+      upload: importId("Spike Book.m4b"),
+    });
+    expect(body.files[0]?.path).toBe("Author, Ada/Spike Book");
+    expect(existsSync(audioPath("Author, Ada/Spike Book/Spike Book.m4b"))).toBe(
+      true,
+    );
+    expect(existsSync(audioPath("_import/Spike Book.m4b"))).toBe(false);
+  });
+
+  it("attaches to a book and asks before replacing", async () => {
+    const { call, inImport, twoFiles, audioPath } = await setup();
+    const typed = await call("/books", "POST", {
+      title: "Two Files",
+      authors: ["Ada Author"],
+      duration: 999,
+      wantToRead: true,
+    });
+    twoFiles();
+    const attached = await call("/books", "POST", {
+      title: "Two Files",
+      attachTo: typed.body.id,
+      upload: importId("Two Files"),
+    });
+    expect(attached.status).toBe(201);
+    expect(attached.body.duration).not.toBe(999);
+    const first = attached.body.files[0];
+
+    inImport("book.m4b", "Spike Book.m4b");
+    const again = {
+      title: "Two Files",
+      attachTo: typed.body.id,
+      upload: importId("Spike Book.m4b"),
+    };
+    const refused = await call("/books", "POST", again);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe("format_exists");
+
+    const replaced = await call("/books", "POST", { ...again, replace: true });
+    expect(replaced.status).toBe(201);
+    expect(replaced.body.files).toHaveLength(1);
+    expect(replaced.body.files[0]).toMatchObject({ id: first?.id, tracks: 1 });
+    expect(replaced.body.duration).toBeGreaterThanOrEqual(6030);
+    expect(existsSync(audioPath("Author, Ada/Two Files/01 one.mp3"))).toBe(
+      false,
+    );
+    expect(
+      existsSync(
+        audioPath(replaced.body.files[0]?.path ?? "", "Spike Book.m4b"),
+      ),
+    ).toBe(true);
+  });
+
+  it("refuses a track that is already in the library", async () => {
+    const { call, addTwoFiles, twoFiles, audioPath } = await setup();
+    const first = await addTwoFiles();
+    twoFiles("Again");
+    const { status, body } = await call("/books", "POST", {
+      title: "Again",
+      authors: ["Someone Else"],
+      upload: importId("Again"),
+    });
+    expect(status).toBe(409);
+    expect(body.error).toMatchObject({
+      code: "duplicate_file",
+      bookId: first.body.id,
+    });
+    expect(existsSync(audioPath("_import/Again/01 one.mp3"))).toBe(true);
+    const list = await call("/books");
+    expect(list.body.items).toHaveLength(1);
+  });
+
+  it("puts the folder back when storing fails", async () => {
+    const { db, audiobookDir, call, addTwoFiles, twoFiles, audioPath } =
+      await setup();
+    twoFiles("Second");
+    const second = await readStaged(db, audiobookDir, importId("Second"));
+    await addTwoFiles("First");
+    const other = await call("/books", "POST", {
+      title: "Other",
+      wantToRead: true,
+    });
+    const userId = db.select({ id: user.id }).from(user).get()?.id ?? "";
+    await expect(
+      storeAudiobook(db, audiobookDir, userId, other.body.id, second),
+    ).rejects.toMatchObject({ status: 409, code: "duplicate_file" });
+    expect(existsSync(audioPath("_import/Second/01 one.mp3"))).toBe(true);
+    expect(existsSync(audioPath("Unknown author"))).toBe(false);
+    expect(
+      db
+        .select()
+        .from(bookFile)
+        .where(eq(bookFile.bookId, other.body.id))
+        .all(),
+    ).toEqual([]);
+  });
+
+  it("does not take the top-level names _import and _uploads", async () => {
+    const { call, twoFiles } = await setup();
+    twoFiles();
+    const created = await call("/books", "POST", {
+      title: "Two Files",
+      authors: ["_import"],
+      wantToRead: true,
+    });
+    await call(`/books/${created.body.id}`, "PATCH", { sortAs: "_import" });
+    const { body } = await call("/books", "POST", {
+      title: "Two Files",
+      attachTo: created.body.id,
+      upload: importId("Two Files"),
+    });
+    expect(body.files[0]?.path).toBe("_import (2)/Two Files");
+  });
+});
+
+describe("an audiobook of a book", () => {
+  it("follows the title with its folder", async () => {
+    const { db, call, addTwoFiles, audioPath } = await setup();
+    const { body } = await addTwoFiles();
+    const before = db
+      .select()
+      .from(audioTrack)
+      .all()
+      .map((t) => t.path)
+      .sort();
+    const renamed = await call(`/books/${body.id}`, "PATCH", {
+      title: "Renamed",
+    });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.files[0]?.path).toBe("Author, Ada/Renamed");
+    expect(existsSync(audioPath("Author, Ada/Renamed/01 one.mp3"))).toBe(true);
+    expect(existsSync(audioPath("Author, Ada/Two Files"))).toBe(false);
+    expect(
+      db
+        .select()
+        .from(audioTrack)
+        .all()
+        .map((t) => t.path)
+        .sort(),
+    ).toEqual(before);
+  });
+
+  it("moves the folder although a track file is missing", async () => {
+    const { call, addTwoFiles, audioPath } = await setup();
+    const { body } = await addTwoFiles();
+    rmSync(audioPath("Author, Ada/Two Files/02 two.mp3"));
+    const renamed = await call(`/books/${body.id}`, "PATCH", {
+      title: "Renamed",
+    });
+    expect(renamed.body.files[0]).toMatchObject({
+      path: "Author, Ada/Renamed",
+      missing: true,
+      tracks: 2,
+    });
+    expect(existsSync(audioPath("Author, Ada/Renamed/01 one.mp3"))).toBe(true);
+  });
+
+  it("skips a missing folder and reports the file as missing", async () => {
+    const { call, addTwoFiles, audioPath } = await setup();
+    const { body } = await addTwoFiles();
+    rmSync(audioPath("Author, Ada"), { recursive: true });
+    const renamed = await call(`/books/${body.id}`, "PATCH", {
+      title: "Renamed",
+    });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.files[0]).toMatchObject({
+      path: "Author, Ada/Two Files",
+      missing: true,
+    });
+  });
+
+  it("takes its length for the book's and refuses another", async () => {
+    const { call, addTwoFiles } = await setup();
+    const { body } = await addTwoFiles();
+    const refused = await call(`/books/${body.id}`, "PATCH", {
+      duration: (body.duration ?? 0) + 1,
+    });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe("conflict");
+    const same = await call(`/books/${body.id}`, "PATCH", {
+      duration: body.duration,
+    });
+    expect(same.status).toBe(200);
+  });
+
+  it("removes the folder and keeps the length", async () => {
+    const { db, call, inImport, audioPath } = await setup();
+    inImport("book.m4b", "Spike Book.m4b");
+    const wanted = await call("/books", "POST", {
+      title: "Spike Book",
+      authors: ["Ada Author"],
+      wantToRead: true,
+    });
+    const { body } = await call("/books", "POST", {
+      title: "Spike Book",
+      attachTo: wanted.body.id,
+      upload: importId("Spike Book.m4b"),
+    });
+    const file = body.files[0];
+    const removed = await call(`/books/${body.id}/files/${file?.id}`, "DELETE");
+    expect(removed.status).toBe(200);
+    expect(existsSync(audioPath("Author, Ada"))).toBe(false);
+    expect(db.select().from(audioTrack).all()).toEqual([]);
+    expect(db.select().from(audioChapter).all()).toEqual([]);
+    const after = await call(`/books/${body.id}`);
+    expect(after.body.files).toEqual([]);
+    expect(after.body.duration).toBe(body.duration);
+  });
+
+  it("is not downloaded as one file", async () => {
+    const { call, addTwoFiles } = await setup();
+    const { body } = await addTwoFiles();
+    const res = await call(`/books/${body.id}/files/${body.files[0]?.id}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("bad_request");
+  });
+
+  it("is filtered by the audiobook format", async () => {
+    const { call, addTwoFiles } = await setup();
+    const { body } = await addTwoFiles();
+    await call("/books", "POST", { title: "Printed", wantToRead: true });
+    const audio = await call("/books?format=audiobook");
+    expect(audio.body.items.map((b) => b.id)).toEqual([body.id]);
+    const ebook = await call("/books?format=ebook");
+    expect(ebook.body.items).toEqual([]);
+  });
+});

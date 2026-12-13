@@ -2,6 +2,12 @@ import { and, eq, inArray } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import { book, bookIdentifier, copy } from "../../db/schema.ts";
+import {
+  discardStaged,
+  isStagedAudiobook,
+  readStaged,
+} from "../audiobooks/staged.ts";
+import { type Dirs, storeAudiobook } from "../audiobooks/store.ts";
 import type { ContactInput } from "../contacts/service.ts";
 import { borrowBook } from "../loans/service.ts";
 import { downloadCover } from "../metadata/service.ts";
@@ -9,6 +15,7 @@ import type { SourceName } from "../metadata/source.ts";
 import { getMyReading, setStatus, today } from "../reading/service.ts";
 import { saveCover } from "./covers.ts";
 import {
+  type AnyFileFormat,
   assertFormatFree,
   attachFile,
   discardUpload,
@@ -31,7 +38,7 @@ type Ownership = {
   /** The day the borrowed loan starts; the server's today otherwise. */
   borrowedOn?: string;
   wantToRead?: boolean;
-  /** An uploaded e-book file, by the id its upload returned. */
+  /** An uploaded e-book file, by the id its upload returned, or a staged audiobook. */
   upload?: string;
 };
 
@@ -47,6 +54,38 @@ export type AddInput = BookInput &
     /** The answer to `format_exists`: replace the book's file. */
     replace?: boolean;
   };
+
+/** What waits to be added: an e-book upload or a staged audiobook. */
+type Pending = {
+  format: AnyFileFormat;
+  attach: (bookId: string, replace?: boolean) => Promise<void>;
+  discard: () => Promise<void>;
+};
+
+/** Reads the thing the id names, whatever kind it is. */
+async function resolveUpload(
+  db: Db,
+  dirs: Dirs,
+  userId: string,
+  id: string,
+): Promise<Pending> {
+  if (isStagedAudiobook(id)) {
+    const staged = await readStaged(db, dirs.audiobookDir, id);
+    return {
+      format: "audio",
+      attach: (bookId, replace) =>
+        storeAudiobook(db, dirs.audiobookDir, userId, bookId, staged, replace),
+      discard: () => discardStaged(dirs.audiobookDir, id),
+    };
+  }
+  const upload = await readUpload(db, id);
+  return {
+    format: upload.format,
+    attach: (bookId, replace) =>
+      attachFile(db, dirs.ebookDir, userId, bookId, upload, replace),
+    discard: () => discardUpload(db, id),
+  };
+}
 
 export type AddOutcome = "created" | "known" | "attached";
 
@@ -156,23 +195,25 @@ async function storeCover(db: Db, bookId: string, coverUrl: string) {
  */
 export async function addBook(
   db: Db,
-  ebookDir: string,
+  dirs: Dirs,
   userId: string,
   input: AddInput,
 ): Promise<{ bookId: string; outcome: AddOutcome; statusKept: boolean }> {
   const isbns = unique(input.isbns ?? []);
-  const upload = input.upload ? await readUpload(db, input.upload) : undefined;
+  const upload = input.upload
+    ? await resolveUpload(db, dirs, userId, input.upload)
+    : undefined;
   const complete = async (bookId: string, outcome: AddOutcome) => {
     if (input.coverUrl) await storeCover(db, bookId, input.coverUrl);
-    if (!upload || !input.upload) return;
+    if (!upload) return;
     try {
-      await attachFile(db, ebookDir, userId, bookId, upload, input.replace);
+      await upload.attach(bookId, input.replace);
     } catch (error) {
       // A book created only to hold the file must not stay behind without it.
       if (outcome === "created") await deleteBookIfUnreferenced(db, bookId);
       throw error;
     }
-    await discardUpload(db, input.upload);
+    await upload.discard();
   };
 
   if (input.attachTo) {

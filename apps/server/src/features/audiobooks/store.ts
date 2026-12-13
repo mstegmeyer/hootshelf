@@ -1,0 +1,243 @@
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, rename, rm, rmdir } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { and, eq, ne, sql } from "drizzle-orm";
+import { ApiError } from "../../api/errors.ts";
+import type { Db } from "../../db/client.ts";
+import { audioChapter, audioTrack, book, bookFile } from "../../db/schema.ts";
+import { saveCover } from "../books/covers.ts";
+import {
+  assertFormatFree,
+  findFile,
+  safeName,
+  unknownAuthorFolder,
+} from "../books/files.ts";
+import {
+  assertNotInLibrary,
+  importFolder,
+  type Staged,
+  stagedCover,
+  uploadsFolder,
+} from "./staged.ts";
+
+export type Dirs = { ebookDir: string; audiobookDir: string };
+
+const reservedTopLevel = [importFolder, uploadsFolder];
+
+/**
+ * `<Sort as>/<title>`, with " (2)", " (3)" … when another audiobook has the
+ * name already, compared without case. The server's own folders are never
+ * free as an author folder.
+ */
+function freeFolder(
+  db: Db,
+  audiobookDir: string,
+  target: { title: string; sortKey: string },
+  file?: { id: string; path: string },
+) {
+  let author = target.sortKey ? safeName(target.sortKey) : unknownAuthorFolder;
+  if (reservedTopLevel.includes(author.toLowerCase())) author += " (2)";
+  const base = safeName(target.title);
+  for (let n = 1; ; n++) {
+    const path = `${author}/${base}${n > 1 ? ` (${n})` : ""}`;
+    if (file && path.toLowerCase() === file.path.toLowerCase()) return path;
+    const takenByRow = db
+      .select({ id: bookFile.id })
+      .from(bookFile)
+      .where(
+        and(
+          sql`${bookFile.path} = ${path} collate nocase`,
+          file ? ne(bookFile.id, file.id) : undefined,
+        ),
+      )
+      .get();
+    if (!takenByRow && !existsSync(join(audiobookDir, path))) return path;
+  }
+}
+
+/** Keeps the folder tidy: an author folder goes with its last audiobook. */
+async function removeEmptyAuthorFolder(audiobookDir: string, path: string) {
+  await rmdir(dirname(join(audiobookDir, path))).catch(() => {});
+}
+
+function findBook(db: Db, bookId: string) {
+  const found = db
+    .select({
+      title: book.title,
+      sortKey: book.sortKey,
+      coverPath: book.coverPath,
+    })
+    .from(book)
+    .where(eq(book.id, bookId))
+    .get();
+  if (!found) throw new ApiError(404, "not_found", "Book not found");
+  return found;
+}
+
+const audioFileOf = (db: Db, bookId: string) =>
+  db
+    .select()
+    .from(bookFile)
+    .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, "audio")))
+    .get();
+
+/** Moves what was staged to `path`; returns how to put it back. */
+async function moveIn(audiobookDir: string, staged: Staged, path: string) {
+  const destination = join(audiobookDir, path);
+  await mkdir(dirname(destination), { recursive: true });
+  if (!staged.single) {
+    await rename(staged.root, destination);
+    return () => rename(destination, staged.root);
+  }
+  const name = staged.name;
+  await mkdir(destination);
+  await rename(join(staged.root, name), join(destination, name));
+  return async () => {
+    await rename(join(destination, name), join(staged.root, name));
+    await rmdir(destination);
+  };
+}
+
+/**
+ * Puts a staged audiobook into the audiobook folder as the book's audiobook,
+ * replacing the book's current one when `replace` is set (its row, and so its
+ * id and what refers to it, stays). The book's length becomes the audiobook's.
+ */
+export async function storeAudiobook(
+  db: Db,
+  audiobookDir: string,
+  userId: string,
+  bookId: string,
+  staged: Staged,
+  replace = false,
+) {
+  assertFormatFree(db, bookId, "audio", replace);
+  const target = findBook(db, bookId);
+  const existing = audioFileOf(db, bookId);
+  const cover = target.coverPath
+    ? null
+    : await stagedCover(staged).catch(() => null);
+
+  // The replaced folder steps aside first, so a new one may take its name.
+  const aside =
+    existing && existsSync(join(audiobookDir, existing.path))
+      ? join(audiobookDir, `.replaced-${randomUUID()}`)
+      : null;
+  if (aside && existing) await rename(join(audiobookDir, existing.path), aside);
+
+  const path = freeFolder(db, audiobookDir, target, existing);
+  let moveBack: (() => Promise<void>) | undefined;
+  try {
+    moveBack = await moveIn(audiobookDir, staged, path);
+    const { layout } = staged;
+    db.transaction((tx) => {
+      assertNotInLibrary(
+        db,
+        layout.tracks.map((track) => track.sha256),
+        existing?.id,
+      );
+      const fields = {
+        path,
+        size: layout.size,
+        sha256: layout.sha256,
+        uploadSha256: layout.sha256,
+        isProtected: false,
+        createdAt: Date.now(),
+        createdBy: userId,
+      };
+      let fileId: string;
+      if (existing) {
+        fileId = existing.id;
+        tx.update(bookFile).set(fields).where(eq(bookFile.id, fileId)).run();
+        tx.delete(audioTrack).where(eq(audioTrack.fileId, fileId)).run();
+        tx.delete(audioChapter).where(eq(audioChapter.fileId, fileId)).run();
+      } else {
+        fileId = tx
+          .insert(bookFile)
+          .values({ ...fields, bookId, format: "audio" })
+          .returning({ id: bookFile.id })
+          .get().id;
+      }
+      layout.tracks.forEach((track, position) => {
+        tx.insert(audioTrack)
+          .values({ ...track, fileId, position })
+          .run();
+      });
+      layout.chapters.forEach((chapter, position) => {
+        tx.insert(audioChapter)
+          .values({ ...chapter, fileId, position })
+          .run();
+      });
+      tx.update(book)
+        .set({ duration: layout.duration })
+        .where(eq(book.id, bookId))
+        .run();
+    });
+  } catch (error) {
+    await moveBack?.().catch(() => {});
+    await removeEmptyAuthorFolder(audiobookDir, path);
+    if (aside && existing) {
+      await rename(aside, join(audiobookDir, existing.path)).catch(() => {});
+    }
+    throw error;
+  }
+
+  if (aside && existing) {
+    await rm(aside, { recursive: true, force: true });
+    if (existing.path !== path) {
+      await removeEmptyAuthorFolder(audiobookDir, existing.path);
+    }
+  }
+  if (cover) {
+    try {
+      await saveCover(db, bookId, cover.bytes);
+    } catch (error) {
+      console.warn(
+        `Cover of the audiobook for book ${bookId} not stored: ${error}`,
+      );
+    }
+  }
+}
+
+/** Moves the audiobook's folder when the title or "Sort as" changed. A missing folder stays. */
+export async function moveAudiobook(
+  db: Db,
+  audiobookDir: string,
+  bookId: string,
+) {
+  const file = audioFileOf(db, bookId);
+  if (!file || !existsSync(join(audiobookDir, file.path))) return;
+  const path = freeFolder(db, audiobookDir, findBook(db, bookId), file);
+  if (path === file.path) return;
+  await mkdir(dirname(join(audiobookDir, path)), { recursive: true });
+  await rename(join(audiobookDir, file.path), join(audiobookDir, path));
+  db.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
+  await removeEmptyAuthorFolder(audiobookDir, file.path);
+}
+
+/** Deletes the folder with everything in it, then the rows. */
+export async function removeAudiobook(
+  db: Db,
+  audiobookDir: string,
+  bookId: string,
+  fileId: string,
+) {
+  const file = findFile(db, bookId, fileId);
+  await rm(join(audiobookDir, file.path), { recursive: true, force: true });
+  await removeEmptyAuthorFolder(audiobookDir, file.path);
+  db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
+}
+
+/** The folder or any of its tracks is gone. */
+export function audiobookMissing(
+  audiobookDir: string,
+  file: { path: string },
+  tracks: { path: string }[],
+) {
+  const folder = join(audiobookDir, file.path);
+  return (
+    !existsSync(folder) ||
+    tracks.some((track) => !existsSync(join(folder, track.path)))
+  );
+}

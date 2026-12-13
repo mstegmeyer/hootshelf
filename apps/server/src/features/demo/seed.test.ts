@@ -20,7 +20,12 @@ const today = "2026-12-12";
 
 async function seeded() {
   const t = createTestApp();
-  const printed = await seedDemo(t.db, t.auth, t.ebookDir, today);
+  const printed = await seedDemo(
+    t.db,
+    t.auth,
+    { ebookDir: t.ebookDir, audiobookDir: t.audiobookDir },
+    today,
+  );
   return { ...t, printed };
 }
 

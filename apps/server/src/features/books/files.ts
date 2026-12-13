@@ -18,9 +18,15 @@ import {
   book,
   bookFile,
   type ebookFormats,
+  type fileFormats,
   reading,
   readingProgress,
 } from "../../db/schema.ts";
+import {
+  type Dirs,
+  moveAudiobook,
+  removeAudiobook,
+} from "../audiobooks/store.ts";
 import { readCover, saveCover } from "./covers.ts";
 import {
   EpubError,
@@ -32,6 +38,7 @@ import {
 import { deleteBookIfUnreferenced } from "./service.ts";
 
 export type FileFormat = (typeof ebookFormats)[number];
+export type AnyFileFormat = (typeof fileFormats)[number];
 
 export const maxFileBytes = 300 * 1024 * 1024;
 
@@ -182,7 +189,7 @@ export async function uploadCover(db: Db, id: string) {
 export function assertFormatFree(
   db: Db,
   bookId: string,
-  format: FileFormat,
+  format: AnyFileFormat,
   replace = false,
 ) {
   if (replace) return;
@@ -195,7 +202,9 @@ export function assertFormatFree(
     throw new ApiError(
       409,
       "format_exists",
-      `The book already has a ${format.toUpperCase()} file`,
+      format === "audio"
+        ? "The book already has an audiobook"
+        : `The book already has a ${format.toUpperCase()} file`,
       {
         bookId,
       },
@@ -432,7 +441,7 @@ export async function estimateMissingPageCountsOnce(
  */
 export async function syncFiles(
   db: Db,
-  ebookDir: string,
+  { ebookDir, audiobookDir }: Dirs,
   bookId: string,
   write: { metadata?: boolean; cover?: boolean } = {},
 ) {
@@ -468,6 +477,7 @@ export async function syncFiles(
       .where(eq(bookFile.id, file.id))
       .run();
   }
+  await moveAudiobook(db, audiobookDir, bookId);
 }
 
 export function findFile(db: Db, bookId: string, fileId: string) {
@@ -486,14 +496,18 @@ export function findFile(db: Db, bookId: string, fileId: string) {
  */
 export async function removeFile(
   db: Db,
-  ebookDir: string,
+  { ebookDir, audiobookDir }: Dirs,
   bookId: string,
   fileId: string,
 ) {
   const file = findFile(db, bookId, fileId);
-  await rm(join(ebookDir, file.path), { force: true });
-  await removeEmptyFolder(ebookDir, file.path);
-  db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
+  if (file.format === "audio") {
+    await removeAudiobook(db, audiobookDir, bookId, fileId);
+  } else {
+    await rm(join(ebookDir, file.path), { force: true });
+    await removeEmptyFolder(ebookDir, file.path);
+    db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
+  }
   const { kept } = await deleteBookIfUnreferenced(db, bookId);
   return { bookKept: kept };
 }

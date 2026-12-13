@@ -16,7 +16,7 @@ const config = loadConfig();
 const db = openDatabase(config.dataDir);
 const auth = createAuth(db, config);
 if (config.demo) {
-  const printed = await seedDemo(db, auth, config.ebookDir, today());
+  const printed = await seedDemo(db, auth, config, today());
   void addDemoCovers(db, printed);
   console.log("Demo library ready");
 }

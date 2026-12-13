@@ -1,10 +1,13 @@
-import { readFile } from "node:fs/promises";
 import { createRoute, z } from "@hono/zod-openapi";
 import { ApiError } from "../../api/errors.ts";
 import { errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
-import { coverOf } from "./read.ts";
-import { discardStaged, imageType, listImport, readStaged } from "./staged.ts";
+import {
+  discardStaged,
+  listImport,
+  readStaged,
+  stagedCover,
+} from "./staged.ts";
 
 const ImportItem = z
   .object({
@@ -44,18 +47,12 @@ router.get("/staged/:id/cover", async (c) => {
     c.var.audiobookDir,
     c.req.param("id"),
   );
-  if (!staged.coverFile) {
+  const cover = await stagedCover(staged);
+  if (!cover) {
     throw new ApiError(404, "not_found", "The audiobook has no cover");
   }
-  const embedded = await coverOf(staged.coverFile).catch(() => null);
-  const [bytes, type] = embedded
-    ? [embedded.bytes, embedded.type]
-    : [
-        new Uint8Array(await readFile(staged.coverFile)),
-        imageType(staged.coverFile),
-      ];
-  return c.body(Buffer.from(bytes), 200, {
-    "content-type": type,
+  return c.body(Buffer.from(cover.bytes), 200, {
+    "content-type": cover.type,
     "cache-control": "private, max-age=86400",
   });
 });
