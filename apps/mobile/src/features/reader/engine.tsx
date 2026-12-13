@@ -20,6 +20,7 @@ import {
   progressionAt,
   startTarget,
 } from "../../data/pages.ts";
+import { reopensAtPlace } from "../../data/restore.ts";
 import type { EngineProps, HitPage, Look, Target } from "./engine-types.ts";
 import { onCenterTap, onVisibleRange } from "./reader-support";
 
@@ -89,12 +90,15 @@ export function ReaderEngine(props: EngineProps) {
   latest.current = props;
 
   // Once per mount: a new object may reopen the book.
-  const [file] = useState(() => {
+  const [file, setFile] = useState(() => {
     const initialLocation = props.start
       ? parseLocator(props.start.locator)
       : null;
     return { url: props.uri, ...(initialLocation && { initialLocation }) };
   });
+  // Bumped to mount the view again, see reopensAtPlace.
+  const [mounts, setMounts] = useState(0);
+  const reopened = useRef(false);
   const preferences = useMemo(() => preferencesFor(props.look), [props.look]);
 
   useEffect(() => {
@@ -142,6 +146,7 @@ export function ReaderEngine(props: EngineProps) {
 
   return (
     <ReadiumView
+      key={mounts}
       ref={view}
       style={StyleSheet.absoluteFill}
       file={file}
@@ -156,6 +161,11 @@ export function ReaderEngine(props: EngineProps) {
           chapters: mapContents(publication.tableOfContents, marks.current),
           pages: null,
         });
+        if (reopened.current) {
+          // The reopened view's first location ends the jump begun before it.
+          latest.current.onRestoring();
+          return;
+        }
         const opening = latest.current.start;
         if (!opening) return;
         const target = startTarget(
@@ -167,6 +177,26 @@ export function ReaderEngine(props: EngineProps) {
         );
         if (target === "locator") return;
         const progression = progressionAt(marks.current, opening.fraction);
+        // Android: Readium Kotlin reports no more locations after an unknown
+        // initial href, so the book is opened again at the place instead of
+        // going there (iOS does).
+        const reopenAt = positions.current[target];
+        if (
+          reopenAt &&
+          reopensAtPlace(process.env.EXPO_OS, target, reopened.current)
+        ) {
+          reopened.current = true;
+          latest.current.onRestoring();
+          setFile({
+            url: props.uri,
+            initialLocation: {
+              ...reopenAt,
+              locations: { ...reopenAt.locations, progression },
+            },
+          });
+          setMounts((count) => count + 1);
+          return;
+        }
         // The book opens at its start anyway, and a goTo to where it already
         // is posts no location event to end the jump.
         if (target === 0 && progression === 0) return;
