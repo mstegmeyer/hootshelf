@@ -47,7 +47,13 @@ export async function startInstance(
       if (match?.[1]) resolve(match[1]);
     });
   });
-  return { url: `http://localhost:${port}`, server, dataDir, ebookDir };
+  return {
+    url: `http://localhost:${port}`,
+    server,
+    dataDir,
+    ebookDir,
+    audiobookDir,
+  };
 }
 
 export async function stopInstance(server: ChildProcess, dataDir: string) {
@@ -59,26 +65,26 @@ export async function stopInstance(server: ChildProcess, dataDir: string) {
 
 /**
  * Every test runs against its own fresh server instance, so tests never share
- * data and may run in any order. `ebookDir` is that server's e-book folder.
+ * data and may run in any order. `ebookDir` and `audiobookDir` are that server's e-book and audiobook folders.
  */
 export const test = base.extend<{
-  instance: { url: string; ebookDir: string };
+  instance: { url: string; ebookDir: string; audiobookDir: string };
   ebookDir: string;
+  audiobookDir: string;
   instanceEnv: Record<string, string>;
 }>({
   instanceEnv: [{}, { option: true }],
   instance: async ({ instanceEnv }, use) => {
     const stub = await startMetadataStub();
-    const { url, server, dataDir, ebookDir } = await startInstance(
-      stub.env,
-      instanceEnv,
-    );
-    await use({ url, ebookDir });
+    const { url, server, dataDir, ebookDir, audiobookDir } =
+      await startInstance(stub.env, instanceEnv);
+    await use({ url, ebookDir, audiobookDir });
     await stopInstance(server, dataDir);
     await stub.close();
   },
   baseURL: async ({ instance }, use) => use(instance.url),
   ebookDir: async ({ instance }, use) => use(instance.ebookDir),
+  audiobookDir: async ({ instance }, use) => use(instance.audiobookDir),
 });
 
 /** Creates the admin through the setup API; the page is then signed in. */

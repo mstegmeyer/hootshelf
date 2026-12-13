@@ -4,6 +4,7 @@ import { Field } from "../../components/ui/field";
 import { TextareaField } from "../../components/ui/textarea-field";
 import { TimeField } from "../../components/ui/time-field";
 import { ApiError } from "../../lib/api";
+import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { GenreSelect } from "../genres/genre-select";
 import { BookCover } from "./book-cover";
@@ -43,6 +44,7 @@ export function BookForm({
   initialValues = {},
   coverUrl = null,
   withSortAs = false,
+  audiobookLength,
   onSubmit,
   children,
 }: {
@@ -51,6 +53,8 @@ export function BookForm({
   /** The current cover, shown until another image is chosen. */
   coverUrl?: string | null;
   withSortAs?: boolean;
+  /** The length of the book's audiobook in milliseconds: shown, not edited. */
+  audiobookLength?: number;
   /**
    * `intent` is the `value` of the submit button that was pressed, so a form
    * can offer several ways to submit.
@@ -64,6 +68,7 @@ export function BookForm({
   children: ReactNode;
 }) {
   const { t } = useTranslation("books");
+  const format = useFormat();
   const [cover, setCover] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [duration, setDuration] = useState(initialValues.duration ?? null);
@@ -87,7 +92,10 @@ export function BookForm({
         sortAs: withSortAs ? String(data.get("sortAs")).trim() : undefined,
         description: text(data.get("description")),
         pageCount: number(data.get("pageCount")),
-        duration: number(data.get("duration")) || null,
+        duration:
+          audiobookLength === undefined
+            ? number(data.get("duration")) || null
+            : undefined,
         publishedYear: number(data.get("publishedYear")),
         language: text(data.get("language")),
         genreId: text(data.get("genreId")),
@@ -157,13 +165,22 @@ export function BookForm({
           className="w-full min-w-0"
         />
       </div>
-      <TimeField
-        label={t("form.length")}
-        hint={t("form.lengthHint")}
-        name="duration"
-        value={duration}
-        onChange={setDuration}
-      />
+      {audiobookLength === undefined ? (
+        <TimeField
+          label={t("form.length")}
+          hint={t("form.lengthHint")}
+          name="duration"
+          value={duration}
+          onChange={setDuration}
+        />
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <span className="font-semibold text-[13px] leading-[18px]">
+            {t("form.length")}
+          </span>
+          <p className="text-sm">{format.length(audiobookLength)}</p>
+        </div>
+      )}
       <GenreSelect name="genreId" defaultValue={initialValues.genreId ?? ""} />
       <Field
         label={t("form.isbns")}

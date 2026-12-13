@@ -27,6 +27,10 @@ import {
 const rowButton =
   "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
+/** The e-book files; an audiobook is the audiobook section's. */
+const ebookFilesOf = (book: BookDetail) =>
+  book.files.filter((file) => file.format === "epub" || file.format === "pdf");
+
 const formatOf = (file: File) =>
   file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf"
     ? "pdf"
@@ -44,6 +48,7 @@ export function EbookSection({
   const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [replacing, setReplacing] = useState<File>();
+  const files = ebookFilesOf(book);
   const upload = useMutation({
     mutationFn: ({ file, replace }: { file: File; replace: boolean }) =>
       addEbook(book.id, file, replace),
@@ -54,7 +59,7 @@ export function EbookSection({
   });
 
   const choose = (file: File) => {
-    if (book.files.some((f) => f.format === formatOf(file))) {
+    if (files.some((f) => f.format === formatOf(file))) {
       setReplacing(file);
     } else {
       upload.mutate({ file, replace: false });
@@ -92,13 +97,13 @@ export function EbookSection({
         />
       </div>
       {!replacing && <UploadError error={upload.error} />}
-      {book.files.length === 0 ? (
+      {files.length === 0 ? (
         <p className="rounded-xl border border-border border-dashed bg-surface px-4 py-6 text-center text-ink-muted text-sm">
           {t("ebook.none")}
         </p>
       ) : (
         <ul className="rounded-xl border border-border bg-surface">
-          {book.files.map((file) => (
+          {files.map((file) => (
             <FileRow key={file.id} book={book} file={file} />
           ))}
         </ul>

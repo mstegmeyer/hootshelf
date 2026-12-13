@@ -1,0 +1,129 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { buildEpub } from "../../apps/server/src/test/epub.ts";
+import { addFile, createBook, importAudiobook } from "../catalogue.ts";
+import { expect, setupAdmin, test } from "../fixtures.ts";
+
+const twoFiles = ["01 one.mp3", "02 two.mp3"];
+
+test("an audiobook shows on its book's page", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, "Two Files", twoFiles);
+  await page.goto(`/books/${book.id}`);
+
+  const section = page.getByRole("region", { name: "Audiobook" });
+  await expect(section.getByText("2 files")).toBeVisible();
+  await expect(section.getByText(/\d+ min/)).toBeVisible();
+  await expect(section.getByText(/\d+(\.\d+)? kB/)).toBeVisible();
+  await expect(page.getByText(/\d+ min to listen to/).first()).toBeVisible();
+  const ebooks = page.getByRole("region", { name: "E-book" });
+  await expect(
+    ebooks.getByText("There is no e-book file of this book."),
+  ).toBeVisible();
+});
+
+test("removing the audiobook", async ({ page, audiobookDir }) => {
+  await setupAdmin(page);
+  const created = await createBook(page, { title: "Two Files", copy: {} });
+  const book = await importAudiobook(
+    page,
+    audiobookDir,
+    "Two Files",
+    twoFiles,
+    { attachTo: created.id },
+  );
+  await page.goto(`/books/${book.id}`);
+  const section = page.getByRole("region", { name: "Audiobook" });
+  const folder = await page.request
+    .get(`/api/v1/books/${book.id}`)
+    .then((res) => res.json())
+    .then(
+      (detail: { files: { path: string }[] }) =>
+        detail.files.find((file) => file.path)?.path ?? "",
+    );
+  expect(existsSync(join(audiobookDir, folder))).toBe(true);
+
+  await section.getByRole("button", { name: "Remove" }).click();
+  const dialog = page.getByRole("dialog", { name: "Remove the audiobook?" });
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(section.getByText("No audiobook yet.")).toBeVisible();
+  expect(existsSync(join(audiobookDir, folder))).toBe(false);
+});
+
+test("the library filters by audiobook", async ({ page, audiobookDir }) => {
+  await setupAdmin(page);
+  await createBook(page, { title: "Only Paper", copy: {} });
+  await importAudiobook(page, audiobookDir, "Two Files", twoFiles);
+  await page.goto("/library");
+  if (test.info().project.name === "desktop") {
+    await page.getByRole("button", { name: "Format" }).click();
+    await page.getByRole("menuitemradio", { name: "Audiobook" }).click();
+    await expect(page).toHaveURL(/format=audiobook/);
+  } else {
+    await page.goto("/library?format=audiobook");
+  }
+  await expect(page.getByRole("link", { name: /Two Files/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Only Paper/ })).toBeHidden();
+});
+
+test("the length is not edited while there is an audiobook", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const created = await createBook(page, {
+    title: "Two Files",
+    duration: 3_600_000,
+    copy: {},
+  });
+  const book = await importAudiobook(
+    page,
+    audiobookDir,
+    "Two Files",
+    twoFiles,
+    { attachTo: created.id },
+  );
+  await page.goto(`/books/${book.id}`);
+  await page.getByRole("button", { name: /^Edit/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await expect(dialog.getByText("Length", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Hours")).toBeHidden();
+});
+
+test("the e-book section leaves the audiobook alone", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const created = await createBook(page, { title: "Two Files", copy: {} });
+  await importAudiobook(page, audiobookDir, "Two Files", twoFiles, {
+    attachTo: created.id,
+  });
+  const epub = (title: string) => ({
+    name: "book.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from(buildEpub({ title })),
+  });
+  await addFile(page, created.id, epub("Two Files"));
+  await page.goto(`/books/${created.id}`);
+
+  const ebooks = page.getByRole("region", { name: "E-book" });
+  const audiobook = page.getByRole("region", { name: "Audiobook" });
+  await expect(ebooks.getByRole("listitem")).toHaveCount(1);
+  await expect(ebooks.getByText(/^EPUB · /)).toBeVisible();
+  await expect(ebooks.getByText("2 files")).toBeHidden();
+
+  await ebooks
+    .getByLabel("Upload e-book")
+    .setInputFiles(epub("Two Files, revised"));
+  const dialog = page.getByRole("dialog", {
+    name: "This book already has a EPUB file",
+  });
+  await dialog.getByRole("button", { name: "Replace the file" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(ebooks.getByRole("listitem")).toHaveCount(1);
+  await expect(audiobook.getByText("2 files")).toBeVisible();
+});

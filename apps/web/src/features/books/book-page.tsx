@@ -8,6 +8,7 @@ import { Button } from "../../components/ui/button";
 import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
+import { AudiobookSection } from "../audiobooks/audiobook-section";
 import { useGenreName } from "../genres/queries";
 import { useReturnToLibrary } from "../library/return-to-library";
 import { formatPath } from "../locations/queries";
@@ -107,6 +108,7 @@ export function BookPage() {
         <div className="flex min-w-0 flex-col gap-8 xl:col-start-1">
           <Copies book={book} />
           <EbookSection book={book} titleClass={sectionTitle} />
+          <AudiobookSection book={book} titleClass={sectionTitle} />
           <Details book={book} />
         </div>
       </div>

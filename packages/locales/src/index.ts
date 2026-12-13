@@ -1,4 +1,5 @@
 import deAccount from "./de/account.ts";
+import deAudiobooks from "./de/audiobooks.ts";
 import deAuth from "./de/auth.ts";
 import deBooks from "./de/books.ts";
 import deCommon from "./de/common.ts";
@@ -18,6 +19,7 @@ import deSupport from "./de/support.ts";
 import deSync from "./de/sync.ts";
 import deUsers from "./de/users.ts";
 import account from "./en/account.ts";
+import audiobooks from "./en/audiobooks.ts";
 import auth from "./en/auth.ts";
 import books from "./en/books.ts";
 import common from "./en/common.ts";
@@ -45,6 +47,7 @@ export type Language = keyof typeof languages;
 export const resources = {
   en: {
     account,
+    audiobooks,
     auth,
     books,
     common,
@@ -66,6 +69,7 @@ export const resources = {
   },
   de: {
     account: deAccount,
+    audiobooks: deAudiobooks,
     auth: deAuth,
     books: deBooks,
     common: deCommon,

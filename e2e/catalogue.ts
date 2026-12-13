@@ -1,3 +1,5 @@
+import { copyFile, mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 // Seeding helpers for the catalogue: they call the API as the signed-in user
@@ -69,6 +71,52 @@ export async function addFile(
 ): Promise<SeededBook & { files: { id: string; path: string }[] }> {
   const res = await page.request.post(`/api/v1/books/${bookId}/files`, {
     multipart: { file },
+  });
+  expect(res.status()).toBe(201);
+  return res.json();
+}
+
+export const audiobookFixtures = join(
+  import.meta.dirname,
+  "../apps/server/src/features/audiobooks/fixtures",
+);
+
+/**
+ * Copies fixture files into `_import/<name>/` of the audiobook folder without
+ * touching the API. Returns the id the import list gives the entry.
+ */
+export async function placeInImport(
+  audiobookDir: string,
+  name: string,
+  files: string[],
+) {
+  const folder = join(audiobookDir, "_import", name);
+  await mkdir(folder, { recursive: true });
+  for (const file of files) {
+    await copyFile(join(audiobookFixtures, file), join(folder, file));
+  }
+  return `import.${Buffer.from(name).toString("base64url")}`;
+}
+
+/** Places an audiobook in the import folder and adds it as a book. */
+export async function importAudiobook(
+  page: Page,
+  audiobookDir: string,
+  name: string,
+  files: string[],
+  extra: { attachTo?: string } = {},
+): Promise<SeededBook> {
+  const id = await placeInImport(audiobookDir, name, files);
+  const staged = await page.request.get(`/api/v1/audiobooks/staged/${id}`);
+  expect(staged.status()).toBe(200);
+  const { candidate } = await staged.json();
+  const res = await page.request.post("/api/v1/books", {
+    data: {
+      ...candidate,
+      publishedYear: candidate.publishedYear ?? undefined,
+      upload: id,
+      ...extra,
+    },
   });
   expect(res.status()).toBe(201);
   return res.json();

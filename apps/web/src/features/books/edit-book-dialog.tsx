@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { audiobookOf } from "../audiobooks/queries";
 import {
   BookForm,
   type BookFormValues,
@@ -64,6 +65,7 @@ export function EditBookDialog({
           initialValues={{ ...book, genreId: book.genre?.id ?? null }}
           coverUrl={book.thumbnailUrl}
           withSortAs
+          audiobookLength={audiobookOf(book)?.duration ?? undefined}
           onSubmit={(values, cover) => {
             // Kept as shown, the key would still sort by the old author.
             const staleSortAs =
