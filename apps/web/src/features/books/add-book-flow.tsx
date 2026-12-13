@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
+import { invalidate } from "../../lib/query-keys";
 import { useChosenName } from "../contacts/person-picker";
 import { formatPath, locationsQuery } from "../locations/queries";
 import { todayIso } from "../reading/queries";
@@ -17,7 +18,6 @@ import {
   type BookMatch,
   type Candidate,
   fromIsoDate,
-  refreshCatalogue,
   uploadCover,
 } from "./queries";
 
@@ -94,12 +94,7 @@ export function useAddBook({
 
   const finish = async (message: string) => {
     localStorage.setItem(lastLocationKey, current.locationId);
-    await Promise.all([
-      refreshCatalogue(queryClient),
-      ...["reading", "loans", "contacts", "statistics"].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] }),
-      ),
-    ]);
+    await invalidate(queryClient, "bookAdded");
     onAdded(message);
   };
 

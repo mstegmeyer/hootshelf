@@ -9,8 +9,9 @@ import {
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { type LocationNode, locationsQuery } from "./queries";
+import type { LocationNode } from "./queries";
 
 export function AddLocationDialog({
   parent,
@@ -31,7 +32,7 @@ export function AddLocationDialog({
       unwrap(api.locations.$post({ json: { name, parentId: parent?.id } })),
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({
-        queryKey: locationsQuery.queryKey,
+        queryKey: queryKeys.locations.all,
       });
       setOpen(false);
       onCreated(created.id);

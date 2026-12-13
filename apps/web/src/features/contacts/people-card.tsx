@@ -12,6 +12,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Field, FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { invalidate, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { type Contact, contactsQuery } from "./queries";
 
@@ -171,8 +172,7 @@ function NameForm({ submit, initial = "", save, onDone }: NameFormProps) {
   const mutation = useMutation({
     mutationFn: () => save(name),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["loans"] });
-      await queryClient.invalidateQueries({ queryKey: contactsQuery.queryKey });
+      await invalidate(queryClient, "contacts");
       onDone();
     },
   });
@@ -223,7 +223,7 @@ function DeleteDialog({
       unwrap(api.contacts[":id"].$delete({ param: { id: contact.id } })),
     onSuccess: async () => {
       onOpenChange(false);
-      await queryClient.invalidateQueries({ queryKey: contactsQuery.queryKey });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.contacts.all });
     },
   });
 

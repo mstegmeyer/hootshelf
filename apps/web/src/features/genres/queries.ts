@@ -2,11 +2,12 @@ import type { resources } from "@hootshelf/locales";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 
 const fetchGenres = async () => (await unwrap(api.genres.$get())).items;
 
 export const genresQuery = queryOptions({
-  queryKey: ["genres"],
+  queryKey: queryKeys.genres.all,
   queryFn: fetchGenres,
 });
 

@@ -10,8 +10,8 @@ import {
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { usersQuery } from "./queries";
 
 type User = { id: string; name: string; role: "admin" | "member" };
 
@@ -35,7 +35,7 @@ function ConfirmDialog({
   const confirm = useMutation({
     mutationFn: action,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: usersQuery.queryKey });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
       setOpen(false);
     },
   });

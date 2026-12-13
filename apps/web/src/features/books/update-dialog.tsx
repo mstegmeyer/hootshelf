@@ -10,8 +10,9 @@ import {
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
+import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { refreshCatalogue, updateFromCatalogue } from "./queries";
+import { updateFromCatalogue } from "./queries";
 
 /**
  * "Update from the catalogue", after a confirmation: it replaces what people
@@ -31,10 +32,7 @@ export function UpdateFromCatalogueDialog({
   const update = useMutation({
     mutationFn: () => updateFromCatalogue(bookId),
     onSuccess: async () => {
-      await Promise.all([
-        refreshCatalogue(queryClient),
-        queryClient.invalidateQueries({ queryKey: ["statistics"] }),
-      ]);
+      await invalidate(queryClient, "bookMetadata");
       setOpen(false);
     },
   });

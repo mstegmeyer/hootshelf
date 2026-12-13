@@ -1,8 +1,9 @@
 import { infiniteQueryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 
 export const usersQuery = infiniteQueryOptions({
-  queryKey: ["users"],
+  queryKey: queryKeys.users.all,
   queryFn: ({ pageParam }) =>
     unwrap(api.users.$get({ query: { cursor: pageParam } })),
   initialPageParam: undefined as string | undefined,
