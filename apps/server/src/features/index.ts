@@ -1,4 +1,5 @@
 import { createRouter } from "../api/router.ts";
+import { audiobooksRoutes } from "./audiobooks/routes.ts";
 import { booksRoutes } from "./books/routes.ts";
 import { contactsRoutes } from "./contacts/routes.ts";
 import { genresRoutes } from "./genres/routes.ts";
@@ -16,6 +17,7 @@ export const features = createRouter()
   .route("/locations", locationsRoutes)
   .route("/genres", genresRoutes)
   .route("/books", booksRoutes)
+  .route("/audiobooks", audiobooksRoutes)
   .route("/metadata", metadataRoutes)
   .route("/contacts", contactsRoutes)
   .route("/loans", loansRoutes)

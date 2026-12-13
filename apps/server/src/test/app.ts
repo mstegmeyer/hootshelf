@@ -73,6 +73,7 @@ export function createTestApp(env: Record<string, string> = {}) {
     auth,
     db,
     ebookDir: config.ebookDir,
+    audiobookDir: config.audiobookDir,
     request,
     setupAdmin,
     signIn,
