@@ -71,6 +71,11 @@ describe("placeOf", () => {
   it("keeps the time as text and the share of the book", () => {
     expect(placeOf(2500, 5000)).toEqual({ locator: "2500", fraction: 0.5 });
   });
+  it("names the place in whole milliseconds, which it can read back", () => {
+    const place = placeOf(2500.7, 5000);
+    expect(place.locator).toBe("2501");
+    expect(timeOfPlace(place)).toBe(2501);
+  });
   it("never goes above 1 or below 0, and survives an empty book", () => {
     expect(placeOf(9000, 5000).fraction).toBe(1);
     expect(placeOf(-5, 5000).fraction).toBe(0);

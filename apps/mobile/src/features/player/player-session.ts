@@ -129,7 +129,7 @@ function pauseNow() {
 function onStatus(status: EngineStatus) {
   const s = session;
   if (!s) return;
-  const time = timeOf(s.line, trackIndex, status.offset);
+  const time = Math.round(timeOf(s.line, trackIndex, status.offset));
   const playing = status.playing || (status.buffering && s.playing);
   update({ time, playing });
   if (s.playing && !playing) {
