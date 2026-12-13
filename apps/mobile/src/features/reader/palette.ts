@@ -93,9 +93,13 @@ export function useReaderLook(): {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") ask();
     });
+    // Android's quick settings switch dark mode without the app leaving the
+    // front; it only loses focus ("focus" never fires on iOS).
+    const focus = AppState.addEventListener("focus", ask);
     return () => {
       current = false;
       subscription.remove();
+      focus.remove();
     };
   }, [follows]);
 
