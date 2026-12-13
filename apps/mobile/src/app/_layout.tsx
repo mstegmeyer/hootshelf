@@ -2,7 +2,11 @@ import "../i18n.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { Appearance, StatusBar } from "react-native";
-import { isSignedIn, useSession } from "../features/session/session.ts";
+import {
+  isSignedIn,
+  onSessionReset,
+  useSession,
+} from "../features/session/session.ts";
 import { ActionMenuHost } from "../features/shell/action-menu-host";
 import { colors, fonts } from "../theme.ts";
 
@@ -49,6 +53,8 @@ const screen = {
 } as const;
 
 const queryClient = new QueryClient();
+// Answers fetched for the person leaving must not show for the next one.
+onSessionReset(() => queryClient.clear());
 
 export default function RootLayout() {
   const signedIn = isSignedIn(useSession());
