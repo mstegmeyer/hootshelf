@@ -14,12 +14,17 @@ they stand, who borrowed what, and what each of you is reading.
 - **Know where every copy is.** Places can be nested as deep as you like (room,
   shelf, box), and a book can have several copies.
 - **Track reading per person.** Want to read, reading, read or abandoned, with
-  progress by page and statistics per year for each person and the whole
-  household. Books you read but do not own count too.
+  progress by page or by listening time and statistics per year for each
+  person and the whole household. Books you read but do not own count too.
 - **Keep track of loans.** Who has which of your books and since when, and what
   you borrowed from whom.
 - **Keep e-books in order.** Upload EPUB and PDF files; they are stored as
   `<author>/<title>` in a folder you can sync to an e-reader.
+- **Listen to audiobooks.** M4B files with chapters and audiobooks of several
+  MP3 or M4A files, uploaded in the browser or copied to a folder on the
+  server. The player in the browser and in the phone apps keeps your place
+  across devices and logs your progress as you listen; the phone apps download
+  an audiobook and play it in the background.
 - **English and German**, in the browser and in the phone apps.
 
 <p align="center">
@@ -66,7 +71,7 @@ the Users page.
 All data lives in the `/data` volume (`library.db` and the generated auth
 secret). E-book files live in the `/ebook` volume, organised as
 `<author>/<title>.epub` (or `.pdf`), with the author written surname first as
-the book's "Sort as" value. Audiobook files will live in the `/audiobook`
+the book's "Sort as" value. Audiobook files live in the `/audiobook`
 volume, as `<author>/<title>/` with the tracks inside. Copy an audiobook, a
 folder or a single file, into `/audiobook/_import` to add it from the web app;
 MP3, M4A and M4B are taken. `_import` and `_uploads` belong to the server. The
