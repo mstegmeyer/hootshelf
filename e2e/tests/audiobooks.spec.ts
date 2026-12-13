@@ -145,7 +145,7 @@ test("adding an audiobook from the import folder", async ({
   await placeInImport(audiobookDir, "Two Files", twoFiles);
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload e-book" }).click();
+  await dialog.getByRole("tab", { name: "Upload file" }).click();
   await expect(dialog.getByText("From the import folder")).toBeVisible();
   const entry = dialog.getByRole("button", { name: /Two Files/ });
   await expect(entry).toContainText("2 files");
@@ -171,7 +171,7 @@ test("an import entry already in the library", async ({
   await placeInImport(audiobookDir, "Two Files Again", twoFiles);
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload e-book" }).click();
+  await dialog.getByRole("tab", { name: "Upload file" }).click();
   await dialog.getByRole("button", { name: /Two Files Again/ }).click();
   await expect(
     dialog.getByText("This audiobook is already in the library."),
@@ -215,7 +215,7 @@ test("an empty import folder says what to do", async ({ page }) => {
   await setupAdmin(page);
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload e-book" }).click();
+  await dialog.getByRole("tab", { name: "Upload file" }).click();
   await expect(dialog.getByText(/Nothing is waiting\./)).toBeVisible();
 });
 
@@ -224,7 +224,7 @@ const fixturePaths = twoFiles.map((name) => join(audiobookFixtures, name));
 async function openUploadTab(page: Page) {
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload e-book" }).click();
+  await dialog.getByRole("tab", { name: "Upload file" }).click();
   return dialog;
 }
 
@@ -242,10 +242,9 @@ test("uploading an audiobook", async ({ page }) => {
   await expect(section.getByText("2 files")).toBeVisible();
 });
 
-test("an interrupted upload continues", async ({ page, audiobookDir }) => {
+test("an interrupted upload continues", async ({ page }) => {
   await setupAdmin(page);
-  const id = await startAudiobookUpload(page, audiobookDir, twoFiles);
-  await page.goto("/library");
+  const id = await startAudiobookUpload(page, twoFiles);
   const fingerprint = (
     await Promise.all(
       twoFiles.map(async (name) => `${name}\t${await fixtureSize(name)}`),
@@ -253,9 +252,9 @@ test("an interrupted upload continues", async ({ page, audiobookDir }) => {
   )
     .sort()
     .join("\n");
-  await page.evaluate(
-    ([value]) => localStorage.setItem("audiobooks.upload", value ?? ""),
-    [JSON.stringify({ id, fingerprint })],
+  await page.addInitScript(
+    (value) => localStorage.setItem("audiobooks.upload", value),
+    JSON.stringify({ id, fingerprint }),
   );
 
   const dialog = await openUploadTab(page);
@@ -270,13 +269,12 @@ test("an interrupted upload continues", async ({ page, audiobookDir }) => {
   ).toBeVisible();
 });
 
-test("other files start a new upload", async ({ page, audiobookDir }) => {
+test("other files start a new upload", async ({ page }) => {
   await setupAdmin(page);
-  const id = await startAudiobookUpload(page, audiobookDir, twoFiles);
-  await page.goto("/library");
-  await page.evaluate(
-    ([value]) => localStorage.setItem("audiobooks.upload", value ?? ""),
-    [JSON.stringify({ id, fingerprint: "something else" })],
+  const id = await startAudiobookUpload(page, twoFiles);
+  await page.addInitScript(
+    (value) => localStorage.setItem("audiobooks.upload", value),
+    JSON.stringify({ id, fingerprint: "something else" }),
   );
   const dialog = await openUploadTab(page);
   await dialog.getByLabel("Choose files").setInputFiles(fixturePaths);

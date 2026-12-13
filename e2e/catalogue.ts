@@ -123,11 +123,7 @@ export async function importAudiobook(
 }
 
 /** Starts an upload as the app does and sends only the first of the files. */
-export async function startAudiobookUpload(
-  page: Page,
-  audiobookDir: string,
-  files: string[],
-) {
+export async function startAudiobookUpload(page: Page, files: string[]) {
   const created = await page.request.post("/api/v1/audiobooks/uploads");
   expect(created.status()).toBe(201);
   const { id } = (await created.json()) as { id: string };
