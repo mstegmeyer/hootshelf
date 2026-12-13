@@ -116,7 +116,11 @@ export function loadConfig(paths: Paths, env: Env = process.env): Config {
   };
 }
 
-const withoutSlash = (url: string) => url.replace(/\/+$/, "");
+const withoutSlash = (url: string) => {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
+};
 
 export function loadCatalogues(env: Env = {}): Catalogues {
   return {
