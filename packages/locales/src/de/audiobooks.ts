@@ -45,6 +45,9 @@ export default {
     duplicate: "Dieses Hörbuch ist schon in der Bibliothek.",
     incomplete: "Der Upload ist nicht vollständig.",
   },
+  downloads: {
+    row: "Hörbuch · {{size}}",
+  },
   listen: "Anhören",
   continue: "Weiterhören",
   player: {

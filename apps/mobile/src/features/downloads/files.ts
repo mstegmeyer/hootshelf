@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
+import { getAudiobook } from "../../data/audiobooks.ts";
 import {
   type DownloadTarget,
   type DownloadWay,
@@ -9,6 +10,7 @@ import {
   findDownload,
   forgetDownload,
   recordDownload,
+  tracksToFetch,
 } from "../../data/downloads.ts";
 import { localDb } from "../../local-db.ts";
 import { excludeFromBackup } from "./backup";
@@ -77,6 +79,10 @@ function sweepFolder() {
 const fileOf = (fileId: string, format: string) =>
   new File(folder, `${fileId}.${format}`);
 
+/** An e-book is a file `<fileId>.<format>`; an audiobook is a folder `<fileId>` of `<position>.<ext>` track files. */
+const copyOf = (fileId: string, format: string) =>
+  format === "audio" ? new Directory(folder, fileId) : fileOf(fileId, format);
+
 function deleteIfThere(entry: File | Directory) {
   try {
     if (entry.exists) entry.delete();
@@ -89,7 +95,23 @@ function deleteIfThere(entry: File | Directory) {
 export function downloadedFileUri(fileId: string): string | null {
   const row = findDownload(localDb, fileId);
   if (row === null || row.how === "declined") return null;
-  const file = fileOf(fileId, row.format);
+  const copy = copyOf(fileId, row.format);
+  return copy.exists ? copy.uri : null;
+}
+
+/** The address of a downloaded audiobook's track file, or null when the audiobook or the track is not on the device. */
+export function trackUri(
+  fileId: string,
+  track: { position: number; ext: string },
+): string | null {
+  const row = findDownload(localDb, fileId);
+  if (row === null || row.how === "declined" || row.format !== "audio") {
+    return null;
+  }
+  const file = new File(
+    new Directory(folder, fileId),
+    `${track.position}.${track.ext}`,
+  );
   return file.exists ? file.uri : null;
 }
 
@@ -166,7 +188,11 @@ export async function fetchFile(
   const transfer: Transfer = {
     file,
     // Its own part, so that a late cleanup of an aborted transfer cannot delete this one's.
-    part: `${file.fileId}.${file.format}.${++partCount}.part`,
+    // An audiobook's part folder keeps its name, so that a retry finds the tracks already fetched.
+    part:
+      file.format === "audio"
+        ? `${file.fileId}.part`
+        : `${file.fileId}.${file.format}.${++partCount}.part`,
     controller: new AbortController(),
     how,
     progress: 0,
@@ -174,7 +200,8 @@ export async function fetchFile(
   };
   transfers.set(file.fileId, transfer);
   notify();
-  transfer.done = transferFile(file, transfer, server, token).finally(() => {
+  const run = file.format === "audio" ? transferAudiobook : transferFile;
+  transfer.done = run(file, transfer, server, token).finally(() => {
     if (transfers.get(file.fileId) === transfer) transfers.delete(file.fileId);
     notify();
   });
@@ -237,12 +264,93 @@ async function transferFile(
   }
 }
 
+const sizeOfEntries = (entries: (File | Directory)[]) =>
+  entries
+    .filter((entry): entry is File => entry instanceof File)
+    .map((entry) => ({ name: entry.name, size: entry.size }));
+
+/** An audiobook: one track at a time into the part folder, each through its own part file; the folder takes its place and the row is written when every track is there. */
+async function transferAudiobook(
+  file: DownloadTarget,
+  transfer: Transfer,
+  server: string,
+  token: string,
+): Promise<DownloadResult> {
+  const started = generation;
+  const audiobook = getAudiobook(localDb, file.fileId);
+  if (!audiobook) return "refused";
+  const partFolder = new Directory(folder, transfer.part);
+  let deletePart = true;
+  try {
+    prepareFolder();
+    partFolder.create({ idempotent: true, intermediates: true });
+    const missing = tracksToFetch(
+      audiobook.tracks,
+      sizeOfEntries(partFolder.list()),
+    );
+    const total = audiobook.size > 0 ? audiobook.size : file.size;
+    let received =
+      audiobook.tracks.reduce((sum, { size }) => sum + size, 0) -
+      missing.reduce((sum, { size }) => sum + size, 0);
+    const report = (bytes: number) => {
+      const progress =
+        total > 0 ? Math.min(1, Math.round((bytes / total) * 100) / 100) : 0;
+      if (progress === transfer.progress) return;
+      transfer.progress = progress;
+      notify();
+    };
+    report(received);
+    for (const track of missing) {
+      const name = `${track.position}.${track.ext}`;
+      const part = new File(partFolder, `${name}.part`);
+      const before = received;
+      await File.downloadFileAsync(
+        `${server}/api/v1/audiobooks/${file.fileId}/tracks/${track.position}`,
+        part,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          idempotent: true,
+          signal: transfer.controller.signal,
+          onProgress: ({ bytesWritten }) => report(before + bytesWritten),
+        },
+      );
+      if (generation !== started || transfer.controller.signal.aborted) {
+        return "cancelled";
+      }
+      part.moveSync(new File(partFolder, name), { overwrite: true });
+      received += track.size;
+      report(received);
+    }
+    const incomplete = tracksToFetch(
+      audiobook.tracks,
+      sizeOfEntries(partFolder.list()),
+    );
+    if (incomplete.length > 0) return "refused";
+    // An open player keeps its copy; the next pass after it closed fetches again.
+    if (held.has(file.fileId)) return "cancelled";
+    const final = new Directory(folder, file.fileId);
+    deleteIfThere(final);
+    deletePart = false;
+    partFolder.rename(file.fileId);
+    recordDownload(localDb, { ...file, size: file.size, how: transfer.how });
+    return "downloaded";
+  } catch (error) {
+    if (transfer.controller.signal.aborted) return "cancelled";
+    const refused = /status \d+/.test(String(error));
+    // A lost connection keeps the tracks fetched so far for the next try.
+    deletePart = refused;
+    return refused ? "refused" : "unreachable";
+  } finally {
+    if (deletePart) deleteIfThere(partFolder);
+  }
+}
+
 /** By the person: deletes the file, or stops its transfer, and declines it. */
 export function removeDownload(fileId: string) {
   const row = findDownload(localDb, fileId);
   const transfer = transfers.get(fileId);
   transfer?.controller.abort();
-  if (row) deleteIfThere(fileOf(fileId, row.format));
+  if (row) deleteIfThere(copyOf(fileId, row.format));
   const target = transfer?.file ?? row;
   if (target) declineDownload(localDb, target);
 }
@@ -251,7 +359,7 @@ export function removeDownload(fileId: string) {
 export function dropDownload(fileId: string) {
   if (transfers.has(fileId)) return;
   const row = findDownload(localDb, fileId);
-  if (row) deleteIfThere(fileOf(fileId, row.format));
+  if (row) deleteIfThere(copyOf(fileId, row.format));
   forgetDownload(localDb, fileId);
 }
 

@@ -42,6 +42,9 @@ const audiobooks = {
     duplicate: "This audiobook is already in the library.",
     incomplete: "The upload is not complete.",
   },
+  downloads: {
+    row: "Audiobook · {{size}}",
+  },
   listen: "Listen",
   continue: "Continue listening",
   player: {

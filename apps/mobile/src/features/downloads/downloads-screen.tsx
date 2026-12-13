@@ -22,9 +22,9 @@ import { RowButton, TextButton } from "../connect/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { removeAllDownloads, removeDownload } from "./files.ts";
 
-/** The e-book files on this device, and whether books may download over mobile data. */
+/** The e-book files and audiobooks on this device, and whether books may download over mobile data. */
 export function DownloadsScreen() {
-  const { t } = useTranslation(["downloads", "books", "common"]);
+  const { t } = useTranslation(["downloads", "books", "audiobooks", "common"]);
   const format = useFormat();
   const mobileData = useLocalData(mobileDataAllowed);
   const { items, totalSize } = useLocalData(listDownloads);
@@ -87,10 +87,14 @@ export function DownloadsScreen() {
                         {item.title}
                       </Text>
                       <Text style={styles.subtitle}>
-                        {t("books:ebook.file", {
-                          format: item.format.toUpperCase(),
-                          size: format.fileSize(item.size),
-                        })}
+                        {item.format === "audio"
+                          ? t("audiobooks:downloads.row", {
+                              size: format.fileSize(item.size),
+                            })
+                          : t("books:ebook.file", {
+                              format: item.format.toUpperCase(),
+                              size: format.fileSize(item.size),
+                            })}
                       </Text>
                     </View>
                     <RowButton

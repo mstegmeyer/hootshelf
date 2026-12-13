@@ -8,12 +8,12 @@ const downloads = {
   progress: "Downloading… {{percent}}%",
   title: "Downloads",
   intro:
-    "E-books kept on this device, to read without a connection. The file of each book you are reading downloads by itself.",
+    "E-books and audiobooks kept on this device, to read or listen without a connection. The file of each book you are reading downloads by itself.",
   mobileData: "Download on mobile data",
   mobileDataHint:
     "Otherwise books you are reading download only on Wi‑Fi. Downloads you start yourself use any connection.",
   files: "On this device",
-  empty: "No e-books are downloaded to this device.",
+  empty: "No e-books or audiobooks are downloaded to this device.",
   total: "{{size}} in all",
   removeOne: "Remove",
   removeOneLabel: "Remove the download of {{title}}",
