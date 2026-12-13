@@ -100,6 +100,9 @@ const books = {
     replace: "Replace the file",
     skip: "Skip",
   },
+  audiobook: {
+    title: "Audiobook",
+  },
   ebook: {
     title: "E-book",
     upload: "Upload e-book",

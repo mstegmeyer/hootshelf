@@ -53,7 +53,7 @@ const addBook = (db: LocalDb, title: string) =>
 const addFile = (
   db: LocalDb,
   bookId: string,
-  format: "epub" | "pdf",
+  format: "epub" | "pdf" | "audio",
   { size = 1000, isProtected = false } = {},
 ) =>
   db
@@ -370,4 +370,33 @@ test("leaves a held file out of the plan", () => {
     remove: ["c.epub"],
   });
   expect(withoutHeld(plan, new Set())).toEqual(plan);
+});
+
+test("an audiobook is never fetched, beside an EPUB or alone", () => {
+  const db = localCopy();
+  for (const title of ["mixed", "audioOnly"]) {
+    addBook(db, title);
+    setStatus(db, title, "reading");
+  }
+  addFile(db, "mixed", "epub");
+  addFile(db, "mixed", "audio");
+  addFile(db, "audioOnly", "audio");
+  expect(fetched(db)).toEqual(["mixed.epub"]);
+  expect(fetched(db, false)).toEqual(["mixed.epub"]);
+});
+
+test("opens nothing for an audiobook, even one read last", () => {
+  const db = localCopy();
+  addBook(db, "Dune");
+  addFile(db, "Dune", "audio");
+  savePosition(db, "Dune.audio", { locator: "{}", fraction: 0.2 }, 2000);
+  expect(fileToOpen(db, "Dune", pdfToo)).toBe(null);
+  addFile(db, "Dune", "epub");
+  expect(fileToOpen(db, "Dune", pdfToo)?.fileId).toBe("Dune.epub");
+});
+
+test("an audiobook does not open here", () => {
+  expect(
+    opensHere({ format: "audio", isProtected: false }, { opensPdf: true }),
+  ).toBe(false);
 });

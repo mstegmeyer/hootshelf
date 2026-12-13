@@ -20,6 +20,7 @@ export default {
     any: "Alle",
     print: "Gedruckt",
     ebook: "E-Book",
+    audiobook: "Hörbuch",
   },
   availability: {
     label: "Verfügbarkeit",

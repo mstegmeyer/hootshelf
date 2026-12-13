@@ -104,6 +104,9 @@ export default {
     replace: "Datei ersetzen",
     skip: "Überspringen",
   },
+  audiobook: {
+    title: "Hörbuch",
+  },
   ebook: {
     title: "E-Book",
     upload: "E-Book hochladen",

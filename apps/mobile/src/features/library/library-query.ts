@@ -30,7 +30,7 @@ export const hasSearchOrFilters = (q: LibraryQuery) =>
   Boolean(q.q?.trim() || q.locationId || hasSortOrFilters(q));
 
 export const sorts = ["added", "title", "author"] as const;
-export const formats = ["print", "ebook"] as const;
+export const formats = ["print", "ebook", "audiobook"] as const;
 export const availabilities = ["shelf", "lent"] as const;
 export const readingFilters = [
   "want",

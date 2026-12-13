@@ -15,6 +15,7 @@ import { listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { Audiobook } from "../audiobooks/audiobook-section.tsx";
 import { RowButton, TextButton } from "../connect/form-controls.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
 import { formatPath } from "../locations/path.ts";
@@ -81,6 +82,7 @@ export function BookPage({
   const yourReading = <YourReading book={book} onLeave={onLeave} />;
   const copies = <Copies book={book} onLeave={onLeave} />;
   const ebooks = <Ebooks book={book} onLeave={onLeave} />;
+  const audiobook = <Audiobook book={book} />;
   const details = <Details book={book} />;
   const household = <HouseholdReading book={book} />;
 
@@ -102,6 +104,7 @@ export function BookPage({
             <View style={styles.column}>
               {copies}
               {ebooks}
+              {audiobook}
               {details}
             </View>
           </View>
@@ -111,6 +114,7 @@ export function BookPage({
             {yourReading}
             {copies}
             {ebooks}
+            {audiobook}
             {details}
             {household}
           </View>

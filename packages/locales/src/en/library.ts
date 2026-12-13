@@ -18,6 +18,7 @@ const library = {
     any: "Any",
     print: "Print",
     ebook: "E-book",
+    audiobook: "Audiobook",
   },
   availability: {
     label: "Availability",

@@ -144,7 +144,14 @@ export function opensHere(
   file: { format: FileFormat; isProtected: boolean },
   device: { opensPdf: boolean },
 ) {
-  return file.format === "epub" ? !file.isProtected : device.opensPdf;
+  switch (file.format) {
+    case "epub":
+      return !file.isProtected;
+    case "pdf":
+      return device.opensPdf;
+    case "audio":
+      return false;
+  }
 }
 
 type FileRow = typeof bookFile.$inferSelect;

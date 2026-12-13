@@ -135,6 +135,8 @@ export function Ebooks({
     }
   };
 
+  const ebookFiles = book.files.filter((file) => file.format !== "audio");
+
   return (
     <Section
       title={t("ebook.title")}
@@ -152,11 +154,11 @@ export function Ebooks({
           onOpenBook={(id) => openBook(pathname, id)}
         />
       )}
-      {book.files.length === 0 ? (
+      {ebookFiles.length === 0 ? (
         <NoneBox text={t("ebook.none")} />
       ) : (
         <Rows>
-          {book.files.map((file, index) => (
+          {ebookFiles.map((file, index) => (
             <FileRow
               key={file.id}
               book={book}
