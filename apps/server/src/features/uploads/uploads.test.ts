@@ -8,11 +8,15 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTestApp } from "../../test/app.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
-import { maxPieceBytes, maxTrackBytes } from "./service.ts";
+import {
+  maxPieceBytes,
+  maxTrackBytes,
+  removeLegacyUploadsOnce,
+} from "./service.ts";
 
 const fixture = (name: string) =>
   readFileSync(join(import.meta.dirname, "../audiobooks/fixtures", name));
@@ -420,5 +424,23 @@ describe("what an upload holds", () => {
         ],
       },
     });
+  });
+});
+
+describe("legacy uploads cleanup", () => {
+  it("removes DATA_DIR/uploads once", async () => {
+    const t = createTestApp();
+    const dataDir = dirname(t.ebookDir);
+    const legacy = join(dataDir, "uploads");
+    mkdirSync(legacy, { recursive: true });
+    writeFileSync(join(legacy, "leftover.epub"), "old");
+
+    await removeLegacyUploadsOnce(t.db, dataDir);
+    expect(existsSync(legacy)).toBe(false);
+
+    // Recorded in meta, so a later run does not touch it again.
+    mkdirSync(legacy, { recursive: true });
+    await removeLegacyUploadsOnce(t.db, dataDir);
+    expect(existsSync(legacy)).toBe(true);
   });
 });

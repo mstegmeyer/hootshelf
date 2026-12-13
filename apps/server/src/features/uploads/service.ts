@@ -15,6 +15,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
+import { getMeta, setMeta } from "../../db/meta.ts";
 import { isAudioFile } from "../audiobooks/read.ts";
 import {
   audioOf,
@@ -423,4 +424,13 @@ export async function pendingUpload(
       ),
     discard,
   };
+}
+
+const legacyUploadsRemovedKey = "legacy_uploads_removed";
+
+/** Removes the pre-1.0 `DATA_DIR/uploads` folder once. */
+export async function removeLegacyUploadsOnce(db: Db, dataDir: string) {
+  if (getMeta(db, legacyUploadsRemovedKey)) return;
+  await rm(join(dataDir, "uploads"), { recursive: true, force: true });
+  setMeta(db, legacyUploadsRemovedKey, "1");
 }

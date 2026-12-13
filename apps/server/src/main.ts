@@ -8,6 +8,7 @@ import { addDemoCovers } from "./features/demo/covers.ts";
 import { serverToday } from "./features/demo/dates.ts";
 import { forgetDemo, resetForDemo } from "./features/demo/reset.ts";
 import { seedDemo } from "./features/demo/seed.ts";
+import { removeLegacyUploadsOnce } from "./features/uploads/service.ts";
 
 // Before loadConfig, which would create files an unmarked folder must not get.
 if (process.env.DEMO === "on") resetForDemo(folders());
@@ -23,6 +24,9 @@ if (config.demo) {
 // Books whose EPUB arrived before page counts were estimated.
 void estimateMissingPageCountsOnce(db, config.dataDir, config.ebookDir).catch(
   (error) => console.warn(`Page counts not estimated: ${error}`),
+);
+void removeLegacyUploadsOnce(db, config.dataDir).catch((error) =>
+  console.warn(`Legacy uploads folder not removed: ${error}`),
 );
 const production = process.env.NODE_ENV === "production";
 

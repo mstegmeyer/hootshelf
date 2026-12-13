@@ -95,7 +95,10 @@ it("keeps page entries through the listening-time migration", () => {
   cpSync(migrationsFolder, before, { recursive: true });
   const journalPath = join(before, "meta", "_journal.json");
   const journal = JSON.parse(readFileSync(journalPath, "utf8"));
-  journal.entries.pop();
+  const cutoff = journal.entries.findIndex(
+    (entry: { tag: string }) => entry.tag === "0008_smooth_speed_demon",
+  );
+  journal.entries = journal.entries.slice(0, cutoff);
   writeFileSync(journalPath, JSON.stringify(journal));
 
   const old = openDatabase(dataDir, before).$client;

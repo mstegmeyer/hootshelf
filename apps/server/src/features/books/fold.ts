@@ -4,7 +4,12 @@
 
 import { eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
+import { getMeta, setMeta } from "../../db/meta.ts";
 import { book } from "../../db/schema.ts";
+
+/** Bump whenever `fold` changes, so existing libraries refold on next start. */
+export const foldVersion = "1";
+const foldVersionKey = "fold_version";
 
 // Letters that Unicode does not decompose into a base letter and a mark.
 const baseLetters: Record<string, string> = {
@@ -48,11 +53,12 @@ export function withFolded({ title, authors, sortKey }: BookText) {
 }
 
 /**
- * Stores the folded copies anew wherever they differ from what `withFolded`
- * makes of the text: in a library from before they existed, and after the
- * folding rule changed.
+ * Stores the folded copies anew whenever the stored `fold_version` differs
+ * from `version` (a library from before they existed, or after the folding
+ * rule changed), then records `version`.
  */
-export function refoldBooks(db: Db) {
+export function refoldBooks(db: Db, version = foldVersion) {
+  if (getMeta(db, foldVersionKey) === version) return;
   db.transaction((tx) => {
     const rows = tx
       .select({
@@ -79,5 +85,6 @@ export function refoldBooks(db: Db) {
           .run();
       }
     }
+    setMeta(tx, foldVersionKey, version);
   });
 }
