@@ -203,15 +203,16 @@ describe("receiving pieces", () => {
   it("keeps odd names inside the upload", async () => {
     const { create, state, put, folder, audiobookDir } = await setup();
     const id = await create();
-    await put(id, "../../x.mp3", 0, 3, Buffer.from("abc"));
-    await put(id, "/etc/y.mp3", 0, 3, Buffer.from("abc"));
-    await put(id, "Album/01 z.mp3", 0, 3, Buffer.from("abc"));
+    const audio = fixture("01 one.mp3");
+    await put(id, "../../x.mp3", 0, audio.length, audio);
+    await put(id, "/etc/y.mp3", 0, audio.length, audio);
+    await put(id, "Album/01 z.mp3", 0, audio.length, audio);
     expect((await state(id)).body.files.map((f) => f.name)).toEqual([
       "Album/01 z.mp3",
       "_/_/x.mp3",
       "etc/y.mp3",
     ]);
-    expect(readFileSync(join(folder(id), "_/_/x.mp3"), "utf8")).toBe("abc");
+    expect(readFileSync(join(folder(id), "_/_/x.mp3"))).toEqual(audio);
     expect(existsSync(join(audiobookDir, "x.mp3"))).toBe(false);
     expect(existsSync(join(audiobookDir, "_uploads", "x.mp3"))).toBe(false);
   });
@@ -220,12 +221,69 @@ describe("receiving pieces", () => {
     const { create, put, folder } = await setup();
     const id = await create();
     for (let n = 0; n < 500; n++) {
-      writeFileSync(join(folder(id), `${n}.mp3`), "x");
+      writeFileSync(join(folder(id), n === 1 ? "1.mp3.part" : `${n}.mp3`), "x");
     }
     const refused = await put(id, "extra.mp3", 0, 3, Buffer.from("abc"));
     expect(refused.status).toBe(409);
     expect(refused.body.error?.code).toBe("too_many_files");
     expect((await put(id, "1.mp3", 1, 2, Buffer.from("y"))).status).toBe(200);
+  });
+
+  it("rejects pieces for an already-complete file without creating a .part", async () => {
+    const { create, put, folder } = await setup();
+    const id = await create();
+    const audio = fixture("01 one.mp3");
+    expect((await put(id, "a.mp3", 0, audio.length, audio)).status).toBe(200);
+
+    const again = await put(
+      id,
+      "a.mp3",
+      audio.length,
+      audio.length + 1,
+      Buffer.from("x"),
+    );
+    expect(again.status).toBe(409);
+    expect(again.body.error?.code).toBe("offset_mismatch");
+    expect((again.body.error as { size?: number }).size).toBe(audio.length);
+    expect(existsSync(join(folder(id), "a.mp3.part"))).toBe(false);
+  });
+
+  it("rejects changing total across pieces of the same file", async () => {
+    const { create, put } = await setup();
+    const id = await create();
+    expect((await put(id, "a.mp3", 0, 10, Buffer.from("12345"))).status).toBe(
+      200,
+    );
+    const changed = await put(id, "a.mp3", 5, 12, Buffer.from("67890"));
+    expect(changed.status).toBe(400);
+    expect(changed.body.error?.code).toBe("bad_request");
+  });
+
+  it("removes the empty .part file when a piece fails at offset 0", async () => {
+    const { create, put, folder } = await setup();
+    const id = await create();
+    const bad = await put(id, "a.mp3", 0, 3, Buffer.from("12345"));
+    expect(bad.status).toBe(413);
+    expect(existsSync(join(folder(id), "a.mp3.part"))).toBe(false);
+    expect(existsSync(join(folder(id), "a.mp3.part.total"))).toBe(false);
+  });
+
+  it("returns 400 bad_request on file and directory path collisions", async () => {
+    const { create, put } = await setup();
+    const id = await create();
+    const audio = fixture("01 one.mp3");
+    expect((await put(id, "a/b.mp3", 0, audio.length, audio)).status).toBe(200);
+    const underFile = await put(id, "a/b.mp3/c.mp3", 0, audio.length, audio);
+    expect(underFile.status).toBe(400);
+    expect(underFile.body.error?.code).toBe("bad_request");
+
+    const id2 = await create();
+    expect(
+      (await put(id2, "a/b.mp3/c.mp3", 0, audio.length, audio)).status,
+    ).toBe(200);
+    const overDir = await put(id2, "a/b.mp3", 0, audio.length, audio);
+    expect(overDir.status).toBe(400);
+    expect(overDir.body.error?.code).toBe("bad_request");
   });
 
   it("deletes uploads whose newest file is old when a new one is created", async () => {

@@ -32,12 +32,15 @@ export function listPositions(
 ) {
   let after: SQL | undefined;
   if (query.cursor) {
-    const [reachedAt, fileId] = decodeCursor(query.cursor);
+    const [reachedAt, fileId] = decodeCursor(query.cursor, [
+      "number",
+      "string",
+    ]);
     after = or(
-      lt(readingPosition.reachedAt, Number(reachedAt)),
+      lt(readingPosition.reachedAt, reachedAt),
       and(
-        eq(readingPosition.reachedAt, Number(reachedAt)),
-        sql`${readingPosition.fileId} > ${String(fileId)}`,
+        eq(readingPosition.reachedAt, reachedAt),
+        sql`${readingPosition.fileId} > ${fileId}`,
       ),
     );
   }

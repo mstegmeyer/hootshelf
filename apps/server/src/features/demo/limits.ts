@@ -7,13 +7,25 @@ import type { AppEnv } from "../../api/router.ts";
 export const demoMaxFileBytes = 20 * 1024 * 1024;
 export const demoMaxTotalBytes = 1024 ** 3;
 
+const isMissing = (error: unknown) =>
+  error &&
+  typeof error === "object" &&
+  "code" in error &&
+  (error as { code?: unknown }).code === "ENOENT";
+
 async function sizeOf(dir: string): Promise<number> {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
   let total = 0;
   for (const entry of entries) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) total += await sizeOf(path);
-    else if (entry.isFile()) total += (await stat(path)).size;
+    else if (entry.isFile()) {
+      const info = await stat(path).catch((error) => {
+        if (isMissing(error)) return null;
+        throw error;
+      });
+      if (info) total += info.size;
+    }
   }
   return total;
 }

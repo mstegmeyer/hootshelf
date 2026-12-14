@@ -15,7 +15,7 @@ import { and, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
-import type { Db } from "../../db/client.ts";
+import { type Db, type DbOrTx, sqliteErrorCode } from "../../db/client.ts";
 import { getMeta, setMeta } from "../../db/meta.ts";
 import {
   book,
@@ -60,7 +60,11 @@ export const mediaTypes: Record<FileFormat, string> = {
  * already logged. One conditional update, so a count saved meanwhile stays.
  * Returns whether the book changed.
  */
-export function fillPageCount(db: Db, bookId: string, pageCount: number) {
+export function fillPageCount(
+  db: Pick<DbOrTx, "select" | "update">,
+  bookId: string,
+  pageCount: number,
+) {
   const loggedBeyond = db
     .select({ id: readingProgress.id })
     .from(readingProgress)
@@ -139,13 +143,20 @@ export async function inspectFile(db: Db, path: string): Promise<Upload> {
   } else {
     const bytes = new Uint8Array(await readFile(path));
     if (!isEpub(bytes)) throw unsupported();
+    let epub: EpubMetadata;
+    try {
+      epub = readEpub(bytes);
+    } catch (error) {
+      if (error instanceof EpubError) throw unsupported();
+      throw error;
+    }
     upload = {
       format: "epub",
       path,
       size: bytes.length,
       sha256: sha256(bytes),
       bytes,
-      epub: readEpub(bytes),
+      epub,
     };
   }
   const hash = upload.sha256;
@@ -169,7 +180,7 @@ export async function inspectFile(db: Db, path: string): Promise<Upload> {
 
 /** Refuses a second file of the same format unless it is to replace the first. */
 export function assertFormatFree(
-  db: Db,
+  db: Pick<DbOrTx, "select">,
   bookId: string,
   format: AnyFileFormat,
   replace = false,
@@ -248,15 +259,35 @@ function freePath(
 }
 
 /**
+ * Writes to a temporary file next to `path`, so a reader never sees half a
+ * book. A path is copied, so the upload stays whole until the book has its
+ * file.
+ */
+async function writeTempFile(path: string, from: Uint8Array | string) {
+  await mkdir(dirname(path), { recursive: true });
+  const temporary = join(dirname(path), `.${randomUUID()}.tmp`);
+  try {
+    if (typeof from === "string") await copyFile(from, temporary);
+    else await writeFile(temporary, from);
+    return temporary;
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+/**
  * Writes through a temporary file, so a reader never sees half a book. A
  * path is copied, so the upload stays whole until the book has its file.
  */
 async function writeAtomically(path: string, from: Uint8Array | string) {
-  await mkdir(dirname(path), { recursive: true });
-  const temporary = join(dirname(path), `.${randomUUID()}.tmp`);
-  if (typeof from === "string") await copyFile(from, temporary);
-  else await writeFile(temporary, from);
-  await rename(temporary, path);
+  const temporary = await writeTempFile(path, from);
+  try {
+    await rename(temporary, path);
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 /** Keeps the folder tidy: an author folder goes with its last file. */
@@ -325,15 +356,6 @@ export async function attachFile(
 ) {
   const { ebookDir } = paths;
   assertFormatFree(db, bookId, upload.format, replace);
-  let coverFromFile = false;
-  if (!findBook(db, bookId).coverPath && upload.epub?.cover) {
-    try {
-      await saveCover(db, paths, bookId, upload.epub.cover);
-      coverFromFile = true;
-    } catch (error) {
-      console.warn(`Cover of the EPUB for book ${bookId} not stored: ${error}`);
-    }
-  }
 
   const target = findBook(db, bookId);
   const isProtected = upload.epub?.isProtected ?? false;
@@ -345,7 +367,7 @@ export async function attachFile(
           bookId,
           upload.bytes,
           target,
-          !coverFromFile,
+          Boolean(target.coverPath),
         )
       : null;
 
@@ -355,35 +377,108 @@ export async function attachFile(
     .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, upload.format)))
     .get();
   const path = freePath(db, ebookDir, target, upload.format, existing);
-  if (existing && existing.path !== path) {
+  const destination = join(ebookDir, path);
+  const temporary = await writeTempFile(destination, rewritten ?? upload.path);
+
+  let aside: string | null = null;
+  let moved = false;
+  try {
+    if (existing && existing.path === path && existsSync(destination)) {
+      const targetAside = join(
+        dirname(destination),
+        `.replaced-${randomUUID()}.tmp`,
+      );
+      await rename(destination, targetAside);
+      aside = targetAside;
+    }
+    await rename(temporary, destination);
+    moved = true;
+
+    const fields = {
+      path,
+      size: rewritten?.length ?? upload.size,
+      sha256: rewritten ? sha256(rewritten) : upload.sha256,
+      uploadSha256: upload.sha256,
+      isProtected,
+      createdAt: clock.now(),
+      createdBy: userId,
+    };
+    const pageCount =
+      target.pageCount === null
+        ? estimatePageCount(upload.epub?.characters ?? null)
+        : null;
+    db.transaction((tx) => {
+      assertFormatFree(tx, bookId, upload.format, replace);
+      const duplicate = tx
+        .select({ bookId: bookFile.bookId })
+        .from(bookFile)
+        .where(
+          and(
+            or(
+              eq(bookFile.sha256, upload.sha256),
+              eq(bookFile.uploadSha256, upload.sha256),
+            ),
+            existing ? ne(bookFile.id, existing.id) : undefined,
+          ),
+        )
+        .get();
+      if (duplicate) {
+        throw new ApiError(
+          409,
+          "duplicate_file",
+          "This file is already in the library",
+          { bookId: duplicate.bookId },
+        );
+      }
+      try {
+        if (existing) {
+          tx.update(bookFile)
+            .set(fields)
+            .where(eq(bookFile.id, existing.id))
+            .run();
+        } else {
+          tx.insert(bookFile)
+            .values({ ...fields, bookId, format: upload.format })
+            .run();
+        }
+        if (pageCount !== null) fillPageCount(tx, bookId, pageCount);
+      } catch (error) {
+        const code = sqliteErrorCode(error);
+        if (code === "SQLITE_CONSTRAINT_UNIQUE") {
+          assertFormatFree(tx, bookId, upload.format, replace);
+          throw new ApiError(
+            409,
+            "conflict",
+            "A conflicting file was added concurrently",
+          );
+        }
+        if (code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
+          throw new ApiError(409, "conflict", "The book changed concurrently");
+        }
+        throw error;
+      }
+    });
+  } catch (error) {
+    if (moved) await rm(destination, { force: true }).catch(() => {});
+    else await rm(temporary, { force: true }).catch(() => {});
+    if (aside) await rename(aside, destination).catch(() => {});
+    else await removeEmptyFolder(ebookDir, path);
+    throw error;
+  }
+
+  if (aside) {
+    await rm(aside, { force: true }).catch(() => {});
+  } else if (existing && existing.path !== path) {
     await rm(join(ebookDir, existing.path), { force: true });
     await removeEmptyFolder(ebookDir, existing.path);
   }
-  await writeAtomically(join(ebookDir, path), rewritten ?? upload.path);
-
-  const fields = {
-    path,
-    size: rewritten?.length ?? upload.size,
-    sha256: rewritten ? sha256(rewritten) : upload.sha256,
-    uploadSha256: upload.sha256,
-    isProtected,
-    createdAt: clock.now(),
-    createdBy: userId,
-  };
-  const pageCount =
-    target.pageCount === null
-      ? estimatePageCount(upload.epub?.characters ?? null)
-      : null;
-  db.transaction((tx) => {
-    if (existing) {
-      tx.update(bookFile).set(fields).where(eq(bookFile.id, existing.id)).run();
-    } else {
-      tx.insert(bookFile)
-        .values({ ...fields, bookId, format: upload.format })
-        .run();
+  if (!target.coverPath && upload.epub?.cover) {
+    try {
+      await saveCover(db, paths, bookId, upload.epub.cover);
+    } catch (error) {
+      console.warn(`Cover of the EPUB for book ${bookId} not stored: ${error}`);
     }
-    if (pageCount !== null) fillPageCount(db, bookId, pageCount);
-  });
+  }
 }
 
 /** Fills the page count of books that have an unprotected EPUB and none; returns how many. */

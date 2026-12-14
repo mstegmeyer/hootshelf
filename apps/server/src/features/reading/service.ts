@@ -163,6 +163,16 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
 const nextCreatedAt = (clock: Clock, current?: { createdAt: number }) =>
   Math.max(clock.now(), (current?.createdAt ?? 0) + 1);
 
+function assertDateOrder(startedOn: string | null, endedOn: string | null) {
+  if (startedOn !== null && endedOn !== null && endedOn < startedOn) {
+    throw new ApiError(
+      400,
+      "ends_before_start",
+      "A reading cannot end before it starts",
+    );
+  }
+}
+
 /**
  * `date` is the day of the change in the reader's calendar, which starting to
  * read and abandoning record; `want` records none.
@@ -189,8 +199,12 @@ export function setStatus(
       return;
     }
     assertSeen(current, ifCurrent);
-    if (!current || current.status === "read") {
-      if (current && status === "abandoned") {
+    if (
+      !current ||
+      current.status === "read" ||
+      (current.status === "abandoned" && status === "want")
+    ) {
+      if (current?.status === "read" && status === "abandoned") {
         throw new ApiError(
           409,
           "already_finished",
@@ -209,15 +223,12 @@ export function setStatus(
         })
         .run();
     } else if (current.status !== status) {
+      const startedOn =
+        status === "reading" ? (current.startedOn ?? date) : current.startedOn;
+      const endedOn = status === "abandoned" ? date : null;
+      assertDateOrder(startedOn, endedOn);
       tx.update(reading)
-        .set({
-          status,
-          startedOn:
-            status === "reading"
-              ? (current.startedOn ?? date)
-              : current.startedOn,
-          endedOn: status === "abandoned" ? date : null,
-        })
+        .set({ status, startedOn, endedOn })
         .where(eq(reading.id, current.id))
         .run();
     }
@@ -234,6 +245,7 @@ export function setStartDate(
   findBook(db, bookId);
   const [current] = readThroughs(db, userId, bookId);
   if (!current) throw new ApiError(404, "not_found", "No reading status");
+  assertDateOrder(date, current.endedOn);
   db.update(reading)
     .set({ startedOn: date })
     .where(eq(reading.id, current.id))
@@ -323,6 +335,7 @@ export function finish(
       return;
     }
     assertSeen(current, seen);
+    if (current) assertDateOrder(current.startedOn, input.date);
     const pageCount = completePageCount(db, found, input.pageCount);
     const { duration } = found;
     let id: string;
@@ -642,24 +655,50 @@ function pageOf(
   where: SQL | undefined,
   sortBy: typeof reading.createdAt | typeof reading.endedOn,
   { cursor, limit }: PageQuery,
+  nullableSort = false,
 ) {
   const total =
     db.select({ n: count() }).from(reading).where(where).get()?.n ?? 0;
   let after: SQL | undefined;
   if (cursor) {
-    const [value, id] = decodeCursor(cursor);
-    after = or(
-      lt(sortBy, value as never),
-      and(eq(sortBy, value as never), lt(reading.id, String(id))),
-    );
+    if (sortBy === reading.createdAt) {
+      const [value, id] = decodeCursor(cursor, ["number", "string"]);
+      after = or(
+        lt(reading.createdAt, value),
+        and(eq(reading.createdAt, value), lt(reading.id, id)),
+      );
+    } else if (nullableSort) {
+      const [value, id] = decodeCursor(cursor, ["string?", "string"]);
+      after =
+        value === null
+          ? and(isNull(reading.endedOn), lt(reading.id, id))
+          : or(
+              isNull(reading.endedOn),
+              lt(reading.endedOn, value),
+              and(eq(reading.endedOn, value), lt(reading.id, id)),
+            );
+    } else {
+      const [value, id] = decodeCursor(cursor, ["string", "string"]);
+      after = or(
+        lt(reading.endedOn, value),
+        and(eq(reading.endedOn, value), lt(reading.id, id)),
+      );
+    }
   }
+  const orderBy = nullableSort
+    ? [asc(sql`(${sortBy} is null)`), desc(sortBy), desc(reading.id)]
+    : [desc(sortBy), desc(reading.id)];
   const rows = readingList(db)
     .where(and(where, after))
-    .orderBy(desc(sortBy), desc(reading.id))
+    .orderBy(...orderBy)
     .limit(limit + 1)
     .all();
   const page = toPage(rows, limit, (row) => [
-    (sortBy === reading.endedOn ? row.endedOn : row.createdAt) ?? "",
+    sortBy === reading.endedOn
+      ? nullableSort
+        ? row.endedOn
+        : (row.endedOn ?? "")
+      : row.createdAt,
     row.id,
   ]);
   return { items: page.items.map(toItem), nextCursor: page.nextCursor, total };
@@ -701,7 +740,7 @@ export function listFinished(
     ? pageOf(db, and(mine, isNull(reading.endedOn)), reading.createdAt, query)
     : pageOf(
         db,
-        and(mine, like(reading.endedOn, `${year}-%`)),
+        and(mine, like(reading.endedOn, `${String(year).padStart(4, "0")}-%`)),
         reading.endedOn,
         query,
       );
@@ -713,5 +752,6 @@ export function listAbandoned(db: Db, userId: string, query: PageQuery) {
     and(eq(reading.userId, userId), eq(reading.status, "abandoned")),
     reading.endedOn,
     query,
+    true,
   );
 }

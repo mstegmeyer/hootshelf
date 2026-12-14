@@ -164,3 +164,30 @@ describe("file names", () => {
     expect(audioMediaType("c.m4a")).toBe("audio/mp4");
   });
 });
+
+describe("corrupt audio", () => {
+  it("rejects unreadable audio files with 400 unsupported_file", async () => {
+    const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { ApiError } = await import("../../api/errors.ts");
+    const dir = mkdtempSync(join(tmpdir(), "hootshelf-audio-"));
+    try {
+      const corrupt = join(dir, "bad.m4b");
+      writeFileSync(corrupt, "not real audio bytes");
+      let caught: unknown;
+      try {
+        await readTrack(corrupt, "bad.m4b");
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(ApiError);
+      expect((caught as InstanceType<typeof ApiError>).status).toBe(400);
+      expect((caught as InstanceType<typeof ApiError>).code).toBe(
+        "unsupported_file",
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

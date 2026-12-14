@@ -239,4 +239,31 @@ describe("updating a book from the catalogues", () => {
     expect(res.body).toMatchObject({ error: { code: "metadata_unavailable" } });
     expect((await call(`/books/${book.id}`)).body.title).toBe("Teepalast");
   });
+
+  it("skips shrinking pageCount below logged reading progress", async () => {
+    const { call } = await setup();
+    const book = (
+      await call("/books", "POST", {
+        title: "Old Title",
+        pageCount: 200,
+        isbns: ["9783897484832"],
+        copy: {},
+      })
+    ).body;
+    await call(`/reading/books/${book.id}`, "PUT", {
+      status: "reading",
+      date: "2026-11-01",
+    });
+    await call(`/reading/books/${book.id}/progress`, "POST", {
+      date: "2026-11-02",
+      page: 150,
+    });
+    await stubCatalogues();
+
+    // Catalogue says 95 pages, which is below the logged page 150.
+    const res = await call(`/books/${book.id}/lookup`, "POST");
+    expect(res.status).toBe(200);
+    expect(res.body.pageCount).toBe(200);
+    expect(res.body.publishedYear).toBe(2001);
+  });
 });

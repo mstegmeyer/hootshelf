@@ -84,13 +84,17 @@ function readingList(
   db: LocalDb,
   where: SQL | undefined,
   sortBy: typeof reading.createdAt | typeof reading.endedOn,
+  nullableSort = false,
 ): ReadingList {
+  const orderBy = nullableSort
+    ? [asc(sql`(${sortBy} is null)`), desc(sortBy), desc(reading.id)]
+    : [desc(sortBy), desc(reading.id)];
   const items = db
     .select(listColumns)
     .from(reading)
     .innerJoin(book, eq(book.id, reading.bookId))
     .where(where)
-    .orderBy(desc(sortBy), desc(reading.id))
+    .orderBy(...orderBy)
     .all()
     .map(
       ({
@@ -159,7 +163,7 @@ export function listFinished(
     ? readingList(db, and(mine, isNull(reading.endedOn)), reading.createdAt)
     : readingList(
         db,
-        and(mine, like(reading.endedOn, `${year}-%`)),
+        and(mine, like(reading.endedOn, `${String(year).padStart(4, "0")}-%`)),
         reading.endedOn,
       );
 }
@@ -169,6 +173,7 @@ export function listAbandoned(db: LocalDb, userId: string) {
     db,
     and(eq(reading.userId, userId), eq(reading.status, "abandoned")),
     reading.endedOn,
+    true,
   );
 }
 

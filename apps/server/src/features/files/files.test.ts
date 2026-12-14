@@ -205,4 +205,15 @@ describe("e-book files", () => {
     expect((await get()).status).toBe(404);
     expect((await request("/api/v1/files/nope", { token })).status).toBe(404);
   });
+
+  it("answers 416 for a suffix range on a 0-byte file", async () => {
+    const { get, ebookDir } = await ebook();
+    const { readdirSync, writeFileSync } = await import("node:fs");
+    const authorDir = join(ebookDir, "Unknown author");
+    const [stored] = readdirSync(authorDir);
+    writeFileSync(join(authorDir, stored as string), "");
+    const res = await get({ range: "bytes=-10" });
+    expect(res.status).toBe(416);
+    expect(res.headers.get("content-range")).toBe("bytes */0");
+  });
 });

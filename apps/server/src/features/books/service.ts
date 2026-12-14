@@ -8,6 +8,7 @@ import {
   exists,
   inArray,
   isNull,
+  max,
   ne,
   not,
   or,
@@ -16,9 +17,14 @@ import {
   sql,
 } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
-import { decodeCursor, toPage } from "../../api/pagination.ts";
+import { type CursorPart, decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Paths } from "../../config.ts";
-import { countRows, type Db, type DbOrTx } from "../../db/client.ts";
+import {
+  countRows,
+  type Db,
+  type DbOrTx,
+  sqliteErrorCode,
+} from "../../db/client.ts";
 import {
   audioTrack,
   book,
@@ -33,6 +39,7 @@ import {
   loan,
   location,
   reading,
+  readingProgress,
   type readingStatuses,
   user,
 } from "../../db/schema.ts";
@@ -138,6 +145,7 @@ const currentReadingStatus = (userId: string) =>
 
 type SortKey = {
   expr: SQL | SQLWrapper;
+  type: CursorPart;
   of: (row: SortRow) => string | number;
 };
 type SortRow = {
@@ -155,24 +163,28 @@ const sorts: Record<LibrarySort, { dir: "asc" | "desc"; keys: SortKey[] }> = {
   added: {
     dir: "desc",
     keys: [
-      { expr: book.createdAt, of: (r) => r.createdAt },
-      { expr: book.id, of: (r) => r.id },
+      { expr: book.createdAt, type: "number", of: (r) => r.createdAt },
+      { expr: book.id, type: "string", of: (r) => r.id },
     ],
   },
   title: {
     dir: "asc",
     keys: [
-      { expr: book.foldedTitle, of: (r) => r.foldedTitle },
-      { expr: book.id, of: (r) => r.id },
+      { expr: book.foldedTitle, type: "string", of: (r) => r.foldedTitle },
+      { expr: book.id, type: "string", of: (r) => r.id },
     ],
   },
   author: {
     dir: "asc",
     keys: [
-      { expr: withoutAuthor, of: (r) => Number(r.sortKey === "") },
-      { expr: book.foldedSortKey, of: (r) => r.foldedSortKey },
-      { expr: book.foldedTitle, of: (r) => r.foldedTitle },
-      { expr: book.id, of: (r) => r.id },
+      {
+        expr: withoutAuthor,
+        type: "number",
+        of: (r) => Number(r.sortKey === ""),
+      },
+      { expr: book.foldedSortKey, type: "string", of: (r) => r.foldedSortKey },
+      { expr: book.foldedTitle, type: "string", of: (r) => r.foldedTitle },
+      { expr: book.id, type: "string", of: (r) => r.id },
     ],
   },
 };
@@ -256,7 +268,11 @@ export function listLibrary(db: Db, userId: string, query: LibraryQuery) {
   else if (query.genre) conditions.push(eq(book.genreId, query.genre));
   const total = countRows(db, book, and(...conditions));
   if (query.cursor) {
-    conditions.push(after(sort.keys, sort.dir, decodeCursor(query.cursor)));
+    const values = decodeCursor(
+      query.cursor,
+      sort.keys.map((key) => key.type),
+    );
+    conditions.push(after(sort.keys, sort.dir, values));
   }
 
   const order = sort.dir === "asc" ? asc : desc;
@@ -515,7 +531,11 @@ export function getBook(db: Db, { ebookDir, audiobookDir }: Paths, id: string) {
   };
 }
 
-export function assertIsbnsFree(db: Db, isbns: string[], bookId?: string) {
+export function assertIsbnsFree(
+  db: Pick<DbOrTx, "select">,
+  isbns: string[],
+  bookId?: string,
+) {
   if (isbns.length === 0) return;
   const taken = db
     .select({ bookId: bookIdentifier.bookId })
@@ -538,7 +558,7 @@ export function assertIsbnsFree(db: Db, isbns: string[], bookId?: string) {
 }
 
 export function assertLocationExists(
-  db: Db,
+  db: Pick<DbOrTx, "select">,
   locationId: string | null | undefined,
 ) {
   if (!locationId) return;
@@ -570,33 +590,49 @@ export function createBook(
   input: BookInput & { copy?: CopyInput; metadataSource?: string | null },
 ) {
   const isbns = unique(input.isbns ?? []);
-  assertIsbnsFree(db, isbns);
-  assertLocationExists(db, input.copy?.locationId);
-  assertGenreExists(db, input.genreId);
   return db.transaction((tx) => {
-    const created = tx
-      .insert(book)
-      .values({
-        ...bookFields(input),
-        ...withFolded({
-          title: input.title,
-          authors: input.authors ?? [],
-          sortKey: guessSortKey(input.authors ?? []),
-        }),
-        metadataSource: input.metadataSource,
-        createdBy: userId,
-      })
-      .returning({ id: book.id })
-      .get();
-    for (const isbn13 of isbns) {
-      tx.insert(bookIdentifier).values({ bookId: created.id, isbn13 }).run();
+    assertIsbnsFree(tx, isbns);
+    assertLocationExists(tx, input.copy?.locationId);
+    assertGenreExists(tx, input.genreId);
+    try {
+      const created = tx
+        .insert(book)
+        .values({
+          ...bookFields(input),
+          ...withFolded({
+            title: input.title,
+            authors: input.authors ?? [],
+            sortKey: guessSortKey(input.authors ?? []),
+          }),
+          metadataSource: input.metadataSource,
+          createdBy: userId,
+        })
+        .returning({ id: book.id })
+        .get();
+      for (const isbn13 of isbns) {
+        tx.insert(bookIdentifier).values({ bookId: created.id, isbn13 }).run();
+      }
+      if (input.copy) {
+        tx.insert(copy)
+          .values({ ...input.copy, bookId: created.id, createdBy: userId })
+          .run();
+      }
+      return created.id;
+    } catch (error) {
+      const code = sqliteErrorCode(error);
+      if (code === "SQLITE_CONSTRAINT_UNIQUE") {
+        assertIsbnsFree(tx, isbns);
+        throw new ApiError(
+          409,
+          "conflict",
+          "A conflicting book already exists",
+        );
+      }
+      if (code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
+        throw new ApiError(409, "conflict", "A referenced record was removed");
+      }
+      throw error;
     }
-    if (input.copy) {
-      tx.insert(copy)
-        .values({ ...input.copy, bookId: created.id, createdBy: userId })
-        .run();
-    }
-    return created.id;
   });
 }
 
@@ -611,39 +647,77 @@ export function updateBook(
   id: string,
   input: Partial<BookInput> & { sortAs?: string },
 ) {
-  const current = db
-    .select({
-      title: book.title,
-      authors: book.authors,
-      sortKey: book.sortKey,
-      duration: book.duration,
-    })
-    .from(book)
-    .where(eq(book.id, id))
-    .get();
-  if (!current) throw bookNotFound();
-  if (input.duration !== undefined && input.duration !== current.duration) {
-    const audiobook = db
-      .select({ id: bookFile.id })
-      .from(bookFile)
-      .where(and(eq(bookFile.bookId, id), eq(bookFile.format, "audio")))
-      .get();
-    if (audiobook) {
-      throw new ApiError(
-        409,
-        "duration_from_audiobook",
-        "The length comes from the audiobook",
-      );
-    }
-  }
-  const titleOrAuthorsChanged =
-    (input.title !== undefined && input.title !== current.title) ||
-    (input.authors !== undefined &&
-      input.authors.join("\n") !== current.authors.join("\n"));
   const isbns = input.isbns && unique(input.isbns);
-  if (isbns) assertIsbnsFree(db, isbns, id);
-  assertGenreExists(db, input.genreId);
-  db.transaction((tx) => {
+  return db.transaction((tx) => {
+    const current = tx
+      .select({
+        title: book.title,
+        authors: book.authors,
+        sortKey: book.sortKey,
+        pageCount: book.pageCount,
+        duration: book.duration,
+      })
+      .from(book)
+      .where(eq(book.id, id))
+      .get();
+    if (!current) throw bookNotFound();
+    if (input.duration !== undefined && input.duration !== current.duration) {
+      const audiobook = tx
+        .select({ id: bookFile.id })
+        .from(bookFile)
+        .where(and(eq(bookFile.bookId, id), eq(bookFile.format, "audio")))
+        .get();
+      if (audiobook) {
+        throw new ApiError(
+          409,
+          "duration_from_audiobook",
+          "The length comes from the audiobook",
+        );
+      }
+      const maxTime = tx
+        .select({ time: max(readingProgress.time) })
+        .from(readingProgress)
+        .innerJoin(reading, eq(reading.id, readingProgress.readingId))
+        .where(eq(reading.bookId, id))
+        .get()?.time;
+      if (
+        maxTime != null &&
+        (input.duration === null || input.duration < maxTime)
+      ) {
+        throw new ApiError(
+          400,
+          "beyond_end",
+          "Progress is already logged beyond that length",
+        );
+      }
+    }
+    if (
+      input.pageCount !== undefined &&
+      input.pageCount !== current.pageCount
+    ) {
+      const maxPage = tx
+        .select({ page: max(readingProgress.page) })
+        .from(readingProgress)
+        .innerJoin(reading, eq(reading.id, readingProgress.readingId))
+        .where(eq(reading.bookId, id))
+        .get()?.page;
+      if (
+        maxPage != null &&
+        (input.pageCount === null || input.pageCount < maxPage)
+      ) {
+        throw new ApiError(
+          400,
+          "beyond_last_page",
+          "Progress is already logged beyond that page count",
+        );
+      }
+    }
+    const titleOrAuthorsChanged =
+      (input.title !== undefined && input.title !== current.title) ||
+      (input.authors !== undefined &&
+        input.authors.join("\n") !== current.authors.join("\n"));
+    if (isbns) assertIsbnsFree(tx, isbns, id);
+    assertGenreExists(tx, input.genreId);
     const sortKey =
       input.sortAs === undefined && input.authors === undefined
         ? current.sortKey
@@ -662,17 +736,33 @@ export function updateBook(
           })
         : {}),
     };
-    if (Object.values(fields).some((value) => value !== undefined)) {
-      tx.update(book).set(fields).where(eq(book.id, id)).run();
-    }
-    if (isbns) {
-      tx.delete(bookIdentifier).where(eq(bookIdentifier.bookId, id)).run();
-      for (const isbn13 of isbns) {
-        tx.insert(bookIdentifier).values({ bookId: id, isbn13 }).run();
+    try {
+      if (Object.values(fields).some((value) => value !== undefined)) {
+        tx.update(book).set(fields).where(eq(book.id, id)).run();
       }
+      if (isbns) {
+        tx.delete(bookIdentifier).where(eq(bookIdentifier.bookId, id)).run();
+        for (const isbn13 of isbns) {
+          tx.insert(bookIdentifier).values({ bookId: id, isbn13 }).run();
+        }
+      }
+    } catch (error) {
+      const code = sqliteErrorCode(error);
+      if (code === "SQLITE_CONSTRAINT_UNIQUE") {
+        if (isbns) assertIsbnsFree(tx, isbns, id);
+        throw new ApiError(
+          409,
+          "conflict",
+          "A conflicting book already exists",
+        );
+      }
+      if (code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
+        throw new ApiError(409, "conflict", "A referenced record was removed");
+      }
+      throw error;
     }
+    return { titleOrAuthorsChanged };
   });
-  return { titleOrAuthorsChanged };
 }
 
 export function addCopy(
@@ -759,12 +849,19 @@ export function deleteUnreferencedBook(
   ) {
     return { kept: true as const, coverPath: null };
   }
-  const deleted = tx
-    .delete(book)
-    .where(eq(book.id, bookId))
-    .returning({ coverPath: book.coverPath })
-    .get();
-  return { kept: false as const, coverPath: deleted?.coverPath ?? null };
+  try {
+    const deleted = tx
+      .delete(book)
+      .where(eq(book.id, bookId))
+      .returning({ coverPath: book.coverPath })
+      .get();
+    return { kept: false as const, coverPath: deleted?.coverPath ?? null };
+  } catch (error) {
+    if (sqliteErrorCode(error) === "SQLITE_CONSTRAINT_FOREIGNKEY") {
+      return { kept: true as const, coverPath: null };
+    }
+    throw error;
+  }
 }
 
 /**
@@ -777,7 +874,9 @@ export async function deleteBookIfUnreferenced(
   paths: Paths,
   bookId: string,
 ) {
-  const { kept, coverPath } = deleteUnreferencedBook(db, bookId);
+  const { kept, coverPath } = db.transaction((tx) =>
+    deleteUnreferencedBook(tx, bookId),
+  );
   if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { kept };
 }

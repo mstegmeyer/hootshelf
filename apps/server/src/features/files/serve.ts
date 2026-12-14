@@ -16,7 +16,7 @@ export function byteRange(
   if (from === "" && to === "") return "all";
   if (from === "") {
     const length = Number(to);
-    if (length === 0) return "unsatisfiable";
+    if (length === 0 || size === 0) return "unsatisfiable";
     return { start: Math.max(0, size - length), end: size - 1 };
   }
   const start = Number(from);

@@ -26,6 +26,11 @@ export type TestApp = {
       init?: RequestInit,
     ): Promise<Response> | Response;
   };
+  db: {
+    $client: {
+      prepare(sql: string): { run(...params: unknown[]): unknown };
+    };
+  };
   audiobookDir: string;
   setupAdmin(): Promise<string>;
   signIn(email: string, password: string): Promise<{ token: string | null }>;
@@ -513,16 +518,14 @@ export async function buildLibrary(server: TestApp) {
   await progress(api, dune.id, "2026-11-02", 150);
   await progress(api, dune.id, "2026-11-03", 170);
   await progress(api, dune.id, "2026-11-03", 165);
-  await setStatus(api, messiah.id, "reading");
+  await setStatus(api, messiah.id, "reading", "2026-07-01");
   await finish(api, hobbit.id, "2026-10-10");
   await setStatus(api, hobbit.id, "reading", "2026-11-10");
   await progress(api, hobbit.id, "2026-11-11", 300);
-  await ok(
-    api.books[":id"].$patch({
-      param: { id: hobbit.id },
-      json: { pageCount: 250 },
-    }),
-  );
+  // Simulate legacy data whose pageCount ended up below already-logged progress.
+  server.db.$client
+    .prepare("update book set page_count = ? where id = ?")
+    .run(250, hobbit.id);
   await setStatus(api, earthsea.id, "want");
   await setStatus(api, letters.id, "abandoned");
   await finish(api, poems.id, null);

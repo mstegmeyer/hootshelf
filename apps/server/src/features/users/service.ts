@@ -29,11 +29,14 @@ const toDto = (row: UserRow) => ({
 });
 
 function after(cursor: string) {
-  const [createdAt, id] = decodeCursor(cursor);
-  const at = new Date(Number(createdAt));
+  const [createdAt, id] = decodeCursor(cursor, ["number", "string"]);
+  const at = new Date(createdAt);
+  if (Number.isNaN(at.getTime())) {
+    throw new ApiError(400, "bad_request", "Invalid cursor");
+  }
   return or(
     gt(user.createdAt, at),
-    and(eq(user.createdAt, at), gt(user.id, String(id))),
+    and(eq(user.createdAt, at), gt(user.id, id)),
   );
 }
 

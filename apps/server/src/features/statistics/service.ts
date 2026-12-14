@@ -78,7 +78,7 @@ function reachedByDate(
     });
     previous = { readingId: entry.readingId, share };
   }
-  const withEntries = new Set(entries.map((entry) => entry.readingId));
+  const withEntries = new Set(withShare.map(({ entry }) => entry.readingId));
   for (const read of reads) {
     if (!read.endedOn || withEntries.has(read.id)) continue;
     if (read.pageCount && !(read.audiobookOnly && read.duration)) {
@@ -104,12 +104,15 @@ function perMonth(values: { date: string; n: number }[], year: number) {
 
 /** Days of `year` that have passed by `now`, which is included. */
 function daysPassed(year: number, now: string) {
-  const days = (date: string) =>
-    Date.UTC(yearOf(date), monthOf(date), Number(date.slice(8, 10))) /
-    86_400_000;
+  const days = (date: string) => {
+    const d = new Date(0);
+    d.setUTCFullYear(yearOf(date), monthOf(date), Number(date.slice(8, 10)));
+    return d.getTime() / 86_400_000;
+  };
   if (year > yearOf(now)) return 0;
-  const end = year < yearOf(now) ? `${year}-12-31` : now;
-  return days(end) - days(`${year}-01-01`) + 1;
+  const padded = String(year).padStart(4, "0");
+  const end = year < yearOf(now) ? `${padded}-12-31` : now;
+  return days(end) - days(`${padded}-01-01`) + 1;
 }
 
 /** Books per genre, most first, equal counts by genre id; books without a genre last. */

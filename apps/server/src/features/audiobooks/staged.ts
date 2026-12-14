@@ -5,7 +5,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
-import type { Db } from "../../db/client.ts";
+import type { Db, DbOrTx } from "../../db/client.ts";
 import { audioTrack, bookFile } from "../../db/schema.ts";
 import {
   coverOf,
@@ -133,13 +133,28 @@ export async function listImport(paths: Pick<Paths, "importDir">) {
     if (files.length === 0) continue;
     let size = 0;
     let duration = 0;
+    let count = 0;
     for (const file of files) {
-      size += (await stat(join(root, file))).size;
+      const info = await stat(join(root, file)).catch((error) => {
+        if (
+          error &&
+          typeof error === "object" &&
+          "code" in error &&
+          (error as { code?: unknown }).code === "ENOENT"
+        ) {
+          return null;
+        }
+        throw error;
+      });
+      if (!info) continue;
+      size += info.size;
       duration += await quickDuration(join(root, file));
+      count += 1;
     }
+    if (count === 0) continue;
     items.push({
       name,
-      files: files.length,
+      files: count,
       size,
       duration,
     });
@@ -163,7 +178,7 @@ async function coverImageIn(folder: string) {
 
 /** 409 `duplicate_file` for a track the library has, apart from `exceptFileId`'s own. */
 export function assertNotInLibrary(
-  db: Db,
+  db: Pick<DbOrTx, "select">,
   hashes: string[],
   exceptFileId?: string,
 ) {

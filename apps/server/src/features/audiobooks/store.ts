@@ -6,7 +6,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import { importFolder, type Paths, uploadsFolder } from "../../config.ts";
-import type { Db } from "../../db/client.ts";
+import { type Db, sqliteErrorCode } from "../../db/client.ts";
 import { audioChapter, audioTrack, book, bookFile } from "../../db/schema.ts";
 import { saveCover } from "../books/covers.ts";
 import {
@@ -52,7 +52,9 @@ function freeFolder(
 
 /** Keeps the folder tidy: an author folder goes with its last audiobook. */
 async function removeEmptyAuthorFolder(audiobookDir: string, path: string) {
-  await rmdir(dirname(join(audiobookDir, path))).catch(() => {});
+  const folder = dirname(join(audiobookDir, path));
+  if (folder === audiobookDir) return;
+  await rmdir(folder).catch(() => {});
 }
 
 function findBook(db: Db, bookId: string) {
@@ -128,8 +130,9 @@ export async function storeAudiobook(
     moveBack = await moveIn(audiobookDir, staged, path);
     const { layout } = staged;
     db.transaction((tx) => {
+      assertFormatFree(tx, bookId, "audio", replace);
       assertNotInLibrary(
-        db,
+        tx,
         layout.tracks.map((track) => track.sha256),
         existing?.id,
       );
@@ -142,34 +145,50 @@ export async function storeAudiobook(
         createdAt: clock.now(),
         createdBy: userId,
       };
-      let fileId: string;
-      if (existing) {
-        fileId = existing.id;
-        tx.update(bookFile).set(fields).where(eq(bookFile.id, fileId)).run();
-        tx.delete(audioTrack).where(eq(audioTrack.fileId, fileId)).run();
-        tx.delete(audioChapter).where(eq(audioChapter.fileId, fileId)).run();
-      } else {
-        fileId = tx
-          .insert(bookFile)
-          .values({ ...fields, bookId, format: "audio" })
-          .returning({ id: bookFile.id })
-          .get().id;
+      try {
+        let fileId: string;
+        if (existing) {
+          fileId = existing.id;
+          tx.update(bookFile).set(fields).where(eq(bookFile.id, fileId)).run();
+          tx.delete(audioTrack).where(eq(audioTrack.fileId, fileId)).run();
+          tx.delete(audioChapter).where(eq(audioChapter.fileId, fileId)).run();
+        } else {
+          fileId = tx
+            .insert(bookFile)
+            .values({ ...fields, bookId, format: "audio" })
+            .returning({ id: bookFile.id })
+            .get().id;
+        }
+        layout.tracks.forEach((track, position) => {
+          tx.insert(audioTrack)
+            .values({ ...track, fileId, position })
+            .run();
+        });
+        layout.chapters.forEach((chapter, position) => {
+          tx.insert(audioChapter)
+            .values({ ...chapter, fileId, position })
+            .run();
+        });
+        // Tracks whose length cannot be read add up to none, not to zero.
+        tx.update(book)
+          .set({ duration: layout.duration || null })
+          .where(eq(book.id, bookId))
+          .run();
+      } catch (error) {
+        const code = sqliteErrorCode(error);
+        if (code === "SQLITE_CONSTRAINT_UNIQUE") {
+          assertFormatFree(tx, bookId, "audio", replace);
+          throw new ApiError(
+            409,
+            "conflict",
+            "A conflicting file was added concurrently",
+          );
+        }
+        if (code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
+          throw new ApiError(409, "conflict", "The book changed concurrently");
+        }
+        throw error;
       }
-      layout.tracks.forEach((track, position) => {
-        tx.insert(audioTrack)
-          .values({ ...track, fileId, position })
-          .run();
-      });
-      layout.chapters.forEach((chapter, position) => {
-        tx.insert(audioChapter)
-          .values({ ...chapter, fileId, position })
-          .run();
-      });
-      // Tracks whose length cannot be read add up to none, not to zero.
-      tx.update(book)
-        .set({ duration: layout.duration || null })
-        .where(eq(book.id, bookId))
-        .run();
     });
   } catch (error) {
     await moveBack?.().catch(() => {});
