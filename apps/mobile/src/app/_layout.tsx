@@ -154,6 +154,8 @@ export default function RootLayout() {
           <Stack.Screen name="start-date" options={changeSheet} />
           <Stack.Screen name="locations" options={screen} />
           <Stack.Screen name="location" options={changeSheet} />
+          <Stack.Screen name="delete-location" options={changeSheet} />
+          <Stack.Screen name="move-location-books" options={changeSheet} />
           <Stack.Screen name="genres" options={screen} />
           <Stack.Screen name="downloads" options={screen} />
           <Stack.Screen name="genre" options={changeSheet} />
