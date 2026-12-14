@@ -7,6 +7,9 @@ import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { useServerReachable } from "../sync/refresh.ts";
+import { PasswordField, SignInDetailsSheet } from "./sign-in-details.tsx";
+
+type NewUser = { name: string; email: string; password: string };
 
 /** "Add a user": a member with a name, an email and a first password. */
 export function UserSheet() {
@@ -19,13 +22,22 @@ export function UserSheet() {
   const [password, setPassword] = useState("");
 
   const create = useMutation({
-    mutationFn: () =>
-      callServer((api) => api.users.$post({ json: { name, email, password } })),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["users"] });
-      router.back();
-    },
+    mutationFn: (json: NewUser) =>
+      callServer((api) => api.users.$post({ json })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["users"] }),
   });
+
+  const added = create.isSuccess ? create.variables : undefined;
+  if (added) {
+    return (
+      <SignInDetailsSheet
+        name={added.name}
+        email={added.email}
+        password={added.password}
+        onDone={() => router.back()}
+      />
+    );
+  }
 
   return (
     <SheetContent
@@ -48,7 +60,13 @@ export function UserSheet() {
             disabled={
               !name.trim() || !email.trim() || password.length < 8 || !reachable
             }
-            onPress={() => create.mutate()}
+            onPress={() =>
+              create.mutate({
+                name: name.trim(),
+                email: email.trim(),
+                password,
+              })
+            }
           />
           <TextButton
             label={t("common:form.cancel")}
@@ -74,15 +92,10 @@ export function UserSheet() {
         autoCorrect={false}
         autoComplete="off"
       />
-      <Field
+      <PasswordField
         label={t("common:form.password")}
-        hint={t("common:form.passwordHint")}
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
-        maxLength={128}
-        textContentType="newPassword"
-        autoComplete="new-password"
       />
     </SheetContent>
   );

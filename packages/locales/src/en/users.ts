@@ -20,6 +20,7 @@ const users = {
   detailsEmail: "Email",
   detailsPassword: "Password",
   detailsCopy: "Copy",
+  detailsShare: "Share",
   detailsCopied: "Sign-in details copied",
   detailsCopyFailed:
     "The sign-in details could not be copied. The text is selected, so copy it yourself.",
