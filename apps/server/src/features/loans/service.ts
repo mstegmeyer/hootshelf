@@ -33,7 +33,8 @@ export type LoanInput = {
 export type LoanChanges = {
   contact?: ContactInput;
   startedOn?: string;
-  endedOn?: string;
+  /** null reopens a loan that was marked returned. */
+  endedOn?: string | null;
   note?: string | null;
 };
 
@@ -221,29 +222,50 @@ export function lendCopy(
   });
 }
 
-/** Records a book someone lent us. It has no copy: it is not ours. */
-export function borrowBook(db: Db, bookId: string, input: LoanInput) {
-  const found = db
-    .select({ id: book.id })
-    .from(book)
-    .where(eq(book.id, bookId))
-    .get();
-  if (!found) throw new ApiError(404, "not_found", "Book not found");
-  assertContact(db, input.contact);
-  return db.transaction(
-    (tx) =>
-      tx
-        .insert(loan)
-        .values({
-          direction: "borrowed",
-          bookId,
-          contactId: contactIdOf(tx, input.contact),
-          startedOn: input.startedOn,
-          note: input.note,
-        })
-        .returning({ id: loan.id })
-        .get().id,
-  );
+/**
+ * Records a book someone lent us. It has no copy: it is not ours. A loan `id`
+ * the client made that already names a borrowed loan of this book means the
+ * request is sent again, so it returns that loan instead of a new one.
+ */
+export function borrowBook(
+  db: Db,
+  bookId: string,
+  input: LoanInput & { id?: string },
+) {
+  return db.transaction((tx) => {
+    if (input.id) {
+      const existing = tx
+        .select({ bookId: loan.bookId, direction: loan.direction })
+        .from(loan)
+        .where(eq(loan.id, input.id))
+        .get();
+      if (existing?.bookId === bookId && existing.direction === "borrowed") {
+        return input.id;
+      }
+      if (existing) {
+        throw new ApiError(409, "id_taken", "The loan id is already taken");
+      }
+    }
+    const found = tx
+      .select({ id: book.id })
+      .from(book)
+      .where(eq(book.id, bookId))
+      .get();
+    if (!found) throw new ApiError(404, "not_found", "Book not found");
+    assertContact(tx, input.contact);
+    return tx
+      .insert(loan)
+      .values({
+        id: input.id,
+        direction: "borrowed",
+        bookId,
+        contactId: contactIdOf(tx, input.contact),
+        startedOn: input.startedOn,
+        note: input.note,
+      })
+      .returning({ id: loan.id })
+      .get().id;
+  });
 }
 
 function findLoan(db: Pick<Db, "select">, id: string) {
@@ -265,15 +287,26 @@ export function returnLoan(db: Db, id: string, endedOn: string) {
   });
 }
 
-/** Corrects the person, dates or note of a loan, active or finished. */
+/**
+ * Corrects the person, dates or note of a loan, active or finished. An
+ * `endedOn` of null reopens a returned loan; a lent one only while its copy is
+ * still there and not lent out again.
+ */
 export function updateLoan(db: Db, id: string, changes: LoanChanges) {
-  const found = findLoan(db, id);
-  assertOrder(
-    changes.startedOn ?? found.startedOn,
-    changes.endedOn ?? found.endedOn,
-  );
-  if (changes.contact) assertContact(db, changes.contact);
   db.transaction((tx) => {
+    const found = findLoan(tx, id);
+    assertOrder(
+      changes.startedOn ?? found.startedOn,
+      changes.endedOn === undefined ? found.endedOn : changes.endedOn,
+    );
+    if (changes.contact) assertContact(tx, changes.contact);
+    if (
+      changes.endedOn === null &&
+      found.endedOn !== null &&
+      found.direction === "lent"
+    ) {
+      assertCopyFree(tx, found.copyId);
+    }
     const { contact: person, ...fields } = changes;
     const set = { ...fields, contactId: person && contactIdOf(tx, person) };
     if (Object.values(set).some((value) => value !== undefined)) {
@@ -282,12 +315,29 @@ export function updateLoan(db: Db, id: string, changes: LoanChanges) {
   });
 }
 
-/** Deletes a loan record; a book that nothing refers to any more goes too. */
+/** A lent loan reopens only on a copy that is there and not lent out. */
+function assertCopyFree(tx: Pick<Db, "select">, copyId: string | null) {
+  if (!copyId) {
+    throw new ApiError(409, "conflict", "The copy of this loan was removed");
+  }
+  const active = tx
+    .select({ id: loan.id })
+    .from(loan)
+    .where(and(eq(loan.copyId, copyId), isNull(loan.endedOn)))
+    .get();
+  if (active) throw new ApiError(409, "copy_lent", "The copy is lent out");
+}
+
+/**
+ * Deletes a loan record; a book that nothing refers to any more goes too.
+ * `bookKept` tells whether the book is still there.
+ */
 export async function deleteLoan(db: Db, paths: Paths, id: string) {
-  const { coverPath } = db.transaction((tx) => {
+  const { kept, coverPath } = db.transaction((tx) => {
     const found = findLoan(tx, id);
     tx.delete(loan).where(eq(loan.id, id)).run();
     return deleteUnreferencedBook(tx, found.bookId);
   });
   if (coverPath) await deleteCoverFiles(paths, coverPath);
+  return { bookKept: kept };
 }
