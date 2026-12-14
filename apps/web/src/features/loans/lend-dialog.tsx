@@ -13,12 +13,15 @@ import { Field, FormError } from "../../components/ui/field";
 import { SelectField } from "../../components/ui/select";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { useFormat } from "../../lib/format";
 import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { type BookDetail, bookQuery, type CopyDetail } from "../books/queries";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { formatPath } from "../locations/queries";
+import { householdQuery, myReadingQuery } from "../reading/queries";
+import { lendNote } from "./lend-note";
 import { refreshLoans } from "./queries";
 
 function useCopyName() {
@@ -27,7 +30,55 @@ function useCopyName() {
     copy.format ? t(`copies.formats.${copy.format}`) : t("copies.copy");
 }
 
-function LendForm({ copyId, onDone }: { copyId: string; onDone: () => void }) {
+/** Who in the household is reading or wants the book; information only. */
+function HouseholdNote({ bookId }: { bookId: string }) {
+  const { t, i18n } = useTranslation("loans");
+  const format = useFormat();
+  const { data: mine } = useQuery(myReadingQuery(bookId));
+  const { data: members } = useQuery(householdQuery(bookId));
+  const note = lendNote(mine?.current, members ?? []);
+  if (!note) return null;
+
+  const list = new Intl.ListFormat(i18n.resolvedLanguage);
+  const sentences: string[] = [];
+  if (note.mine) {
+    const { page, time } = note.mine;
+    sentences.push(
+      page !== null
+        ? t("lend.household.youReadingPage", { page: format.number(page) })
+        : time !== null
+          ? t("lend.household.youReadingTime", { time: format.length(time) })
+          : t("lend.household.youReading"),
+    );
+  }
+  if (note.reading.length > 0) {
+    sentences.push(
+      t("lend.household.reading", {
+        names: list.format(note.reading),
+        count: note.reading.length,
+      }),
+    );
+  }
+  if (note.wanting.length > 0) {
+    sentences.push(
+      t("lend.household.wants", {
+        names: list.format(note.wanting),
+        count: note.wanting.length,
+      }),
+    );
+  }
+  return <p className="text-ink-muted text-sm">{sentences.join(" ")}</p>;
+}
+
+function LendForm({
+  bookId,
+  copyId,
+  onDone,
+}: {
+  bookId: string;
+  copyId: string;
+  onDone: () => void;
+}) {
   const { t } = useTranslation(["loans", "common"]);
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
@@ -58,6 +109,7 @@ function LendForm({ copyId, onDone }: { copyId: string; onDone: () => void }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
+      <HouseholdNote bookId={bookId} />
       <PersonPicker label={t("lend.to")} value={person} onChange={setPerson} />
       <Field
         label={t("lend.lentOn")}
@@ -121,7 +173,13 @@ export function LendCopyDialog({
         <p className="-mt-4 text-ink-muted text-sm">
           {book.title} · {copyName(copy)}
         </p>
-        {open && <LendForm copyId={copy.id} onDone={() => setOpen(false)} />}
+        {open && (
+          <LendForm
+            bookId={book.id}
+            copyId={copy.id}
+            onDone={() => setOpen(false)}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -261,7 +319,12 @@ function ChosenBook({
         </SelectField>
       )}
       {chosen && (
-        <LendForm key={chosen.id} copyId={chosen.id} onDone={onDone} />
+        <LendForm
+          key={chosen.id}
+          bookId={book.id}
+          copyId={chosen.id}
+          onDone={onDone}
+        />
       )}
     </>
   );

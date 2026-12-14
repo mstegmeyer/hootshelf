@@ -58,6 +58,15 @@ const loans = {
     submitTo: "Lend to {{name}}",
     copyLent: "This copy is already lent out.",
     lentTo: "Lent to {{name}}",
+    household: {
+      youReading: "You're reading this.",
+      youReadingPage: "You're reading this (page {{page}}).",
+      youReadingTime: "You're reading this (at {{time}}).",
+      reading_one: "{{names}} is reading this.",
+      reading_other: "{{names}} are reading this.",
+      wants_one: "{{names}} wants to read this.",
+      wants_other: "{{names}} want to read this.",
+    },
   },
   pick: {
     title: "Lend a book",
