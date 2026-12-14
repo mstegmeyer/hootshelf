@@ -39,12 +39,8 @@ export default {
   moveBooksSubmit: "Verschieben",
   booksMoved_one: "{{count}} Exemplar verschoben.",
   booksMoved_other: "{{count}} Exemplare verschoben.",
-  blockedByChildren:
-    "Verschiebe oder lösche zuerst die Orte, die darin liegen.",
-  blockedByBooks_one: "Stelle zuerst sein Buch an einen anderen Ort.",
-  blockedByBooks_other:
-    "Stelle zuerst seine {{count}} Bücher an einen anderen Ort.",
   cycle: "Ein Ort kann nicht in sich selbst verschoben werden.",
+  notFound: "Der Ort wurde nicht gefunden.",
   empty:
     "Noch keine Orte. Beginne mit einem Ort wie deiner Wohnung und füge dann Räume und Regale darin hinzu.",
   noSelection:

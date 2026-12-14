@@ -10,11 +10,10 @@ import {
 } from "react-native";
 import { type LocationNode, listLocations } from "../../data/locations.ts";
 import { useFormat } from "../../format.ts";
-import { localDb } from "../../local-db.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox, Rows } from "../books/section.tsx";
-import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
+import { callServer, errorCode } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { readableColumn } from "../shell/layout.ts";
@@ -25,6 +24,8 @@ import {
   usePullToRefresh,
   useServerReachable,
 } from "../sync/refresh.ts";
+import { useLocationError } from "./location-error.ts";
+import { directChildCount } from "./targets.ts";
 
 /** The places, rooms and shelves as a tree with the books in each. */
 export function LocationsScreen() {
@@ -104,47 +105,42 @@ function LocationRow({
 }
 
 /**
- * The menu of a place: rename or move it, add a place inside it, delete it.
- * All need the server, so they are disabled, with the reason, while it is out
- * of reach. A place that is not empty cannot be deleted, as on the web.
+ * The menu of a place: rename or move it, add a place inside it, move all its
+ * books (when it holds any) and delete it. Empty places ask for confirmation
+ * directly; places with books or nested locations open a sheet to pick where
+ * their contents go. All actions need the server, so they are disabled, with
+ * the reason, while it is out of reach.
  */
 function useLocationMenu(locations: LocationNode[]) {
   const { t } = useTranslation(["locations", "sync", "common"]);
   const reachable = useServerReachable();
-  const errorMessage = useErrorMessage();
+  const locationError = useLocationError();
 
-  const blockedReason = (nodes: LocationNode[], node: LocationNode) =>
-    nodes.some((other) => other.parentId === node.id)
-      ? t("blockedByChildren")
-      : node.bookCount > 0
-        ? t("blockedByBooks", { count: node.bookCount })
-        : undefined;
-
-  const remove = async (node: LocationNode) => {
+  const removeEmpty = async (node: LocationNode) => {
     try {
       await callServer((api) =>
         api.locations[":id"].$delete({ param: { id: node.id }, query: {} }),
       );
     } catch (error) {
-      let message = errorMessage(error as Error);
       if (errorCode(error as Error) === "location_not_empty") {
-        // The phone's copy was out of date: bring it up to date for the reason.
+        // The phone's copy was out of date: refresh and let the user pick where
+        // the newly-found contents should move.
         await refresh();
-        const nodes = listLocations(localDb);
-        const current = nodes.find((other) => other.id === node.id);
-        message = (current && blockedReason(nodes, current)) ?? message;
+        router.push({ pathname: "/delete-location", params: { id: node.id } });
+        return;
       }
-      Alert.alert(t("delete"), message);
+      Alert.alert(t("delete"), locationError(error as Error));
       return;
     }
     await refresh();
   };
 
   return (node: LocationNode) => {
-    const blocked = blockedReason(locations, node);
+    const holds =
+      node.bookCount > 0 || directChildCount(locations, node.id) > 0;
     showActionMenu({
       title: node.name,
-      message: reachable ? blocked : t("sync:needsServer"),
+      message: reachable ? undefined : t("sync:needsServer"),
       cancel: t("common:form.cancel"),
       actions: [
         {
@@ -162,23 +158,41 @@ function useLocationMenu(locations: LocationNode[]) {
               params: { parentId: node.id },
             }),
         },
+        ...(node.bookCount > 0
+          ? [
+              {
+                label: t("moveBooks"),
+                disabled: !reachable,
+                onPress: () =>
+                  router.push({
+                    pathname: "/move-location-books",
+                    params: { id: node.id },
+                  }),
+              },
+            ]
+          : []),
         {
           label: t("delete"),
           destructive: true,
-          disabled: !reachable || blocked !== undefined,
+          disabled: !reachable,
           onPress: () =>
-            Alert.alert(
-              t("deleteTitle", { name: node.name }),
-              t("deleteText"),
-              [
-                { text: t("common:form.cancel"), style: "cancel" },
-                {
-                  text: t("deleteSubmit"),
-                  style: "destructive",
-                  onPress: () => remove(node),
-                },
-              ],
-            ),
+            holds
+              ? router.push({
+                  pathname: "/delete-location",
+                  params: { id: node.id },
+                })
+              : Alert.alert(
+                  t("deleteTitle", { name: node.name }),
+                  t("deleteText"),
+                  [
+                    { text: t("common:form.cancel"), style: "cancel" },
+                    {
+                      text: t("deleteSubmit"),
+                      style: "destructive",
+                      onPress: () => removeEmpty(node),
+                    },
+                  ],
+                ),
         },
       ],
     });
