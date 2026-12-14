@@ -9,6 +9,7 @@ export default defineConfig({
       "src/features/connect/server.test.ts",
       "src/features/demo/demo.test.ts",
       "src/features/library/grid-book-text.test.ts",
+      "src/features/locations/location-handover.test.ts",
       "src/features/locations/targets.test.ts",
       "src/features/shell/layout.test.ts",
       "src/features/reader/footer-bottom.test.ts",
