@@ -1,3 +1,4 @@
+import { normalizeIsbn } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import {
   type BarcodeScanningResult,
@@ -21,7 +22,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { normalizeIsbn } from "../../data/isbn.ts";
 import { getBook } from "../../data/library.ts";
 import { bookIdForIsbn, keepToAdd, toAddCount } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";

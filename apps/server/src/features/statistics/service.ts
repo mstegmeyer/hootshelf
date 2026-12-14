@@ -1,3 +1,4 @@
+import { shareOf } from "@hootshelf/core";
 import { and, asc, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
@@ -10,7 +11,6 @@ import {
 } from "../../db/schema.ts";
 import type { GenreRef } from "../books/service.ts";
 import { audiobookOnly, owned } from "../reading/service.ts";
-import { shareOf } from "../reading/share.ts";
 
 /** Everyone in the household, for choosing whose statistics to show. */
 export function listMembers(db: Db) {

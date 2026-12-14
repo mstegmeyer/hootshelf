@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { maxDuration, normalizeIsbn } from "@hootshelf/core";
 import { limitBody } from "../../api/body-limit.ts";
 import { ApiError } from "../../api/errors.ts";
 import {
@@ -15,12 +16,10 @@ import { ContactInput } from "../contacts/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
 import { GenreRef } from "../genres/routes.ts";
 import { sourceNames } from "../metadata/source.ts";
-import { maxDuration } from "../reading/share.ts";
 import { pendingUpload } from "../uploads/service.ts";
 import { addBook } from "./add.ts";
 import { lookUpCover, readCover, saveCover } from "./covers.ts";
 import { syncFiles } from "./files.ts";
-import { normalizeIsbn } from "./isbn.ts";
 import { refreshFromCatalogue } from "./refresh.ts";
 import {
   addCopy,

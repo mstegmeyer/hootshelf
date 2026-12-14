@@ -1,3 +1,4 @@
+import { todayIso } from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -10,7 +11,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { api } from "../../lib/api";
-import { myReadingQuery, refreshReading, todayIso } from "../reading/queries";
+import { myReadingQuery, refreshReading } from "../reading/queries";
 import { audiobookQuery, positionQuery } from "./queries";
 import { chapterAt, opensAt, type Timeline, timeOf, trackAt } from "./timeline";
 import {

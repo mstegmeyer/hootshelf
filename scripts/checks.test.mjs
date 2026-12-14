@@ -20,6 +20,7 @@ function makeVersionRepo(overrides = {}) {
     "apps/server/package.json": "1.0.0",
     "apps/web/package.json": "1.0.0",
     "apps/mobile/package.json": "1.0.0",
+    "packages/core/package.json": "1.0.0",
     "packages/locales/package.json": "1.0.0",
     appConfig: "1.0.0",
     ...overrides,
@@ -72,7 +73,7 @@ describe("checkVersionParity", () => {
     try {
       const result = checkVersionParity(dir, "v1.0.1");
       assert.equal(result.ok, false);
-      assert.equal(result.errors.length, 5);
+      assert.equal(result.errors.length, 6);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

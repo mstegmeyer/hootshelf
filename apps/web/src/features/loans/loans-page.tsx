@@ -1,3 +1,4 @@
+import { fromIsoDate, todayIso } from "@hootshelf/core";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
@@ -9,17 +10,10 @@ import { Button, buttonVariants } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
-import { fromIsoDate } from "../books/queries";
 import { PeopleCard } from "../contacts/people-card";
 import { LendBookDialog } from "./lend-dialog";
 import { LoanMenu, ReturnDialog } from "./loan-dialogs";
-import {
-  daysBetween,
-  type Loan,
-  type LoanList,
-  loansQuery,
-  today,
-} from "./queries";
+import { daysBetween, type Loan, type LoanList, loansQuery } from "./queries";
 
 const useLoans = (list: LoanList) => useInfiniteQuery(loansQuery(list));
 type LoansResult = ReturnType<typeof useLoans>;
@@ -199,13 +193,14 @@ function useLoanText() {
   return {
     date,
     since: (loan: Loan) =>
-      t("days", { count: daysBetween(loan.startedOn, today()) }),
+      t("days", { count: daysBetween(loan.startedOn, todayIso()) }),
     period: (loan: Loan) =>
       t("period", {
         start: date(loan.startedOn),
         end: date(loan.endedOn ?? ""),
       }),
-    days: (loan: Loan) => daysBetween(loan.startedOn, loan.endedOn ?? today()),
+    days: (loan: Loan) =>
+      daysBetween(loan.startedOn, loan.endedOn ?? todayIso()),
     who: (loan: Loan) =>
       loan.direction === "lent"
         ? t("lentToName", { name: loan.contact.name })

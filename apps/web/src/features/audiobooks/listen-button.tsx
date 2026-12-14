@@ -1,3 +1,4 @@
+import { todayIso } from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Play } from "lucide-react";
 import { useRef, useState } from "react";
@@ -6,7 +7,7 @@ import { Button } from "../../components/ui/button";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { myReadingQuery, refreshReading, todayIso } from "../reading/queries";
+import { myReadingQuery, refreshReading } from "../reading/queries";
 import { ListenQuestion, type Question } from "./listen-question";
 import { type PlayerBook, usePlayer } from "./player";
 import { positionQuery } from "./queries";

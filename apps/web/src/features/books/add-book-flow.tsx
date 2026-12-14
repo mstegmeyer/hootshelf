@@ -1,3 +1,4 @@
+import { fromIsoDate, todayIso } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
@@ -7,7 +8,6 @@ import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useChosenName } from "../contacts/person-picker";
 import { formatPath, locationsQuery } from "../locations/queries";
-import { todayIso } from "../reading/queries";
 import type { Staged } from "../uploads/queries";
 import { forgetUpload } from "../uploads/upload";
 import { BookCover } from "./book-cover";
@@ -18,7 +18,6 @@ import {
   attachUpload,
   type BookMatch,
   type Candidate,
-  fromIsoDate,
   uploadCover,
 } from "./queries";
 

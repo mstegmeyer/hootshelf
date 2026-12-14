@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { fold, normalizeIsbn, shareOf } from "@hootshelf/core";
 import {
   and,
   asc,
@@ -51,10 +52,9 @@ import {
   locationPaths,
   locationWithDescendants,
 } from "../locations/service.ts";
-import { latestEntry, shareOf } from "../reading/share.ts";
+import { latestEntry } from "../reading/share.ts";
 import { coverUrls, deleteCoverFiles } from "./covers.ts";
-import { fold, withFolded } from "./fold.ts";
-import { normalizeIsbn } from "./isbn.ts";
+import { withFolded } from "./fold.ts";
 import { guessSortKey } from "./sort-key.ts";
 
 export type BookFormat = (typeof bookFormats)[number];

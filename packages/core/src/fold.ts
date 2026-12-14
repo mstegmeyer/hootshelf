@@ -1,7 +1,3 @@
-// The server's `fold` from apps/server/src/features/books/fold.ts, which the
-// search query and the people's order have to apply the same way. The book's
-// folded title, sort key and search text come from the server with the pull.
-
 // Letters that Unicode does not decompose into a base letter and a mark.
 const baseLetters: Record<string, string> = {
   ß: "ss",

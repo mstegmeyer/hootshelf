@@ -5,6 +5,7 @@
 // features/loans/service.ts with the same ids, so once the server accepted a
 // change, the next pull brings the rows the phone already shows.
 
+import { dayEntry, fold, maxDuration, raisesProgress } from "@hootshelf/core";
 import {
   and,
   asc,
@@ -18,8 +19,6 @@ import {
 } from "drizzle-orm";
 import type { InferRequestType } from "hono/client";
 import type { createApi } from "./api.ts";
-import { dayEntry, raisesProgress } from "./auto-progress.ts";
-import { fold } from "./fold.ts";
 import {
   book,
   bookFile,
@@ -33,7 +32,7 @@ import {
   readingProgress,
   syncHash,
 } from "./schema.ts";
-import { latestEntry, maxDuration } from "./share.ts";
+import { latestEntry } from "./share.ts";
 import { dataChanged } from "./version.ts";
 
 type Api = ReturnType<typeof createApi>;

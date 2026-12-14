@@ -1,5 +1,5 @@
+import { toParts } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
-import { toParts } from "./duration";
 
 /** Formatters for the active language. */
 export function useFormat() {

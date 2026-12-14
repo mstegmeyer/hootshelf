@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { normalizeIsbn } from "@hootshelf/core";
 import { ApiError } from "../../api/errors.ts";
 import {
   catalogueErrors,
@@ -7,7 +8,6 @@ import {
   json,
 } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
-import { normalizeIsbn } from "../books/isbn.ts";
 import { createMatcher } from "../books/matches.ts";
 import { BookMatch } from "../books/routes.ts";
 import { withGuesses } from "./guesses.ts";

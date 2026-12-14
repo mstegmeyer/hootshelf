@@ -1,47 +1,4 @@
-// Mirrors apps/server/src/features/reading/share.ts; the parity tests of the
-// reading, library and statistics queries hold the two together.
-
 import { sql } from "drizzle-orm";
-
-/** The longest audiobook an entry can name: 1000 hours, in milliseconds. */
-export const maxDuration = 3_600_000_000;
-
-export type Reached = { page: number | null; time: number | null };
-export type Totals = { pageCount: number | null; duration: number | null };
-
-/**
- * How far into the book an entry is, from 0 to 1; null when the total of its
- * unit is missing, which makes it comparable with nothing.
- */
-export function shareOf(entry: Reached, book: Totals): number | null {
-  const [reached, total] =
-    entry.page !== null
-      ? [entry.page, book.pageCount]
-      : [entry.time, book.duration];
-  if (reached === null || !total) return null;
-  return Math.min(1, reached / total);
-}
-
-/**
- * The entry that counts as the latest of a read-through: the last date, then
- * the one furthest into the book, with entries that have no share last, then
- * the higher page and the higher time.
- */
-export function latestOf<T extends Reached & { date: string }>(
-  entries: readonly T[],
-  book: Totals,
-): T | undefined {
-  const share = (entry: T) => shareOf(entry, book) ?? -1;
-  return entries.reduce<T | undefined>((latest, entry) => {
-    if (!latest) return entry;
-    const order =
-      entry.date.localeCompare(latest.date) ||
-      share(entry) - share(latest) ||
-      (entry.page ?? -1) - (latest.page ?? -1) ||
-      (entry.time ?? -1) - (latest.time ?? -1);
-    return order > 0 ? entry : latest;
-  }, undefined);
-}
 
 // Written out with table names, for a `reading_progress` row joined to its
 // `book`: Drizzle leaves columns unqualified in single-table queries, which

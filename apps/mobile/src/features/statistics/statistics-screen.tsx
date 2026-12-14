@@ -1,3 +1,4 @@
+import { toIsoDate } from "@hootshelf/core";
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { listMembers, statistics } from "../../data/statistics.ts";
-import { toIsoDate, useFormat } from "../../format.ts";
+import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";

@@ -1,7 +1,7 @@
+import { todayIso } from "@hootshelf/core";
 import { queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
-import { todayIso } from "../reading/queries";
 
 export const membersQuery = queryOptions({
   queryKey: queryKeys.statistics.members(),

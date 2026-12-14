@@ -1,8 +1,8 @@
+import { fold } from "@hootshelf/core";
 import { asc, count, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
 import { book, genre } from "../../db/schema.ts";
-import { fold } from "../books/fold.ts";
 
 const notFound = () => new ApiError(404, "not_found", "Genre not found");
 

@@ -1,7 +1,7 @@
+import { fromParts, toParts } from "@hootshelf/core";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
-import { fromParts, toParts } from "../../lib/duration";
 
 type Parts = { hours: string; minutes: string; seconds: string };
 

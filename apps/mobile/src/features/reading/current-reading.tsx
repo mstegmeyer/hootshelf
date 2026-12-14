@@ -1,10 +1,11 @@
+import { toIsoDate } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fileToOpen, isDownloaded } from "../../data/downloads.ts";
 import { finishBook } from "../../data/queue.ts";
 import { listCurrent, type ReadingItem } from "../../data/reading.ts";
-import { toIsoDate, useFormat } from "../../format.ts";
+import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";

@@ -4,11 +4,11 @@
 
 import { cpSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { fold } from "@hootshelf/core";
 import { type DrizzleConfig, type SQL, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { createApi } from "../api.ts";
-import { fold } from "../fold.ts";
 import { applyPull, type PullResponse, pullRequest } from "../pull.ts";
 import { type LocalDb, prepareLocalDb, syncedTables } from "../schema.ts";
 

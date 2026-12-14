@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { maxDuration } from "@hootshelf/core";
 import { errors, json } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
@@ -17,7 +18,6 @@ import {
   setStartDate,
   setStatus,
 } from "./service.ts";
-import { maxDuration } from "./share.ts";
 
 const IsoDate = z.iso.date().openapi({ description: "`YYYY-MM-DD`" });
 const PageCount = z.number().int().min(1).max(100_000).optional().openapi({

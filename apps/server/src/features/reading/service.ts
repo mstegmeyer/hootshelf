@@ -1,3 +1,4 @@
+import { raisesProgress } from "@hootshelf/core";
 import {
   and,
   asc,
@@ -22,7 +23,7 @@ import type { Db } from "../../db/client.ts";
 import { book, reading, readingProgress, user } from "../../db/schema.ts";
 import { coverUrls, deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook, updateBook } from "../books/service.ts";
-import { latestEntry, shareOf } from "./share.ts";
+import { latestEntry } from "./share.ts";
 
 /** The statuses a user picks directly; "read" is set by finishing. */
 export type ActiveStatus = "want" | "reading" | "abandoned";
@@ -511,8 +512,7 @@ function raiseAutomaticProgress(
   if (existing && (existing.page !== null) !== isPage) return;
   const date = existing?.date ?? input.date;
   const own = { page: input.page ?? null, time: input.time ?? null };
-  const ownShare = shareOf(own, totals);
-  const blocked = tx
+  const entries = tx
     .select({
       date: readingProgress.date,
       page: readingProgress.page,
@@ -520,18 +520,8 @@ function raiseAutomaticProgress(
     })
     .from(readingProgress)
     .where(eq(readingProgress.readingId, readingId))
-    .all()
-    .some((entry) => {
-      if (entry.date > date) return true;
-      const sameUnit = (entry.page !== null) === isPage;
-      if (sameUnit)
-        return (
-          (entry.page ?? entry.time ?? 0) >= (input.page ?? input.time ?? 0)
-        );
-      const share = shareOf(entry, totals);
-      return share !== null && ownShare !== null && share >= ownShare;
-    });
-  if (blocked) return;
+    .all();
+  if (!raisesProgress(entries, { date, ...own }, totals)) return;
   completePageCount(db, found, input.pageCount);
   completeDuration(db, found, input.duration);
   if (existing && input.id) {

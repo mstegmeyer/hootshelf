@@ -1,3 +1,4 @@
+import { todayIso } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,7 +18,7 @@ import { type BookDetail, bookQuery, type CopyDetail } from "../books/queries";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { formatPath } from "../locations/queries";
-import { refreshLoans, today } from "./queries";
+import { refreshLoans } from "./queries";
 
 function useCopyName() {
   const { t } = useTranslation("books");
@@ -30,7 +31,7 @@ function LendForm({ copyId, onDone }: { copyId: string; onDone: () => void }) {
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const [person, setPerson] = useState<ContactChoice | null>(null);
-  const [startedOn, setStartedOn] = useState(today);
+  const [startedOn, setStartedOn] = useState(() => todayIso());
   const [note, setNote] = useState("");
   const name = useChosenName(person);
 

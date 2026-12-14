@@ -1,10 +1,10 @@
 // The people list from the local copy, equal to GET /contacts. The rules
 // mirror apps/server/src/features/contacts/service.ts.
 
+import { fold } from "@hootshelf/core";
 import { eq, sql } from "drizzle-orm";
 import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
-import { fold } from "./fold.ts";
 import { contact, type LocalDb, loan } from "./schema.ts";
 
 type Api = ReturnType<typeof createApi>;

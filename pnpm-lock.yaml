@@ -187,6 +187,9 @@ importers:
       '@expo-google-fonts/literata':
         specifier: 0.4.3
         version: 0.4.3
+      '@hootshelf/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@hootshelf/locales':
         specifier: workspace:*
         version: link:../../packages/locales
@@ -330,6 +333,9 @@ importers:
       '@hono/zod-openapi':
         specifier: 1.6.4
         version: 1.6.4(hono@5.0.0)(zod@4.6.7)
+      '@hootshelf/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@types/better-sqlite3':
         specifier: 9.6.0
         version: 9.6.0
@@ -375,6 +381,9 @@ importers:
       '@fontsource-variable/literata':
         specifier: 5.3.1
         version: 5.3.1
+      '@hootshelf/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@hootshelf/locales':
         specifier: workspace:*
         version: link:../../packages/locales
@@ -466,6 +475,15 @@ importers:
       sharp:
         specifier: 0.35.6
         version: 0.35.6(@types/node@26.6.11)
+
+  packages/core:
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/locales:
     devDependencies:

@@ -1,3 +1,4 @@
+import { fold } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import {
@@ -22,7 +23,6 @@ import {
   tracksToFetch,
   withoutHeld,
 } from "./downloads.ts";
-import { fold } from "./fold.ts";
 import { savePosition } from "./positions.ts";
 import {
   audioTrack,

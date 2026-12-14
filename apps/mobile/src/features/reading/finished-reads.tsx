@@ -1,9 +1,10 @@
+import { toIsoDate } from "@hootshelf/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { listFinished } from "../../data/reading.ts";
 import { statistics } from "../../data/statistics.ts";
-import { toIsoDate, useFormat } from "../../format.ts";
+import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Rows, Section } from "../books/section.tsx";
