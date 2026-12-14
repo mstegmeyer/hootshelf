@@ -192,13 +192,11 @@ export async function inspectFile(db: Db, path: string): Promise<Upload> {
 function freePath(
   db: Db,
   ebookDir: string,
-  target: { title: string; sortKey: string },
+  target: { title: string; sortAs: string },
   format: FileFormat,
   file?: { id: string; path: string },
 ) {
-  const folder = target.sortKey
-    ? safeName(target.sortKey)
-    : unknownAuthorFolder;
+  const folder = target.sortAs ? safeName(target.sortAs) : unknownAuthorFolder;
   const base = safeName(target.title);
   for (let n = 1; ; n++) {
     const path = `${folder}/${base}${n > 1 ? ` (${n})` : ""}.${format}`;
@@ -261,7 +259,7 @@ function findBook(db: Db, bookId: string) {
     .select({
       title: book.title,
       authors: book.authors,
-      sortKey: book.sortKey,
+      sortAs: book.sortAs,
       coverPath: book.coverPath,
       pageCount: book.pageCount,
     })

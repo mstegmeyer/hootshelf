@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import { listContacts } from "./contacts.ts";
 import { librarySummary } from "./library.ts";
 import { listLoans } from "./loans.ts";
-import { pullRequest } from "./pull.ts";
+import { pullRequest, syncFormat } from "./pull.ts";
 import {
   dependsOnRefused,
   discardRefused,
@@ -791,9 +791,13 @@ describe("sync formats", () => {
       },
     });
 
-    expect(await sync(h.db, offering([3]))).toEqual({
+    expect(await sync(h.db, offering([syncFormat + 1]))).toEqual({
       status: "unsupported",
       update: "app",
+    });
+    expect(await sync(h.db, offering([syncFormat - 1]))).toEqual({
+      status: "unsupported",
+      update: "server",
     });
     expect(await sync(h.db, offering(undefined))).toEqual({
       status: "unsupported",
@@ -920,7 +924,7 @@ describe("what the runs found", () => {
       buyLink: true,
     });
 
-    const offeringFormat2 = {
+    const offeringNewerFormat = {
       ...h.server,
       fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
@@ -928,12 +932,12 @@ describe("what the runs found", () => {
           ? Response.json({
               setupRequired: false,
               version: "2.0.0",
-              syncFormats: [3],
+              syncFormats: [syncFormat + 1],
             })
           : h.net.fetch(request);
       },
     };
-    await sync(h.db, offeringFormat2);
+    await sync(h.db, offeringNewerFormat);
     expect(syncState(h.db)).toEqual({
       offline: false,
       update: "app",

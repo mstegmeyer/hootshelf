@@ -82,7 +82,7 @@ export async function addBook(
     const id = createBook(db, userId, {
       ...input,
       isbns: unique(input.isbns ?? []),
-      metadataSource: input.sources?.length ? input.sources.join(",") : null,
+      sources: input.sources ?? [],
     });
     if (input.borrowedFrom) {
       if (!input.borrowedOn) {

@@ -51,7 +51,7 @@ test("adding a book by ISBN into the library", async ({ page }) => {
   ).toBeVisible();
   const book = await bookWithIsbn(page, "9780140328721");
   expect(book).toMatchObject({
-    metadataSource: "openlibrary,googlebooks",
+    sources: ["openlibrary", "googlebooks"],
     copies: [{ location: { path: ["Home"] } }],
   });
   expect(book.coverUrl).not.toBeNull();
@@ -69,7 +69,7 @@ test("a book only the DNB knows arrives with its cover", async ({ page }) => {
   await expect(dialog).toBeHidden();
 
   const book = await bookWithIsbn(page, dnbOnlyIsbn);
-  expect(book.metadataSource).toBe("dnb");
+  expect(book.sources).toEqual(["dnb"]);
   expect(book.coverUrl).not.toBeNull();
 });
 

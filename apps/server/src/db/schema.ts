@@ -138,7 +138,7 @@ export const book = sqliteTable(
       .notNull()
       .default(sql`'[]'`),
     // "Eco, Umberto": the first author as the Library sorts by author.
-    sortKey: text("sort_key").notNull().default(""),
+    sortAs: text("sort_key").notNull().default(""),
     // Written only through `withFolded` in features/books/fold.ts.
     foldedTitle: text("folded_title").notNull().default(""),
     foldedSortKey: text("folded_sort_key").notNull().default(""),
@@ -149,7 +149,10 @@ export const book = sqliteTable(
     publishedYear: integer("published_year"),
     language: text("language"),
     coverPath: text("cover_path"),
-    metadataSource: text("metadata_source"),
+    sources: text("metadata_source", { mode: "json" })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
     genreId: text("genre_id").references(() => genre.id, {
       onDelete: "restrict",
     }),
@@ -185,7 +188,6 @@ export const bookIdentifier = sqliteTable(
       .notNull()
       .references(() => book.id, { onDelete: "cascade" }),
     isbn13: text("isbn13").notNull().unique(),
-    label: text("label"),
   },
   (t) => [index("book_identifier_book_id_idx").on(t.bookId)],
 );

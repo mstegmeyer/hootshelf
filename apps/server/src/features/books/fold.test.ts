@@ -38,7 +38,7 @@ async function setup() {
       .select({
         title: book.title,
         authors: book.authors,
-        sortKey: book.sortKey,
+        sortAs: book.sortAs,
         foldedTitle: book.foldedTitle,
         foldedSortKey: book.foldedSortKey,
         foldedSearchText: book.foldedSearchText,
@@ -184,7 +184,7 @@ describe("stored folded columns", () => {
     expect(stored(id)).toEqual({
       title: "Ägypten",
       authors: ["Émile Zola"],
-      sortKey: "Zola, Émile",
+      sortAs: "Zola, Émile",
       foldedTitle: "agypten",
       foldedSortKey: "zola, emile",
       foldedSearchText: "agypten\nemile zola",
@@ -207,7 +207,7 @@ describe("stored folded columns", () => {
       inStep();
     }
     expect(stored(id)).toMatchObject({
-      sortKey: "Æbelø, Ærø",
+      sortAs: "Æbelø, Ærø",
       foldedSortKey: "aebelo, aero",
     });
   });

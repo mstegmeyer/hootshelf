@@ -579,10 +579,10 @@ type Row = Record<string, string | number | boolean | null | string[]>;
 export const foldedColumns = (
   title: string,
   authors: string[],
-  sortKey: string,
+  sortAs: string,
 ) => ({
   foldedTitle: fold(title),
-  foldedSortKey: fold(sortKey),
+  foldedSortKey: fold(sortAs),
   foldedSearchText: [title, ...authors].map(fold).join("\n"),
 });
 
@@ -626,20 +626,20 @@ export function largeLibrary(size: number): PullResponse {
     const id = `book-${i}`;
     const title = `${["The", "A", "my", "Über"][i % 4]} Story ${i}`;
     const authors = [`Author${i % 97} Surname${i % 89}`];
-    const sortKey = `Surname${i % 89}, Author${i % 97}`;
+    const sortAs = `Surname${i % 89}, Author${i % 97}`;
     books.push({
       id,
       title,
       subtitle: null,
       authors,
-      sortKey,
-      ...foldedColumns(title, authors, sortKey),
+      sortAs,
+      ...foldedColumns(title, authors, sortAs),
       description: "A book",
       pageCount: i % 10 === 0 ? null : 100 + (i % 500),
       publishedYear: 1950 + (i % 70),
       language: "en",
       coverPath: i % 2 ? `${id}.jpg` : null,
-      metadataSource: null,
+      sources: [],
       genreId: i % 5 === 0 ? null : `genre-${i % 12}`,
       createdAt: 1_700_000_000_000 + i * 1000,
       createdBy: users[i % 2] ?? null,
@@ -648,7 +648,6 @@ export function largeLibrary(size: number): PullResponse {
       id: `isbn-${i}`,
       bookId: id,
       isbn13: `978${String(i).padStart(10, "0")}`,
-      label: null,
     });
     for (let c = 0; c < 1 + (i % 3 === 0 ? 1 : 0); c++) {
       const copyId = `copy-${i}-${c}`;
@@ -710,7 +709,7 @@ export function largeLibrary(size: number): PullResponse {
     }
   }
   return {
-    format: 2,
+    format: 3,
     tables: {
       member: tableOf(users.map((id, i) => ({ id, name: `Member ${i}` }))),
       genre: tableOf(genres),

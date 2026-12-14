@@ -14,10 +14,11 @@ const addBook = (db: LocalDb, id: string) =>
       id,
       title: id,
       authors: [],
-      sortKey: id,
+      sortAs: id,
       foldedTitle: id,
       foldedSortKey: id,
       foldedSearchText: id,
+      sources: [],
       createdAt: 0,
     })
     .run();

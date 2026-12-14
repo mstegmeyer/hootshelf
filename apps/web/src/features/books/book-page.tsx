@@ -368,13 +368,11 @@ function Details({ book }: { book: BookDetail }) {
         </dd>
         <dt className="text-ink-muted">{t("details.metadata")}</dt>
         <dd>
-          {book.metadataSource
+          {book.sources.length > 0
             ? new Intl.ListFormat(i18n.resolvedLanguage).format(
-                book.metadataSource
-                  .split(",")
-                  .map((source) =>
-                    t(`sources.${source as Candidate["sources"][number]}`),
-                  ),
+                book.sources.map((source) =>
+                  t(`sources.${source as Candidate["sources"][number]}`),
+                ),
               )
             : t("details.manual")}
         </dd>

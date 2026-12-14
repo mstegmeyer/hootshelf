@@ -196,6 +196,34 @@ it("numbers the stored positions in the order they were reached", () => {
   migrated.close();
 });
 
+it("turns metadata_source into JSON arrays and drops book_identifier.label", () => {
+  const { dataDir, old } = databaseBefore("0012_bent_wither");
+  old.exec(`
+    insert into book (id, title, metadata_source, created_at, updated_at) values
+      ('b1', 'None', null, 1, 1),
+      ('b2', 'Blank', '', 1, 1),
+      ('b3', 'Single', 'dnb', 1, 1),
+      ('b4', 'Several', 'openlibrary,googlebooks', 1, 1);
+    insert into book_identifier (id, book_id, isbn13, label) values
+      ('i1', 'b1', '9780441013593', 'paperback');
+  `);
+  old.close();
+
+  const migrated = openDatabase(dataDir).$client;
+  expect(
+    migrated.prepare("select id, metadata_source from book order by id").all(),
+  ).toEqual([
+    { id: "b1", metadata_source: "[]" },
+    { id: "b2", metadata_source: "[]" },
+    { id: "b3", metadata_source: '["dnb"]' },
+    { id: "b4", metadata_source: '["openlibrary","googlebooks"]' },
+  ]);
+  expect(
+    migrated.prepare("select id, book_id, isbn13 from book_identifier").all(),
+  ).toEqual([{ id: "i1", book_id: "b1", isbn13: "9780441013593" }]);
+  migrated.close();
+});
+
 describe("constraints", () => {
   let sqlite: Database.Database;
   beforeEach(() => {

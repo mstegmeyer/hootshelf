@@ -47,10 +47,11 @@ const addBook = (db: LocalDb, title: string) =>
       id: title,
       title,
       authors: [],
-      sortKey: title,
+      sortAs: title,
       foldedTitle: fold(title),
       foldedSortKey: fold(title),
       foldedSearchText: fold(title),
+      sources: [],
       createdAt: 0,
     })
     .run();

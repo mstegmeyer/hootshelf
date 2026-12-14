@@ -33,7 +33,7 @@ async function setup() {
     const res = await call(`/books/${bookId}/files`, "POST", { upload });
     if (res.status !== 201) throw new Error(JSON.stringify(res.body));
   };
-  const pull = async (have?: Record<string, string>, format = 1) => {
+  const pull = async (have?: Record<string, string>, format = 3) => {
     const res = await call("/sync/pull", "POST", { format, have });
     expect(res.status).toBe(200);
     return res.body as Pull;
@@ -88,18 +88,27 @@ describe("sync", () => {
     });
 
     const first = await pull();
-    expect(first.format).toBe(1);
-    expect(Object.keys(first.tables)).toEqual(Object.keys(formats[1] ?? {}));
+    expect(first.format).toBe(3);
+    expect(Object.keys(first.tables)).toEqual(Object.keys(formats[3] ?? {}));
     for (const [name, table] of Object.entries(first.tables)) {
       expect(table.hash, name).toMatch(/^[0-9a-f]{64}$/);
-      expect(table.rows?.length, name).toBeGreaterThan(0);
+      if (name !== "audioTrack" && name !== "audioChapter") {
+        expect(table.rows?.length, name).toBeGreaterThan(0);
+      }
     }
     expect(records(first.tables.book)).toEqual([
       expect.objectContaining({
         id: book.id,
         title: "Dune",
         authors: ["Frank Herbert", "Brian Herbert"],
+        sortAs: "Herbert, Frank",
+        sources: [],
       }),
+    ]);
+    expect(first.tables.bookIdentifier?.columns).toEqual([
+      "id",
+      "bookId",
+      "isbn13",
     ]);
     expect(first.tables.member?.columns).toEqual(["id", "name"]);
     expect(records(first.tables.member)).toEqual([
@@ -198,7 +207,7 @@ describe("sync", () => {
     await signIn("ben@example.com", "password123");
     await addBook({ ...dune, copy: {} });
 
-    const res = await call("/sync/pull", "POST", { format: 1 });
+    const res = await call("/sync/pull", "POST", { format: 3 });
     const body = JSON.stringify(res.body);
     expect(records(res.body.tables.member)).toHaveLength(2);
 
@@ -267,22 +276,9 @@ describe("sync", () => {
       return app;
     }
 
-    it("format 1 leaves out what old phones cannot hold", async () => {
+    it("format 3 carries durations and time entries", async () => {
       const { pull } = await listened();
       const { tables } = await pull();
-      expect(tables.readingProgress?.columns).toEqual([
-        "id",
-        "readingId",
-        "date",
-        "page",
-      ]);
-      expect(tables.readingProgress?.rows).toHaveLength(1);
-      expect(tables.book?.columns).not.toContain("duration");
-    });
-
-    it("format 2 carries durations and time entries", async () => {
-      const { pull } = await listened();
-      const { tables } = await pull(undefined, 2);
       expect(tables.readingProgress?.columns).toContain("time");
       expect(tables.readingProgress?.rows).toHaveLength(2);
       expect(tables.book?.columns).toContain("duration");
@@ -329,17 +325,9 @@ describe("sync", () => {
       return { ...app, file };
     }
 
-    it("format 1 never gets an audio file or the audio tables", async () => {
-      const { pull } = await heard();
-      const { tables } = await pull();
-      expect(tables.audioTrack).toBeUndefined();
-      expect(tables.audioChapter).toBeUndefined();
-      expect(records(tables.bookFile).map((f) => f.format)).toEqual(["pdf"]);
-    });
-
-    it("format 2 carries the file, its tracks and chapters, without hashes", async () => {
+    it("format 3 carries the file, its tracks and chapters, without hashes", async () => {
       const { pull, file } = await heard();
-      const { tables } = await pull(undefined, 2);
+      const { tables } = await pull();
       expect(
         records(tables.bookFile)
           .map((f) => f.format)
@@ -377,20 +365,22 @@ describe("sync", () => {
     });
   });
 
-  it("refuses a format it does not know", async () => {
+  it("refuses formats 1, 2 and any other format it does not know", async () => {
     const { call } = await setup();
-    const res = await call("/sync/pull", "POST", { format: 3 });
-    expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({
-      error: { code: "sync_format_unsupported" },
-    });
+    for (const format of [1, 2, 4]) {
+      const res = await call("/sync/pull", "POST", { format });
+      expect(res.status, `format ${format}`).toBe(400);
+      expect(res.body).toMatchObject({
+        error: { code: "sync_format_unsupported" },
+      });
+    }
   });
 
   it("requires a signed-in user", async () => {
     const { request } = createTestApp();
     const res = await request("/api/v1/sync/pull", {
       method: "POST",
-      body: { format: 1 },
+      body: { format: 3 },
     });
     expect(res.status).toBe(401);
   });
@@ -403,7 +393,7 @@ describe("sync", () => {
         method: "POST",
         token,
         headers,
-        body: { format: 1 },
+        body: { format: 3 },
       });
 
     const plain = await pullWith({});

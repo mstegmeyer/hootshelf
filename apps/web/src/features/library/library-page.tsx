@@ -319,11 +319,11 @@ export function LibraryPage() {
 
 function summaryText(
   t: TFunction<"library">,
-  summary: { books: number; places: number; lentOut: number },
+  summary: { books: number; locations: number; lentOut: number },
 ) {
   let text = t("books", { count: summary.books });
-  if (summary.places > 0)
-    text += ` ${t("inPlaces", { count: summary.places })}`;
+  if (summary.locations > 0)
+    text += ` ${t("inPlaces", { count: summary.locations })}`;
   if (summary.lentOut > 0)
     text += ` · ${t("lentOut", { count: summary.lentOut })}`;
   return text;
