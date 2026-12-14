@@ -14,6 +14,8 @@ export default {
   name: "Name",
   inside: "Liegt in",
   topLevel: "Nichts, es ist ein eigener Ort",
+  nowhere: "Nirgends (ein neuer Raum oder Ort)",
+  newPlace: "Neuer Ort…",
   save: "Speichern",
   showBooks_one: "{{count}} Buch anzeigen",
   showBooks_other: "{{count}} Bücher anzeigen",

@@ -12,6 +12,8 @@ const locations = {
   name: "Name",
   inside: "Inside",
   topLevel: "Nothing, it is a place of its own",
+  nowhere: "Nowhere (a new room or place)",
+  newPlace: "New place…",
   save: "Save",
   showBooks_one: "Show {{count}} book",
   showBooks_other: "Show {{count}} books",

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -11,8 +11,13 @@ import { Field, FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { LocationSelect } from "./location-select";
 import type { LocationNode } from "./queries";
 
+/**
+ * Adds a location and hands its id to `onCreated`. With a fixed `parent` it
+ * goes inside that one; otherwise an "Inside" field lets it go anywhere.
+ */
 export function AddLocationDialog({
   parent,
   trigger,
@@ -24,12 +29,18 @@ export function AddLocationDialog({
 }) {
   const { t } = useTranslation(["locations", "common"]);
   const [open, setOpen] = useState(false);
+  const [parentId, setParentId] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
 
   const create = useMutation({
     mutationFn: (name: string) =>
-      unwrap(api.locations.$post({ json: { name, parentId: parent?.id } })),
+      unwrap(
+        api.locations.$post({
+          json: { name, parentId: parent?.id ?? (parentId || undefined) },
+        }),
+      ),
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({
         queryKey: queryKeys.locations.all,
@@ -41,6 +52,9 @@ export function AddLocationDialog({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // Opened from another dialog's form, this one is inside it in React's
+    // tree, where the submit would bubble on to that form.
+    event.stopPropagation();
     create.mutate(String(new FormData(event.currentTarget).get("name")));
   };
 
@@ -49,6 +63,7 @@ export function AddLocationDialog({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
+        setParentId("");
         create.reset();
       }}
     >
@@ -58,6 +73,7 @@ export function AddLocationDialog({
           parent ? t("addInsideTitle", { name: parent.name }) : t("addTitle")
         }
         closeLabel={t("common:form.cancel")}
+        initialFocus={nameRef}
       >
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field
@@ -65,9 +81,17 @@ export function AddLocationDialog({
             name="name"
             autoComplete="off"
             maxLength={100}
-            autoFocus
+            ref={nameRef}
             required
           />
+          {!parent && (
+            <LocationSelect
+              label={t("inside")}
+              noneLabel={t("nowhere")}
+              value={parentId}
+              onChange={(event) => setParentId(event.target.value)}
+            />
+          )}
           <FormError>
             {create.error ? errorMessage(create.error) : undefined}
           </FormError>
