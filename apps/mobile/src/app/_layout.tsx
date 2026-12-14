@@ -152,6 +152,13 @@ export default function RootLayout() {
           <Stack.Screen name="add-copy" options={changeSheet} />
           <Stack.Screen name="move-copy" options={changeSheet} />
           <Stack.Screen name="start-date" options={changeSheet} />
+          <Stack.Screen
+            name="statistics-finished"
+            options={{
+              ...readerSheet,
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
           <Stack.Screen name="locations" options={screen} />
           <Stack.Screen name="location" options={changeSheet} />
           <Stack.Screen name="delete-location" options={changeSheet} />
