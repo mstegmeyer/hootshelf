@@ -26,3 +26,21 @@ export const statisticsQuery = (
         }),
       ),
   });
+
+/** The finished reads behind one month (1 to 12) of the books chart. */
+export const finishedQuery = (
+  userId: string | undefined,
+  year: number,
+  month: number,
+) =>
+  queryOptions({
+    queryKey: queryKeys.statistics.finished(userId, year, month),
+    queryFn: async () =>
+      (
+        await unwrap(
+          api.statistics.finished.$get({
+            query: { userId, year: String(year), month: String(month) },
+          }),
+        )
+      ).items,
+  });
