@@ -22,3 +22,26 @@ test("reading on the book page in German", async ({ page }) => {
   await expect(card).toContainText("Seite 76 von 304");
   await expect(card).toContainText("25 %");
 });
+
+test("a page beyond the book's length in German", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("language", "de"));
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Dune",
+    pageCount: 896,
+    copy: {},
+  });
+  await page.goto(`/books/${book.id}`);
+
+  const card = page.getByRole("region", { name: "Dein Lesen" });
+  await card.getByRole("button", { name: "Lese ich" }).click();
+  await card.getByRole("button", { name: "Fortschritt eintragen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Fortschritt eintragen" });
+  await dialog.getByLabel("Ich bin auf Seite").fill("9999");
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByText("Das Buch hat 896 Seiten.")).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Meine Ausgabe hat 9999 Seiten" })
+    .click();
+  await expect(card).toContainText("Seite 9999 von 9999");
+});

@@ -56,6 +56,8 @@ export function ProgressSheet() {
   const { duration } = book;
   const inTime = unit === "time" && duration !== null;
   const beyondEnd = inTime && pastEnd(newTime, duration);
+  const beyondLastPage =
+    !inTime && !!book.pageCount && newPage !== "" && reached > book.pageCount;
   const canSave = inTime
     ? canSaveProgress({ inTime, time: newTime, duration })
     : canSaveProgress({ inTime, page: newPage });
@@ -79,7 +81,7 @@ export function ProgressSheet() {
   };
   // The keyboard's return key saves as the Save button does, when it may.
   const submit = () => {
-    if (canSave) save(false);
+    if (canSave && !beyondLastPage) save(false);
   };
 
   return (
@@ -92,12 +94,14 @@ export function ProgressSheet() {
             message={
               beyondEnd
                 ? t("refused.beyondEnd", { total: format.length(duration) })
-                : refusal
+                : beyondLastPage
+                  ? t("progress.beyondLastPage", { count: book.pageCount })
+                  : refusal
             }
           />
           <PrimaryButton
             label={t("common:form.save")}
-            disabled={!canSave}
+            disabled={!canSave || beyondLastPage}
             onPress={() => save(false)}
           />
           <SecondaryButton
@@ -178,7 +182,7 @@ export function ProgressSheet() {
           </Text>
         </View>
       ) : null}
-      {!inTime && pageCount && newPage !== "" && reached <= pageCount ? (
+      {!inTime && pageCount && newPage !== "" ? (
         <View style={styles.progress}>
           <ProgressBar value={percent(reached, pageCount)} />
           <Text style={styles.progressText}>

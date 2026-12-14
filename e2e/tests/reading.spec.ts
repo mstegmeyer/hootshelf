@@ -89,6 +89,33 @@ test("updating progress and finishing from the dialog", async ({ page }) => {
   await expect(card).toContainText("Finished on Jan 20, 2026");
 });
 
+test("a page beyond the book's length is explained and can correct the page count", async ({
+  page,
+}) => {
+  const book = await openBook(page, { pageCount: 896 });
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
+  await page.reload();
+  const card = yourReading(page);
+
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  const field = dialog.getByLabel("I am on page");
+  await field.fill("9999");
+  await page.keyboard.press("Enter");
+  // No native bubble: the form stays open with its own message.
+  await expect(dialog.getByText("This book has 896 pages.")).toBeVisible();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByRole("button", { name: "Save" })).toBeVisible();
+  await expect(dialog.getByText("100%")).toBeVisible();
+
+  await dialog
+    .getByRole("button", { name: "My edition has 9999 pages" })
+    .click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText("Page 9999 of 9999");
+  await expect(card).toContainText("100%");
+});
+
 test("finishing with a date and without one", async ({ page }) => {
   const book = await openBook(page);
   await setStatus(page.request, book.id, "reading", "2026-01-01");
