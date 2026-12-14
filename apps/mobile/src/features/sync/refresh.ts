@@ -48,13 +48,21 @@ export function useServerReachable() {
   return !useSyncState().offline;
 }
 
+/** How long a pull to refresh waits for the positions once the copy is up to date. */
+const positionsWaitMs = 10_000;
+
 /**
  * Sends the changes that are waiting and brings the phone's copy up to date.
  * Everything that starts a sync calls this. A call while a run is in progress
  * waits for one further run that starts when that run ends, so that a change
  * made just before the call is sent; calls during the same run share it.
  */
-export async function refresh(): Promise<void> {
+export async function refresh({
+  waitForPositions = false,
+}: {
+  /** Wait a little for the reading positions too; a save does not. */
+  waitForPositions?: boolean;
+} = {}): Promise<void> {
   const { server, token } = getSession();
   if (server === null || token === null) return;
   const result = await sync(localDb, { baseUrl: server, token });
@@ -78,9 +86,8 @@ export async function refresh(): Promise<void> {
       token,
       () => getSession().server === server && getSession().token === token,
     );
-    // Positions decide which file of a book the automatic pass fetches; a
-    // save does not wait for them.
-    void syncPositions(localDb, { baseUrl: server, token })
+    // Positions decide which file of a book the automatic pass fetches.
+    const positions = syncPositions(localDb, { baseUrl: server, token })
       .then(() => {
         const current = getSession();
         if (
@@ -92,6 +99,15 @@ export async function refresh(): Promise<void> {
         }
       })
       .catch(() => {});
+    if (!waitForPositions) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      positions,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, positionsWaitMs);
+      }),
+    ]);
+    clearTimeout(timer);
   }
 }
 
@@ -101,7 +117,7 @@ export function usePullToRefresh() {
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      await refresh();
+      await refresh({ waitForPositions: true });
     } finally {
       setRefreshing(false);
     }
