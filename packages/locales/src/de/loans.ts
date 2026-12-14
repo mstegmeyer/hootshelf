@@ -36,6 +36,11 @@ export default {
   },
   days_one: "{{count}} Tag",
   days_other: "{{count}} Tage",
+  today: "heute",
+  longLoan: {
+    lent: "Vor langer Zeit verliehen",
+    borrowed: "Vor langer Zeit ausgeliehen",
+  },
   lentToName: "Verliehen an {{name}}",
   borrowedFromName: "Geliehen von {{name}}",
   fromName: "Von {{name}}",

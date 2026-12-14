@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { createBook, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
-import { createContact, lendCopy, returnLoan } from "../loans.ts";
+import { createContact, daysAgo, lendCopy, returnLoan } from "../loans.ts";
 import { toasts } from "../toast.ts";
 
 const section = (page: Page, name: RegExp) =>
@@ -120,6 +120,53 @@ test("the loans page lists lent, borrowed and returned books", async ({
   await expect(
     returned.getByText(/Lent to Lena K\./).filter({ visible: true }),
   ).toHaveCount(1);
+});
+
+test("long loans stand out and a loan from today says today", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await lendCopy(
+    page,
+    dune.copies[0]?.id ?? "",
+    { name: "Lena K." },
+    await daysAgo(page, 90),
+  );
+  const momo = await createBook(page, { title: "Momo", copy: {} });
+  await lendCopy(
+    page,
+    momo.copies[0]?.id ?? "",
+    { name: "Tobias" },
+    await daysAgo(page, 0),
+  );
+  await createBook(page, {
+    title: "Klara and the Sun",
+    borrowedFrom: { name: "Sophie" },
+    borrowedOn: await daysAgo(page, 61),
+  });
+  await page.goto("/loans");
+
+  const lent = section(page, /^Lent out/);
+  const longLent = lent
+    .getByRole("img", { name: "Lent a long time ago" })
+    .filter({ visible: true });
+  await expect(longLent).toHaveCount(1);
+  await expect(longLent.locator("..")).toHaveText("90 days");
+  await expect(lent.getByText(/90 days/).filter({ visible: true })).toHaveCount(
+    1,
+  );
+  await expect(lent.getByText(/today/).filter({ visible: true })).toHaveCount(
+    1,
+  );
+  await expect(lent.getByText(/\b0 days/)).toHaveCount(0);
+
+  const borrowed = section(page, /^Borrowed/);
+  const longBorrowed = borrowed
+    .getByRole("img", { name: "Borrowed a long time ago" })
+    .filter({ visible: true });
+  await expect(longBorrowed).toHaveCount(1);
+  await expect(longBorrowed.locator("..")).toHaveText("61 days");
 });
 
 test("lending a book from the loans page", async ({ page }) => {

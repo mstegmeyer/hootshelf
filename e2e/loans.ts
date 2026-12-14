@@ -35,6 +35,15 @@ export async function lendCopy(
   return res.json();
 }
 
+/** The day `days` days before today, in the browser's calendar. */
+export const daysAgo = (page: Page, days: number) =>
+  page.evaluate((days) => {
+    const day = new Date();
+    day.setDate(day.getDate() - days);
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+  }, days);
+
 export async function returnLoan(
   page: Page,
   loanId: string,

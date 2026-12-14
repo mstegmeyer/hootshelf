@@ -30,6 +30,11 @@ const loans = {
   },
   days_one: "{{count}} day",
   days_other: "{{count}} days",
+  today: "today",
+  longLoan: {
+    lent: "Lent a long time ago",
+    borrowed: "Borrowed a long time ago",
+  },
   lentToName: "Lent to {{name}}",
   borrowedFromName: "Borrowed from {{name}}",
   fromName: "From {{name}}",
