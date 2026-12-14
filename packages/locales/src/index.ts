@@ -1,92 +1,33 @@
-import deAccount from "./de/account.ts";
-import deAudiobooks from "./de/audiobooks.ts";
-import deAuth from "./de/auth.ts";
-import deBooks from "./de/books.ts";
-import deCommon from "./de/common.ts";
 import deConnect from "./de/connect.ts";
-import deContacts from "./de/contacts.ts";
-import deDemo from "./de/demo.ts";
 import deDownloads from "./de/downloads.ts";
-import deGenres from "./de/genres.ts";
-import deLibrary from "./de/library.ts";
-import deLoans from "./de/loans.ts";
-import deLocations from "./de/locations.ts";
 import deReader from "./de/reader.ts";
-import deReading from "./de/reading.ts";
 import deScan from "./de/scan.ts";
-import deStatistics from "./de/statistics.ts";
-import deSupport from "./de/support.ts";
 import deSync from "./de/sync.ts";
-import deUsers from "./de/users.ts";
-import account from "./en/account.ts";
-import audiobooks from "./en/audiobooks.ts";
-import auth from "./en/auth.ts";
-import books from "./en/books.ts";
-import common from "./en/common.ts";
 import connect from "./en/connect.ts";
-import contacts from "./en/contacts.ts";
-import demo from "./en/demo.ts";
 import downloads from "./en/downloads.ts";
-import genres from "./en/genres.ts";
-import library from "./en/library.ts";
-import loans from "./en/loans.ts";
-import locations from "./en/locations.ts";
 import reader from "./en/reader.ts";
-import reading from "./en/reading.ts";
 import scan from "./en/scan.ts";
-import statistics from "./en/statistics.ts";
-import support from "./en/support.ts";
 import sync from "./en/sync.ts";
-import users from "./en/users.ts";
+import { resources as webResources } from "./web.ts";
 
 export type { Namespaces, Translation } from "./types.ts";
-
-export const languages = { en: "English", de: "Deutsch" } as const;
-export type Language = keyof typeof languages;
+export { type Language, languages } from "./web.ts";
 
 export const resources = {
   en: {
-    account,
-    audiobooks,
-    auth,
-    books,
-    common,
+    ...webResources.en,
     connect,
-    contacts,
-    demo,
     downloads,
-    genres,
-    library,
-    loans,
-    locations,
     reader,
-    reading,
     scan,
-    statistics,
-    support,
     sync,
-    users,
   },
   de: {
-    account: deAccount,
-    audiobooks: deAudiobooks,
-    auth: deAuth,
-    books: deBooks,
-    common: deCommon,
+    ...webResources.de,
     connect: deConnect,
-    contacts: deContacts,
-    demo: deDemo,
     downloads: deDownloads,
-    genres: deGenres,
-    library: deLibrary,
-    loans: deLoans,
-    locations: deLocations,
     reader: deReader,
-    reading: deReading,
     scan: deScan,
-    statistics: deStatistics,
-    support: deSupport,
     sync: deSync,
-    users: deUsers,
   },
 };

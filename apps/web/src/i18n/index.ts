@@ -1,9 +1,9 @@
-import { languages, resources } from "@hootshelf/locales";
+import { languages, resources } from "@hootshelf/locales/web";
 import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 
-export { type Language, languages } from "@hootshelf/locales";
+export { type Language, languages } from "@hootshelf/locales/web";
 
 i18n
   .use(LanguageDetector)
