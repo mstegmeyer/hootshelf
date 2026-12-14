@@ -9,6 +9,7 @@ import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
 import { type GenreRef, useGenreName } from "../genres/queries";
 import { Card } from "./card";
+import { listeningChart } from "./listening";
 import { MonthChart } from "./month-chart";
 import { membersQuery, statisticsQuery } from "./queries";
 
@@ -29,6 +30,7 @@ export function StatisticsPage() {
     placeholderData: (previous) => previous,
   });
   const stats = statsQuery.data;
+  const listening = stats && listeningChart(stats.timePerMonth);
 
   const me = members.find((m) => m.id === session?.user.id);
   const choices = [
@@ -162,13 +164,19 @@ export function StatisticsPage() {
                 values={stats.pagesPerMonth}
                 currentMonth={year === thisYear ? new Date().getMonth() : null}
               />
-              {stats.timeListened > 0 && (
+              {listening && (
                 <MonthChart
-                  title={t("charts.hoursPerMonth")}
-                  unit={t("charts.hours")}
-                  values={stats.timePerMonth.map(
-                    (ms) => Math.round(ms / 360_000) / 10,
-                  )}
+                  title={
+                    listening.unit === "hours"
+                      ? t("charts.hoursPerMonth")
+                      : t("charts.minutesPerMonth")
+                  }
+                  unit={
+                    listening.unit === "hours"
+                      ? t("charts.hours")
+                      : t("charts.minutes")
+                  }
+                  values={listening.values}
                   currentMonth={
                     year === thisYear ? new Date().getMonth() : null
                   }

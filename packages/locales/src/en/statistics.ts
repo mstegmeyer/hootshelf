@@ -23,6 +23,8 @@ const statistics = {
     pagesPerMonth: "Pages read per month",
     hoursPerMonth: "Hours listened per month",
     hours: "hours",
+    minutesPerMonth: "Minutes listened per month",
+    minutes: "minutes",
     books: "Books",
     pages: "Pages",
     month: "Month",
