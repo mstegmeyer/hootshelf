@@ -117,6 +117,7 @@ export const loansRoutes = createRouter()
         "Refused with 409 `copy_lent` while the copy is lent out. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a loan of this copy already has it, the request answers with that loan.",
       request: {
         body: {
+          required: true,
           content: {
             "application/json": {
               schema: NewLoan.extend({
@@ -145,6 +146,7 @@ export const loansRoutes = createRouter()
         "Someone lent us a book. It has no copy, so it does not appear in the library. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a borrowed loan of this book already has it, the request answers with that loan.",
       request: {
         body: {
+          required: true,
           content: {
             "application/json": {
               schema: NewLoan.extend({
@@ -174,6 +176,7 @@ export const loansRoutes = createRouter()
       request: {
         params: LoanParams,
         body: {
+          required: true,
           content: {
             "application/json": { schema: z.object({ endedOn: Day }) },
           },
@@ -198,6 +201,7 @@ export const loansRoutes = createRouter()
       request: {
         params: LoanParams,
         body: {
+          required: true,
           content: {
             "application/json": {
               schema: z.object({

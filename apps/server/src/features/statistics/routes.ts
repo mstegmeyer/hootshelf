@@ -25,7 +25,7 @@ const Statistics = z
     }),
     notInLibrary: z.number().int().openapi({
       description:
-        "Books finished this year that the household owns neither a copy nor an e-book file of",
+        "Books finished this year that the household owns neither a copy nor a file (e-book or audiobook) of",
     }),
     booksPerMonth: Months,
     pagesPerMonth: Months,

@@ -65,7 +65,7 @@ const MyReading = z
     }),
     onWishlist: z.boolean().openapi({
       description:
-        "The user wants to read the book and the household has no copy or e-book of it and has not borrowed it",
+        "The user wants to read the book and the household has no copy or file (e-book or audiobook) of it and has not borrowed it",
     }),
   })
   .openapi("MyReading");
@@ -85,9 +85,9 @@ const ReadingItem = ReadThrough.extend({
     description:
       "The time into the audio of the latest progress entry, in milliseconds",
   }),
-  inLibrary: z
-    .boolean()
-    .openapi({ description: "The household owns a copy or an e-book file" }),
+  inLibrary: z.boolean().openapi({
+    description: "The household owns a copy or a file (e-book or audiobook)",
+  }),
   borrowedFrom: z.string().nullable().openapi({
     description:
       "Who the household has the book on a borrowed loan from now, if anyone",
@@ -150,7 +150,7 @@ const PositionInput = z.object({
 });
 
 const jsonBody = <T extends z.ZodType>(schema: T) => ({
-  body: { content: { "application/json": { schema } } },
+  body: { required: true, content: { "application/json": { schema } } },
 });
 
 export const readingRoutes = createRouter()
@@ -174,7 +174,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Books the signed-in user wants to read",
       description:
-        "`within`: the household owns a copy or an e-book file or has borrowed the book. `wishlist`: everything else.",
+        "`within`: the household owns a copy or a file (e-book or audiobook) or has borrowed the book. `wishlist`: everything else.",
       request: {
         query: PaginationQuery.extend({
           reach: z.enum(["within", "wishlist"]),

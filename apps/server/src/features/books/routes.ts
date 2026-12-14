@@ -46,7 +46,11 @@ const Isbn = z
   .transform((value, ctx) => {
     const isbn = normalizeIsbn(value);
     if (isbn) return isbn;
-    ctx.addIssue({ code: "custom", message: `Invalid ISBN: ${value}` });
+    ctx.addIssue({
+      code: "custom",
+      message: `Invalid ISBN: ${value}`,
+      params: { code: "invalid_isbn" },
+    });
     return z.NEVER;
   })
   .openapi({
@@ -244,11 +248,11 @@ const Book = z
     metadataSource: z.string().nullable(),
     createdAt: z.number().int(),
     createdBy: z.object({ id: z.string(), name: z.string() }).nullable(),
-    audiobook: z
-      .boolean()
-      .openapi({ description: "The book has an audiobook" }),
     copies: z.array(Copy),
-    files: z.array(BookFile),
+    files: z.array(BookFile).openapi({
+      description:
+        "The book's e-books and audiobook, one per format; an audiobook has the format `audio`",
+    }),
   })
   .openapi("Book");
 
@@ -288,7 +292,7 @@ export const booksRoutes = createRouter()
       tags: ["Books"],
       summary: "List the library",
       description:
-        "Books the household owns (at least one copy), filtered and sorted.",
+        "Books the household owns, with at least one copy or file (e-book or audiobook), filtered and sorted.",
       request: { query: LibraryQuery },
       responses: {
         200: json(
@@ -331,9 +335,10 @@ export const booksRoutes = createRouter()
 
 To add to a book the library has, first find it: \`GET /metadata/isbn/{isbn}\`, \`GET /metadata/search\` and \`GET /uploads/{id}\` give each result's \`matches\`. Then use that book's own routes: \`POST /books/{id}/copies\`, \`POST /books/{id}/files\`, \`POST /loans/borrowed\` with \`bookId\`, \`PUT /reading/books/{bookId}\` (with the match's \`reading\` as \`ifCurrent\`, so that a status set meanwhile stays as it is), and \`PATCH /books/{id}\` with \`isbns\` for another ISBN of it.
 
-An ISBN that belongs to a book already, for instance one added since the lookup, is refused with 409 \`isbn_taken\` and that book's id as \`error.bookId\`.`,
+An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a book already, for instance one added since the lookup, is refused with 409 \`isbn_taken\` and that book's id as \`error.bookId\`.`,
       request: {
         body: {
+          required: true,
           content: {
             "application/json": {
               schema: BookFields.extend({
@@ -392,10 +397,11 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       tags: ["Books"],
       summary: "Edit a book's metadata and ISBNs",
       description:
-        "`isbns`, when given, replaces the whole list. An ISBN of another book gives 409 `isbn_taken` with `error.bookId`. An empty or missing `sortAs` sorts the book by a guess from its first author's name. While the book has an audiobook its `duration` is the audiobook's, and another one gives 409 `duration_from_audiobook`. The book's e-book files move when the title or `sortAs` changes, and a new title or new authors are written into its EPUB.",
+        "`isbns`, when given, replaces the whole list. An ISBN that is not valid gives 400 `invalid_isbn`, an ISBN of another book gives 409 `isbn_taken` with `error.bookId`. An empty or missing `sortAs` sorts the book by a guess from its first author's name. While the book has an audiobook its `duration` is the audiobook's, and another one gives 409 `duration_from_audiobook`. The book's e-book files move when the title or `sortAs` changes, and a new title or new authors are written into its EPUB.",
       request: {
         params: BookParams,
         body: {
+          required: true,
           content: {
             "application/json": {
               schema: BookFields.partial().extend({ sortAs: SortAs }),
@@ -580,7 +586,10 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       summary: "Add a copy",
       request: {
         params: BookParams,
-        body: { content: { "application/json": { schema: CopyFields } } },
+        body: {
+          required: true,
+          content: { "application/json": { schema: CopyFields } },
+        },
       },
       responses: { 201: json(Book, "The book with its copies"), ...errors },
     }),
@@ -598,7 +607,10 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       summary: "Change a copy's location, format or note",
       request: {
         params: CopyParams,
-        body: { content: { "application/json": { schema: CopyFields } } },
+        body: {
+          required: true,
+          content: { "application/json": { schema: CopyFields } },
+        },
       },
       responses: { 200: json(Book, "The book with its copies"), ...errors },
     }),
@@ -615,7 +627,7 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
       tags: ["Books"],
       summary: "Remove a copy",
       description:
-        "Refused with 409 `copy_lent` while the copy is lent out. Removing the last copy deletes the book unless reading or loan records refer to it; `bookKept` tells which happened.",
+        "Refused with 409 `copy_lent` while the copy is lent out. Removing the last copy deletes the book unless a file (e-book or audiobook), reading or loan records refer to it; `bookKept` tells which happened.",
       request: { params: CopyParams },
       responses: {
         200: json(z.object({ bookKept: z.boolean() }), "The copy is gone"),

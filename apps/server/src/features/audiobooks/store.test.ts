@@ -76,7 +76,9 @@ describe("adding an audiobook", () => {
     const { call, addTwoFiles, audioPath } = await setup();
     const { status, body } = await addTwoFiles();
     expect(status).toBe(201);
-    expect(body.audiobook).toBe(true);
+    expect(body.files.map((f: { format: string }) => f.format)).toContain(
+      "audio",
+    );
     const staged = await call("/uploads/import");
     expect(staged.body.items).toEqual([]);
     expect(body.files).toHaveLength(1);
@@ -291,7 +293,9 @@ describe("adding an audiobook", () => {
       upload: await imported("Silent"),
     });
     expect(status).toBe(201);
-    expect(body.audiobook).toBe(true);
+    expect(body.files.map((f: { format: string }) => f.format)).toContain(
+      "audio",
+    );
     expect(body.duration).toBeNull();
   });
 
@@ -486,7 +490,9 @@ describe("an uploaded audiobook", () => {
       upload: id,
     });
     expect(status).toBe(201);
-    expect(body.audiobook).toBe(true);
+    expect(body.files.map((f: { format: string }) => f.format)).toContain(
+      "audio",
+    );
     expect(existsSync(audioPath("Author, Ada/Two Files/01 one.mp3"))).toBe(
       true,
     );

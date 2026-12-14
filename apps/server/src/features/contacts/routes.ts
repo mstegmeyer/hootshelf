@@ -29,6 +29,7 @@ const Contact = z
   .openapi("Contact");
 
 const ContactBody = {
+  required: true,
   content: {
     "application/json": { schema: z.object({ name: ContactName }) },
   },

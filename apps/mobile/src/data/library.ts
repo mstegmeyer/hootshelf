@@ -307,7 +307,6 @@ export function getBook(db: LocalDb, id: string): BookDetail | null {
           ? { contactName: c.contactName, startedOn: c.lentSince }
           : null,
     })),
-    audiobook: files.some((f) => f.format === "audio"),
     files: files.map((f) => {
       const own = tracks.filter((t) => t.fileId === f.id);
       return {

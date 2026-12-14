@@ -100,7 +100,10 @@ export function createInstanceRoutes() {
         description:
           "Works only while no user exists, 409 `setup_done` after that. Sets the session cookie and returns a bearer token in the `set-auth-token` header.",
         request: {
-          body: { content: { "application/json": { schema: NewUser } } },
+          body: {
+            required: true,
+            content: { "application/json": { schema: NewUser } },
+          },
         },
         responses: {
           201: json(z.object({ id: z.string() }), "The admin was created"),

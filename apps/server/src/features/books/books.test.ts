@@ -100,11 +100,15 @@ describe("books", () => {
     const invalid = await call("/books", "POST", {
       title: "X",
       isbns: ["0-15-600131-3"],
+      copy: {},
     });
     expect(invalid.status).toBe(400);
-    expect(invalid.body).toMatchObject({
-      error: { code: "validation_failed" },
+    expect(invalid.body).toMatchObject({ error: { code: "invalid_isbn" } });
+    const edited = await call(`/books/${book.id}`, "PATCH", {
+      isbns: ["not an isbn"],
     });
+    expect(edited.status).toBe(400);
+    expect(edited.body).toMatchObject({ error: { code: "invalid_isbn" } });
   });
 
   it("stores the length of an audiobook in milliseconds", async () => {

@@ -36,6 +36,7 @@ export const syncRoutes = router.openapi(
       "Lists every table of the sync `format` with the hash of its content, read at one moment. `columns` and `rows` come only for tables whose hash differs from the one in `have`; they replace the whole table. A format this server does not support gives 400 `sync_format_unsupported`; `GET /instance` lists the supported ones as `syncFormats`.",
     request: {
       body: {
+        required: true,
         content: {
           "application/json": {
             schema: z.object({

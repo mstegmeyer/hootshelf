@@ -515,7 +515,6 @@ export function getBook(db: Db, { ebookDir, audiobookDir }: Paths, id: string) {
         ? { id: b.createdBy, name: row.createdByName }
         : null,
     copies: copies.get(id) ?? [],
-    audiobook: files.some((f) => f.format === "audio"),
     files: files.map((f) => {
       const tracks = audioTracks.filter((t) => t.fileId === f.id);
       return {
