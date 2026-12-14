@@ -34,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
+import { useDocumentTitle } from "../../lib/document-title";
 import { removableItem } from "../books/removal";
 import { useSortedGenres } from "../genres/queries";
 import { formatPath, locationsQuery } from "../locations/queries";
@@ -81,6 +82,7 @@ function useGenreOptions() {
 
 export function LibraryPage() {
   const { t } = useTranslation(["library", "genres"]);
+  useDocumentTitle(t("title"));
   const genreOptions = useGenreOptions();
   const search = useSearch({ from: "/_app/library" });
   const navigate = useNavigate({ from: "/library" });

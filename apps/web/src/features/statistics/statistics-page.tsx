@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { cn } from "../../lib/cn";
+import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
 import { type GenreRef, useGenreName } from "../genres/queries";
@@ -18,6 +19,7 @@ const household = "household";
 
 export function StatisticsPage() {
   const { t, i18n } = useTranslation("statistics");
+  useDocumentTitle(t("title"));
   const format = useFormat();
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);

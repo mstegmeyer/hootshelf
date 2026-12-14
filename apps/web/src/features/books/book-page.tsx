@@ -20,6 +20,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import {
   AddAudiobookDialog,
@@ -72,6 +73,7 @@ export function BookPage() {
   const { data: book, error, isError, refetch } = useQuery(bookQuery(bookId));
   const back = useReturnToLibrary(bookId);
   const navigate = useNavigate();
+  useDocumentTitle(book?.title);
   const [dialog, setDialog] = useState<BookDialog | null>(null);
   const dialogOpenChange = (which: BookDialog) => (open: boolean) =>
     setDialog(open ? which : null);

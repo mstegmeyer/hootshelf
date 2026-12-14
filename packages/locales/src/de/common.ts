@@ -2,6 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   appName: "Hootshelf",
+  documentTitle: "{{page}} · {{appName}}",
   nav: {
     main: "Hauptnavigation",
     library: "Bibliothek",
