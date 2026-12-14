@@ -1,15 +1,16 @@
 import { cp, readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Auth } from "../../auth.ts";
 import { demoFolder } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
-import { copy } from "../../db/schema.ts";
+import { book, bookFile, copy } from "../../db/schema.ts";
 import type { Deps } from "../../deps.ts";
 import { addBook } from "../books/add.ts";
 import { listGenres } from "../genres/service.ts";
 import { lendCopy } from "../loans/service.ts";
 import { createLocation } from "../locations/service.ts";
+import { savePosition } from "../reading/positions.ts";
 import { addProgress, finish, setStatus } from "../reading/service.ts";
 import {
   createUpload,
@@ -68,6 +69,17 @@ function createPlaces(db: Db): Record<Place, string> {
     study: study.id,
     bedroom: bedroom.id,
   };
+}
+
+/** The book's audiobook file and its length, when it has one. */
+function audiobookOf(db: Db, bookId: string) {
+  const row = db
+    .select({ fileId: bookFile.id, duration: book.duration })
+    .from(bookFile)
+    .innerJoin(book, eq(book.id, bookFile.bookId))
+    .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, "audio")))
+    .get();
+  return row?.duration ? { fileId: row.fileId, duration: row.duration } : null;
 }
 
 /**
@@ -192,11 +204,34 @@ export async function seedDemo(
       "reading",
       date(r.since),
     );
-    for (const [day, page] of r.progress) {
+    const listening = audiobookOf(db, idOf(r.book));
+    const timeAt = (listened: number) => {
+      if (!listening) throw new Error(`Demo book ${r.book} is no audiobook`);
+      return Math.round(listened * listening.duration);
+    };
+    for (const [day, reached] of r.progress) {
       addProgress(db, people[r.member], idOf(r.book), {
         date: date(day),
-        page,
+        ...("page" in reached
+          ? { page: reached.page }
+          : { time: timeAt(reached.listened) }),
       });
+    }
+    // The place the player saved last, so that "Continue listening" starts there.
+    const last = r.progress.at(-1)?.[1];
+    if (listening && last && "listened" in last) {
+      const time = timeAt(last.listened);
+      savePosition(
+        db,
+        people[r.member],
+        listening.fileId,
+        {
+          locator: String(time),
+          fraction: Math.min(1, time / listening.duration),
+          reachedAt: clock.now(),
+        },
+        clock,
+      );
     }
   }
   for (const w of wanted) {

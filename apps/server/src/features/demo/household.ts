@@ -340,6 +340,10 @@ export const wished: NotOwned = {
 
 export type Member = "mara" | "ben" | "theo";
 
+/** The audiobooks' keys: their sources in `apps/server/demo`. */
+const aesop = "aesop_aesops-fables.m4b";
+const fairyTales = "hans-christian-andersen_fairy-tales-and-stories";
+
 /** The day the dates below are written from. */
 export const householdToday = "2026-11-16";
 
@@ -373,43 +377,61 @@ export const finished: Record<Member, [book: string, date: string][]> = {
     ["watchmen", "2026-07-11"],
     ["thrones", "2026-09-19"],
     ["schwarm", "2026-10-25"],
+    [fairyTales, "2026-08-03"],
   ],
   theo: [],
 };
+
+/**
+ * Where a progress entry stands: a page, or for an audiobook how far through
+ * its length (taken from the imported tracks), saved as a time.
+ */
+type Reached = { page: number } | { listened: number };
 
 export const reading: {
   member: Member;
   book: string;
   since: string;
-  progress: [date: string, page: number][];
+  progress: [date: string, at: Reached][];
 }[] = [
   {
     member: "mara",
     book: "dune",
     since: "2026-11-06",
     progress: [
-      ["2026-11-08", 124],
-      ["2026-11-11", 287],
-      ["2026-11-15", 412],
+      ["2026-11-08", { page: 124 }],
+      ["2026-11-11", { page: 287 }],
+      ["2026-11-15", { page: 412 }],
     ],
   },
   {
     member: "mara",
     book: "salt",
     since: "2026-10-30",
-    progress: [["2026-11-09", 96]],
+    progress: [["2026-11-09", { page: 96 }]],
   },
   {
     member: "ben",
     book: "sapiens",
     since: "2026-11-01",
-    progress: [["2026-11-14", 210]],
+    progress: [["2026-11-14", { page: 210 }]],
   },
   {
     member: "theo",
     book: "hobbit",
     since: "2026-11-10",
-    progress: [["2026-11-14", 95]],
+    progress: [["2026-11-14", { page: 95 }]],
+  },
+  {
+    member: "mara",
+    book: aesop,
+    since: "2026-11-02",
+    progress: [
+      ["2026-11-03", { listened: 0.14 }],
+      ["2026-11-07", { listened: 0.27 }],
+      ["2026-11-11", { listened: 0.38 }],
+      ["2026-11-15", { listened: 0.52 }],
+    ],
   },
 ];
 
@@ -471,12 +493,12 @@ export const audiobooks: {
   description?: string;
 }[] = [
   {
-    source: "aesop_aesops-fables.m4b",
+    source: aesop,
     genre: "classic",
     language: "en",
   },
   {
-    source: "hans-christian-andersen_fairy-tales-and-stories",
+    source: fairyTales,
     genre: "classic",
     language: "en",
   },

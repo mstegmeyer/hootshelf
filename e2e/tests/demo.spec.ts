@@ -47,3 +47,17 @@ test("shows the demo library without first steps", async ({ page }) => {
     0,
   );
 });
+
+test("shows Mara in the middle of an audiobook", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Sign in as Mara" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await page.goto("/reading");
+  const card = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "Aesop's Fables" }) });
+  await expect(
+    card.getByRole("button", { name: "Continue listening" }),
+  ).toBeVisible();
+});

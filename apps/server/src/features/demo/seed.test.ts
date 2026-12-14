@@ -13,6 +13,7 @@ import {
   location,
   reading,
   readingProgress,
+  user,
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { audiobookMissing } from "../audiobooks/store.ts";
@@ -173,6 +174,57 @@ describe("demo seed", () => {
       .where(eq(book.title, "The Martian"))
       .get();
     expect(martian?.startedOn).toBe("2026-11-13");
+  });
+
+  it("has Mara halfway through an audiobook, with a saved place", async () => {
+    const { request, signIn } = await seeded();
+    const token = (await signIn("mara@example.com", "hootshelf")).token ?? "";
+    const res = await request("/api/v1/reading/current", { token });
+    const { items } = (await res.json()) as {
+      items: {
+        page: number | null;
+        time: number | null;
+        book: {
+          title: string;
+          duration: number | null;
+          audiobookFileId: string | null;
+        };
+      }[];
+    };
+    const aesop = items.find((i) => i.book.title === "Aesop's Fables");
+    const duration = aesop?.book.duration ?? 0;
+    expect(aesop?.page).toBeNull();
+    expect(aesop?.time).toBeGreaterThan(duration * 0.4);
+    expect(aesop?.time).toBeLessThan(duration * 0.6);
+
+    const place = await request(
+      `/api/v1/reading/positions/${aesop?.book.audiobookFileId}`,
+      { token },
+    );
+    expect(place.status).toBe(200);
+    const position = (await place.json()) as {
+      locator: string;
+      fraction: number;
+    };
+    expect(position.locator).toBe(String(aesop?.time));
+    expect(position.fraction).toBeCloseTo((aesop?.time ?? 0) / duration);
+  });
+
+  it("has Ben finish an audiobook earlier in the year", async () => {
+    const { db, request, signIn } = await seeded();
+    const token = (await signIn("ben@example.com", "hootshelf")).token ?? "";
+    const ben = db
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, "ben@example.com"))
+      .get();
+    const res = await request(
+      `/api/v1/statistics?userId=${ben?.id}&year=2026&today=${today}`,
+      { token },
+    );
+    expect(res.status).toBe(200);
+    const { timeListened } = (await res.json()) as { timeListened: number };
+    expect(timeListened).toBeGreaterThan(0);
   });
 
   it("returns the printed books for covers", async () => {
