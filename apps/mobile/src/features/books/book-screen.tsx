@@ -505,11 +505,9 @@ function Details({ book }: { book: BookDetail }) {
     ],
     [
       t("details.metadata"),
-      book.metadataSource
+      book.sources.length > 0
         ? format.list(
-            book.metadataSource
-              .split(",")
-              .map((source) => t(`sources.${source as Source}`)),
+            book.sources.map((source) => t(`sources.${source as Source}`)),
           )
         : t("details.manual"),
     ],

@@ -217,8 +217,8 @@ function Pills({ query, total }: { query: LibraryQuery; total: number }) {
 // As the web's Library header puts it.
 function summaryText(t: TFunction<"library">, summary: LibrarySummary) {
   let text = t("books", { count: summary.books });
-  if (summary.places > 0)
-    text += ` ${t("inPlaces", { count: summary.places })}`;
+  if (summary.locations > 0)
+    text += ` ${t("inPlaces", { count: summary.locations })}`;
   if (summary.lentOut > 0)
     text += ` · ${t("lentOut", { count: summary.lentOut })}`;
   return text;

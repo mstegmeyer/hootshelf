@@ -150,14 +150,14 @@ type SortKey = {
 };
 type SortRow = {
   id: string;
-  sortKey: string;
+  sortAs: string;
   foldedTitle: string;
   foldedSortKey: string;
   createdAt: number;
 };
 
 // Parenthesised because `after` appends comparisons to it.
-const withoutAuthor = sql`(${book.sortKey} = '')`;
+const withoutAuthor = sql`(${book.sortAs} = '')`;
 
 const sorts: Record<LibrarySort, { dir: "asc" | "desc"; keys: SortKey[] }> = {
   added: {
@@ -180,7 +180,7 @@ const sorts: Record<LibrarySort, { dir: "asc" | "desc"; keys: SortKey[] }> = {
       {
         expr: withoutAuthor,
         type: "number",
-        of: (r) => Number(r.sortKey === ""),
+        of: (r) => Number(r.sortAs === ""),
       },
       { expr: book.foldedSortKey, type: "string", of: (r) => r.foldedSortKey },
       { expr: book.foldedTitle, type: "string", of: (r) => r.foldedTitle },
@@ -275,7 +275,7 @@ export function listLibrary(db: Db, userId: string, query: LibraryQuery) {
       id: book.id,
       title: book.title,
       authors: book.authors,
-      sortKey: book.sortKey,
+      sortAs: book.sortAs,
       foldedTitle: book.foldedTitle,
       foldedSortKey: book.foldedSortKey,
       pageCount: book.pageCount,
@@ -456,7 +456,7 @@ function currentReadings(db: Db, userId: string, bookIds: string[]) {
 export function librarySummary(db: Db) {
   return {
     books: countRows(db, book, ownedBook),
-    places: countPlaces(db),
+    locations: countPlaces(db),
     lentOut: countRows(db, loan, isActiveLend),
   };
 }
@@ -499,7 +499,7 @@ export function getBook(db: Db, { ebookDir, audiobookDir }: Paths, id: string) {
     title: b.title,
     subtitle: b.subtitle,
     authors: b.authors,
-    sortAs: b.sortKey,
+    sortAs: b.sortAs,
     description: b.description,
     pageCount: b.pageCount,
     duration: b.duration,
@@ -508,7 +508,7 @@ export function getBook(db: Db, { ebookDir, audiobookDir }: Paths, id: string) {
     genre: row.genre,
     isbns: identifiers.map((i) => i.isbn13),
     ...coverUrls(b.id, b.coverPath),
-    metadataSource: b.metadataSource,
+    sources: b.sources,
     createdAt: b.createdAt,
     createdBy:
       b.createdBy && row.createdByName
@@ -600,7 +600,7 @@ export function createBook(
   input: BookInput & {
     sortAs?: string;
     copy?: CopyInput;
-    metadataSource?: string | null;
+    sources?: string[];
   },
 ) {
   const isbns = unique(input.isbns ?? []);
@@ -616,9 +616,9 @@ export function createBook(
           ...withFolded({
             title: input.title,
             authors: input.authors ?? [],
-            sortKey: input.sortAs || guessSortKey(input.authors ?? []),
+            sortAs: input.sortAs || guessSortKey(input.authors ?? []),
           }),
-          metadataSource: input.metadataSource,
+          sources: input.sources ?? [],
           createdBy: userId,
         })
         .returning({ id: book.id })
@@ -667,7 +667,7 @@ export function updateBook(
       .select({
         title: book.title,
         authors: book.authors,
-        sortKey: book.sortKey,
+        sortAs: book.sortAs,
         pageCount: book.pageCount,
         duration: book.duration,
       })
@@ -732,9 +732,9 @@ export function updateBook(
         input.authors.join("\n") !== current.authors.join("\n"));
     if (isbns) assertIsbnsFree(tx, isbns, id);
     assertGenreExists(tx, input.genreId);
-    const sortKey =
+    const sortAs =
       input.sortAs === undefined && input.authors === undefined
-        ? current.sortKey
+        ? current.sortAs
         : input.sortAs || guessSortKey(input.authors ?? current.authors);
     const textSent =
       input.title !== undefined ||
@@ -746,7 +746,7 @@ export function updateBook(
         ? withFolded({
             title: input.title ?? current.title,
             authors: input.authors ?? current.authors,
-            sortKey,
+            sortAs,
           })
         : {}),
     };

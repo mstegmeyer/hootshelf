@@ -96,10 +96,10 @@ export async function removeOrphanedReplaced(
 function freeFolder(
   db: Db,
   audiobookDir: string,
-  target: { title: string; sortKey: string },
+  target: { title: string; sortAs: string },
   file?: { id: string; path: string },
 ) {
-  let author = target.sortKey ? safeName(target.sortKey) : unknownAuthorFolder;
+  let author = target.sortAs ? safeName(target.sortAs) : unknownAuthorFolder;
   if (reservedTopLevel.includes(author.toLowerCase())) author += " (2)";
   const base = safeName(target.title);
   for (let n = 1; ; n++) {
@@ -130,7 +130,7 @@ function findBook(db: Db, bookId: string) {
   const found = db
     .select({
       title: book.title,
-      sortKey: book.sortKey,
+      sortAs: book.sortAs,
       coverPath: book.coverPath,
     })
     .from(book)

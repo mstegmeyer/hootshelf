@@ -107,7 +107,7 @@ export async function refreshFromCatalogue(
   const { titleOrAuthorsChanged } = db.transaction((tx) => {
     const result = updateBook(db, bookId, changes);
     tx.update(book)
-      .set({ metadataSource: found.sources.join(",") })
+      .set({ sources: found.sources })
       .where(eq(book.id, bookId))
       .run();
     if (format) {

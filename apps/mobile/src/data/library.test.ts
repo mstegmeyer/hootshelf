@@ -147,7 +147,7 @@ describe("library parity", () => {
           foldedSearchText: row.foldedSearchText,
         },
         row.title,
-      ).toEqual(foldedColumns(row.title, row.authors, row.sortKey));
+      ).toEqual(foldedColumns(row.title, row.authors, row.sortAs));
     }
   });
 
@@ -173,7 +173,7 @@ describe("library parity", () => {
     expect(librarySummary(db)).toEqual(
       await ok(admin.api.books.summary.$get()),
     );
-    expect(librarySummary(db)).toEqual({ books: 16, places: 3, lentOut: 2 });
+    expect(librarySummary(db)).toEqual({ books: 16, locations: 3, lentOut: 2 });
   });
 
   test("a book equals GET /books/{id}, apart from whether files are missing", async () => {

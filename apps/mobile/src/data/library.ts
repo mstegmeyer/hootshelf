@@ -101,7 +101,7 @@ const orders = {
   added: [desc(book.createdAt), desc(book.id)],
   title: [asc(book.foldedTitle), asc(book.id)],
   author: [
-    asc(sql`(${book.sortKey} = '')`),
+    asc(sql`(${book.sortAs} = '')`),
     asc(book.foldedSortKey),
     asc(book.foldedTitle),
     asc(book.id),
@@ -239,7 +239,7 @@ export function librarySummary(db: LocalDb): LibrarySummary {
     db.select({ n: count() }).from(table).where(where).get()?.n ?? 0;
   return {
     books: countOf(book, ownedBook),
-    places: countOf(location, isNull(location.parentId)),
+    locations: countOf(location, isNull(location.parentId)),
     lentOut: countOf(loan, isActiveLend),
   };
 }
@@ -280,7 +280,7 @@ export function getBook(db: LocalDb, id: string): BookDetail | null {
     title: b.title,
     subtitle: b.subtitle,
     authors: b.authors,
-    sortAs: b.sortKey,
+    sortAs: b.sortAs,
     description: b.description,
     pageCount: b.pageCount,
     duration: b.duration,
@@ -289,7 +289,7 @@ export function getBook(db: LocalDb, id: string): BookDetail | null {
     genre: row.genre,
     isbns: identifiers.map((i) => i.isbn13),
     ...coverUrls(b.id, b.coverPath),
-    metadataSource: b.metadataSource,
+    sources: b.sources,
     createdAt: b.createdAt,
     createdBy:
       b.createdBy && row.createdByName

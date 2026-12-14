@@ -54,7 +54,7 @@ describe("adding from a lookup", () => {
     });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
-      metadataSource: "openlibrary,dnb",
+      sources: ["openlibrary", "dnb"],
       coverUrl: expect.stringMatching(/cover\?v=/),
     });
     expect(res.body).not.toHaveProperty("outcome");
@@ -85,7 +85,7 @@ describe("ownership", () => {
     const shelf = (await call("/locations", "POST", { name: "Shelf A" })).body;
     const res = await add({ ...rose, copy: { locationId: shelf.id } });
     expect(res.body).toMatchObject({
-      metadataSource: null,
+      sources: [],
       copies: [{ location: { path: ["Shelf A"] } }],
     });
     expect((await call("/books")).body.total).toBe(1);

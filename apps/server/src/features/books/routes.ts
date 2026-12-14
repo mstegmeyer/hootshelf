@@ -245,7 +245,7 @@ const Book = z
     isbns: z.array(z.string()),
     coverUrl: z.string().nullable(),
     thumbnailUrl: z.string().nullable(),
-    metadataSource: z.string().nullable(),
+    sources: z.array(z.string()),
     createdAt: z.number().int(),
     createdBy: z.object({ id: z.string(), name: z.string() }).nullable(),
     copies: z.array(Copy),
@@ -315,7 +315,7 @@ export const booksRoutes = createRouter()
         200: json(
           z.object({
             books: z.number().int(),
-            places: z.number().int(),
+            locations: z.number().int(),
             lentOut: z.number().int(),
           }),
           "Owned books, top-level locations and copies lent out",

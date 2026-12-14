@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { asc, getTableColumns, isNotNull, ne, type SQL } from "drizzle-orm";
+import { asc, getTableColumns } from "drizzle-orm";
 import type { AnySQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
@@ -29,120 +29,69 @@ type SyncValue = string | number | boolean | null | string[];
 type ColumnName<T extends SQLiteTable> = keyof T["_"]["columns"] & string;
 type Source = SQLiteTable & { id: AnySQLiteColumn };
 
-const exported = <T extends Source>(
-  source: T,
-  columns: ColumnName<T>[],
-  where?: SQL,
-) => {
+const exported = <T extends Source>(source: T, columns: ColumnName<T>[]) => {
   const all = getTableColumns(source);
   const selection = Object.fromEntries(
     columns.map((name) => [name, all[name]]),
   ) as Record<string, AnySQLiteColumn>;
-  return { source, columns: columns as string[], selection, where };
+  return { source, columns: columns as string[], selection };
 };
-
-const bookColumns: ColumnName<typeof book>[] = [
-  "id",
-  "title",
-  "subtitle",
-  "authors",
-  "sortKey",
-  // The phone's SQLite cannot fold text either, so it searches and sorts
-  // by the server's folded copies.
-  "foldedTitle",
-  "foldedSortKey",
-  "foldedSearchText",
-  "description",
-  "pageCount",
-  "publishedYear",
-  "language",
-  "coverPath",
-  "metadataSource",
-  "genreId",
-  "createdAt",
-  "createdBy",
-];
-
-const bookFileColumns: ColumnName<typeof bookFile>[] = [
-  "id",
-  "bookId",
-  "format",
-  "path",
-  "size",
-  "isProtected",
-  "createdAt",
-  "createdBy",
-];
-
-const progressColumns: ColumnName<typeof readingProgress>[] = [
-  "id",
-  "readingId",
-  "date",
-  "page",
-];
 
 /**
  * What phones get, by format. Phones that have not updated keep asking for an
  * older format, so each one is a projection chosen column by column, never
  * the tables as they happen to be.
  */
-const format1: Record<string, ReturnType<typeof exported>> = {
-  member: exported(user, ["id", "name"]),
-  genre: exported(genre, ["id", "key", "name"]),
-  book: exported(book, bookColumns),
-  bookIdentifier: exported(bookIdentifier, ["id", "bookId", "isbn13", "label"]),
-  location: exported(location, ["id", "parentId", "name", "position"]),
-  copy: exported(copy, [
-    "id",
-    "bookId",
-    "locationId",
-    "format",
-    "note",
-    "createdAt",
-    "createdBy",
-  ]),
-  bookFile: exported(
-    bookFile,
-    bookFileColumns,
-    // A phone on format 1 does not know the audio format.
-    ne(bookFile.format, "audio"),
-  ),
-  contact: exported(contact, ["id", "name"]),
-  loan: exported(loan, [
-    "id",
-    "direction",
-    "bookId",
-    "copyId",
-    "contactId",
-    "startedOn",
-    "endedOn",
-    "note",
-  ]),
-  reading: exported(reading, [
-    "id",
-    "userId",
-    "bookId",
-    "status",
-    "startedOn",
-    "endedOn",
-    "createdAt",
-  ]),
-  readingProgress: exported(
-    readingProgress,
-    progressColumns,
-    // A phone on format 1 has no column for a time.
-    isNotNull(readingProgress.page),
-  ),
-};
-
 export const formats: Record<
   number,
   Record<string, ReturnType<typeof exported>>
 > = {
-  1: format1,
-  2: {
-    ...format1,
-    bookFile: exported(bookFile, bookFileColumns),
+  3: {
+    member: exported(user, ["id", "name"]),
+    genre: exported(genre, ["id", "key", "name"]),
+    book: exported(book, [
+      "id",
+      "title",
+      "subtitle",
+      "authors",
+      "sortAs",
+      // The phone's SQLite cannot fold text either, so it searches and sorts
+      // by the server's folded copies.
+      "foldedTitle",
+      "foldedSortKey",
+      "foldedSearchText",
+      "description",
+      "pageCount",
+      "duration",
+      "publishedYear",
+      "language",
+      "coverPath",
+      "sources",
+      "genreId",
+      "createdAt",
+      "createdBy",
+    ]),
+    bookIdentifier: exported(bookIdentifier, ["id", "bookId", "isbn13"]),
+    location: exported(location, ["id", "parentId", "name", "position"]),
+    copy: exported(copy, [
+      "id",
+      "bookId",
+      "locationId",
+      "format",
+      "note",
+      "createdAt",
+      "createdBy",
+    ]),
+    bookFile: exported(bookFile, [
+      "id",
+      "bookId",
+      "format",
+      "path",
+      "size",
+      "isProtected",
+      "createdAt",
+      "createdBy",
+    ]),
     audioTrack: exported(audioTrack, [
       "id",
       "fileId",
@@ -159,8 +108,33 @@ export const formats: Record<
       "title",
       "start",
     ]),
-    book: exported(book, [...bookColumns, "duration"]),
-    readingProgress: exported(readingProgress, [...progressColumns, "time"]),
+    contact: exported(contact, ["id", "name"]),
+    loan: exported(loan, [
+      "id",
+      "direction",
+      "bookId",
+      "copyId",
+      "contactId",
+      "startedOn",
+      "endedOn",
+      "note",
+    ]),
+    reading: exported(reading, [
+      "id",
+      "userId",
+      "bookId",
+      "status",
+      "startedOn",
+      "endedOn",
+      "createdAt",
+    ]),
+    readingProgress: exported(readingProgress, [
+      "id",
+      "readingId",
+      "date",
+      "page",
+      "time",
+    ]),
   },
 };
 
@@ -228,20 +202,17 @@ export function pull(
   // One read transaction, so all tables show the same moment and a loan never
   // arrives without its book.
   const snapshot = db.transaction((tx) =>
-    Object.entries(tables).map(
-      ([name, { source, columns, selection, where }]) => {
-        const records = tx
-          .select(selection)
-          .from(source)
-          .where(where)
-          .orderBy(asc(source.id))
-          .all();
-        const rows = records.map((record) =>
-          columns.map((column) => record[column] as SyncValue),
-        );
-        return { name, columns, rows };
-      },
-    ),
+    Object.entries(tables).map(([name, { source, columns, selection }]) => {
+      const records = tx
+        .select(selection)
+        .from(source)
+        .orderBy(asc(source.id))
+        .all();
+      const rows = records.map((record) =>
+        columns.map((column) => record[column] as SyncValue),
+      );
+      return { name, columns, rows };
+    }),
   );
   return {
     format,

@@ -82,7 +82,7 @@ describe("updating a book from the catalogues", () => {
       pageCount: 95,
       publishedYear: 2001,
       genre: { key: "cookbook" },
-      metadataSource: "dnb",
+      sources: ["dnb"],
       // The DNB names no author for it, so the old one stays.
       authors: ["Someone"],
     });
@@ -183,7 +183,7 @@ describe("updating a book from the catalogues", () => {
       .select({
         title: book.title,
         authors: book.authors,
-        sortKey: book.sortKey,
+        sortAs: book.sortAs,
         foldedTitle: book.foldedTitle,
         foldedSortKey: book.foldedSortKey,
         foldedSearchText: book.foldedSearchText,

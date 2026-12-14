@@ -198,7 +198,7 @@ describe("uploading an EPUB", () => {
     );
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
-      metadataSource: "epub",
+      sources: ["epub"],
       copies: [],
       files: [
         {
