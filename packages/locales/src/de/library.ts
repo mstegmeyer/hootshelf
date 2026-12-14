@@ -75,4 +75,12 @@ export default {
   clearFilters: "Suche und Filter zurücksetzen",
   didYouMean: "Meintest du:",
   lookUpInCatalogues: "„{{q}}“ in den Katalogen nachschlagen",
+  selection: {
+    start: "Auswählen",
+    bar: "Ausgewählte Bücher",
+    count_one: "{{count}} ausgewählt",
+    count_other: "{{count}} ausgewählt",
+    selectAll: "Alle angezeigten auswählen",
+    cancel: "Abbrechen",
+  },
 } satisfies Translation<"library">;

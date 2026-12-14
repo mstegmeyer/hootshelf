@@ -1,6 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import type { LibraryItem } from "./queries";
@@ -33,12 +34,67 @@ function BookLink({
   );
 }
 
+/** In selection mode: which books are chosen, and how to choose one. */
+export type BookSelection = {
+  selected: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+};
+
+/**
+ * A book's card or row: its link, or in selection mode a checkbox that the
+ * whole card or row toggles, at `checkboxClass` inside it.
+ */
+function BookTarget({
+  item,
+  selection,
+  className,
+  checkboxClass,
+  children,
+}: {
+  item: LibraryItem;
+  selection?: BookSelection;
+  className: string;
+  checkboxClass?: string;
+  children: React.ReactNode;
+}) {
+  if (!selection) {
+    return (
+      <BookLink item={item} className={className}>
+        {children}
+      </BookLink>
+    );
+  }
+  const checked = selection.selected.has(item.id);
+  return (
+    <label className={cn(className, "relative cursor-pointer")}>
+      {children}
+      {/* After the card, so that it is drawn on top of the cover. */}
+      <input
+        type="checkbox"
+        aria-label={item.title}
+        checked={checked}
+        onChange={() => selection.onToggle(item.id)}
+        className={cn(
+          "size-5 shrink-0 cursor-pointer accent-accent",
+          checkboxClass,
+        )}
+      />
+    </label>
+  );
+}
+
 const lentBadge =
   "rounded-full bg-lent-tint px-2 font-medium text-lent text-xs leading-[18px]";
 const formatBadge =
   "rounded-full bg-[#e6e9e3] px-2 font-medium text-[#3c423e] text-xs leading-[18px]";
 
-export function BookGrid({ items }: { items: LibraryItem[] }) {
+export function BookGrid({
+  items,
+  selection,
+}: {
+  items: LibraryItem[];
+  selection?: BookSelection;
+}) {
   const { t } = useTranslation("library");
   return (
     <ul
@@ -47,9 +103,15 @@ export function BookGrid({ items }: { items: LibraryItem[] }) {
     >
       {items.map((item) => (
         <li key={item.id} className="min-w-0">
-          <BookLink
+          <BookTarget
             item={item}
-            className="flex min-w-0 flex-col text-ink no-underline hover:text-ink"
+            selection={selection}
+            className={cn(
+              "flex min-w-0 flex-col text-ink no-underline hover:text-ink",
+              selection?.selected.has(item.id) &&
+                "rounded-lg outline-2 outline-accent outline-offset-4",
+            )}
+            checkboxClass="absolute top-1.5 left-1.5 md:top-2 md:left-2"
           >
             <BookCover
               id={item.id}
@@ -116,7 +178,7 @@ export function BookGrid({ items }: { items: LibraryItem[] }) {
                 )}
               </span>
             )}
-          </BookLink>
+          </BookTarget>
         </li>
       ))}
     </ul>
@@ -126,7 +188,13 @@ export function BookGrid({ items }: { items: LibraryItem[] }) {
 const columns =
   "grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.6fr)_130px_170px_64px] gap-x-4";
 
-export function BookList({ items }: { items: LibraryItem[] }) {
+export function BookList({
+  items,
+  selection,
+}: {
+  items: LibraryItem[];
+  selection?: BookSelection;
+}) {
   const { t } = useTranslation("library");
   const format = useFormat();
   return (
@@ -144,11 +212,21 @@ export function BookList({ items }: { items: LibraryItem[] }) {
         <ul aria-label={t("bookList")}>
           {items.map((item) => (
             <li key={item.id} className="border-border border-t">
-              <BookLink
+              <BookTarget
                 item={item}
-                className={`${columns} min-h-[62px] items-center px-4 py-2 text-ink text-sm no-underline hover:bg-ground hover:text-ink`}
+                selection={selection}
+                className={cn(
+                  `${columns} min-h-[62px] items-center px-4 py-2 text-ink text-sm no-underline hover:bg-ground hover:text-ink`,
+                  selection?.selected.has(item.id) && "bg-accent-tint",
+                )}
+                checkboxClass="absolute top-1/2 left-2 -translate-y-1/2"
               >
-                <span className="flex min-w-0 items-center gap-3">
+                <span
+                  className={cn(
+                    "flex min-w-0 items-center gap-3",
+                    selection && "pl-6",
+                  )}
+                >
                   <BookCover
                     id={item.id}
                     title={item.title}
@@ -194,7 +272,7 @@ export function BookList({ items }: { items: LibraryItem[] }) {
                       ? ""
                       : format.length(item.duration))}
                 </span>
-              </BookLink>
+              </BookTarget>
             </li>
           ))}
         </ul>

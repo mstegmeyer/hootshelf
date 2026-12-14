@@ -51,6 +51,8 @@ import {
   readingFilters,
   sorts,
 } from "./search";
+import { SelectionBar } from "./selection-bar";
+import { useLibrarySelection } from "./use-library-selection";
 
 const viewKey = "library.view";
 type View = "grid" | "list";
@@ -123,6 +125,7 @@ export function LibraryPage() {
   // with no matches keeps them.
   const hasBooks = summary.data?.books !== 0;
   const selectedLocation = locations.find((n) => n.id === filters.location);
+  const selecting = useLibrarySelection(items);
 
   return (
     <>
@@ -159,6 +162,16 @@ export function LibraryPage() {
                 <List aria-hidden size={16} />
               </ViewButton>
             </div>
+            {hasBooks && (
+              <Button
+                variant="secondary"
+                aria-pressed={selecting.active}
+                onClick={selecting.toggleActive}
+                className="h-11 shrink-0 rounded-[10px] border-0 bg-[#eceee9] aria-pressed:bg-ink aria-pressed:text-white md:h-10 md:rounded-lg md:border md:bg-surface"
+              >
+                {t("selection.start")}
+              </Button>
+            )}
           </div>
         }
       />
@@ -329,9 +342,9 @@ export function LibraryPage() {
 
       {items.length > 0 &&
         (view === "list" && isDesktop ? (
-          <BookList items={items} />
+          <BookList items={items} selection={selecting.selection} />
         ) : (
-          <BookGrid items={items} />
+          <BookGrid items={items} selection={selecting.selection} />
         ))}
 
       <div ref={sentinel} />
@@ -340,6 +353,17 @@ export function LibraryPage() {
           {t("shown", { shown: items.length, total })}
           {hasNextPage && ` · ${t("moreOnScroll")}`}
         </p>
+      )}
+      {selecting.active && (
+        <>
+          {/* Room to scroll the last books out from under the bar. */}
+          <div aria-hidden className="h-32 md:h-20" />
+          <SelectionBar
+            bookIds={selecting.bookIds}
+            onSelectAll={selecting.selectAll}
+            onDone={selecting.end}
+          />
+        </>
       )}
     </>
   );

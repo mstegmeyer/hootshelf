@@ -73,6 +73,14 @@ const library = {
   clearFilters: "Clear search and filters",
   didYouMean: "Did you mean:",
   lookUpInCatalogues: "Look up “{{q}}” in the catalogues",
+  selection: {
+    start: "Select",
+    bar: "Selected books",
+    count_one: "{{count}} selected",
+    count_other: "{{count}} selected",
+    selectAll: "Select all shown",
+    cancel: "Cancel",
+  },
 };
 
 export default library;
