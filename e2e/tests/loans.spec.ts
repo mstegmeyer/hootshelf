@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { createBook, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
-import { borrowBook, createContact, lendCopy, returnLoan } from "../loans.ts";
+import { createContact, lendCopy, returnLoan } from "../loans.ts";
 
 const section = (page: Page, name: RegExp) =>
   page.getByRole("region", { name });
@@ -85,8 +85,11 @@ test("the loans page lists lent, borrowed and returned books", async ({
     copy: { locationId: shelf.id, format: "hardcover" },
   });
   await lendCopy(page, rose.copies[0]?.id ?? "", { id: lena.id });
-  const klara = await createBook(page, { title: "Klara and the Sun" });
-  await borrowBook(page, klara.id, { name: "Sophie" });
+  await createBook(page, {
+    title: "Klara and the Sun",
+    borrowedFrom: { name: "Sophie" },
+    borrowedOn: "2026-10-28",
+  });
   const momo = await createBook(page, { title: "Momo", copy: {} });
   const old = await lendCopy(page, momo.copies[0]?.id ?? "", { id: lena.id });
   await returnLoan(page, old.id);
@@ -119,7 +122,11 @@ test("the loans page lists lent, borrowed and returned books", async ({
 test("lending a book from the loans page", async ({ page }) => {
   await setupAdmin(page);
   await createContact(page, "Tobias");
-  await createBook(page, { title: "Stoner", authors: ["John Williams"] });
+  await createBook(page, {
+    title: "Stoner",
+    authors: ["John Williams"],
+    wantToRead: true,
+  });
   await createBook(page, {
     title: "Invisible Cities",
     authors: ["Italo Calvino"],
@@ -151,11 +158,12 @@ test("a borrowed book is listed under borrowed and can be returned", async ({
   isMobile,
 }) => {
   await setupAdmin(page);
-  const book = await createBook(page, {
+  await createBook(page, {
     title: "Klara and the Sun",
     authors: ["Kazuo Ishiguro"],
+    borrowedFrom: { name: "Sophie" },
+    borrowedOn: "2026-10-28",
   });
-  await borrowBook(page, book.id, { name: "Sophie" });
 
   await page.goto("/library");
   await expect(page.getByText("Your library is empty.")).toBeVisible();

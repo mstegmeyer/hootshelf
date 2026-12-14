@@ -147,6 +147,33 @@ describe("ownership", () => {
 });
 
 describe("always creating a new book", () => {
+  it("needs exactly one first ownership", async () => {
+    const { add, call } = await setup();
+    for (const ownership of [
+      {},
+      { wantToRead: false },
+      { copy: {}, wantToRead: true },
+    ]) {
+      const res = await add({ ...rose, ...ownership });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("validation_failed");
+    }
+    expect((await call("/books")).body.total).toBe(0);
+  });
+
+  it("takes the sort key it is given, else guesses one", async () => {
+    const { add } = await setup();
+    const given = await add({ ...rose, sortAs: "Rose, Name of the", copy: {} });
+    expect(given.body.sortAs).toBe("Rose, Name of the");
+    const guessed = await add({
+      title: "Dune",
+      authors: ["Frank Herbert"],
+      sortAs: "",
+      copy: {},
+    });
+    expect(guessed.body.sortAs).toBe("Herbert, Frank");
+  });
+
   it("refuses an ISBN taken meanwhile with 409 isbn_taken", async () => {
     const { add } = await setup();
     const existing = (await add({ ...rose, wantToRead: true })).body;
@@ -154,7 +181,6 @@ describe("always creating a new book", () => {
       { copy: {} },
       { wantToRead: true },
       { borrowedFrom: { name: "Lena" }, borrowedOn: "2026-11-02" },
-      {},
     ]) {
       const res = await add({
         ...rose,

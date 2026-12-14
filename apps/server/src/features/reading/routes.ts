@@ -341,13 +341,14 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Mark the book as read",
       description:
-        "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count the read-through gets a final progress entry on the last page. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and read on `date`.",
+        "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count or a duration the read-through gets a final progress entry at the end of the book, on the last page or at the end of the audio, in the unit of its latest entry. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and read on `date`.",
       request: {
         params: BookParams,
         ...jsonBody(
           z.object({
             date: IsoDate.nullable(),
             pageCount: PageCount,
+            duration: Duration,
             id: z.uuid().optional(),
             ifCurrent: CurrentSeen,
           }),

@@ -159,6 +159,19 @@ export async function readCover(
   return { image, coverPath: row.coverPath };
 }
 
+/** Removes the book's cover: its files go and the book has none. */
+export async function removeCover(db: Db, paths: Paths, bookId: string) {
+  const row = db
+    .select({ coverPath: book.coverPath })
+    .from(book)
+    .where(eq(book.id, bookId))
+    .get();
+  if (!row) throw new ApiError(404, "not_found", "Book not found");
+  if (!row.coverPath) return;
+  db.update(book).set({ coverPath: null }).where(eq(book.id, bookId)).run();
+  await deleteCoverFiles(paths, row.coverPath);
+}
+
 export async function deleteCoverFiles(paths: Paths, coverPath: string) {
   for (const size of ["full", "thumb"] as const) {
     await rm(join(paths.coversDir, fileName(coverPath, size)), {

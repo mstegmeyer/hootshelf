@@ -170,11 +170,16 @@ test("the book page names the book's language", async ({ page }) => {
     publishedYear: 1983,
     pageCount: 536,
     language: "en",
+    copy: {},
   });
   await page.goto(`/books/${known.id}`);
   await expect(page.getByText("1983 · 536 pages · English")).toBeVisible();
 
-  const unknown = await createBook(page, { title: "Codex", language: "xx" });
+  const unknown = await createBook(page, {
+    title: "Codex",
+    language: "xx",
+    copy: {},
+  });
   await page.goto(`/books/${unknown.id}`);
   await expect(page.getByText("xx", { exact: true })).toBeVisible();
 });

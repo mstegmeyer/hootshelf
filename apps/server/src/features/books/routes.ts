@@ -18,7 +18,7 @@ import { GenreRef } from "../genres/routes.ts";
 import { sourceNames } from "../metadata/source.ts";
 import { pendingUpload } from "../uploads/service.ts";
 import { addBook } from "./add.ts";
-import { lookUpCover, readCover, saveCover } from "./covers.ts";
+import { lookUpCover, readCover, removeCover, saveCover } from "./covers.ts";
 import { syncFiles } from "./files.ts";
 import { refreshFromCatalogue } from "./refresh.ts";
 import {
@@ -80,6 +80,11 @@ const BookFields = z.object({
   language: Text(50),
   genreId: z.string().nullable().optional(),
   isbns: z.array(Isbn).max(20).optional(),
+});
+
+const SortAs = z.string().trim().max(200).optional().openapi({
+  description:
+    "How the book sorts by author, e.g. `Eco, Umberto`; guessed from the first author when empty",
 });
 
 const CopyFields = z.object({
@@ -319,7 +324,7 @@ export const booksRoutes = createRouter()
       path: "/",
       tags: ["Books"],
       summary: "Add a book",
-      description: `Always creates a new book, with at most one first ownership: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, which is then needed, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (the id of an upload, \`POST /uploads\`, whose e-book or audiobook becomes the book's file; one that is not complete gives 409 \`upload_incomplete\`, and the upload is deleted once the file is the book's). \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped, and a book without a cover takes the one the upload brings.
+      description: `Always creates a new book, with exactly one first ownership, since a book without one would be in no list: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, which is then needed, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (the id of an upload, \`POST /uploads\`, whose e-book or audiobook becomes the book's file; one that is not complete gives 409 \`upload_incomplete\`, and the upload is deleted once the file is the book's). An empty or missing \`sortAs\` sorts the book by a guess from its first author's name. \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped, and a book without a cover takes the one the upload brings.
 
 To add to a book the library has, first find it: \`GET /metadata/isbn/{isbn}\`, \`GET /metadata/search\` and \`GET /uploads/{id}\` give each result's \`matches\`. Then use that book's own routes: \`POST /books/{id}/copies\`, \`POST /books/{id}/files\`, \`POST /loans/borrowed\` with \`bookId\`, \`PUT /reading/books/{bookId}\` (with the match's \`reading\` as \`ifCurrent\`, so that a status set meanwhile stays as it is), and \`PATCH /books/{id}\` with \`isbns\` for another ISBN of it.
 
@@ -329,6 +334,7 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
           content: {
             "application/json": {
               schema: BookFields.extend({
+                sortAs: SortAs,
                 copy: CopyFields.optional(),
                 borrowedFrom: ContactInput.optional(),
                 borrowedOn: z.iso.date().optional(),
@@ -344,8 +350,8 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
                       input.borrowedFrom,
                       input.wantToRead,
                       input.upload,
-                    ].filter(Boolean).length <= 1,
-                  "Give at most one of copy, borrowedFrom, wantToRead and upload",
+                    ].filter(Boolean).length === 1,
+                  "Give exactly one of copy, borrowedFrom, wantToRead and upload",
                 )
                 .refine((input) => !input.borrowedFrom || input.borrowedOn, {
                   message: "Needed with borrowedFrom",
@@ -389,9 +395,7 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
         body: {
           content: {
             "application/json": {
-              schema: BookFields.partial().extend({
-                sortAs: z.string().trim().max(200).optional(),
-              }),
+              schema: BookFields.partial().extend({ sortAs: SortAs }),
             },
           },
         },
@@ -493,6 +497,23 @@ An ISBN that belongs to a book already, for instance one added since the lookup,
         new Uint8Array(await file.arrayBuffer()),
       );
       await syncFiles(c.var.db, c.var.paths, id, { cover: true });
+      return c.json(getBook(c.var.db, c.var.paths, id), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "delete",
+      path: "/{id}/cover",
+      tags: ["Books"],
+      summary: "Remove a book's cover",
+      description:
+        "Deletes the cover image; the book has no cover afterwards. The cover inside its EPUB stays as it is.",
+      request: { params: BookParams },
+      responses: { 200: json(Book, "The book without a cover"), ...errors },
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      await removeCover(c.var.db, c.var.paths, id);
       return c.json(getBook(c.var.db, c.var.paths, id), 200);
     },
   )

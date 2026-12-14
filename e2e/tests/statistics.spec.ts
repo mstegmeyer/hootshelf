@@ -27,7 +27,11 @@ test("statistics for a member and the household", async ({
     pageCount: 300,
     copy: {},
   });
-  const outside = await createBook(page, { title: "Kindred", pageCount: 200 });
+  const outside = await createBook(page, {
+    title: "Kindred",
+    pageCount: 200,
+    wantToRead: true,
+  });
   const current = await createBook(page, {
     title: "Dune",
     pageCount: 100,

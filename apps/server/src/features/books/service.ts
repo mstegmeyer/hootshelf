@@ -597,11 +597,18 @@ const bookFields = (input: Partial<BookInput>) => ({
 
 export const unique = (values: string[]) => [...new Set(values)];
 
-/** Creates a book, optionally with its first copy. Returns the new id. */
+/**
+ * Creates a book, optionally with its first copy. A non-empty `sortAs` is the
+ * sort key; otherwise it is guessed from the first author. Returns the new id.
+ */
 export function createBook(
   db: Db,
   userId: string,
-  input: BookInput & { copy?: CopyInput; metadataSource?: string | null },
+  input: BookInput & {
+    sortAs?: string;
+    copy?: CopyInput;
+    metadataSource?: string | null;
+  },
 ) {
   const isbns = unique(input.isbns ?? []);
   return db.transaction((tx) => {
@@ -616,7 +623,7 @@ export function createBook(
           ...withFolded({
             title: input.title,
             authors: input.authors ?? [],
-            sortKey: guessSortKey(input.authors ?? []),
+            sortKey: input.sortAs || guessSortKey(input.authors ?? []),
           }),
           metadataSource: input.metadataSource,
           createdBy: userId,

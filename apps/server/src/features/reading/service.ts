@@ -311,13 +311,18 @@ function assertWithinBook({ page, time }: Reach, totals: Totals) {
  * Marks the book as read on `date` (null: the user does not remember). On a
  * book already read this changes the finish date. With a date and a known
  * total the read-through ends with a progress entry at the end of the book, in
- * the unit of its latest entry.
+ * the unit of its latest entry. `pageCount` and `duration` are saved on a book
+ * that has none yet.
  */
 export function finish(
   db: Db,
   userId: string,
   bookId: string,
-  input: { date: string | null; pageCount?: number } & Replay,
+  input: {
+    date: string | null;
+    pageCount?: number;
+    duration?: number;
+  } & Replay,
 ) {
   db.transaction((tx) => {
     const found = findBook(tx, bookId);
@@ -338,7 +343,7 @@ export function finish(
     assertSeen(current, seen);
     if (current) assertDateOrder(current.startedOn, input.date);
     const pageCount = completePageCount(db, found, input.pageCount);
-    const { duration } = found;
+    const duration = completeDuration(db, found, input.duration);
     let id: string;
     if (!current) {
       id = tx

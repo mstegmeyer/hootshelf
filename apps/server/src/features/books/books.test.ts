@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   contact,
+  copy,
   loan,
   reading,
   readingProgress,
@@ -127,6 +128,7 @@ describe("books", () => {
     const created = await call("/books", "POST", {
       title: "Rose again",
       isbns: ["0156001314"],
+      copy: {},
     });
     expect(created.status).toBe(409);
     expect(created.body).toMatchObject({
@@ -150,7 +152,7 @@ describe("books", () => {
   it("lists only owned books", async () => {
     const { call, addBook, titles } = await setup();
     await addBook({ title: "Owned" });
-    await call("/books", "POST", { title: "Not owned" });
+    await call("/books", "POST", { title: "Not owned", wantToRead: true });
     expect(await titles()).toEqual(["Owned"]);
   });
 
@@ -362,7 +364,7 @@ describe("books", () => {
     const dune = await addBook({ title: "Dune" });
     lend(dune.id, dune.copies[0]?.id ?? "");
     await addBook({ title: "Momo" });
-    await call("/books", "POST", { title: "Not owned" });
+    await call("/books", "POST", { title: "Not owned", wantToRead: true });
 
     expect((await call("/books/summary")).body).toEqual({
       books: 2,
@@ -486,8 +488,10 @@ describe("removing copies", () => {
 
   it("deletes a book without references and its cover files", async () => {
     const { app, db, paths, call, token } = await setup();
-    const book = (await call("/books", "POST", { title: "Dune" })).body;
+    const book = (await call("/books", "POST", { title: "Dune", copy: {} }))
+      .body;
     expect((await uploadCover(app, token, book.id)).status).toBe(200);
+    db.delete(copy).run();
     const covers = paths.coversDir;
     expect(readdirSync(covers)).toHaveLength(2);
 
@@ -518,6 +522,21 @@ describe("covers", () => {
     await uploadCover(app, token, book.id);
     expect(readdirSync(covers)).toHaveLength(2);
     expect(existsSync(join(covers, body.coverUrl.split("v=")[1]))).toBe(false);
+  });
+
+  it("removes a cover with its files", async () => {
+    const { app, paths, call, request, token, addBook } = await setup();
+    const book = await addBook({ title: "Dune" });
+    const { coverUrl } = await (await uploadCover(app, token, book.id)).json();
+
+    const res = await call(`/books/${book.id}/cover`, "DELETE");
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ coverUrl: null, thumbnailUrl: null });
+    expect(readdirSync(paths.coversDir)).toHaveLength(0);
+    expect((await request(coverUrl, { token })).status).toBe(404);
+
+    expect((await call(`/books/${book.id}/cover`, "DELETE")).status).toBe(200);
+    expect((await call("/books/unknown/cover", "DELETE")).status).toBe(404);
   });
 
   it("rejects files that are not images", async () => {

@@ -246,7 +246,11 @@ describe("sync", () => {
   describe("with a time entry", () => {
     async function listened() {
       const app = await setup();
-      const book = await app.addBook({ title: "Heard", duration: 36_000_000 });
+      const book = await app.addBook({
+        title: "Heard",
+        duration: 36_000_000,
+        copy: {},
+      });
       const user = app.db.select().from(schema.user).get();
       const read = app.db
         .insert(schema.reading)
@@ -288,7 +292,11 @@ describe("sync", () => {
   describe("with an audiobook", () => {
     async function heard() {
       const app = await setup();
-      const book = await app.addBook({ title: "Heard", authors: [] });
+      const book = await app.addBook({
+        title: "Heard",
+        authors: [],
+        wantToRead: true,
+      });
       await app.addFile(book.id);
       const file = app.db
         .insert(schema.bookFile)

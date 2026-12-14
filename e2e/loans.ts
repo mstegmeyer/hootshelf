@@ -35,20 +35,6 @@ export async function lendCopy(
   return res.json();
 }
 
-/** Records that someone lent us an existing book. */
-export async function borrowBook(
-  page: Page,
-  bookId: string,
-  contact: Person,
-  startedOn = "2026-10-28",
-): Promise<SeededLoan> {
-  const res = await page.request.post("/api/v1/loans/borrowed", {
-    data: { bookId, contact, startedOn },
-  });
-  expect(res.status()).toBe(201);
-  return res.json();
-}
-
 export async function returnLoan(
   page: Page,
   loanId: string,

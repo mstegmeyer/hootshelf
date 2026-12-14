@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
-import { borrowBook } from "../loans.ts";
 import { addProgress, finishBook, setStatus, today } from "../reading.ts";
 
 /** On the phone the sections are tabs; on the desktop they are all shown. */
@@ -29,6 +28,7 @@ test("the Reading page sections", async ({ page, isMobile }) => {
   const wished = await createBook(page, {
     title: "Kindred",
     authors: ["Octavia E. Butler"],
+    wantToRead: true,
   });
   await setStatus(page.request, wished.id, "want");
   const finished = await createBook(page, {
@@ -37,7 +37,7 @@ test("the Reading page sections", async ({ page, isMobile }) => {
     copy: {},
   });
   await finishBook(page.request, finished.id, `${year}-01-09`);
-  const outside = await createBook(page, { title: "Gilead" });
+  const outside = await createBook(page, { title: "Gilead", wantToRead: true });
   await finishBook(page.request, outside.id, null);
 
   await page.goto("/reading");
@@ -79,11 +79,19 @@ test("borrowed books say who they are borrowed from", async ({
   isMobile,
 }) => {
   await setupAdmin(page);
-  const current = await createBook(page, { title: "Buddenbrooks" });
-  await borrowBook(page, current.id, { name: "Sophie" });
+  const borrowed = {
+    borrowedFrom: { name: "Sophie" },
+    borrowedOn: "2026-10-28",
+  };
+  const current = await createBook(page, {
+    title: "Buddenbrooks",
+    ...borrowed,
+  });
   await setStatus(page.request, current.id, "reading");
-  const finished = await createBook(page, { title: "Lolly Willowes" });
-  await borrowBook(page, finished.id, { name: "Sophie" });
+  const finished = await createBook(page, {
+    title: "Lolly Willowes",
+    ...borrowed,
+  });
   await finishBook(page.request, finished.id, null);
 
   await page.goto("/reading");
