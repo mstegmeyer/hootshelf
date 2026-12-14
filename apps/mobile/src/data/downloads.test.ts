@@ -1,12 +1,14 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   allowMobileData,
+  classifyDownloadError,
   type DownloadPlan,
   type DownloadTarget,
   declineAllDownloads,
   declineDownload,
   downloadedFileNames,
+  extraTrackFiles,
   fileToOpen,
   findDownload,
   forgetDownload,
@@ -15,6 +17,7 @@ import {
   mobileDataAllowed,
   opensHere,
   planAutomaticDownloads,
+  pruneMissingDownloads,
   recordDownload,
   tracksToFetch,
   withoutHeld,
@@ -22,6 +25,7 @@ import {
 import { fold } from "./fold.ts";
 import { savePosition } from "./positions.ts";
 import {
+  audioTrack,
   book,
   bookFile,
   type LocalDb,
@@ -31,6 +35,7 @@ import {
 } from "./schema.ts";
 import { wipe } from "./sync.ts";
 import { localCopy } from "./test/fixture.ts";
+import { subscribe } from "./version.ts";
 
 const me = "me";
 let created = 0;
@@ -483,5 +488,172 @@ describe("which tracks still need fetching", () => {
         { name: "1.mp3", size: 200 },
       ]),
     ).toEqual([tracks[1]]);
+  });
+});
+
+describe("pruning missing downloads from SQLite", () => {
+  const addTracks = (
+    db: LocalDb,
+    fileId: string,
+    tracks: { position: number; path: string; size?: number }[],
+  ) => {
+    for (const track of tracks) {
+      db.insert(audioTrack)
+        .values({
+          id: `${fileId}:${track.position}`,
+          fileId,
+          position: track.position,
+          title: `Track ${track.position}`,
+          path: track.path,
+          duration: 60_000,
+          size: track.size ?? 100,
+        })
+        .run();
+    }
+  };
+
+  test("deletes missing e-book rows, notifies subscribers, and lets automatic downloads re-fetch them", () => {
+    const db = localCopy();
+    addBook(db, "Restored");
+    addFile(db, "Restored", "epub");
+    setStatus(db, "Restored", "reading");
+    recordDownload(db, { ...target("Restored.epub"), how: "auto" });
+
+    addBook(db, "Present");
+    addFile(db, "Present", "epub");
+    recordDownload(db, { ...target("Present.epub"), how: "hand" });
+
+    addBook(db, "Declined");
+    addFile(db, "Declined", "epub");
+    declineDownload(db, target("Declined.epub"));
+
+    const listener = vi.fn();
+    const unsub = subscribe(listener);
+    try {
+      const pruned = pruneMissingDownloads(db, {
+        hasFile: (name) => name === "Present.epub.epub",
+        audiobookTracks: () => null,
+      });
+      expect(pruned).toEqual(["Restored.epub"]);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(isDownloaded(db, "Restored.epub")).toBe(false);
+      expect(findDownload(db, "Restored.epub")).toBeNull();
+      expect(isDownloaded(db, "Present.epub")).toBe(true);
+      expect(findDownload(db, "Declined.epub")?.how).toBe("declined");
+      expect(fetched(db)).toEqual(["Restored.epub"]);
+    } finally {
+      unsub();
+    }
+  });
+
+  test("prunes an audiobook whose folder or any expected track is missing on disk", () => {
+    const db = localCopy();
+    for (const title of ["NoFolder", "Partial", "Complete"]) {
+      addBook(db, title);
+      addFile(db, title, "audio");
+      addTracks(db, `${title}.audio`, [
+        { position: 0, path: "01.mp3" },
+        { position: 1, path: "02.m4a" },
+      ]);
+      recordDownload(db, { ...target(`${title}.audio`), how: "hand" });
+    }
+
+    const pruned = pruneMissingDownloads(db, {
+      hasFile: () => false,
+      audiobookTracks: (fileId) => {
+        if (fileId === "Partial.audio") return new Set(["0.mp3"]);
+        if (fileId === "Complete.audio") return new Set(["0.mp3", "1.m4a"]);
+        return null;
+      },
+    });
+    expect(pruned.sort()).toEqual(["NoFolder.audio", "Partial.audio"]);
+    expect(isDownloaded(db, "NoFolder.audio")).toBe(false);
+    expect(isDownloaded(db, "Partial.audio")).toBe(false);
+    expect(isDownloaded(db, "Complete.audio")).toBe(true);
+  });
+
+  test("does not notify subscribers when every downloaded file is present on disk", () => {
+    const db = localCopy();
+    addBook(db, "Present");
+    addFile(db, "Present", "epub");
+    recordDownload(db, { ...target("Present.epub"), how: "hand" });
+
+    const listener = vi.fn();
+    const unsub = subscribe(listener);
+    try {
+      expect(
+        pruneMissingDownloads(db, {
+          hasFile: (name) => name === "Present.epub.epub",
+          audiobookTracks: () => null,
+        }),
+      ).toEqual([]);
+      expect(listener).not.toHaveBeenCalled();
+    } finally {
+      unsub();
+    }
+  });
+});
+
+describe("cleaning stale files from an audiobook .part folder", () => {
+  const tracks = [
+    { position: 0, ext: "m4a" },
+    { position: 1, ext: "m4a" },
+  ];
+
+  test("returns stale tracks with old extensions, extra positions, or leftover part files", () => {
+    expect(
+      extraTrackFiles(tracks, [
+        "0.m4a",
+        "1.m4a",
+        "0.mp3",
+        "2.m4a",
+        "1.m4a.part",
+      ]),
+    ).toEqual(["0.mp3", "2.m4a", "1.m4a.part"]);
+  });
+
+  test("returns nothing when every entry matches an expected track", () => {
+    expect(extraTrackFiles(tracks, ["0.m4a", "1.m4a"])).toEqual([]);
+  });
+});
+
+describe("classifying download transfer errors", () => {
+  test("triggers onUnauthorized and returns cancelled on HTTP 401", () => {
+    const onUnauthorized = vi.fn();
+    expect(
+      classifyDownloadError(
+        new Error("Unable to download file: status 401"),
+        onUnauthorized,
+      ),
+    ).toBe("cancelled");
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  test("returns refused on other HTTP error statuses without expiring the session", () => {
+    const onUnauthorized = vi.fn();
+    expect(
+      classifyDownloadError(
+        new Error("Download failed with status 404"),
+        onUnauthorized,
+      ),
+    ).toBe("refused");
+    expect(
+      classifyDownloadError(
+        new Error("Download failed with status 500"),
+        onUnauthorized,
+      ),
+    ).toBe("refused");
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  test("returns unreachable on network errors without a status", () => {
+    const onUnauthorized = vi.fn();
+    expect(
+      classifyDownloadError(
+        new Error("The Internet connection appears to be offline."),
+        onUnauthorized,
+      ),
+    ).toBe("unreachable");
+    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 });

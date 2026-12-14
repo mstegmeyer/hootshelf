@@ -3,13 +3,16 @@ import { useSyncExternalStore } from "react";
 import { createApi } from "../../data/api.ts";
 import { getAudiobook } from "../../data/audiobooks.ts";
 import {
+  classifyDownloadError,
   type DownloadTarget,
   type DownloadWay,
   declineAllDownloads,
   declineDownload,
   downloadedFileNames,
+  extraTrackFiles,
   findDownload,
   forgetDownload,
+  pruneMissingDownloads,
   recordDownload,
   tracksToFetch,
 } from "../../data/downloads.ts";
@@ -31,7 +34,7 @@ type Transfer = {
   done: Promise<DownloadResult>;
 };
 
-const folder = new Directory(Paths.document, "ebooks");
+const folder = new Directory(Paths.document, "downloads");
 let folderReady = false;
 let swept = false;
 let generation = 0;
@@ -50,26 +53,79 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** One-time migration from the legacy `Documents/ebooks/` folder to `Documents/downloads/`. */
+function migrateLegacyFolder() {
+  try {
+    const legacy = new Directory(Paths.document, "ebooks");
+    if (!legacy.exists) return;
+    if (!folder.exists) {
+      legacy.rename("downloads");
+      return;
+    }
+    for (const entry of legacy.list()) {
+      const target =
+        entry instanceof Directory
+          ? new Directory(folder, entry.name)
+          : new File(folder, entry.name);
+      if (!target.exists) entry.moveSync(target);
+    }
+    deleteIfThere(legacy);
+  } catch {
+    // Left for the next launch.
+  }
+}
+
 function prepareFolder() {
   if (folderReady && folder.exists) return;
+  migrateLegacyFolder();
   folder.create({ idempotent: true, intermediates: true });
   excludeFromBackup(folder.uri);
   folderReady = true;
   sweepFolder();
 }
 
+/** Ensures the downloads folder is migrated, excluded from backups, and reconciled with SQLite once per launch. */
+export function prepareDownloads() {
+  prepareFolder();
+}
+
 /**
- * Once per launch: deletes what the table does not know, such as a part left
- * when the app was killed mid-transfer or a file moved into place just before
- * a crash. A running transfer's part stays.
+ * Once per launch: reconciles SQLite and disk in both directions. Removes
+ * `download` rows whose expected file or audiobook tracks are missing on disk
+ * (such as after a device restore), and deletes unknown disk entries (such as
+ * a part left after a crash). A running transfer's part stays.
  */
 function sweepFolder() {
   if (swept) return;
   swept = true;
   try {
+    const entries = folder.list();
+    const files = new Set(
+      entries
+        .filter((entry): entry is File => entry instanceof File)
+        .map((entry) => entry.name),
+    );
+    const dirs = new Map(
+      entries
+        .filter((entry): entry is Directory => entry instanceof Directory)
+        .map((entry) => [entry.name, entry]),
+    );
+    pruneMissingDownloads(localDb, {
+      hasFile: (name) => files.has(name),
+      audiobookTracks: (fileId) => {
+        const dir = dirs.get(fileId);
+        if (!dir) return null;
+        return new Set(
+          dir
+            .list()
+            .filter((entry): entry is File => entry instanceof File)
+            .map((entry) => entry.name),
+        );
+      },
+    });
     const keep = downloadedFileNames(localDb);
     for (const { part } of transfers.values()) keep.add(part);
-    for (const entry of folder.list()) {
+    for (const entry of entries) {
       if (!keep.has(entry.name)) deleteIfThere(entry);
     }
   } catch {
@@ -94,6 +150,7 @@ function deleteIfThere(entry: File | Directory) {
 
 /** The downloaded file's address on the device, or null when it is not there. */
 export function downloadedFileUri(fileId: string): string | null {
+  prepareFolder();
   const row = findDownload(localDb, fileId);
   if (row === null || row.how === "declined") return null;
   const copy = copyOf(fileId, row.format);
@@ -105,6 +162,7 @@ export function trackUri(
   fileId: string,
   track: { position: number; ext: string },
 ): string | null {
+  prepareFolder();
   const row = findDownload(localDb, fileId);
   if (row === null || row.how === "declined" || row.format !== "audio") {
     return null;
@@ -168,6 +226,7 @@ export async function fetchFile(
   how: DownloadWay,
   server: string,
   token: string,
+  onUnauthorized: () => void = () => {},
 ): Promise<DownloadResult> {
   let running = transfers.get(file.fileId);
   // An aborted transfer that has not settled yet is not joined: its answer would be "cancelled".
@@ -202,10 +261,13 @@ export async function fetchFile(
   transfers.set(file.fileId, transfer);
   notify();
   const run = file.format === "audio" ? transferAudiobook : transferFile;
-  transfer.done = run(file, transfer, server, token).finally(() => {
-    if (transfers.get(file.fileId) === transfer) transfers.delete(file.fileId);
-    notify();
-  });
+  transfer.done = run(file, transfer, server, token, onUnauthorized).finally(
+    () => {
+      if (transfers.get(file.fileId) === transfer)
+        transfers.delete(file.fileId);
+      notify();
+    },
+  );
   return transfer.done;
 }
 
@@ -214,6 +276,7 @@ async function transferFile(
   transfer: Transfer,
   server: string,
   token: string,
+  onUnauthorized: () => void,
 ): Promise<DownloadResult> {
   const started = generation;
   let part: File | undefined;
@@ -262,8 +325,7 @@ async function transferFile(
   } catch (error) {
     if (part) deleteIfThere(part);
     if (transfer.controller.signal.aborted) return "cancelled";
-    // expo-file-system says only this much about an answer it refused.
-    return /status \d+/.test(String(error)) ? "refused" : "unreachable";
+    return classifyDownloadError(error, onUnauthorized);
   }
 }
 
@@ -278,6 +340,7 @@ async function transferAudiobook(
   transfer: Transfer,
   server: string,
   token: string,
+  onUnauthorized: () => void,
 ): Promise<DownloadResult> {
   const started = generation;
   const audiobook = getAudiobook(localDb, file.fileId);
@@ -328,13 +391,20 @@ async function transferAudiobook(
       received += track.size;
       report(received);
     }
-    const incomplete = tracksToFetch(
-      audiobook.tracks,
-      sizeOfEntries(partFolder.list()),
-    );
+    const entries = partFolder.list();
+    const incomplete = tracksToFetch(audiobook.tracks, sizeOfEntries(entries));
     if (incomplete.length > 0) return "refused";
     // An open player keeps its copy; the next pass after it closed fetches again.
     if (held.has(file.fileId)) return "cancelled";
+    const stale = new Set(
+      extraTrackFiles(
+        audiobook.tracks,
+        entries.map((entry) => entry.name),
+      ),
+    );
+    for (const entry of entries) {
+      if (stale.has(entry.name)) deleteIfThere(entry);
+    }
     const final = new Directory(folder, file.fileId);
     deleteIfThere(final);
     deletePart = false;
@@ -343,10 +413,10 @@ async function transferAudiobook(
     return "downloaded";
   } catch (error) {
     if (transfer.controller.signal.aborted) return "cancelled";
-    const refused = /status \d+/.test(String(error));
-    // A lost connection keeps the tracks fetched so far for the next try.
-    deletePart = refused;
-    return refused ? "refused" : "unreachable";
+    const outcome = classifyDownloadError(error, onUnauthorized);
+    // A lost connection or expired session keeps the tracks fetched so far for the next try.
+    deletePart = outcome === "refused";
+    return outcome;
   } finally {
     if (deletePart) deleteIfThere(partFolder);
   }
@@ -374,6 +444,7 @@ function discardFolder() {
   generation++;
   for (const { controller } of transfers.values()) controller.abort();
   deleteIfThere(folder);
+  deleteIfThere(new Directory(Paths.document, "ebooks"));
   folderReady = false;
 }
 

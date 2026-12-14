@@ -5,6 +5,7 @@ export default defineConfig({
     include: [
       "src/data/**/*.test.ts",
       "src/features/books/match-plan.test.ts",
+      "src/features/books/share-file.test.ts",
       "src/features/connect/server.test.ts",
       "src/features/demo/demo.test.ts",
       "src/features/shell/layout.test.ts",

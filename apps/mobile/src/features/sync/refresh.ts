@@ -6,6 +6,7 @@ import { subscribe as subscribeToData } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { downloadThumbnails } from "../books/thumbnails.ts";
 import { downloadAutomatically } from "../downloads/downloads.ts";
+import { prepareDownloads } from "../downloads/files.ts";
 import { getSession, sessionExpired } from "../session/session.ts";
 
 // Read from the copy, so that a relaunch while offline shows what the last
@@ -128,6 +129,7 @@ export function usePullToRefresh() {
 /** Refreshes when the signed-in app starts and whenever it comes back to the foreground. */
 export function useRefreshTriggers() {
   useEffect(() => {
+    prepareDownloads();
     refresh();
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") refresh();

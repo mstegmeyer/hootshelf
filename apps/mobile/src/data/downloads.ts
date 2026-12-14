@@ -1,4 +1,5 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
+import { getAudiobook } from "./audiobooks.ts";
 import { listCurrent } from "./reading.ts";
 import {
   book,
@@ -303,4 +304,76 @@ export function tracksToFetch<Track extends TrackFile>(
   return tracks.filter(
     ({ position, ext, size }) => sizes.get(`${position}.${ext}`) !== size,
   );
+}
+
+/** Entry names in an audiobook's `.part` folder that do not belong to `tracks`. */
+export function extraTrackFiles(
+  tracks: readonly Pick<TrackFile, "position" | "ext">[],
+  entryNames: readonly string[],
+): string[] {
+  const expected = new Set(
+    tracks.map(({ position, ext }) => `${position}.${ext}`),
+  );
+  return entryNames.filter((name) => !expected.has(name));
+}
+
+/**
+ * Reconciles the `download` table against what is on disk: deletes any
+ * non-declined row whose expected file (or audiobook folder and all of its
+ * tracks) is missing, and notifies subscribers when at least one row was
+ * removed. Returns the removed file ids.
+ */
+export function pruneMissingDownloads(
+  db: LocalDb,
+  disk: {
+    hasFile: (name: string) => boolean;
+    audiobookTracks: (fileId: string) => ReadonlySet<string> | null;
+  },
+): string[] {
+  const rows = db
+    .select()
+    .from(download)
+    .all()
+    .filter((row) => row.how !== "declined");
+  const missing: string[] = [];
+  for (const row of rows) {
+    if (row.format === "audio") {
+      const present = disk.audiobookTracks(row.fileId);
+      if (present === null) {
+        missing.push(row.fileId);
+        continue;
+      }
+      const audiobook = getAudiobook(db, row.fileId);
+      if (
+        audiobook?.tracks.some((t) => !present.has(`${t.position}.${t.ext}`))
+      ) {
+        missing.push(row.fileId);
+      }
+    } else if (!disk.hasFile(`${row.fileId}.${row.format}`)) {
+      missing.push(row.fileId);
+    }
+  }
+  if (missing.length > 0) {
+    db.delete(download).where(inArray(download.fileId, missing)).run();
+    dataChanged();
+  }
+  return missing;
+}
+
+/**
+ * Classifies an error thrown by `File.downloadFileAsync`. HTTP 401 notifies
+ * `onUnauthorized` and resolves as `"cancelled"` instead of `"refused"`.
+ */
+export function classifyDownloadError(
+  error: unknown,
+  onUnauthorized: () => void,
+): "cancelled" | "refused" | "unreachable" {
+  // expo-file-system says only this much about an answer it refused.
+  const match = /status (\d+)/.exec(String(error));
+  if (!match) return "unreachable";
+  if (Number(match[1]) === 401) {
+    onUnauthorized();
+    return "cancelled";
+  }
+  return "refused";
 }
