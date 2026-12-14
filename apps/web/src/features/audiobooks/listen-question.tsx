@@ -1,6 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogContent } from "../../components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+} from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 
 export type Question = "start" | "again" | "pickUp";
@@ -43,7 +47,10 @@ export function ListenQuestion({
         >
           <p className="text-sm">{text[question]}</p>
           <FormError>{error}</FormError>
-          <div className="flex flex-wrap justify-end gap-2">
+          <DialogFooter>
+            <Button disabled={pending} onClick={() => onAnswer("start")}>
+              {action[question]}
+            </Button>
             <Button
               variant="secondary"
               disabled={pending}
@@ -51,10 +58,7 @@ export function ListenQuestion({
             >
               {t("player.justLooking")}
             </Button>
-            <Button disabled={pending} onClick={() => onAnswer("start")}>
-              {action[question]}
-            </Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       )}
     </Dialog>

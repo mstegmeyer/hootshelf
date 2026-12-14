@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
@@ -95,13 +96,11 @@ export function AddLocationDialog({
           <FormError>
             {create.error ? errorMessage(create.error) : undefined}
           </FormError>
-          <Button
-            type="submit"
-            disabled={create.isPending}
-            className="self-start"
-          >
-            {t("addSubmit")}
-          </Button>
+          <DialogFooter>
+            <Button type="submit" disabled={create.isPending}>
+              {t("addSubmit")}
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
@@ -81,13 +82,11 @@ export function ResetPasswordDialog({
             <FormError>
               {reset.error ? errorMessage(reset.error) : undefined}
             </FormError>
-            <Button
-              type="submit"
-              disabled={reset.isPending}
-              className="self-start"
-            >
-              {t("common:form.save")}
-            </Button>
+            <DialogFooter>
+              <Button type="submit" disabled={reset.isPending}>
+                {t("common:form.save")}
+              </Button>
+            </DialogFooter>
           </form>
         )}
       </DialogContent>

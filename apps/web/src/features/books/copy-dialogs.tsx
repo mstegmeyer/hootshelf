@@ -12,6 +12,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
@@ -129,9 +130,11 @@ export function AddCopyDialog({
           <FormError>
             {add.error ? errorMessage(add.error) : undefined}
           </FormError>
-          <Button type="submit" disabled={add.isPending} className="self-start">
-            {t("copies.addSubmit")}
-          </Button>
+          <DialogFooter>
+            <Button type="submit" disabled={add.isPending}>
+              {t("copies.addSubmit")}
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -179,13 +182,11 @@ export function MoveCopyDialog({
           <FormError>
             {move.error ? errorMessage(move.error) : undefined}
           </FormError>
-          <Button
-            type="submit"
-            disabled={move.isPending}
-            className="self-start"
-          >
-            {t("copies.save")}
-          </Button>
+          <DialogFooter>
+            <Button type="submit" disabled={move.isPending}>
+              {t("copies.save")}
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -233,14 +234,14 @@ export function RemoveCopyDialog({
         <FormError>
           {remove.error ? errorMessage(remove.error) : undefined}
         </FormError>
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
-          </DialogClose>
+        <DialogFooter>
           <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("copies.removeSubmit")}
           </Button>
-        </div>
+          <DialogClose asChild>
+            <Button variant="secondary">{t("common:form.cancel")}</Button>
+          </DialogClose>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

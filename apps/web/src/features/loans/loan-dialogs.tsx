@@ -8,6 +8,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import {
@@ -92,13 +93,11 @@ export function ReturnDialog({
           <FormError>
             {markReturned.error ? errorMessage(markReturned.error) : undefined}
           </FormError>
-          <Button
-            type="submit"
-            disabled={markReturned.isPending}
-            className="self-start"
-          >
-            {t("markReturned")}
-          </Button>
+          <DialogFooter>
+            <Button type="submit" disabled={markReturned.isPending}>
+              {t("markReturned")}
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -313,13 +312,11 @@ function EditLoanForm({ loan, onDone }: { loan: Loan; onDone: () => void }) {
         maxLength={500}
       />
       <FormError>{save.error ? errorMessage(save.error) : undefined}</FormError>
-      <Button
-        type="submit"
-        disabled={!name || save.isPending}
-        className="self-start"
-      >
-        {t("edit.save")}
-      </Button>
+      <DialogFooter>
+        <Button type="submit" disabled={!name || save.isPending}>
+          {t("edit.save")}
+        </Button>
+      </DialogFooter>
     </form>
   );
 }
@@ -353,14 +350,14 @@ function DeleteLoanDialog({ loan, open, onOpenChange }: DialogProps) {
         <FormError>
           {remove.error ? errorMessage(remove.error) : undefined}
         </FormError>
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
-          </DialogClose>
+        <DialogFooter>
           <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("delete.submit")}
           </Button>
-        </div>
+          <DialogClose asChild>
+            <Button variant="secondary">{t("common:form.cancel")}</Button>
+          </DialogClose>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

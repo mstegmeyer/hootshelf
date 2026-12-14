@@ -8,6 +8,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
@@ -168,10 +169,7 @@ export function useEbookUpload(book: BookDetail) {
             />
           )}
           <UploadError error={error} />
-          <div className="flex flex-wrap justify-end gap-2">
-            <DialogClose asChild>
-              <Button variant="secondary">{t("common:form.cancel")}</Button>
-            </DialogClose>
+          <DialogFooter>
             <Button
               disabled={upload.isPending}
               onClick={() =>
@@ -180,7 +178,10 @@ export function useEbookUpload(book: BookDetail) {
             >
               {t("upload.replace")}
             </Button>
-          </div>
+            <DialogClose asChild>
+              <Button variant="secondary">{t("common:form.cancel")}</Button>
+            </DialogClose>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
@@ -329,14 +330,14 @@ function RemoveFileDialog({
         <FormError>
           {remove.error ? errorMessage(remove.error) : undefined}
         </FormError>
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
-          </DialogClose>
+        <DialogFooter>
           <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
             {file.missing ? t("ebook.removeMissing") : t("ebook.removeSubmit")}
           </Button>
-        </div>
+          <DialogClose asChild>
+            <Button variant="secondary">{t("common:form.cancel")}</Button>
+          </DialogClose>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

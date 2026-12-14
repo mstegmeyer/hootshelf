@@ -2,7 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogContent } from "../../components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+} from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { audiobookOf } from "../audiobooks/queries";
@@ -92,13 +96,11 @@ export function EditBookDialog({
               </>
             )}
           </FormError>
-          <Button
-            type="submit"
-            disabled={save.isPending}
-            className="mt-2 self-end"
-          >
-            {t("common:form.save")}
-          </Button>
+          <DialogFooter className="mt-2">
+            <Button type="submit" disabled={save.isPending}>
+              {t("common:form.save")}
+            </Button>
+          </DialogFooter>
         </BookForm>
       </DialogContent>
     </Dialog>

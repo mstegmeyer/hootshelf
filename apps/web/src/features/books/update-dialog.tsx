@@ -1,7 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogClose, DialogContent } from "../../components/ui/dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+} from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
 import { invalidate } from "../../lib/query-keys";
@@ -55,14 +60,14 @@ export function UpdateFromCatalogueDialog({
                 ? t("lookup.unavailable")
                 : errorMessage(update.error))}
         </FormError>
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
-          </DialogClose>
+        <DialogFooter>
           <Button disabled={update.isPending} onClick={() => update.mutate()}>
             {t("update.submit")}
           </Button>
-        </div>
+          <DialogClose asChild>
+            <Button variant="secondary">{t("common:form.cancel")}</Button>
+          </DialogClose>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
