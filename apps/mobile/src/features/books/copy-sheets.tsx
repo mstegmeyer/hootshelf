@@ -3,41 +3,14 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getBook } from "../../data/library.ts";
-import { listLocations } from "../../data/locations.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Field, PrimaryButton } from "../connect/form-controls.tsx";
-import { formatPath } from "../locations/path.ts";
+import { LocationRow } from "../locations/location-row.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
-import { ChoiceRow } from "../shell/choice-row.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { type CopyFormat, FormatRow } from "./ownership.tsx";
-
-function LocationRow({
-  value,
-  onChange,
-}: {
-  value: string | null;
-  onChange: (value: string | null) => void;
-}) {
-  const { t } = useTranslation("books");
-  const locations = useLocalData(listLocations);
-  return (
-    <ChoiceRow
-      label={t("copies.location")}
-      value={value}
-      choices={[
-        { value: null, label: t("copies.noLocation") },
-        ...locations.map((node) => ({
-          value: node.id,
-          label: formatPath(node.path),
-        })),
-      ]}
-      onChange={onChange}
-    />
-  );
-}
 
 /** A change to the book's copies that closes the sheet once the phone shows it. */
 function useCopyChange(send: () => Promise<unknown>) {
@@ -86,7 +59,12 @@ export function AddCopySheet() {
         </>
       }
     >
-      <LocationRow value={locationId} onChange={setLocationId} />
+      <LocationRow
+        label={t("copies.location")}
+        noneLabel={t("copies.noLocation")}
+        value={locationId}
+        onChange={setLocationId}
+      />
       <FormatRow value={format} onChange={setFormat} />
       <Field
         label={t("copies.note")}
@@ -144,7 +122,12 @@ export function MoveCopySheet() {
         </>
       }
     >
-      <LocationRow value={locationId} onChange={setLocationId} />
+      <LocationRow
+        label={t("copies.location")}
+        noneLabel={t("copies.noLocation")}
+        value={locationId}
+        onChange={setLocationId}
+      />
     </SheetContent>
   );
 }
