@@ -308,6 +308,30 @@ function assertWithinBook({ page, time }: Reach, totals: Totals) {
 }
 
 /**
+ * Deletes the entry finishing added to a read-through: dated its finish date,
+ * at or beyond the last page or the end of the audio. Earlier entries stay.
+ */
+function deleteFinalEntry(
+  tx: Tx,
+  readThrough: { id: string; endedOn: string | null },
+  { pageCount, duration }: Totals,
+) {
+  if (!readThrough.endedOn || !(pageCount || duration)) return;
+  tx.delete(readingProgress)
+    .where(
+      and(
+        eq(readingProgress.readingId, readThrough.id),
+        eq(readingProgress.date, readThrough.endedOn),
+        or(
+          pageCount ? gte(readingProgress.page, pageCount) : undefined,
+          duration ? gte(readingProgress.time, duration) : undefined,
+        ),
+      ),
+    )
+    .run();
+}
+
+/**
  * Marks the book as read on `date` (null: the user does not remember). On a
  * book already read this changes the finish date. With a date and a known
  * total the read-through ends with a progress entry at the end of the book, in
@@ -360,23 +384,8 @@ export function finish(
     } else {
       id = current.id;
       // The final entry follows the finish date when that changes.
-      if (
-        current.status === "read" &&
-        current.endedOn &&
-        (pageCount || duration)
-      ) {
-        tx.delete(readingProgress)
-          .where(
-            and(
-              eq(readingProgress.readingId, id),
-              eq(readingProgress.date, current.endedOn),
-              or(
-                pageCount ? gte(readingProgress.page, pageCount) : undefined,
-                duration ? gte(readingProgress.time, duration) : undefined,
-              ),
-            ),
-          )
-          .run();
+      if (current.status === "read") {
+        deleteFinalEntry(tx, current, { pageCount, duration });
       }
       tx.update(reading)
         .set({ status: "read", endedOn: input.date })
@@ -407,6 +416,40 @@ export function finish(
         .values({ readingId: id, date: input.date, [unit]: total })
         .run();
     }
+  });
+}
+
+/**
+ * Undoes finishing: the current read-through, which must be read, gets
+ * `status` again, loses its finish date and the final entry finishing added.
+ */
+export function reopen(
+  db: Db,
+  userId: string,
+  bookId: string,
+  status: "want" | "reading",
+  { ifCurrent }: Pick<Replay, "ifCurrent"> = {},
+) {
+  db.transaction((tx) => {
+    const found = findBook(tx, bookId);
+    const [current] = readThroughs(tx, userId, bookId);
+    // Already applied: the client sent the same change again.
+    if (
+      ifCurrent &&
+      current?.id === ifCurrent.id &&
+      current.status === status
+    ) {
+      return;
+    }
+    assertSeen(current, ifCurrent);
+    if (current?.status !== "read") {
+      throw new ApiError(409, "not_finished", "The book is not finished");
+    }
+    deleteFinalEntry(tx, current, found);
+    tx.update(reading)
+      .set({ status, endedOn: null })
+      .where(eq(reading.id, current.id))
+      .run();
   });
 }
 

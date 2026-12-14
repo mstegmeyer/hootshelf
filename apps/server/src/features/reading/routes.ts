@@ -15,6 +15,7 @@ import {
   listCurrent,
   listFinished,
   listWanted,
+  reopen,
   setStartDate,
   setStatus,
 } from "./service.ts";
@@ -360,6 +361,33 @@ export const readingRoutes = createRouter()
       const { bookId } = c.req.valid("param");
       const { id } = c.var.user;
       finish(c.var.db, id, bookId, c.req.valid("json"));
+      return c.json(getMyReading(c.var.db, id, bookId), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/books/{bookId}/reopen",
+      tags: ["Reading"],
+      summary: "Undo marking the book as read",
+      description:
+        "Gives the current read-through `status` again in place of `read`, forgets its finish date and deletes the final progress entry that `finish` added (dated the finish date, on the last page or at the end of the audio); earlier entries stay. Only while the current read-through is read, otherwise 409 `not_finished`. Follows the rules for sending a change again: with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
+      request: {
+        params: BookParams,
+        ...jsonBody(
+          z.object({
+            status: z.enum(["want", "reading"]),
+            ifCurrent: CurrentSeen,
+          }),
+        ),
+      },
+      responses: { 200: json(MyReading, "The new state"), ...errors },
+    }),
+    (c) => {
+      const { bookId } = c.req.valid("param");
+      const { id } = c.var.user;
+      const { status, ifCurrent } = c.req.valid("json");
+      reopen(c.var.db, id, bookId, status, { ifCurrent });
       return c.json(getMyReading(c.var.db, id, bookId), 200);
     },
   )

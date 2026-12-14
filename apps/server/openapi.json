@@ -583,6 +583,7 @@
                   "reading_changed",
                   "not_reading",
                   "already_finished",
+                  "not_finished",
                   "beyond_last_page",
                   "beyond_end",
                   "no_duration",
@@ -6533,6 +6534,117 @@
           }
         },
         "summary": "Record the page or time reached",
+        "tags": ["Reading"]
+      }
+    },
+    "/api/v1/reading/books/{bookId}/reopen": {
+      "post": {
+        "description": "Gives the current read-through `status` again in place of `read`, forgets its finish date and deletes the final progress entry that `finish` added (dated the finish date, on the last page or at the end of the audio); earlier entries stay. Only while the current read-through is read, otherwise 409 `not_finished`. Follows the rules for sending a change again: with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ifCurrent": {
+                    "description": "The current read-through the client saw when the user made the change; null for none",
+                    "nullable": true,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": ["want", "reading", "read", "abandoned"],
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "status"],
+                    "type": "object"
+                  },
+                  "status": {
+                    "enum": ["want", "reading"],
+                    "type": "string"
+                  }
+                },
+                "required": ["status"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReading"
+                }
+              }
+            },
+            "description": "The new state"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Undo marking the book as read",
         "tags": ["Reading"]
       }
     },
