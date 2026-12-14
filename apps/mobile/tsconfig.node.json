@@ -13,6 +13,8 @@
     "src/features/connect/server.ts",
     "src/features/connect/server.test.ts",
     "src/features/demo/demo.ts",
+    "src/features/library/grid-book-text.ts",
+    "src/features/library/grid-book-text.test.ts",
     "src/features/shell/layout.ts",
     "src/features/shell/layout.test.ts",
     "src/features/reader/moves.ts",
