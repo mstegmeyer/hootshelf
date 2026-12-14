@@ -7,6 +7,10 @@ updates:
       day: monday
       time: "08:00"
       timezone: Europe/Berlin
+    ignore:
+      # NODE_VERSION in Dockerfile stays synced with devEngines.runtime in
+      # package.json (checked in CI by scripts/check-dockerfile-sync.mjs).
+      - dependency-name: "node"
 
   - package-ecosystem: npm
     directory: /
@@ -16,6 +20,25 @@ updates:
       time: "08:00"
       timezone: Europe/Berlin
     open-pull-requests-limit: 10
+    ignore:
+      # Expo SDK pins compatible React Native and native module minor/major
+      # versions; upgrade them together with `expo install --fix`.
+      - dependency-name: "react-native"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+      - dependency-name: "react-native-*"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+      - dependency-name: "expo"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+      - dependency-name: "expo-*"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
     groups:
       production-dependencies:
         dependency-type: production

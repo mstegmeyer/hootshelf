@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -17,73 +17,236 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
       # pnpm lint's checks, reported as annotations on the lines they concern.
       - run: pnpm exec biome ci .
       - run: pnpm typecheck
+      - name: Check version parity and Dockerfile sync
+        run: |
+          node scripts/check-version-parity.mjs
+          node scripts/check-dockerfile-sync.mjs
+          node --test scripts/checks.test.mjs
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
 
   # Unit and integration tests of every package: the server's API on a real
   # database, the phone's queries against the real server, the web app's logic,
   # and the migrations against schema.ts and against data of earlier versions.
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
-  migrations:
+  docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Build image with Buildx GHA cache
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          load: true
+          tags: |
+            hootshelf:head
+            ghcr.io/mstegmeyer/hootshelf:latest
+          cache-from: type=gha,scope=docker
+          cache-to: type=gha,mode=max,scope=docker
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: hootshelf:head
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+      # Starts the Compose example with the built image, so the documented
+      # quick start stays working without rebuilding from scratch.
+      - name: Smoke-test Docker Compose setup
+        run: |
+          docker compose up --detach --no-build --wait
+          curl --fail --silent --show-error http://localhost:3000/api/v1/health
+          curl --fail --silent --show-error http://localhost:3000/library | grep '<div id="root">'
+          docker compose down --volumes
+      - name: Smoke-test DEMO=on mode
+        run: |
+          docker run --detach --name demo --publish 3000:3000 --env DEMO=on hootshelf:head
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
+            http://localhost:3000/api/v1/health
+          curl --fail --silent --show-error http://localhost:3000/library | grep '<div id="root">'
+          docker stop demo
+          docker rm demo
+      - if: failure()
+        run: |
+          docker compose logs || true
+          docker logs demo || true
+
+  migrations:
+    needs: [docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       # A database runs each migration once, so a migration that reached main
       # must stay as it is: a fix needs a new one.
       - name: Check that merged migrations are unchanged
-        run: >-
-          git diff --exit-code --diff-filter=DMR --name-status "$BASE" HEAD --
-          apps/server/drizzle ':!apps/server/drizzle/meta/_journal.json'
+        run: |
+          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ]; then
+            git diff --exit-code --diff-filter=DMR --name-status "$BASE" HEAD -- \
+              apps/server/drizzle ':!apps/server/drizzle/meta/_journal.json'
+          fi
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       # What an update of the Docker image does: this version opens a library
-      # that the latest release filled through its own API.
-      - name: Build the latest release and this version
+      # that the latest stable release filled through its own API.
+      - name: Build the latest stable release
         run: |
-          release=$(git tag --list 'v*' --sort=-version:refname | head -n 1)
-          git archive "$release" | docker build --tag hootshelf:release -
-          docker build --tag hootshelf:head .
+          release=$(git tag --list 'v*' --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)
+          echo "Testing upgrade from $release"
+          git archive "$release" | docker buildx build --load \
+            --cache-from type=gha,scope=docker-release \
+            --cache-to type=gha,mode=max,scope=docker-release \
+            --tag hootshelf:release -
+      # Reuses the Buildx cache populated by the docker job.
+      - name: Build this version from cache
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          load: true
+          tags: hootshelf:head
+          cache-from: type=gha,scope=docker
       - name: Fill a library with the release
         id: release
         run: |
-          docker run --detach --name release --publish 3000:3000 --volume data:/data hootshelf:release
+          docker run --detach --name release --publish 3000:3000 \
+            --volume data:/data --volume ebook:/ebook --volume audiobook:/audiobook \
+            hootshelf:release
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
             http://localhost:3000/api/v1/health
           token=$(curl --fail --silent --show-error --dump-header - --output /dev/null \
             --json '{"name":"Admin","email":"admin@example.com","password":"password123"}' \
             http://localhost:3000/api/v1/setup | sed -n 's/^set-auth-token: *//Ip' | tr -d '\r')
-          curl --fail --silent --show-error --header "authorization: Bearer $token" \
+          auth="authorization: Bearer $token"
+
+          # Create a print book with a copy, cover, loan, and reading progress.
+          book_json=$(curl --fail --silent --show-error --header "$auth" \
             --json '{"title":"Dune","authors":["Frank Herbert"],"copy":{}}' \
-            http://localhost:3000/api/v1/books
+            http://localhost:3000/api/v1/books)
+          book_id=$(printf '%s' "$book_json" | jq -r '.id')
+          copy_id=$(printf '%s' "$book_json" | jq -r '.copies[0].id')
+
+          curl --fail --silent --show-error --header "$auth" \
+            --request PUT --form "file=@apps/mobile/assets/icon.png" \
+            "http://localhost:3000/api/v1/books/$book_id/cover" >/dev/null
+
+          # Seed an e-book and an audiobook using whichever upload API the
+          # released image supports (unified /api/v1/uploads or pre-1.0 routes).
+          ebook_file="apps/server/demo/franz-kafka_die-verwandlung.epub"
+          audio_file="apps/server/src/features/audiobooks/fixtures/01 one.mp3"
+          ebook_size=$(stat -c %s "$ebook_file")
+          audio_size=$(stat -c %s "$audio_file")
+
+          probe_status=$(curl --silent --output /tmp/upload_probe.json --write-out '%{http_code}' \
+            --header "$auth" --request POST http://localhost:3000/api/v1/uploads)
+          if [ "$probe_status" = "201" ]; then
+            ebook_upload=$(jq -r '.id' /tmp/upload_probe.json)
+            curl --fail --silent --show-error --header "$auth" --request PUT \
+              --header "content-type: application/octet-stream" \
+              --data-binary "@$ebook_file" \
+              "http://localhost:3000/api/v1/uploads/$ebook_upload/files?name=dune.epub&offset=0&total=$ebook_size" >/dev/null
+            curl --fail --silent --show-error --header "$auth" \
+              --json "{\"upload\":\"$ebook_upload\"}" \
+              "http://localhost:3000/api/v1/books/$book_id/files" >/dev/null
+
+            audio_upload=$(curl --fail --silent --show-error --header "$auth" \
+              --request POST http://localhost:3000/api/v1/uploads | jq -r '.id')
+            curl --fail --silent --show-error --header "$auth" --request PUT \
+              --header "content-type: application/octet-stream" \
+              --data-binary "@$audio_file" \
+              "http://localhost:3000/api/v1/uploads/$audio_upload/files?name=01.mp3&offset=0&total=$audio_size" >/dev/null
+          else
+            curl --fail --silent --show-error --header "$auth" \
+              --form "file=@$ebook_file" \
+              "http://localhost:3000/api/v1/books/$book_id/files" >/dev/null
+
+            audio_upload=$(curl --fail --silent --show-error --header "$auth" \
+              --request POST http://localhost:3000/api/v1/audiobooks/uploads | jq -r '.id')
+            curl --fail --silent --show-error --header "$auth" --request PUT \
+              --header "content-type: application/octet-stream" \
+              --data-binary "@$audio_file" \
+              "http://localhost:3000/api/v1/audiobooks/uploads/$audio_upload/files?name=01.mp3&offset=0&total=$audio_size" >/dev/null
+          fi
+
+          audio_book_id=$(curl --fail --silent --show-error --header "$auth" \
+            --json "{\"title\":\"Audio Tale\",\"authors\":[\"Narrator\"],\"upload\":\"$audio_upload\"}" \
+            http://localhost:3000/api/v1/books | jq -r '.id')
+
+          # Seed a loan and reading progress.
+          curl --fail --silent --show-error --header "$auth" \
+            --json "{\"copyId\":\"$copy_id\",\"contact\":{\"name\":\"Alice\"},\"startedOn\":\"2026-01-10\"}" \
+            http://localhost:3000/api/v1/loans/lent >/dev/null
+          curl --fail --silent --show-error --header "$auth" --request PUT \
+            --json '{"status":"reading","date":"2026-01-10"}' \
+            "http://localhost:3000/api/v1/reading/books/$book_id" >/dev/null
+          curl --fail --silent --show-error --header "$auth" \
+            --json '{"date":"2026-01-11","page":42,"pageCount":200}' \
+            "http://localhost:3000/api/v1/reading/books/$book_id/progress" >/dev/null
+
           docker stop release
           echo "token=$token" >> "$GITHUB_OUTPUT"
+          echo "book_id=$book_id" >> "$GITHUB_OUTPUT"
+          echo "audio_book_id=$audio_book_id" >> "$GITHUB_OUTPUT"
       - name: Open it with this version
         run: |
-          docker run --detach --name head --publish 3000:3000 --volume data:/data hootshelf:head
+          docker run --detach --name head --publish 3000:3000 \
+            --volume data:/data --volume ebook:/ebook --volume audiobook:/audiobook \
+            hootshelf:head
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
             http://localhost:3000/api/v1/health
-          curl --fail --silent --show-error --header "authorization: Bearer $TOKEN" \
-            http://localhost:3000/api/v1/books | grep '"title":"Dune"'
+          auth="authorization: Bearer $TOKEN"
+
+          books=$(curl --fail --silent --show-error --header "$auth" http://localhost:3000/api/v1/books)
+          printf '%s' "$books" | grep '"title":"Dune"' >/dev/null
+          printf '%s' "$books" | grep '"title":"Audio Tale"' >/dev/null
+
+          book_detail=$(curl --fail --silent --show-error --header "$auth" "http://localhost:3000/api/v1/books/$BOOK_ID")
+          cover_url=$(printf '%s' "$book_detail" | jq -r '.coverUrl')
+          ebook_url=$(printf '%s' "$book_detail" | jq -r '.files[] | select(.format == "epub") | .url')
+          [ -n "$cover_url" ] && [ "$cover_url" != "null" ]
+          [ -n "$ebook_url" ] && [ "$ebook_url" != "null" ]
+          curl --fail --silent --show-error --header "$auth" --output /dev/null "http://localhost:3000$cover_url"
+          curl --fail --silent --show-error --header "$auth" --output /dev/null "http://localhost:3000$ebook_url"
+
+          audio_detail=$(curl --fail --silent --show-error --header "$auth" "http://localhost:3000/api/v1/books/$AUDIO_BOOK_ID")
+          audio_file_id=$(printf '%s' "$audio_detail" | jq -r '.files[] | select(.format == "audio") | .id')
+          [ -n "$audio_file_id" ] && [ "$audio_file_id" != "null" ]
+          track_url=$(curl --fail --silent --show-error --header "$auth" \
+            "http://localhost:3000/api/v1/files/$audio_file_id/tracks" | jq -r '.tracks[0].url')
+          [ -n "$track_url" ] && [ "$track_url" != "null" ]
+          curl --fail --silent --show-error --header "$auth" --output /dev/null "http://localhost:3000$track_url"
+
+          curl --fail --silent --show-error --header "$auth" \
+            http://localhost:3000/api/v1/loans/lent | grep '"Alice"' >/dev/null
+          curl --fail --silent --show-error --header "$auth" \
+            "http://localhost:3000/api/v1/reading/books/$BOOK_ID" | grep '"page":42' >/dev/null
         env:
           TOKEN: ${{ steps.release.outputs.token }}
+          BOOK_ID: ${{ steps.release.outputs.book_id }}
+          AUDIO_BOOK_ID: ${{ steps.release.outputs.audio_book_id }}
       - name: Refuse a mount at the old e-book folder
         run: |
           if docker run --rm --volume old:/library hootshelf:head 2> refused.txt; then exit 1; fi
@@ -95,16 +258,17 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
       - name: Read Playwright version
         id: playwright
         run: echo "version=$(pnpm --filter @hootshelf/e2e exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         id: browsers
         with:
           path: ~/.cache/ms-playwright
@@ -115,21 +279,10 @@ jobs:
         run: pnpm --filter @hootshelf/e2e exec playwright install-deps chromium webkit
       - run: pnpm e2e
       - if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: playwright-report
           path: |
             e2e/playwright-report
             e2e/test-results
           retention-days: 14
-
-  docker:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      # Starts the Compose example, so the documented quick start stays working.
-      - run: docker compose up --detach --build --wait
-      - run: curl --fail --silent http://localhost:3000/api/v1/health
-      - run: curl --fail --silent http://localhost:3000/library | grep '<div id="root">'
-      - if: failure()
-        run: docker compose logs
