@@ -9,7 +9,9 @@ import {
   readingProgress,
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+import { bareBook } from "../../test/books.ts";
 import { clientToday as today } from "../../test/dates.ts";
+import type { BookInput } from "../books/service.ts";
 
 type State = {
   current: {
@@ -46,7 +48,12 @@ async function setup() {
     };
   };
   const admin = as(adminToken);
+  /** Without an ownership the book is only in the database, in no list. */
   const addBook = async (input: Record<string, unknown>) => {
+    const owned = ["copy", "borrowedFrom", "wantToRead", "upload"];
+    if (!owned.some((key) => key in input)) {
+      return bareBook(app.db, input as BookInput);
+    }
     const res = await admin.call("/books", "POST", input);
     if (res.status !== 201) throw new Error(JSON.stringify(res.body));
     return res.body.id as string;
@@ -288,6 +295,19 @@ describe("reading status", () => {
     await finish(book, "2026-11-10", 412);
     expect((await call(`/books/${book}`)).body.pageCount).toBe(412);
     expect((await state(book)).current?.page).toBe(412);
+  });
+
+  it("saves the duration when finishing a book without one", async () => {
+    const { addBook, call, state } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    const hours = 3_600_000;
+    const res = await call(`/reading/books/${book}/finish`, "POST", {
+      date: "2026-11-10",
+      duration: 21 * hours,
+    });
+    expect(res.status).toBe(200);
+    expect((await call(`/books/${book}`)).body.duration).toBe(21 * hours);
+    expect((await state(book)).current?.time).toBe(21 * hours);
   });
 
   it("records progress only while reading and within the book", async () => {
@@ -811,10 +831,12 @@ describe("household reading", () => {
     await cleo.finish(book, "2024-08-10");
 
     expect((await call(`/reading/books/${book}/household`)).body).toMatchObject(
-      [
-        { user: { name: "Ben" }, status: "reading", startedOn: today() },
-        { user: { name: "Cleo" }, status: "read", endedOn: "2024-08-10" },
-      ],
+      {
+        items: [
+          { user: { name: "Ben" }, status: "reading", startedOn: today() },
+          { user: { name: "Cleo" }, status: "read", endedOn: "2024-08-10" },
+        ],
+      },
     );
   });
 });

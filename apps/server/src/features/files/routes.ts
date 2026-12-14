@@ -88,6 +88,8 @@ export const filesRoutes = createRouter()
       path: "/{fileId}/tracks",
       tags: ["Files"],
       summary: "List the tracks and chapters of an audiobook",
+      description:
+        "An e-book has no tracks: asking for its tracks gives 400 `not_audiobook`.",
       request: { params: FileParams },
       responses: {
         200: json(AudiobookDetail, "Tracks and chapters"),

@@ -24,7 +24,11 @@ export async function createLocation(
   return res.json();
 }
 
-/** Creates a book; pass `copy` (even `{}`) to put a copy in the library. */
+/**
+ * Creates a book with its one first ownership: `copy` (even `{}`) puts a copy
+ * in the library, `wantToRead` puts it on the reading list and `borrowedFrom`
+ * records a borrowed loan from `borrowedOn`.
+ */
 export async function createBook(
   page: Page,
   book: {
@@ -40,6 +44,9 @@ export async function createBook(
       locationId?: string;
       format?: "paperback" | "hardcover" | "other";
     };
+    wantToRead?: boolean;
+    borrowedFrom?: { name: string } | { id: string };
+    borrowedOn?: string;
   },
 ): Promise<SeededBook> {
   const res = await page.request.post("/api/v1/books", { data: book });

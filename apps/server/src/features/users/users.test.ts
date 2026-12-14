@@ -62,6 +62,7 @@ describe("users", () => {
       "Cleo",
     ]);
     expect(first.nextCursor).toEqual(expect.any(String));
+    expect(first.total).toBe(4);
 
     const second = await (
       await request(`/api/v1/users?limit=3&cursor=${first.nextCursor}`, {
@@ -70,6 +71,7 @@ describe("users", () => {
     ).json();
     expect(second.items.map((u: { name: string }) => u.name)).toEqual(["Dan"]);
     expect(second.nextCursor).toBeNull();
+    expect(second.total).toBe(4);
 
     const bad = await request("/api/v1/users?cursor=garbage", { token });
     expect(bad.status).toBe(400);
@@ -85,7 +87,7 @@ describe("users", () => {
       (await signIn(member.email, member.password)).token ?? "";
 
     const res = await request(`/api/v1/users/${id}/password`, {
-      method: "POST",
+      method: "PUT",
       token,
       body: { password: "new-password" },
     });
@@ -97,11 +99,14 @@ describe("users", () => {
     expect((await signIn(member.email, "new-password")).res.status).toBe(200);
 
     const missing = await request("/api/v1/users/unknown/password", {
-      method: "POST",
+      method: "PUT",
       token,
       body: { password: "new-password" },
     });
     expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({
+      error: { code: "not_found" },
+    });
   });
 
   it("forbids members", async () => {

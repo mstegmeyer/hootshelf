@@ -3,13 +3,16 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  bookFile,
   contact,
+  copy,
   loan,
   reading,
   readingProgress,
   user,
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+import { bareBook } from "../../test/books.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import { deleteBookIfUnreferenced } from "./service.ts";
 import { guessSortKey } from "./sort-key.ts";
@@ -97,11 +100,15 @@ describe("books", () => {
     const invalid = await call("/books", "POST", {
       title: "X",
       isbns: ["0-15-600131-3"],
+      copy: {},
     });
     expect(invalid.status).toBe(400);
-    expect(invalid.body).toMatchObject({
-      error: { code: "validation_failed" },
+    expect(invalid.body).toMatchObject({ error: { code: "invalid_isbn" } });
+    const edited = await call(`/books/${book.id}`, "PATCH", {
+      isbns: ["not an isbn"],
     });
+    expect(edited.status).toBe(400);
+    expect(edited.body).toMatchObject({ error: { code: "invalid_isbn" } });
   });
 
   it("stores the length of an audiobook in milliseconds", async () => {
@@ -127,6 +134,7 @@ describe("books", () => {
     const created = await call("/books", "POST", {
       title: "Rose again",
       isbns: ["0156001314"],
+      copy: {},
     });
     expect(created.status).toBe(409);
     expect(created.body).toMatchObject({
@@ -150,7 +158,7 @@ describe("books", () => {
   it("lists only owned books", async () => {
     const { call, addBook, titles } = await setup();
     await addBook({ title: "Owned" });
-    await call("/books", "POST", { title: "Not owned" });
+    await call("/books", "POST", { title: "Not owned", wantToRead: true });
     expect(await titles()).toEqual(["Owned"]);
   });
 
@@ -190,8 +198,8 @@ describe("books", () => {
     expect(await titles(`locationId=${shelf.id}`)).toEqual(["On shelf"]);
   });
 
-  it("filters by availability", async () => {
-    const { addBook, call, titles, lend } = await setup();
+  it("filters by availability as each book's availability says", async () => {
+    const { db, addBook, call, titles, lend } = await setup();
     await addBook({ title: "Shelved" });
     const lent = await addBook({ title: "Lent" });
     lend(lent.id, lent.copies[0]?.id ?? "");
@@ -200,16 +208,35 @@ describe("books", () => {
     lend(both.id, both.copies[0]?.id ?? "");
     const returned = await addBook({ title: "Returned" });
     lend(returned.id, returned.copies[0]?.id ?? "", "2026-10-10");
+    const fileOnly = bareBook(db, { title: "File only" });
+    db.insert(bookFile)
+      .values({
+        bookId: fileOnly,
+        format: "pdf",
+        path: "File only.pdf",
+        size: 1,
+        sha256: "file-only",
+        uploadSha256: "file-only",
+      })
+      .run();
 
     expect(await titles("availability=shelf&sort=title")).toEqual([
       "Both",
+      "File only",
       "Returned",
       "Shelved",
     ]);
-    expect(await titles("availability=lent&sort=title")).toEqual([
-      "Both",
-      "Lent",
-    ]);
+    expect(await titles("availability=lent&sort=title")).toEqual(["Lent"]);
+    const all = (await call("/books?sort=title")).body.items;
+    for (const availability of ["shelf", "lent"]) {
+      expect(await titles(`availability=${availability}&sort=title`)).toEqual(
+        all
+          .filter(
+            (b: { availability: string }) => b.availability === availability,
+          )
+          .map((b: { title: string }) => b.title),
+      );
+    }
 
     const items = (await call("/books?sort=title")).body.items;
     expect(
@@ -362,7 +389,7 @@ describe("books", () => {
     const dune = await addBook({ title: "Dune" });
     lend(dune.id, dune.copies[0]?.id ?? "");
     await addBook({ title: "Momo" });
-    await call("/books", "POST", { title: "Not owned" });
+    await call("/books", "POST", { title: "Not owned", wantToRead: true });
 
     expect((await call("/books/summary")).body).toEqual({
       books: 2,
@@ -486,8 +513,10 @@ describe("removing copies", () => {
 
   it("deletes a book without references and its cover files", async () => {
     const { app, db, paths, call, token } = await setup();
-    const book = (await call("/books", "POST", { title: "Dune" })).body;
+    const book = (await call("/books", "POST", { title: "Dune", copy: {} }))
+      .body;
     expect((await uploadCover(app, token, book.id)).status).toBe(200);
+    db.delete(copy).run();
     const covers = paths.coversDir;
     expect(readdirSync(covers)).toHaveLength(2);
 
@@ -518,6 +547,21 @@ describe("covers", () => {
     await uploadCover(app, token, book.id);
     expect(readdirSync(covers)).toHaveLength(2);
     expect(existsSync(join(covers, body.coverUrl.split("v=")[1]))).toBe(false);
+  });
+
+  it("removes a cover with its files", async () => {
+    const { app, paths, call, request, token, addBook } = await setup();
+    const book = await addBook({ title: "Dune" });
+    const { coverUrl } = await (await uploadCover(app, token, book.id)).json();
+
+    const res = await call(`/books/${book.id}/cover`, "DELETE");
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ coverUrl: null, thumbnailUrl: null });
+    expect(readdirSync(paths.coversDir)).toHaveLength(0);
+    expect((await request(coverUrl, { token })).status).toBe(404);
+
+    expect((await call(`/books/${book.id}/cover`, "DELETE")).status).toBe(200);
+    expect((await call("/books/unknown/cover", "DELETE")).status).toBe(404);
   });
 
   it("rejects files that are not images", async () => {

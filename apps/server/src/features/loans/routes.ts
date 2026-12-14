@@ -55,7 +55,7 @@ const Loan = z
   })
   .openapi("Loan");
 
-const LoanPage = page(Loan).extend({ total: z.number().int() });
+const LoanPage = page(Loan);
 
 const NewLoan = z.object({
   contact: ContactInput,
@@ -117,6 +117,7 @@ export const loansRoutes = createRouter()
         "Refused with 409 `copy_lent` while the copy is lent out. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a loan of this copy already has it, the request answers with that loan.",
       request: {
         body: {
+          required: true,
           content: {
             "application/json": {
               schema: NewLoan.extend({
@@ -142,12 +143,16 @@ export const loansRoutes = createRouter()
       tags: ["Loans"],
       summary: "Record a borrowed book",
       description:
-        "Someone lent us a book. It has no copy, so it does not appear in the library. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them.",
+        "Someone lent us a book. It has no copy, so it does not appear in the library. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a borrowed loan of this book already has it, the request answers with that loan.",
       request: {
         body: {
+          required: true,
           content: {
             "application/json": {
-              schema: NewLoan.extend({ bookId: z.string() }),
+              schema: NewLoan.extend({
+                bookId: z.string(),
+                id: z.uuid().optional(),
+              }),
             },
           },
         },
@@ -171,6 +176,7 @@ export const loansRoutes = createRouter()
       request: {
         params: LoanParams,
         body: {
+          required: true,
           content: {
             "application/json": { schema: z.object({ endedOn: Day }) },
           },
@@ -191,16 +197,17 @@ export const loansRoutes = createRouter()
       tags: ["Loans"],
       summary: "Correct a loan",
       description:
-        "Changes the person, dates or note. A return date before the start gives 400 `ends_before_start`.",
+        "Changes the person, dates or note. A return date before the start gives 400 `ends_before_start`. `endedOn` null reopens a loan marked returned by mistake; a lent loan whose copy is lent out again meanwhile is refused with 409 `copy_lent`, and one whose copy was removed with 409 `conflict`.",
       request: {
         params: LoanParams,
         body: {
+          required: true,
           content: {
             "application/json": {
               schema: z.object({
                 contact: ContactInput.optional(),
                 startedOn: Day.optional(),
-                endedOn: Day.optional(),
+                endedOn: Day.nullable().optional(),
                 note: Note,
               }),
             },
@@ -222,12 +229,16 @@ export const loansRoutes = createRouter()
       tags: ["Loans"],
       summary: "Delete a loan",
       description:
-        "Removes the record. A book that nothing refers to any more is deleted with it.",
+        "Removes the record. A book that nothing refers to any more is deleted with it; `bookKept` tells which happened.",
       request: { params: LoanParams },
-      responses: { 204: { description: "Deleted" }, ...errors },
+      responses: {
+        200: json(z.object({ bookKept: z.boolean() }), "Deleted"),
+        ...errors,
+      },
     }),
-    async (c) => {
-      await deleteLoan(c.var.db, c.var.paths, c.req.valid("param").id);
-      return c.body(null, 204);
-    },
+    async (c) =>
+      c.json(
+        await deleteLoan(c.var.db, c.var.paths, c.req.valid("param").id),
+        200,
+      ),
   );

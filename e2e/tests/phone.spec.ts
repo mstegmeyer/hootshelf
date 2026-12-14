@@ -94,7 +94,11 @@ test("the Add dialog fits the phone in German, without small fields", async ({
 
 test("sheets and dialogs keep clear of the safe areas", async ({ page }) => {
   await setupAdmin(page);
-  const book = await createBook(page, { title: "Dune", pageCount: 600 });
+  const book = await createBook(page, {
+    title: "Dune",
+    pageCount: 600,
+    copy: {},
+  });
   await setStatus(page.request, book.id, "reading");
   await page.goto(`/books/${book.id}`);
 

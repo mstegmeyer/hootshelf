@@ -20,7 +20,7 @@ export function ResetPasswordSheet() {
   const reset = useMutation({
     mutationFn: () =>
       callServer((api) =>
-        api.users[":id"].password.$post({
+        api.users[":id"].password.$put({
           param: { id },
           json: { password },
         }),

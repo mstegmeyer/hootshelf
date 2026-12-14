@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bookFile, reading, readingProgress, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+import { bareBook } from "../../test/books.ts";
 import { clientToday } from "../../test/dates.ts";
 
 async function setup() {
@@ -29,12 +30,9 @@ async function setup() {
     owned = true,
     duration: number | null = null,
   ) => {
-    const res = await call("/books", "POST", {
-      title: "Book",
-      pageCount,
-      duration,
-      ...(owned ? { copy: {} } : {}),
-    });
+    const input = { title: "Book", pageCount, duration };
+    if (!owned) return bareBook(app.db, input);
+    const res = await call("/books", "POST", { ...input, copy: {} });
     return res.body.id as string;
   };
   /** A read-through with its progress entries as [date, page or { time }] pairs. */
@@ -277,10 +275,12 @@ describe("statistics", () => {
 
   it("lists the members and rejects an unknown user", async () => {
     const { call } = await setup();
-    expect((await call("/statistics/members")).body).toMatchObject([
-      { name: "Admin" },
-      { name: "Ben" },
-    ]);
+    expect((await call("/statistics/members")).body).toEqual({
+      items: [
+        { id: expect.any(String), name: "Admin" },
+        { id: expect.any(String), name: "Ben" },
+      ],
+    });
     expect(
       (await call("/statistics?year=2025&today=2025-06-01&userId=nobody"))
         .status,

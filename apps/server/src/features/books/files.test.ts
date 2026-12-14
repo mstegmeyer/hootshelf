@@ -675,6 +675,7 @@ describe("estimating page counts", () => {
     const created = await call("/books", "POST", {
       title: "Paper",
       pageCount: 200,
+      copy: {},
     });
     await attach(created.body.id, buildEpub({ title: "Paper", text: long }));
     expect(await pageCountOf(created.body.id)).toBe(200);
@@ -713,9 +714,14 @@ describe("estimating page counts", () => {
   it("sets a page count only where there is none", async () => {
     const { app, call } = await setup();
     const counted = (
-      await call("/books", "POST", { title: "Counted", pageCount: 200 })
+      await call("/books", "POST", {
+        title: "Counted",
+        pageCount: 200,
+        copy: {},
+      })
     ).body;
-    const bare = (await call("/books", "POST", { title: "Bare" })).body;
+    const bare = (await call("/books", "POST", { title: "Bare", copy: {} }))
+      .body;
     expect(fillPageCount(app.db, counted.id, 30)).toBe(false);
     expect(fillPageCount(app.db, bare.id, 30)).toBe(true);
     expect((await call(`/books/${counted.id}`)).body.pageCount).toBe(200);

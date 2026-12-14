@@ -216,7 +216,7 @@ test("clearing the status of a book outside the library removes it", async ({
   page,
 }) => {
   await setupAdmin(page);
-  const book = await createBook(page, { title: "Kindred" });
+  const book = await createBook(page, { title: "Kindred", wantToRead: true });
   await setStatus(page.request, book.id, "want");
   await page.goto(`/books/${book.id}`);
 
@@ -233,8 +233,9 @@ test("a wishlist book links to the buy page until the household owns it", async 
   const wished = await createBook(page, {
     title: "The Hobbit",
     isbns: ["9780261102217"],
+    wantToRead: true,
   });
-  const noIsbn = await createBook(page, { title: "No ISBN" });
+  const noIsbn = await createBook(page, { title: "No ISBN", wantToRead: true });
   await setStatus(page.request, wished.id, "want");
   await setStatus(page.request, noIsbn.id, "want");
 

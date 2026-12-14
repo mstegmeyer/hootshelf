@@ -199,6 +199,15 @@ describe("e-book files", () => {
     expect(stale.status).toBe(200);
   });
 
+  it("has no tracks", async () => {
+    const { request, token, file } = await ebook();
+    const res = await request(`/api/v1/files/${file.id}/tracks`, { token });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      error: { code: "not_audiobook" },
+    });
+  });
+
   it("is 404 when the file is gone from disk, and for an unknown id", async () => {
     const { get, request, token, ebookDir } = await ebook();
     rmSync(join(ebookDir, "Unknown author"), { recursive: true });

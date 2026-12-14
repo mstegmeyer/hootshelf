@@ -24,10 +24,12 @@ export const myReadingQuery = (bookId: string) =>
 export const householdQuery = (bookId: string) =>
   queryOptions({
     queryKey: queryKeys.reading.household(bookId),
-    queryFn: () =>
-      unwrap(
-        api.reading.books[":bookId"].household.$get({ param: { bookId } }),
-      ),
+    queryFn: async () =>
+      (
+        await unwrap(
+          api.reading.books[":bookId"].household.$get({ param: { bookId } }),
+        )
+      ).items,
   });
 
 export const currentQuery = queryOptions({

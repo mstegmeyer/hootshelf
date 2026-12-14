@@ -38,7 +38,7 @@ export function StatisticsScreen() {
   const thisYear = today.getFullYear();
   const [year, setYear] = useState(thisYear);
   const [chosen, setChosen] = useState<string>();
-  const members = useLocalData(listMembers);
+  const members = useLocalData(listMembers).items;
   const who = chosen ?? userId ?? household;
   const { refreshing, onRefresh } = usePullToRefresh();
   const miniInset = useMiniPlayerInset();

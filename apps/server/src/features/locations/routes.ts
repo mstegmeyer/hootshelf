@@ -43,8 +43,10 @@ export const locationsRoutes = createRouter()
       path: "/",
       tags: ["Locations"],
       summary: "Create a location",
+      description: "An unknown `parentId` gives 400 `bad_request`.",
       request: {
         body: {
+          required: true,
           content: {
             "application/json": {
               schema: z.object({
@@ -65,9 +67,12 @@ export const locationsRoutes = createRouter()
       path: "/{id}",
       tags: ["Locations"],
       summary: "Rename or move a location",
+      description:
+        "An unknown `parentId` gives 400 `bad_request`; moving a location inside itself 409 `location_cycle`.",
       request: {
         params: LocationParams,
         body: {
+          required: true,
           content: {
             "application/json": {
               schema: z.object({

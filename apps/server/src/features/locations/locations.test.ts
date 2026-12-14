@@ -115,12 +115,21 @@ describe("locations", () => {
     expect((await call("/locations")).body.items).toEqual([]);
   });
 
-  it("answers 404 for an unknown parent", async () => {
+  it("answers 400 for an unknown parent", async () => {
     const { call } = await setup();
     const res = await call("/locations", "POST", {
       name: "Shelf",
       parentId: "missing",
     });
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("bad_request");
+    const home = (await call("/locations", "POST", { name: "Home" })).body;
+    const moved = await call(`/locations/${home.id}`, "PATCH", {
+      parentId: "missing",
+    });
+    expect(moved.status).toBe(400);
+    expect(
+      (await call("/locations/missing", "PATCH", { name: "Gone" })).status,
+    ).toBe(404);
   });
 });

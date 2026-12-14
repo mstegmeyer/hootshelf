@@ -19,7 +19,10 @@ import {
   unique,
 } from "./service.ts";
 
-/** The new book's first ownership: at most one of these is set. */
+/**
+ * The new book's first ownership. `POST /books` takes exactly one; the demo
+ * seeds e-books that also have a copy.
+ */
 type Ownership = {
   copy?: CopyInput;
   borrowedFrom?: ContactInput;
@@ -32,6 +35,8 @@ type Ownership = {
 
 export type AddInput = BookInput &
   Ownership & {
+    /** How the book sorts by author; guessed from the first author when empty. */
+    sortAs?: string;
     /** A cover found by a lookup; downloaded when the book is created. */
     coverUrl?: string;
     sources?: SourceName[];

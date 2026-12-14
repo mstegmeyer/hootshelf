@@ -5,7 +5,7 @@ import { queryKeys } from "../../lib/query-keys";
 
 export const membersQuery = queryOptions({
   queryKey: queryKeys.statistics.members(),
-  queryFn: () => unwrap(api.statistics.members.$get()),
+  queryFn: async () => (await unwrap(api.statistics.members.$get())).items,
 });
 
 /**

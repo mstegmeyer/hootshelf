@@ -25,6 +25,7 @@ const Genre = GenreRef.extend({ bookCount: z.number().int() }).openapi("Genre");
 
 const Name = z.string().trim().min(1).max(100);
 const NameBody = {
+  required: true,
   content: { "application/json": { schema: z.object({ name: Name }) } },
 };
 const GenreParams = z.object({ id: z.string() });

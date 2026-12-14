@@ -45,6 +45,7 @@ export const errorCodes = [
   "body_too_large",
   "upload_incomplete",
   "is_audiobook",
+  "not_audiobook",
   "too_many_files",
   "piece_in_progress",
   "offset_mismatch",

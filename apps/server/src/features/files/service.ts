@@ -16,13 +16,12 @@ export function findFileById(db: Db, fileId: string) {
   return file;
 }
 
-const noAudiobook = () =>
-  new ApiError(404, "not_found", "The audiobook does not exist");
-
-/** The tracks and chapters of an audiobook. */
+/** The tracks and chapters of an audiobook; an e-book has none: 400 `not_audiobook`. */
 export function audiobookDetail(db: Db, fileId: string) {
-  const file = db.select().from(bookFile).where(eq(bookFile.id, fileId)).get();
-  if (file?.format !== "audio") throw noAudiobook();
+  const file = findFileById(db, fileId);
+  if (file.format !== "audio") {
+    throw new ApiError(400, "not_audiobook", "The file is not an audiobook");
+  }
   const tracks = db
     .select()
     .from(audioTrack)

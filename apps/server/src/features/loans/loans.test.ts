@@ -147,7 +147,9 @@ describe("loans", () => {
 
   it("records borrowed books without a copy, outside the library", async () => {
     const { call, titles } = await setup();
-    const book = (await call("/books", "POST", { title: "Klara" })).body;
+    const book = (
+      await call("/books", "POST", { title: "Klara", wantToRead: true })
+    ).body;
 
     const res = await call("/loans/borrowed", "POST", {
       bookId: book.id,
@@ -170,6 +172,64 @@ describe("loans", () => {
     });
     expect(await titles("borrowed")).toEqual([]);
     expect(await titles("returned")).toEqual(["Klara"]);
+  });
+
+  it("records a borrowed loan once when it is sent again with its id", async () => {
+    const { call, titles } = await setup();
+    const klara = (
+      await call("/books", "POST", { title: "Klara", wantToRead: true })
+    ).body;
+    const momo = (
+      await call("/books", "POST", { title: "Momo", wantToRead: true })
+    ).body;
+    const id = crypto.randomUUID();
+    const borrow = (bookId: string, loanId: string = id) =>
+      call("/loans/borrowed", "POST", {
+        id: loanId,
+        bookId,
+        contact: { name: "Sophie" },
+        startedOn: "2026-10-28",
+      });
+
+    const first = await borrow(klara.id);
+    expect(first.status).toBe(201);
+    expect(first.body.id).toBe(id);
+    const again = await borrow(klara.id);
+    expect(again.status).toBe(201);
+    expect(again.body.id).toBe(id);
+    expect(await titles("borrowed")).toEqual(["Klara"]);
+
+    const elsewhere = await borrow(momo.id);
+    expect(elsewhere.status).toBe(409);
+    expect(elsewhere.body.error.code).toBe("id_taken");
+    expect((await borrow(momo.id, "not-a-uuid")).status).toBe(400);
+  });
+
+  it("reopens a loan marked returned by mistake", async () => {
+    const { call, addBook, lend, titles } = await setup();
+    const book = await addBook("Dune");
+    const copyId = book.copies[0]?.id ?? "";
+    const loan = (await lend(copyId)).body;
+    await call(`/loans/${loan.id}/return`, "POST", { endedOn: "2026-10-20" });
+
+    const reopened = await call(`/loans/${loan.id}`, "PATCH", {
+      endedOn: null,
+    });
+    expect(reopened.status).toBe(200);
+    expect(reopened.body.endedOn).toBeNull();
+    expect(await titles("lent")).toEqual(["Dune"]);
+
+    await call(`/loans/${loan.id}/return`, "POST", { endedOn: "2026-10-21" });
+    const next = (await lend(copyId, { name: "Ben" })).body;
+    const refused = await call(`/loans/${loan.id}`, "PATCH", { endedOn: null });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe("copy_lent");
+
+    await call(`/loans/${next.id}/return`, "POST", { endedOn: "2026-10-22" });
+    await call(`/books/${book.id}/copies/${copyId}`, "DELETE");
+    const gone = await call(`/loans/${loan.id}`, "PATCH", { endedOn: null });
+    expect(gone.status).toBe(409);
+    expect(gone.body.error.code).toBe("conflict");
   });
 
   it("keeps history when the copy is removed", async () => {
@@ -204,7 +264,9 @@ describe("loans", () => {
     expect(removed.body).toEqual({ bookKept: true });
     expect((await call("/books")).body.items).toEqual([]);
 
-    expect((await call(`/loans/${loan.id}`, "DELETE")).status).toBe(204);
+    expect((await call(`/loans/${loan.id}`, "DELETE")).body).toEqual({
+      bookKept: false,
+    });
     expect((await call(`/books/${book.id}`)).status).toBe(404);
   });
 
@@ -212,7 +274,9 @@ describe("loans", () => {
     const { call, addBook, lend } = await setup();
     const book = await addBook("Dune");
     const loan = (await lend(book.copies[0]?.id ?? "")).body;
-    expect((await call(`/loans/${loan.id}`, "DELETE")).status).toBe(204);
+    const deleted = await call(`/loans/${loan.id}`, "DELETE");
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toEqual({ bookKept: true });
     expect((await call(`/books/${book.id}`)).status).toBe(200);
     expect((await call(`/loans/${loan.id}`, "DELETE")).status).toBe(404);
   });

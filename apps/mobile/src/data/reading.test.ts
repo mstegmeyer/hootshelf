@@ -274,7 +274,7 @@ describe("reading parity", () => {
       }
     }
     expect(
-      householdReading(db, admin.id, books.dune)?.map((r) => r.user.id),
+      householdReading(db, admin.id, books.dune)?.items.map((r) => r.user.id),
     ).toEqual([namesake.id, member.id]);
 
     const res = await admin.api.reading.books[":bookId"].household.$get({

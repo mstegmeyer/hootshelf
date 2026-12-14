@@ -23,7 +23,7 @@ export function ResetPasswordDialog({
   const reset = useMutation({
     mutationFn: (password: string) =>
       unwrap(
-        api.users[":id"].password.$post({
+        api.users[":id"].password.$put({
           param: { id: user.id },
           json: { password },
         }),

@@ -110,7 +110,7 @@ export function deleteContact(db: Db, id: string) {
 }
 
 /** Throws unless the referenced person exists; a new name is always valid. */
-export function assertContact(db: Db, input: ContactInput) {
+export function assertContact(db: Pick<Db, "select">, input: ContactInput) {
   if ("name" in input) return;
   const found = db
     .select({ id: contact.id })

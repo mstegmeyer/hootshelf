@@ -51,7 +51,10 @@ export function listUsers(
     .orderBy(asc(user.createdAt), asc(user.id))
     .limit(limit + 1)
     .all();
-  return toPage(rows.map(toDto), limit, (u) => [u.createdAt, u.id]);
+  return {
+    ...toPage(rows.map(toDto), limit, (u) => [u.createdAt, u.id]),
+    total: countUsers(db),
+  };
 }
 
 export function countUsers(db: Db) {
@@ -85,12 +88,15 @@ export async function createUser(
   }
 }
 
+/** Sets a user's password and ends their sessions; an unknown user is 404. */
 export async function setPassword(
+  db: Db,
   auth: Auth,
   headers: Headers,
   userId: string,
   password: string,
 ) {
+  findUser(db, userId);
   await auth.api.setUserPassword({
     body: { userId, newPassword: password },
     headers,

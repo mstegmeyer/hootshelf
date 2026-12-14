@@ -13,7 +13,7 @@ import {
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Clock } from "../../clock.ts";
-import type { Db } from "../../db/client.ts";
+import { countRows, type Db } from "../../db/client.ts";
 import { getMeta, setMeta } from "../../db/meta.ts";
 import { bookFile, readingPosition } from "../../db/schema.ts";
 
@@ -63,6 +63,11 @@ export function listPositions(
       .all();
     return {
       ...toPage(rows, query.limit, (row) => [row.revision]),
+      total: countRows(
+        db,
+        readingPosition,
+        and(own, gt(readingPosition.revision, query.since)),
+      ),
       serverTime,
     };
   }
@@ -87,6 +92,7 @@ export function listPositions(
     .all();
   return {
     ...toPage(rows, query.limit, (row) => [row.reachedAt, row.fileId]),
+    total: countRows(db, readingPosition, own),
     serverTime,
   };
 }

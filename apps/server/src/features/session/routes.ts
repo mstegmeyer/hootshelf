@@ -28,6 +28,7 @@ export const publicSessionRoutes = createPublicRouter().openapi(
       "Signs in and sets a session cookie for browser clients. Pass `token: true` to receive a bearer token in the body instead of a cookie. Answers 401 `invalid_credentials` when the email or password is wrong, and 429 `too_many_requests` when rate-limited.",
     request: {
       body: {
+        required: true,
         content: {
           "application/json": {
             schema: z.object({
@@ -118,6 +119,7 @@ export const accountRoutes = createRouter()
       description: "403 `demo_locked` for demo accounts.",
       request: {
         body: {
+          required: true,
           content: {
             "application/json": {
               schema: z.object({
@@ -153,6 +155,7 @@ export const accountRoutes = createRouter()
         "Changes the password and revokes other sessions. Pass `token: true` to receive a fresh bearer token in the body instead of a cookie. Answers 400 `wrong_password` when `currentPassword` is wrong, 400 `password_too_short` when `newPassword` is shorter than 8 characters, and 403 `demo_locked` for demo accounts.",
       request: {
         body: {
+          required: true,
           content: {
             "application/json": {
               schema: z.object({

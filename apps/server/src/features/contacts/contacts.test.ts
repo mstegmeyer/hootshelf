@@ -121,7 +121,9 @@ describe("contacts", () => {
     await call(`/loans/${returned.id}/return`, "POST", {
       endedOn: "2026-10-03",
     });
-    const klara = (await call("/books", "POST", { title: "Klara" })).body;
+    const klara = (
+      await call("/books", "POST", { title: "Klara", wantToRead: true })
+    ).body;
     await call("/loans/borrowed", "POST", {
       bookId: klara.id,
       contact,
