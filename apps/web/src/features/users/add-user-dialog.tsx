@@ -11,21 +11,29 @@ import { Field, FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { PasswordField, SignInDetails } from "./sign-in-details";
+
+type NewUser = { name: string; email: string; password: string };
 
 export function AddUserDialog() {
   const { t } = useTranslation(["users", "common"]);
   const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
 
   const create = useMutation({
-    mutationFn: (json: { name: string; email: string; password: string }) =>
-      unwrap(api.users.$post({ json })),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
-      setOpen(false);
-    },
+    mutationFn: (json: NewUser) => unwrap(api.users.$post({ json })),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all }),
   });
+
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    // The password is shown once, after adding, and then forgotten.
+    setPassword("");
+    create.reset();
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -33,62 +41,64 @@ export function AddUserDialog() {
     create.mutate({
       name: String(data.get("name")),
       email: String(data.get("email")),
-      password: String(data.get("password")),
+      password,
     });
   };
 
+  const added = create.isSuccess ? create.variables : undefined;
   const error = create.error;
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        create.reset();
-      }}
-    >
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button>{t("add")}</Button>
       </DialogTrigger>
-      <DialogContent title={t("addTitle")} closeLabel={t("common:form.cancel")}>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <Field
-            label={t("common:form.name")}
-            name="name"
-            autoComplete="off"
-            autoFocus
-            required
+      <DialogContent
+        title={added ? t("detailsTitle", { name: added.name }) : t("addTitle")}
+        closeLabel={t("common:form.cancel")}
+      >
+        {added ? (
+          <SignInDetails
+            email={added.email}
+            password={added.password}
+            onDone={() => changeOpen(false)}
           />
-          <Field
-            label={t("common:form.email")}
-            name="email"
-            type="email"
-            autoComplete="off"
-            required
-          />
-          <Field
-            label={t("common:form.password")}
-            hint={t("common:form.passwordHint")}
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            passwordrules="minlength: 8;"
-            minLength={8}
-            required
-          />
-          <FormError>
-            {error &&
-              (error instanceof ApiError && error.code === "email_taken"
-                ? t("emailTaken")
-                : errorMessage(error))}
-          </FormError>
-          <Button
-            type="submit"
-            disabled={create.isPending}
-            className="self-start"
-          >
-            {t("addSubmit")}
-          </Button>
-        </form>
+        ) : (
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <Field
+              label={t("common:form.name")}
+              name="name"
+              autoComplete="off"
+              autoFocus
+              required
+            />
+            <Field
+              label={t("common:form.email")}
+              name="email"
+              type="email"
+              autoComplete="off"
+              required
+            />
+            <PasswordField
+              label={t("common:form.password")}
+              name="password"
+              value={password}
+              onValueChange={setPassword}
+            />
+            <FormError>
+              {error &&
+                (error instanceof ApiError && error.code === "email_taken"
+                  ? t("emailTaken")
+                  : errorMessage(error))}
+            </FormError>
+            <Button
+              type="submit"
+              disabled={create.isPending}
+              className="self-start"
+            >
+              {t("addSubmit")}
+            </Button>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );

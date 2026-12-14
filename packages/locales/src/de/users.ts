@@ -13,6 +13,21 @@ export default {
   resetTitle: "Neues Passwort für {{name}}",
   resetDone: "Das Passwort von {{name}} wurde geändert.",
   newPassword: "Neues Passwort",
+  showPassword: "Passwort anzeigen",
+  generate: "Erzeugen",
+  detailsTitle: "Anmeldedaten für {{name}}",
+  detailsIntro:
+    "Gib sie weiter. Das Passwort wird nur jetzt angezeigt und nirgends gespeichert.",
+  detailsAddress: "Adresse",
+  detailsEmail: "E-Mail",
+  detailsPassword: "Passwort",
+  detailsCopy: "Kopieren",
+  detailsCopied: "Anmeldedaten kopiert",
+  detailsCopyFailed:
+    "Die Anmeldedaten konnten nicht kopiert werden. Der Text ist markiert, kopiere ihn selbst.",
+  detailsMessageLabel: "Text zum Weitergeben",
+  detailsMessage:
+    "Dein Hootshelf-Konto: {{address}} · {{email}} · Passwort {{password}}. Das Passwort kannst du unter Konto ändern.",
   resetSignsOut: "{{name}} wird auf allen Geräten abgemeldet.",
   makeAdmin: "Zum Admin machen",
   makeAdminTitle: "{{name}} zum Admin machen?",

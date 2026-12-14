@@ -11,6 +11,21 @@ const users = {
   resetTitle: "New password for {{name}}",
   resetDone: "The password for {{name}} was changed.",
   newPassword: "New password",
+  showPassword: "Show password",
+  generate: "Generate",
+  detailsTitle: "Sign-in details for {{name}}",
+  detailsIntro:
+    "Send these to them. The password is shown only now and is not kept anywhere.",
+  detailsAddress: "Address",
+  detailsEmail: "Email",
+  detailsPassword: "Password",
+  detailsCopy: "Copy",
+  detailsCopied: "Sign-in details copied",
+  detailsCopyFailed:
+    "The sign-in details could not be copied. The text is selected, so copy it yourself.",
+  detailsMessageLabel: "Text to send",
+  detailsMessage:
+    "Your Hootshelf account: {{address}} · {{email}} · password {{password}}. You can change the password under Account.",
   resetSignsOut: "{{name}} will be signed out on all devices.",
   makeAdmin: "Make admin",
   makeAdminTitle: "Make {{name}} an admin?",
