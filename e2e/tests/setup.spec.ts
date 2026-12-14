@@ -1,4 +1,12 @@
-import { admin, expect, test } from "../fixtures.ts";
+import { createBook, createLocation } from "../catalogue.ts";
+import { admin, createMember, expect, setupAdmin, test } from "../fixtures.ts";
+
+const steps = {
+  people: "Add the people you live with",
+  places: "Create your rooms and shelves",
+  books: "Add your first books",
+  phone: "Get the phone app to scan barcodes",
+};
 
 test("a fresh instance asks for setup and then opens the empty library", async ({
   page,
@@ -17,4 +25,86 @@ test("a fresh instance asks for setup and then opens the empty library", async (
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await expect(page.getByText("Your library is empty.")).toBeVisible();
+});
+
+test("the first steps guide a new household and check themselves off", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+
+  const card = page.getByRole("region", { name: "Get started" });
+  for (const title of Object.values(steps)) {
+    await expect(card.getByRole("link", { name: title })).toBeVisible();
+  }
+  // Nothing to filter, sort or view differently without a book.
+  await expect(page.getByRole("button", { name: /^All/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "List view" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Sort and filter" }),
+  ).toHaveCount(0);
+
+  await card.getByRole("link", { name: steps.places }).click();
+  await expect(page).toHaveURL(/\/locations$/);
+  await page.goBack();
+  await card.getByRole("link", { name: steps.books }).click();
+  await expect(page).toHaveURL(/\/library\?add=true$/);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await createMember(page);
+  await createLocation(page, "Living room");
+  await createBook(page, { title: "Dune", copy: {} });
+  await page.reload();
+
+  for (const step of ["people", "places", "books"] as const) {
+    await expect(
+      card.getByRole("link", { name: `${steps[step]} (Done)` }),
+    ).toBeVisible();
+  }
+  await expect(
+    card.getByRole("link", { name: steps.phone }),
+  ).not.toHaveAccessibleName(/Done/);
+  await expect(page.getByRole("button", { name: /^All/ })).toBeVisible();
+
+  await card.getByRole("link", { name: steps.phone }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await page.goto("/library");
+  await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
+  await expect(card).toHaveCount(0);
+});
+
+test("the first steps can be hidden for good", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+
+  const card = page.getByRole("region", { name: "Get started" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Hide" }).click();
+  await expect(card).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await expect(card).toHaveCount(0);
+});
+
+test("a member is not asked to add people", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await setupAdmin(page);
+  const member = await createMember(page);
+  const memberContext = await browser.newContext({ baseURL });
+  const memberPage = await memberContext.newPage();
+  await memberPage.goto("/login");
+  await memberPage.getByLabel("Email").fill(member.email);
+  await memberPage.getByLabel("Password").fill(member.password);
+  await memberPage.getByRole("button", { name: "Sign in" }).click();
+  await expect(memberPage).toHaveURL(/\/library$/);
+
+  const card = memberPage.getByRole("region", { name: "Get started" });
+  await expect(card.getByRole("link", { name: steps.places })).toBeVisible();
+  await expect(card.getByRole("link", { name: steps.people })).toHaveCount(0);
+  await memberContext.close();
 });

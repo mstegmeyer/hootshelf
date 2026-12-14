@@ -37,6 +37,7 @@ import { cn } from "../../lib/cn";
 import { useSortedGenres } from "../genres/queries";
 import { formatPath, locationsQuery } from "../locations/queries";
 import { BookGrid, BookList } from "./book-views";
+import { GettingStarted } from "./getting-started";
 import { libraryQuery, summaryQuery } from "./queries";
 import { forgetOpenedBook, rememberLibrary } from "./return-to-library";
 import {
@@ -117,6 +118,9 @@ export function LibraryPage() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const places = locations.filter((node) => node.parentId === null);
+  // Filters, sort and view only help once the household has a book: a search
+  // with no matches keeps them.
+  const hasBooks = summary.data?.books !== 0;
   const selectedLocation = locations.find((n) => n.id === filters.location);
 
   return (
@@ -130,8 +134,15 @@ export function LibraryPage() {
               value={filters.q ?? ""}
               onChange={(q) => setSearch({ q: q || undefined })}
             />
-            <SortFilterSheet filters={filters} onChange={setSearch} />
-            <div className="hidden overflow-hidden rounded-lg border border-control md:flex">
+            {hasBooks && (
+              <SortFilterSheet filters={filters} onChange={setSearch} />
+            )}
+            <div
+              className={cn(
+                "hidden overflow-hidden rounded-lg border border-control",
+                hasBooks && "md:flex",
+              )}
+            >
               <ViewButton
                 label={t("gridView")}
                 pressed={view === "grid"}
@@ -151,121 +162,125 @@ export function LibraryPage() {
         }
       />
 
-      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:mb-6 md:flex-wrap md:items-center md:overflow-visible md:px-0">
-        <Pill
-          pressed={!filters.location}
-          count={summary.data?.books}
-          onClick={() => setSearch({ location: undefined })}
-        >
-          <span className="md:hidden">{t("all")}</span>
-          <span className="hidden md:inline">{t("allPlaces")}</span>
-        </Pill>
-        {places.map((place) => (
+      <GettingStarted summary={summary.data} />
+
+      {hasBooks && (
+        <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:mb-6 md:flex-wrap md:items-center md:overflow-visible md:px-0">
           <Pill
-            key={place.id}
-            pressed={filters.location === place.id}
-            count={place.bookCount}
-            countOnPhone={false}
-            onClick={() => setSearch({ location: place.id })}
+            pressed={!filters.location}
+            count={summary.data?.books}
+            onClick={() => setSearch({ location: undefined })}
           >
-            {place.name}
+            <span className="md:hidden">{t("all")}</span>
+            <span className="hidden md:inline">{t("allPlaces")}</span>
           </Pill>
-        ))}
-        {selectedLocation?.parentId && (
-          <Pill pressed onClick={() => setSearch({ location: undefined })}>
-            {formatPath(selectedLocation.path)}
-          </Pill>
-        )}
-        <span className="md:hidden">
-          <Pill
-            pressed={filters.availability === "lent"}
-            onClick={() =>
-              setSearch({
-                availability:
-                  filters.availability === "lent" ? undefined : "lent",
-              })
-            }
-          >
-            {t("lentOutFilter")}
-          </Pill>
-        </span>
-        <span className="md:hidden">
-          <Pill
-            pressed={filters.format === "ebook"}
-            onClick={() =>
-              setSearch({
-                format: filters.format === "ebook" ? undefined : "ebook",
-              })
-            }
-          >
-            {t("ebooksFilter")}
-          </Pill>
-        </span>
-        <span className="md:hidden">
-          <Pill
-            pressed={filters.format === "audiobook"}
-            onClick={() =>
-              setSearch({
-                format:
-                  filters.format === "audiobook" ? undefined : "audiobook",
-              })
-            }
-          >
-            {t("audiobooksFilter")}
-          </Pill>
-        </span>
-        <span
-          aria-hidden
-          className="mx-2 hidden h-5 w-px bg-[#c9cdc7] md:block"
-        />
-        <div className="hidden gap-2 md:flex">
-          <FilterMenu
-            label={t("format.label")}
-            value={filters.format}
-            options={formats.map((value) => ({
-              value,
-              label: t(`format.${value}`),
-            }))}
-            anyLabel={t("format.any")}
-            onChange={(format) => setSearch({ format })}
+          {places.map((place) => (
+            <Pill
+              key={place.id}
+              pressed={filters.location === place.id}
+              count={place.bookCount}
+              countOnPhone={false}
+              onClick={() => setSearch({ location: place.id })}
+            >
+              {place.name}
+            </Pill>
+          ))}
+          {selectedLocation?.parentId && (
+            <Pill pressed onClick={() => setSearch({ location: undefined })}>
+              {formatPath(selectedLocation.path)}
+            </Pill>
+          )}
+          <span className="md:hidden">
+            <Pill
+              pressed={filters.availability === "lent"}
+              onClick={() =>
+                setSearch({
+                  availability:
+                    filters.availability === "lent" ? undefined : "lent",
+                })
+              }
+            >
+              {t("lentOutFilter")}
+            </Pill>
+          </span>
+          <span className="md:hidden">
+            <Pill
+              pressed={filters.format === "ebook"}
+              onClick={() =>
+                setSearch({
+                  format: filters.format === "ebook" ? undefined : "ebook",
+                })
+              }
+            >
+              {t("ebooksFilter")}
+            </Pill>
+          </span>
+          <span className="md:hidden">
+            <Pill
+              pressed={filters.format === "audiobook"}
+              onClick={() =>
+                setSearch({
+                  format:
+                    filters.format === "audiobook" ? undefined : "audiobook",
+                })
+              }
+            >
+              {t("audiobooksFilter")}
+            </Pill>
+          </span>
+          <span
+            aria-hidden
+            className="mx-2 hidden h-5 w-px bg-[#c9cdc7] md:block"
           />
-          <FilterMenu
-            label={t("availability.label")}
-            value={filters.availability}
-            options={availabilities.map((value) => ({
-              value,
-              label: t(`availability.${value}`),
-            }))}
-            anyLabel={t("availability.any")}
-            onChange={(availability) => setSearch({ availability })}
-          />
-          <FilterMenu
-            label={t("reading.label")}
-            value={filters.reading}
-            options={readingFilters.map((value) => ({
-              value,
-              label: t(`reading.${value}`),
-            }))}
-            anyLabel={t("reading.any")}
-            onChange={(reading) => setSearch({ reading })}
-          />
-          <FilterMenu
-            label={t("genres:genre")}
-            value={filters.genre}
-            options={genreOptions}
-            anyLabel={t("anyGenre")}
-            onChange={(genre) => setSearch({ genre })}
-          />
+          <div className="hidden gap-2 md:flex">
+            <FilterMenu
+              label={t("format.label")}
+              value={filters.format}
+              options={formats.map((value) => ({
+                value,
+                label: t(`format.${value}`),
+              }))}
+              anyLabel={t("format.any")}
+              onChange={(format) => setSearch({ format })}
+            />
+            <FilterMenu
+              label={t("availability.label")}
+              value={filters.availability}
+              options={availabilities.map((value) => ({
+                value,
+                label: t(`availability.${value}`),
+              }))}
+              anyLabel={t("availability.any")}
+              onChange={(availability) => setSearch({ availability })}
+            />
+            <FilterMenu
+              label={t("reading.label")}
+              value={filters.reading}
+              options={readingFilters.map((value) => ({
+                value,
+                label: t(`reading.${value}`),
+              }))}
+              anyLabel={t("reading.any")}
+              onChange={(reading) => setSearch({ reading })}
+            />
+            <FilterMenu
+              label={t("genres:genre")}
+              value={filters.genre}
+              options={genreOptions}
+              anyLabel={t("anyGenre")}
+              onChange={(genre) => setSearch({ genre })}
+            />
+          </div>
+          <div className="ml-auto hidden md:block">
+            <SortMenu
+              value={filters.sort ?? "added"}
+              onChange={(sort) =>
+                setSearch({ sort: sort === "added" ? undefined : sort })
+              }
+            />
+          </div>
         </div>
-        <div className="ml-auto hidden md:block">
-          <SortMenu
-            value={filters.sort ?? "added"}
-            onChange={(sort) =>
-              setSearch({ sort: sort === "added" ? undefined : sort })
-            }
-          />
-        </div>
-      </div>
+      )}
 
       {books.isError && (
         <QueryError error={books.error} onRetry={() => void books.refetch()} />

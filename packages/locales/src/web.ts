@@ -9,6 +9,7 @@ import deGenres from "./de/genres.ts";
 import deLibrary from "./de/library.ts";
 import deLoans from "./de/loans.ts";
 import deLocations from "./de/locations.ts";
+import deOnboarding from "./de/onboarding.ts";
 import deReading from "./de/reading.ts";
 import deStatistics from "./de/statistics.ts";
 import deSupport from "./de/support.ts";
@@ -24,6 +25,7 @@ import genres from "./en/genres.ts";
 import library from "./en/library.ts";
 import loans from "./en/loans.ts";
 import locations from "./en/locations.ts";
+import onboarding from "./en/onboarding.ts";
 import reading from "./en/reading.ts";
 import statistics from "./en/statistics.ts";
 import support from "./en/support.ts";
@@ -47,6 +49,7 @@ export const resources = {
     library,
     loans,
     locations,
+    onboarding,
     reading,
     statistics,
     support,
@@ -64,6 +67,7 @@ export const resources = {
     library: deLibrary,
     loans: deLoans,
     locations: deLocations,
+    onboarding: deOnboarding,
     reading: deReading,
     statistics: deStatistics,
     support: deSupport,
