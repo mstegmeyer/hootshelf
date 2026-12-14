@@ -7,17 +7,15 @@ import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { type CurrentReading, refreshReading } from "./queries";
 
-type Finish = {
-  book: { id: string; title: string };
-  /** The current read-through before the click, null for none. */
-  before: Pick<CurrentReading, "status"> | null;
-};
+type FinishedBook = { id: string; title: string };
+/** The current read-through before the finish, null for none. */
+type Before = Pick<CurrentReading, "status"> | null;
 
 /**
- * Marks a book as read today, then confirms it with a toast that offers to
- * undo it where that can bring back the status from before.
+ * Confirms a finish with a toast that offers to undo it where that can bring
+ * back the status from before. Every way of finishing a book calls it.
  */
-export function useFinish() {
+export function useConfirmFinished() {
   const { t } = useTranslation("reading");
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -58,8 +56,37 @@ export function useFinish() {
     await refreshReading(queryClient);
   };
 
+  return ({
+    book,
+    before,
+    finished,
+  }: {
+    book: FinishedBook;
+    before: Before;
+    /** The current read-through the finish answered with. */
+    finished: Pick<CurrentReading, "id"> | null;
+  }) => {
+    const plan = undoFinish(before);
+    toast({
+      message: t("finishedToast.marked", { title: book.title }),
+      action:
+        plan && finished
+          ? {
+              label: t("finishedToast.undo"),
+              onClick: () => void undo(book.id, plan, finished.id),
+            }
+          : undefined,
+    });
+  };
+}
+
+/** Marks a book as read today and confirms it with `useConfirmFinished`. */
+export function useFinish() {
+  const queryClient = useQueryClient();
+  const confirmFinished = useConfirmFinished();
+
   return useMutation({
-    mutationFn: ({ book }: Finish) =>
+    mutationFn: ({ book }: { book: FinishedBook; before: Before }) =>
       unwrap(
         api.reading.books[":bookId"].finish.$post({
           param: { bookId: book.id },
@@ -67,18 +94,7 @@ export function useFinish() {
         }),
       ),
     onSuccess: (state, { book, before }) => {
-      const plan = undoFinish(before);
-      const finished = state.current;
-      toast({
-        message: t("finishedToast.marked", { title: book.title }),
-        action:
-          plan && finished
-            ? {
-                label: t("finishedToast.undo"),
-                onClick: () => void undo(book.id, plan, finished.id),
-              }
-            : undefined,
-      });
+      confirmFinished({ book, before, finished: state.current });
       return refreshReading(queryClient);
     },
   });
