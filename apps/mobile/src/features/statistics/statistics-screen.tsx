@@ -1,5 +1,5 @@
 import { listeningChart, toIsoDate } from "@hootshelf/core";
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -133,6 +133,16 @@ export function StatisticsScreen() {
               unit={t("charts.books")}
               values={stats.booksPerMonth}
               currentMonth={currentMonth}
+              onSelectMonth={(month) =>
+                router.push({
+                  pathname: "/statistics-finished",
+                  params: {
+                    year: String(year),
+                    month: String(month),
+                    ...(who === household ? {} : { userId: who }),
+                  },
+                })
+              }
             />
             <MonthChart
               title={t("charts.pagesPerMonth")}

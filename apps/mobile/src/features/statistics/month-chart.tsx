@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { Card } from "./card.tsx";
@@ -18,40 +19,57 @@ const plotHeight = 110;
 
 /**
  * Thin bars per month. Only the highest months and the current one carry a
- * number; the chart reads out all of them as one element.
+ * number; without `onSelectMonth` the chart reads out all of them as one
+ * element. With `onSelectMonth`, which gets the month from 1 to 12, each month
+ * with books is a button whose label counts books.
  */
 export function MonthChart({
   title,
   unit,
   values,
   currentMonth,
+  onSelectMonth,
 }: {
   title: string;
   unit: string;
   values: number[];
   currentMonth: number | null;
+  onSelectMonth?: (month: number) => void;
 }) {
+  const { t } = useTranslation("statistics");
   const format = useFormat();
   const max = Math.max(...values);
   const top = axisTop(max);
   const labelled = (value: number, month: number) =>
     value > 0 && (value === max || month === currentMonth);
+  const hasSelectable = Boolean(onSelectMonth) && values.some((v) => v > 0);
 
   return (
     <Card title={title}>
       <View
-        accessible
-        accessibilityLabel={months
-          .map(
-            (month) =>
-              `${format.month(month, "long")} ${format.number(values[month] ?? 0)} ${unit}`,
-          )
-          .join(", ")}
+        accessible={!hasSelectable}
+        accessibilityLabel={
+          hasSelectable
+            ? undefined
+            : months
+                .map(
+                  (month) =>
+                    `${format.month(month, "long")} ${format.number(values[month] ?? 0)} ${unit}`,
+                )
+                .join(", ")
+        }
         style={styles.chart}
       >
         <View style={styles.plot}>
           {[0, 50, 100].map((at) => (
-            <View key={at} style={[styles.gridLine, { top: `${at}%` }]}>
+            <View
+              key={at}
+              style={[styles.gridLine, { top: `${at}%` }]}
+              accessibilityElementsHidden={hasSelectable}
+              importantForAccessibility={
+                hasSelectable ? "no-hide-descendants" : "auto"
+              }
+            >
               <View style={at === 100 ? styles.baseline : styles.line} />
               <Text style={styles.axisLabel} numberOfLines={1}>
                 {format.number((top * (100 - at)) / 100)}
@@ -61,8 +79,8 @@ export function MonthChart({
           <View style={styles.bars}>
             {months.map((month) => {
               const value = values[month] ?? 0;
-              return (
-                <View key={month} style={styles.column}>
+              const content = (
+                <>
                   {labelled(value, month) && (
                     <Text
                       style={styles.value}
@@ -76,12 +94,49 @@ export function MonthChart({
                   <View
                     style={[styles.bar, { height: `${(value / top) * 100}%` }]}
                   />
+                </>
+              );
+              if (onSelectMonth && value > 0) {
+                return (
+                  <Pressable
+                    key={month}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("charts.monthBooks", {
+                      month: format.month(month, "long"),
+                      count: value,
+                    })}
+                    onPress={() => onSelectMonth(month + 1)}
+                    style={({ pressed }) => [
+                      styles.column,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    {content}
+                  </Pressable>
+                );
+              }
+              return (
+                <View
+                  key={month}
+                  style={styles.column}
+                  accessibilityElementsHidden={hasSelectable}
+                  importantForAccessibility={
+                    hasSelectable ? "no-hide-descendants" : "auto"
+                  }
+                >
+                  {content}
                 </View>
               );
             })}
           </View>
         </View>
-        <View style={styles.months}>
+        <View
+          style={styles.months}
+          accessibilityElementsHidden={hasSelectable}
+          importantForAccessibility={
+            hasSelectable ? "no-hide-descendants" : "auto"
+          }
+        >
           {months.map((month) => (
             <Text key={month} style={styles.month}>
               {format.month(month, "narrow")}
@@ -117,6 +172,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     gap: 3,
   },
+  pressed: { opacity: 0.7 },
   // As wide as its month, so that the numbers of neighbouring months never
   // overlap; a four-digit one shrinks to fit rather than being cut.
   value: {

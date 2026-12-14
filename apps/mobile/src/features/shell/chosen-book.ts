@@ -51,7 +51,9 @@ export function setPaneShown(shown: boolean) {
 
 /** Chooses the book in the pane where there is one, else pushes its page. */
 export function openBook(from: string, id: string) {
-  const tab = tabOfPath(from);
-  if (paneShown) chooseBook(tab, id);
-  else router.push(bookHref(from, id));
+  if (paneShown && !from.startsWith("/statistics")) {
+    chooseBook(tabOfPath(from), id);
+  } else {
+    router.push(bookHref(from, id));
+  }
 }
