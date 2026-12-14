@@ -84,7 +84,10 @@ export function BookGrid({ items }: { items: LibraryItem[] }) {
                 </span>
               )}
             </BookCover>
-            <span className="mt-1.5 truncate font-semibold text-[13px] leading-4 md:mt-2.5 md:text-sm md:leading-5">
+            <span
+              title={item.title}
+              className="mt-1.5 line-clamp-2 break-words font-semibold text-[13px] leading-4 md:mt-2.5 md:text-sm md:leading-5"
+            >
               {item.title}
             </span>
             <span className="truncate text-ink-muted text-xs leading-4 md:text-[13px] md:leading-[18px]">

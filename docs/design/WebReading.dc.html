@@ -63,7 +63,7 @@ a{color:#1F6B52}a:hover{color:#174F3D}
 <sc-for list="{{ wanted }}" as="w" hint-placeholder-count="10">
 <a href="WebBook.dc.html" style="min-width: 0; display: flex; flex-direction: column; color: #1B1E1C; text-decoration: none">
 <div aria-hidden="true" style="aspect-ratio: 2 / 3; box-sizing: border-box; padding: 12px 10px 10px 14px; border-radius: 2px 4px 4px 2px; background: {{ w.bg }}; color: #FFFFFF; box-shadow: inset 5px 0 0 rgba(0,0,0,0.16); font-family: Literata, Georgia, serif; font-size: 13px; line-height: 17px; font-weight: 600">{{ w.title }}</div>
-<span style="margin-top: 8px; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ w.title }}</span>
+<span style="margin-top: 8px; font-size: 13px; line-height: 18px; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word">{{ w.title }}</span>
 <span style="font-size: 12px; line-height: 18px; color: #5A615C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ w.note }}</span>
 </a>
 </sc-for>
@@ -78,7 +78,7 @@ a{color:#1F6B52}a:hover{color:#174F3D}
 <sc-for list="{{ wished }}" as="x" hint-placeholder-count="10">
 <a href="WebBook.dc.html" style="min-width: 0; display: flex; flex-direction: column; color: #1B1E1C; text-decoration: none">
 <div aria-hidden="true" style="aspect-ratio: 2 / 3; box-sizing: border-box; padding: 12px 10px 10px 14px; border-radius: 2px 4px 4px 2px; background: {{ x.bg }}; color: #FFFFFF; box-shadow: inset 5px 0 0 rgba(0,0,0,0.16); font-family: Literata, Georgia, serif; font-size: 13px; line-height: 17px; font-weight: 600">{{ x.title }}</div>
-<span style="margin-top: 8px; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ x.title }}</span>
+<span style="margin-top: 8px; font-size: 13px; line-height: 18px; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word">{{ x.title }}</span>
 <span style="font-size: 12px; line-height: 18px; color: #5A615C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ x.author }}</span>
 </a>
 </sc-for>
