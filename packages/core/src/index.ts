@@ -10,6 +10,7 @@ export {
   type LanguageOption,
   languageOptions,
 } from "./languages.ts";
+export { type LendNote, lendNote } from "./lend-note.ts";
 export { isLongLoan, longLoanDays } from "./loans.ts";
 export { generatePassword, passwordAlphabet } from "./password.ts";
 export {

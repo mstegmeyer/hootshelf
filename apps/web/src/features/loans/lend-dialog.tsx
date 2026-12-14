@@ -1,4 +1,4 @@
-import { todayIso } from "@hootshelf/core";
+import { lendNote, todayIso } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,7 +22,6 @@ import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { formatPath } from "../locations/queries";
 import { householdQuery, myReadingQuery } from "../reading/queries";
-import { lendNote } from "./lend-note";
 import { refreshLoans } from "./queries";
 
 function useCopyName() {

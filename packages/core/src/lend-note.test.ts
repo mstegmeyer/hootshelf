@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { lendNote } from "./lend-note";
+import { lendNote } from "./lend-note.ts";
 
 const member = (name: string, status: string) => ({
   user: { name },
