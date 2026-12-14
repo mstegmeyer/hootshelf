@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import { audioChapter, audioTrack, bookFile } from "../../db/schema.ts";
@@ -60,9 +60,10 @@ export function findTrack(db: Db, fileId: string, position: number) {
     .select({ track: audioTrack, folder: bookFile.path })
     .from(audioTrack)
     .innerJoin(bookFile, eq(bookFile.id, audioTrack.fileId))
-    .where(eq(audioTrack.fileId, fileId))
-    .all()
-    .find((row) => row.track.position === position);
+    .where(
+      and(eq(audioTrack.fileId, fileId), eq(audioTrack.position, position)),
+    )
+    .get();
   if (!found) throw new ApiError(404, "not_found", "The track does not exist");
   return found;
 }

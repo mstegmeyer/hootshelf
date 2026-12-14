@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import {
   book,
@@ -9,7 +9,9 @@ import {
   reading,
 } from "../../db/schema.ts";
 import { coverUrls } from "./covers.ts";
+import { fold } from "./fold.ts";
 import { copyDetails } from "./service.ts";
+import { guessSortKey } from "./sort-key.ts";
 
 /** What a lookup found, as compared with the books the library has. */
 export type Wanted = {
@@ -21,11 +23,12 @@ export type Wanted = {
 export type MatchReason = "isbn" | "title_author";
 
 const comparable = (text = "") =>
-  text.toLowerCase().replace(/\p{P}/gu, "").replace(/\s+/g, " ").trim();
+  fold(text).replace(/\p{P}/gu, "").replace(/\s+/g, " ").trim();
 
 /**
  * Whether two books are the same book, e.g. other editions of it: their
- * titles and first authors match, ignoring case, punctuation and spacing.
+ * titles and first authors match, ignoring case, accents, punctuation and
+ * spacing.
  */
 export const sameTitleAndAuthor = (
   a: { title: string; authors: string[] },
@@ -44,17 +47,27 @@ export const sameTitleAndAuthor = (
  * one of their ISBNs, then the books with the same title and first author. A
  * match tells what the household has of the book and the user's reading of
  * it, so that a client can choose between adding to it and adding a new book.
- * Made once per request; the library's titles are read only once.
+ * Queries indexed folded title / sort key columns instead of scanning every book.
  */
 export function createMatcher(db: Db, userId: string) {
-  let titles: { id: string; title: string; authors: string[] }[] | undefined;
   const byTitle = (wanted: Wanted) => {
-    titles ??= db
+    if (comparable(wanted.title).length === 0) return [];
+    const foldedTitle = fold(wanted.title);
+    const foldedSortKey = fold(guessSortKey(wanted.authors));
+    const candidates = db
       .select({ id: book.id, title: book.title, authors: book.authors })
       .from(book)
+      .where(
+        or(
+          eq(book.foldedTitle, foldedTitle),
+          eq(book.foldedSortKey, foldedSortKey),
+        ),
+      )
       .orderBy(asc(book.createdAt), asc(book.id))
       .all();
-    return titles.filter((b) => sameTitleAndAuthor(b, wanted)).map((b) => b.id);
+    return candidates
+      .filter((b) => sameTitleAndAuthor(b, wanted))
+      .map((b) => b.id);
   };
 
   return (wanted: Wanted) => {

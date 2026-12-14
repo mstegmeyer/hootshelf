@@ -22,8 +22,28 @@ export function listGenres(db: Db) {
     .all();
 }
 
+function assertExists(db: Db, id: string) {
+  const found = db
+    .select({ id: genre.id })
+    .from(genre)
+    .where(eq(genre.id, id))
+    .get();
+  if (!found) throw notFound();
+}
+
 function getGenre(db: Db, id: string) {
-  const found = listGenres(db).find((g) => g.id === id);
+  const found = db
+    .select({
+      id: genre.id,
+      key: genre.key,
+      name: genre.name,
+      bookCount: count(book.id),
+    })
+    .from(genre)
+    .leftJoin(book, eq(book.genreId, genre.id))
+    .where(eq(genre.id, id))
+    .groupBy(genre.id)
+    .get();
   if (!found) throw notFound();
   return found;
 }
@@ -56,17 +76,18 @@ export function assertGenreExists(
 
 export function createGenre(db: Db, name: string) {
   assertNameFree(db, name);
-  const created = db
-    .insert(genre)
-    .values({ name })
-    .returning({ id: genre.id })
-    .get();
-  return getGenre(db, created.id);
+  const created = db.insert(genre).values({ name }).returning().get();
+  return {
+    id: created.id,
+    key: created.key,
+    name: created.name,
+    bookCount: 0,
+  };
 }
 
 /** A built-in genre keeps its key, so lookups still guess it. */
 export function renameGenre(db: Db, id: string, name: string) {
-  getGenre(db, id);
+  assertExists(db, id);
   assertNameFree(db, name, id);
   db.update(genre).set({ name }).where(eq(genre.id, id)).run();
   return getGenre(db, id);
@@ -74,7 +95,7 @@ export function renameGenre(db: Db, id: string, name: string) {
 
 /** The genre's books are left without a genre. */
 export function deleteGenre(db: Db, id: string) {
-  getGenre(db, id);
+  assertExists(db, id);
   db.transaction((tx) => {
     tx.update(book).set({ genreId: null }).where(eq(book.genreId, id)).run();
     tx.delete(genre).where(eq(genre.id, id)).run();

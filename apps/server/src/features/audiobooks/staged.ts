@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
@@ -182,26 +182,25 @@ export function assertNotInLibrary(
   hashes: string[],
   exceptFileId?: string,
 ) {
-  for (const hash of hashes) {
-    const existing = db
-      .select({ bookId: bookFile.bookId })
-      .from(audioTrack)
-      .innerJoin(bookFile, eq(bookFile.id, audioTrack.fileId))
-      .where(
-        and(
-          eq(audioTrack.sha256, hash),
-          exceptFileId ? ne(audioTrack.fileId, exceptFileId) : undefined,
-        ),
-      )
-      .get();
-    if (existing) {
-      throw new ApiError(
-        409,
-        "duplicate_file",
-        "This file is already in the library",
-        { bookId: existing.bookId },
-      );
-    }
+  if (hashes.length === 0) return;
+  const existing = db
+    .select({ bookId: bookFile.bookId })
+    .from(audioTrack)
+    .innerJoin(bookFile, eq(bookFile.id, audioTrack.fileId))
+    .where(
+      and(
+        inArray(audioTrack.sha256, hashes),
+        exceptFileId ? ne(audioTrack.fileId, exceptFileId) : undefined,
+      ),
+    )
+    .get();
+  if (existing) {
+    throw new ApiError(
+      409,
+      "duplicate_file",
+      "This file is already in the library",
+      { bookId: existing.bookId },
+    );
   }
 }
 

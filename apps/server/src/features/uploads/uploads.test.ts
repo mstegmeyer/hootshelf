@@ -15,8 +15,12 @@ import { createTestApp } from "../../test/app.ts";
 import { testClock } from "../../test/clock.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import {
+  appendPiece,
+  createUpload,
+  discardUpload,
   maxPieceBytes,
   maxTrackBytes,
+  openUpload,
   removeLegacyUploadsOnce,
 } from "./service.ts";
 
@@ -514,5 +518,52 @@ describe("legacy uploads cleanup", () => {
     mkdirSync(legacy, { recursive: true });
     await removeLegacyUploadsOnce(t.db, t.paths);
     expect(existsSync(legacy)).toBe(true);
+  });
+});
+
+describe("openUpload cache", () => {
+  it("reuses cached inspection results until appendPiece or discardUpload invalidates them", async () => {
+    const t = createTestApp();
+    const id = await createUpload(t.paths, t.clock);
+    const track1 = fixture("01 one.mp3");
+    const track2 = fixture("02 two.mp3");
+
+    await appendPiece(
+      t.paths,
+      id,
+      "01 one.mp3",
+      { offset: 0, total: track1.length },
+      new Blob([track1]).stream(),
+    );
+
+    const first = await openUpload(t.db, t.paths, id);
+    const second = await openUpload(t.db, t.paths, id);
+    expect(second).toBe(first);
+    expect(first.kind).toBe("audiobook");
+    if (first.kind === "audiobook") {
+      expect(first.staged.layout.tracks).toHaveLength(1);
+    }
+
+    // Mutating the upload invalidates the cached inspection.
+    await appendPiece(
+      t.paths,
+      id,
+      "02 two.mp3",
+      { offset: 0, total: track2.length },
+      new Blob([track2]).stream(),
+    );
+    const afterAppend = await openUpload(t.db, t.paths, id);
+    expect(afterAppend).not.toBe(first);
+    expect(afterAppend.kind).toBe("audiobook");
+    if (afterAppend.kind === "audiobook") {
+      expect(afterAppend.staged.layout.tracks).toHaveLength(2);
+    }
+
+    // Discarding invalidates the cache so openUpload sees the upload is gone.
+    await discardUpload(t.paths, id);
+    await expect(openUpload(t.db, t.paths, id)).rejects.toMatchObject({
+      status: 404,
+      code: "not_found",
+    });
   });
 });
