@@ -8,8 +8,7 @@ data
 .superpowers
 apps/mobile
 docs
-e2e/*
-!e2e/package.json
+e2e
 ebook
 apps/server/ebook
 audiobook

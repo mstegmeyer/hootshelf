@@ -9,18 +9,24 @@ on:
     paths:
       - apps/mobile/**
       - packages/locales/**
+      - packages/core/**
+      - patches/**
+      - package.json
       - pnpm-lock.yaml
       - .github/workflows/android.yml
   pull_request:
     paths:
       - apps/mobile/**
       - packages/locales/**
+      - packages/core/**
+      - patches/**
+      - package.json
       - pnpm-lock.yaml
       - .github/workflows/android.yml
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -28,23 +34,41 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - if: startsWith(github.ref, 'refs/tags/v')
+        name: Verify release tag version parity
+        run: node scripts/check-version-parity.mjs "$GITHUB_REF_NAME"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
+      # Derive ANDROID_VERSION_CODE monotonically from semver (major*10000 + minor*100 + patch).
+      - name: Compute Android version code
+        id: version_code
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            ver="${GITHUB_REF_NAME#v}"
+          else
+            ver=$(node -p "JSON.parse(require('fs').readFileSync('apps/mobile/package.json', 'utf8')).version")
+          fi
+          ver="${ver%%-*}"
+          IFS=. read -r major minor patch <<< "$ver"
+          code=$(( 10#$major * 10000 + 10#$minor * 100 + 10#$patch ))
+          echo "code=$code" >> "$GITHUB_OUTPUT"
       # app.config.ts reads the version code here. A later build needs a higher
       # one to install over an earlier build.
       - run: pnpm --filter @hootshelf/mobile exec expo prebuild --platform android --no-install
         env:
-          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_CODE: ${{ steps.version_code.outputs.code }}
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       # Release, so the APK carries its JavaScript. Through pnpm exec, which
       # puts the pinned Node on the PATH for the bundling step.
       - name: Build the APK for 64-bit and 32-bit ARM phones
         working-directory: apps/mobile/android
         run: pnpm exec ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: apk
           path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
@@ -54,31 +78,36 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: apk
       # The build signs with Android's debug key. The release key replaces
       # that, so every version installs over the one before it.
-      - name: Sign with the release key
+      - name: Sign and verify with the release key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          apk="Hootshelf-$GITHUB_REF_NAME.apk"
           echo "$KEYSTORE" | base64 --decode > release.keystore
           build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$build_tools/apksigner" sign --ks release.keystore \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
-            --out "Hootshelf-$GITHUB_REF_NAME.apk" app-release.apk
+            --out "$apk" app-release.apk
           rm release.keystore
-      - name: Attach the APK to the release
+          "$build_tools/apksigner" verify --verbose "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+      - name: Attach the APK and checksum to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          apk="Hootshelf-$GITHUB_REF_NAME.apk"
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
               --title "$GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" "Hootshelf-$GITHUB_REF_NAME.apk" \
+          gh release upload "$GITHUB_REF_NAME" "$apk" "$apk.sha256" \
             --repo "$GITHUB_REPOSITORY" --clobber
