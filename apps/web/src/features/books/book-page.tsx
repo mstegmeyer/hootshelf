@@ -1,16 +1,21 @@
 import { fromIsoDate } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { ChevronLeft, ChevronRight, Download, RefreshCw } from "lucide-react";
+import { Fragment, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState } from "../../components/shell/page-header";
-import { Button } from "../../components/ui/button";
+import { Button, buttonVariants } from "../../components/ui/button";
 import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
-import { AudiobookSection } from "../audiobooks/audiobook-section";
+import {
+  AddAudiobookDialog,
+  AudiobookSection,
+} from "../audiobooks/audiobook-section";
+import { ListenButton } from "../audiobooks/listen-button";
+import { audiobookOf } from "../audiobooks/queries";
 import { useGenreName } from "../genres/queries";
 import { useReturnToLibrary } from "../library/return-to-library";
 import { formatPath } from "../locations/queries";
@@ -22,7 +27,12 @@ import {
   RemoveCopyDialog,
 } from "./copy-dialogs";
 import { CopyLoanActions } from "./copy-loan-actions";
-import { EbookSection } from "./ebook-section";
+import {
+  EbookSection,
+  type EbookUpload,
+  ebookFilesOf,
+  useEbookUpload,
+} from "./ebook-section";
 import { EditBookDialog } from "./edit-book-dialog";
 import {
   type BookDetail,
@@ -109,12 +119,7 @@ export function BookPage() {
         <aside className="flex flex-col gap-4 empty:hidden max-xl:contents xl:col-start-2 xl:row-span-2 xl:row-start-1">
           <BookAside book={book} />
         </aside>
-        <div className="flex min-w-0 flex-col gap-8 xl:col-start-1">
-          <Copies book={book} />
-          <EbookSection book={book} titleClass={sectionTitle} />
-          <AudiobookSection book={book} titleClass={sectionTitle} />
-          <Details book={book} />
-        </div>
+        <BookContents book={book} />
       </div>
       <EditBookDialog book={book} open={editing} onOpenChange={setEditing} />
     </div>
@@ -166,37 +171,189 @@ function BookHeader({
             {facts.join(" · ")}
           </p>
         )}
+        <BookActions book={book} onEdit={onEdit} />
         {book.description && (
           <p className="mt-1.5 max-w-[520px] whitespace-pre-line text-[15px] leading-6">
             {book.description}
           </p>
         )}
-        <div className="mt-2 hidden flex-wrap gap-2 md:flex">
-          <Button
-            variant="secondary"
-            onClick={onEdit}
-            className="h-[38px] whitespace-nowrap px-3.5"
-          >
-            {t("page.editDetails")}
-          </Button>
-          {book.isbns.length > 0 && (
-            <UpdateFromCatalogueDialog
-              bookId={book.id}
-              trigger={
-                <Button
-                  variant="secondary"
-                  className="h-[38px] whitespace-nowrap px-3.5"
-                >
-                  {t("update.action")}
-                </Button>
-              }
-            />
-          )}
-        </div>
       </div>
     </div>
   );
 }
+
+const headerButton =
+  "h-11 whitespace-nowrap rounded-[10px] px-4 text-[15px] md:h-[38px] md:rounded-lg md:px-3.5 md:text-sm";
+
+/**
+ * What you can do with the book (listen, continue, download) at every
+ * width, then editing, which phones have in the top bar instead.
+ */
+function BookActions({
+  book,
+  onEdit,
+}: {
+  book: BookDetail;
+  onEdit: () => void;
+}) {
+  const { t } = useTranslation("books");
+  const audiobook = audiobookOf(book);
+  const listen = audiobook && !audiobook.missing ? audiobook : undefined;
+  const ebook = downloadableEbook(book);
+
+  return (
+    <div
+      className={cn(
+        "mt-2 flex flex-wrap gap-2",
+        !listen && !ebook && "max-md:hidden",
+      )}
+    >
+      {listen && (
+        <ListenButton book={book} fileId={listen.id} className={headerButton} />
+      )}
+      {ebook?.url && (
+        <a
+          href={ebook.url}
+          download
+          className={cn(
+            buttonVariants({ variant: listen ? "secondary" : "primary" }),
+            "gap-2",
+            headerButton,
+          )}
+        >
+          <Download aria-hidden size={16} />
+          {t("page.downloadEbook")}
+        </a>
+      )}
+      <Button
+        variant="secondary"
+        onClick={onEdit}
+        className={cn(headerButton, "max-md:hidden")}
+      >
+        {t("page.editDetails")}
+      </Button>
+      {book.isbns.length > 0 && (
+        <UpdateFromCatalogueDialog
+          bookId={book.id}
+          trigger={
+            <Button
+              variant="secondary"
+              className={cn(headerButton, "max-md:hidden")}
+            >
+              {t("update.action")}
+            </Button>
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The copies and files the book has, each in its section, and one line
+ * offering the ones it has not.
+ */
+function BookContents({ book }: { book: BookDetail }) {
+  const ebookUpload = useEbookUpload(book);
+  const hasEbook = ebookFilesOf(book).length > 0;
+  return (
+    <div className="flex min-w-0 flex-col gap-8 xl:col-start-1">
+      <Copies book={book} />
+      <EbookSection
+        book={book}
+        upload={ebookUpload}
+        titleClass={sectionTitle}
+      />
+      <AudiobookSection book={book} titleClass={sectionTitle} />
+      <MissingLine
+        book={book}
+        ebookUpload={hasEbook ? undefined : ebookUpload}
+      />
+      <Details book={book} />
+    </div>
+  );
+}
+
+const missingItem =
+  "h-11 cursor-pointer font-semibold text-accent text-sm hover:text-accent-hover disabled:cursor-default disabled:opacity-60 md:h-8";
+
+/** "Add a copy · Upload an e-book · Add an audiobook", for what is missing. */
+function MissingLine({
+  book,
+  ebookUpload,
+}: {
+  book: BookDetail;
+  ebookUpload?: EbookUpload;
+}) {
+  const { t } = useTranslation(["books", "audiobooks"]);
+  const items: { key: string; item: ReactNode }[] = [];
+  if (book.copies.length === 0) {
+    items.push({
+      key: "copy",
+      item: (
+        <AddCopyDialog
+          book={book}
+          trigger={
+            <button type="button" className={missingItem}>
+              {t("copies.add")}
+            </button>
+          }
+        />
+      ),
+    });
+  }
+  if (ebookUpload) {
+    items.push({
+      key: "ebook",
+      item: (
+        <button
+          type="button"
+          disabled={ebookUpload.pending}
+          onClick={ebookUpload.pick}
+          className={missingItem}
+        >
+          {ebookUpload.pending ? t("ebook.uploading") : t("ebook.uploadFirst")}
+        </button>
+      ),
+    });
+  }
+  if (!audiobookOf(book)) {
+    items.push({
+      key: "audiobook",
+      item: (
+        <AddAudiobookDialog
+          book={book}
+          trigger={
+            <button type="button" className={missingItem}>
+              {t("audiobooks:section.addFirst")}
+            </button>
+          }
+        />
+      ),
+    });
+  }
+  if (items.length === 0) return null;
+
+  return (
+    <div className="-mt-4 flex flex-col gap-2 first:mt-0">
+      <p className="flex flex-wrap items-center gap-x-2 text-ink-muted text-sm">
+        {items.map(({ key, item }, index) => (
+          <Fragment key={key}>
+            {index > 0 && <span aria-hidden>·</span>}
+            {item}
+          </Fragment>
+        ))}
+      </p>
+      {ebookUpload?.panel}
+    </div>
+  );
+}
+
+/** The e-book to download from the header: the EPUB when there are both. */
+const downloadableEbook = (book: BookDetail) => {
+  const files = ebookFilesOf(book).filter((file) => !file.missing && file.url);
+  return files.find((file) => file.format === "epub") ?? files[0];
+};
 
 function CoverLookup({ bookId }: { bookId: string }) {
   const { t } = useTranslation(["books", "common"]);
@@ -237,6 +394,7 @@ const sectionTitle =
 
 function Copies({ book }: { book: BookDetail }) {
   const { t } = useTranslation("books");
+  if (book.copies.length === 0) return null;
   return (
     <section
       aria-labelledby="copies-title"
@@ -258,17 +416,11 @@ function Copies({ book }: { book: BookDetail }) {
           }
         />
       </div>
-      {book.copies.length === 0 ? (
-        <p className="rounded-xl border border-border border-dashed bg-surface px-4 py-6 text-center text-ink-muted text-sm">
-          {t("copies.none")}
-        </p>
-      ) : (
-        <ul className="rounded-xl border border-border bg-surface">
-          {book.copies.map((copy) => (
-            <CopyRow key={copy.id} book={book} copy={copy} />
-          ))}
-        </ul>
-      )}
+      <ul className="rounded-xl border border-border bg-surface">
+        {book.copies.map((copy) => (
+          <CopyRow key={copy.id} book={book} copy={copy} />
+        ))}
+      </ul>
     </section>
   );
 }

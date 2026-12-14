@@ -102,6 +102,7 @@ const books = {
   ebook: {
     title: "E-book",
     upload: "Upload e-book",
+    uploadFirst: "Upload an e-book",
     none: "There is no e-book file of this book.",
     file: "{{format}} · {{size}}",
     download: "Download",
@@ -145,6 +146,7 @@ const books = {
     breadcrumb: "Breadcrumb",
     edit: "Edit",
     editDetails: "Edit details",
+    downloadEbook: "Download e-book",
     pages_one: "{{count}} page",
     pages_other: "{{count}} pages",
     length: "{{length}} to listen to",
