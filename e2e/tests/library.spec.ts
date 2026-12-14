@@ -34,6 +34,46 @@ test("a long one-word title is not cut on its placeholder cover", async ({
     .toBe(1);
 });
 
+/** Whether every line of a clamped title is shown. */
+function showsInFull(title: Locator) {
+  return title.evaluate(
+    (span) =>
+      span.scrollHeight <= span.clientHeight &&
+      span.scrollWidth <= span.clientWidth,
+  );
+}
+
+test("titles of two lines show in full under the covers", async ({
+  page,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  const title = "Fairy Tales and Stories";
+  const book = await createBook(page, { title, copy: {} });
+  await setStatus(page.request, book.id, "want");
+
+  await page.goto("/library");
+  const gridTitle = page
+    .getByRole("list", { name: "Books" })
+    .getByTitle(title, { exact: true });
+  await expect(gridTitle).toHaveText(title);
+  await expect.poll(() => showsInFull(gridTitle)).toBe(true);
+
+  await page.goto("/reading");
+  const wantTitle = page
+    .getByRole("region", { name: "Want to read" })
+    .getByTitle(title, { exact: true });
+  // On the phone the section is a tab of its own.
+  if (isMobile) {
+    await page
+      .getByRole("group", { name: "Reading lists" })
+      .getByRole("button", { name: "Want to read", exact: true })
+      .click();
+  }
+  await expect(wantTitle).toHaveText(title);
+  await expect.poll(() => showsInFull(wantTitle)).toBe(true);
+});
+
 test("adding a book by hand shows it in the grid", async ({ page }) => {
   await setupAdmin(page);
   const home = await createLocation(page, "Home");
