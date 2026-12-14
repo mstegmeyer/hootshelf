@@ -55,7 +55,7 @@ const Loan = z
   })
   .openapi("Loan");
 
-const LoanPage = page(Loan).extend({ total: z.number().int() });
+const LoanPage = page(Loan);
 
 const NewLoan = z.object({
   contact: ContactInput,

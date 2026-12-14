@@ -378,7 +378,7 @@ export function HouseholdReading({ book }: { book: BookDetail }) {
   const format = useFormat();
   const userId = useSession().user?.id ?? "";
   const members =
-    useLocalData((db) => householdReading(db, userId, book.id)) ?? [];
+    useLocalData((db) => householdReading(db, userId, book.id))?.items ?? [];
   if (members.length === 0) return null;
 
   const describe = (member: (typeof members)[number]) => {

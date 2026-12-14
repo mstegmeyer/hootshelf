@@ -24,11 +24,12 @@ type GenreRef = Statistics["byGenre"][number]["genre"];
 
 /** Everyone in the household, for choosing whose statistics to show. */
 export function listMembers(db: LocalDb): Members {
-  return db
+  const items = db
     .select({ id: member.id, name: member.name })
     .from(member)
     .orderBy(asc(member.name), asc(member.id))
     .all();
+  return { items };
 }
 
 type Unit = "pages" | "time";

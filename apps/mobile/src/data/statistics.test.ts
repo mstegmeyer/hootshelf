@@ -150,7 +150,7 @@ describe("statistics parity", () => {
     expect(listMembers(db)).toEqual(
       await ok(admin.api.statistics.members.$get()),
     );
-    expect(listMembers(db).map((m) => m.id)).toEqual([
+    expect(listMembers(db).items.map((m) => m.id)).toEqual([
       admin.id,
       ...[member.id, namesake].sort(),
     ]);

@@ -284,7 +284,7 @@ export const booksRoutes = createRouter()
       request: { query: LibraryQuery },
       responses: {
         200: json(
-          page(LibraryItem).extend({ total: z.number().int() }),
+          page(LibraryItem),
           "A page of books and the number of all matches",
         ),
         ...errors,

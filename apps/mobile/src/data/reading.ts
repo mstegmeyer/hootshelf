@@ -253,10 +253,11 @@ export function householdReading(
     .orderBy(asc(member.name), desc(reading.createdAt), desc(reading.id))
     .all();
   const seen = new Set([userId]);
-  return rows
+  const items = rows
     .filter((row) => !seen.has(row.userId) && seen.add(row.userId))
     .map(({ userId: id, name, ...status }) => ({
       user: { id, name },
       ...status,
     }));
+  return { items };
 }

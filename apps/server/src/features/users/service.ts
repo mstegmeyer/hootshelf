@@ -51,7 +51,10 @@ export function listUsers(
     .orderBy(asc(user.createdAt), asc(user.id))
     .limit(limit + 1)
     .all();
-  return toPage(rows.map(toDto), limit, (u) => [u.createdAt, u.id]);
+  return {
+    ...toPage(rows.map(toDto), limit, (u) => [u.createdAt, u.id]),
+    total: countUsers(db),
+  };
 }
 
 export function countUsers(db: Db) {

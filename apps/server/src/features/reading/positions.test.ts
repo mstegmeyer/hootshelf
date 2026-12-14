@@ -69,6 +69,7 @@ describe("reading positions", () => {
     expect((await admin.list()).body).toEqual({
       items: [{ fileId, bookId, ...at(1000), revision: 1 }],
       nextCursor: null,
+      total: 1,
       serverTime: expect.any(Number),
     });
     expect((await member.list()).body.items).toEqual([]);
@@ -265,6 +266,7 @@ describe("reading positions", () => {
     );
     const later = await admin.call("/reading/positions?since=2");
     expect(later.body.items.map((p: Position) => p.fileId)).toEqual([dune]);
+    expect([all.body.total, later.body.total]).toEqual([2, 1]);
     expect((await admin.call("/reading/positions?since=3")).body.items).toEqual(
       [],
     );

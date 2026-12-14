@@ -62,6 +62,7 @@ describe("users", () => {
       "Cleo",
     ]);
     expect(first.nextCursor).toEqual(expect.any(String));
+    expect(first.total).toBe(4);
 
     const second = await (
       await request(`/api/v1/users?limit=3&cursor=${first.nextCursor}`, {
@@ -70,6 +71,7 @@ describe("users", () => {
     ).json();
     expect(second.items.map((u: { name: string }) => u.name)).toEqual(["Dan"]);
     expect(second.nextCursor).toBeNull();
+    expect(second.total).toBe(4);
 
     const bad = await request("/api/v1/users?cursor=garbage", { token });
     expect(bad.status).toBe(400);

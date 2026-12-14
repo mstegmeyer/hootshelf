@@ -8,8 +8,15 @@ export const PaginationQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+/** A page of a list: its items, the next page's cursor and how many the whole list has. */
 export const page = <T extends z.ZodType>(item: T) =>
-  z.object({ items: z.array(item), nextCursor: z.string().nullable() });
+  z.object({
+    items: z.array(item),
+    nextCursor: z.string().nullable(),
+    total: z.number().int().openapi({
+      description: "How many items the whole list has, on every page",
+    }),
+  });
 
 export type CursorValue = string | number | null;
 export type CursorKey = CursorValue[];

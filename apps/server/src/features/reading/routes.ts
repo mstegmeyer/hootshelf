@@ -103,7 +103,7 @@ const ReadingItem = ReadThrough.extend({
   }),
 }).openapi("ReadingItem");
 
-const ReadingPage = page(ReadingItem).extend({ total: z.number().int() });
+const ReadingPage = page(ReadingItem);
 
 const BookParams = z.object({ bookId: z.string() });
 
@@ -391,13 +391,19 @@ export const readingRoutes = createRouter()
       summary: "Other household members' current status for a book",
       request: { params: BookParams },
       responses: {
-        200: json(z.array(HouseholdReading), "Sorted by name"),
+        200: json(
+          z.object({ items: z.array(HouseholdReading) }),
+          "Sorted by name",
+        ),
         ...errors,
       },
     }),
     (c) => {
       const { bookId } = c.req.valid("param");
-      return c.json(householdReading(c.var.db, c.var.user.id, bookId), 200);
+      return c.json(
+        { items: householdReading(c.var.db, c.var.user.id, bookId) },
+        200,
+      );
     },
   )
   .openapi(

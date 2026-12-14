@@ -811,10 +811,12 @@ describe("household reading", () => {
     await cleo.finish(book, "2024-08-10");
 
     expect((await call(`/reading/books/${book}/household`)).body).toMatchObject(
-      [
-        { user: { name: "Ben" }, status: "reading", startedOn: today() },
-        { user: { name: "Cleo" }, status: "read", endedOn: "2024-08-10" },
-      ],
+      {
+        items: [
+          { user: { name: "Ben" }, status: "reading", startedOn: today() },
+          { user: { name: "Cleo" }, status: "read", endedOn: "2024-08-10" },
+        ],
+      },
     );
   });
 });

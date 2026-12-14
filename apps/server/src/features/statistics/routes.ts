@@ -84,11 +84,13 @@ export const statisticsRoutes = createRouter()
       description: "Everyone whose reading can be shown, sorted by name.",
       responses: {
         200: json(
-          z.array(z.object({ id: z.string(), name: z.string() })),
+          z.object({
+            items: z.array(z.object({ id: z.string(), name: z.string() })),
+          }),
           "The members",
         ),
         ...errors,
       },
     }),
-    (c) => c.json(listMembers(c.var.db), 200),
+    (c) => c.json({ items: listMembers(c.var.db) }, 200),
   );

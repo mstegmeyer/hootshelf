@@ -486,7 +486,7 @@ describe("a pull while changes wait", () => {
     expect(getMyReading(h.db, h.admin.id, h.books.momo)?.current).toEqual(
       expect.objectContaining({ status: "want" }),
     );
-    expect(householdReading(h.db, h.admin.id, h.books.dune)).toEqual([
+    expect(householdReading(h.db, h.admin.id, h.books.dune)?.items).toEqual([
       expect.objectContaining({ status: "want", user: expect.anything() }),
     ]);
     expect(

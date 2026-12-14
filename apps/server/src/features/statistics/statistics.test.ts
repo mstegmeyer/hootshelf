@@ -277,10 +277,12 @@ describe("statistics", () => {
 
   it("lists the members and rejects an unknown user", async () => {
     const { call } = await setup();
-    expect((await call("/statistics/members")).body).toMatchObject([
-      { name: "Admin" },
-      { name: "Ben" },
-    ]);
+    expect((await call("/statistics/members")).body).toEqual({
+      items: [
+        { id: expect.any(String), name: "Admin" },
+        { id: expect.any(String), name: "Ben" },
+      ],
+    });
     expect(
       (await call("/statistics?year=2025&today=2025-06-01&userId=nobody"))
         .status,
