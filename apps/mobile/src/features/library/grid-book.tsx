@@ -4,6 +4,7 @@ import type { LibraryItem } from "../../data/library.ts";
 import { colors } from "../../theme.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { openBook } from "../shell/chosen-book.ts";
+import { formatBadges, gridBookLabel } from "./grid-book-text.ts";
 
 /** A book of the Library's grid: cover with badges, title and author. */
 export function GridBook({
@@ -19,19 +20,12 @@ export function GridBook({
   const progress =
     item.reading?.status === "reading" ? item.reading.progress : null;
   const authors = item.authors.join(", ");
+  const badges = formatBadges(item);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[
-        item.title,
-        authors,
-        lent && t("lentOutFilter"),
-        read && t("youReadThis"),
-        item.ebook && t("format.ebook"),
-      ]
-        .filter(Boolean)
-        .join(", ")}
+      accessibilityLabel={gridBookLabel(item, (key) => t(key))}
       onPress={() => openBook("/", item.id)}
       style={({ pressed }) => pressed && styles.pressed}
     >
@@ -65,9 +59,15 @@ export function GridBook({
       <Text style={styles.author} numberOfLines={1}>
         {authors}
       </Text>
-      {item.ebook && (
-        <View style={styles.ebookBadge}>
-          <Text style={styles.ebookText}>{t("format.ebook")}</Text>
+      {badges.length > 0 && (
+        <View style={styles.formats}>
+          {badges.map((key) => (
+            <View key={key} style={styles.formatBadge}>
+              <Text style={styles.formatText} numberOfLines={1}>
+                {t(key)}
+              </Text>
+            </View>
+          ))}
         </View>
       )}
     </Pressable>
@@ -127,14 +127,18 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   author: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
-  ebookBadge: {
+  formats: {
     marginTop: 4,
-    alignSelf: "flex-start",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 4,
+  },
+  formatBadge: {
     paddingHorizontal: 8,
     borderRadius: 9,
     backgroundColor: "#e6e9e3",
   },
-  ebookText: {
+  formatText: {
     fontSize: 12,
     lineHeight: 18,
     fontWeight: "500",
