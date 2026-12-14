@@ -19,8 +19,15 @@ import { saveChange } from "../sync/save-change.ts";
 import {
   openPlayer,
   playerIsOpen,
+  togglePlay,
   usePlayerSession,
 } from "./player-session.ts";
+
+/** Whether this audiobook is playing now, so its button says "Pause". */
+export function useIsListening(fileId: string) {
+  const session = usePlayerSession();
+  return session?.fileId === fileId && session.playing && !session.failed;
+}
 
 /** Opens an audiobook in the player, downloading it first when needed; the counterpart of `useOpenFile`. */
 export function useOpenAudiobook() {
@@ -90,6 +97,10 @@ export function useOpenAudiobook() {
   };
 
   return async (file: DownloadTarget) => {
+    // Open already: the button pauses it, or resumes it in place.
+    if (playing?.fileId === file.fileId && !playing.failed) {
+      return togglePlay();
+    }
     if (playing?.fileId === file.fileId) return void router.push("/player");
     if (downloadedFileUri(file.fileId) !== null) {
       return ask(file);

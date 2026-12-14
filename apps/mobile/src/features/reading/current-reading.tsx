@@ -10,7 +10,7 @@ import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
 import { RowButton } from "../connect/form-controls.tsx";
 import { cancelDownload, useDownloadProgress } from "../downloads/files.ts";
-import { useOpenAudiobook } from "../player/open-audiobook.ts";
+import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
 import { readerDevice, useOpenFile } from "../reader/open-file.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
@@ -71,6 +71,7 @@ function CurrentCard({ item }: { item: ReadingItem }) {
   const openFile = useOpenFile();
   const openAudiobook = useOpenAudiobook();
   const file = useLocalData((db) => fileToOpen(db, item.book.id, readerDevice));
+  const listening = useIsListening(file?.fileId ?? "");
   const downloaded = useLocalData((db) =>
     file ? isDownloaded(db, file.fileId) : false,
   );
@@ -126,9 +127,11 @@ function CurrentCard({ item }: { item: ReadingItem }) {
           <RowButton
             primary
             label={
-              file.format === "audio"
-                ? t("audiobooks:continue")
-                : t("reader:continue")
+              file.format !== "audio"
+                ? t("reader:continue")
+                : listening
+                  ? t("audiobooks:player.pause")
+                  : t("audiobooks:continue")
             }
             disabled={progress !== null || cannotStart}
             onPress={() =>

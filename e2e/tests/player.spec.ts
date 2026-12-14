@@ -70,6 +70,24 @@ test("Listen opens the player bar", async ({ page, audiobookDir }) => {
   await expect(bar(page).getByRole("button", { name: "Pause" })).toBeVisible();
 });
 
+test("the page's Listen button pauses and resumes", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  const section = page.getByRole("listitem");
+  await expect(section.getByRole("button", { name: "Pause" })).toBeVisible();
+  await section.getByRole("button", { name: "Pause" }).click();
+  const resume = section.getByRole("button", {
+    name: "Continue listening",
+    exact: true,
+  });
+  await expect(resume).toBeVisible();
+  await resume.click();
+  await expect(section.getByRole("button", { name: "Pause" })).toBeVisible();
+});
+
 test("the bar stays while moving between pages", async ({
   page,
   audiobookDir,
