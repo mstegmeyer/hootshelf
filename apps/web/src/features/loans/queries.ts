@@ -32,3 +32,10 @@ export const daysBetween = (from: string, to: string) =>
   Math.round(
     (fromIsoDate(to).getTime() - fromIsoDate(from).getTime()) / 86_400_000,
   );
+
+/** After this many days a loan stands out as a long one. */
+export const longLoanDays = 60;
+
+/** Whether a loan that started on `startedOn` has run for `longLoanDays` or more by `today`. */
+export const isLongLoan = (startedOn: string, today: string) =>
+  daysBetween(startedOn, today) >= longLoanDays;

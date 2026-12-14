@@ -1,7 +1,7 @@
 import { fromIsoDate, todayIso } from "@hootshelf/core";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Clock, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
@@ -13,7 +13,13 @@ import { BookCover } from "../books/book-cover";
 import { PeopleCard } from "../contacts/people-card";
 import { LendBookDialog } from "./lend-dialog";
 import { LoanMenu, ReturnDialog } from "./loan-dialogs";
-import { daysBetween, type Loan, type LoanList, loansQuery } from "./queries";
+import {
+  daysBetween,
+  isLongLoan,
+  type Loan,
+  type LoanList,
+  loansQuery,
+} from "./queries";
 
 const useLoans = (list: LoanList) => useInfiniteQuery(loansQuery(list));
 type LoansResult = ReturnType<typeof useLoans>;
@@ -195,8 +201,10 @@ function useLoanText() {
   const date = (day: string) => format.date(fromIsoDate(day));
   return {
     date,
-    since: (loan: Loan) =>
-      t("days", { count: daysBetween(loan.startedOn, todayIso()) }),
+    since: (loan: Loan) => {
+      const days = daysBetween(loan.startedOn, todayIso());
+      return days === 0 ? t("today") : t("days", { count: days });
+    },
     period: (loan: Loan) =>
       t("period", {
         start: date(loan.startedOn),
@@ -220,6 +228,30 @@ function useLoanText() {
         ? loan.copy.locationPath.join(" · ")
         : t("noLocation"),
   };
+}
+
+/**
+ * How long an open loan has run, as "today" or in days. A long loan stands
+ * out, as a reminder to ask for the book back or to give it back.
+ */
+function Since({ loan }: { loan: Loan }) {
+  const { t } = useTranslation("loans");
+  const text = useLoanText();
+  if (!isLongLoan(loan.startedOn, todayIso())) {
+    return text.since(loan);
+  }
+  return (
+    <span className="whitespace-nowrap font-semibold text-lent">
+      <Clock
+        role="img"
+        aria-label={t(`longLoan.${loan.direction}`)}
+        size={12}
+        strokeWidth={2.5}
+        className="mr-1 inline align-[-1px]"
+      />
+      {text.since(loan)}
+    </span>
+  );
 }
 
 function Cover({ loan, className }: { loan: Loan; className: string }) {
@@ -348,7 +380,7 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
                   <>
                     <div>{text.date(loan.startedOn)}</div>
                     <div className="text-[13px] text-ink-muted leading-[18px]">
-                      {text.since(loan)}
+                      <Since loan={loan} />
                     </div>
                   </>
                 )}
@@ -381,11 +413,17 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
   if (loans.length === 0) return null;
 
   const note = (loan: Loan) =>
-    list === "lent"
-      ? `${loan.contact.name} · ${text.since(loan)}`
-      : list === "borrowed"
-        ? `${t("fromName", { name: loan.contact.name })} · ${text.since(loan)}`
-        : `${text.who(loan)} · ${text.period(loan)}`;
+    list === "returned" ? (
+      `${text.who(loan)} · ${text.period(loan)}`
+    ) : (
+      <>
+        {list === "lent"
+          ? loan.contact.name
+          : t("fromName", { name: loan.contact.name })}
+        {" · "}
+        <Since loan={loan} />
+      </>
+    );
 
   return (
     <ul className="rounded-xl border border-border bg-surface md:hidden">
