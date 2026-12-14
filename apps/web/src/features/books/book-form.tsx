@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
+import { SelectField } from "../../components/ui/select";
 import { TextareaField } from "../../components/ui/textarea-field";
 import { TimeField } from "../../components/ui/time-field";
 import { ApiError } from "../../lib/api";
@@ -8,6 +9,7 @@ import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { GenreSelect } from "../genres/genre-select";
 import { BookCover } from "./book-cover";
+import { languageOptions } from "./language-options";
 
 export type BookFormValues = {
   title: string;
@@ -34,6 +36,9 @@ const text = (value: FormDataEntryValue | null) =>
   String(value ?? "").trim() || null;
 const number = (value: FormDataEntryValue | null) =>
   value ? Number(value) : null;
+
+/** The language select's value that reveals the field for any code. */
+const otherLanguage = "other";
 
 /**
  * The book's metadata and cover. It keeps no state of its own beyond the
@@ -67,11 +72,18 @@ export function BookForm({
   /** Further fields, errors and the submit buttons. */
   children: ReactNode;
 }) {
-  const { t } = useTranslation("books");
+  const { t, i18n } = useTranslation("books");
   const format = useFormat();
   const [cover, setCover] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [duration, setDuration] = useState(initialValues.duration ?? null);
+  const [askLength, setAskLength] = useState(initialValues.duration != null);
+  const [language, setLanguage] = useState(initialValues.language ?? "");
+  const languages = languageOptions(
+    initialValues.language,
+    format.language,
+    i18n.resolvedLanguage,
+  );
 
   useEffect(() => {
     if (!cover) return;
@@ -157,29 +169,55 @@ export function BookForm({
           defaultValue={initialValues.publishedYear ?? ""}
           className="w-full min-w-0"
         />
-        <Field
+        <SelectField
           label={t("form.language")}
-          name="language"
-          defaultValue={initialValues.language ?? ""}
-          maxLength={50}
+          name={language === otherLanguage ? undefined : "language"}
+          value={language}
+          onChange={(event) => setLanguage(event.target.value)}
           className="w-full min-w-0"
-        />
+        >
+          <option value="">{t("form.languageNone")}</option>
+          {languages.map((option) => (
+            <option key={option.code} value={option.code}>
+              {option.label}
+            </option>
+          ))}
+          <option value={otherLanguage}>{t("form.languageOther")}</option>
+        </SelectField>
       </div>
-      {audiobookLength === undefined ? (
-        <TimeField
-          label={t("form.length")}
-          hint={t("form.lengthHint")}
-          name="duration"
-          value={duration}
-          onChange={setDuration}
+      {language === otherLanguage && (
+        <Field
+          label={t("form.languageCode")}
+          hint={t("form.languageCodeHint")}
+          name="language"
+          maxLength={50}
+          autoFocus
         />
-      ) : (
+      )}
+      {audiobookLength !== undefined ? (
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold text-[13px] leading-[18px]">
             {t("form.length")}
           </span>
           <p className="text-sm">{format.length(audiobookLength)}</p>
         </div>
+      ) : askLength ? (
+        <TimeField
+          label={t("form.length")}
+          hint={t("form.lengthHint")}
+          name="duration"
+          value={duration}
+          onChange={setDuration}
+          autoFocus={initialValues.duration == null}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAskLength(true)}
+          className="h-10 cursor-pointer self-start font-semibold text-accent text-sm hover:text-accent-hover"
+        >
+          {t("form.addLength")}
+        </button>
       )}
       <GenreSelect name="genreId" defaultValue={initialValues.genreId ?? ""} />
       <Field

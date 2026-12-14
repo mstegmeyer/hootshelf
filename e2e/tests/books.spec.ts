@@ -207,12 +207,34 @@ test("the book page names the book's language", async ({ page }) => {
   await expect(page.getByText("xx", { exact: true })).toBeVisible();
 });
 
+test("a book's length is asked for only once wanted", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await openBookAction(page, "Edit details");
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("Dune");
+  await expect(dialog.getByRole("group", { name: "Length" })).toHaveCount(0);
+  await expect(dialog.getByLabel("Hours")).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Add listening length" }).click();
+  const length = dialog.getByRole("group", { name: "Length" });
+  await expect(length.getByLabel("Hours")).toBeFocused();
+  await expect(
+    dialog.getByText("For an audiobook you listen to outside Hootshelf."),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Add listening length" }),
+  ).toHaveCount(0);
+});
+
 test("a book's length is set, shown and cleared", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
   await openBookAction(page, "Edit details");
   const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await dialog.getByRole("button", { name: "Add listening length" }).click();
   const length = dialog.getByRole("group", { name: "Length" });
   await length.getByLabel("Hours").fill("10");
   await length.getByLabel("Minutes").fill("5");
@@ -228,6 +250,57 @@ test("a book's length is set, shown and cleared", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("to listen to")).toHaveCount(0);
+});
+
+test("a book's language is picked by name", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Der Zauberberg",
+    language: "de",
+    copy: {},
+  });
+  await page.goto(`/books/${book.id}`);
+  await openBookAction(page, "Edit details");
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  const language = dialog.getByRole("combobox", { name: "Language" });
+  await expect(language.locator("option:checked")).toHaveText("German");
+  await language.selectOption({ label: "French" });
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("French", { exact: true })).toBeVisible();
+  const saved = await page.request.get(`/api/v1/books/${book.id}`);
+  expect((await saved.json()).language).toBe("fr");
+
+  await openBookAction(page, "Edit details");
+  await language.selectOption({ label: "Other…" });
+  const code = dialog.getByRole("textbox", { name: "Language code" });
+  await expect(code).toBeFocused();
+  await code.fill("ca");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Catalan", { exact: true })).toBeVisible();
+
+  // Not in the list, so it comes back as an option of its own.
+  await openBookAction(page, "Edit details");
+  await expect(language.locator("option:checked")).toHaveText("Catalan");
+});
+
+test("a book's language outside the list is kept", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Heidi",
+    language: "gsw",
+    copy: {},
+  });
+  await page.goto(`/books/${book.id}`);
+  await openBookAction(page, "Edit details");
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  const language = dialog.getByRole("combobox", { name: "Language" });
+  await expect(language).toHaveValue("gsw");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  const saved = await page.request.get(`/api/v1/books/${book.id}`);
+  expect((await saved.json()).language).toBe("gsw");
 });
 
 test("at phone width, Edit opens a menu of the book's edits", async ({
