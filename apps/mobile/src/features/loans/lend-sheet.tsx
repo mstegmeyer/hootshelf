@@ -13,6 +13,7 @@ import {
 } from "../contacts/person-picker.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
+import { HouseholdNote } from "./household-note.tsx";
 import { useLoanRefusal } from "./refusal.ts";
 
 /** Lends one copy; follows docs/design/AppLend.dc.html and the web's lend dialog. */
@@ -67,6 +68,7 @@ export function LendSheet() {
         </>
       }
     >
+      <HouseholdNote bookId={bookId} />
       <PersonPicker label={t("lend.to")} value={person} onChange={setPerson} />
       <DateField
         label={t("lend.lentOn")}

@@ -13,6 +13,7 @@ import { formatPath } from "../locations/path.ts";
 import { useSession } from "../session/session.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
+import { HouseholdNote } from "./household-note.tsx";
 
 const resultLimit = 8;
 
@@ -153,6 +154,7 @@ function CopyChoice({
         <Text style={[styles.title, styles.chosenTitle]}>{book.title}</Text>
         <TextButton label={t("pick.change")} onPress={onChange} />
       </View>
+      <HouseholdNote bookId={book.id} />
       <Text style={styles.label}>{t("lend.copy")}</Text>
       <View style={styles.results}>
         {copies.map((copy, index) => {
