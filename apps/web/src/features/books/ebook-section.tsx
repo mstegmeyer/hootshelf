@@ -35,6 +35,9 @@ import {
 const rowButton =
   "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
+/** Removal stands apart from the row's main action, in the danger colour. */
+export const removeButton = "ml-3 h-11 text-[15px] md:h-9 md:text-sm";
+
 /** The e-book files; an audiobook is the audiobook section's. */
 export const ebookFilesOf = (book: BookDetail) =>
   book.files.filter((file) => file.format === "epub" || file.format === "pdf");
@@ -267,7 +270,7 @@ function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
           </span>
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         {!file.missing && file.url && (
           <a
             href={file.url}
@@ -308,7 +311,7 @@ function RemoveFileDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="secondary" className={rowButton}>
+        <Button variant="danger" className={removeButton}>
           {file.missing ? t("ebook.removeMissing") : t("ebook.remove")}
         </Button>
       </DialogTrigger>

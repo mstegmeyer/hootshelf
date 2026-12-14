@@ -13,6 +13,7 @@ import {
 import { FormError } from "../../components/ui/field";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { removeButton } from "../books/ebook-section";
 import {
   attachUpload,
   type BookDetail,
@@ -185,7 +186,7 @@ function AudiobookRow({ book, file }: { book: BookDetail; file: FileDetail }) {
           </span>
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         {!file.missing && (
           <ListenButton book={book} fileId={file.id} className={rowButton} />
         )}
@@ -222,7 +223,7 @@ function RemoveAudiobookDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="secondary" className={rowButton}>
+        <Button variant="danger" className={removeButton}>
           {t("remove.submit")}
         </Button>
       </DialogTrigger>
