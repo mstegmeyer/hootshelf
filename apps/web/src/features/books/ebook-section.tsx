@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
+import { useToast } from "../../components/ui/toast";
 import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
@@ -298,11 +299,17 @@ function RemoveFileDialog({
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const remove = useMutation({
     mutationFn: () => removeFile(file.id),
     onSuccess: async ({ bookKept }) => {
       if (!bookKept) await navigate({ to: "/library", replace: true });
+      toast({
+        message: bookKept
+          ? t("ebook.removed")
+          : t("copies.removedBook", { title: book.title }),
+      });
       await refreshCatalogue(queryClient);
       setOpen(false);
     },
@@ -331,7 +338,11 @@ function RemoveFileDialog({
           {remove.error ? errorMessage(remove.error) : undefined}
         </FormError>
         <DialogFooter>
-          <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <Button
+            variant="dangerSolid"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate()}
+          >
             {file.missing ? t("ebook.removeMissing") : t("ebook.removeSubmit")}
           </Button>
           <DialogClose asChild>

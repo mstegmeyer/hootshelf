@@ -120,10 +120,13 @@ test("removing the last copy of a book without history deletes it", async ({
     .click();
   const dialog = page.getByRole("dialog", { name: "Remove this copy?" });
   await expect(dialog).toContainText("It is the last copy");
-  await dialog.getByRole("button", { name: "Remove copy" }).click();
+  const confirm = dialog.getByRole("button", { name: "Remove copy" });
+  await expect(confirm).toHaveClass(/bg-danger/);
+  await confirm.click();
 
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await expect(toasts(page)).toContainText("Removed “Dune” from the library");
   const res = await page.request.get(`/api/v1/books/${book.id}`);
   expect(res.status()).toBe(404);
 });

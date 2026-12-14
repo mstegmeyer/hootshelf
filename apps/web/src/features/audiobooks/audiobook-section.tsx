@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
+import { useToast } from "../../components/ui/toast";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { removeButton } from "../books/ebook-section";
@@ -204,10 +205,11 @@ function RemoveAudiobookDialog({
   book: BookDetail;
   file: FileDetail;
 }) {
-  const { t } = useTranslation(["audiobooks", "common"]);
+  const { t } = useTranslation(["audiobooks", "books", "common"]);
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const toast = useToast();
   const player = usePlayer();
   const [open, setOpen] = useState(false);
   const remove = useMutation({
@@ -215,6 +217,11 @@ function RemoveAudiobookDialog({
     onSuccess: async ({ bookKept }) => {
       if (player.playing?.fileId === file.id) await player.close();
       if (!bookKept) await navigate({ to: "/library", replace: true });
+      toast({
+        message: bookKept
+          ? t("books:ebook.removed")
+          : t("books:copies.removedBook", { title: book.title }),
+      });
       await refreshCatalogue(queryClient);
       setOpen(false);
     },
@@ -237,7 +244,11 @@ function RemoveAudiobookDialog({
           {remove.error ? errorMessage(remove.error) : undefined}
         </FormError>
         <DialogFooter>
-          <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <Button
+            variant="dangerSolid"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate()}
+          >
             {t("remove.submit")}
           </Button>
           <DialogClose asChild>
