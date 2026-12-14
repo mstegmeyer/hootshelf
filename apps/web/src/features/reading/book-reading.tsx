@@ -1,4 +1,4 @@
-import { clock, fromIsoDate, todayIso } from "@hootshelf/core";
+import { clock, firstLine, fromIsoDate, todayIso } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
@@ -31,7 +31,7 @@ import {
   refreshReading,
   useMonthYear,
 } from "./queries";
-import { firstLine, Stars, YourReview } from "./review";
+import { Stars, YourReview } from "./review";
 import { useFinish } from "./use-finish";
 
 const statuses = ["want", "reading", "read", "abandoned"] as const;

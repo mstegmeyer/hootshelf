@@ -139,16 +139,6 @@ export function StarPicker({
   );
 }
 
-/** The first line of a note, for the household panel. */
-export function firstLine(note: string) {
-  return (
-    note
-      .split("\n")
-      .find((line) => line.trim() !== "")
-      ?.trim() ?? ""
-  );
-}
-
 function ReviewForm({
   target,
   onDone,

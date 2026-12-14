@@ -1,4 +1,4 @@
-import { clock, toIsoDate } from "@hootshelf/core";
+import { clock, firstLine, toIsoDate } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -31,7 +31,7 @@ import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BuyLink } from "./buy-link.tsx";
 import { useReadingRefusal } from "./refusal.ts";
-import { firstLine, StarPicker, Stars } from "./stars.tsx";
+import { StarPicker, Stars } from "./stars.tsx";
 import { useFinish } from "./use-finish.ts";
 
 type CurrentReading = NonNullable<MyReading["current"]>;

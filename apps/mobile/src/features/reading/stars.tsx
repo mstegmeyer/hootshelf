@@ -60,9 +60,6 @@ export function StarPicker({
   );
 }
 
-/** The first line of a note, as the web's household panel shows it. */
-export const firstLine = (note: string) => note.split("\n")[0] ?? "";
-
 const styles = StyleSheet.create({
   stars: { color: colors.accent },
   picker: { flexDirection: "row", gap: 6 },

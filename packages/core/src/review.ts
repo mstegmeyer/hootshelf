@@ -11,3 +11,16 @@ export function averageRating(ratings: readonly (number | null)[]) {
   const sum = given.reduce((total, rating) => total + rating, 0);
   return Math.round((sum / given.length) * 10) / 10;
 }
+
+/**
+ * The first line of a note with text, trimmed, as the household's lists show
+ * it; "" when it has none.
+ */
+export function firstLine(note: string) {
+  return (
+    note
+      .split("\n")
+      .find((line) => line.trim() !== "")
+      ?.trim() ?? ""
+  );
+}
