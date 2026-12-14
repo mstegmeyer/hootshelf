@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
@@ -13,6 +13,7 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
+import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { invalidate } from "../../lib/query-keys";
@@ -69,7 +70,9 @@ export function LocationsPage() {
               <LocationPanel
                 key={selected.id}
                 node={selected}
-                hasChildren={locations.some((n) => n.parentId === selected.id)}
+                childCount={
+                  locations.filter((n) => n.parentId === selected.id).length
+                }
                 onSelect={setSelectedId}
               />
             ) : (
@@ -123,11 +126,11 @@ function TreeRow({
 
 function LocationPanel({
   node,
-  hasChildren,
+  childCount,
   onSelect,
 }: {
   node: LocationNode;
-  hasChildren: boolean;
+  childCount: number;
   onSelect: (id: string | undefined) => void;
 }) {
   const { t } = useTranslation(["locations", "common"]);
@@ -150,11 +153,6 @@ function LocationPanel({
     });
   };
 
-  const blockedReason = hasChildren
-    ? t("blockedByChildren")
-    : node.bookCount > 0
-      ? t("blockedByBooks", { count: node.bookCount })
-      : undefined;
   const error = save.error;
 
   return (
@@ -170,15 +168,22 @@ function LocationPanel({
         </h2>
       </div>
       {node.bookCount > 0 && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Spines id={node.id} count={node.bookCount} />
-          <Link
-            to="/library"
-            search={{ location: node.id }}
-            className="font-semibold text-sm no-underline"
-          >
-            {t("showBooks", { count: node.bookCount })}
-          </Link>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link
+              to="/library"
+              search={{ location: node.id }}
+              className="font-semibold text-sm no-underline"
+            >
+              {t("showBooks", { count: node.bookCount })}
+            </Link>
+            <MoveBooksDialog
+              node={node}
+              hasChildren={childCount > 0}
+              onMoved={refresh}
+            />
+          </div>
         </div>
       )}
       <form onSubmit={submit} className="flex flex-col gap-4">
@@ -217,74 +222,99 @@ function LocationPanel({
       <div className="flex flex-col gap-0.5 border-border border-t pt-3">
         <DeleteLocationDialog
           node={node}
-          disabled={Boolean(blockedReason)}
-          describedBy={blockedReason ? `${node.id}-blocked` : undefined}
+          childCount={childCount}
           onDeleted={async () => {
             onSelect(undefined);
             await refresh();
           }}
         />
-        {blockedReason && (
-          <p
-            id={`${node.id}-blocked`}
-            className="text-[13px] text-ink-muted leading-5"
-          >
-            {blockedReason}
-          </p>
-        )}
       </div>
     </>
   );
 }
 
-/** Only an empty location can be deleted, so the question is just whether to. */
+/**
+ * Asks whether to delete the location. When it holds books or other
+ * locations, they move to the location picked here, by default its parent.
+ */
 function DeleteLocationDialog({
   node,
-  disabled,
-  describedBy,
+  childCount,
   onDeleted,
 }: {
   node: LocationNode;
-  disabled: boolean;
-  describedBy: string | undefined;
+  childCount: number;
   onDeleted: () => Promise<void>;
 }) {
   const { t } = useTranslation(["locations", "common"]);
   const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState(node.parentId ?? "");
+  const targetRef = useRef<HTMLSelectElement>(null);
   const errorMessage = useErrorMessage();
+  const toast = useToast();
+  const holds = node.bookCount > 0 || childCount > 0;
   const remove = useMutation({
     mutationFn: () =>
-      unwrap(api.locations[":id"].$delete({ param: { id: node.id } })),
+      unwrap(
+        api.locations[":id"].$delete({
+          param: { id: node.id },
+          query: holds ? { moveContentsTo: target || "nowhere" } : {},
+        }),
+      ),
     onSuccess: async () => {
       setOpen(false);
+      toast({ message: t("deleted", { name: node.name }) });
       await onDeleted();
     },
   });
+
+  const books = t("bookCount", { count: node.bookCount });
+  const locations = t("locationCount", { count: childCount });
+  const contents =
+    node.bookCount > 0 && childCount > 0
+      ? t("contentsBoth", { books, locations })
+      : node.bookCount > 0
+        ? books
+        : locations;
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
+        setTarget(node.parentId ?? "");
         remove.reset();
       }}
     >
       <DialogTrigger asChild>
-        <Button
-          variant="danger"
-          className="self-start"
-          disabled={disabled}
-          aria-describedby={describedBy}
-        >
+        <Button variant="danger" className="self-start">
           {t("delete")}
         </Button>
       </DialogTrigger>
       <DialogContent
         title={t("deleteTitle", { name: node.name })}
         closeLabel={t("common:form.cancel")}
+        initialFocus={holds ? targetRef : undefined}
       >
-        <p className="text-sm">{t("deleteText")}</p>
-        <FormError>{remove.error && errorMessage(remove.error)}</FormError>
+        {holds ? (
+          <LocationSelect
+            ref={targetRef}
+            label={t("deleteMoveTo", { contents })}
+            noneLabel={t("noLocation")}
+            exclude={node.id}
+            value={target}
+            onChange={(event) => setTarget(event.target.value)}
+          />
+        ) : (
+          <p className="text-sm">{t("deleteText")}</p>
+        )}
+        <FormError>
+          {remove.error &&
+            (remove.error instanceof ApiError &&
+            remove.error.code === "location_cycle"
+              ? t("cycle")
+              : errorMessage(remove.error))}
+        </FormError>
         <div className="flex flex-wrap justify-end gap-2">
           <DialogClose asChild>
             <Button variant="secondary">{t("common:form.cancel")}</Button>
@@ -293,6 +323,95 @@ function DeleteLocationDialog({
             {t("deleteSubmit")}
           </Button>
         </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Moves every book standing in the location to another one in one step. */
+function MoveBooksDialog({
+  node,
+  hasChildren,
+  onMoved,
+}: {
+  node: LocationNode;
+  hasChildren: boolean;
+  onMoved: () => Promise<unknown>;
+}) {
+  const { t } = useTranslation(["locations", "common"]);
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState(node.parentId ?? "");
+  const targetRef = useRef<HTMLSelectElement>(null);
+  const errorMessage = useErrorMessage();
+  const toast = useToast();
+  const move = useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.locations[":id"]["move-books"].$post({
+          param: { id: node.id },
+          json: { to: target || null },
+        }),
+      ),
+    onSuccess: async ({ moved }) => {
+      setOpen(false);
+      toast({ message: t("booksMoved", { count: moved }) });
+      await onMoved();
+    },
+  });
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setTarget(node.parentId ?? "");
+        move.reset();
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="secondary">{t("moveBooks")}</Button>
+      </DialogTrigger>
+      <DialogContent
+        title={t("moveBooksTitle", { name: node.name })}
+        closeLabel={t("common:form.cancel")}
+        initialFocus={targetRef}
+      >
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            move.mutate();
+          }}
+        >
+          <LocationSelect
+            ref={targetRef}
+            label={t("moveBooksTo")}
+            noneLabel={t("noLocation")}
+            exclude={node.id}
+            value={target}
+            onChange={(event) => setTarget(event.target.value)}
+          />
+          {hasChildren && (
+            <p className="text-[13px] text-ink-muted leading-5">
+              {t("moveBooksChildren")}
+            </p>
+          )}
+          <FormError>
+            {move.error &&
+              (move.error instanceof ApiError &&
+              move.error.code === "location_cycle"
+                ? t("cycle")
+                : errorMessage(move.error))}
+          </FormError>
+          <div className="flex flex-wrap justify-end gap-2">
+            <DialogClose asChild>
+              <Button variant="secondary">{t("common:form.cancel")}</Button>
+            </DialogClose>
+            <Button type="submit" disabled={move.isPending}>
+              {t("moveBooksSubmit")}
+            </Button>
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   );

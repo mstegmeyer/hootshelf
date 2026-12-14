@@ -1,5 +1,6 @@
 import { createBook, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
+import { toasts } from "../toast.ts";
 
 test("creating, renaming, moving and deleting locations", async ({ page }) => {
   await setupAdmin(page);
@@ -61,33 +62,71 @@ test("creating, renaming, moving and deleting locations", async ({ page }) => {
   await expect(tree.getByRole("button", { name: /^Lake house/ })).toBeVisible();
 });
 
-test("a location with books or locations inside cannot be deleted", async ({
+test("deleting a location moves its books and locations to another", async ({
   page,
 }) => {
   await setupAdmin(page);
   const home = await createLocation(page, "Home");
   const shelf = await createLocation(page, "Shelf", home.id);
+  await createLocation(page, "Top board", shelf.id);
+  const study = await createLocation(page, "Study", home.id);
   await createBook(page, { title: "Dune", copy: { locationId: shelf.id } });
+  await createBook(page, { title: "Momo", copy: { locationId: shelf.id } });
   await page.goto("/locations");
   const tree = page.getByRole("list", { name: "Locations" });
 
-  await tree.getByRole("button", { name: /^Home/ }).click();
-  let panel = page.getByRole("region", { name: "Home" });
-  await expect(
-    panel.getByRole("button", { name: "Delete location" }),
-  ).toBeDisabled();
-  await expect(panel).toContainText(
-    "Move or delete the locations inside it first.",
-  );
+  await tree.getByRole("button", { name: /^Shelf/ }).click();
+  await page
+    .getByRole("region", { name: "Shelf" })
+    .getByRole("button", { name: "Delete location" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Delete Shelf?" });
+  const target = dialog.getByLabel("Move its 2 books and 1 location to");
+  await expect(target).toBeFocused();
+  // It starts at the parent and offers neither the shelf nor what is inside.
+  await expect(target).toHaveValue(home.id);
+  await expect(target.getByRole("option")).toHaveText([
+    "No location",
+    "Home",
+    "Home › Study",
+  ]);
+  await target.selectOption({ label: "Home › Study" });
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(toasts(page)).toContainText("Shelf deleted.");
+  await expect(tree.getByRole("button")).toHaveText([
+    /^Home/,
+    /^Study/,
+    /^Top board/,
+  ]);
+
+  await page.goto(`/library?location=${study.id}`);
+  await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Momo/ })).toBeVisible();
+});
+
+test("moving all books of a location at once", async ({ page }) => {
+  await setupAdmin(page);
+  const home = await createLocation(page, "Home");
+  const shelf = await createLocation(page, "Shelf", home.id);
+  const attic = await createLocation(page, "Attic", home.id);
+  await createBook(page, { title: "Dune", copy: { locationId: shelf.id } });
+  await createBook(page, { title: "Momo", copy: { locationId: shelf.id } });
+  await page.goto("/locations");
+  const tree = page.getByRole("list", { name: "Locations" });
 
   await tree.getByRole("button", { name: /^Shelf/ }).click();
-  panel = page.getByRole("region", { name: "Shelf" });
-  await expect(
-    panel.getByRole("button", { name: "Delete location" }),
-  ).toBeDisabled();
-  await expect(panel).toContainText("Move its book somewhere else first.");
+  const panel = page.getByRole("region", { name: "Shelf" });
+  await expect(panel.getByRole("link", { name: "Show 2 books" })).toBeVisible();
+  await panel.getByRole("button", { name: "Move all books…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Move the books in Shelf" });
+  await expect(dialog.getByLabel("Move to")).toBeFocused();
+  await dialog.getByLabel("Move to").selectOption({ label: "Home › Attic" });
+  await dialog.getByRole("button", { name: "Move" }).click();
+  await expect(toasts(page)).toContainText("2 copies moved.");
+  await expect(tree.getByRole("button", { name: /^Shelf/ })).toHaveText(/0$/);
+  await expect(tree.getByRole("button", { name: /^Attic/ })).toHaveText(/2$/);
 
-  await panel.getByRole("link", { name: "Show 1 book" }).click();
-  await expect(page).toHaveURL(/\/library\?location=/);
+  await page.goto(`/library?location=${attic.id}`);
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Momo/ })).toBeVisible();
 });
