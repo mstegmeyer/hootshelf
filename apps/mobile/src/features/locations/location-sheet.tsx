@@ -5,12 +5,14 @@ import { useTranslation } from "react-i18next";
 import { listLocations } from "../../data/locations.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Field, PrimaryButton, TextButton } from "../connect/form-controls.tsx";
-import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
+import { callServer } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { ChoiceRow } from "../shell/choice-row.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { useLocationError } from "./location-error.ts";
 import { formatPath } from "./path.ts";
+import { validTargets } from "./targets.ts";
 
 /**
  * "Add a location" at the top or, with `parentId`, inside another; with `id`
@@ -22,7 +24,7 @@ export function LocationSheet() {
     parentId?: string;
   }>();
   const { t } = useTranslation(["locations", "common"]);
-  const errorMessage = useErrorMessage();
+  const locationError = useLocationError();
   const reachable = useServerReachable();
   const locations = useLocalData(listLocations);
   const node = locations.find((other) => other.id === id);
@@ -31,10 +33,7 @@ export function LocationSheet() {
   const [inside, setInside] = useState(node?.parentId ?? null);
 
   // A place cannot be moved into itself or anything inside it.
-  const excluded = new Set(id ? [id] : []);
-  for (const other of locations) {
-    if (other.parentId && excluded.has(other.parentId)) excluded.add(other.id);
-  }
+  const targets = validTargets(locations, id);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -68,13 +67,7 @@ export function LocationSheet() {
         <>
           {!reachable && <NeedsServerHint />}
           <RefusalText
-            message={
-              save.error
-                ? errorCode(save.error) === "location_cycle"
-                  ? t("cycle")
-                  : errorMessage(save.error)
-                : null
-            }
+            message={save.error ? locationError(save.error) : null}
           />
           <PrimaryButton
             label={id ? t("save") : t("addSubmit")}
@@ -103,12 +96,10 @@ export function LocationSheet() {
           value={inside}
           choices={[
             { value: null, label: t("topLevel") },
-            ...locations
-              .filter((other) => !excluded.has(other.id))
-              .map((other) => ({
-                value: other.id,
-                label: formatPath(other.path),
-              })),
+            ...targets.map((other) => ({
+              value: other.id,
+              label: formatPath(other.path),
+            })),
           ]}
           onChange={setInside}
         />
