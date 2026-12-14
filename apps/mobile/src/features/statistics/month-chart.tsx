@@ -22,10 +22,12 @@ const plotHeight = 110;
  */
 export function MonthChart({
   title,
+  unit,
   values,
   currentMonth,
 }: {
   title: string;
+  unit: string;
   values: number[];
   currentMonth: number | null;
 }) {
@@ -41,7 +43,8 @@ export function MonthChart({
         accessible
         accessibilityLabel={months
           .map(
-            (month) => `${format.month(month, "long")} ${values[month] ?? 0}`,
+            (month) =>
+              `${format.month(month, "long")} ${format.number(values[month] ?? 0)} ${unit}`,
           )
           .join(", ")}
         style={styles.chart}

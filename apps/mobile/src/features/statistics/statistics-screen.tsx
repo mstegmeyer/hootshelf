@@ -1,4 +1,4 @@
-import { toIsoDate } from "@hootshelf/core";
+import { listeningChart, toIsoDate } from "@hootshelf/core";
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -45,6 +45,7 @@ export function StatisticsScreen() {
   const stats = useLocalData((db) =>
     statistics(db, who === household ? undefined : who, year, todayIso),
   );
+  const listening = stats && listeningChart(stats.timePerMonth);
 
   const me = members.find((member) => member.id === userId);
   const choices = [
@@ -113,7 +114,7 @@ export function StatisticsScreen() {
                 label={t("tiles.pagesPerDay")}
                 value={format.number(stats.pagesPerDay)}
               />
-              {stats.timeListened > 0 && (
+              {listening && (
                 <Tile
                   label={t("tiles.timeListened")}
                   value={format.length(stats.timeListened)}
@@ -129,20 +130,29 @@ export function StatisticsScreen() {
             </View>
             <MonthChart
               title={t("charts.booksPerMonth")}
+              unit={t("charts.books")}
               values={stats.booksPerMonth}
               currentMonth={currentMonth}
             />
             <MonthChart
               title={t("charts.pagesPerMonth")}
+              unit={t("charts.pages")}
               values={stats.pagesPerMonth}
               currentMonth={currentMonth}
             />
-            {stats.timeListened > 0 && (
+            {listening && (
               <MonthChart
-                title={t("charts.hoursPerMonth")}
-                values={stats.timePerMonth.map(
-                  (ms) => Math.round(ms / 360_000) / 10,
-                )}
+                title={
+                  listening.unit === "hours"
+                    ? t("charts.hoursPerMonth")
+                    : t("charts.minutesPerMonth")
+                }
+                unit={
+                  listening.unit === "hours"
+                    ? t("charts.hours")
+                    : t("charts.minutes")
+                }
+                values={listening.values}
                 currentMonth={currentMonth}
               />
             )}
