@@ -369,3 +369,68 @@ describe("time listened", () => {
     expect(result.timePerMonth[3]).toBe(hours(5));
   });
 });
+
+describe("books finished in a month", () => {
+  it("lists exactly the reads behind each bar, for a user and the household", async () => {
+    const { mara, ben, addBook, readThrough, stats, call } = await setup();
+    const shared = await addBook(200);
+    readThrough(mara, shared, "read", "2025-02-01");
+    readThrough(ben, shared, "read", "2025-02-14");
+    readThrough(ben, await addBook(100, false), "read", "2025-04-20");
+    readThrough(ben, await addBook(100), "read", "2025-04-03");
+    readThrough(mara, await addBook(100), "read", "2024-04-03");
+    readThrough(mara, await addBook(100), "read", null);
+    readThrough(mara, await addBook(100), "reading", null);
+    readThrough(ben, await addBook(100), "abandoned", "2025-04-05");
+
+    for (const userId of [mara, ben, undefined]) {
+      const { booksPerMonth } = await stats(2025, userId);
+      for (let month = 1; month <= 12; month++) {
+        const res = await call(
+          `/statistics/finished?year=2025&month=${month}${userId ? `&userId=${userId}` : ""}`,
+        );
+        expect(res.status).toBe(200);
+        expect(res.body.items).toHaveLength(booksPerMonth[month - 1]);
+      }
+    }
+
+    const february = await call("/statistics/finished?year=2025&month=2");
+    expect(february.body.items).toEqual([
+      {
+        readingId: expect.any(String),
+        user: { id: ben, name: "Ben" },
+        book: {
+          id: shared,
+          title: "Book",
+          authors: [],
+          thumbnailUrl: null,
+        },
+        endedOn: "2025-02-14",
+      },
+      expect.objectContaining({
+        user: { id: mara, name: "Admin" },
+        endedOn: "2025-02-01",
+      }),
+    ]);
+    const april = await call(
+      `/statistics/finished?year=2025&month=4&userId=${ben}`,
+    );
+    expect(
+      april.body.items.map((item: { endedOn: string }) => item.endedOn),
+    ).toEqual(["2025-04-20", "2025-04-03"]);
+  });
+
+  it("rejects an unknown user and a month outside 1 to 12", async () => {
+    const { call } = await setup();
+    expect(
+      (await call("/statistics/finished?year=2025&month=1&userId=nobody"))
+        .status,
+    ).toBe(404);
+    expect((await call("/statistics/finished?year=2025&month=13")).status).toBe(
+      400,
+    );
+    expect((await call("/statistics/finished?year=2025&month=0")).status).toBe(
+      400,
+    );
+  });
+});
