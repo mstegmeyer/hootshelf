@@ -85,5 +85,9 @@ export default {
   },
   expired: "Deine Sitzung ist abgelaufen.",
   waitingMark: "Wird noch gesendet",
+  loading: "Deine Bibliothek wird geladen …",
+  notLoaded:
+    "Deine Bibliothek konnte nicht geladen werden. Hootshelf erreicht den Server unter {{address}} nicht.",
+  tryAgain: "Erneut versuchen",
   needsServer: "Braucht eine Verbindung zum Server.",
 } satisfies Translation<"sync">;

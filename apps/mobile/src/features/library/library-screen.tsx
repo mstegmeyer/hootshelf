@@ -26,7 +26,12 @@ import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { useAccountMenu } from "../sync/account-menu.tsx";
-import { usePullToRefresh, useServerReachable } from "../sync/refresh.ts";
+import { NotLoaded } from "../sync/not-loaded.tsx";
+import {
+  useLoadState,
+  usePullToRefresh,
+  useServerReachable,
+} from "../sync/refresh.ts";
 import { GridBook } from "./grid-book.tsx";
 import {
   changeLibraryQuery,
@@ -41,9 +46,15 @@ const margin = 16;
 const gap = 12;
 
 export function LibraryScreen() {
+  const { t } = useTranslation("common");
+  const state = useLoadState();
   return (
     <TwoPane tab="library">
-      <LibraryGrid />
+      {state === "loaded" ? (
+        <LibraryGrid />
+      ) : (
+        <NotLoaded state={state} title={t("nav.library")} />
+      )}
     </TwoPane>
   );
 }

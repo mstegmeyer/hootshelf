@@ -29,6 +29,16 @@ export function pullRequest(db: LocalDb): PullRequest {
 }
 
 /**
+ * Whether a pull has filled this copy since it was made or last emptied.
+ * An empty library is only known to be empty after that: `meta` outlives a
+ * rebuilt copy, so what the runs found is no proof, but the hashes of the
+ * pulled tables go with the tables.
+ */
+export function hasLoaded(db: LocalDb) {
+  return db.select().from(syncHash).limit(1).get() !== undefined;
+}
+
+/**
  * Replaces every table that came with rows, in one transaction, and returns
  * their names. Tables and columns the app does not know are ignored; a known
  * column the response lacks is stored as null. Tells no subscribers: the

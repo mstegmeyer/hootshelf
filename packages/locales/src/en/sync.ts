@@ -81,6 +81,10 @@ const sync = {
   },
   expired: "Your session has expired.",
   waitingMark: "Waiting to send",
+  loading: "Loading your library…",
+  notLoaded:
+    "Your library could not be loaded. Hootshelf cannot reach the server at {{address}}.",
+  tryAgain: "Try again",
   needsServer: "Needs a connection to the server.",
 };
 

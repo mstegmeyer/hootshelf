@@ -1,9 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { syncPositions } from "../../data/positions.ts";
+import { hasLoaded } from "../../data/pull.ts";
 import { type SyncState, sync, syncState } from "../../data/sync.ts";
 import { subscribe as subscribeToData } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
+import { useLocalData } from "../../use-local-data.ts";
 import { downloadThumbnails } from "../books/thumbnails.ts";
 import { downloadAutomatically } from "../downloads/downloads.ts";
 import { prepareDownloads } from "../downloads/files.ts";
@@ -49,6 +51,36 @@ export function useServerReachable() {
   return !useSyncState().offline;
 }
 
+// How many refreshes are in progress, so that a screen with nothing to show
+// yet can tell "still loading" from "could not load".
+// Before the first one has ended, the screens count as waiting for it: the
+// app starts it right after the first render.
+let running = 0;
+let firstEnded = false;
+
+function runningChanged(by: number) {
+  running += by;
+  if (by < 0) firstEnded = true;
+  for (const listener of listeners) listener();
+}
+
+/** Whether the library has been loaded, is loading, or could not be loaded. */
+export type LoadState = "loaded" | "loading" | "failed";
+
+/**
+ * Whether the phone's copy was ever filled by a pull. Until then an empty
+ * library says nothing: the copy may just have been rebuilt by an update.
+ */
+export function useLoadState(): LoadState {
+  const loaded = useLocalData(hasLoaded);
+  const busy = useSyncExternalStore(
+    subscribe,
+    () => running > 0 || !firstEnded,
+  );
+  if (loaded) return "loaded";
+  return busy ? "loading" : "failed";
+}
+
 /** How long a pull to refresh waits for the positions once the copy is up to date. */
 const positionsWaitMs = 10_000;
 
@@ -58,7 +90,12 @@ const positionsWaitMs = 10_000;
  * waits for one further run that starts when that run ends, so that a change
  * made just before the call is sent; calls during the same run share it.
  */
-export async function refresh({
+export function refresh(options: { waitForPositions?: boolean } = {}) {
+  runningChanged(1);
+  return run(options).finally(() => runningChanged(-1));
+}
+
+async function run({
   waitForPositions = false,
 }: {
   /** Wait a little for the reading positions too; a save does not. */
