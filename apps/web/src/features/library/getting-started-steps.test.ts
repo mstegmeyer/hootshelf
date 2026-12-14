@@ -3,6 +3,7 @@ import {
   gettingStartedKey,
   gettingStartedSteps,
   readGettingStarted,
+  showsGettingStarted,
   writeGettingStarted,
 } from "./getting-started-steps";
 
@@ -21,6 +22,7 @@ describe("readGettingStarted", () => {
     expect(readGettingStarted(memoryStorage())).toEqual({
       hidden: false,
       phoneOpened: false,
+      seenOpen: false,
     });
   });
 
@@ -28,7 +30,7 @@ describe("readGettingStarted", () => {
     for (const stored of ["not json", "null", "[1]", '{"hidden":"yes"}']) {
       expect(
         readGettingStarted(memoryStorage({ [gettingStartedKey]: stored })),
-      ).toEqual({ hidden: false, phoneOpened: false });
+      ).toEqual({ hidden: false, phoneOpened: false, seenOpen: false });
     }
   });
 });
@@ -40,10 +42,12 @@ describe("writeGettingStarted", () => {
     expect(writeGettingStarted(storage, { hidden: true })).toEqual({
       hidden: true,
       phoneOpened: true,
+      seenOpen: false,
     });
     expect(readGettingStarted(storage)).toEqual({
       hidden: true,
       phoneOpened: true,
+      seenOpen: false,
     });
   });
 });
@@ -87,5 +91,55 @@ describe("gettingStartedSteps", () => {
         phoneOpened: true,
       }).every(({ done }) => done),
     ).toBe(true);
+  });
+});
+
+describe("showsGettingStarted", () => {
+  const shown = { hidden: false, seenOpen: false };
+  const setUp = gettingStartedSteps({
+    isAdmin: true,
+    userCount: 3,
+    summary: { books: 31, locations: 3 },
+    phoneOpened: false,
+  });
+
+  it("shows for a fresh household", () => {
+    const steps = gettingStartedSteps({
+      isAdmin: true,
+      userCount: 1,
+      summary: { books: 0, locations: 0 },
+      phoneOpened: false,
+    });
+    expect(showsGettingStarted(shown, steps)).toBe(true);
+  });
+
+  it("stays away from a set-up household on a new browser", () => {
+    expect(showsGettingStarted(shown, setUp)).toBe(false);
+  });
+
+  it("keeps the phone step for a household seen setting up", () => {
+    expect(showsGettingStarted({ ...shown, seenOpen: true }, setUp)).toBe(true);
+  });
+
+  it("hides once every step is done", () => {
+    const done = gettingStartedSteps({
+      isAdmin: true,
+      userCount: 3,
+      summary: { books: 31, locations: 3 },
+      phoneOpened: true,
+    });
+    expect(showsGettingStarted({ ...shown, seenOpen: true }, done)).toBe(false);
+  });
+
+  it("hides when hidden", () => {
+    const steps = gettingStartedSteps({
+      isAdmin: false,
+      userCount: 0,
+      summary: { books: 0, locations: 0 },
+      phoneOpened: false,
+    });
+    expect(showsGettingStarted({ hidden: true, seenOpen: true }, steps)).toBe(
+      false,
+    );
   });
 });
