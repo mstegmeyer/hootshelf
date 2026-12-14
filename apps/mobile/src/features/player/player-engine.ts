@@ -49,9 +49,13 @@ export async function createEngine(
   },
   lock: LockScreen,
   initialRate: number,
+  /** `false` waits for the first play to take the audio, as when the player comes back paused after a restart. */
+  activateNow = true,
 ): Promise<Engine> {
-  // Closing the last player turned audio off, and a play is ignored until it is on again.
-  await setIsAudioActiveAsync(true);
+  // Closing the last player turned audio off, and a play is ignored until it is
+  // on again. On iOS this also takes the audio from other apps.
+  let active = activateNow;
+  if (active) await setIsAudioActiveAsync(true);
   await setAudioModeAsync({
     playsInSilentMode: true,
     shouldPlayInBackground: true,
@@ -79,7 +83,17 @@ export async function createEngine(
   const playNow = () => {
     startedAt = Date.now();
     player.setPlaybackRate(rate);
-    player.play();
+    if (active) {
+      player.play();
+    } else {
+      active = true;
+      void setIsAudioActiveAsync(true)
+        .catch(() => {})
+        .then(() => {
+          // Paused or closed while audio was turned on.
+          if (!released && startedAt !== 0) player.play();
+        });
+    }
     // A play the system refuses sends no status, so the pause is reported here.
     clearTimeout(startCheck);
     startCheck = setTimeout(() => {
