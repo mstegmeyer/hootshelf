@@ -108,7 +108,6 @@ const books = {
     title: "E-book",
     upload: "Upload e-book",
     uploadFirst: "Upload an e-book",
-    none: "There is no e-book file of this book.",
     file: "{{format}} · {{size}}",
     download: "Download",
     remove: "Remove",
@@ -164,7 +163,6 @@ const books = {
   copies: {
     title: "Copies",
     add: "Add a copy",
-    none: "There is no copy of this book in the household.",
     copy: "Copy",
     formats: {
       paperback: "Paperback",

@@ -111,7 +111,6 @@ export default {
     title: "E-Book",
     upload: "E-Book hochladen",
     uploadFirst: "Ein E-Book hochladen",
-    none: "Von diesem Buch gibt es keine E-Book-Datei.",
     file: "{{format}} · {{size}}",
     download: "Herunterladen",
     remove: "Entfernen",
@@ -169,7 +168,6 @@ export default {
   copies: {
     title: "Exemplare",
     add: "Exemplar hinzufügen",
-    none: "Im Haushalt gibt es kein Exemplar dieses Buchs.",
     copy: "Exemplar",
     formats: {
       paperback: "Taschenbuch",
