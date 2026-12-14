@@ -54,7 +54,7 @@ export function listPositions(
   const own = eq(readingPosition.userId, userId);
   if (query.since !== undefined) {
     const from = query.cursor
-      ? Number(decodeCursor(query.cursor)[0])
+      ? decodeCursor(query.cursor, ["number"])[0]
       : query.since;
     const rows = selectPosition(db)
       .where(and(own, gt(readingPosition.revision, from)))
