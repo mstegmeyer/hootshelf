@@ -1,0 +1,275 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "../../components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+} from "../../components/ui/dialog";
+import { FormError } from "../../components/ui/field";
+import { useToast } from "../../components/ui/toast";
+import { api, unwrap } from "../../lib/api";
+import { cn } from "../../lib/cn";
+import { invalidate } from "../../lib/query-keys";
+import { useErrorMessage } from "../../lib/use-error-message";
+import { usePlayer } from "../audiobooks/player";
+import { GenreSelect } from "../genres/genre-select";
+import { LocationSelect } from "../locations/location-select";
+import { moveOutcome } from "./selection";
+
+type Dialogs = "move" | "genre" | null;
+
+/**
+ * The bar at the bottom of the library in selection mode: the count, "Move…",
+ * "Genre…", "Select all shown" and "Cancel". It sits above the tab bar and
+ * the player bar; Escape leaves selection mode as Cancel does.
+ */
+export function SelectionBar({
+  bookIds,
+  from,
+  onSelectAll,
+  onDone,
+}: {
+  /** The selected books shown. */
+  bookIds: string[];
+  /** The location filter: only the copies there or inside move. */
+  from?: { id: string; name: string };
+  onSelectAll: () => void;
+  /** Leaves selection mode. */
+  onDone: () => void;
+}) {
+  const { t } = useTranslation("library");
+  const { playing } = usePlayer();
+  const [dialog, setDialog] = useState<Dialogs>(null);
+
+  useEffect(() => {
+    if (dialog) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) onDone();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [dialog, onDone]);
+
+  const none = bookIds.length === 0;
+  const openChange = (which: Dialogs) => (open: boolean) =>
+    setDialog(open ? which : null);
+
+  return (
+    <>
+      <section
+        aria-label={t("selection.bar")}
+        className={cn(
+          "fixed inset-x-0 z-30 px-3 md:left-[232px] md:px-10",
+          playing
+            ? "bottom-[calc(121px+max(env(safe-area-inset-bottom),8px))] md:bottom-[80px]"
+            : "bottom-[calc(59px+max(env(safe-area-inset-bottom),8px))] md:bottom-6",
+        )}
+      >
+        <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-white shadow-lg">
+          <p
+            aria-live="polite"
+            className="order-1 mr-auto font-semibold text-sm leading-5"
+          >
+            {t("selection.count", { count: bookIds.length })}
+          </p>
+          <div className="order-3 grid w-full grid-cols-2 gap-2 md:order-2 md:flex md:w-auto">
+            <Button
+              disabled={none}
+              onClick={() => setDialog("move")}
+              className="disabled:opacity-50"
+            >
+              {t("selection.move")}
+            </Button>
+            <Button
+              disabled={none}
+              onClick={() => setDialog("genre")}
+              className="disabled:opacity-50"
+            >
+              {t("selection.genre")}
+            </Button>
+          </div>
+          <div className="order-2 flex md:order-3">
+            <Button
+              variant="ghost"
+              onClick={onSelectAll}
+              className="px-3 text-white hover:bg-white/10 hover:text-white"
+            >
+              {t("selection.selectAll")}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={onDone}
+              className="px-3 text-white hover:bg-white/10 hover:text-white"
+            >
+              {t("selection.cancel")}
+            </Button>
+          </div>
+        </div>
+      </section>
+      <MoveDialog
+        open={dialog === "move"}
+        onOpenChange={openChange("move")}
+        bookIds={bookIds}
+        from={from}
+        onDone={onDone}
+      />
+      <GenreDialog
+        open={dialog === "genre"}
+        onOpenChange={openChange("genre")}
+        bookIds={bookIds}
+        onDone={onDone}
+      />
+    </>
+  );
+}
+
+function MoveDialog({
+  open,
+  onOpenChange,
+  bookIds,
+  from,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  bookIds: string[];
+  from?: { id: string; name: string };
+  onDone: () => void;
+}) {
+  const { t } = useTranslation(["library", "common"]);
+  const errorMessage = useErrorMessage();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [to, setTo] = useState("");
+  const move = useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.books["move-copies"].$post({
+          json: { bookIds, from: from?.id, to: to || null },
+        }),
+      ),
+    onSuccess: async (result) => {
+      await invalidate(queryClient, "catalogue");
+      const { moved, skipped } = moveOutcome(bookIds, result);
+      const message = [t("selection.moved", { count: moved })];
+      if (skipped > 0) {
+        message.push(
+          from
+            ? t("selection.skippedFrom", { count: skipped, place: from.name })
+            : t("selection.skipped", { count: skipped }),
+        );
+      }
+      toast({ message: message.join(" ") });
+      onDone();
+    },
+  });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    move.mutate();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title={t("selection.moveTitle")}
+        closeLabel={t("common:form.cancel")}
+      >
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <LocationSelect
+            label={t("selection.moveTo")}
+            noneLabel={t("selection.noLocation")}
+            autoFocus
+            value={to}
+            onChange={(event) => setTo(event.target.value)}
+          />
+          {from && (
+            <p className="text-ink-muted text-sm leading-5">
+              {t("selection.moveFrom", { place: from.name })}
+            </p>
+          )}
+          <FormError>
+            {move.error ? errorMessage(move.error) : undefined}
+          </FormError>
+          <DialogFooter>
+            <Button type="submit" disabled={move.isPending}>
+              {t("selection.moveSubmit")}
+            </Button>
+            <DialogClose asChild>
+              <Button variant="secondary">{t("common:form.cancel")}</Button>
+            </DialogClose>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function GenreDialog({
+  open,
+  onOpenChange,
+  bookIds,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  bookIds: string[];
+  onDone: () => void;
+}) {
+  const { t } = useTranslation(["library", "common"]);
+  const errorMessage = useErrorMessage();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [genreId, setGenreId] = useState("");
+  const change = useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.books.genre.$post({
+          json: { bookIds, genreId: genreId || null },
+        }),
+      ),
+    onSuccess: async () => {
+      await invalidate(queryClient, "catalogue");
+      toast({
+        message: t("selection.genreSet", { count: bookIds.length }),
+      });
+      onDone();
+    },
+  });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    change.mutate();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title={t("selection.genreTitle")}
+        closeLabel={t("common:form.cancel")}
+      >
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <GenreSelect
+            autoFocus
+            value={genreId}
+            onChange={(event) => setGenreId(event.target.value)}
+          />
+          <FormError>
+            {change.error ? errorMessage(change.error) : undefined}
+          </FormError>
+          <DialogFooter>
+            <Button type="submit" disabled={change.isPending}>
+              {t("selection.genreSubmit")}
+            </Button>
+            <DialogClose asChild>
+              <Button variant="secondary">{t("common:form.cancel")}</Button>
+            </DialogClose>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

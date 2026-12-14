@@ -27,7 +27,9 @@ import {
   librarySummary,
   listLibrary,
   maxSuggestions,
+  moveCopies,
   removeCopy,
+  setGenre,
   suggestBooks,
   updateBook,
   updateCopy,
@@ -283,6 +285,8 @@ const LibraryQuery = PaginationQuery.extend({
   sort: z.enum(["added", "title", "author"]).default("added"),
 });
 
+const BookIds = z.array(z.string()).min(1).max(500);
+
 const BookParams = z.object({ id: z.string() });
 const CopyParams = z.object({ id: z.string(), copyId: z.string() });
 
@@ -406,6 +410,70 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       const bookId = await addBook(c.var, c.var.user.id, c.req.valid("json"));
       return c.json(getBook(c.var.db, c.var.paths, bookId), 201);
     },
+  )
+  // Several books at once; registered before the routes of one book.
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/move-copies",
+      tags: ["Books"],
+      summary: "Move the copies of several books",
+      description:
+        "Moves every copy of the books to `to` (null: no location), lent copies too, since their location is where they come back to. With `from`, only the copies in that location or a location inside it move. `moved` counts the copies moved; `skipped` lists the books without such a copy, e.g. one owned only as an e-book or audiobook. An unknown book or location gives 404 `not_found`, and nothing moves then.",
+      request: {
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({
+                bookIds: BookIds,
+                from: z.string().optional(),
+                to: z.string().nullable(),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(
+          z.object({
+            moved: z.number().int(),
+            skipped: z.array(z.string()),
+          }),
+          "The copies moved",
+        ),
+        ...errors,
+      },
+    }),
+    (c) => c.json(moveCopies(c.var.db, c.req.valid("json")), 200),
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/genre",
+      tags: ["Books"],
+      summary: "Set the genre of several books",
+      description:
+        "Gives every one of the books the genre `genreId` (null: none). `changed` counts the books whose genre was another. An unknown book or genre gives 404 `not_found`, and nothing changes then.",
+      request: {
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({
+                bookIds: BookIds,
+                genreId: z.string().nullable(),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(z.object({ changed: z.number().int() }), "The genre is set"),
+        ...errors,
+      },
+    }),
+    (c) => c.json(setGenre(c.var.db, c.req.valid("json")), 200),
   )
   .openapi(
     createRoute({

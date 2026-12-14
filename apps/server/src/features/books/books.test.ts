@@ -815,6 +815,150 @@ describe("looking up a cover", () => {
   });
 });
 
+describe("changing several books at once", () => {
+  async function shelves() {
+    const app = await setup();
+    const place = async (name: string, parentId?: string) =>
+      (await app.call("/locations", "POST", { name, parentId })).body as {
+        id: string;
+      };
+    const home = await place("Home");
+    const shelf = await place("Shelf", home.id);
+    const study = await place("Study");
+    const where = async (id: string) =>
+      ((await app.call(`/books/${id}`)).body as Book).copies.map(
+        (c) => c.location?.path.join(" / ") ?? null,
+      );
+    return { ...app, home, shelf, study, where };
+  }
+
+  it("moves every copy of the books, lent ones too", async () => {
+    const { call, addBook, lend, study, shelf, home, where } = await shelves();
+    const one = await addBook({ title: "One", copy: { locationId: shelf.id } });
+    await call(`/books/${one.id}/copies`, "POST", { locationId: home.id });
+    const two = await addBook({ title: "Two", copy: {} });
+    lend(two.id, two.copies[0]?.id ?? "");
+
+    const res = await call("/books/move-copies", "POST", {
+      bookIds: [one.id, two.id, one.id],
+      to: study.id,
+    });
+    expect(res).toEqual({ status: 200, body: { moved: 3, skipped: [] } });
+    expect(await where(one.id)).toEqual(["Study", "Study"]);
+    expect(await where(two.id)).toEqual(["Study"]);
+
+    const cleared = await call("/books/move-copies", "POST", {
+      bookIds: [two.id],
+      to: null,
+    });
+    expect(cleared.body).toEqual({ moved: 1, skipped: [] });
+    expect(await where(two.id)).toEqual([null]);
+  });
+
+  it("moves only the copies in `from` or inside it and skips the rest", async () => {
+    const { db, call, addBook, study, shelf, home, where } = await shelves();
+    const both = await addBook({
+      title: "Both",
+      copy: { locationId: shelf.id },
+    });
+    await call(`/books/${both.id}/copies`, "POST", {});
+    const elsewhere = await addBook({ title: "Elsewhere", copy: {} });
+    const ebookOnly = bareBook(db, { title: "E-book only" });
+    db.insert(bookFile)
+      .values({
+        bookId: ebookOnly,
+        format: "epub",
+        path: "E-book only.epub",
+        size: 1,
+        sha256: "ebook-only",
+        uploadSha256: "ebook-only",
+      })
+      .run();
+
+    const res = await call("/books/move-copies", "POST", {
+      bookIds: [both.id, elsewhere.id, ebookOnly],
+      from: home.id,
+      to: study.id,
+    });
+    expect(res.body).toEqual({
+      moved: 1,
+      skipped: [elsewhere.id, ebookOnly],
+    });
+    expect(await where(both.id)).toEqual(["Study", null]);
+    expect(await where(elsewhere.id)).toEqual([null]);
+
+    const all = await call("/books/move-copies", "POST", {
+      bookIds: [ebookOnly],
+      to: study.id,
+    });
+    expect(all.body).toEqual({ moved: 0, skipped: [ebookOnly] });
+  });
+
+  it("answers 404 for an unknown book or location and moves nothing", async () => {
+    const { call, addBook, study, shelf, where } = await shelves();
+    const one = await addBook({ title: "One", copy: { locationId: shelf.id } });
+    for (const body of [
+      { bookIds: [one.id, "nope"], to: study.id },
+      { bookIds: [one.id], to: "nope" },
+      { bookIds: [one.id], from: "nope", to: study.id },
+    ]) {
+      const res = await call("/books/move-copies", "POST", body);
+      expect(res.status).toBe(404);
+      expect(res.body).toMatchObject({ error: { code: "not_found" } });
+    }
+    expect(await where(one.id)).toEqual(["Home / Shelf"]);
+    const empty = await call("/books/move-copies", "POST", {
+      bookIds: [],
+      to: null,
+    });
+    expect(empty.status).toBe(400);
+  });
+
+  it("sets and clears the genre of several books", async () => {
+    const { call, addBook, titles } = await setup();
+    const crime = (await call("/genres", "POST", { name: "Crime" })).body as {
+      id: string;
+    };
+    const one = await addBook({ title: "One" });
+    const two = await addBook({ title: "Two", genreId: crime.id });
+    await addBook({ title: "Three" });
+
+    const res = await call("/books/genre", "POST", {
+      bookIds: [one.id, two.id],
+      genreId: crime.id,
+    });
+    expect(res).toEqual({ status: 200, body: { changed: 1 } });
+    expect(await titles(`genre=${crime.id}&sort=title`)).toEqual([
+      "One",
+      "Two",
+    ]);
+
+    const cleared = await call("/books/genre", "POST", {
+      bookIds: [two.id],
+      genreId: null,
+    });
+    expect(cleared.body).toEqual({ changed: 1 });
+    expect(await titles("genre=none&sort=title")).toEqual(["Three", "Two"]);
+  });
+
+  it("answers 404 for an unknown book or genre and changes nothing", async () => {
+    const { call, addBook, titles } = await setup();
+    const crime = (await call("/genres", "POST", { name: "Crime" })).body as {
+      id: string;
+    };
+    const one = await addBook({ title: "One" });
+    for (const body of [
+      { bookIds: [one.id, "nope"], genreId: crime.id },
+      { bookIds: [one.id], genreId: "nope" },
+    ]) {
+      const res = await call("/books/genre", "POST", body);
+      expect(res.status).toBe(404);
+      expect(res.body).toMatchObject({ error: { code: "not_found" } });
+    }
+    expect(await titles("genre=none")).toEqual(["One"]);
+  });
+});
+
 describe("OpenAPI", () => {
   it("documents the catalogue routes", async () => {
     const { request } = createTestApp();

@@ -928,3 +928,85 @@ export async function deleteBookIfUnreferenced(
   if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { kept };
 }
+
+/** Throws 404 `not_found` unless every one of `bookIds` is a book. */
+function assertBooksExist(tx: Pick<DbOrTx, "select">, bookIds: string[]) {
+  const found = tx
+    .select({ id: book.id })
+    .from(book)
+    .where(inArray(book.id, bookIds))
+    .all();
+  if (found.length !== bookIds.length) throw bookNotFound();
+}
+
+function assertLocationFound(tx: DbOrTx, locationId: string) {
+  const found = tx
+    .select({ id: location.id })
+    .from(location)
+    .where(eq(location.id, locationId))
+    .get();
+  if (!found) throw new ApiError(404, "not_found", "Location not found");
+}
+
+/**
+ * Moves the copies of several books to `to` (null: no location), lent copies
+ * too, since their location is where they come back to. With `from`, only the
+ * copies in that location or one inside it move. `skipped` lists the books
+ * that had no such copy, such as one owned only as a file.
+ */
+export function moveCopies(
+  db: Db,
+  input: { bookIds: string[]; from?: string; to: string | null },
+) {
+  const bookIds = unique(input.bookIds);
+  return db.transaction((tx) => {
+    assertBooksExist(tx, bookIds);
+    if (input.from) assertLocationFound(tx, input.from);
+    if (input.to) assertLocationFound(tx, input.to);
+    const from = input.from
+      ? inArray(copy.locationId, locationWithDescendants(tx, input.from))
+      : undefined;
+    const moved = tx
+      .update(copy)
+      .set({ locationId: input.to })
+      .where(and(inArray(copy.bookId, bookIds), from))
+      .returning({ bookId: copy.bookId })
+      .all();
+    const movedBooks = new Set(moved.map((row) => row.bookId));
+    return {
+      moved: moved.length,
+      skipped: bookIds.filter((id) => !movedBooks.has(id)),
+    };
+  });
+}
+
+/** Gives several books the genre `genreId` (null: none); `changed` counts those whose genre was another. */
+export function setGenre(
+  db: Db,
+  input: { bookIds: string[]; genreId: string | null },
+) {
+  const bookIds = unique(input.bookIds);
+  return db.transaction((tx) => {
+    assertBooksExist(tx, bookIds);
+    if (input.genreId) {
+      const found = tx
+        .select({ id: genre.id })
+        .from(genre)
+        .where(eq(genre.id, input.genreId))
+        .get();
+      if (!found) throw new ApiError(404, "not_found", "Genre not found");
+    }
+    const changed = tx
+      .update(book)
+      .set({ genreId: input.genreId })
+      .where(
+        and(
+          inArray(book.id, bookIds),
+          sql`${book.genreId} is not ${input.genreId}`,
+        ),
+      )
+      .returning({ id: book.id })
+      .all();
+    return { changed: changed.length };
+  });
+}
