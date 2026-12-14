@@ -720,6 +720,18 @@
             "nullable": true,
             "type": "string"
           },
+          "note": {
+            "description": "What the reader wrote about the book, at most 2000 characters, visible to the whole household; null for none",
+            "nullable": true,
+            "type": "string"
+          },
+          "rating": {
+            "description": "Stars, 1 to 5; null for none",
+            "maximum": 5,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
           "startedOn": {
             "nullable": true,
             "type": "string"
@@ -741,7 +753,14 @@
             "type": "object"
           }
         },
-        "required": ["user", "status", "startedOn", "endedOn"],
+        "required": [
+          "user",
+          "status",
+          "startedOn",
+          "endedOn",
+          "rating",
+          "note"
+        ],
         "type": "object"
       },
       "ImportItem": {
@@ -1095,8 +1114,20 @@
               "id": {
                 "type": "string"
               },
+              "note": {
+                "description": "What the reader wrote about the book, at most 2000 characters, visible to the whole household; null for none",
+                "nullable": true,
+                "type": "string"
+              },
               "page": {
                 "description": "The page of the latest progress entry",
+                "nullable": true,
+                "type": "integer"
+              },
+              "rating": {
+                "description": "Stars, 1 to 5; null for none",
+                "maximum": 5,
+                "minimum": 1,
                 "nullable": true,
                 "type": "integer"
               },
@@ -1119,6 +1150,8 @@
               "status",
               "startedOn",
               "endedOn",
+              "rating",
+              "note",
               "createdAt",
               "page",
               "time"
@@ -1137,6 +1170,18 @@
                 "id": {
                   "type": "string"
                 },
+                "note": {
+                  "description": "What the reader wrote about the book, at most 2000 characters, visible to the whole household; null for none",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "rating": {
+                  "description": "Stars, 1 to 5; null for none",
+                  "maximum": 5,
+                  "minimum": 1,
+                  "nullable": true,
+                  "type": "integer"
+                },
                 "startedOn": {
                   "nullable": true,
                   "type": "string"
@@ -1146,7 +1191,14 @@
                   "type": "string"
                 }
               },
-              "required": ["id", "status", "startedOn", "endedOn"],
+              "required": [
+                "id",
+                "status",
+                "startedOn",
+                "endedOn",
+                "rating",
+                "note"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -1226,7 +1278,19 @@
             "description": "The household owns a copy or a file (e-book or audiobook)",
             "type": "boolean"
           },
+          "note": {
+            "description": "What the reader wrote about the book, at most 2000 characters, visible to the whole household; null for none",
+            "nullable": true,
+            "type": "string"
+          },
           "page": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "rating": {
+            "description": "Stars, 1 to 5; null for none",
+            "maximum": 5,
+            "minimum": 1,
             "nullable": true,
             "type": "integer"
           },
@@ -1249,6 +1313,8 @@
           "status",
           "startedOn",
           "endedOn",
+          "rating",
+          "note",
           "page",
           "time",
           "inLibrary",
@@ -7110,6 +7176,129 @@
           }
         },
         "summary": "Undo marking the book as read",
+        "tags": ["Reading"]
+      }
+    },
+    "/api/v1/reading/books/{bookId}/review": {
+      "put": {
+        "description": "Sets `rating` and `note` of the current read-through, or of `readingId`, replacing what was there; null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is `read` or `abandoned` has a review, otherwise 409 `not_finished`; one that stops being finished or abandoned (reopened, started again) loses its review. Without `readingId`, `ifCurrent` names the current read-through the client saw, and another one gives 409 `reading_changed`; a `readingId` that is not one of the user's for this book (any more) gives 409 `reading_changed`. Sending the same review again changes nothing.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ifCurrent": {
+                    "description": "The current read-through the client saw when the user made the change; null for none",
+                    "nullable": true,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": ["want", "reading", "read", "abandoned"],
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "status"],
+                    "type": "object"
+                  },
+                  "note": {
+                    "description": "At most 2000 characters; null for none",
+                    "maxLength": 2000,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "rating": {
+                    "description": "Stars, 1 to 5; null for none",
+                    "maximum": 5,
+                    "minimum": 1,
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "readingId": {
+                    "type": "string"
+                  }
+                },
+                "required": ["rating", "note"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReading"
+                }
+              }
+            },
+            "description": "The new state"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Rate a finished book and write a note",
         "tags": ["Reading"]
       }
     },

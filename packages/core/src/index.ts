@@ -14,6 +14,7 @@ export { type LendNote, lendNote } from "./lend-note.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isLongLoan, longLoanDays } from "./loans.ts";
 export { generatePassword, passwordAlphabet } from "./password.ts";
+export { maxReviewNote } from "./review.ts";
 export {
   latestOf,
   maxDuration,

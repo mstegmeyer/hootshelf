@@ -32,6 +32,9 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 const bookNotFound = () => new ApiError(404, "not_found", "Book not found");
 
+/** A review belongs to a finished or abandoned read-through only. */
+const noReview = { rating: null, note: null };
+
 const readingChanged = () =>
   new ApiError(409, "reading_changed", "The reading changed in the meantime");
 
@@ -149,6 +152,8 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
           status: current.status,
           startedOn: current.startedOn,
           endedOn: current.endedOn,
+          rating: current.rating,
+          note: current.note,
           createdAt: current.createdAt,
           page: latest?.page ?? null,
           time: latest?.time ?? null,
@@ -159,6 +164,8 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
       status: r.status,
       startedOn: r.startedOn,
       endedOn: r.endedOn,
+      rating: r.rating,
+      note: r.note,
     })),
     onWishlist,
   };
@@ -233,7 +240,12 @@ export function setStatus(
       const endedOn = status === "abandoned" ? date : null;
       assertDateOrder(startedOn, endedOn);
       tx.update(reading)
-        .set({ status, startedOn, endedOn })
+        .set({
+          status,
+          startedOn,
+          endedOn,
+          ...(status === "abandoned" ? {} : noReview),
+        })
         .where(eq(reading.id, current.id))
         .run();
     }
@@ -451,8 +463,55 @@ export function reopen(
     }
     deleteFinalEntry(tx, current, found);
     tx.update(reading)
-      .set({ status, endedOn: null })
+      .set({ status, endedOn: null, ...noReview })
       .where(eq(reading.id, current.id))
+      .run();
+  });
+}
+
+/**
+ * Sets, changes or clears (null) the rating and the note of a read-through:
+ * the one `readingId` names, or else the current one, which `ifCurrent` must
+ * match. Only a finished or abandoned read-through has a review. The note is
+ * trimmed, and a blank one is none.
+ */
+export function setReview(
+  db: Db,
+  userId: string,
+  bookId: string,
+  input: {
+    rating: number | null;
+    note: string | null;
+    readingId?: string;
+  } & Pick<Replay, "ifCurrent">,
+) {
+  db.transaction((tx) => {
+    findBook(tx, bookId);
+    let target: { id: string; status: string } | undefined;
+    if (input.readingId) {
+      if (!belongsTo(readThroughOwner(tx, input.readingId), userId, bookId)) {
+        throw readingChanged();
+      }
+      target = tx
+        .select({ id: reading.id, status: reading.status })
+        .from(reading)
+        .where(eq(reading.id, input.readingId))
+        .get();
+    } else {
+      const [current] = readThroughs(tx, userId, bookId);
+      assertSeen(current, input.ifCurrent);
+      target = current;
+    }
+    if (target?.status !== "read" && target?.status !== "abandoned") {
+      throw new ApiError(
+        409,
+        "not_finished",
+        "Only a finished or abandoned book has a review",
+      );
+    }
+    tx.update(reading)
+      .set({ rating: input.rating, note: input.note?.trim() || null })
+      .where(eq(reading.id, target.id))
       .run();
   });
 }
@@ -619,6 +678,8 @@ export function householdReading(db: Db, userId: string, bookId: string) {
       status: reading.status,
       startedOn: reading.startedOn,
       endedOn: reading.endedOn,
+      rating: reading.rating,
+      note: reading.note,
     })
     .from(reading)
     .innerJoin(user, eq(user.id, reading.userId))
@@ -639,6 +700,8 @@ const listColumns = {
   status: reading.status,
   startedOn: reading.startedOn,
   endedOn: reading.endedOn,
+  rating: reading.rating,
+  note: reading.note,
   createdAt: reading.createdAt,
   ...latestEntry,
   inLibrary: owned.mapWith(Boolean),

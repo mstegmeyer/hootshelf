@@ -972,6 +972,198 @@ describe("household reading", () => {
   });
 });
 
+describe("reviews", () => {
+  type Call = Awaited<ReturnType<typeof setup>>["call"];
+  const review = (call: Call, bookId: string, body: Record<string, unknown>) =>
+    call(`/reading/books/${bookId}/review`, "PUT", body);
+  const reopen = (call: Call, bookId: string, status: string) =>
+    call(`/reading/books/${bookId}/reopen`, "POST", { status });
+
+  it("sets, changes and clears a review of a finished book", async () => {
+    const { addBook, finish, call, state } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await finish(book, "2026-03-01");
+    expect((await state(book)).current).toMatchObject({
+      rating: null,
+      note: null,
+    });
+
+    const set = await review(call, book, { rating: 4, note: "  Sand!  " });
+    expect(set.status).toBe(200);
+    expect(set.body.current).toMatchObject({
+      status: "read",
+      rating: 4,
+      note: "Sand!",
+    });
+    expect((await state(book)).current).toMatchObject({
+      rating: 4,
+      note: "Sand!",
+    });
+
+    const changed = await review(call, book, { rating: 5, note: null });
+    expect(changed.body.current).toMatchObject({ rating: 5, note: null });
+    const blank = await review(call, book, { rating: null, note: "   " });
+    expect(blank.body.current).toMatchObject({ rating: null, note: null });
+  });
+
+  it("refuses a rating outside 1 to 5 and a note over 2000 characters", async () => {
+    const { addBook, finish, call } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await finish(book, "2026-03-01");
+
+    for (const rating of [0, 6, 2.5]) {
+      const res = await review(call, book, { rating, note: null });
+      expect(res.status, `rating ${rating}`).toBe(400);
+      expect(res.body.error.code).toBe("validation_failed");
+    }
+    const long = await review(call, book, {
+      rating: null,
+      note: "x".repeat(2001),
+    });
+    expect(long.status).toBe(400);
+    const full = await review(call, book, {
+      rating: null,
+      note: "x".repeat(2000),
+    });
+    expect(full.status).toBe(200);
+  });
+
+  it("refuses a book that is not finished or abandoned", async () => {
+    const { addBook, setStatus, finish, call, state } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    const none = await review(call, book, { rating: 3, note: null });
+    expect(none.status).toBe(409);
+    expect(none.body.error.code).toBe("not_finished");
+
+    await setStatus(book, "reading");
+    const reading = await review(call, book, { rating: 3, note: null });
+    expect(reading.status).toBe(409);
+    expect(reading.body.error.code).toBe("not_finished");
+
+    await setStatus(book, "abandoned");
+    expect((await review(call, book, { rating: 2, note: "Dry" })).status).toBe(
+      200,
+    );
+    expect((await state(book)).current).toMatchObject({
+      status: "abandoned",
+      rating: 2,
+    });
+    const other = await addBook({ title: "Momo", copy: {} });
+    await finish(other, "2026-03-01");
+    expect((await review(call, other, { rating: 5, note: null })).status).toBe(
+      200,
+    );
+  });
+
+  it("drops the review when the reading is reopened or taken up again", async () => {
+    const { addBook, setStatus, finish, call, state } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await finish(book, "2026-03-01");
+    await review(call, book, { rating: 4, note: "Good" });
+    await reopen(call, book, "reading");
+    expect((await state(book)).current).toMatchObject({
+      status: "reading",
+      rating: null,
+      note: null,
+    });
+
+    const other = await addBook({ title: "Momo", copy: {} });
+    await setStatus(other, "abandoned");
+    await review(call, other, { rating: 1, note: "Dull" });
+    await setStatus(other, "reading");
+    expect((await state(other)).current).toMatchObject({
+      status: "reading",
+      rating: null,
+      note: null,
+    });
+  });
+
+  it("reviews the read-through it names and keeps the others", async () => {
+    const { addBook, setStatus, finish, call, state } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    const first = (await finish(book, "2025-03-01")).body.current.id;
+    await setStatus(book, "reading");
+    const earlier = await state(book);
+    expect(earlier.earlier).toHaveLength(1);
+
+    const res = await review(call, book, {
+      rating: 5,
+      note: "Better the second time",
+      readingId: first,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.current).toMatchObject({ status: "reading", rating: null });
+    expect(res.body.earlier).toMatchObject([
+      { status: "read", rating: 5, note: "Better the second time" },
+    ]);
+
+    const gone = await review(call, book, {
+      rating: 1,
+      note: null,
+      readingId: "unknown",
+    });
+    expect(gone.status).toBe(409);
+    expect(gone.body.error.code).toBe("reading_changed");
+  });
+
+  it("does not let a member review another member's reading", async () => {
+    const { addBook, finish, addMember } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    const id = (await finish(book, "2026-03-01")).body.current.id;
+    const ben = await addMember("Ben", "ben@example.com");
+    const res = await review(ben.call, book, {
+      rating: 1,
+      note: null,
+      readingId: id,
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("reading_changed");
+  });
+
+  it("changes nothing more when sent again with ifCurrent, and refuses another current read", async () => {
+    const { addBook, setStatus, finish, call, state } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    const { id } = (await finish(book, "2026-03-01")).body.current;
+    const send = () =>
+      review(call, book, {
+        rating: 3,
+        note: "Fine",
+        ifCurrent: { id, status: "read" },
+      });
+    expect((await send()).status).toBe(200);
+    expect((await send()).status).toBe(200);
+    expect((await state(book)).current).toMatchObject({
+      id,
+      rating: 3,
+      note: "Fine",
+    });
+
+    await setStatus(book, "reading");
+    const late = await send();
+    expect(late.status).toBe(409);
+    expect(late.body.error.code).toBe("reading_changed");
+  });
+
+  it("shows ratings and notes in the household and the finished list", async () => {
+    const { addBook, finish, addMember, call } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    const ben = await addMember("Ben", "ben@example.com");
+    await finish(book, "2026-01-01");
+    await ben.finish(book, "2026-02-01");
+    await review(ben.call, book, { rating: 4, note: "Loved the worms" });
+
+    expect((await call(`/reading/books/${book}/household`)).body).toMatchObject(
+      {
+        items: [{ user: { name: "Ben" }, rating: 4, note: "Loved the worms" }],
+      },
+    );
+    const mine = (await ben.call("/reading/finished?year=2026")).body;
+    expect(mine.items).toMatchObject([{ rating: 4, note: "Loved the worms" }]);
+    const admins = (await call("/reading/finished?year=2026")).body;
+    expect(admins.items).toMatchObject([{ rating: null, note: null }]);
+  });
+});
+
 describe("automatic progress", () => {
   async function readingDune() {
     const app = await setup();
