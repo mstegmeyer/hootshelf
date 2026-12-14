@@ -27,6 +27,7 @@ describe("clearUserStorage", () => {
       "uploads.upload": '{"id":"u0"}',
       "uploads.upload.1234abcd": '{"id":"u1","fingerprint":"a.epub\\t10"}',
       "books.lastLocation": "loc-1",
+      "library.gettingStarted": '{"hidden":true}',
       "player.rate": "1.25",
       "library.view": "list",
       i18nextLng: "de",

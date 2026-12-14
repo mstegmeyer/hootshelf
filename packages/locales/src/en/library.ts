@@ -7,6 +7,7 @@ const library = {
   lentOut: "{{count}} lent out",
   search: "Search the library",
   searchPlaceholder: "Title, author or ISBN",
+  bookList: "Books",
   gridView: "Grid view",
   listView: "List view",
   allPlaces: "All places",
@@ -65,6 +66,8 @@ const library = {
   shown: "{{shown}} of {{total}} shown",
   moreOnScroll: "more load as you scroll",
   empty: "Your library is empty.",
+  emptyHow:
+    "Type an ISBN, search by title, or scan barcodes with the phone app.",
   addFirst: "Add your first book",
   noMatches: "No books match your search and filters.",
   clearFilters: "Clear search and filters",

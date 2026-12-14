@@ -166,7 +166,7 @@ test("filtering the library by genre and by no genre", async ({
     }
   }
   await page.goto("/library");
-  const books = page.getByRole("main").getByRole("listitem");
+  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
   await expect(books).toHaveCount(3);
 
   const choose = async (label: string) => {

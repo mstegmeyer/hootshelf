@@ -19,7 +19,7 @@ export function DropdownMenuContent({
         sideOffset={6}
         collisionPadding={8}
         className={cn(
-          "z-50 min-w-52 rounded-xl border border-border bg-surface p-1 shadow-lg",
+          "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-52 overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-lg",
           className,
         )}
         {...props}

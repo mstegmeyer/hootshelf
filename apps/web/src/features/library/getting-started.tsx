@@ -1,0 +1,143 @@
+import { useInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { Link, type LinkProps } from "@tanstack/react-router";
+import { Circle, CircleCheck } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "../../components/ui/button";
+import { sessionQuery } from "../../lib/session";
+import { usersQuery } from "../users/queries";
+import {
+  type GettingStartedStep,
+  gettingStartedSteps,
+  readGettingStarted,
+  writeGettingStarted,
+} from "./getting-started-steps";
+
+/** Where each step is done. */
+const targets = {
+  people: { to: "/users" },
+  places: { to: "/locations" },
+  books: { to: "/library", search: { add: true } },
+  // The phone section of the Account page (#71) once it exists.
+  phone: { to: "/account" },
+} satisfies Record<GettingStartedStep, LinkProps>;
+
+/**
+ * The "Get started" card at the top of the Library page: the steps that make
+ * the library useful for a household, until they are done or it is hidden.
+ */
+export function GettingStarted({
+  summary,
+}: {
+  summary: { books: number; locations: number } | undefined;
+}) {
+  const { t } = useTranslation("onboarding");
+  const titleId = useId();
+  const { data: session } = useSuspenseQuery(sessionQuery);
+  const isAdmin = session?.user.role === "admin";
+  const [state, setState] = useState(() => readGettingStarted(localStorage));
+  const users = useInfiniteQuery({
+    ...usersQuery,
+    enabled: isAdmin && !state.hidden,
+  });
+
+  if (state.hidden || !summary || (isAdmin && !users.data)) return null;
+
+  const steps = gettingStartedSteps({
+    isAdmin,
+    userCount: users.data?.pages[0]?.items.length ?? 0,
+    summary,
+    phoneOpened: state.phoneOpened,
+  });
+  if (steps.every(({ done }) => done)) return null;
+
+  const change = (changes: Parameters<typeof writeGettingStarted>[1]) =>
+    setState(writeGettingStarted(localStorage, changes));
+
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="mb-6 flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2
+            id={titleId}
+            className="font-semibold font-serif text-[22px] leading-7"
+          >
+            {t("title")}
+          </h2>
+          <p className="text-ink-muted text-sm">{t("intro")}</p>
+        </div>
+        <Button
+          variant="ghost"
+          className="h-11 shrink-0 px-3 md:h-9"
+          onClick={() => change({ hidden: true })}
+        >
+          {t("hide")}
+        </Button>
+      </div>
+      <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {steps.map(({ step, done }) => (
+          <li key={step} className="flex">
+            <StepLink
+              target={targets[step]}
+              done={done}
+              onClick={
+                step === "phone"
+                  ? () => change({ phoneOpened: true })
+                  : undefined
+              }
+              title={t(`steps.${step}.title`)}
+            >
+              {t(`steps.${step}.text`)}
+            </StepLink>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function StepLink({
+  target,
+  done,
+  onClick,
+  title,
+  children,
+}: {
+  target: LinkProps;
+  done: boolean;
+  onClick?: () => void;
+  title: string;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation("onboarding");
+  const Icon = done ? CircleCheck : Circle;
+  return (
+    <Link
+      {...target}
+      onClick={onClick}
+      className="flex flex-1 gap-3 rounded-lg border border-border p-3.5 text-ink no-underline hover:bg-ground hover:text-ink"
+    >
+      <Icon
+        aria-hidden
+        size={20}
+        className={done ? "shrink-0 text-accent" : "shrink-0 text-control"}
+      />
+      <span className="flex flex-col gap-0.5">
+        <span
+          className={
+            done
+              ? "font-semibold text-ink-muted text-sm line-through"
+              : "font-semibold text-sm"
+          }
+        >
+          {title}
+          {done && <span className="sr-only">{` (${t("done")})`}</span>}
+        </span>
+        <span className="text-[13px] text-ink-muted leading-5">{children}</span>
+      </span>
+    </Link>
+  );
+}

@@ -9,6 +9,7 @@ export default {
   lentOut: "{{count}} verliehen",
   search: "Bibliothek durchsuchen",
   searchPlaceholder: "Titel, Autor oder ISBN",
+  bookList: "Bücher",
   gridView: "Rasteransicht",
   listView: "Listenansicht",
   allPlaces: "Alle Orte",
@@ -67,6 +68,8 @@ export default {
   shown: "{{shown}} von {{total}} angezeigt",
   moreOnScroll: "weitere laden beim Scrollen",
   empty: "Deine Bibliothek ist leer.",
+  emptyHow:
+    "Gib eine ISBN ein, suche nach dem Titel oder scanne Barcodes mit der Handy-App.",
   addFirst: "Füge dein erstes Buch hinzu",
   noMatches: "Keine Bücher passen zu deiner Suche und deinen Filtern.",
   clearFilters: "Suche und Filter zurücksetzen",
