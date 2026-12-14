@@ -55,6 +55,7 @@ export function AddUserDialog() {
             label={t("common:form.name")}
             name="name"
             autoComplete="off"
+            autoFocus
             required
           />
           <Field

@@ -21,6 +21,7 @@ test("the admin adds a member who can sign in but not manage users", async ({
 
   await page.getByRole("button", { name: "Add user" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a user" });
+  await expect(dialog.getByLabel("Name")).toBeFocused();
   await dialog.getByLabel("Name").fill("Ben");
   await dialog.getByLabel("Email").fill("ben@example.com");
   await dialog.getByLabel("Password").fill("password123");

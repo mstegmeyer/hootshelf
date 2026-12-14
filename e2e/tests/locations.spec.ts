@@ -8,6 +8,7 @@ test("creating, renaming, moving and deleting locations", async ({ page }) => {
 
   await page.getByRole("button", { name: "Add location" }).click();
   let dialog = page.getByRole("dialog", { name: "Add a location" });
+  await expect(dialog.getByLabel("Name")).toBeFocused();
   await dialog.getByLabel("Name").fill("Home");
   await dialog.getByRole("button", { name: "Add" }).click();
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();

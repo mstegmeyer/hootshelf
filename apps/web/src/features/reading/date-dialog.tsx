@@ -77,6 +77,7 @@ export function DateDialog({
             type="date"
             required={!unknown}
             disabled={unknown}
+            autoFocus={!unknown}
             value={unknown ? "" : date}
             onChange={(event) => setDate(event.target.value)}
           />
@@ -85,6 +86,8 @@ export function DateDialog({
               type="checkbox"
               checked={unknown}
               onChange={(event) => setUnknown(event.target.checked)}
+              // With the date unknown its field is disabled: start here.
+              autoFocus={unknown}
               className="size-4 accent-accent"
             />
             {t(`${kind}Date.unknown`)}

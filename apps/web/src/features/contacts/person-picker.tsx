@@ -21,10 +21,13 @@ export function PersonPicker({
   label,
   value,
   onChange,
+  autoFocus = false,
 }: {
   label: string;
   value: ContactChoice | null;
   onChange: (value: ContactChoice) => void;
+  /** Puts the cursor on the chosen person when the picker appears. */
+  autoFocus?: boolean;
 }) {
   const { t } = useTranslation("contacts");
   const { data: contacts = [] } = useQuery(contactsQuery);
@@ -45,6 +48,8 @@ export function PersonPicker({
                 key={contact.id}
                 type="button"
                 aria-pressed={pressed}
+                // biome-ignore lint/a11y/noAutofocus: the caller asks for it where choosing the person is the dialog's purpose
+                autoFocus={autoFocus && pressed}
                 onClick={() => onChange({ id: contact.id })}
                 className={cn(
                   pill,
