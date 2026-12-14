@@ -398,7 +398,10 @@ function WantSection({
                 size="grid"
                 className="md:px-2.5 md:pt-3 md:pb-2.5 md:pl-3.5 md:shadow-[inset_5px_0_0_rgba(0,0,0,0.16)] md:[&>span:first-child]:text-[13px] md:[&>span:first-child]:leading-[17px] md:[&>span:last-child]:hidden [&>span:first-child]:pr-0"
               />
-              <span className="mt-2 truncate font-semibold text-[13px] leading-[18px]">
+              <span
+                title={item.book.title}
+                className="mt-2 line-clamp-2 break-words font-semibold text-[13px] leading-[18px]"
+              >
                 {item.book.title}
               </span>
               <span className="truncate text-ink-muted text-xs leading-[18px]">
