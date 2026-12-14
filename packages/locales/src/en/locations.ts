@@ -37,10 +37,8 @@ const locations = {
   moveBooksSubmit: "Move",
   booksMoved_one: "{{count}} copy moved.",
   booksMoved_other: "{{count}} copies moved.",
-  blockedByChildren: "Move or delete the locations inside it first.",
-  blockedByBooks_one: "Move its book somewhere else first.",
-  blockedByBooks_other: "Move its {{count}} books somewhere else first.",
   cycle: "A location cannot be moved inside itself.",
+  notFound: "The location could not be found.",
   empty:
     "No locations yet. Start with a place, such as your home, then add rooms and shelves inside it.",
   noSelection: "Select a location to rename, move or delete it.",
