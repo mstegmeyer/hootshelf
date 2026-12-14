@@ -23,6 +23,8 @@ export function useReadingRefusal() {
         return t("refused.beyondEnd", { total: format.length(duration ?? 0) });
       case "finished":
         return t("refused.finished");
+      case "not_finished":
+        return t("refused.notFinished");
       case "invalid":
         return t("refused.invalid");
       default:

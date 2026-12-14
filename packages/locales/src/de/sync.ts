@@ -42,6 +42,7 @@ export default {
       progress: "Am {{date}} Seite {{page}} erreicht",
       finish: "Am {{date}} beendet",
       finishUndated: "Beendet, Datum unbekannt",
+      reopen: "Als gelesen markieren rückgängig gemacht",
       lend: "Am {{date}} an {{name}} verliehen",
       return: "Am {{date}} als zurückgegeben markiert, Ausleihe mit {{name}}",
     },

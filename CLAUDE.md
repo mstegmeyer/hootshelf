@@ -14,7 +14,7 @@ Everything runs through pnpm, which also provides the pinned Node runtime.
 
 ## Shared rules (`packages/core`)
 
-- Pure rules needed by more than one app (text folding, ISBN normalisation, progress share and automatic-progress decisions, local `YYYY-MM-DD` dates, audiobook duration parts) live in `packages/core` (`@hootshelf/core`). A pure rule needed on two sides goes into `packages/core` instead of being copied.
+- Pure rules needed by more than one app (text folding, ISBN normalisation, progress share and automatic-progress decisions, which undo a finish gets, local `YYYY-MM-DD` dates, audiobook duration parts) live in `packages/core` (`@hootshelf/core`). A pure rule needed on two sides goes into `packages/core` instead of being copied.
 - Plain TypeScript with no Node, React or Expo imports, and explicit `.ts` extensions on internal relative imports so Node runs its sources directly in dev. Tested with Vitest in Node; `apps/server/rolldown.config.ts` bundles it (never put it in `external`).
 
 ## Server (`apps/server`)

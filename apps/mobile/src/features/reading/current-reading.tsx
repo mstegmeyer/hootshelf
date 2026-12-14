@@ -1,9 +1,7 @@
-import { toIsoDate } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { fileToOpen, isDownloaded } from "../../data/downloads.ts";
-import { finishBook } from "../../data/queue.ts";
 import { listCurrent, type ReadingItem } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
@@ -20,7 +18,8 @@ import { useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { PageReached } from "./book-reading.tsx";
 import { openBook } from "./open-book.ts";
-import { useSaveFromList } from "./refusal.ts";
+import { useReadingRefusal } from "./refusal.ts";
+import { useFinish } from "./use-finish.ts";
 
 const coverWidth = 64;
 const cardGap = 14;
@@ -74,14 +73,13 @@ function CurrentCard({ item }: { item: ReadingItem }) {
   const progress = downloaded ? null : transfer;
   const cannotStart = !downloaded && !reachable;
   const waiting = useWaitingIds();
-  const save = useSaveFromList();
-  const finish = () =>
-    save((db, actor) =>
-      finishBook(db, actor, {
-        bookId: item.book.id,
-        date: toIsoDate(new Date()),
-      }),
-    );
+  const markFinished = useFinish();
+  const refusalMessage = useReadingRefusal();
+  // A list's button has no room to say why the phone refused it.
+  const finish = () => {
+    const refused = markFinished(item.book, { status: item.status });
+    if (refused) Alert.alert(refusalMessage(refused));
+  };
 
   return (
     <View style={styles.card}>

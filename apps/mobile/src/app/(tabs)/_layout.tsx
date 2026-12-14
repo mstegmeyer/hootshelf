@@ -7,6 +7,7 @@ import {
   MiniPlayerRow,
 } from "../../features/player/mini-player.tsx";
 import { usePlayerSession } from "../../features/player/player-session.ts";
+import { SnackbarHost } from "../../features/shell/snackbar.tsx";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
 import { colors } from "../../theme.ts";
 
@@ -66,6 +67,7 @@ export default function TabsLayout() {
         </NativeTabs.Trigger>
       </NativeTabs>
       {!hasTabBarAccessory && <MiniPlayerBar />}
+      <SnackbarHost />
     </View>
   );
 }

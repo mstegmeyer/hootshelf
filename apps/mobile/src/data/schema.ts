@@ -228,7 +228,13 @@ export const meta = sqliteTable("meta", {
 });
 
 /** The kinds of change the phone can make while offline. */
-export type ChangeKind = "status" | "progress" | "finish" | "lend" | "return";
+export type ChangeKind =
+  | "status"
+  | "progress"
+  | "finish"
+  | "reopen"
+  | "lend"
+  | "return";
 
 /**
  * Changes made on the phone that the server has not accepted yet, sent in

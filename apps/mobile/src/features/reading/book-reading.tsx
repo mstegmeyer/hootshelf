@@ -5,11 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
-import {
-  finishBook,
-  type RefusalCode,
-  setReadingStatus,
-} from "../../data/queue.ts";
+import { type RefusalCode, setReadingStatus } from "../../data/queue.ts";
 import {
   getMyReading,
   householdReading,
@@ -31,6 +27,7 @@ import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BuyLink } from "./buy-link.tsx";
 import { useReadingRefusal } from "./refusal.ts";
+import { useFinish } from "./use-finish.ts";
 
 type CurrentReading = NonNullable<MyReading["current"]>;
 
@@ -82,6 +79,7 @@ export function YourReading({
   const data = useLocalData((db) => getMyReading(db, userId, book.id));
   const waiting = useWaitingIds();
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
+  const finish = useFinish({ onLeave });
   const clear = useMutation({
     mutationFn: () =>
       callServer((api) =>
@@ -97,12 +95,14 @@ export function YourReading({
 
   const choose = (status: Status) => {
     if (status === current?.status) return;
+    if (status === "read") {
+      setRefusal(finish(book, current && { status: current.status }));
+      return;
+    }
     const date = toIsoDate(new Date());
     setRefusal(
       saveChange((db, actor) =>
-        status === "read"
-          ? finishBook(db, actor, { bookId: book.id, date })
-          : setReadingStatus(db, actor, { bookId: book.id, status, date }),
+        setReadingStatus(db, actor, { bookId: book.id, status, date }),
       ),
     );
   };

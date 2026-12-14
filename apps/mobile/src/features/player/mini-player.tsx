@@ -27,6 +27,20 @@ export function useMiniPlayerInset() {
   return session && !hasTabBarAccessory ? miniHeight : 0;
 }
 
+// The system's tab bar accessory, with the gap above the tab bar (iOS 26).
+const accessoryHeight = 56;
+
+/**
+ * How far from the bottom of the window the tabs' bars reach: the tab bar
+ * with the safe area below it, and the mini player above it.
+ */
+export function useTabBarsHeight() {
+  const { bottom } = useSafeAreaInsets();
+  const miniInset = useMiniPlayerInset();
+  const accessory = usePlayerSession() !== null && hasTabBarAccessory;
+  return bottom + tabBarHeight + miniInset + (accessory ? accessoryHeight : 0);
+}
+
 /** Cover, title, chapter and play/pause of the open audiobook; a tap opens the full player. */
 export function MiniPlayerRow(): ReactNode {
   const { t } = useTranslation("audiobooks");

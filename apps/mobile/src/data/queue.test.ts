@@ -5,6 +5,7 @@ import { listContacts } from "./contacts.ts";
 import { getBook } from "./library.ts";
 import { listLoans } from "./loans.ts";
 import {
+  asChange,
   finishBook,
   LocalRefusal,
   lendCopy,
@@ -15,6 +16,8 @@ import {
   reapplyWaiting,
   returnLoan,
   setReadingStatus,
+  takeForSending,
+  undoFinishBook,
   waitingCount,
   waitingIds,
 } from "./queue.ts";
@@ -223,6 +226,201 @@ describe("each kind of change", () => {
       shows(h);
     },
   );
+});
+
+describe("undoing a finish", () => {
+  const reachedQueued = (h: Household) =>
+    h.net.reached.filter(
+      (r) =>
+        !r.endsWith("/api/v1/instance") && !r.endsWith("/api/v1/sync/pull"),
+    );
+  const readingTables = (h: Household) => {
+    const { reading, reading_progress, book } = tablesOf(h.db);
+    return { reading, reading_progress, book };
+  };
+  const queued = (h: Household) =>
+    h.db
+      .select({
+        seq: queuedChange.seq,
+        kind: queuedChange.kind,
+        dependsOn: queuedChange.dependsOn,
+        intent: queuedChange.intent,
+      })
+      .from(queuedChange)
+      .all();
+
+  test("while the finish waits forgets it, and the copy is as before", async () => {
+    const h = await setup();
+    const before = readingTables(h);
+    const readingId = finishBook(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-21",
+    });
+    await offline(h);
+    expect(
+      undoFinishBook(h.db, h.actor, {
+        bookId: h.books.dune,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      }),
+    ).toBe("discarded");
+    expect(waitingCount(h.db)).toBe(0);
+    expect(readingTables(h)).toEqual(before);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ status: "reading", endedOn: null, page: 100 }),
+    );
+
+    await expectSynced(h);
+    expect(reachedQueued(h)).toEqual([]);
+  });
+
+  test("of a book with no status before takes the read-through and the page count away", async () => {
+    const h = await setup();
+    const before = readingTables(h);
+    const readingId = finishBook(h.db, h.actor, {
+      bookId: h.books.momo,
+      date: "2026-11-21",
+      pageCount: 280,
+    });
+    expect(
+      undoFinishBook(h.db, h.actor, {
+        bookId: h.books.momo,
+        readingId,
+        undo: { kind: "clear" },
+      }),
+    ).toBe("discarded");
+    expect(readingTables(h)).toEqual(before);
+    expect(getMyReading(h.db, h.admin.id, h.books.momo)?.current).toBeNull();
+
+    await expectSynced(h);
+    expect(reachedQueued(h)).toEqual([]);
+  });
+
+  test("keeps the changes queued after the finish", async () => {
+    const h = await setup();
+    const readingId = finishBook(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-21",
+    });
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-21" });
+    undoFinishBook(h.db, h.actor, {
+      bookId: h.books.dune,
+      readingId,
+      undo: { kind: "reopen", status: "reading" },
+    });
+    expect(queued(h).map((c) => c.kind)).toEqual(["return"]);
+    expect(listLoans(h.db, "returned").items.map((l) => l.id)).toEqual([
+      h.hobbitLoan,
+    ]);
+    await expectSynced(h);
+  });
+
+  test("after the finish was sent queues a reopen that the server makes the same", async () => {
+    const h = await setup();
+    const readingId = finishBook(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-21",
+    });
+    await expectSynced(h);
+    expect(
+      undoFinishBook(h.db, h.actor, {
+        bookId: h.books.dune,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      }),
+    ).toBe("queued");
+    expect(queued(h)).toEqual([
+      {
+        seq: expect.any(Number),
+        kind: "reopen",
+        dependsOn: null,
+        intent: {
+          bookId: h.books.dune,
+          status: "reading",
+          ifCurrent: { id: readingId, status: "read" },
+        },
+      },
+    ]);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ status: "reading", endedOn: null, page: 100 }),
+    );
+    expect(waitingIds(h.db).readings).toEqual(new Set([readingId]));
+    const shown = readingTables(h);
+
+    await expectSynced(h);
+    expect(readingTables(h)).toEqual(shown);
+    expect(reachedQueued(h)).toEqual([
+      `POST /api/v1/reading/books/${h.books.dune}/finish`,
+      `POST /api/v1/reading/books/${h.books.dune}/reopen`,
+    ]);
+  });
+
+  test("while the finish is being sent builds a reopen on it", async () => {
+    const h = await setup();
+    const readingId = finishBook(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-21",
+    });
+    const [finish] = h.db.select().from(queuedChange).all().map(asChange);
+    if (!finish) throw new Error("The finish is not queued");
+    takeForSending(h.db, finish, 1);
+    expect(
+      undoFinishBook(h.db, h.actor, {
+        bookId: h.books.dune,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      }),
+    ).toBe("queued");
+    expect(queued(h).map((c) => [c.kind, c.dependsOn])).toEqual([
+      ["finish", null],
+      ["reopen", finish?.seq],
+    ]);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ status: "reading", page: 100 }),
+    );
+    await expectSynced(h);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ status: "reading", page: 100 }),
+    );
+  });
+
+  test("of a read-through the sent finish made needs the server", async () => {
+    const h = await setup();
+    const readingId = finishBook(h.db, h.actor, {
+      bookId: h.books.momo,
+      date: "2026-11-21",
+    });
+    await expectSynced(h);
+    expect(
+      undoFinishBook(h.db, h.actor, {
+        bookId: h.books.momo,
+        readingId,
+        undo: { kind: "clear" },
+      }),
+    ).toBe("needs-server");
+    expect(waitingCount(h.db)).toBe(0);
+  });
+
+  test("of a book no longer read is refused", async () => {
+    const h = await setup();
+    const readingId = finishBook(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-21",
+    });
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.dune,
+      status: "reading",
+      date: "2026-11-22",
+    });
+    const undo = () =>
+      undoFinishBook(h.db, h.actor, {
+        bookId: h.books.dune,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      });
+    expect(undo).toThrow(new LocalRefusal("not_finished"));
+    expect(waitingCount(h.db)).toBe(2);
+  });
 });
 
 describe("chains made offline", () => {

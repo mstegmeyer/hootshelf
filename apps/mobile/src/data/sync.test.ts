@@ -17,6 +17,7 @@ import {
   returnLoan,
   setReadingStatus,
   stuckAfter,
+  undoFinishBook,
   waitingCount,
   waitingIds,
 } from "./queue.ts";
@@ -238,6 +239,62 @@ describe("a refused change", () => {
       expect.objectContaining({ status: "read", endedOn: "2026-11-18" }),
     );
     expect(listLoans(h.db, "lent").total).toBe(2);
+  });
+});
+
+describe("undoing a finish that was sent", () => {
+  async function reopened(h: Household) {
+    const readingId = finishBook(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-21",
+    });
+    await expectSynced(h);
+    undoFinishBook(h.db, h.actor, {
+      bookId: h.books.dune,
+      readingId,
+      undo: { kind: "reopen", status: "reading" },
+    });
+    return readingId;
+  }
+
+  test("sends the reopen with the read-through it saw", async () => {
+    const h = await setup();
+    const readingId = await reopened(h);
+    const bodies: unknown[] = [];
+    h.net.fault = async (request) => {
+      if (pathOf(request).endsWith("/reopen"))
+        bodies.push(await request.json());
+      return undefined;
+    };
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(bodies).toEqual([
+      { status: "reading", ifCurrent: { id: readingId, status: "read" } },
+    ]);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ id: readingId, status: "reading", page: 100 }),
+    );
+    await expectSynced(h);
+  });
+
+  test("is refused when the reading changed elsewhere meanwhile", async () => {
+    const h = await setup();
+    await reopened(h);
+    await ok(
+      h.admin.api.reading.books[":bookId"].$put({
+        param: { bookId: h.books.dune },
+        json: { status: "reading", date: "2026-11-22" },
+      }),
+    );
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({
+        kind: "reopen",
+        status: "reading",
+        book: { id: h.books.dune, title: "Dune" },
+        error: expect.objectContaining({ code: "reading_changed" }),
+      }),
+    ]);
   });
 });
 
