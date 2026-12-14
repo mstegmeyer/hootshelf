@@ -1,5 +1,6 @@
 const common = {
   appName: "Hootshelf",
+  documentTitle: "{{page}} · {{appName}}",
   nav: {
     main: "Main",
     library: "Library",
