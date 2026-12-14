@@ -13,6 +13,7 @@ import {
 import type { LocalDb } from "./schema.ts";
 import {
   type Api,
+  addAudiobooks,
   addListeningCases,
   allPages,
   buildLibrary,
@@ -364,5 +365,41 @@ describe("reading parity with listening time", () => {
       page: null,
       time: 36_000_000,
     });
+  });
+});
+
+describe("reading parity with audiobooks", () => {
+  test("the lists name each book's audiobook like the API", async () => {
+    const server = createTestApp();
+    const library = await buildLibrary(server);
+    const { only, withPdf } = await addAudiobooks(server, library);
+    const { api } = library.admin;
+    for (const [bookId, status] of [
+      [only, "reading"],
+      [withPdf, "want"],
+    ] as const) {
+      await ok(
+        api.reading.books[":bookId"].$put({
+          param: { bookId },
+          json: { status, date: "2026-11-01" },
+        }),
+      );
+    }
+    const db = localCopy();
+    await pullInto(db, api);
+    const { id } = library.admin;
+
+    const current = listCurrent(db, id);
+    expect(current).toEqual(await ok(api.reading.current.$get()));
+    expect(listWanted(db, id, "within")).toEqual(
+      await allPages((cursor) =>
+        ok(api.reading.want.$get({ query: { reach: "within", cursor } })),
+      ),
+    );
+    const listened = current.items.find((i) => i.book.id === only);
+    expect(listened?.book.audiobookFileId).toEqual(expect.any(String));
+    expect(
+      current.items.find((i) => i.book.id !== only)?.book.audiobookFileId,
+    ).toBeNull();
   });
 });

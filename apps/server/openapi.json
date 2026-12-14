@@ -1116,6 +1116,11 @@
         "properties": {
           "book": {
             "properties": {
+              "audiobookFileId": {
+                "description": "The book's audiobook, if it has one",
+                "nullable": true,
+                "type": "string"
+              },
               "authors": {
                 "items": {
                   "type": "string"
@@ -1152,7 +1157,8 @@
               "pageCount",
               "duration",
               "coverUrl",
-              "thumbnailUrl"
+              "thumbnailUrl",
+              "audiobookFileId"
             ],
             "type": "object"
           },
