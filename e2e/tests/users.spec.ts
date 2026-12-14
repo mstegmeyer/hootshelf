@@ -166,13 +166,15 @@ test("the admin makes a member an admin and takes the role away again", async ({
   const ben = row(page, member.email);
   await expect(ben).toContainText("Member");
 
-  await ben.getByRole("button", { name: "Make admin" }).click();
+  await ben.getByRole("button", { name: "More for Ben" }).click();
+  await page.getByRole("menuitem", { name: "Make admin" }).click();
   let dialog = page.getByRole("dialog", { name: "Make Ben an admin?" });
   await dialog.getByRole("button", { name: "Make admin" }).click();
   await expect(dialog).toBeHidden();
   await expect(ben).toContainText("Admin");
 
-  await ben.getByRole("button", { name: "Remove admin role" }).click();
+  await ben.getByRole("button", { name: "More for Ben" }).click();
+  await page.getByRole("menuitem", { name: "Remove admin role" }).click();
   dialog = page.getByRole("dialog", {
     name: "Remove the admin role from Ben?",
   });
@@ -189,7 +191,10 @@ test("the admin removes a member after confirming", async ({ page }) => {
     0,
   );
 
-  await row(page, member.email).getByRole("button", { name: "Remove" }).click();
+  await row(page, member.email)
+    .getByRole("button", { name: "More for Ben" })
+    .click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
   const dialog = page.getByRole("dialog", { name: "Remove Ben?" });
   await expect(dialog).toContainText(
     "their reading history will be deleted. The books and copies they added stay in the library.",
@@ -198,7 +203,10 @@ test("the admin removes a member after confirming", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(page.getByText(member.email)).toBeVisible();
 
-  await row(page, member.email).getByRole("button", { name: "Remove" }).click();
+  await row(page, member.email)
+    .getByRole("button", { name: "More for Ben" })
+    .click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
   await dialog.getByRole("button", { name: "Remove user" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(member.email)).toHaveCount(0);

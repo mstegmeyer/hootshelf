@@ -13,6 +13,8 @@ export const buttonVariants = cva(
           "border border-control bg-surface font-medium text-ink hover:bg-ground hover:text-ink",
         ghost: "font-medium text-ink hover:bg-sidebar hover:text-ink",
         danger: "px-0 font-semibold text-danger hover:underline",
+        dangerSolid:
+          "bg-danger font-semibold text-white hover:bg-danger/90 hover:text-white",
       },
     },
     defaultVariants: { variant: "primary" },

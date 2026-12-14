@@ -8,7 +8,7 @@ import { sessionQuery } from "../../lib/session";
 import { AddUserDialog } from "./add-user-dialog";
 import { usersQuery } from "./queries";
 import { ResetPasswordDialog } from "./reset-password-dialog";
-import { RemoveUserDialog, RoleDialog } from "./user-actions";
+import { UserMenu } from "./user-actions";
 
 export function UsersPage() {
   const { t } = useTranslation("users");
@@ -50,10 +50,9 @@ export function UsersPage() {
                 </div>
                 {/* Your own password is changed on the Account page. */}
                 {user.id !== session?.user.id && (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
                     <ResetPasswordDialog user={user} />
-                    <RoleDialog user={user} />
-                    <RemoveUserDialog user={user} />
+                    <UserMenu user={user} />
                   </div>
                 )}
               </li>
