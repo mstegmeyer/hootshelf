@@ -9,6 +9,7 @@ Everything runs through pnpm, which also provides the pinned Node runtime.
 
 - `pnpm dev` · `pnpm build` · `pnpm lint` (`pnpm format` to fix) · `pnpm typecheck` · `pnpm test` · `pnpm e2e`
 - `pnpm db:generate` after editing `apps/server/src/db/schema.ts`; commit the generated SQL in `apps/server/drizzle/`. Migrations run on server start. A migration on main never changes, since databases that ran it skip it: fix it with a new one. CI checks this, and `apps/server/src/db/schema.test.ts` checks that the migrations build what `schema.ts` describes.
+- `pnpm openapi:snapshot` after changing any `/api/v1` route or schema; commit the updated `apps/server/openapi.json`. `apps/server/src/api/openapi.test.ts` checks that the snapshot matches the app, and CI's `api` job fails pull requests on incompatible changes against `main` (add the `breaking-api` PR label for a deliberate break such as a 2.0).
 - Run one server test file: `pnpm --filter @hootshelf/server exec vitest run src/features/users`
 
 ## Shared rules (`packages/core`)
