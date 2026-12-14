@@ -1,21 +1,21 @@
 import { expect, it } from "vitest";
-import { isLessThanOne } from "./per-day.ts";
+import { perDayDisplay } from "./per-day.ts";
 
 const minute = 60_000;
 
-it("shows nothing special when nothing was read", () => {
-  expect(isLessThanOne(0, 0, 1)).toBe(false);
-  expect(isLessThanOne(0, 0, minute)).toBe(false);
+it("shows no per-day note when the total is 0", () => {
+  expect(perDayDisplay(0, 0, 1)).toBe("none");
+  expect(perDayDisplay(0, 0, minute)).toBe("none");
 });
 
-it("flags a total above zero whose daily average rounds below one unit", () => {
-  // 6 minutes over 348 days: 1 034 ms a day, which is 0 whole minutes.
-  expect(isLessThanOne(6 * minute, 1034, minute)).toBe(true);
+it("shows less than one when 6 minutes over 348 days rounds to 0 minutes", () => {
+  // 360 000 ms / 348 days = 1 034 ms a day, which is 0 whole minutes.
+  expect(perDayDisplay(6 * minute, 1034, minute)).toBe("underOne");
   // 3 pages over 348 days rounds to 0 pages a day.
-  expect(isLessThanOne(3, 0, 1)).toBe(true);
+  expect(perDayDisplay(3, 0, 1)).toBe("underOne");
 });
 
-it("leaves an average of one unit or more alone", () => {
-  expect(isLessThanOne(18 * 348, 18, 1)).toBe(false);
-  expect(isLessThanOne(60 * minute, minute, minute)).toBe(false);
+it("shows the average when it is one unit or more", () => {
+  expect(perDayDisplay(18 * 348, 18, 1)).toBe("value");
+  expect(perDayDisplay(60 * minute, minute, minute)).toBe("value");
 });
