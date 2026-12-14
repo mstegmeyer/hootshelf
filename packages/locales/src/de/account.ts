@@ -18,4 +18,17 @@ export default {
   newPassword: "Neues Passwort",
   wrongPassword: "Das aktuelle Passwort ist falsch.",
   passwordSaved: "Dein Passwort wurde geändert.",
+  phoneTitle: "Handy-App",
+  phoneIntro:
+    "Die Hootshelf-App für iPhone und Android scannt Barcodes, zeigt E-Books und spielt Hörbücher ab, auch offline.",
+  phoneAddress: "Gib in der App diese Adresse ein:",
+  phoneCopy: "Kopieren",
+  phoneCopied: "Adresse kopiert",
+  phoneCopyFailed:
+    "Die Adresse konnte nicht kopiert werden. Sie ist markiert, kopiere sie selbst.",
+  phoneLocalOnly:
+    "Diese Adresse funktioniert nur auf diesem Computer. Nutze auf deinem Handy die Adresse, unter der andere Geräte diesen Server erreichen, zum Beispiel http://192.168.1.20:3000.",
+  phoneSignIn: "…und melde dich mit {{email}} und deinem Passwort an.",
+  appStore: "App Store",
+  playStore: "Google Play",
 } satisfies Translation<"account">;

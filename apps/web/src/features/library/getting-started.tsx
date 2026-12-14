@@ -5,6 +5,7 @@ import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { sessionQuery } from "../../lib/session";
+import { phoneAppSectionId } from "../account/phone-app";
 import { usersQuery } from "../users/queries";
 import {
   type GettingStartedStep,
@@ -18,8 +19,7 @@ const targets = {
   people: { to: "/users" },
   places: { to: "/locations" },
   books: { to: "/library", search: { add: true } },
-  // The phone section of the Account page (#71) once it exists.
-  phone: { to: "/account" },
+  phone: { to: "/account", hash: phoneAppSectionId },
 } satisfies Record<GettingStartedStep, LinkProps>;
 
 /**
