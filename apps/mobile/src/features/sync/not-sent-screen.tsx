@@ -6,8 +6,11 @@ import { clock } from "../../data/duration.ts";
 import { getBook } from "../../data/library.ts";
 import {
   discardRefused,
+  discardStuck,
   listRefused,
+  listStuck,
   type RefusedChange,
+  type StuckChange,
 } from "../../data/queue.ts";
 import { isToday, useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
@@ -16,11 +19,16 @@ import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox } from "../books/section.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
+import { refresh } from "./refresh.ts";
 
-/** The changes the server refused, each with why, until they are discarded. */
+/**
+ * The changes the server keeps failing on, which hold back those after them,
+ * and the changes it refused, each with why, until they are discarded.
+ */
 export function NotSentScreen() {
   const { t } = useTranslation("sync");
   const refused = useLocalData(listRefused);
+  const stuck = useLocalData(listStuck);
 
   return (
     <>
@@ -34,10 +42,29 @@ export function NotSentScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
       >
-        {refused.length === 0 ? (
+        {refused.length === 0 && stuck.length === 0 && (
           <NoneBox text={t("notSent.empty")} />
-        ) : (
+        )}
+        {stuck.length > 0 && (
           <>
+            {refused.length > 0 && (
+              <Text accessibilityRole="header" style={styles.heading}>
+                {t("notSent.stuck.title")}
+              </Text>
+            )}
+            <Text style={styles.intro}>{t("notSent.stuck.intro")}</Text>
+            {stuck.map((change) => (
+              <Stuck key={change.id} change={change} />
+            ))}
+          </>
+        )}
+        {refused.length > 0 && (
+          <>
+            {stuck.length > 0 && (
+              <Text accessibilityRole="header" style={styles.heading}>
+                {t("notSent.refusedTitle")}
+              </Text>
+            )}
             <Text style={styles.intro}>{t("notSent.intro")}</Text>
             {refused.map((change) => (
               <Refused key={change.id} change={change} />
@@ -53,6 +80,44 @@ function Refused({ change }: { change: RefusedChange }) {
   const { t } = useTranslation(["sync", "reading"]);
   const format = useFormat();
   const duration = useLocalData((db) => getBook(db, change.book.id)?.duration);
+  return (
+    <ChangeCard
+      change={change}
+      reason={reason(t, change, duration ? format.length(duration) : "")}
+      onDiscard={() => discardRefused(localDb, change.id)}
+    />
+  );
+}
+
+function Stuck({ change }: { change: StuckChange }) {
+  const { t } = useTranslation("sync");
+  return (
+    <ChangeCard
+      change={change}
+      reason={t("notSent.stuck.reason", {
+        count: change.failures,
+        code: change.error.code,
+      })}
+      onDiscard={() => {
+        discardStuck(localDb, change.id);
+        // The next pull takes back what the change showed.
+        refresh();
+      }}
+    />
+  );
+}
+
+function ChangeCard({
+  change,
+  reason,
+  onDiscard,
+}: {
+  change: RefusedChange;
+  reason: string;
+  onDiscard: () => void;
+}) {
+  const { t } = useTranslation(["sync", "reading"]);
+  const format = useFormat();
   const made = isToday(change.queuedAt)
     ? t("notSent.madeToday", { time: format.time(change.queuedAt) })
     : t("notSent.madeOn", { date: format.dateTime(change.queuedAt) });
@@ -64,13 +129,11 @@ function Refused({ change }: { change: RefusedChange }) {
         <Text style={styles.attempt}>{attempt(t, format.day, change)}</Text>
         <Text style={styles.made}>{made}</Text>
       </View>
-      <Text style={styles.reason}>
-        {reason(t, change, duration ? format.length(duration) : "")}
-      </Text>
+      <Text style={styles.reason}>{reason}</Text>
       <Pressable
         accessibilityRole="button"
         hitSlop={12}
-        onPress={() => discardRefused(localDb, change.id)}
+        onPress={onDiscard}
         style={({ pressed }) => [styles.discard, pressed && styles.pressed]}
       >
         <Text style={styles.discardLabel}>{t("notSent.discard")}</Text>
@@ -130,6 +193,8 @@ function reason(
     case "copy_lent":
     case "reading_changed":
     case "conflict":
+    case "demo_locked":
+    case "depends_on_refused":
       return t(`notSent.reasons.${code}`);
     case "id_taken":
       return t("notSent.reasons.conflict");
@@ -159,6 +224,13 @@ function reason(
 const styles = StyleSheet.create({
   content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
   intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
+  heading: {
+    marginTop: 8,
+    fontFamily: fonts.title,
+    fontSize: 20,
+    lineHeight: 26,
+    color: colors.ink,
+  },
   card: {
     paddingVertical: 14,
     paddingHorizontal: 16,

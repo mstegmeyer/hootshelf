@@ -10,6 +10,9 @@ export default {
     notSent: "Nicht gesendet",
     notSentCount_one: "{{count}} Änderung, die der Server abgelehnt hat",
     notSentCount_other: "{{count}} Änderungen, die der Server abgelehnt hat",
+    stuck: "Kommt nicht durch",
+    stuckCount_one: "Der Server scheitert wiederholt an {{count}} Änderung",
+    stuckCount_other: "Der Server scheitert wiederholt an {{count}} Änderungen",
     updateApp: "App aktualisieren",
     updateAppHint: "Der Server braucht zum Abgleichen eine neuere App.",
     updateServer: "Server aktualisieren",
@@ -20,6 +23,14 @@ export default {
     intro:
       "Der Server hat diese Änderungen abgelehnt. Sie bleiben hier, bis du sie verwirfst.",
     empty: "Nichts mehr übrig. Jede Änderung wurde gesendet oder verworfen.",
+    stuck: {
+      title: "Kommt nicht durch",
+      intro:
+        "Der Server ist an diesen Änderungen mehrmals gescheitert. Die Änderungen danach warten, bis sie durchkommen oder du sie verwirfst.",
+      reason:
+        "Der Server ist {{count}}-mal hintereinander gescheitert ({{code}}).",
+    },
+    refusedTitle: "Abgelehnt",
     done: "Fertig",
     discard: "Verwerfen",
     madeToday: "Erstellt heute um {{time}}",
@@ -36,6 +47,9 @@ export default {
     },
     reasons: {
       copy_lent: "Jemand anderes hat dieses Exemplar inzwischen verliehen.",
+      demo_locked: "Demo-Konten können nicht geändert werden.",
+      depends_on_refused:
+        "Sie baute auf einer Änderung auf, die nicht gesendet wurde.",
       reading_changed:
         "Dein Lesestatus für dieses Buch hat sich inzwischen geändert, auf einem anderen Gerät oder durch eine Änderung, die nicht gesendet wurde.",
       notFound: {

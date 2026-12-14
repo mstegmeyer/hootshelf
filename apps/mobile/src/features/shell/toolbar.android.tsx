@@ -20,6 +20,7 @@ const symbols: Record<string, AndroidSymbol> = {
   "wifi.slash": "wifi_off",
   "clock.arrow.circlepath": "schedule",
   "exclamationmark.triangle": "warning",
+  "exclamationmark.arrow.triangle.2.circlepath": "sync_problem",
   "barcode.viewfinder": "barcode_scanner",
   "arrow.down.circle": "arrow_circle_down",
   "mappin.and.ellipse": "location_on",
