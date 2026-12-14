@@ -21,6 +21,7 @@ import { addBook } from "./add.ts";
 import { lookUpCover, readCover, removeCover, saveCover } from "./covers.ts";
 import { syncFiles } from "./files.ts";
 import { refreshFromCatalogue } from "./refresh.ts";
+import { removeBooks } from "./remove.ts";
 import {
   addCopy,
   getBook,
@@ -474,6 +475,41 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       },
     }),
     (c) => c.json(setGenre(c.var.db, c.req.valid("json")), 200),
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/remove",
+      tags: ["Books"],
+      summary: "Remove several books from the library",
+      description:
+        "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and an unknown book 404 `not_found`; nothing is removed then.",
+      request: {
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({ bookIds: BookIds }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(
+          z.object({
+            removed: z.number().int(),
+            kept: z.array(z.string()),
+          }),
+          "The books are removed",
+        ),
+        ...errors,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await removeBooks(c.var.db, c.var.paths, c.req.valid("json").bookIds),
+        200,
+      ),
   )
   .openapi(
     createRoute({

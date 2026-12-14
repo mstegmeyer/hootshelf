@@ -80,6 +80,7 @@ const library = {
     count_other: "{{count}} selected",
     move: "Move…",
     genre: "Genre…",
+    remove: "Remove…",
     selectAll: "Select all shown",
     cancel: "Cancel",
     moveTitle: "Move books",

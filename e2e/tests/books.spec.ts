@@ -1,6 +1,8 @@
-import { createBook, createLocation } from "../catalogue.ts";
+import { createBook, createCopy, createLocation } from "../catalogue.ts";
 import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
+import { lendCopy } from "../loans.ts";
 import { dnbOnlyIsbn, unknownIsbn } from "../metadata-stub.ts";
+import { toasts } from "../toast.ts";
 
 test.describe("looking for a cover", () => {
   test("finds one and shows it on the page and in the library", async ({
@@ -323,6 +325,7 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
   await expect(menu.getByRole("menuitem")).toHaveText([
     "Edit details",
     "Update from the catalogue",
+    "Remove from library…",
   ]);
   await menu.getByRole("menuitem", { name: "Edit details" }).click();
   const details = page.getByRole("dialog", { name: "Edit details" });
@@ -346,7 +349,47 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
   await page.goto(`/books/${withoutIsbn.id}`);
   await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
   await edit.click();
-  await expect(menu.getByRole("menuitem")).toHaveText(["Edit details"]);
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Edit details",
+    "Remove from library…",
+  ]);
   await menu.getByRole("menuitem", { name: "Edit details" }).click();
   await expect(details).toBeVisible();
+});
+
+test("a book leaves the library with all its copies in one step", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await createCopy(page, dune.id);
+  const emma = await createBook(page, { title: "Emma", copy: {} });
+  await lendCopy(page, emma.copies[0]?.id ?? "", { name: "Lena" });
+
+  await page.goto(`/books/${emma.id}`);
+  await openBookAction(page, "Remove from library…");
+  let dialog = page.getByRole("dialog", {
+    name: "Remove this book from the library?",
+  });
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "“Emma” is lent out. It can be removed once it is back.",
+  );
+  await page.keyboard.press("Escape");
+
+  await page.goto(`/books/${dune.id}`);
+  await openBookAction(page, "Remove from library…");
+  dialog = page.getByRole("dialog", {
+    name: "Remove this book from the library?",
+  });
+  await expect(dialog).toContainText(
+    "Removes 1 book from the library. Also removed: 2 copies.",
+  );
+  await expect(dialog).toContainText("Reading histories are kept");
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(toasts(page)).toContainText("Removed 1 book from the library.");
+  await expect(page).toHaveURL(/\/library/);
+  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
+  await expect(books).toHaveCount(1);
+  await expect(books).toContainText(["Emma"]);
 });

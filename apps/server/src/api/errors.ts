@@ -63,7 +63,7 @@ export type ErrorCode = (typeof errorCodes)[number];
 
 /** Extra fields some errors carry next to `code` and `message`. */
 export type ErrorDetails = {
-  /** The book the request ran into, for `isbn_taken`, `duplicate_file` and `format_exists`. */
+  /** The book the request ran into, for `isbn_taken`, `duplicate_file`, `format_exists` and a `copy_lent` of `POST /books/remove`. */
   bookId?: string;
   /** The bytes the server holds of the file, for `piece_in_progress` and `offset_mismatch`. */
   size?: number;

@@ -18,6 +18,9 @@ export function useFormat() {
         year: "numeric",
       }).format(value),
     number: (value: number) => new Intl.NumberFormat(locale).format(value),
+    /** Items joined as "a, b and c". */
+    list: (items: string[]) =>
+      new Intl.ListFormat(locale, { type: "conjunction" }).format(items),
     fileSize: (bytes: number) =>
       new Intl.NumberFormat(locale, {
         style: "unit",

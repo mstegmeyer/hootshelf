@@ -195,6 +195,29 @@ export default {
     removeLent:
       "Dieses Exemplar ist verliehen und kann deshalb nicht entfernt werden.",
   },
+  remove: {
+    action: "Aus der Bibliothek entfernen …",
+    more: "Weitere Aktionen",
+    title_one: "Dieses Buch aus der Bibliothek entfernen?",
+    title_other: "{{count}} Bücher aus der Bibliothek entfernen?",
+    summary_one: "Entfernt {{count}} Buch aus der Bibliothek.",
+    summary_other: "Entfernt {{count}} Bücher aus der Bibliothek.",
+    with: "Ebenfalls entfernt: {{what}}.",
+    copies_one: "{{count}} Exemplar",
+    copies_other: "{{count}} Exemplare",
+    ebooks_one: "{{count}} E-Book",
+    ebooks_other: "{{count}} E-Books",
+    audiobooks_one: "{{count}} Hörbuch",
+    audiobooks_other: "{{count}} Hörbücher",
+    history:
+      "Lesechroniken bleiben erhalten: Ein Buch, das jemand gelesen oder ausgeliehen hat, bleibt darin.",
+    submit: "Entfernen",
+    lent: "„{{title}}“ ist verliehen. Sobald es zurück ist, lässt es sich entfernen.",
+    lentUnknown:
+      "Ein Exemplar ist verliehen. Sobald es zurück ist, lässt es sich entfernen.",
+    done_one: "{{count}} Buch aus der Bibliothek entfernt.",
+    done_other: "{{count}} Bücher aus der Bibliothek entfernt.",
+  },
   details: {
     title: "Angaben",
     isbn: "ISBN",

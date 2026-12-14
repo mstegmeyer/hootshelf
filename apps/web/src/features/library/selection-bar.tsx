@@ -15,25 +15,30 @@ import { cn } from "../../lib/cn";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { usePlayer } from "../audiobooks/player";
+import type { Removable } from "../books/removal";
+import { RemoveBooksDialog } from "../books/remove-books-dialog";
 import { GenreSelect } from "../genres/genre-select";
 import { LocationSelect } from "../locations/location-select";
 import { moveOutcome } from "./selection";
 
-type Dialogs = "move" | "genre" | null;
+type Dialogs = "move" | "genre" | "remove" | null;
 
 /**
  * The bar at the bottom of the library in selection mode: the count, "Move…",
- * "Genre…", "Select all shown" and "Cancel". It sits above the tab bar and
+ * "Genre…", "Remove…", "Select all shown" and "Cancel". It sits above the tab bar and
  * the player bar; Escape leaves selection mode as Cancel does.
  */
 export function SelectionBar({
   bookIds,
+  books,
   from,
   onSelectAll,
   onDone,
 }: {
   /** The selected books shown. */
   bookIds: string[];
+  /** The same books, for what removing them takes along. */
+  books: Removable[];
   /** The location filter: only the copies there or inside move. */
   from?: { id: string; name: string };
   onSelectAll: () => void;
@@ -75,7 +80,7 @@ export function SelectionBar({
           >
             {t("selection.count", { count: bookIds.length })}
           </p>
-          <div className="order-3 grid w-full grid-cols-2 gap-2 md:order-2 md:flex md:w-auto">
+          <div className="order-3 grid w-full grid-cols-3 gap-2 md:order-2 md:flex md:w-auto">
             <Button
               disabled={none}
               onClick={() => setDialog("move")}
@@ -89,6 +94,13 @@ export function SelectionBar({
               className="disabled:opacity-50"
             >
               {t("selection.genre")}
+            </Button>
+            <Button
+              disabled={none}
+              onClick={() => setDialog("remove")}
+              className="disabled:opacity-50"
+            >
+              {t("selection.remove")}
             </Button>
           </div>
           <div className="order-2 flex md:order-3">
@@ -121,6 +133,12 @@ export function SelectionBar({
         onOpenChange={openChange("genre")}
         bookIds={bookIds}
         onDone={onDone}
+      />
+      <RemoveBooksDialog
+        open={dialog === "remove"}
+        onOpenChange={openChange("remove")}
+        books={books}
+        onRemoved={onDone}
       />
     </>
   );
