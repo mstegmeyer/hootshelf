@@ -27,6 +27,10 @@ const Statistics = z
       description:
         "Books finished this year that the household owns neither a copy nor a file (e-book or audiobook) of",
     }),
+    averageRating: z.number().nullable().openapi({
+      description:
+        "Mean rating (1–5, to one decimal) of the books finished this year that have one; null when none has",
+    }),
     booksPerMonth: Months,
     pagesPerMonth: Months,
     timePerMonth: Months.openapi({ description: "Milliseconds listened" }),

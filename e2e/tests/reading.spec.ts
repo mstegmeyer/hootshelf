@@ -5,6 +5,7 @@ import {
   addProgress,
   addTimeProgress,
   finishBook,
+  rateBook,
   setStatus,
   signIn,
   today,
@@ -483,10 +484,7 @@ test("another member’s rating and first note line show in the household panel"
   const ben = await playwright.request.newContext({ baseURL });
   await signIn(ben, member);
   await finishBook(ben, book.id, today());
-  const reviewed = await ben.put(`/api/v1/reading/books/${book.id}/review`, {
-    data: { rating: 5, note: "Loved it.\nSecond line." },
-  });
-  expect(reviewed.status()).toBe(200);
+  await rateBook(ben, book.id, 5, "Loved it.\nSecond line.");
   await ben.dispose();
 
   await page.reload();

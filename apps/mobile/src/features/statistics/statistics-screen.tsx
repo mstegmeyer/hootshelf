@@ -127,6 +127,13 @@ export function StatisticsScreen() {
                 label={t("tiles.outside")}
                 value={format.number(stats.notInLibrary)}
               />
+              {stats.averageRating !== null && (
+                <Tile
+                  label={t("tiles.averageRating")}
+                  value={format.number(stats.averageRating)}
+                  note={t("tiles.outOfFive")}
+                />
+              )}
             </View>
             <MonthChart
               title={t("charts.booksPerMonth")}

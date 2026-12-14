@@ -1364,6 +1364,11 @@
             "description": "All finished reads",
             "type": "integer"
           },
+          "averageRating": {
+            "description": "Mean rating (1–5, to one decimal) of the books finished this year that have one; null when none has",
+            "nullable": true,
+            "type": "number"
+          },
           "booksFinished": {
             "type": "integer"
           },
@@ -1468,6 +1473,7 @@
           "timeListened",
           "timePerDay",
           "notInLibrary",
+          "averageRating",
           "booksPerMonth",
           "pagesPerMonth",
           "timePerMonth",

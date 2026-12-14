@@ -17,6 +17,8 @@ const statistics = {
     outside: "From outside the library",
     ofBooks_one: "of {{count}} book",
     ofBooks_other: "of {{count}} books",
+    averageRating: "Average rating",
+    outOfFive: "out of 5",
   },
   charts: {
     booksPerMonth: "Books finished per month",

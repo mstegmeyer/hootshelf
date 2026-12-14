@@ -5,6 +5,7 @@ import {
   addProgress,
   addTimeProgress,
   finishBook,
+  rateBook,
   setStatus,
   signIn,
   today,
@@ -39,6 +40,8 @@ test("statistics for a member and the household", async ({
   });
   await finishBook(page.request, owned.id, `${year}-01-10`);
   await finishBook(page.request, outside.id, `${year}-01-20`);
+  await rateBook(page.request, owned.id, 5);
+  await rateBook(page.request, outside.id, 4);
   await setStatus(page.request, current.id, "reading");
   await addProgress(page.request, current.id, `${year}-01-05`, 40);
 
@@ -46,6 +49,7 @@ test("statistics for a member and the household", async ({
   const ben = await playwright.request.newContext({ baseURL });
   await signIn(ben, member);
   await finishBook(ben, owned.id, `${year}-02-03`);
+  await rateBook(ben, owned.id, 2);
   await ben.dispose();
 
   await page.goto("/statistics");
@@ -53,6 +57,7 @@ test("statistics for a member and the household", async ({
   await expect(tile(page, "Books finished", "2")).toBeVisible();
   await expect(tile(page, "Pages read", "540")).toBeVisible();
   await expect(tile(page, "From outside the library", "1")).toBeVisible();
+  await expect(tile(page, "Average rating", "4.5")).toBeVisible();
 
   const perMonth = page.getByRole("region", {
     name: "Books finished per month",
@@ -71,6 +76,7 @@ test("statistics for a member and the household", async ({
   ).toBeVisible();
   await expect(tile(page, "Books finished", "3")).toBeVisible();
   await expect(tile(page, "Pages read", "840")).toBeVisible();
+  await expect(tile(page, "Average rating", "3.7")).toBeVisible();
   await expect(perMonth.getByRole("row", { name: "February" })).toContainText(
     "1",
   );

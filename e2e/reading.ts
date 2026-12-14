@@ -28,6 +28,19 @@ export async function finishBook(
   expect(res.status()).toBe(200);
 }
 
+/** Rates a finished book (1–5, or null) and sets its note. */
+export async function rateBook(
+  request: APIRequestContext,
+  bookId: string,
+  rating: number | null,
+  note: string | null = null,
+) {
+  const res = await request.put(`/api/v1/reading/books/${bookId}/review`, {
+    data: { rating, note },
+  });
+  expect(res.status()).toBe(200);
+}
+
 /** Records the page reached; the status must be "reading". */
 export async function addProgress(
   request: APIRequestContext,
