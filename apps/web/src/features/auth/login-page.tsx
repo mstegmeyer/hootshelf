@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
 import { instanceQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
@@ -11,6 +12,7 @@ import { AuthForm, authInputClass } from "./auth-form";
 
 export function LoginPage() {
   const { t } = useTranslation(["auth", "common"]);
+  useDocumentTitle(t("login.title"));
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { redirect: redirectTo } = useSearch({ from: "/login" });

@@ -13,6 +13,7 @@ import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
+import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { PeopleCard } from "../contacts/people-card";
@@ -35,6 +36,7 @@ const addBorrowed = {
 
 export function LoansPage() {
   const { t } = useTranslation("loans");
+  useDocumentTitle(t("title"));
   const lent = useLoans("lent");
   const borrowed = useLoans("borrowed");
   const returned = useLoans("returned");

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
+import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
 import { AddUserDialog } from "./add-user-dialog";
@@ -12,6 +13,7 @@ import { UserMenu } from "./user-actions";
 
 export function UsersPage() {
   const { t } = useTranslation("users");
+  useDocumentTitle(t("title"));
   const format = useFormat();
   const users = useInfiniteQuery(usersQuery);
   const { data: session } = useSuspenseQuery(sessionQuery);

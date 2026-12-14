@@ -20,6 +20,7 @@ import { Button, buttonVariants } from "../../components/ui/button";
 import { Select } from "../../components/ui/select";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
 import { ListenButton } from "../audiobooks/listen-button";
@@ -64,6 +65,7 @@ const textButton =
 
 export function ReadingPage() {
   const { t } = useTranslation("reading");
+  useDocumentTitle(t("title"));
   const isDesktop = useDesktop();
   const [tab, setTab] = useState<Tab>("reading");
   const shows = (section: Tab) => isDesktop || tab === section;

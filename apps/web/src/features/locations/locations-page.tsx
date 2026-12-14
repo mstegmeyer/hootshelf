@@ -17,6 +17,7 @@ import { Field, FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { useDocumentTitle } from "../../lib/document-title";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
@@ -26,6 +27,7 @@ import { formatPath, type LocationNode, locationsQuery } from "./queries";
 
 export function LocationsPage() {
   const { t } = useTranslation("locations");
+  useDocumentTitle(t("title"));
   const query = useQuery(locationsQuery);
   const locations = query.data;
   const [selectedId, setSelectedId] = useState<string>();

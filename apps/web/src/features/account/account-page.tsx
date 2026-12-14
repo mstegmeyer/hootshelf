@@ -11,6 +11,7 @@ import { Button } from "../../components/ui/button";
 import { Field, FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
 import { sessionQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
@@ -256,6 +257,7 @@ function PhoneApp() {
 
 export function AccountPage() {
   const { t } = useTranslation("account");
+  useDocumentTitle(t("title"));
   return (
     <>
       <PageHeader title={t("title")} subtitle={t("subtitle")} />

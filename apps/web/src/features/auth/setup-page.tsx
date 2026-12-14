@@ -3,12 +3,14 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
+import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { AuthForm, authInputClass } from "./auth-form";
 
 export function SetupPage() {
   const { t } = useTranslation(["auth", "common"]);
+  useDocumentTitle(t("setup.title"));
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const errorMessage = useErrorMessage();

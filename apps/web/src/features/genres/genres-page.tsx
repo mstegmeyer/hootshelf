@@ -14,6 +14,7 @@ import {
 import { Field, FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { useDocumentTitle } from "../../lib/document-title";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { genresQuery, useSortedGenres } from "./queries";
@@ -37,6 +38,7 @@ function useGenreErrorMessage() {
 
 export function GenresPage() {
   const { t } = useTranslation("genres");
+  useDocumentTitle(t("title"));
   const query = useQuery(genresQuery);
   const genres = useSortedGenres();
   const [selectedId, setSelectedId] = useState<string>();
