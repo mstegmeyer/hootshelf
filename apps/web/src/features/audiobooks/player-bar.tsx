@@ -67,6 +67,7 @@ function PlayPause({ className }: { className?: string }) {
     <button
       type="button"
       aria-label={isPlaying ? t("player.pause") : t("player.play")}
+      title={isPlaying ? t("player.pauseShortcut") : t("player.playShortcut")}
       onClick={toggle}
       className={cn(
         "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover",
@@ -86,6 +87,7 @@ function Skips() {
       <button
         type="button"
         aria-label={t("player.back")}
+        title={t("player.backShortcut")}
         onClick={() => skip(-backMs)}
         className={iconButton}
       >
@@ -98,6 +100,7 @@ function Skips() {
       <button
         type="button"
         aria-label={t("player.forward")}
+        title={t("player.forwardShortcut")}
         onClick={() => skip(forwardMs)}
         className={iconButton}
       >

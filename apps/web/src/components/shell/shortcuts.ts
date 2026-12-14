@@ -1,0 +1,69 @@
+/** Id of the library's search field, the target of the `/` shortcut. */
+export const searchFieldId = "library-search";
+
+export type Shortcut = "search" | "toggle" | "back" | "forward";
+
+/** The parts of a keydown event and its surroundings that decide a shortcut. */
+export type KeyPress = {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  repeat: boolean;
+  defaultPrevented: boolean;
+  /** The element that has the focus (the event's target). */
+  target: { tagName: string; isContentEditable: boolean } | null;
+  /** Whether a dialog is open anywhere on the page. */
+  dialogOpen: boolean;
+};
+
+export type ShortcutContext = {
+  /** Whether the player has a book open. */
+  playerOpen: boolean;
+};
+
+const typing = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+const activates = new Set(["BUTTON", "A", "SUMMARY"]);
+
+/** Which shortcut a key press triggers, or `null` when it keeps its normal meaning. */
+export function shortcutFor(
+  press: KeyPress,
+  { playerOpen }: ShortcutContext,
+): Shortcut | null {
+  if (press.defaultPrevented) return null;
+  if (press.ctrlKey || press.metaKey || press.altKey) return null;
+  const { target } = press;
+  if (target) {
+    if (typing.has(target.tagName) || target.isContentEditable) return null;
+  }
+  if (press.dialogOpen) return null;
+  const key = press.key.length === 1 ? press.key.toLowerCase() : press.key;
+  if (key === "/") return press.shiftKey ? null : "search";
+  if (!playerOpen || press.shiftKey) return null;
+  if (key === " ") {
+    // Space presses a focused button or link, and holding it must not repeat.
+    if (target && (activates.has(target.tagName) || press.repeat)) return null;
+    return "toggle";
+  }
+  if (key === "k") return "toggle";
+  if (key === "ArrowLeft" || key === "j") return "back";
+  if (key === "ArrowRight" || key === "l") return "forward";
+  return null;
+}
+
+/** Reads what `shortcutFor` needs from a keydown event of the page. */
+export function keyPressOf(event: KeyboardEvent): KeyPress {
+  const target = event.target instanceof HTMLElement ? event.target : null;
+  return {
+    key: event.key,
+    ctrlKey: event.ctrlKey,
+    metaKey: event.metaKey,
+    altKey: event.altKey,
+    shiftKey: event.shiftKey,
+    repeat: event.repeat,
+    defaultPrevented: event.defaultPrevented,
+    target,
+    dialogOpen: document.querySelector('[role="dialog"]') !== null,
+  };
+}
