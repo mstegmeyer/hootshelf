@@ -16,6 +16,7 @@ test("a fresh instance asks for setup and then opens the empty library", async (
   await expect(
     page.getByRole("heading", { name: "Set up your library" }),
   ).toBeVisible();
+  await expect(page.getByText(/Forgot your password/)).toHaveCount(0);
 
   await page.getByLabel("Name").fill(admin.name);
   await page.getByLabel("Email").fill(admin.email);

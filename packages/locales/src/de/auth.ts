@@ -12,5 +12,7 @@ export default {
     intro: "Melde dich bei eurer Haushaltsbibliothek an.",
     submit: "Anmelden",
     invalid: "E-Mail-Adresse oder Passwort ist falsch.",
+    forgot:
+      "Passwort vergessen? Die Person, die diese Bibliothek verwaltet, kann es zurücksetzen.",
   },
 } satisfies Translation<"auth">;
