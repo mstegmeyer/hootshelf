@@ -106,7 +106,7 @@ a{color:#1F6B52}a:hover{color:#174F3D}
 <span style="color: #5A615C">No status</span>
 </sc-if>
 </span>
-<span style="text-align: right; font-variant-numeric: tabular-nums">{{ r.pages }}</span>
+<span style="display: flex; justify-content: flex-end; white-space: nowrap; font-variant-numeric: tabular-nums">{{ r.pages }}</span>
 </a>
 </li>
 </sc-for>
@@ -123,6 +123,7 @@ renderVals() {
 const shelf = (where, note) => ({ shelved: true, lent: false, noShelf: false, where, hasNote: Boolean(note), note: note || '' });
 const lentTo = (who) => ({ shelved: false, lent: true, noShelf: false, where: who, hasNote: false, note: '' });
 const noShelf = () => ({ shelved: false, lent: false, noShelf: true, where: '', hasNote: false, note: '' });
+const noCopy = () => ({ shelved: false, lent: false, noShelf: false, where: '', hasNote: false, note: '' });
 const state = (status, kind, pct) => ({ status, hasStatus: kind !== 'none', isRead: kind === 'read', isReading: kind === 'reading', isNone: kind === 'none', pct: pct || '0%' });
 const read = () => state('Read', 'read');
 const want = () => state('Want to read', 'plain');
@@ -141,7 +142,7 @@ row('Middlemarch', 'George Eliot', '#5B3A5E', 'Print', 880, shelf('Living room �
 row('The Master and Margarita', 'Mikhail Bulgakov', '#262626', 'Print', 412, shelf('Study · Desk shelf'), read()),
 row('Invisible Cities', 'Italo Calvino', '#A0522D', 'Print', 165, lentTo('Tobias'), none()),
 row('Piranesi', 'Susanna Clarke', '#36514A', 'Print', 272, shelf('Bedroom · Nightstand'), none()),
-row('Stoner', 'John Williams', '#6B5B4B', 'Print', 288, shelf('Living room · Shelf A'), read())
+row("Aesop's Fables", 'Aesop', '#6B5B4B', 'Audiobook', '1 h 12 min', noCopy(), want())
 ]
 };
 }

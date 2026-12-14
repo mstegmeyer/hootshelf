@@ -99,6 +99,48 @@ test("the library filters by audiobook", async ({ page, audiobookDir }) => {
   await expect(page.getByRole("link", { name: /Only Paper/ })).toBeHidden();
 });
 
+test("the library says which books have an audiobook", async ({
+  page,
+  audiobookDir,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  const both = await createBook(page, { title: "Both Kinds", copy: {} });
+  await addFile(page, both.id, {
+    name: "book.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from(buildEpub({ title: "Both Kinds" })),
+  });
+  await importAudiobook(page, audiobookDir, "Both Kinds", ["chaptered.mp3"], {
+    attachTo: both.id,
+  });
+  await importAudiobook(page, audiobookDir, "Two Files", twoFiles);
+  await page.goto("/library");
+
+  const books = page.getByRole("list", { name: "Books" });
+  const listenOnly = books.getByRole("link", { name: /Two Files/ });
+  await expect(listenOnly).toContainText("Audiobook");
+  await expect(listenOnly).not.toContainText("E-book");
+  const bothCard = books.getByRole("link", { name: /Both Kinds/ });
+  await expect(bothCard.getByText("E-book", { exact: true })).toBeVisible();
+  await expect(bothCard.getByText("Audiobook", { exact: true })).toBeVisible();
+
+  if (isMobile) return; // The phone layout only has the grid.
+  await page.getByRole("button", { name: "List view" }).click();
+  const row = page
+    .getByRole("list", { name: "Books" })
+    .getByRole("link", { name: /Two Files/ });
+  await expect(row.getByText("Audiobook", { exact: true })).toBeVisible();
+  // Without a page count, the length stands in the Pages column.
+  await expect(row.getByText(/^\d+ min$/)).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Books" })
+      .getByRole("link", { name: /Both Kinds/ })
+      .getByText("Print · E-book · Audiobook", { exact: true }),
+  ).toBeVisible();
+});
+
 test("the length is not edited while there is an audiobook", async ({
   page,
   audiobookDir,

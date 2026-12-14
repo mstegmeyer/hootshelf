@@ -1,6 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import type { LibraryItem } from "./queries";
 import { markOpenedFromLibrary } from "./return-to-library";
@@ -34,8 +35,8 @@ function BookLink({
 
 const lentBadge =
   "rounded-full bg-lent-tint px-2 font-medium text-lent text-xs leading-[18px]";
-const ebookBadge =
-  "mt-1 self-start rounded-full bg-[#e6e9e3] px-2 font-medium text-[#3c423e] text-xs leading-[18px]";
+const formatBadge =
+  "rounded-full bg-[#e6e9e3] px-2 font-medium text-[#3c423e] text-xs leading-[18px]";
 
 export function BookGrid({ items }: { items: LibraryItem[] }) {
   const { t } = useTranslation("library");
@@ -102,8 +103,15 @@ export function BookGrid({ items }: { items: LibraryItem[] }) {
                 </span>
               )
             )}
-            {item.ebook && (
-              <span className={ebookBadge}>{t("format.ebook")}</span>
+            {(item.ebook || item.audiobook) && (
+              <span className="mt-1 flex flex-wrap gap-1">
+                {item.ebook && (
+                  <span className={formatBadge}>{t("format.ebook")}</span>
+                )}
+                {item.audiobook && (
+                  <span className={formatBadge}>{t("format.audiobook")}</span>
+                )}
+              </span>
             )}
           </BookLink>
         </li>
@@ -117,6 +125,7 @@ const columns =
 
 export function BookList({ items }: { items: LibraryItem[] }) {
   const { t } = useTranslation("library");
+  const format = useFormat();
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-surface">
       <div className="min-w-[760px]">
@@ -169,13 +178,18 @@ export function BookList({ items }: { items: LibraryItem[] }) {
                   {[
                     item.copyCount > 0 && t("format.print"),
                     item.ebook && t("format.ebook"),
+                    item.audiobook && t("format.audiobook"),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
                 <ReadingCell reading={item.reading} />
-                <span className="text-right tabular-nums">
-                  {item.pageCount ?? ""}
+                {/* A long length reaches into the gap instead of breaking. */}
+                <span className="flex justify-end whitespace-nowrap tabular-nums">
+                  {item.pageCount ??
+                    (item.duration === null
+                      ? ""
+                      : format.length(item.duration))}
                 </span>
               </BookLink>
             </li>
