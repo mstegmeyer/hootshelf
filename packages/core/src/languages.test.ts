@@ -1,8 +1,12 @@
 import { expect, it } from "vitest";
-import { commonLanguages, languageOptions } from "./language-options";
+import { commonLanguages, languageOptions } from "./languages.ts";
 
 const namesIn = (locale: string) => (code: string) =>
   new Intl.DisplayNames(locale, { type: "language" }).of(code);
+
+it("has no duplicate codes in commonLanguages", () => {
+  expect(new Set(commonLanguages).size).toBe(commonLanguages.length);
+});
 
 it("names the common languages and sorts them by name", () => {
   const options = languageOptions(null, namesIn("en"), "en");

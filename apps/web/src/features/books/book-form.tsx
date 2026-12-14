@@ -1,3 +1,4 @@
+import { languageOptions } from "@hootshelf/core";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
@@ -9,7 +10,6 @@ import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { GenreSelect } from "../genres/genre-select";
 import { BookCover } from "./book-cover";
-import { languageOptions } from "./language-options";
 
 export type BookFormValues = {
   title: string;

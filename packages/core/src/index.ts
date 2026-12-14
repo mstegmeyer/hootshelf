@@ -4,6 +4,12 @@ export { daysBetween, fromIsoDate, todayIso, toIsoDate } from "./dates.ts";
 export { clock, fromParts, toParts } from "./duration.ts";
 export { fold } from "./fold.ts";
 export { normalizeIsbn } from "./isbn.ts";
+export {
+  type CommonLanguage,
+  commonLanguages,
+  type LanguageOption,
+  languageOptions,
+} from "./languages.ts";
 export { isLongLoan, longLoanDays } from "./loans.ts";
 export { generatePassword, passwordAlphabet } from "./password.ts";
 export {
