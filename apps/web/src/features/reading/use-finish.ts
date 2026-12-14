@@ -66,35 +66,41 @@ export function useConfirmFinished() {
     book: FinishedBook;
     before: Before;
     /** The current read-through the finish answered with. */
-    finished: Pick<CurrentReading, "id"> | null;
+    finished: Pick<CurrentReading, "id" | "rating" | "note"> | null;
   }) => {
     const plan = undoFinish(before);
+    const undoAction = plan &&
+      finished && {
+        label: t("finishedToast.undo"),
+        onClick: () => void undo(book.id, plan, finished.id),
+      };
+    const message = t("finishedToast.marked", { title: book.title });
     toast({
-      message: t("finishedToast.marked", { title: book.title }),
+      message,
       actions: [
         ...(finished
           ? [
               {
                 label: t("finishedToast.rate"),
+                // Every action closes the toast: it comes back with "Undo"
+                // when the dialog closes, saved or not.
                 onClick: () =>
-                  openReview({
-                    bookId: book.id,
-                    readingId: finished.id,
-                    title: book.title,
-                    rating: null,
-                    note: null,
-                  }),
+                  openReview(
+                    {
+                      bookId: book.id,
+                      readingId: finished.id,
+                      title: book.title,
+                      rating: finished.rating,
+                      note: finished.note,
+                    },
+                    undoAction
+                      ? () => toast({ message, actions: [undoAction] })
+                      : undefined,
+                  ),
               },
             ]
           : []),
-        ...(plan && finished
-          ? [
-              {
-                label: t("finishedToast.undo"),
-                onClick: () => void undo(book.id, plan, finished.id),
-              },
-            ]
-          : []),
+        ...(undoAction ? [undoAction] : []),
       ],
     });
   };

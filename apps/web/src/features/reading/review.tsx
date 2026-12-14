@@ -197,14 +197,15 @@ function ReviewForm({
   );
 }
 
-const ReviewContext = createContext<((target: ReviewTarget) => void) | null>(
-  null,
-);
+type OpenReview = (target: ReviewTarget, onClose?: () => void) => void;
+
+const ReviewContext = createContext<OpenReview | null>(null);
 
 /**
  * Opens the dialog for rating a finished book and writing a note. Works from
  * anywhere inside `ReviewProvider`, also from a toast after the page that
- * finished the book has gone.
+ * finished the book has gone. `onClose` runs when the dialog closes, saved
+ * or not.
  */
 export function useReviewDialog() {
   const open = useContext(ReviewContext);
@@ -215,24 +216,31 @@ export function useReviewDialog() {
 /** Holds the one review dialog. */
 export function ReviewProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation(["reading", "common"]);
-  const [target, setTarget] = useState<ReviewTarget | null>(null);
-  const open = useCallback((next: ReviewTarget) => setTarget(next), []);
+  const [shown, setShown] = useState<{
+    target: ReviewTarget;
+    onClose?: () => void;
+  } | null>(null);
+  const open = useCallback<OpenReview>(
+    (target, onClose) => setShown({ target, onClose }),
+    [],
+  );
+  const close = () => {
+    setShown(null);
+    shown?.onClose?.();
+  };
+  const target = shown?.target;
 
   return (
     <ReviewContext.Provider value={open}>
       {children}
       {target && (
-        <Dialog open onOpenChange={(next) => !next && setTarget(null)}>
+        <Dialog open onOpenChange={(next) => !next && close()}>
           <DialogContent
             title={t("review.title", { title: target.title })}
             closeLabel={t("common:form.cancel")}
             layout="sheet"
           >
-            <ReviewForm
-              key={target.readingId}
-              target={target}
-              onDone={() => setTarget(null)}
-            />
+            <ReviewForm key={target.readingId} target={target} onDone={close} />
           </DialogContent>
         </Dialog>
       )}
