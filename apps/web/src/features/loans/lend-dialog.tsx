@@ -7,6 +7,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
@@ -130,20 +131,16 @@ function LendForm({
             ? t("lend.copyLent")
             : errorMessage(lend.error))}
       </FormError>
-      <div className="flex flex-col gap-1 md:flex-row">
-        <Button
-          type="submit"
-          disabled={!name || lend.isPending}
-          className="h-[50px] rounded-xl text-base md:h-10 md:rounded-lg md:text-sm"
-        >
+      <DialogFooter>
+        <Button type="submit" disabled={!name || lend.isPending}>
           {name ? t("lend.submitTo", { name }) : t("lend.submit")}
         </Button>
         <DialogClose asChild>
-          <Button variant="ghost" className="h-11 text-accent md:hidden">
+          <Button variant="ghost" className="text-accent md:hidden">
             {t("common:form.cancel")}
           </Button>
         </DialogClose>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

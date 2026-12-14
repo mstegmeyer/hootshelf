@@ -10,6 +10,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
@@ -315,14 +316,14 @@ function DeleteLocationDialog({
               ? t("cycle")
               : errorMessage(remove.error))}
         </FormError>
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
-          </DialogClose>
+        <DialogFooter>
           <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("deleteSubmit")}
           </Button>
-        </div>
+          <DialogClose asChild>
+            <Button variant="secondary">{t("common:form.cancel")}</Button>
+          </DialogClose>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -403,14 +404,14 @@ function MoveBooksDialog({
                 ? t("cycle")
                 : errorMessage(move.error))}
           </FormError>
-          <div className="flex flex-wrap justify-end gap-2">
-            <DialogClose asChild>
-              <Button variant="secondary">{t("common:form.cancel")}</Button>
-            </DialogClose>
+          <DialogFooter>
             <Button type="submit" disabled={move.isPending}>
               {t("moveBooksSubmit")}
             </Button>
-          </div>
+            <DialogClose asChild>
+              <Button variant="secondary">{t("common:form.cancel")}</Button>
+            </DialogClose>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

@@ -3,7 +3,11 @@ import { Tabs } from "radix-ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogContent } from "../../components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+} from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
 import { ApiError } from "../../lib/api";
@@ -501,10 +505,7 @@ function CandidateActions({
         </p>
       )}
       {selectedMatch ? (
-        <div className="mt-2 flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" onClick={onSkip}>
-            {t("duplicate.skip")}
-          </Button>
+        <DialogFooter className="mt-2">
           <Button
             type="submit"
             value="add"
@@ -512,7 +513,10 @@ function CandidateActions({
           >
             {submitLabel}
           </Button>
-        </div>
+          <Button variant="secondary" onClick={onSkip}>
+            {t("duplicate.skip")}
+          </Button>
+        </DialogFooter>
       ) : (
         <CreateButtons isPending={flow.isPending} />
       )}
@@ -600,7 +604,8 @@ function OwnershipOrFile({
 function CreateButtons({ isPending }: { isPending: boolean }) {
   const { t } = useTranslation("books");
   return (
-    <div className="mt-2 flex flex-wrap justify-end gap-2">
+    <DialogFooter className="mt-2">
+      {/* "Add" stays first so that Enter still adds without going on. */}
       <Button
         type="submit"
         value="add"
@@ -609,9 +614,14 @@ function CreateButtons({ isPending }: { isPending: boolean }) {
       >
         {t("add.submit")}
       </Button>
-      <Button type="submit" value="next" disabled={isPending}>
+      <Button
+        type="submit"
+        value="next"
+        disabled={isPending}
+        className="order-first"
+      >
         {t("add.submitNext")}
       </Button>
-    </div>
+    </DialogFooter>
   );
 }

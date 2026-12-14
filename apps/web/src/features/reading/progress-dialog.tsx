@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
@@ -243,11 +244,10 @@ export function ProgressDialog({
                 ? errorMessage(save.error)
                 : undefined}
           </FormError>
-          <div className="flex flex-col gap-2 md:flex-row-reverse md:justify-start">
+          <DialogFooter>
             <Button
               type="submit"
               disabled={save.isPending || beyondEnd || unfilled}
-              className="h-[50px] rounded-xl text-base md:h-10 md:rounded-lg md:text-sm"
             >
               {t("common:form.save")}
             </Button>
@@ -255,11 +255,10 @@ export function ProgressDialog({
               variant="secondary"
               disabled={save.isPending || !date}
               onClick={() => save.mutate(true)}
-              className="h-12 rounded-xl text-base md:h-10 md:rounded-lg md:text-sm"
             >
               {t("progress.finished")}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

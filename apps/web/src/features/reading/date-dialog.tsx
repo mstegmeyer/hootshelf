@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
@@ -95,13 +96,11 @@ export function DateDialog({
           <FormError>
             {save.error ? errorMessage(save.error) : undefined}
           </FormError>
-          <Button
-            type="submit"
-            disabled={save.isPending}
-            className="self-start"
-          >
-            {t("common:form.save")}
-          </Button>
+          <DialogFooter>
+            <Button type="submit" disabled={save.isPending}>
+              {t("common:form.save")}
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

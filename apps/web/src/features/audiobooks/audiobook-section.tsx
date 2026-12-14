@@ -8,6 +8,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
@@ -128,17 +129,17 @@ export function AddAudiobookDialog({
             <h3 className="font-semibold text-base">{t("add.replaceTitle")}</h3>
             <p className="text-sm">{t("add.replaceText")}</p>
             <AudiobookError error={attach.error} />
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" onClick={() => close(false)}>
-                {t("common:form.cancel")}
-              </Button>
+            <DialogFooter>
               <Button
                 disabled={attach.isPending}
                 onClick={() => attach.mutate({ id: staged.id, replace: true })}
               >
                 {t("section.replace")}
               </Button>
-            </div>
+              <Button variant="secondary" onClick={() => close(false)}>
+                {t("common:form.cancel")}
+              </Button>
+            </DialogFooter>
           </>
         ) : (
           <>
@@ -235,14 +236,14 @@ function RemoveAudiobookDialog({
         <FormError>
           {remove.error ? errorMessage(remove.error) : undefined}
         </FormError>
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
-          </DialogClose>
+        <DialogFooter>
           <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("remove.submit")}
           </Button>
-        </div>
+          <DialogClose asChild>
+            <Button variant="secondary">{t("common:form.cancel")}</Button>
+          </DialogClose>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

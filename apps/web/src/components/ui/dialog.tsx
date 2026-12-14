@@ -74,3 +74,27 @@ export function DialogContent({
     </Primitive.Portal>
   );
 }
+
+/**
+ * A dialog's buttons, given in reading order with the main action first. On
+ * phones they stack at full width with the main action on top; from `md` on
+ * they sit in a row on the right with the main action rightmost.
+ */
+export function DialogFooter({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-2 max-md:*:h-[50px] max-md:*:rounded-xl max-md:*:text-base md:flex-row-reverse md:flex-wrap md:justify-start",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}

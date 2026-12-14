@@ -3,7 +3,12 @@ import { MoreHorizontal } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogClose, DialogContent } from "../../components/ui/dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+} from "../../components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -201,13 +206,11 @@ function NameForm({ submit, initial = "", save, onDone }: NameFormProps) {
             : errorMessage(mutation.error)
           : undefined}
       </FormError>
-      <Button
-        type="submit"
-        disabled={mutation.isPending || !name.trim()}
-        className="self-start"
-      >
-        {submit}
-      </Button>
+      <DialogFooter>
+        <Button type="submit" disabled={mutation.isPending || !name.trim()}>
+          {submit}
+        </Button>
+      </DialogFooter>
     </form>
   );
 }
@@ -253,14 +256,14 @@ function DeleteDialog({
               ? t("inUse", { name: contact.name })
               : errorMessage(remove.error))}
         </FormError>
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
-          </DialogClose>
+        <DialogFooter>
           <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("delete")}
           </Button>
-        </div>
+          <DialogClose asChild>
+            <Button variant="secondary">{t("common:form.cancel")}</Button>
+          </DialogClose>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

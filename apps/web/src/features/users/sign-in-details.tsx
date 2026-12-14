@@ -2,6 +2,7 @@ import { Copy, Eye, EyeOff, WandSparkles } from "lucide-react";
 import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
+import { DialogFooter } from "../../components/ui/dialog";
 import { useToast } from "../../components/ui/toast";
 import { generatePassword } from "./password";
 
@@ -157,13 +158,13 @@ export function SignInDetails({
           />
         </div>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
+      <DialogFooter>
+        <Button onClick={onDone}>{t("done")}</Button>
         <Button variant="secondary" onClick={copy} autoFocus>
           <Copy aria-hidden size={16} />
           {t("detailsCopy")}
         </Button>
-        <Button onClick={onDone}>{t("done")}</Button>
-      </div>
+      </DialogFooter>
     </div>
   );
 }

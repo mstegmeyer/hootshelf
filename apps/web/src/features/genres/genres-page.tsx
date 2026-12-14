@@ -8,6 +8,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
@@ -154,13 +155,11 @@ function AddGenreDialog({ onCreated }: { onCreated: (id: string) => void }) {
           <FormError>
             {create.error ? genreErrorMessage(create.error) : undefined}
           </FormError>
-          <Button
-            type="submit"
-            disabled={create.isPending}
-            className="self-start max-md:h-11"
-          >
-            {t("addSubmit")}
-          </Button>
+          <DialogFooter>
+            <Button type="submit" disabled={create.isPending}>
+              {t("addSubmit")}
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -265,14 +264,14 @@ function DeleteGenreDialog({
       >
         <p className="text-sm">{t("deleteText", { count: genre.bookCount })}</p>
         <FormError>{remove.error && errorMessage(remove.error)}</FormError>
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
-          </DialogClose>
+        <DialogFooter>
           <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("deleteSubmit")}
           </Button>
-        </div>
+          <DialogClose asChild>
+            <Button variant="secondary">{t("common:form.cancel")}</Button>
+          </DialogClose>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
