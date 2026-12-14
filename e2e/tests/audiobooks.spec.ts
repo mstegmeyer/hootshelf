@@ -11,7 +11,7 @@ import {
   placeInImport,
   startAudiobookUpload,
 } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
 
@@ -159,7 +159,7 @@ test("the length is not edited while there is an audiobook", async ({
     { attachTo: created.id },
   );
   await page.goto(`/books/${book.id}`);
-  await page.getByRole("button", { name: /^Edit/ }).first().click();
+  await openBookAction(page, "Edit details");
   const dialog = page.getByRole("dialog", { name: "Edit details" });
   await expect(dialog.getByText("Length", { exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Hours")).toBeHidden();

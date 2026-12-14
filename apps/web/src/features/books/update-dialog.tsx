@@ -1,13 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTrigger,
-} from "../../components/ui/dialog";
+import { Dialog, DialogClose, DialogContent } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
 import { invalidate } from "../../lib/query-keys";
@@ -16,24 +10,26 @@ import { updateFromCatalogue } from "./queries";
 
 /**
  * "Update from the catalogue", after a confirmation: it replaces what people
- * may have corrected by hand.
+ * may have corrected by hand. The book page opens it from its header button
+ * or, at phone width, from the "Edit" menu.
  */
 export function UpdateFromCatalogueDialog({
   bookId,
-  trigger,
+  open,
+  onOpenChange,
 }: {
   bookId: string;
-  trigger: ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation(["books", "common"]);
-  const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
   const update = useMutation({
     mutationFn: () => updateFromCatalogue(bookId),
     onSuccess: async () => {
       await invalidate(queryClient, "bookMetadata");
-      setOpen(false);
+      onOpenChange(false);
     },
   });
   const code = update.error instanceof ApiError ? update.error.code : null;
@@ -42,11 +38,10 @@ export function UpdateFromCatalogueDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        setOpen(next);
+        onOpenChange(next);
         update.reset();
       }}
     >
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent
         title={t("update.title")}
         closeLabel={t("common:form.cancel")}

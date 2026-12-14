@@ -109,6 +109,7 @@ test("sheets and dialogs keep clear of the safe areas", async ({ page }) => {
   await sheet.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("menuitem", { name: "Edit details" }).click();
   const edit = page.getByRole("dialog", { name: "Edit details" });
   expect(await safeAreasOf(edit)).toEqual(["bottom", "top"]);
   await expectInside(edit);

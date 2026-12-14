@@ -1,12 +1,18 @@
 import { fromIsoDate } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Download, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
@@ -47,12 +53,17 @@ import { UpdateFromCatalogueDialog } from "./update-dialog";
 const rowButton =
   "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
+/** The dialog the book page shows, opened from its header or its "Edit" menu. */
+type BookDialog = "edit" | "update";
+
 export function BookPage() {
   const { t } = useTranslation("books");
   const { bookId } = useParams({ from: "/_app/books/$bookId" });
   const { data: book, error, isError, refetch } = useQuery(bookQuery(bookId));
   const back = useReturnToLibrary(bookId);
-  const [editing, setEditing] = useState(false);
+  const [dialog, setDialog] = useState<BookDialog | null>(null);
+  const dialogOpenChange = (which: BookDialog) => (open: boolean) =>
+    setDialog(open ? which : null);
 
   if (error instanceof ApiError && error.status === 404) {
     return (
@@ -79,29 +90,21 @@ export function BookPage() {
           <ChevronLeft aria-hidden size={24} />
           {t("page.library")}
         </Link>
-        <div className="flex items-center">
-          {book.isbns.length > 0 && (
-            <UpdateFromCatalogueDialog
-              bookId={book.id}
-              trigger={
-                <button
-                  type="button"
-                  aria-label={t("update.action")}
-                  className="flex size-11 cursor-pointer items-center justify-center text-accent"
-                >
-                  <RefreshCw aria-hidden size={20} />
-                </button>
-              }
-            />
-          )}
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="h-11 cursor-pointer px-2 font-medium text-accent text-base"
-          >
+        <DropdownMenu>
+          <DropdownMenuTrigger className="h-11 min-w-11 cursor-pointer px-2 font-medium text-accent text-base">
             {t("page.edit")}
-          </button>
-        </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setDialog("edit")}>
+              {t("page.editDetails")}
+            </DropdownMenuItem>
+            {book.isbns.length > 0 && (
+              <DropdownMenuItem onSelect={() => setDialog("update")}>
+                {t("update.action")}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <nav
         aria-label={t("page.breadcrumb")}
@@ -115,23 +118,34 @@ export function BookPage() {
       </nav>
 
       <div className="grid items-start gap-6 md:gap-8 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-10">
-        <BookHeader book={book} onEdit={() => setEditing(true)} />
+        <BookHeader book={book} onOpen={setDialog} />
         <aside className="flex flex-col gap-4 empty:hidden max-xl:contents xl:col-start-2 xl:row-span-2 xl:row-start-1">
           <BookAside book={book} />
         </aside>
         <BookContents book={book} />
       </div>
-      <EditBookDialog book={book} open={editing} onOpenChange={setEditing} />
+      <EditBookDialog
+        book={book}
+        open={dialog === "edit"}
+        onOpenChange={dialogOpenChange("edit")}
+      />
+      {book.isbns.length > 0 && (
+        <UpdateFromCatalogueDialog
+          bookId={book.id}
+          open={dialog === "update"}
+          onOpenChange={dialogOpenChange("update")}
+        />
+      )}
     </div>
   );
 }
 
 function BookHeader({
   book,
-  onEdit,
+  onOpen,
 }: {
   book: BookDetail;
-  onEdit: () => void;
+  onOpen: (dialog: BookDialog) => void;
 }) {
   const { t } = useTranslation("books");
   const format = useFormat();
@@ -171,7 +185,7 @@ function BookHeader({
             {facts.join(" · ")}
           </p>
         )}
-        <BookActions book={book} onEdit={onEdit} />
+        <BookActions book={book} onOpen={onOpen} />
         {book.description && (
           <p className="mt-1.5 max-w-[520px] whitespace-pre-line text-[15px] leading-6">
             {book.description}
@@ -191,10 +205,10 @@ const headerButton =
  */
 function BookActions({
   book,
-  onEdit,
+  onOpen,
 }: {
   book: BookDetail;
-  onEdit: () => void;
+  onOpen: (dialog: BookDialog) => void;
 }) {
   const { t } = useTranslation("books");
   const audiobook = audiobookOf(book);
@@ -227,23 +241,19 @@ function BookActions({
       )}
       <Button
         variant="secondary"
-        onClick={onEdit}
+        onClick={() => onOpen("edit")}
         className={cn(headerButton, "max-md:hidden")}
       >
         {t("page.editDetails")}
       </Button>
       {book.isbns.length > 0 && (
-        <UpdateFromCatalogueDialog
-          bookId={book.id}
-          trigger={
-            <Button
-              variant="secondary"
-              className={cn(headerButton, "max-md:hidden")}
-            >
-              {t("update.action")}
-            </Button>
-          }
-        />
+        <Button
+          variant="secondary"
+          onClick={() => onOpen("update")}
+          className={cn(headerButton, "max-md:hidden")}
+        >
+          {t("update.action")}
+        </Button>
       )}
     </div>
   );
