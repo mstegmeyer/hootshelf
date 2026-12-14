@@ -61,7 +61,7 @@ describe("pull", () => {
     unsubscribe();
   });
 
-  test("tells subscribers once after a pull that changed something", async () => {
+  test("tells no one even when it changed something: its caller does after committing", async () => {
     const { admin, db, dune } = await setup();
     await pullInto(db, admin.api);
     const listener = vi.fn();
@@ -75,17 +75,9 @@ describe("pull", () => {
       }),
     );
     expect(await pullInto(db, admin.api)).toEqual(["reading"]);
-    expect(getVersion()).toBe(version + 1);
-    expect(listener).toHaveBeenCalledTimes(1);
-
+    expect(getVersion()).toBe(version);
+    expect(listener).not.toHaveBeenCalled();
     unsubscribe();
-    await ok(
-      admin.api.reading.books[":bookId"].$delete({
-        param: { bookId: dune.id },
-      }),
-    );
-    await pullInto(db, admin.api);
-    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   test("drops a book the server deleted", async () => {

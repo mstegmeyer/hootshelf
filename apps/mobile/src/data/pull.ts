@@ -3,7 +3,6 @@ import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
 import { type LocalDb, meta, syncedTables, syncHash } from "./schema.ts";
-import { dataChanged } from "./version.ts";
 
 type Api = ReturnType<typeof createApi>;
 export type PullRequest = InferRequestType<
@@ -32,7 +31,9 @@ export function pullRequest(db: LocalDb): PullRequest {
 /**
  * Replaces every table that came with rows, in one transaction, and returns
  * their names. Tables and columns the app does not know are ignored; a known
- * column the response lacks is stored as null.
+ * column the response lacks is stored as null. Tells no subscribers: the
+ * caller does once its own transaction, with the waiting changes put back on
+ * top, is committed.
  */
 export function applyPull(db: LocalDb, response: PullResponse) {
   if (response.format !== syncFormat) {
@@ -76,6 +77,5 @@ export function applyPull(db: LocalDb, response: PullResponse) {
       .onConflictDoUpdate({ target: meta.key, set: { value: format } })
       .run();
   });
-  dataChanged();
   return changed.map(({ name }) => name);
 }
