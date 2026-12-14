@@ -197,6 +197,31 @@ test("listening logs progress while reading", async ({
   await expect(page.getByText("Time listened").first()).toBeVisible();
 });
 
+test("the Reading page resumes the audiobook", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, twoFiles);
+  await setStatus(page.request, book.id, "reading");
+  await page.goto("/reading");
+  const card = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: title }) });
+  await expect(
+    card.getByRole("button", { name: "Update progress" }),
+  ).toBeVisible();
+  await card.getByRole("button", { name: "Listen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Just looking" })).toBeHidden();
+  await expect(bar(page)).toContainText(title);
+  await jumpToTwoAndPause(page);
+  await savedPlace(page);
+
+  await page.reload();
+  await card.getByRole("button", { name: "Continue listening" }).click();
+  await expect(shown(bar(page), "Two")).toBeVisible();
+});
+
 test("just looking logs nothing", async ({ page, audiobookDir }) => {
   await setupAdmin(page);
   const book = await importAudiobook(page, audiobookDir, title, twoFiles);
