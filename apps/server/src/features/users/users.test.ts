@@ -87,7 +87,7 @@ describe("users", () => {
       (await signIn(member.email, member.password)).token ?? "";
 
     const res = await request(`/api/v1/users/${id}/password`, {
-      method: "POST",
+      method: "PUT",
       token,
       body: { password: "new-password" },
     });
@@ -99,11 +99,14 @@ describe("users", () => {
     expect((await signIn(member.email, "new-password")).res.status).toBe(200);
 
     const missing = await request("/api/v1/users/unknown/password", {
-      method: "POST",
+      method: "PUT",
       token,
       body: { password: "new-password" },
     });
     expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({
+      error: { code: "not_found" },
+    });
   });
 
   it("forbids members", async () => {

@@ -160,12 +160,22 @@ function assertExists(db: Db, id: string) {
   if (!row) throw notFound();
 }
 
+/** A parent named in a request must exist; an unknown one is a bad request. */
+function assertParentExists(db: Db, id: string) {
+  const row = db
+    .select({ id: location.id })
+    .from(location)
+    .where(eq(location.id, id))
+    .get();
+  if (!row) throw new ApiError(400, "bad_request", "Unknown parent location");
+}
+
 export function createLocation(
   db: Db,
   input: { name: string; parentId?: string | null },
 ) {
   const parentId = input.parentId ?? null;
-  if (parentId) assertExists(db, parentId);
+  if (parentId) assertParentExists(db, parentId);
   const row = db
     .insert(location)
     .values({
@@ -196,7 +206,7 @@ export function updateLocation(
   if (input.name !== undefined) changes.name = input.name;
   if (input.parentId !== undefined && input.parentId !== current.parentId) {
     if (input.parentId) {
-      assertExists(db, input.parentId);
+      assertParentExists(db, input.parentId);
       if (locationWithDescendants(db, id).includes(input.parentId)) {
         throw new ApiError(
           409,

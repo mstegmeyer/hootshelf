@@ -88,12 +88,15 @@ export async function createUser(
   }
 }
 
+/** Sets a user's password and ends their sessions; an unknown user is 404. */
 export async function setPassword(
+  db: Db,
   auth: Auth,
   headers: Headers,
   userId: string,
   password: string,
 ) {
+  findUser(db, userId);
   await auth.api.setUserPassword({
     body: { userId, newPassword: password },
     headers,

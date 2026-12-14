@@ -56,7 +56,10 @@ export const usersRoutes = router
       summary: "Create a member",
       description: "An email another user has gives 409 `email_taken`.",
       request: {
-        body: { content: { "application/json": { schema: NewUser } } },
+        body: {
+          required: true,
+          content: { "application/json": { schema: NewUser } },
+        },
       },
       responses: { 201: json(User, "The new user"), ...errors },
     }),
@@ -70,7 +73,7 @@ export const usersRoutes = router
   )
   .openapi(
     createRoute({
-      method: "post",
+      method: "put",
       path: "/{id}/password",
       tags: ["Users"],
       summary: "Reset a user's password",
@@ -78,6 +81,7 @@ export const usersRoutes = router
       request: {
         params: UserParams,
         body: {
+          required: true,
           content: {
             "application/json": { schema: z.object({ password: Password }) },
           },
@@ -89,7 +93,7 @@ export const usersRoutes = router
       const { id } = c.req.valid("param");
       const { password } = c.req.valid("json");
       assertChangeable(c.var.db, c.var.config.demo, id);
-      await setPassword(c.var.auth, c.req.raw.headers, id, password);
+      await setPassword(c.var.db, c.var.auth, c.req.raw.headers, id, password);
       return c.body(null, 204);
     },
   )
@@ -103,6 +107,7 @@ export const usersRoutes = router
       request: {
         params: UserParams,
         body: {
+          required: true,
           content: {
             "application/json": { schema: z.object({ role: z.enum(roles) }) },
           },

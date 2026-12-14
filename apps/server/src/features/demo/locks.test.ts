@@ -23,7 +23,7 @@ describe("demo locks", () => {
   it("refuses to reset a demo account's password", async () => {
     const t = await demoApp();
     const res = await t.request(`/api/v1/users/${t.ids.ben}/password`, {
-      method: "POST",
+      method: "PUT",
       token: t.mara,
       body: { password: "another-one-1" },
     });
@@ -69,7 +69,7 @@ describe("demo locks", () => {
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
     const reset = await t.request(`/api/v1/users/${id}/password`, {
-      method: "POST",
+      method: "PUT",
       token: t.mara,
       body: { password: "visitor-pass-2" },
     });

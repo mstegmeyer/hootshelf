@@ -201,7 +201,7 @@ describe("receiving pieces", () => {
     const id = await create();
     const res = await put(id, "a.mp3", 0, 0, new Uint8Array());
     expect(res.status).toBe(400);
-    expect(res.body.error?.code).toBe("bad_request");
+    expect(res.body.error?.code).toBe("validation_failed");
   });
 
   it("keeps odd names inside the upload", async () => {

@@ -3,7 +3,7 @@ import { ApiError } from "../../api/errors.ts";
 import { binary, errors, fileErrors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import type { Catalogues } from "../../config.ts";
-import { fileFormats } from "../../db/schema.ts";
+import { ebookFormats } from "../../db/schema.ts";
 import { listImport } from "../audiobooks/staged.ts";
 import type { Upload } from "../books/files.ts";
 import { createMatcher } from "../books/matches.ts";
@@ -37,7 +37,7 @@ const EbookContents = z
   .object({
     kind: z.literal("ebook"),
     name: z.string().openapi({ description: "The file's name" }),
-    format: z.enum(fileFormats),
+    format: z.enum(ebookFormats),
     size: z.number().int(),
     isProtected: z.boolean(),
     candidate: Candidate.nullable().openapi({
@@ -99,7 +99,7 @@ const UploadParams = z.object({ id: z.string() });
 const PieceQuery = z.object({
   name: z.string().min(1).max(1000),
   offset: z.coerce.number().int().min(0),
-  total: z.coerce.number().int().min(0),
+  total: z.coerce.number().int().min(1),
 });
 
 /** The file's own metadata, completed by a catalogue lookup of its ISBN. */
