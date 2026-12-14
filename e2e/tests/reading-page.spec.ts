@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 import { addProgress, finishBook, setStatus, today } from "../reading.ts";
+import { toasts } from "../toast.ts";
 
 /** On the phone the sections are tabs; on the desktop they are all shown. */
 async function openTab(page: Page, isMobile: boolean, name: string) {
@@ -144,4 +145,31 @@ test("abandoning a book and picking it up again", async ({
   await expect(
     page.getByRole("region", { name: "Currently reading" }),
   ).toContainText("Page 148 of 732");
+});
+
+test("finishing a book from its card can be undone", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Middlemarch",
+    pageCount: 800,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading");
+  await addProgress(page.request, book.id, today(), 160);
+  await page.goto("/reading");
+  const reading = page.getByRole("region", { name: "Currently reading" });
+  await expect(reading).toContainText("Page 160 of 800");
+
+  await reading.getByRole("button", { name: "Finished", exact: true }).click();
+  await expect(toasts(page)).toContainText("Marked “Middlemarch” as read");
+  await expect(reading).not.toContainText("Middlemarch");
+
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(reading).toContainText("Middlemarch");
+  await expect(reading).toContainText("Page 160 of 800");
+  const year = new Date().getFullYear();
+  const statistics = await page.request.get(
+    `/api/v1/statistics?year=${year}&today=${today()}`,
+  );
+  expect((await statistics.json()).allTime).toBe(0);
 });

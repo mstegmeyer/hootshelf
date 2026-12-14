@@ -21,6 +21,10 @@ export default {
   showAll: "Alle anzeigen",
   showLess: "Weniger anzeigen",
   loadMore: "Mehr laden",
+  finishedToast: {
+    marked: "„{{title}}“ als gelesen markiert",
+    undo: "Rückgängig",
+  },
   book: {
     title: "Dein Lesen",
     status: "Lesestatus",

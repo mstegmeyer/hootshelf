@@ -30,6 +30,7 @@ import {
   refreshReading,
   useMonthYear,
 } from "./queries";
+import { useFinish } from "./use-finish";
 
 const statuses = ["want", "reading", "read", "abandoned"] as const;
 type Status = (typeof statuses)[number];
@@ -48,7 +49,7 @@ export function YourReading({ book }: { book: BookDetail }) {
   const param = { bookId: book.id };
 
   const change = useMutation({
-    mutationFn: async (status: Status | null) => {
+    mutationFn: async (status: Exclude<Status, "read"> | null) => {
       if (status === null) {
         const { bookKept } = await unwrap(
           api.reading.books[":bookId"].$delete({ param }),
@@ -57,23 +58,27 @@ export function YourReading({ book }: { book: BookDetail }) {
         return;
       }
       await unwrap(
-        status === "read"
-          ? api.reading.books[":bookId"].finish.$post({
-              param,
-              json: { date: todayIso() },
-            })
-          : api.reading.books[":bookId"].$put({
-              param,
-              json: { status, date: todayIso() },
-            }),
+        api.reading.books[":bookId"].$put({
+          param,
+          json: { status, date: todayIso() },
+        }),
       );
     },
     onSuccess: () => refreshReading(queryClient),
   });
+  const finish = useFinish();
 
   if (!data) return null;
+  const pending = change.isPending || finish.isPending;
   const choose = (status: Status) => {
-    if (status !== current?.status) change.mutate(status);
+    if (status === current?.status) return;
+    if (status === "read") {
+      change.reset();
+      finish.mutate({ book, before: current });
+    } else {
+      finish.reset();
+      change.mutate(status);
+    }
   };
 
   return (
@@ -88,7 +93,7 @@ export function YourReading({ book }: { book: BookDetail }) {
         {current && (
           <ClearStatus
             current={current}
-            disabled={change.isPending}
+            disabled={pending}
             onClear={() => change.mutate(null)}
           />
         )}
@@ -103,8 +108,7 @@ export function YourReading({ book }: { book: BookDetail }) {
             type="button"
             aria-pressed={current?.status === status}
             disabled={
-              change.isPending ||
-              (status === "abandoned" && current?.status === "read")
+              pending || (status === "abandoned" && current?.status === "read")
             }
             onClick={() => choose(status)}
             className={cn(
@@ -119,7 +123,11 @@ export function YourReading({ book }: { book: BookDetail }) {
         ))}
       </fieldset>
       <FormError>
-        {change.error ? errorMessage(change.error) : undefined}
+        {change.error
+          ? errorMessage(change.error)
+          : finish.error
+            ? errorMessage(finish.error)
+            : undefined}
       </FormError>
       {current && (
         <div className="mt-1 flex flex-col gap-2 rounded-xl border border-border bg-surface px-3.5 py-3 md:mt-0 md:gap-4 md:border-0 md:bg-transparent md:p-0">
@@ -129,7 +137,7 @@ export function YourReading({ book }: { book: BookDetail }) {
             finish={
               <Button
                 variant="secondary"
-                disabled={change.isPending}
+                disabled={pending}
                 onClick={() => choose("read")}
                 className="h-[38px] flex-[1_1_100px]"
               >

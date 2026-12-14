@@ -8,6 +8,7 @@ import {
   setStatus,
   today,
 } from "../reading.ts";
+import { toasts } from "../toast.ts";
 
 const formatDate = (date: Date) =>
   new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
@@ -106,6 +107,49 @@ test("finishing with a date and without one", async ({ page }) => {
   await dialog.getByLabel("I do not remember the date").check();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(card).toContainText("Finished, date not known");
+});
+
+test("finishing on the book page can be undone", async ({ page }) => {
+  const book = await openBook(page, { pageCount: 300 });
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
+  await addProgress(page.request, book.id, today(), 60);
+  await page.reload();
+  const card = yourReading(page);
+  await expect(card).toContainText("Page 60 of 300");
+
+  await card.getByRole("button", { name: "Finished", exact: true }).click();
+  await expect(toasts(page)).toContainText("Marked “Dune” as read");
+  await expect(card).toContainText(`Finished on ${formatDate(new Date())}`);
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(card).toContainText("Page 60 of 300");
+  await expect(card).toContainText("Started Jan 1, 2026");
+});
+
+test("undoing a finish without a status before clears it", async ({ page }) => {
+  await openBook(page);
+  await statusButton(page, "Read").click();
+  await expect(toasts(page)).toContainText("Marked “Dune” as read");
+  await expect(statusButton(page, "Read")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expectNoStatus(page);
+});
+
+test("a finish after abandoning offers no undo", async ({ page }) => {
+  const book = await openBook(page);
+  await setStatus(page.request, book.id, "abandoned");
+  await page.reload();
+  await statusButton(page, "Read").click();
+  await expect(toasts(page)).toContainText("Marked “Dune” as read");
+  await expect(toasts(page).getByRole("button", { name: "Undo" })).toHaveCount(
+    0,
+  );
 });
 
 test("changing and removing the start date", async ({ page }) => {

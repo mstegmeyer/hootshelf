@@ -34,6 +34,7 @@ import {
   refreshReading,
   wantQuery,
 } from "./queries";
+import { useFinish } from "./use-finish";
 
 /** Opens the add dialog of the Library for a book that is only wanted. */
 const addOutside = {
@@ -178,20 +179,6 @@ function BookTitleLink({ book }: { book: ReadingItem["book"] }) {
   );
 }
 
-const useFinish = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (bookId: string) =>
-      unwrap(
-        api.reading.books[":bookId"].finish.$post({
-          param: { bookId },
-          json: { date: todayIso() },
-        }),
-      ),
-    onSuccess: () => refreshReading(queryClient),
-  });
-};
-
 function CurrentlyReading() {
   const { t } = useTranslation("reading");
   const format = useFormat();
@@ -268,7 +255,12 @@ function CurrentlyReading() {
                     <Button
                       variant="secondary"
                       disabled={finish.isPending}
-                      onClick={() => finish.mutate(item.book.id)}
+                      onClick={() =>
+                        finish.mutate({
+                          book: item.book,
+                          before: { status: "reading" },
+                        })
+                      }
                       className="h-9 px-3 md:px-3.5"
                     >
                       {t("book.finished")}
