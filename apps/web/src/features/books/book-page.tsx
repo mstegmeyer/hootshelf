@@ -1,7 +1,12 @@
 import { fromIsoDate } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  MoreHorizontal,
+} from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
@@ -23,7 +28,10 @@ import {
 import { ListenButton } from "../audiobooks/listen-button";
 import { audiobookOf } from "../audiobooks/queries";
 import { useGenreName } from "../genres/queries";
-import { useReturnToLibrary } from "../library/return-to-library";
+import {
+  lastLibraryFilters,
+  useReturnToLibrary,
+} from "../library/return-to-library";
 import { formatPath } from "../locations/queries";
 import { BookAside } from "./book-aside";
 import { BookCover } from "./book-cover";
@@ -48,19 +56,22 @@ import {
   lookUpCover,
   refreshCatalogue,
 } from "./queries";
+import { removableBook } from "./removal";
+import { RemoveBooksDialog } from "./remove-books-dialog";
 import { UpdateFromCatalogueDialog } from "./update-dialog";
 
 const rowButton =
   "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
 /** The dialog the book page shows, opened from its header or its "Edit" menu. */
-type BookDialog = "edit" | "update";
+type BookDialog = "edit" | "update" | "remove";
 
 export function BookPage() {
   const { t } = useTranslation("books");
   const { bookId } = useParams({ from: "/_app/books/$bookId" });
   const { data: book, error, isError, refetch } = useQuery(bookQuery(bookId));
   const back = useReturnToLibrary(bookId);
+  const navigate = useNavigate();
   const [dialog, setDialog] = useState<BookDialog | null>(null);
   const dialogOpenChange = (which: BookDialog) => (open: boolean) =>
     setDialog(open ? which : null);
@@ -103,6 +114,12 @@ export function BookPage() {
                 {t("update.action")}
               </DropdownMenuItem>
             )}
+            <DropdownMenuItem
+              onSelect={() => setDialog("remove")}
+              className="text-danger data-[highlighted]:text-danger"
+            >
+              {t("remove.action")}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -136,6 +153,18 @@ export function BookPage() {
           onOpenChange={dialogOpenChange("update")}
         />
       )}
+      <RemoveBooksDialog
+        books={[removableBook(book)]}
+        open={dialog === "remove"}
+        onOpenChange={dialogOpenChange("remove")}
+        onRemoved={() =>
+          navigate({
+            to: "/library",
+            search: lastLibraryFilters(),
+            replace: true,
+          })
+        }
+      />
     </div>
   );
 }
@@ -255,6 +284,22 @@ function BookActions({
           {t("update.action")}
         </Button>
       )}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={t("remove.more")}
+          className="flex size-[38px] cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink max-md:hidden"
+        >
+          <MoreHorizontal aria-hidden size={18} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem
+            onSelect={() => onOpen("remove")}
+            className="text-danger data-[highlighted]:text-danger"
+          >
+            {t("remove.action")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

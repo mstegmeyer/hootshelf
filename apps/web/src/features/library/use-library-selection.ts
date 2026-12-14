@@ -19,13 +19,16 @@ export function useLibrarySelection(items: LibraryItem[]) {
         onToggle: (id) => setSelected((current) => toggled(current, id)),
       }
     : undefined;
+  const bookIds = selectedShown(
+    selected,
+    items.map((item) => item.id),
+  );
   return {
     active,
     selection,
-    bookIds: selectedShown(
-      selected,
-      items.map((item) => item.id),
-    ),
+    bookIds,
+    /** The selected books shown, as `bookIds`. */
+    books: items.filter((item) => selected.has(item.id)),
     toggleActive: () => (active ? end() : setActive(true)),
     selectAll: () =>
       setSelected((current) =>

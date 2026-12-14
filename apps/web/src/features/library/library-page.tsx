@@ -34,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
+import { removableItem } from "../books/removal";
 import { useSortedGenres } from "../genres/queries";
 import { formatPath, locationsQuery } from "../locations/queries";
 import { BookGrid, BookList } from "./book-views";
@@ -360,6 +361,7 @@ export function LibraryPage() {
           <div aria-hidden className="h-32 md:h-20" />
           <SelectionBar
             bookIds={selecting.bookIds}
+            books={selecting.books.map(removableItem)}
             from={
               selectedLocation && {
                 id: selectedLocation.id,

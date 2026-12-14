@@ -82,6 +82,7 @@ export default {
     count_other: "{{count}} ausgewählt",
     move: "Verschieben …",
     genre: "Genre …",
+    remove: "Entfernen …",
     selectAll: "Alle angezeigten auswählen",
     cancel: "Abbrechen",
     moveTitle: "Bücher verschieben",

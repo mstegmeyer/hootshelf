@@ -101,6 +101,17 @@ export const invalidations = {
     queryKeys.contacts.all,
     queryKeys.statistics.all,
   ],
+  /** Books were removed with their copies and files; loans and statistics may name them. */
+  booksRemoved: [
+    queryKeys.library.all,
+    queryKeys.books.all,
+    queryKeys.audiobooks.all,
+    queryKeys.locations.all,
+    queryKeys.genres.all,
+    queryKeys.reading.all,
+    queryKeys.loans.all,
+    queryKeys.statistics.all,
+  ],
   /** A book's metadata was refreshed from the catalogues (including page count and genre). */
   bookMetadata: [
     queryKeys.library.all,
