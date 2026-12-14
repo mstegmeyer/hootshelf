@@ -383,6 +383,50 @@ export const finished: Record<Member, [book: string, date: string][]> = {
 };
 
 /**
+ * Ratings (and a few notes) on the finished books above, by book key; a
+ * finished book left out has none.
+ */
+export const reviews: Record<
+  Member,
+  Record<string, { rating: number; note?: string }>
+> = {
+  mara: {
+    potter: { rating: 4 },
+    schwarm: {
+      rating: 3,
+      note: "Gripping, but a good hundred pages too long.",
+    },
+    hobbit: { rating: 5 },
+    vorleser: { rating: 4 },
+    "1984": {
+      rating: 5,
+      note: "Still chilling. Should be read again every few years.",
+    },
+    martian: { rating: 5, note: "Laughed out loud on the train." },
+    tschick: { rating: 4 },
+    sapiens: { rating: 3 },
+    gatsby: { rating: 4 },
+    parfum: { rating: 4 },
+    watchmen: { rating: 3 },
+    thrones: { rating: 4 },
+    persepolis: { rating: 5 },
+    kite: { rating: 5, note: "Heartbreaking.\nHad to put it down twice." },
+    mockingbird: { rating: 5 },
+    hitchhiker: { rating: 4 },
+  },
+  ben: {
+    hobbit: { rating: 4 },
+    dune: { rating: 5, note: "The best world-building I know." },
+    martian: { rating: 4 },
+    hitchhiker: { rating: 5, note: "Don't panic." },
+    watchmen: { rating: 5 },
+    thrones: { rating: 3, note: "Too many characters to keep track of." },
+    schwarm: { rating: 2 },
+  },
+  theo: {},
+};
+
+/**
  * Where a progress entry stands: a page, or for an audiobook how far through
  * its length (taken from the imported tracks), saved as a time.
  */

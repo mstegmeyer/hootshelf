@@ -11,7 +11,12 @@ import { listGenres } from "../genres/service.ts";
 import { lendCopy } from "../loans/service.ts";
 import { createLocation } from "../locations/service.ts";
 import { savePosition } from "../reading/positions.ts";
-import { addProgress, finish, setStatus } from "../reading/service.ts";
+import {
+  addProgress,
+  finish,
+  setReview,
+  setStatus,
+} from "../reading/service.ts";
 import {
   createUpload,
   createUploadOf,
@@ -34,6 +39,7 @@ import {
   owned,
   type Place,
   reading,
+  reviews,
   wanted,
   wished,
 } from "./household.ts";
@@ -193,6 +199,13 @@ export async function seedDemo(
   for (const member of Object.keys(finished) as Member[]) {
     for (const [key, day] of finished[member]) {
       finish(db, people[member], idOf(key), { date: date(day) });
+      const review = reviews[member][key];
+      if (review) {
+        setReview(db, people[member], idOf(key), {
+          rating: review.rating,
+          note: review.note ?? null,
+        });
+      }
     }
   }
   for (const r of reading) {
