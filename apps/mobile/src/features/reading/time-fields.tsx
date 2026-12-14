@@ -19,7 +19,8 @@ const partsOf = (value: number | null): Parts => {
 /**
  * Hours, minutes and optionally seconds as one time in milliseconds, as the
  * web's time field. `large` is the size of the page field of the progress
- * sheet.
+ * sheet. `autoFocus` puts the cursor in the hours field; `onSubmit` is what
+ * the keyboard's return key does in any of the fields.
  */
 export function TimeFields({
   label,
@@ -27,12 +28,16 @@ export function TimeFields({
   onChange,
   withSeconds = false,
   large = false,
+  autoFocus = false,
+  onSubmit,
 }: {
   label: string;
   value: number | null;
   onChange: (ms: number | null) => void;
   withSeconds?: boolean;
   large?: boolean;
+  autoFocus?: boolean;
+  onSubmit?: () => void;
 }) {
   const { t } = useTranslation("common");
   const [parts, setParts] = useState(() => partsOf(value));
@@ -65,7 +70,7 @@ export function TimeFields({
     <View style={styles.group}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.line}>
-        {units.map(({ key, name, unit }) => (
+        {units.map(({ key, name, unit }, index) => (
           <View key={key} style={styles.unit}>
             <TextInput
               accessibilityLabel={`${label}, ${name}`}
@@ -74,6 +79,9 @@ export function TimeFields({
               keyboardType="number-pad"
               maxLength={4}
               selectTextOnFocus
+              autoFocus={autoFocus && index === 0}
+              returnKeyType={onSubmit ? "done" : undefined}
+              onSubmitEditing={onSubmit}
               style={[styles.input, large && styles.large]}
             />
             <Text

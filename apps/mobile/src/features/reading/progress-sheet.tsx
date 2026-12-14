@@ -19,6 +19,7 @@ import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { ProgressBar, percent } from "./book-reading.tsx";
+import { canSaveProgress, beyondEnd as pastEnd } from "./progress-form.ts";
 import { useReadingRefusal } from "./refusal.ts";
 import { TimeFields } from "./time-fields.tsx";
 
@@ -54,7 +55,10 @@ export function ProgressSheet() {
   const since = reached - (lastPage ?? 0);
   const { duration } = book;
   const inTime = unit === "time" && duration !== null;
-  const beyondEnd = inTime && newTime !== null && newTime > duration;
+  const beyondEnd = inTime && pastEnd(newTime, duration);
+  const canSave = inTime
+    ? canSaveProgress({ inTime, time: newTime, duration })
+    : canSaveProgress({ inTime, page: newPage });
 
   const save = (finished: boolean) => {
     const refused = saveChange((db, actor) => {
@@ -73,6 +77,10 @@ export function ProgressSheet() {
     if (refused) setRefusal(refusalMessage(refused, pageCount, duration));
     else router.back();
   };
+  // The keyboard's return key saves as the Save button does, when it may.
+  const submit = () => {
+    if (canSave) save(false);
+  };
 
   return (
     <SheetContent
@@ -89,7 +97,7 @@ export function ProgressSheet() {
           />
           <PrimaryButton
             label={t("common:form.save")}
-            disabled={inTime ? newTime === null || beyondEnd : newPage === ""}
+            disabled={!canSave}
             onPress={() => save(false)}
           />
           <SecondaryButton
@@ -118,6 +126,8 @@ export function ProgressSheet() {
             onChange={setNewTime}
             withSeconds
             large
+            autoFocus
+            onSubmit={submit}
           />
           <Text style={styles.of}>
             {t("progress.of", { total: clock(duration) })}
@@ -134,6 +144,9 @@ export function ProgressSheet() {
               keyboardType="number-pad"
               maxLength={6}
               selectTextOnFocus
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={submit}
               style={styles.pageInput}
             />
             {book.pageCount ? (
