@@ -148,6 +148,7 @@ function AddGenreDialog({ onCreated }: { onCreated: (id: string) => void }) {
             name="name"
             autoComplete="off"
             maxLength={100}
+            autoFocus
             required
           />
           <FormError>

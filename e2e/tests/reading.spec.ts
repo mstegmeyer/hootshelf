@@ -68,9 +68,12 @@ test("updating progress and finishing from the dialog", async ({ page }) => {
   await card.getByRole("button", { name: "Update progress" }).click();
   let dialog = page.getByRole("dialog", { name: "Update progress" });
   await expect(dialog.getByLabel("I am on page")).toHaveValue("60");
-  await dialog.getByLabel("I am on page").fill("120");
+  // The cursor starts in the page, with the page reached selected: typing
+  // replaces it and Enter saves.
+  await expect(dialog.getByLabel("I am on page")).toBeFocused();
+  await page.keyboard.type("120");
   await expect(dialog).toContainText("40% · 60 pages since last time");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await page.keyboard.press("Enter");
   await expect(dialog).toBeHidden();
   await expect(card).toContainText("Page 120 of 300");
   await expect(card).toContainText("40%");
@@ -295,7 +298,16 @@ test("logging listening time", async ({ page }) => {
   await expect(time.getByLabel("Hours")).toHaveValue("3");
   await expect(time.getByLabel("Minutes")).toHaveValue("0");
   await expect(time.getByLabel("Seconds")).toHaveValue("0");
-  await time.getByLabel("Hours").fill("4");
+  // The cursor starts in the hours: typing replaces them and Enter saves.
+  await expect(time.getByLabel("Hours")).toBeFocused();
+  await page.keyboard.type("5");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText("5:00:00 of 10:00:00");
+
+  await card.getByRole("button", { name: "Update progress" }).click();
+  await expect(time.getByLabel("Hours")).toHaveValue("5");
+  await time.getByLabel("Hours").fill("6");
   await time.getByLabel("Minutes").fill("30");
   await expect(dialog).toContainText("1 h 30 min since last time");
 });

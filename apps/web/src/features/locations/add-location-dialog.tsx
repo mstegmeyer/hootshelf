@@ -65,6 +65,7 @@ export function AddLocationDialog({
             name="name"
             autoComplete="off"
             maxLength={100}
+            autoFocus
             required
           />
           <FormError>

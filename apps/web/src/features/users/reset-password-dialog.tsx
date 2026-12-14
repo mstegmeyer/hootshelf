@@ -65,6 +65,7 @@ export function ResetPasswordDialog({
               autoComplete="new-password"
               passwordrules="minlength: 8;"
               minLength={8}
+              autoFocus
               required
             />
             <FormError>

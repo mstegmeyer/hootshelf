@@ -24,6 +24,7 @@ export function TimeField({
   withSeconds = false,
   name,
   size,
+  autoFocus = false,
 }: {
   label: string;
   hint?: string;
@@ -32,6 +33,8 @@ export function TimeField({
   withSeconds?: boolean;
   name?: string;
   size?: "large";
+  /** Puts the cursor in the hours when the field appears. */
+  autoFocus?: boolean;
 }) {
   const { t } = useTranslation("common");
   const hintId = useId();
@@ -70,15 +73,19 @@ export function TimeField({
         {label}
       </legend>
       <div className="flex items-baseline gap-3">
-        {units.map(({ key, name: unitName, unit }) => (
+        {units.map(({ key, name: unitName, unit }, index) => (
           <label key={key} className="flex items-baseline gap-1.5">
             <input
               type="number"
               inputMode="numeric"
               min={0}
               aria-label={unitName}
+              // biome-ignore lint/a11y/noAutofocus: the caller asks for it where the field is the dialog's purpose
+              autoFocus={autoFocus && index === 0}
               value={parts[key]}
               onChange={(event) => change(key, event.target.value)}
+              // Typing replaces the number instead of adding to it.
+              onFocus={(event) => event.currentTarget.select()}
               className={cn(
                 "rounded-lg border border-control bg-surface text-ink tabular-nums",
                 size === "large"

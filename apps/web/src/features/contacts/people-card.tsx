@@ -190,6 +190,7 @@ function NameForm({ submit, initial = "", save, onDone }: NameFormProps) {
         onChange={(event) => setName(event.target.value)}
         maxLength={100}
         autoComplete="off"
+        autoFocus
         required
       />
       <FormError>

@@ -99,6 +99,7 @@ export function AddCopyDialog({
           <LocationSelect
             label={t("copies.location")}
             noneLabel={t("copies.noLocation")}
+            autoFocus
             value={locationId}
             onChange={(event) => setLocationId(event.target.value)}
           />
@@ -158,6 +159,7 @@ export function MoveCopyDialog({
           <LocationSelect
             label={t("copies.location")}
             noneLabel={t("copies.noLocation")}
+            autoFocus
             value={locationId}
             onChange={(event) => setLocationId(event.target.value)}
           />

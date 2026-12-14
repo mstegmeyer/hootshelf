@@ -37,6 +37,7 @@ test("adding, renaming and deleting genres", async ({ page }) => {
 
   await page.getByRole("button", { name: "Add genre" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a genre" });
+  await expect(dialog.getByLabel("Name")).toBeFocused();
   await dialog.getByLabel("Name").fill("Cozy mystery");
   await dialog.getByRole("button", { name: "Add" }).click();
   await expect(dialog).toBeHidden();

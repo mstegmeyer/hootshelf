@@ -83,6 +83,7 @@ export function ReturnDialog({
             value={endedOn}
             min={startedOn}
             onChange={(event) => setEndedOn(event.target.value)}
+            autoFocus
             required
           />
           <FormError>
@@ -205,6 +206,7 @@ function EditLoanForm({ loan, onDone }: { loan: Loan; onDone: () => void }) {
         label={t("contacts:picker.label")}
         value={person}
         onChange={setPerson}
+        autoFocus
       />
       <Field
         label={t("edit.startedOn")}
