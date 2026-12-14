@@ -25,6 +25,14 @@ test("a fresh instance asks for setup and then opens the empty library", async (
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Type an ISBN, search by title, or scan barcodes with the phone app.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Add your first book", exact: true }),
+  ).toBeVisible();
 });
 
 test("the first steps guide a new household and check themselves off", async ({

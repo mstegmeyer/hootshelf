@@ -302,6 +302,7 @@ export function LibraryPage() {
           ) : (
             <>
               <p>{t("empty")}</p>
+              <p className="mt-1">{t("emptyHow")}</p>
               <Link
                 to="/library"
                 search={{ add: true }}
