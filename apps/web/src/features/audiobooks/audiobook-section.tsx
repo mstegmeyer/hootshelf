@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Headphones } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -13,6 +13,7 @@ import {
 import { FormError } from "../../components/ui/field";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { removeButton } from "../books/ebook-section";
 import {
   attachUpload,
   type BookDetail,
@@ -30,7 +31,10 @@ import { audiobookOf } from "./queries";
 const rowButton =
   "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
-/** The book's audiobook, with its length and removal. */
+/**
+ * The book's audiobook, with its length and removal. Without one the page
+ * offers to add it in its line of what is missing instead.
+ */
 export function AudiobookSection({
   book,
   titleClass,
@@ -40,7 +44,7 @@ export function AudiobookSection({
 }) {
   const { t } = useTranslation("audiobooks");
   const audiobook = audiobookOf(book);
-  const [adding, setAdding] = useState(false);
+  if (!audiobook) return null;
 
   return (
     <section
@@ -51,48 +55,38 @@ export function AudiobookSection({
         <h2 id="audiobook-title" className={titleClass}>
           {t("section.title")}
         </h2>
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="h-11 cursor-pointer px-2 font-semibold text-accent text-sm hover:text-accent-hover md:h-[34px]"
-        >
-          {audiobook ? t("section.replace") : t("section.add")}
-        </button>
+        <AddAudiobookDialog
+          book={book}
+          trigger={
+            <button
+              type="button"
+              className="h-11 cursor-pointer px-2 font-semibold text-accent text-sm hover:text-accent-hover md:h-[34px]"
+            >
+              {t("section.replace")}
+            </button>
+          }
+        />
       </div>
-      {audiobook ? (
-        <ul className="rounded-xl border border-border bg-surface">
-          <AudiobookRow book={book} file={audiobook} />
-        </ul>
-      ) : (
-        <p className="rounded-xl border border-border border-dashed bg-surface px-4 py-6 text-center text-ink-muted text-sm">
-          {t("section.none")}
-        </p>
-      )}
-      <AddAudiobookDialog
-        book={book}
-        replacing={audiobook !== undefined}
-        open={adding}
-        onOpenChange={setAdding}
-      />
+      <ul className="rounded-xl border border-border bg-surface">
+        <AudiobookRow book={book} file={audiobook} />
+      </ul>
     </section>
   );
 }
 
 /** Takes an audiobook for this book, asking first when it has one already. */
-function AddAudiobookDialog({
+export function AddAudiobookDialog({
   book,
-  replacing,
-  open,
-  onOpenChange,
+  trigger,
 }: {
   book: BookDetail;
-  replacing: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  trigger: ReactNode;
 }) {
   const { t } = useTranslation(["audiobooks", "common"]);
   const queryClient = useQueryClient();
   const player = usePlayer();
+  const [open, setOpen] = useState(false);
+  const replacing = audiobookOf(book) !== undefined;
   const [staged, setStaged] = useState<StagedAudiobook>();
   const attach = useMutation({
     mutationFn: ({ id, replace }: { id: string; replace: boolean }) =>
@@ -110,7 +104,7 @@ function AddAudiobookDialog({
   });
 
   const close = (next: boolean) => {
-    onOpenChange(next);
+    setOpen(next);
     if (!next) {
       // An upload that was not attached is not needed any more.
       if (staged && !attach.isSuccess) {
@@ -124,6 +118,7 @@ function AddAudiobookDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent
         title={t("add.title")}
         closeLabel={t("common:form.cancel")}
@@ -191,7 +186,7 @@ function AudiobookRow({ book, file }: { book: BookDetail; file: FileDetail }) {
           </span>
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         {!file.missing && (
           <ListenButton book={book} fileId={file.id} className={rowButton} />
         )}
@@ -228,7 +223,7 @@ function RemoveAudiobookDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="secondary" className={rowButton}>
+        <Button variant="danger" className={removeButton}>
           {t("remove.submit")}
         </Button>
       </DialogTrigger>

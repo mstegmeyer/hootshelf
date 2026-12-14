@@ -35,8 +35,11 @@ import {
 const rowButton =
   "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
+/** Removal stands apart from the row's main action, in the danger colour. */
+export const removeButton = "ml-3 h-11 text-[15px] md:h-9 md:text-sm";
+
 /** The e-book files; an audiobook is the audiobook section's. */
-const ebookFilesOf = (book: BookDetail) =>
+export const ebookFilesOf = (book: BookDetail) =>
   book.files.filter((file) => file.format === "epub" || file.format === "pdf");
 
 const formatOf = (file: File) =>
@@ -44,14 +47,15 @@ const formatOf = (file: File) =>
     ? "pdf"
     : "epub";
 
-/** The book's e-book files, with upload, download and removal. */
-export function EbookSection({
-  book,
-  titleClass,
-}: {
-  book: BookDetail;
-  titleClass: string;
-}) {
+export type EbookUpload = ReturnType<typeof useEbookUpload>;
+
+/**
+ * Uploading an e-book file to the book: `pick` opens the file chooser, and
+ * `panel` holds the chooser, the progress, any error and the question
+ * before a file replaces one of the same format. The page keeps it, so an
+ * upload goes on when the e-book section first appears.
+ */
+export function useEbookUpload(book: BookDetail) {
   const { t } = useTranslation(["books", "common"]);
   const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
@@ -114,36 +118,20 @@ export function EbookSection({
     }
   };
 
-  return (
-    <section
-      aria-labelledby="ebook-title"
-      className="flex flex-col gap-2 md:gap-3"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="ebook-title" className={titleClass}>
-          {t("ebook.title")}
-        </h2>
-        <button
-          type="button"
-          disabled={upload.isPending}
-          onClick={() => input.current?.click()}
-          className="h-11 cursor-pointer px-2 font-semibold text-accent text-sm hover:text-accent-hover disabled:opacity-60 md:h-[34px]"
-        >
-          {upload.isPending ? t("ebook.uploading") : t("ebook.upload")}
-        </button>
-        <input
-          ref={input}
-          type="file"
-          accept={ebookTypes}
-          aria-label={t("ebook.upload")}
-          hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) choose(file);
-          }}
-        />
-      </div>
+  const panel = (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept={ebookTypes}
+        aria-label={t("ebook.upload")}
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) choose(file);
+        }}
+      />
       {!replacing && progress && (
         <UploadProgress
           file={progress.file}
@@ -154,17 +142,6 @@ export function EbookSection({
         />
       )}
       {!replacing && <UploadError error={error} />}
-      {files.length === 0 ? (
-        <p className="rounded-xl border border-border border-dashed bg-surface px-4 py-6 text-center text-ink-muted text-sm">
-          {t("ebook.none")}
-        </p>
-      ) : (
-        <ul className="rounded-xl border border-border bg-surface">
-          {files.map((file) => (
-            <FileRow key={file.id} book={book} file={file} />
-          ))}
-        </ul>
-      )}
       <Dialog
         open={replacing !== undefined}
         onOpenChange={(open) => {
@@ -206,6 +183,57 @@ export function EbookSection({
           </div>
         </DialogContent>
       </Dialog>
+    </>
+  );
+
+  return {
+    pick: () => input.current?.click(),
+    pending: upload.isPending,
+    panel,
+  };
+}
+
+/**
+ * The book's e-book files, with upload, download and removal. Without
+ * files the page offers the upload in its line of what is missing instead.
+ */
+export function EbookSection({
+  book,
+  upload,
+  titleClass,
+}: {
+  book: BookDetail;
+  upload: EbookUpload;
+  titleClass: string;
+}) {
+  const { t } = useTranslation("books");
+  const files = ebookFilesOf(book);
+  if (files.length === 0) return null;
+
+  return (
+    <section
+      aria-labelledby="ebook-title"
+      className="flex flex-col gap-2 md:gap-3"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="ebook-title" className={titleClass}>
+          {t("ebook.title")}
+        </h2>
+        <button
+          type="button"
+          disabled={upload.pending}
+          onClick={upload.pick}
+          className="h-11 cursor-pointer px-2 font-semibold text-accent text-sm hover:text-accent-hover disabled:opacity-60 md:h-[34px]"
+        >
+          {upload.pending ? t("ebook.uploading") : t("ebook.upload")}
+        </button>
+      </div>
+      {upload.panel}
+      <ul className="rounded-xl border border-border bg-surface">
+        {files.map((file) => (
+          <FileRow key={file.id} book={book} file={file} />
+        ))}
+      </ul>
     </section>
   );
 }
@@ -242,7 +270,7 @@ function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
           </span>
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         {!file.missing && file.url && (
           <a
             href={file.url}
@@ -283,7 +311,7 @@ function RemoveFileDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="secondary" className={rowButton}>
+        <Button variant="danger" className={removeButton}>
           {file.missing ? t("ebook.removeMissing") : t("ebook.remove")}
         </Button>
       </DialogTrigger>

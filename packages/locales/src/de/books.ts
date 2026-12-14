@@ -105,6 +105,7 @@ export default {
   ebook: {
     title: "E-Book",
     upload: "E-Book hochladen",
+    uploadFirst: "Ein E-Book hochladen",
     none: "Von diesem Buch gibt es keine E-Book-Datei.",
     file: "{{format}} · {{size}}",
     download: "Herunterladen",
@@ -150,6 +151,7 @@ export default {
     breadcrumb: "Brotkrumen",
     edit: "Bearbeiten",
     editDetails: "Angaben bearbeiten",
+    downloadEbook: "E-Book herunterladen",
     pages_one: "{{count}} Seite",
     pages_other: "{{count}} Seiten",
     length: "{{length}} zum Hören",

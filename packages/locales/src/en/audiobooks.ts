@@ -1,8 +1,7 @@
 const audiobooks = {
   section: {
     title: "Audiobook",
-    none: "No audiobook yet.",
-    add: "Add audiobook",
+    addFirst: "Add an audiobook",
     replace: "Replace",
   },
   file: {

@@ -71,6 +71,36 @@ test("the book page shows the file and downloads it", async ({ page }) => {
   expect(saved.subarray(0, 2).toString()).toBe("PK");
 });
 
+test("an e-book-only book offers its download first", async ({ page }) => {
+  await setupAdmin(page);
+  const dialog = await uploadInDialog(
+    page,
+    epub({ title: "Middlemarch", authors: ["George Eliot"] }),
+  );
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("link", { name: /Middlemarch/ }).click();
+
+  const download = page.getByRole("link", { name: "Download e-book" });
+  await expect(download).toBeInViewport();
+  await expect(download).toHaveAttribute("download");
+  await expect(
+    page.getByText("There is no copy of this book in the household."),
+  ).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Copies" })).toHaveCount(0);
+
+  // "Add a copy" in the line of what is missing still adds one.
+  await page.getByRole("button", { name: "Add a copy" }).click();
+  const add = page.getByRole("dialog", { name: "Add a copy" });
+  await add.getByRole("button", { name: "Add copy" }).click();
+  await expect(add).toBeHidden();
+  await expect(
+    page.getByRole("region", { name: "Copies" }).getByRole("listitem"),
+  ).toHaveCount(1);
+  // Now only the section's own link offers another copy.
+  await expect(page.getByRole("button", { name: "Add a copy" })).toHaveCount(1);
+});
+
 test("renaming a book moves its file", async ({ page, ebookDir }) => {
   await setupAdmin(page);
   const book = await createBook(page, {
@@ -111,12 +141,10 @@ test("attaching a PDF to a book on its page", async ({ page }) => {
   });
   await page.goto(`/books/${book.id}`);
   const section = page.getByRole("region", { name: "E-book" });
-  await expect(
-    section.getByText("There is no e-book file of this book."),
-  ).toBeVisible();
+  await expect(section).toHaveCount(0);
 
   const choosing = page.waitForEvent("filechooser");
-  await section.getByRole("button", { name: "Upload e-book" }).click();
+  await page.getByRole("button", { name: "Upload an e-book" }).click();
   await (await choosing).setFiles(pdf());
   await expect(
     section.getByText("Eliot, George/Middlemarch.pdf"),
@@ -178,8 +206,9 @@ test("removing a file", async ({ page, ebookDir }) => {
   const dialog = page.getByRole("dialog", { name: "Delete this file?" });
   await dialog.getByRole("button", { name: "Delete file" }).click();
   await expect(dialog).toBeHidden();
+  await expect(section).toHaveCount(0);
   await expect(
-    section.getByText("There is no e-book file of this book."),
+    page.getByRole("button", { name: "Upload an e-book" }),
   ).toBeVisible();
   expect(existsSync(join(ebookDir, files[0]?.path ?? ""))).toBe(false);
 });
