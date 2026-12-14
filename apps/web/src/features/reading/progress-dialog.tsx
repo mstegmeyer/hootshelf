@@ -42,6 +42,9 @@ export function ProgressDialog({
   const pageId = useId();
   const [open, setOpen] = useState(false);
   const [unit, setUnit] = useState<"page" | "time">("page");
+  // The main field takes the cursor when the dialog opens, not when the
+  // unit changes, so the cursor stays on the unit's choice.
+  const [unitChanged, setUnitChanged] = useState(false);
   const [newPage, setNewPage] = useState("");
   const [newTime, setNewTime] = useState<number | null>(null);
   const [totalPages, setTotalPages] = useState("");
@@ -77,6 +80,7 @@ export function ProgressDialog({
     setOpen(next);
     if (!next) return;
     setUnit(time === null ? "page" : "time");
+    setUnitChanged(false);
     setNewPage(page === null ? "" : String(page));
     setNewTime(time);
     setTotalPages("");
@@ -126,7 +130,10 @@ export function ProgressDialog({
                     type="radio"
                     name={`${pageId}-unit`}
                     checked={unit === choice}
-                    onChange={() => setUnit(choice)}
+                    onChange={() => {
+                      setUnit(choice);
+                      setUnitChanged(true);
+                    }}
                     className="absolute inset-0 size-full cursor-pointer opacity-0"
                   />
                   {t(
@@ -147,6 +154,7 @@ export function ProgressDialog({
                   onChange={setNewTime}
                   withSeconds
                   size="large"
+                  autoFocus={!unitChanged}
                 />
                 <span className="text-ink-muted text-lg leading-6">
                   {t("progress.of", { total: clock(duration) })}
@@ -169,8 +177,11 @@ export function ProgressDialog({
                   required
                   min={0}
                   max={pageCount}
+                  autoFocus={!unitChanged}
                   value={newPage}
                   onChange={(event) => setNewPage(event.target.value)}
+                  // Typing 450 replaces 412 instead of adding to it.
+                  onFocus={(event) => event.currentTarget.select()}
                   className="h-16 w-[132px] rounded-xl border border-control bg-surface px-3.5 font-semibold font-serif text-4xl text-ink tabular-nums"
                 />
                 {book.pageCount && (
