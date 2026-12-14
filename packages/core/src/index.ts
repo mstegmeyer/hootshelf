@@ -11,3 +11,4 @@ export {
   shareOf,
   type Totals,
 } from "./share.ts";
+export { type UndoFinish, undoFinish } from "./undo-finish.ts";

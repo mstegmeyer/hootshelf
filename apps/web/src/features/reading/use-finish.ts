@@ -1,4 +1,4 @@
-import { todayIso } from "@hootshelf/core";
+import { todayIso, type UndoFinish, undoFinish } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -6,7 +6,6 @@ import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { type CurrentReading, refreshReading } from "./queries";
-import { type UndoFinish, undoFinish } from "./undo-finish";
 
 type Finish = {
   book: { id: string; title: string };

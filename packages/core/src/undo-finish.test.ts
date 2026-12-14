@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { undoFinish } from "./undo-finish";
+import { undoFinish } from "./undo-finish.ts";
 
 describe("undoFinish", () => {
   it("reopens with the status the book had", () => {
