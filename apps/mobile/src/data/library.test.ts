@@ -115,6 +115,26 @@ describe("library parity", () => {
     expect(all.items.map((b) => b.reading?.progress ?? null)).toContain(28);
   });
 
+  test("the availability filter agrees with each book's availability", async () => {
+    const { db, admin } = await setup();
+    const all = listLibrary(db, admin.id).items;
+    for (const availability of ["shelf", "lent"] as const) {
+      const filtered = listLibrary(db, admin.id, { availability });
+      expect(filtered.items.map((b) => b.id).sort()).toEqual(
+        all
+          .filter((b) => b.availability === availability)
+          .map((b) => b.id)
+          .sort(),
+      );
+    }
+    const titles = (availability: "shelf" | "lent") =>
+      listLibrary(db, admin.id, { availability }).items.map((b) => b.title);
+    expect(titles("shelf")).toEqual(
+      expect.arrayContaining(["Dune", "Ebook Only"]),
+    );
+    expect(titles("lent")).not.toContain("Dune");
+  });
+
   test("the phone folds text as the server folded the copy's columns", async () => {
     const { db } = await setup();
     const rows = db.select().from(book).all();

@@ -133,36 +133,30 @@ export function listLibrary(
       ),
     );
   }
-  if (query.availability === "lent") {
-    conditions.push(
-      exists(
-        db
-          .select({ id: loan.id })
-          .from(loan)
-          .where(and(eq(loan.bookId, book.id), isActiveLend)),
-      ),
-    );
-  } else if (query.availability === "shelf") {
-    conditions.push(
-      exists(
-        db
-          .select({ id: copy.id })
-          .from(copy)
-          .where(
-            and(
-              eq(copy.bookId, book.id),
-              not(
-                exists(
-                  db
-                    .select({ id: loan.id })
-                    .from(loan)
-                    .where(and(eq(loan.copyId, copy.id), isActiveLend)),
-                ),
-              ),
+  // As an item's `availability`: lent when it has copies and every one is
+  // lent out, on the shelf otherwise (also with no copy, owned as a file).
+  const hasUnlentCopy = exists(
+    db
+      .select({ id: copy.id })
+      .from(copy)
+      .where(
+        and(
+          eq(copy.bookId, book.id),
+          not(
+            exists(
+              db
+                .select({ id: loan.id })
+                .from(loan)
+                .where(and(eq(loan.copyId, copy.id), isActiveLend)),
             ),
           ),
+        ),
       ),
-    );
+  );
+  if (query.availability === "lent") {
+    conditions.push(and(hasCopy, not(hasUnlentCopy)));
+  } else if (query.availability === "shelf") {
+    conditions.push(or(hasUnlentCopy, not(hasCopy)));
   }
   if (query.format === "print") conditions.push(hasCopy);
   if (query.format === "ebook") conditions.push(hasEbook);

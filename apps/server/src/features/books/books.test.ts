@@ -3,6 +3,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  bookFile,
   contact,
   copy,
   loan,
@@ -11,6 +12,7 @@ import {
   user,
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+import { bareBook } from "../../test/books.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import { deleteBookIfUnreferenced } from "./service.ts";
 import { guessSortKey } from "./sort-key.ts";
@@ -192,8 +194,8 @@ describe("books", () => {
     expect(await titles(`locationId=${shelf.id}`)).toEqual(["On shelf"]);
   });
 
-  it("filters by availability", async () => {
-    const { addBook, call, titles, lend } = await setup();
+  it("filters by availability as each book's availability says", async () => {
+    const { db, addBook, call, titles, lend } = await setup();
     await addBook({ title: "Shelved" });
     const lent = await addBook({ title: "Lent" });
     lend(lent.id, lent.copies[0]?.id ?? "");
@@ -202,16 +204,35 @@ describe("books", () => {
     lend(both.id, both.copies[0]?.id ?? "");
     const returned = await addBook({ title: "Returned" });
     lend(returned.id, returned.copies[0]?.id ?? "", "2026-10-10");
+    const fileOnly = bareBook(db, { title: "File only" });
+    db.insert(bookFile)
+      .values({
+        bookId: fileOnly,
+        format: "pdf",
+        path: "File only.pdf",
+        size: 1,
+        sha256: "file-only",
+        uploadSha256: "file-only",
+      })
+      .run();
 
     expect(await titles("availability=shelf&sort=title")).toEqual([
       "Both",
+      "File only",
       "Returned",
       "Shelved",
     ]);
-    expect(await titles("availability=lent&sort=title")).toEqual([
-      "Both",
-      "Lent",
-    ]);
+    expect(await titles("availability=lent&sort=title")).toEqual(["Lent"]);
+    const all = (await call("/books?sort=title")).body.items;
+    for (const availability of ["shelf", "lent"]) {
+      expect(await titles(`availability=${availability}&sort=title`)).toEqual(
+        all
+          .filter(
+            (b: { availability: string }) => b.availability === availability,
+          )
+          .map((b: { title: string }) => b.title),
+      );
+    }
 
     const items = (await call("/books?sort=title")).body.items;
     expect(

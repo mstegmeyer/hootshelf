@@ -257,7 +257,10 @@ const LibraryQuery = PaginationQuery.extend({
   locationId: z.string().optional().openapi({
     description: "Only books with a copy here or in a location inside",
   }),
-  availability: z.enum(["shelf", "lent"]).optional(),
+  availability: z.enum(["shelf", "lent"]).optional().openapi({
+    description:
+      "As the items' `availability`: `lent` when the book has copies and every one is lent out, `shelf` otherwise, also for a book owned only as a file",
+  }),
   format: z.enum(["print", "ebook", "audiobook"]).optional().openapi({
     description:
       "`print`: with a copy; `ebook`: with an EPUB or PDF; `audiobook`: with an audiobook",
