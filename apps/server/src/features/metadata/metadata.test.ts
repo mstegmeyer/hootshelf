@@ -234,14 +234,31 @@ describe("ISBN lookup", () => {
     );
   });
 
-  it("answers 404 when no source knows the ISBN", async () => {
+  it("answers 404 when every source answered and none knows the ISBN", async () => {
     const get = await signedIn();
-    stubSources(["dnb"]);
+    stubSources();
     const res = await get("/isbn/9780000000002");
     expect(res.status).toBe(404);
     expect(await res.json()).toMatchObject({
       error: { code: "metadata_not_found" },
     });
+  });
+
+  it("answers 502 when a source failed and the others do not know the ISBN", async () => {
+    const get = await signedIn();
+    stubSources(["openlibrary"]);
+    const res = await get("/isbn/9780000000002");
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({
+      error: { code: "metadata_unavailable" },
+    });
+  });
+
+  it("answers with the book when a source failed and another found it", async () => {
+    const get = await signedIn();
+    stubSources(["dnb"]);
+    const res = await get("/isbn/9783257229530");
+    expect(res.status).toBe(200);
   });
 
   it("answers 502 when every source failed", async () => {
@@ -529,6 +546,14 @@ describe("search", () => {
     const get = await signedIn();
     stubSources(["openlibrary", "googlebooks", "dnb"]);
     expect((await get("/search?q=vorleser")).status).toBe(502);
+  });
+
+  it("lists what the others found when one source failed", async () => {
+    const get = await signedIn();
+    stubSources(["openlibrary"]);
+    const res = await get("/search?q=der%20vorleser");
+    expect(res.status).toBe(200);
+    expect((await res.json()).items.length).toBeGreaterThan(0);
   });
 
   it("requires a query", async () => {

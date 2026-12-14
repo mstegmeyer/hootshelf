@@ -41,7 +41,7 @@ async function askAll<T>(list: Source[], ask: (source: Source) => Promise<T>) {
     }
   });
   return {
-    allFailed: settled.every((result) => result.status === "rejected"),
+    anyFailed: settled.some((result) => result.status === "rejected"),
     answers: settled.flatMap((result) =>
       result.status === "fulfilled" ? [result.value] : [],
     ),
@@ -85,14 +85,14 @@ export async function lookupIsbn(
   const ordered = isGermanLanguageGroup(isbn13)
     ? [dnb, openLibrary, googleBooks]
     : [openLibrary, googleBooks, dnb];
-  const { allFailed, answers } = await askAll(
+  const { anyFailed, answers } = await askAll(
     ordered.filter((source) => source !== null),
     (source) => source.byIsbn(isbn13),
   );
-  if (allFailed) return "unavailable";
   const found = answers.filter((answer) => answer !== null);
   const [base, ...rest] = found;
-  if (!base) return "not_found";
+  // A source that did not answer might know the book, so it is not "not found".
+  if (!base) return anyFailed ? "unavailable" : "not_found";
   const merged = rest.reduce(merge, base);
   if (merged.coverUrl) return merged;
   // Asked only now, so that lookups that already have a cover cost nothing extra.
@@ -114,11 +114,13 @@ export async function searchBooks(
   query: string,
 ): Promise<Candidate[] | "unavailable"> {
   const { openLibrary, googleBooks, dnb } = sources(catalogues);
-  const { allFailed, answers } = await askAll(
+  const { anyFailed, answers } = await askAll(
     [openLibrary, googleBooks, dnb].filter((source) => source !== null),
     (source) => source.search(query),
   );
-  if (allFailed) return "unavailable";
+  if (anyFailed && answers.every((list) => list.length === 0)) {
+    return "unavailable";
+  }
 
   // Interleaved so that one source cannot fill the whole list.
   const interleaved = Array.from(

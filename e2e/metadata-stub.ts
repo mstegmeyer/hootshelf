@@ -4,6 +4,8 @@ import { recordedResponse } from "../apps/server/src/features/metadata/fixtures/
 
 /** Every source answers 500 for this ISBN, so the catalogues seem down. */
 export const unreachableIsbn = "9780000000019";
+/** Open Library answers 500 for this ISBN and the other sources do not know it. */
+export const partlyUnreachableIsbn = "9780000000026";
 /** No source knows this ISBN. */
 export const unknownIsbn = "9780000000002";
 /** Only the DNB knows "Der Teepalast", and its cover service has the cover. */
@@ -26,7 +28,11 @@ export async function startMetadataStub() {
   let url = "";
   const server = createServer((req, res) => {
     const requested = new URL(req.url ?? "/", "http://stub");
-    if (req.url?.includes(unreachableIsbn)) {
+    if (
+      req.url?.includes(unreachableIsbn) ||
+      (req.url?.includes(partlyUnreachableIsbn) &&
+        recordedResponse(requested).source === "openlibrary")
+    ) {
       res.writeHead(500).end();
     } else if (/^\/(b\/id|books\/content)/.test(requested.pathname)) {
       res.writeHead(200, { "content-type": "image/png" }).end(cover);
