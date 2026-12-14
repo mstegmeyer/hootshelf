@@ -1,4 +1,4 @@
-import type { resources } from "@hootshelf/locales";
+import type { resources } from "@hootshelf/locales/web";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../../lib/api";
