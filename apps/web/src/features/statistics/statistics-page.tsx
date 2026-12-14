@@ -1,3 +1,4 @@
+import { listeningChart } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -10,7 +11,6 @@ import { sessionQuery } from "../../lib/session";
 import { type GenreRef, useGenreName } from "../genres/queries";
 import { Card } from "./card";
 import { FinishedDialog } from "./finished-dialog";
-import { listeningChart } from "./listening";
 import { MonthChart } from "./month-chart";
 import { membersQuery, statisticsQuery } from "./queries";
 

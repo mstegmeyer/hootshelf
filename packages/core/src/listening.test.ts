@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listeningChart } from "./listening";
+import { listeningChart } from "./listening.ts";
 
 const minute = 60_000;
 const hour = 60 * minute;
