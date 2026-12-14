@@ -43,6 +43,7 @@ const sync = {
       review: "Rating and note",
       lend: "Lent to {{name}} on {{date}}",
       return: "Marked returned on {{date}}, loan with {{name}}",
+      pageCount: "Set the page count to {{count}}",
     },
     reasons: {
       copy_lent: "Someone else lent this copy out in the meantime.",
@@ -58,6 +59,7 @@ const sync = {
       conflict: "It no longer fits what the server has.",
       badRequest: {
         pages: "The book has fewer pages now.",
+        pageCount: "Someone logged a page beyond this page count.",
         person: "The person was deleted in the meantime.",
         returnDate: "The loan now starts after this date.",
         other: "The server did not accept the details.",

@@ -12,6 +12,7 @@ import {
   listRefused,
   logPageReached,
   logProgress,
+  logProgressInEdition,
   logTimeReached,
   reapplyWaiting,
   returnLoan,
@@ -32,6 +33,7 @@ import { queuedChange } from "./schema.ts";
 import { sync } from "./sync.ts";
 import {
   addAudiobooks,
+  localCopy,
   ok,
   pullInto,
   queueHousehold,
@@ -617,6 +619,135 @@ describe("what a change builds on", () => {
     expect(borrowed({ id: h.lena })).toEqual(
       expect.objectContaining({ contact: { id: h.lena } }),
     );
+  });
+});
+
+describe("a page beyond the book's page count, in a longer edition", () => {
+  const queued = (h: Household) =>
+    h.db
+      .select({
+        seq: queuedChange.seq,
+        kind: queuedChange.kind,
+        dependsOn: queuedChange.dependsOn,
+      })
+      .from(queuedChange)
+      .all();
+
+  test("sets the page count, then logs the page on top of it, offline", async () => {
+    const h = await setup();
+    const today = "2026-11-20";
+    // Dune has 600 pages: the page alone is refused on the phone.
+    expect(() =>
+      logProgress(h.db, h.actor, {
+        bookId: h.books.dune,
+        date: today,
+        page: 720,
+      }),
+    ).toThrow(expect.objectContaining({ code: "beyond_last_page" }));
+
+    logProgressInEdition(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: today,
+      page: 720,
+    });
+    await offline(h);
+    expect(getBook(h.db, h.books.dune)?.pageCount).toBe(720);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ page: 720 }),
+    );
+    const [pageCount, progress] = queued(h);
+    expect(queued(h)).toEqual([
+      { seq: pageCount?.seq, kind: "pageCount", dependsOn: null },
+      { seq: progress?.seq, kind: "progress", dependsOn: pageCount?.seq },
+    ]);
+
+    await expectSynced(h);
+    expect(h.net.reached).toEqual(
+      expect.arrayContaining([
+        `PATCH /api/v1/books/${h.books.dune}`,
+        `POST /api/v1/reading/books/${h.books.dune}/progress`,
+      ]),
+    );
+    expect(getBook(h.db, h.books.dune)?.pageCount).toBe(720);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ page: 720 }),
+    );
+  });
+
+  test("works for a member, whose edit of the book the server accepts", async () => {
+    const h = await setup();
+    const db = localCopy();
+    await pullInto(db, h.member.api);
+    const actor = { userId: h.member.id, newId: () => crypto.randomUUID() };
+    const server = { ...h.server, token: h.member.token };
+    setReadingStatus(db, actor, {
+      bookId: h.books.hobbit,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    logProgressInEdition(db, actor, {
+      bookId: h.books.hobbit,
+      date: "2026-11-21",
+      page: 366,
+    });
+    expect(await sync(db, server)).toEqual({ status: "synced" });
+    expect(waitingCount(db)).toBe(0);
+    expect(listRefused(db)).toEqual([]);
+    expect(getBook(db, h.books.hobbit)?.pageCount).toBe(366);
+    expect(getMyReading(db, h.member.id, h.books.hobbit)?.current).toEqual(
+      expect.objectContaining({ status: "reading", page: 366 }),
+    );
+  });
+
+  test("a later entry builds on the waiting page count", async () => {
+    const h = await setup();
+    logProgressInEdition(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 720,
+    });
+    logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-21",
+      page: 710,
+    });
+    const [pageCount] = queued(h);
+    expect(queued(h).map((c) => c.dependsOn)).toEqual([
+      null,
+      pageCount?.seq,
+      pageCount?.seq,
+    ]);
+    await expectSynced(h);
+  });
+
+  test("is refused whole when the page cannot be logged, and below a logged page", async () => {
+    const h = await setup();
+    const before = tablesOf(h.db);
+    // Not reading Momo.
+    expect(() =>
+      logProgressInEdition(h.db, h.actor, {
+        bookId: h.books.momo,
+        date: "2026-11-20",
+        page: 300,
+      }),
+    ).toThrow(expect.objectContaining({ code: "not_reading" }));
+    // Page 100 of Dune is logged already.
+    expect(() =>
+      logProgressInEdition(h.db, h.actor, {
+        bookId: h.books.dune,
+        date: "2026-11-20",
+        page: 90,
+      }),
+    ).toThrow(expect.objectContaining({ code: "beyond_last_page" }));
+    expect(() =>
+      logProgressInEdition(h.db, h.actor, {
+        bookId: h.books.dune,
+        date: "2026-11-20",
+        page: 0,
+      }),
+    ).toThrow(LocalRefusal);
+    expect(tablesOf(h.db)).toEqual(before);
+    expect(waitingCount(h.db)).toBe(0);
   });
 });
 

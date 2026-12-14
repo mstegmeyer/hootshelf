@@ -1,8 +1,8 @@
 // Changes the user can make offline. Each is applied to the local copy at
 // once and kept as an intent that sync.ts turns into the API call that makes
 // it on the server. The local
-// effect follows the rules of apps/server/src/features/reading/service.ts and
-// features/loans/service.ts with the same ids, so once the server accepted a
+// effect follows the rules of apps/server/src/features/reading/service.ts,
+// features/loans/service.ts and features/books/service.ts with the same ids, so once the server accepted a
 // change, the next pull brings the rows the phone already shows.
 
 import {
@@ -52,6 +52,7 @@ type ApiBodies = {
   review: InferRequestType<ReadingBook["review"]["$put"]>["json"];
   lend: InferRequestType<Api["loans"]["lent"]["$post"]>["json"];
   return: InferRequestType<Api["loans"][":id"]["return"]["$post"]>["json"];
+  pageCount: InferRequestType<Api["books"][":id"]["$patch"]>["json"];
 };
 
 type ReadingStatus = (typeof reading.$inferSelect)["status"];
@@ -112,6 +113,7 @@ type Intents = {
     id: string;
   } & ApiBodies["lend"];
   return: { loanId: string; endedOn: string } & ApiBodies["return"];
+  pageCount: { bookId: string; pageCount: number } & ApiBodies["pageCount"];
 };
 
 type About = { bookId: string; title: string };
@@ -139,6 +141,7 @@ type Refs = {
    */
   lend: About & { loanId: string; contactName: string; contactId?: string };
   return: About & { loanId: string; contactName: string };
+  pageCount: About;
 };
 
 type NewChange = {
@@ -351,6 +354,17 @@ const readingParent = (db: LocalDb, userId: string, bookId: string) =>
       c.refs.bookId === bookId,
   );
 
+/** Stores a prepared change and applies it to the copy; returns its `seq`. */
+function insertChange(tx: LocalDb, actor: Actor, prepared: NewChange) {
+  const row = tx
+    .insert(queuedChange)
+    .values({ ...prepared, ...fresh(actor) })
+    .returning()
+    .get();
+  applyChange(tx, asChange(row));
+  return row.seq;
+}
+
 /** Stores the change, applies it and tells subscribers, all or nothing. */
 function enqueue<C extends NewChange>(
   db: LocalDb,
@@ -359,12 +373,7 @@ function enqueue<C extends NewChange>(
 ): C {
   const change = db.transaction((tx) => {
     const prepared = prepare(tx);
-    const row = tx
-      .insert(queuedChange)
-      .values({ ...prepared, ...fresh(actor) })
-      .returning()
-      .get();
-    applyChange(tx, asChange(row));
+    insertChange(tx, actor, prepared);
     return prepared;
   });
   dataChanged();
@@ -413,20 +422,41 @@ export function setReadingStatus(
 }
 
 /**
+ * The waiting change a progress entry builds on: the newest change of the
+ * book's reading (`readingParent`) or of its page count, which a page beyond
+ * the count before needs on the server first.
+ */
+const progressParent = (db: LocalDb, userId: string, bookId: string) =>
+  lastWaiting(
+    db,
+    userId,
+    (c) =>
+      (c.kind === "status" ||
+        c.kind === "finish" ||
+        c.kind === "reopen" ||
+        c.kind === "pageCount") &&
+      c.refs.bookId === bookId,
+  );
+
+type ProgressInput = {
+  bookId: string;
+  date: string;
+  pageCount?: number;
+  duration?: number;
+} & ({ page: number } | { time: number });
+
+/**
  * Records the page or the time reached in the book the user is reading.
  * `pageCount` and `duration` are saved on a book that has none. Returns the
  * entry's id.
  */
-export function logProgress(
-  db: LocalDb,
-  actor: Actor,
-  input: {
-    bookId: string;
-    date: string;
-    pageCount?: number;
-    duration?: number;
-  } & ({ page: number } | { time: number }),
-) {
+export function logProgress(db: LocalDb, actor: Actor, input: ProgressInput) {
+  checkProgress(input);
+  return enqueue(db, actor, (tx) => prepareProgress(tx, actor, input)).refs
+    .progressId;
+}
+
+function checkProgress(input: ProgressInput) {
   const page = "page" in input ? input.page : undefined;
   const time = "time" in input ? input.time : undefined;
   check(
@@ -436,50 +466,114 @@ export function logProgress(
       (input.pageCount === undefined || isPage(input.pageCount, 1)) &&
       (input.duration === undefined || isLength(input.duration)),
   );
-  return enqueue(db, actor, (tx) => {
-    const found = requireBook(tx, input.bookId);
-    const current = currentReading(tx, actor.userId, found.id);
-    if (current?.status !== "reading") throw new LocalRefusal("not_reading");
-    const totals = totalsFor(found, input);
-    if (time !== undefined && !totals.duration) {
-      throw new LocalRefusal("invalid");
-    }
-    if (isBeyondEnd({ page, time }, totals)) {
-      throw new LocalRefusal(
-        page === undefined ? "beyond_end" : "beyond_last_page",
-      );
-    }
-    const added = {
-      ...(found.pageCount === null && input.pageCount
-        ? { pageCount: input.pageCount }
-        : {}),
-      ...(found.duration === null && input.duration
-        ? { duration: input.duration }
-        : {}),
-    };
-    const id = actor.newId();
-    return {
-      kind: "progress",
-      intent: {
-        bookId: found.id,
-        date: input.date,
-        ...(page === undefined ? { time } : { page }),
-        id,
-        // Named, so the entry joins this read-through even when it was
-        // finished or abandoned elsewhere before the entry arrives.
-        readingId: current.id,
-        ...added,
-      },
-      tables: tablesWith(["readingProgress"], added),
-      refs: {
-        bookId: found.id,
-        title: found.title,
-        readingId: current.id,
-        progressId: id,
-      },
-      dependsOn: readingParent(tx, actor.userId, found.id),
-    };
-  }).refs.progressId;
+}
+
+function prepareProgress(
+  tx: LocalDb,
+  actor: Actor,
+  input: ProgressInput,
+): Extract<NewChange, { kind: "progress" }> {
+  const page = "page" in input ? input.page : undefined;
+  const time = "time" in input ? input.time : undefined;
+  const found = requireBook(tx, input.bookId);
+  const current = currentReading(tx, actor.userId, found.id);
+  if (current?.status !== "reading") throw new LocalRefusal("not_reading");
+  const totals = totalsFor(found, input);
+  if (time !== undefined && !totals.duration) {
+    throw new LocalRefusal("invalid");
+  }
+  if (isBeyondEnd({ page, time }, totals)) {
+    throw new LocalRefusal(
+      page === undefined ? "beyond_end" : "beyond_last_page",
+    );
+  }
+  const added = {
+    ...(found.pageCount === null && input.pageCount
+      ? { pageCount: input.pageCount }
+      : {}),
+    ...(found.duration === null && input.duration
+      ? { duration: input.duration }
+      : {}),
+  };
+  const id = actor.newId();
+  return {
+    kind: "progress",
+    intent: {
+      bookId: found.id,
+      date: input.date,
+      ...(page === undefined ? { time } : { page }),
+      id,
+      // Named, so the entry joins this read-through even when it was
+      // finished or abandoned elsewhere before the entry arrives.
+      readingId: current.id,
+      ...added,
+    },
+    tables: tablesWith(["readingProgress"], added),
+    refs: {
+      bookId: found.id,
+      title: found.title,
+      readingId: current.id,
+      progressId: id,
+    },
+    dependsOn: progressParent(tx, actor.userId, found.id),
+  };
+}
+
+/**
+ * The page the user reached is beyond the book's page count because their
+ * edition is longer: makes `page` the book's page count, then records it as
+ * `logProgress` does, all or nothing. The entry builds on the page count's
+ * change, so it reaches the server after it. Returns the entry's id.
+ */
+export function logProgressInEdition(
+  db: LocalDb,
+  actor: Actor,
+  input: { bookId: string; date: string; page: number },
+) {
+  check(isPage(input.page, 1));
+  checkProgress(input);
+  const id = db.transaction((tx) => {
+    insertChange(tx, actor, preparePageCount(tx, input.bookId, input.page));
+    const progress = prepareProgress(tx, actor, input);
+    insertChange(tx, actor, progress);
+    return progress.refs.progressId;
+  });
+  dataChanged();
+  return id;
+}
+
+/** The highest page logged for the book, by anyone. */
+const highestPage = (db: LocalDb, bookId: string) =>
+  db
+    .select({ page: readingProgress.page })
+    .from(readingProgress)
+    .innerJoin(reading, eq(reading.id, readingProgress.readingId))
+    .where(eq(reading.bookId, bookId))
+    .orderBy(desc(readingProgress.page))
+    .limit(1)
+    .get()?.page ?? null;
+
+/**
+ * A change of the book's page count, as the book's edit on the server makes
+ * it: refused below a page already logged.
+ */
+function preparePageCount(
+  tx: LocalDb,
+  bookId: string,
+  pageCount: number,
+): Extract<NewChange, { kind: "pageCount" }> {
+  const found = requireBook(tx, bookId);
+  const highest = highestPage(tx, found.id);
+  if (highest !== null && pageCount < highest) {
+    throw new LocalRefusal("beyond_last_page");
+  }
+  return {
+    kind: "pageCount",
+    intent: { bookId: found.id, pageCount },
+    tables: ["book"],
+    refs: { bookId: found.id, title: found.title },
+    dependsOn: null,
+  };
 }
 
 /** The tables a change writes to, with `book` when it saves a total on it. */
@@ -646,7 +740,7 @@ function queueAutomaticEntry(
             progressId: id,
             automatic: true,
           },
-          dependsOn: readingParent(tx, actor.userId, bookId),
+          dependsOn: progressParent(tx, actor.userId, bookId),
           ...fresh(actor),
         })
         .returning()
@@ -1413,6 +1507,17 @@ function applyReturn(db: LocalDb, { intent, refs }: Of<"return">) {
     .run();
 }
 
+/** The server's rule for a book's page count: never below a logged page. */
+function applyPageCount(db: LocalDb, { intent }: Of<"pageCount">) {
+  if (!findBook(db, intent.bookId)) return;
+  const highest = highestPage(db, intent.bookId);
+  if (highest !== null && intent.pageCount < highest) return;
+  db.update(book)
+    .set({ pageCount: intent.pageCount })
+    .where(eq(book.id, intent.bookId))
+    .run();
+}
+
 function applyChange(db: LocalDb, change: Change) {
   switch (change.kind) {
     case "status":
@@ -1429,6 +1534,8 @@ function applyChange(db: LocalDb, change: Change) {
       return applyLend(db, change);
     case "return":
       return applyReturn(db, change);
+    case "pageCount":
+      return applyPageCount(db, change);
   }
 }
 
@@ -1653,6 +1760,7 @@ export function waitingIds(db: LocalDb) {
         change.tables.some((table) => !pulled.has(table)),
     );
   for (const { kind, refs } of unconfirmed) {
+    if (kind === "pageCount") continue;
     if (kind === "lend" || kind === "return") {
       ids.loans.add(refs.loanId);
       continue;
@@ -1671,7 +1779,8 @@ type Attempt =
   | { kind: "finish"; date: string | null }
   | { kind: "reopen"; status: Reopened }
   | { kind: "review" }
-  | { kind: "lend" | "return"; contactName: string; date: string };
+  | { kind: "lend" | "return"; contactName: string; date: string }
+  | { kind: "pageCount"; pageCount: number };
 
 /** A change the server refused, as the "Not sent" list shows it. */
 export type RefusedChange = Attempt & {
@@ -1718,6 +1827,8 @@ function attemptOf(change: Change): Attempt {
         contactName: change.refs.contactName,
         date: change.intent.endedOn,
       };
+    case "pageCount":
+      return { kind: "pageCount", pageCount: change.intent.pageCount };
   }
 }
 

@@ -46,6 +46,7 @@ export default {
       review: "Bewertung und Notiz",
       lend: "Am {{date}} an {{name}} verliehen",
       return: "Am {{date}} als zurückgegeben markiert, Ausleihe mit {{name}}",
+      pageCount: "Seitenzahl auf {{count}} gesetzt",
     },
     reasons: {
       copy_lent: "Jemand anderes hat dieses Exemplar inzwischen verliehen.",
@@ -62,6 +63,7 @@ export default {
       conflict: "Sie passt nicht mehr zu dem, was der Server hat.",
       badRequest: {
         pages: "Das Buch hat inzwischen weniger Seiten.",
+        pageCount: "Jemand hat eine Seite über dieser Seitenzahl eingetragen.",
         person: "Die Person wurde inzwischen gelöscht.",
         returnDate: "Die Ausleihe beginnt inzwischen nach diesem Datum.",
         other: "Der Server hat die Angaben nicht angenommen.",
