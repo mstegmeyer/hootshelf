@@ -15,7 +15,21 @@ async function setup() {
     (await call("/locations", "POST", { name, parentId })).body as {
       id: string;
     };
-  return { ...app, call, create };
+  type Book = { id: string; copies: { id: string }[] };
+  const addBook = async (title: string, locationId: string) =>
+    (await call("/books", "POST", { title, copy: { locationId } }))
+      .body as Book;
+  /** Where each of the book's copies stands now. */
+  const placesOf = async (book: Book) =>
+    (await call(`/books/${book.id}`)).body.copies.map(
+      (c: { location: { path: string[] } | null }) =>
+        c.location?.path.join(" › ") ?? null,
+    );
+  const tree = async () =>
+    (await call("/locations")).body.items.map((l: { path: string[] }) =>
+      l.path.join(" › "),
+    );
+  return { ...app, call, create, addBook, placesOf, tree };
 }
 
 describe("locations", () => {
@@ -131,5 +145,109 @@ describe("locations", () => {
     expect(
       (await call("/locations/missing", "PATCH", { name: "Gone" })).status,
     ).toBe(404);
+  });
+
+  it("deletes a location after moving its copies and locations", async () => {
+    const { call, create, addBook, placesOf, tree } = await setup();
+    const home = await create("Home");
+    const shelf = await create("Shelf", home.id);
+    await create("Top board", shelf.id);
+    const study = await create("Study", home.id);
+    const dune = await addBook("Dune", shelf.id);
+    const momo = await addBook("Momo", shelf.id);
+    const lent = await call("/loans/lent", "POST", {
+      copyId: momo.copies[0]?.id,
+      contact: { name: "Lena" },
+      startedOn: "2026-10-02",
+    });
+    expect(lent.status).toBe(201);
+
+    const res = await call(
+      `/locations/${shelf.id}?moveContentsTo=${study.id}`,
+      "DELETE",
+    );
+    expect(res.status).toBe(204);
+    expect(await placesOf(dune)).toEqual(["Home › Study"]);
+    expect(await placesOf(momo)).toEqual(["Home › Study"]);
+    expect(await tree()).toEqual([
+      "Home",
+      "Home › Study",
+      "Home › Study › Top board",
+    ]);
+  });
+
+  it("deletes into nowhere: copies unplaced, locations at the top", async () => {
+    const { call, create, addBook, placesOf, tree } = await setup();
+    const home = await create("Home");
+    const shelf = await create("Shelf", home.id);
+    await create("Top board", shelf.id);
+    const dune = await addBook("Dune", shelf.id);
+
+    const res = await call(
+      `/locations/${shelf.id}?moveContentsTo=nowhere`,
+      "DELETE",
+    );
+    expect(res.status).toBe(204);
+    expect(await placesOf(dune)).toEqual([null]);
+    expect(await tree()).toEqual(["Home", "Top board"]);
+  });
+
+  it("refuses to move the contents into the location itself", async () => {
+    const { call, create, addBook, tree } = await setup();
+    const home = await create("Home");
+    const shelf = await create("Shelf", home.id);
+    await addBook("Dune", shelf.id);
+
+    for (const to of [home.id, shelf.id]) {
+      const res = await call(
+        `/locations/${home.id}?moveContentsTo=${to}`,
+        "DELETE",
+      );
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({ error: { code: "location_cycle" } });
+      const books = await call(`/locations/${home.id}/move-books`, "POST", {
+        to,
+      });
+      expect(books.status).toBe(409);
+      expect(books.body).toMatchObject({ error: { code: "location_cycle" } });
+    }
+    const missing = await call(
+      `/locations/${home.id}?moveContentsTo=missing`,
+      "DELETE",
+    );
+    expect(missing.status).toBe(404);
+    expect(missing.body).toMatchObject({ error: { code: "not_found" } });
+    expect(await tree()).toEqual(["Home", "Home › Shelf"]);
+  });
+
+  it("moves all books and keeps the locations inside", async () => {
+    const { call, create, addBook, placesOf, tree } = await setup();
+    const home = await create("Home");
+    const shelf = await create("Shelf", home.id);
+    const board = await create("Top board", shelf.id);
+    const study = await create("Study", home.id);
+    const dune = await addBook("Dune", shelf.id);
+    const momo = await addBook("Momo", shelf.id);
+    const rose = await addBook("The Name of the Rose", board.id);
+
+    const res = await call(`/locations/${shelf.id}/move-books`, "POST", {
+      to: study.id,
+    });
+    expect(res).toEqual({ status: 200, body: { moved: 2 } });
+    expect(await placesOf(dune)).toEqual(["Home › Study"]);
+    expect(await placesOf(momo)).toEqual(["Home › Study"]);
+    expect(await placesOf(rose)).toEqual(["Home › Shelf › Top board"]);
+    expect(await tree()).toEqual([
+      "Home",
+      "Home › Shelf",
+      "Home › Shelf › Top board",
+      "Home › Study",
+    ]);
+
+    const unplaced = await call(`/locations/${study.id}/move-books`, "POST", {
+      to: null,
+    });
+    expect(unplaced.body).toEqual({ moved: 2 });
+    expect(await placesOf(dune)).toEqual([null]);
   });
 });

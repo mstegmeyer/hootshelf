@@ -5448,13 +5448,24 @@
     },
     "/api/v1/locations/{id}": {
       "delete": {
-        "description": "Fails with 409 `location_not_empty` while copies or other locations are inside.",
+        "description": "Without `moveContentsTo` the location must be empty: 409 `location_not_empty` while copies or other locations are inside. With it, the copies (lent ones too) and the locations directly inside move there first, in the same step: to another location, or with `nowhere` the copies become unplaced and the locations top-level. An unknown target gives 404 `not_found`, the location itself or one inside it 409 `location_cycle`.",
         "parameters": [
           {
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A location id, or `nowhere`, for what the location holds",
+            "in": "query",
+            "name": "moveContentsTo",
+            "required": false,
+            "schema": {
+              "description": "A location id, or `nowhere`, for what the location holds",
+              "minLength": 1,
               "type": "string"
             }
           }
@@ -5514,7 +5525,7 @@
             "description": "Conflict"
           }
         },
-        "summary": "Delete an empty location",
+        "summary": "Delete a location",
         "tags": ["Locations"]
       },
       "patch": {
@@ -5613,6 +5624,108 @@
           }
         },
         "summary": "Rename or move a location",
+        "tags": ["Locations"]
+      }
+    },
+    "/api/v1/locations/{id}/move-books": {
+      "post": {
+        "description": "Moves every copy standing directly in the location, lent ones too, to `to`, or unplaces them with `null`. The locations inside stay. An unknown `to` gives 404 `not_found`, the location itself or one inside it 409 `location_cycle`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "to": {
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": ["to"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "moved": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["moved"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "How many copies moved"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Move all copies out of a location",
         "tags": ["Locations"]
       }
     },
