@@ -13,6 +13,7 @@ import {
   location,
   reading,
   readingProgress,
+  user,
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { audiobookMissing } from "../audiobooks/store.ts";
@@ -207,6 +208,23 @@ describe("demo seed", () => {
     };
     expect(position.locator).toBe(String(aesop?.time));
     expect(position.fraction).toBeCloseTo((aesop?.time ?? 0) / duration);
+  });
+
+  it("has Ben finish an audiobook earlier in the year", async () => {
+    const { db, request, signIn } = await seeded();
+    const token = (await signIn("ben@example.com", "hootshelf")).token ?? "";
+    const ben = db
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, "ben@example.com"))
+      .get();
+    const res = await request(
+      `/api/v1/statistics?userId=${ben?.id}&year=2026&today=${today}`,
+      { token },
+    );
+    expect(res.status).toBe(200);
+    const { timeListened } = (await res.json()) as { timeListened: number };
+    expect(timeListened).toBeGreaterThan(0);
   });
 
   it("returns the printed books for covers", async () => {

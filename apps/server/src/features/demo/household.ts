@@ -377,6 +377,7 @@ export const finished: Record<Member, [book: string, date: string][]> = {
     ["watchmen", "2026-07-11"],
     ["thrones", "2026-09-19"],
     ["schwarm", "2026-10-25"],
+    [fairyTales, "2026-08-03"],
   ],
   theo: [],
 };
