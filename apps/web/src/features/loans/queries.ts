@@ -1,4 +1,3 @@
-import { fromIsoDate } from "@hootshelf/core";
 import { infiniteQueryOptions, type QueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { invalidate, queryKeys } from "../../lib/query-keys";
@@ -26,16 +25,3 @@ export const fetchCopyLoan = async (copyId: string) =>
 /** Refreshes everything that shows loans: lists, people, books and the library. */
 export const refreshLoans = (queryClient: QueryClient) =>
   invalidate(queryClient, "loans");
-
-/** Whole days from one `YYYY-MM-DD` date to another. */
-export const daysBetween = (from: string, to: string) =>
-  Math.round(
-    (fromIsoDate(to).getTime() - fromIsoDate(from).getTime()) / 86_400_000,
-  );
-
-/** After this many days a loan stands out as a long one. */
-export const longLoanDays = 60;
-
-/** Whether a loan that started on `startedOn` has run for `longLoanDays` or more by `today`. */
-export const isLongLoan = (startedOn: string, today: string) =>
-  daysBetween(startedOn, today) >= longLoanDays;

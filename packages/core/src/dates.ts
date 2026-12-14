@@ -15,3 +15,10 @@ export function fromIsoDate(value: string): Date {
   const [year = 0, month = 1, day = 1] = value.split("-").map(Number);
   return new Date(year, month - 1, day);
 }
+
+/** Whole days from one `YYYY-MM-DD` date to another. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round(
+    (fromIsoDate(to).getTime() - fromIsoDate(from).getTime()) / 86_400_000,
+  );
+}
