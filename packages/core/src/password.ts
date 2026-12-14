@@ -11,10 +11,12 @@ const groupLength = 4;
 
 /**
  * A random password for a new or reset account, 12 characters in groups of
- * four: `xxxx-xxxx-xxxx`. Takes its randomness from `crypto.getRandomValues`,
- * evenly over the alphabet.
+ * four: `xxxx-xxxx-xxxx`. Takes its randomness from `fill`, evenly over the
+ * alphabet.
  */
-export function generatePassword(): string {
+export function generatePassword(
+  fill: (bytes: Uint8Array<ArrayBuffer>) => void,
+): string {
   const count = groups * groupLength;
   // Bytes at or above the largest multiple of the alphabet's length would
   // favour its first characters, so they are drawn again.
@@ -22,7 +24,7 @@ export function generatePassword(): string {
   const chars: string[] = [];
   const bytes = new Uint8Array(count * 2);
   while (chars.length < count) {
-    crypto.getRandomValues(bytes);
+    fill(bytes);
     for (const byte of bytes) {
       if (byte >= limit) continue;
       chars.push(passwordAlphabet.charAt(byte % passwordAlphabet.length));

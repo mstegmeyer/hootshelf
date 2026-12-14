@@ -4,6 +4,7 @@ export { fromIsoDate, todayIso, toIsoDate } from "./dates.ts";
 export { clock, fromParts, toParts } from "./duration.ts";
 export { fold } from "./fold.ts";
 export { normalizeIsbn } from "./isbn.ts";
+export { generatePassword, passwordAlphabet } from "./password.ts";
 export {
   latestOf,
   maxDuration,
