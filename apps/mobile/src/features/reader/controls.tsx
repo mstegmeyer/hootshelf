@@ -63,7 +63,11 @@ export function ReaderSymbol({
   );
 }
 
-/** System glass where it exists; elsewhere a plain view in the palette's glass colour. */
+/**
+ * System glass where it exists; elsewhere a plain view in the palette's glass
+ * colour. The glass also carries that colour as a backing, because its tint
+ * alone leaves a page's text readable through it.
+ */
 function Glass({
   palette,
   style,
@@ -81,6 +85,16 @@ function Glass({
         tintColor={palette.glassTint}
         style={style}
       >
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: palette.glass,
+              borderRadius: StyleSheet.flatten(style)?.borderRadius,
+            },
+          ]}
+        />
         {children}
       </GlassView>
     );
