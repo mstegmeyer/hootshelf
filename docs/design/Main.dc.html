@@ -80,8 +80,15 @@ a{color:#1F6B52}a:hover{color:#174F3D}
 <sc-if value="{{ b.lent }}" hint-placeholder-val="{{ false }}">
 <span style="margin-top: 4px; align-self: flex-start; padding: 0 8px; border-radius: 9px; background: #FBEBD3; color: #8A4B08; font-size: 12px; line-height: 18px; font-weight: 500">Lent to {{ b.where }}</span>
 </sc-if>
+<sc-if value="{{ b.formats }}" hint-placeholder-val="{{ false }}">
+<span style="margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px">
 <sc-if value="{{ b.ebook }}" hint-placeholder-val="{{ false }}">
-<span style="margin-top: 4px; align-self: flex-start; padding: 0 8px; border-radius: 9px; background: #E6E9E3; color: #3C423E; font-size: 12px; line-height: 18px; font-weight: 500">E-book</span>
+<span style="padding: 0 8px; border-radius: 9px; background: #E6E9E3; color: #3C423E; font-size: 12px; line-height: 18px; font-weight: 500">E-book</span>
+</sc-if>
+<sc-if value="{{ b.audiobook }}" hint-placeholder-val="{{ false }}">
+<span style="padding: 0 8px; border-radius: 9px; background: #E6E9E3; color: #3C423E; font-size: 12px; line-height: 18px; font-weight: 500">Audiobook</span>
+</sc-if>
+</span>
 </sc-if>
 </a>
 </sc-for>
@@ -93,9 +100,11 @@ a{color:#1F6B52}a:hover{color:#174F3D}
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1320}}'>
 class Component extends DCLogic {
 renderVals() {
-const shelf = (title, author, bg, where, extra) => Object.assign({ title, author, bg, where, shelved: true, lent: false, ebook: false, read: false, reading: false, pct: '0%' }, extra || {});
+const shelf = (title, author, bg, where, extra) => Object.assign({ title, author, bg, where, shelved: true, lent: false, ebook: false, audiobook: false, read: false, reading: false, pct: '0%' }, extra || {});
+const withFormats = (b) => Object.assign(b, { formats: b.ebook || b.audiobook });
 const lent = (title, author, bg, who) => shelf(title, author, bg, who, { shelved: false, lent: true });
 const file = (title, author, bg, extra) => shelf(title, author, bg, '', Object.assign({ shelved: false, ebook: true }, extra || {}));
+const audio = (title, author, bg, extra) => shelf(title, author, bg, '', Object.assign({ shelved: false, audiobook: true }, extra || {}));
 const read = { read: true };
 return {
 books: [
@@ -110,14 +119,14 @@ shelf('Middlemarch', 'George Eliot', '#5B3A5E', 'Living room · Shelf B'),
 shelf('The Master and Margarita', 'Mikhail Bulgakov', '#262626', 'Study · Desk shelf', read),
 lent('Invisible Cities', 'Italo Calvino', '#A0522D', 'Tobias'),
 shelf('Piranesi', 'Susanna Clarke', '#36514A', 'Bedroom · Nightstand'),
-shelf('Stoner', 'John Williams', '#6B5B4B', 'Living room · Shelf A', read),
+audio("Aesop's Fables", 'Aesop', '#6B5B4B'),
 shelf('Siddhartha', 'Hermann Hesse', '#9A6B1F', 'Lake house · Hallway shelf'),
-file('Frankenstein', 'Mary Shelley', '#3A3F45', read),
+file('Frankenstein', 'Mary Shelley', '#3A3F45', { read: true, audiobook: true }),
 shelf('Pride and Prejudice', 'Jane Austen', '#7A4458', 'Living room · Shelf B'),
 shelf('Moby-Dick', 'Herman Melville', '#1F4A5C', 'Study · Desk shelf'),
 lent('The Trial', 'Franz Kafka', '#4A4A4A', 'Sophie'),
 shelf('The Dispossessed', 'Ursula K. Le Guin', '#6A4A2E', 'Living room · Shelf A', read)
-]
+].map(withFormats)
 };
 }
 }
