@@ -10,6 +10,8 @@ const auth = {
     intro: "Sign in to your household library.",
     submit: "Sign in",
     invalid: "The email or password is incorrect.",
+    forgot:
+      "Forgot your password? Ask the person who manages this library to reset it.",
   },
 };
 

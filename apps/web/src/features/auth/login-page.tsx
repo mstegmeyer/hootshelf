@@ -45,13 +45,17 @@ export function LoginPage() {
       pending={signIn.isPending}
       error={error}
       footer={
-        instance?.demo && (
-          <DemoAccounts
-            demo={instance.demo}
-            disabled={signIn.isPending}
-            onSignIn={(email, password) => signIn.mutate({ email, password })}
-          />
-        )
+        <>
+          {/* A household server sends no emails: an admin resets passwords. */}
+          <p className="text-ink-muted text-sm">{t("login.forgot")}</p>
+          {instance?.demo && (
+            <DemoAccounts
+              demo={instance.demo}
+              disabled={signIn.isPending}
+              onSignIn={(email, password) => signIn.mutate({ email, password })}
+            />
+          )}
+        </>
       }
       onSubmit={(data) =>
         signIn.mutate({

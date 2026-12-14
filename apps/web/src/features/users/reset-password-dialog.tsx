@@ -7,17 +7,19 @@ import {
   DialogContent,
   DialogTrigger,
 } from "../../components/ui/dialog";
-import { Field, FormError } from "../../components/ui/field";
+import { FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { PasswordField, SignInDetails } from "./sign-in-details";
 
 export function ResetPasswordDialog({
   user,
 }: {
-  user: { id: string; name: string };
+  user: { id: string; name: string; email: string };
 }) {
   const { t } = useTranslation(["users", "common"]);
   const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
   const errorMessage = useErrorMessage();
 
   const reset = useMutation({
@@ -30,43 +32,51 @@ export function ResetPasswordDialog({
       ),
   });
 
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    // The password is shown once, after saving, and then forgotten.
+    setPassword("");
+    reset.reset();
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    reset.mutate(String(new FormData(event.currentTarget).get("password")));
+    reset.mutate(password);
   };
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        reset.reset();
-      }}
-    >
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button variant="secondary">{t("resetPassword")}</Button>
       </DialogTrigger>
       <DialogContent
-        title={t("resetTitle", { name: user.name })}
+        title={
+          reset.isSuccess
+            ? t("detailsTitle", { name: user.name })
+            : t("resetTitle", { name: user.name })
+        }
         closeLabel={t("common:form.cancel")}
       >
         {reset.isSuccess ? (
-          <p role="status" className="text-sm">
-            {t("resetDone", { name: user.name })}
-          </p>
+          <>
+            <p role="status" className="text-sm">
+              {t("resetDone", { name: user.name })}
+            </p>
+            <SignInDetails
+              email={user.email}
+              password={reset.variables}
+              onDone={() => changeOpen(false)}
+            />
+          </>
         ) : (
           <form onSubmit={submit} className="flex flex-col gap-4">
             <p className="text-sm">{t("resetSignsOut", { name: user.name })}</p>
-            <Field
+            <PasswordField
               label={t("newPassword")}
-              hint={t("common:form.passwordHint")}
               name="password"
-              type="password"
-              autoComplete="new-password"
-              passwordrules="minlength: 8;"
-              minLength={8}
+              value={password}
+              onValueChange={setPassword}
               autoFocus
-              required
             />
             <FormError>
               {reset.error ? errorMessage(reset.error) : undefined}

@@ -6,13 +6,33 @@ import {
   setupAdmin,
   test,
 } from "../fixtures.ts";
+import { toasts } from "../toast.ts";
 
 const row = (page: Page, email: string) =>
   page.getByRole("listitem").filter({ hasText: email });
 
+type Copied = { copied?: string };
+
+/** Replaces the clipboard with one that keeps what is copied, or refuses. */
+async function stubClipboard(page: Page, works = true) {
+  await page.addInitScript((works) => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) => {
+          if (!works) throw new Error("Not allowed");
+          (window as Copied).copied = text;
+        },
+      },
+    });
+  }, works);
+}
+
+const copied = (page: Page) => page.evaluate(() => (window as Copied).copied);
+
 test("the admin adds a member who can sign in but not manage users", async ({
   page,
 }) => {
+  await stubClipboard(page);
   await setupAdmin(page);
   await page.goto("/library");
   await openAccountMenu(page);
@@ -24,15 +44,44 @@ test("the admin adds a member who can sign in but not manage users", async ({
   await expect(dialog.getByLabel("Name")).toBeFocused();
   await dialog.getByLabel("Name").fill("Ben");
   await dialog.getByLabel("Email").fill("ben@example.com");
-  await dialog.getByLabel("Password").fill("password123");
+  const password = dialog.getByLabel("Password", { exact: true });
+  await expect(password).toHaveValue("");
+  await dialog.getByRole("button", { name: "Generate" }).click();
+  await expect(password).toHaveValue(/^[^-]{4}-[^-]{4}-[^-]{4}$/);
+  await expect(password).toHaveAttribute("type", "password");
+  const show = dialog.getByRole("button", { name: "Show password" });
+  await expect(show).toHaveAttribute("aria-pressed", "false");
+  await show.click();
+  await expect(show).toHaveAttribute("aria-pressed", "true");
+  await expect(password).toHaveAttribute("type", "text");
+  const generated = await password.inputValue();
   await dialog.getByRole("button", { name: "Add user" }).click();
-  await expect(dialog).toBeHidden();
+
+  const details = page.getByRole("dialog", {
+    name: "Sign-in details for Ben",
+  });
+  await expect(details.getByRole("definition")).toHaveText([
+    new URL(page.url()).origin,
+    "ben@example.com",
+    generated,
+  ]);
+  await details.getByRole("button", { name: "Copy" }).click();
+  await expect(toasts(page)).toContainText("Sign-in details copied");
+  expect(await copied(page)).toBe(
+    `Your Hootshelf account: ${new URL(page.url()).origin} · ben@example.com · password ${generated}. You can change the password under Account.`,
+  );
+  await details.getByRole("button", { name: "Done" }).click();
+  await expect(details).toBeHidden();
   await expect(page.getByText("ben@example.com")).toBeVisible();
+
+  await page.getByRole("button", { name: "Add user" }).click();
+  await expect(dialog.getByLabel("Password", { exact: true })).toHaveValue("");
+  await page.keyboard.press("Escape");
 
   await openAccountMenu(page);
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await page.getByLabel("Email").fill("ben@example.com");
-  await page.getByLabel("Password").fill("password123");
+  await page.getByLabel("Password").fill(generated);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/library$/);
 
@@ -51,6 +100,7 @@ test("resetting a member's password signs the member out", async ({
   browser,
   baseURL,
 }) => {
+  await stubClipboard(page, false);
   await setupAdmin(page);
   const member = await createMember(page);
   const memberContext = await browser.newContext({ baseURL });
@@ -67,14 +117,43 @@ test("resetting a member's password signs the member out", async ({
     .click();
   const dialog = page.getByRole("dialog", { name: "New password for Ben" });
   await expect(dialog).toContainText("Ben will be signed out on all devices.");
-  await dialog.getByLabel("New password").fill("another-password");
+  const password = dialog.getByLabel("New password", { exact: true });
+  await expect(password).toBeFocused();
+  await dialog.getByRole("button", { name: "Generate" }).click();
+  await dialog.getByRole("button", { name: "Show password" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  const generated = await password.inputValue();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByRole("status")).toHaveText(
+
+  const details = page.getByRole("dialog", {
+    name: "Sign-in details for Ben",
+  });
+  await expect(details.getByRole("status")).toHaveText(
     "The password for Ben was changed.",
   );
+  await expect(details.getByRole("definition")).toHaveText([
+    new URL(page.url()).origin,
+    member.email,
+    generated,
+  ]);
+  await expect(details.getByRole("button", { name: "Copy" })).toBeFocused();
+  // Without a clipboard (plain http), the text shows, selected to copy.
+  await details.getByRole("button", { name: "Copy" }).click();
+  await expect(toasts(page)).toContainText("could not be copied");
+  const text = details.getByLabel("Text to send");
+  await expect(text).toBeFocused();
+  await expect(text).toHaveValue(
+    `Your Hootshelf account: ${new URL(page.url()).origin} · ${member.email} · password ${generated}. You can change the password under Account.`,
+  );
+  await details.getByRole("button", { name: "Done" }).click();
+  await expect(details).toBeHidden();
 
   await memberPage.reload();
   await expect(memberPage).toHaveURL(/\/login$/);
+  await memberPage.getByLabel("Email").fill(member.email);
+  await memberPage.getByLabel("Password").fill(generated);
+  await memberPage.getByRole("button", { name: "Sign in" }).click();
+  await expect(memberPage).toHaveURL(/\/library$/);
   await memberContext.close();
 });
 

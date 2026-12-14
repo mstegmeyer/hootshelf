@@ -29,3 +29,18 @@ test("signing out and in again", async ({ page }) => {
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
 });
+
+test("the sign-in page says who resets a forgotten password", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(
+    page.getByText(
+      "Forgot your password? Ask the person who manages this library to reset it.",
+    ),
+  ).toBeVisible();
+});
