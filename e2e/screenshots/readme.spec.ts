@@ -126,13 +126,17 @@ async function seed(page: Page, ben: APIRequestContext) {
     keyof typeof people,
     APIRequestContext,
   ][]) {
-    for (const [key, date] of finished[name]) {
+    // This library has no audiobooks, so their reads and listens are left out.
+    for (const [key, date] of finished[name].filter(([key]) => ids[key])) {
       await finishBook(member, id(key), date);
     }
-    for (const book of reading.filter((entry) => entry.member === name)) {
+    for (const book of reading.filter(
+      (entry) => entry.member === name && ids[entry.book],
+    )) {
       await setStatus(member, id(book.book), "reading", book.since);
-      for (const [date, page] of book.progress) {
-        await addProgress(member, id(book.book), date, page);
+      for (const [date, at] of book.progress) {
+        if ("page" in at)
+          await addProgress(member, id(book.book), date, at.page);
       }
     }
     for (const entry of wanted.filter((entry) => entry.member === name)) {
