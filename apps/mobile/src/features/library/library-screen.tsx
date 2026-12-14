@@ -96,6 +96,11 @@ function LibraryGrid() {
       <Stack.SearchBar
         ref={searchBar}
         placeholder={t("searchPlaceholder")}
+        // iOS: keep the field shown under the large title instead of
+        // hiding it until the list is pulled down. "stacked" stops iOS 26
+        // from folding it into the toolbar, which would crowd the buttons.
+        hideWhenScrolling={false}
+        placement="stacked"
         onChangeText={(event) =>
           changeLibraryQuery({ q: event.nativeEvent.text })
         }
