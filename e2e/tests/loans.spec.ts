@@ -283,3 +283,74 @@ test("the loans page in German", async ({ page }) => {
       .getByText("Hat 1 deiner Bücher"),
   ).toBeVisible();
 });
+
+/** Whether the scroll box around each table of the page scrolls sideways. */
+const tablesScrollSideways = (page: Page) =>
+  page
+    .getByRole("table")
+    .evaluateAll((tables) =>
+      tables.map(
+        (table) =>
+          (table.parentElement?.scrollWidth ?? 0) >
+          (table.parentElement?.clientWidth ?? 0),
+      ),
+    );
+
+test("the loans tables fit without scrolling sideways", async ({
+  page,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  const home = await createLocation(page, "Lake house");
+  const shelf = await createLocation(page, "Hallway shelf", home.id);
+  const books = [
+    ["The Left Hand of Darkness", "Ursula K. Le Guin"],
+    ["The Name of the Rose", "Umberto Eco"],
+    ["Invisible Cities", "Italo Calvino"],
+  ];
+  for (const [title, author] of books) {
+    const book = await createBook(page, {
+      title: title ?? "",
+      authors: [author ?? ""],
+      copy: { locationId: shelf.id, format: "hardcover" },
+    });
+    await lendCopy(page, book.copies[0]?.id ?? "", { name: `${author} Jr.` });
+  }
+  await createBook(page, {
+    title: "Klara and the Sun",
+    authors: ["Kazuo Ishiguro"],
+    borrowedFrom: { name: "Sophie" },
+    borrowedOn: "2026-10-28",
+  });
+  const momo = await createBook(page, { title: "Momo", copy: {} });
+  const old = await lendCopy(page, momo.copies[0]?.id ?? "", {
+    name: "Lena K.",
+  });
+  await returnLoan(page, old.id);
+  await page.goto("/loans");
+  const lent = section(page, /^Lent out/);
+  await expect(
+    lent.getByRole("link", { name: "Invisible Cities" }),
+  ).toBeVisible();
+
+  if (isMobile) {
+    // The phone lists loans as cards, not tables.
+    await expect(page.getByRole("table")).toHaveCount(0);
+    await expect(lent.getByRole("listitem")).toHaveCount(3);
+    return;
+  }
+
+  for (const language of ["en", "de"]) {
+    await page.evaluate((l) => localStorage.setItem("language", l), language);
+    for (const width of [1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 720 });
+      await page.reload();
+      await expect(page.getByRole("table")).toHaveCount(3);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      expect(
+        await tablesScrollSideways(page),
+        `${language} at ${width} px`,
+      ).toEqual([false, false, false]);
+    }
+  }
+});
