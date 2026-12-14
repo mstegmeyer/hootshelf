@@ -2107,6 +2107,215 @@
         "tags": ["Books"]
       }
     },
+    "/api/v1/books/genre": {
+      "post": {
+        "description": "Gives every one of the books the genre `genreId` (null: none). `changed` counts the books whose genre was another. An unknown book or genre gives 404 `not_found`, and nothing changes then.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "bookIds": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 500,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "genreId": {
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": ["bookIds", "genreId"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "changed": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["changed"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The genre is set"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Set the genre of several books",
+        "tags": ["Books"]
+      }
+    },
+    "/api/v1/books/move-copies": {
+      "post": {
+        "description": "Moves every copy of the books to `to` (null: no location), lent copies too, since their location is where they come back to. With `from`, only the copies in that location or a location inside it move. `moved` counts the copies moved; `skipped` lists the books without such a copy, e.g. one owned only as an e-book or audiobook. An unknown book or location gives 404 `not_found`, and nothing moves then.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "bookIds": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 500,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": ["bookIds", "to"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "moved": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["moved", "skipped"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The copies moved"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Move the copies of several books",
+        "tags": ["Books"]
+      }
+    },
     "/api/v1/books/suggestions": {
       "get": {
         "description": "Books the household owns whose title or authors come close to `q`, for a library search with a typo: every word of three or more letters must be near a word of the book's title or authors (exactly for three letters, one edit for four to seven, two for eight or more; the last word may also be the start of one), in any order. Best first, at most 5; books that `GET /books` finds with `q` are left out.",
