@@ -38,6 +38,11 @@ const common = {
     minutesUnit: "min",
     secondsUnit: "s",
   },
+  toast: {
+    label: "Notification",
+    region: "Notifications ({hotkey})",
+    close: "Dismiss",
+  },
   errors: {
     generic: "Something went wrong. Please try again.",
     network: "The server cannot be reached.",
