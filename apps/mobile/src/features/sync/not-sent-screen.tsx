@@ -161,6 +161,8 @@ function attempt(
       return change.date === null
         ? t("notSent.attempts.finishUndated")
         : t("notSent.attempts.finish", { date: day(change.date) });
+    case "reopen":
+      return t("notSent.attempts.reopen");
     case "lend":
     case "return":
       return t(`notSent.attempts.${change.kind}`, {
@@ -170,7 +172,7 @@ function attempt(
   }
 }
 
-// The codes the server answers these five requests with. Where one code has
+// The codes the server answers these six requests with. Where one code has
 // several causes, the kind of change tells which it was. `conflict` and
 // `bad_request` stand for several rules on servers before 1.0.
 function reason(
@@ -188,6 +190,8 @@ function reason(
       return t("reading:refused.notReading");
     case "already_finished":
       return t("reading:refused.finished");
+    case "not_finished":
+      return t("reading:refused.notFinished");
     case "ends_before_start":
       return t("notSent.reasons.badRequest.returnDate");
     case "copy_lent":

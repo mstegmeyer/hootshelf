@@ -90,6 +90,7 @@ const reading = {
     finished: "A finished book cannot be abandoned.",
     beyondEnd: "The audiobook is only {{total}} long.",
     invalid: "Check the page numbers.",
+    notFinished: "The book is no longer marked as read.",
   },
   tabs: {
     label: "Reading lists",

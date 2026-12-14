@@ -39,6 +39,7 @@ const sync = {
       progress: "Reached page {{page}} on {{date}}",
       finish: "Finished on {{date}}",
       finishUndated: "Finished, date not known",
+      reopen: "Undid marking it as read",
       lend: "Lent to {{name}} on {{date}}",
       return: "Marked returned on {{date}}, loan with {{name}}",
     },

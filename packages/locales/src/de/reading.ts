@@ -93,6 +93,7 @@ export default {
     finished: "Ein beendetes Buch kann nicht abgebrochen werden.",
     beyondEnd: "Das Hörbuch ist nur {{total}} lang.",
     invalid: "Prüf die Seitenzahlen.",
+    notFinished: "Das Buch ist nicht mehr als gelesen markiert.",
   },
   tabs: {
     label: "Leselisten",

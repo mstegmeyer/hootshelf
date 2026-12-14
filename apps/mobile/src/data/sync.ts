@@ -238,6 +238,13 @@ function send(api: ReturnType<typeof createApi>, change: QueuedChange) {
         json,
       });
     }
+    case "reopen": {
+      const { bookId, ...json } = change.intent;
+      return api.reading.books[":bookId"].reopen.$post({
+        param: { bookId },
+        json,
+      });
+    }
     case "lend":
       return api.loans.lent.$post({ json: change.intent });
     case "return": {

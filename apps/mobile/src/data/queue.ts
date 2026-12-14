@@ -5,7 +5,13 @@
 // features/loans/service.ts with the same ids, so once the server accepted a
 // change, the next pull brings the rows the phone already shows.
 
-import { dayEntry, fold, maxDuration, raisesProgress } from "@hootshelf/core";
+import {
+  dayEntry,
+  fold,
+  maxDuration,
+  raisesProgress,
+  type UndoFinish,
+} from "@hootshelf/core";
 import {
   and,
   asc,
@@ -41,6 +47,7 @@ type ApiBodies = {
   status: InferRequestType<ReadingBook["$put"]>["json"];
   progress: InferRequestType<ReadingBook["progress"]["$post"]>["json"];
   finish: InferRequestType<ReadingBook["finish"]["$post"]>["json"];
+  reopen: InferRequestType<ReadingBook["reopen"]["$post"]>["json"];
   lend: InferRequestType<Api["loans"]["lent"]["$post"]>["json"];
   return: InferRequestType<Api["loans"][":id"]["return"]["$post"]>["json"];
 };
@@ -48,6 +55,8 @@ type ApiBodies = {
 type ReadingStatus = (typeof reading.$inferSelect)["status"];
 export type ActiveStatus = Exclude<ReadingStatus, "read">;
 type Seen = { id: string; status: ReadingStatus } | null;
+/** The statuses undoing a finish gives back. */
+type Reopened = Extract<UndoFinish, { kind: "reopen" }>["status"];
 type ContactInput = { id: string } | { name: string };
 
 // What each change asks of the server: the request's body, and the book or
@@ -80,6 +89,11 @@ type Intents = {
     id: string;
     ifCurrent: Seen;
   } & ApiBodies["finish"];
+  reopen: {
+    bookId: string;
+    status: Reopened;
+    ifCurrent: { id: string; status: "read" };
+  } & ApiBodies["reopen"];
   lend: {
     copyId: string;
     contact: ContactInput;
@@ -105,6 +119,8 @@ type Refs = {
    * its own id for it.
    */
   finish: About & { readingId: string; progressId: string };
+  /** `readingId`: the read-through that gets its status from before back. */
+  reopen: About & { readingId: string };
   /**
    * `contactId` names a person the server finds or makes by name, on the
    * phone only, until the next pull brings the server's.
@@ -152,6 +168,8 @@ export type RefusalCode =
   | "beyond_end"
   /** Abandoning a finished book. */
   | "finished"
+  /** Undoing a finish on a book that is no longer marked as read. */
+  | "not_finished"
   | "copy_lent"
   | "returned"
   | "ends_before_start";
@@ -309,15 +327,16 @@ function lastWaiting(
 
 /**
  * The waiting change a change of the book's reading builds on: the newest
- * status or finish of that book, which made the read-through what the change
- * expects.
+ * status, finish or reopen of that book, which made the read-through what the
+ * change expects.
  */
 const readingParent = (db: LocalDb, userId: string, bookId: string) =>
   lastWaiting(
     db,
     userId,
     (c) =>
-      (c.kind === "status" || c.kind === "finish") && c.refs.bookId === bookId,
+      (c.kind === "status" || c.kind === "finish" || c.kind === "reopen") &&
+      c.refs.bookId === bookId,
   );
 
 /** Stores the change, applies it and tells subscribers, all or nothing. */
@@ -666,6 +685,143 @@ export function finishBook(
   }).refs.readingId;
 }
 
+/** What undoing a finish did, or that it needs the server. */
+export type FinishUndone =
+  /** The finish was still waiting: it is gone, and the copy is as before. */
+  | "discarded"
+  /** A reopen is queued and shown. */
+  | "queued"
+  /**
+   * Nothing changed: the finish made the read-through and was sent, or is
+   * being sent, and only the server can clear it (`DELETE` of the status).
+   */
+  | "needs-server";
+
+/** The waiting finish that made `readingId` read, the newest when several. */
+function waitingFinish(
+  db: LocalDb,
+  userId: string,
+  bookId: string,
+  readingId: string,
+) {
+  const seq = lastWaiting(
+    db,
+    userId,
+    (c) =>
+      c.kind === "finish" &&
+      c.refs.bookId === bookId &&
+      c.refs.readingId === readingId,
+  );
+  return seq === null ? undefined : (rowOf(db, seq) as Of<"finish">);
+}
+
+const hasDependants = (db: LocalDb, seq: number) =>
+  db
+    .select({ seq: queuedChange.seq })
+    .from(queuedChange)
+    .where(
+      and(eq(queuedChange.state, "waiting"), eq(queuedChange.dependsOn, seq)),
+    )
+    .get() !== undefined;
+
+/**
+ * Whether forgetting the waiting finish can give the copy back as it was:
+ * no run is sending it, nothing builds on it, and the read-through had no
+ * end before, so finishing lost nothing.
+ */
+const isTakeBack = (db: LocalDb, change: Of<"finish">) =>
+  !change.sending &&
+  !hasDependants(db, change.seq) &&
+  (change.intent.ifCurrent === null ||
+    change.intent.ifCurrent.status === "want" ||
+    change.intent.ifCurrent.status === "reading");
+
+/**
+ * Takes the local effect of a finish back that `isTakeBack` allows: the
+ * read-through it made goes with its entries, or the one it changed gets its
+ * status back without its end and its final entry. A page count it saved on
+ * the book goes too.
+ */
+function revertFinish(db: LocalDb, { intent, refs }: Of<"finish">) {
+  if (intent.ifCurrent === null) {
+    db.delete(readingProgress)
+      .where(eq(readingProgress.readingId, intent.id))
+      .run();
+    db.delete(reading).where(eq(reading.id, intent.id)).run();
+  } else {
+    db.update(reading)
+      .set({ status: intent.ifCurrent.status, endedOn: null })
+      .where(eq(reading.id, refs.readingId))
+      .run();
+    db.delete(readingProgress)
+      .where(eq(readingProgress.id, refs.progressId))
+      .run();
+  }
+  if (intent.pageCount !== undefined) {
+    db.update(book)
+      .set({ pageCount: null })
+      .where(
+        and(eq(book.id, refs.bookId), eq(book.pageCount, intent.pageCount)),
+      )
+      .run();
+  }
+}
+
+/**
+ * Undoes marking a book as read, as `undoFinish` in core planned it from the
+ * status before. While the finish still waits and nothing builds on it, it
+ * is forgotten: nothing is sent and the copy is as before. Otherwise a
+ * `reopen` is queued, building on the finish when that still waits. A
+ * read-through the finish made can then only be cleared by the server, which
+ * the answer `needs-server` leaves to the caller.
+ */
+export function undoFinishBook(
+  db: LocalDb,
+  actor: Actor,
+  input: {
+    bookId: string;
+    /** The read-through the finish marked as read. */
+    readingId: string;
+    undo: NonNullable<UndoFinish>;
+  },
+): FinishUndone {
+  const done = db.transaction((tx): FinishUndone => {
+    const found = requireBook(tx, input.bookId);
+    const current = currentReading(tx, actor.userId, found.id);
+    if (current?.id !== input.readingId || current.status !== "read") {
+      throw new LocalRefusal("not_finished");
+    }
+    const finish = waitingFinish(tx, actor.userId, found.id, current.id);
+    if (finish && isTakeBack(tx, finish)) {
+      tx.delete(queuedChange).where(eq(queuedChange.seq, finish.seq)).run();
+      revertFinish(tx, finish);
+      reapplyWaiting(tx);
+      return "discarded";
+    }
+    if (input.undo.kind === "clear") return "needs-server";
+    const row = tx
+      .insert(queuedChange)
+      .values({
+        kind: "reopen",
+        intent: {
+          bookId: found.id,
+          status: input.undo.status,
+          ifCurrent: { id: current.id, status: "read" },
+        },
+        tables: ["reading", "readingProgress"],
+        refs: { bookId: found.id, title: found.title, readingId: current.id },
+        dependsOn: readingParent(tx, actor.userId, found.id),
+        ...fresh(actor),
+      } satisfies NewChange & ReturnType<typeof fresh>)
+      .returning()
+      .get();
+    applyChange(tx, asChange(row));
+    return "queued";
+  });
+  if (done !== "needs-server") dataChanged();
+  return done;
+}
+
 /** Whether a person exists only because a queued lend made them up. */
 const isMadeUp = (db: LocalDb, contactId: string) =>
   db
@@ -964,6 +1120,34 @@ function isAudiobookOnly(db: LocalDb, bookId: string) {
   );
 }
 
+/**
+ * Deletes the entry finishing added to a read-through, as the server's
+ * `deleteFinalEntry`: dated its finish date, at or beyond the last page or
+ * the end of the audio. Earlier entries stay.
+ */
+function deleteFinalEntry(
+  db: LocalDb,
+  readThrough: { id: string; endedOn: string | null },
+  {
+    pageCount,
+    duration,
+  }: { pageCount: number | null; duration: number | null },
+) {
+  if (!readThrough.endedOn || !(pageCount || duration)) return;
+  db.delete(readingProgress)
+    .where(
+      and(
+        eq(readingProgress.readingId, readThrough.id),
+        eq(readingProgress.date, readThrough.endedOn),
+        or(
+          pageCount ? gte(readingProgress.page, pageCount) : undefined,
+          duration ? gte(readingProgress.time, duration) : undefined,
+        ),
+      ),
+    )
+    .run();
+}
+
 function applyFinish(
   db: LocalDb,
   { intent, refs, userId, queuedAt }: Of<"finish">,
@@ -998,23 +1182,8 @@ function applyFinish(
       .run();
   } else {
     // The final entry follows the finish date when that changes.
-    if (
-      current.status === "read" &&
-      current.endedOn &&
-      (pageCount || duration)
-    ) {
-      db.delete(readingProgress)
-        .where(
-          and(
-            eq(readingProgress.readingId, readingId),
-            eq(readingProgress.date, current.endedOn),
-            or(
-              pageCount ? gte(readingProgress.page, pageCount) : undefined,
-              duration ? gte(readingProgress.time, duration) : undefined,
-            ),
-          ),
-        )
-        .run();
+    if (current.status === "read") {
+      deleteFinalEntry(db, current, { pageCount, duration });
     }
     db.update(reading)
       .set({ status: "read", endedOn: intent.date })
@@ -1045,6 +1214,22 @@ function applyFinish(
       })
       .run();
   }
+}
+
+function applyReopen(db: LocalDb, { intent, refs, userId }: Of<"reopen">) {
+  const found = findBook(db, refs.bookId);
+  if (!found) return;
+  const current = currentReading(db, userId, refs.bookId);
+  // Already applied, as the server sees a change sent again.
+  if (current?.id === intent.ifCurrent.id && current.status === intent.status) {
+    return;
+  }
+  if (!isSeen(current, intent.ifCurrent) || current?.status !== "read") return;
+  deleteFinalEntry(db, current, found);
+  db.update(reading)
+    .set({ status: intent.status, endedOn: null })
+    .where(eq(reading.id, current.id))
+    .run();
 }
 
 /** The person a lend goes to, found or made as the server does. */
@@ -1119,6 +1304,8 @@ function applyChange(db: LocalDb, change: Change) {
       return applyProgress(db, change);
     case "finish":
       return applyFinish(db, change);
+    case "reopen":
+      return applyReopen(db, change);
     case "lend":
       return applyLend(db, change);
     case "return":
@@ -1352,7 +1539,9 @@ export function waitingIds(db: LocalDb) {
       continue;
     }
     ids.readings.add(refs.readingId);
-    if (kind !== "status") ids.progress.add(refs.progressId);
+    if (kind === "progress" || kind === "finish") {
+      ids.progress.add(refs.progressId);
+    }
   }
   return ids;
 }
@@ -1361,6 +1550,7 @@ type Attempt =
   | { kind: "status"; status: ActiveStatus; date: string }
   | { kind: "progress"; page: number | null; time: number | null; date: string }
   | { kind: "finish"; date: string | null }
+  | { kind: "reopen"; status: Reopened }
   | { kind: "lend" | "return"; contactName: string; date: string };
 
 /** A change the server refused, as the "Not sent" list shows it. */
@@ -1392,6 +1582,8 @@ function attemptOf(change: Change): Attempt {
       };
     case "finish":
       return { kind: "finish", date: change.intent.date };
+    case "reopen":
+      return { kind: "reopen", status: change.intent.status };
     case "lend":
       return {
         kind: "lend",
