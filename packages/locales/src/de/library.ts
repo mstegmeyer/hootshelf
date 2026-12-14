@@ -80,7 +80,28 @@ export default {
     bar: "Ausgewählte Bücher",
     count_one: "{{count}} ausgewählt",
     count_other: "{{count}} ausgewählt",
+    move: "Verschieben …",
+    genre: "Genre …",
     selectAll: "Alle angezeigten auswählen",
     cancel: "Abbrechen",
+    moveTitle: "Bücher verschieben",
+    moveTo: "Verschieben nach",
+    noLocation: "Kein Ort",
+    moveFrom: "Verschiebt die Exemplare, die sich in „{{place}}“ befinden.",
+    moveSubmit: "Verschieben",
+    moved_one: "{{count}} Buch verschoben.",
+    moved_other: "{{count}} Bücher verschoben.",
+    skipped_one:
+      "{{count}} Buch ohne Exemplar (nur E-Book oder Hörbuch) bleibt, wie es ist.",
+    skipped_other:
+      "{{count}} Bücher ohne Exemplar (nur E-Book oder Hörbuch) bleiben, wie sie sind.",
+    skippedFrom_one:
+      "{{count}} Buch ohne Exemplar in „{{place}}“ bleibt, wie es ist.",
+    skippedFrom_other:
+      "{{count}} Bücher ohne Exemplar in „{{place}}“ bleiben, wie sie sind.",
+    genreTitle: "Genre festlegen",
+    genreSubmit: "Genre festlegen",
+    genreSet_one: "Genre für {{count}} Buch festgelegt.",
+    genreSet_other: "Genre für {{count}} Bücher festgelegt.",
   },
 } satisfies Translation<"library">;

@@ -360,6 +360,12 @@ export function LibraryPage() {
           <div aria-hidden className="h-32 md:h-20" />
           <SelectionBar
             bookIds={selecting.bookIds}
+            from={
+              selectedLocation && {
+                id: selectedLocation.id,
+                name: formatPath(selectedLocation.path),
+              }
+            }
             onSelectAll={selecting.selectAll}
             onDone={selecting.end}
           />

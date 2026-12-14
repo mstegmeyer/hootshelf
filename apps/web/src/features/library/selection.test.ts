@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selectedShown, toggled, withAll } from "./selection";
+import { moveOutcome, selectedShown, toggled, withAll } from "./selection";
 
 describe("library selection", () => {
   it("toggles a book in and out", () => {
@@ -28,5 +28,16 @@ describe("library selection", () => {
     expect(selectedShown(new Set(["c", "gone", "a"]), ["a", "b", "c"])).toEqual(
       ["a", "c"],
     );
+  });
+
+  it("counts the books moved and those skipped", () => {
+    expect(moveOutcome(["a", "b", "c"], { skipped: ["b"] })).toEqual({
+      moved: 2,
+      skipped: 1,
+    });
+    expect(moveOutcome(["a"], { skipped: [] })).toEqual({
+      moved: 1,
+      skipped: 0,
+    });
   });
 });

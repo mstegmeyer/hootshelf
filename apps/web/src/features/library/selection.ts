@@ -20,3 +20,12 @@ export function withAll(selection: Selection, ids: string[]): Selection {
 export function selectedShown(selection: Selection, shownIds: string[]) {
   return shownIds.filter((id) => selection.has(id));
 }
+
+/** What a move did, in books: how many moved and how many stayed as they were. */
+export function moveOutcome(bookIds: string[], result: { skipped: string[] }) {
+  const skipped = new Set(result.skipped);
+  return {
+    moved: bookIds.filter((id) => !skipped.has(id)).length,
+    skipped: skipped.size,
+  };
+}

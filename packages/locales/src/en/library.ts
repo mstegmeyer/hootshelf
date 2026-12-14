@@ -78,8 +78,29 @@ const library = {
     bar: "Selected books",
     count_one: "{{count}} selected",
     count_other: "{{count}} selected",
+    move: "Move…",
+    genre: "Genre…",
     selectAll: "Select all shown",
     cancel: "Cancel",
+    moveTitle: "Move books",
+    moveTo: "Move to",
+    noLocation: "No location",
+    moveFrom: "Moves the copies that are in {{place}}.",
+    moveSubmit: "Move",
+    moved_one: "Moved {{count}} book.",
+    moved_other: "Moved {{count}} books.",
+    skipped_one:
+      "{{count}} book without a copy (e-book or audiobook only) stayed as it is.",
+    skipped_other:
+      "{{count}} books without a copy (e-book or audiobook only) stayed as they are.",
+    skippedFrom_one:
+      "{{count}} book without a copy in {{place}} stayed as it is.",
+    skippedFrom_other:
+      "{{count}} books without a copy in {{place}} stayed as they are.",
+    genreTitle: "Set the genre",
+    genreSubmit: "Set genre",
+    genreSet_one: "Set the genre of {{count}} book.",
+    genreSet_other: "Set the genre of {{count}} books.",
   },
 };
 

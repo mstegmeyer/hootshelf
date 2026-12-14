@@ -2,6 +2,7 @@ import type { Locator } from "@playwright/test";
 import { createBook, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 import { setStatus } from "../reading.ts";
+import { toasts } from "../toast.ts";
 
 /** The lines the title on a placeholder cover is set in. */
 function coverTitleLines(cover: Locator) {
@@ -323,4 +324,82 @@ test("more books load while scrolling and come back after visiting one", async (
   await page.goBack();
   await expect(page.getByText("45 of 45 shown")).toBeVisible();
   await expect(last).toBeInViewport();
+});
+
+test("several books move to another place and take a genre in one go", async ({
+  page,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  for (const title of ["Dune", "Emma", "Ulysses"]) {
+    await createBook(page, { title, copy: {} });
+  }
+  await page.goto("/library");
+  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
+  await expect(books).toHaveCount(3);
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  const bar = page.getByRole("region", { name: "Selected books" });
+
+  await select.click();
+  await expect(page.getByRole("checkbox")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+
+  await select.click();
+  await page.getByRole("checkbox", { name: "Dune" }).check();
+  // The whole card toggles its book.
+  await books.filter({ hasText: "Emma" }).click();
+  await expect(page.getByRole("checkbox", { name: "Emma" })).toBeChecked();
+  await expect(bar).toContainText("2 selected");
+  if (isMobile) {
+    const tabBar = await page
+      .getByRole("navigation", { name: "Main" })
+      .boundingBox();
+    const barBox = await bar.boundingBox();
+    expect(barBox && tabBar && barBox.y + barBox.height).toBeLessThanOrEqual(
+      tabBar?.y ?? 0,
+    );
+  }
+
+  await bar.getByRole("button", { name: "Move…" }).click();
+  const move = page.getByRole("dialog", { name: "Move books" });
+  await move.getByLabel("Move to").selectOption({ label: "Study" });
+  await move.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(toasts(page)).toContainText("Moved 2 books.");
+  await expect(bar).toHaveCount(0);
+
+  await page.getByRole("button", { name: /^Study/ }).click();
+  await expect(books).toHaveCount(2);
+  await expect(books).toContainText(["Emma", "Dune"]);
+
+  await select.click();
+  await bar.getByRole("button", { name: "Select all shown" }).click();
+  await expect(bar).toContainText("2 selected");
+  await bar.getByRole("button", { name: "Genre…" }).click();
+  const genre = page.getByRole("dialog", { name: "Set the genre" });
+  await genre.getByLabel("Genre").selectOption({ label: "Crime" });
+  await genre.getByRole("button", { name: "Set genre" }).click();
+  await expect(toasts(page)).toContainText("Set the genre of 2 books.");
+
+  await page.goto("/library?genre=none");
+  await expect(books).toHaveCount(1);
+  await expect(books).toContainText(["Ulysses"]);
+  if (isMobile) {
+    await page.getByRole("button", { name: "Sort and filter" }).click();
+    const sheet = page.getByRole("dialog", { name: "Sort and filter" });
+    await sheet
+      .getByRole("radiogroup", { name: "Genre" })
+      .getByRole("radio", { name: "Crime", exact: true })
+      .click();
+    await sheet.getByRole("button", { name: "Done" }).click();
+  } else {
+    await page.getByRole("button", { name: /^Genre/ }).click();
+    await page
+      .getByRole("menuitemradio", { name: "Crime", exact: true })
+      .click();
+  }
+  await expect(books).toHaveCount(2);
+  await expect(books).toContainText(["Emma", "Dune"]);
 });
