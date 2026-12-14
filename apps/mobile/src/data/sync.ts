@@ -2,17 +2,19 @@
 // send the queued changes in order, pull, and put the changes still waiting
 // back on top of what the pull brought.
 
-import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 import { createApi } from "./api.ts";
 import { applyPull, pullRequest, syncFormat } from "./pull.ts";
-import { droppedWhenRefused, reapplyWaiting } from "./queue.ts";
 import {
-  emptyLocalDb,
-  type LocalDb,
-  meta,
-  queuedChange,
-  syncHash,
-} from "./schema.ts";
+  asChange,
+  type QueuedChange,
+  reapplyWaiting,
+  releaseAll,
+  releaseChange,
+  settleChange,
+  takeForSending,
+} from "./queue.ts";
+import { emptyLocalDb, type LocalDb, meta, queuedChange } from "./schema.ts";
 import { dataChanged } from "./version.ts";
 
 /** Where the server is and who is signed in, as `createApi` takes them. */
@@ -29,6 +31,11 @@ const defaultTimeoutMs = 30_000;
 export type SyncResult =
   /** Everything waiting was sent, refused or not, and the copy pulled. */
   | { status: "synced" }
+  /**
+   * The copy was pulled, but changes still wait behind one the server failed
+   * on, now or recently; a later run sends them.
+   */
+  | { status: "held" }
   /** The server could not be reached. */
   | { status: "offline" }
   | { status: "signed-out" }
@@ -192,20 +199,48 @@ const failed = (res: { status: number }): SyncResult =>
 const isTransient = (status: number) =>
   status === 401 || status === 408 || status === 429 || status >= 500;
 
-type Queued = typeof queuedChange.$inferSelect;
+/**
+ * How long a change waits after the server failed on it `failures` times in
+ * a row: half a minute, doubling up to half an hour.
+ */
+export const holdBackMs = (failures: number) =>
+  Math.min(30_000 * 2 ** (failures - 1), 30 * 60_000);
 
-const send = (fetchLimited: typeof fetch, server: Server, change: Queued) =>
-  fetchLimited(`${server.baseUrl}/api/v1${change.path}`, {
-    method: change.method,
-    headers: {
-      Authorization: `Bearer ${server.token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(change.body),
-    credentials: "omit",
-  });
+/** The API call that makes the change on the server. */
+function send(api: ReturnType<typeof createApi>, change: QueuedChange) {
+  switch (change.kind) {
+    case "status": {
+      const { bookId, ...json } = change.intent;
+      return api.reading.books[":bookId"].$put({ param: { bookId }, json });
+    }
+    case "progress": {
+      const { bookId, ...json } = change.intent;
+      return api.reading.books[":bookId"].progress.$post({
+        param: { bookId },
+        json,
+      });
+    }
+    case "finish": {
+      const { bookId, ...json } = change.intent;
+      return api.reading.books[":bookId"].finish.$post({
+        param: { bookId },
+        json,
+      });
+    }
+    case "lend":
+      return api.loans.lent.$post({ json: change.intent });
+    case "return": {
+      const { loanId, ...json } = change.intent;
+      return api.loans[":id"].return.$post({ param: { id: loanId }, json });
+    }
+  }
+}
 
-async function errorOf(res: Response) {
+async function errorOf(res: {
+  status: number;
+  statusText: string;
+  json(): Promise<unknown>;
+}) {
   const body: unknown = await res.json().catch(() => undefined);
   const error =
     body && typeof body === "object" && "error" in body
@@ -217,40 +252,55 @@ async function errorOf(res: Response) {
 }
 
 /**
- * Takes a change out of the waiting ones: gone when sent, kept with the
- * server's error when refused (an automatic progress entry is dropped
- * instead: the person never made it by hand). Either way the next pull brings the tables it
- * touched as the server has them, whatever the server made of it.
+ * What the server's answer to a change means: accepted, refused for good
+ * with its error, or an error that may pass. A 403 is a refusal only when the
+ * API says why, as `demo_locked`: a proxy in front of the server may answer
+ * 403 for a while too.
  */
-function settle(
-  db: LocalDb,
-  change: Queued,
-  error?: { code: string; message: string },
-) {
-  db.transaction((tx) => {
-    tx.delete(syncHash).where(inArray(syncHash.tableName, change.tables)).run();
-    const row = eq(queuedChange.seq, change.seq);
-    if (error) {
-      tx.update(queuedChange)
-        .set({
-          state: "refused",
-          errorCode: error.code,
-          errorMessage: error.message,
-        })
-        .where(row)
-        .run();
-    } else {
-      tx.delete(queuedChange).where(row).run();
-    }
-  });
-  dataChanged();
+async function outcomeOf(res: {
+  ok: boolean;
+  status: number;
+  statusText: string;
+  json(): Promise<unknown>;
+}) {
+  if (res.ok) return { accepted: true } as const;
+  if (res.status === 403) {
+    const error = await errorOf(res);
+    return error.code === "demo_locked"
+      ? ({ refusal: error } as const)
+      : ({ failure: error } as const);
+  }
+  if (isTransient(res.status) || res.status < 400) {
+    return { failure: await errorOf(res) } as const;
+  }
+  return { refusal: await errorOf(res) } as const;
 }
 
 async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
   const wipesBefore = wipes.get(db) ?? 0;
   const wiped = () => (wipes.get(db) ?? 0) !== wipesBefore;
+  // Subscribers hear once, after the run, instead of after every change
+  // it settles and every table it pulls.
+  let changed = false;
+  try {
+    return await sendAndPull(db, server, wiped, () => {
+      changed = true;
+    });
+  } finally {
+    if (changed && !wiped()) dataChanged();
+  }
+}
+
+async function sendAndPull(
+  db: LocalDb,
+  server: Server,
+  wiped: () => boolean,
+  changed: () => void,
+): Promise<SyncResult> {
   const apiOver = (fetchLimited: typeof fetch) =>
     createApi(server.baseUrl, server.token, fetchLimited);
+  // Runs never overlap, so nothing is being sent when one starts.
+  releaseAll(db);
 
   const checked = await reach(server, async (fetchLimited) => {
     const res = await apiOver(fetchLimited).instance.$get();
@@ -273,9 +323,12 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
   // Servers from before the buy link do not report it.
   remember(db, { update: null, buyLink: info?.buyLink === true });
 
+  // Changes are sent in order: one the server failed on holds back the ones
+  // after it, which may build on it, but not the pull.
+  let held = false;
   let after = 0;
   for (;;) {
-    const change = db
+    const row = db
       .select()
       .from(queuedChange)
       .where(
@@ -284,29 +337,43 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
       .orderBy(asc(queuedChange.seq))
       .limit(1)
       .get();
-    if (!change) break;
+    if (!row) break;
+    const change = asChange(row);
     after = change.seq;
-    db.update(queuedChange)
-      .set({ attempts: change.attempts + 1, lastAttemptAt: Date.now() })
-      .where(eq(queuedChange.seq, change.seq))
-      .run();
+    const now = Date.now();
+    if (
+      change.failures > 0 &&
+      now < (change.lastAttemptAt ?? 0) + holdBackMs(change.failures)
+    ) {
+      held = true;
+      break;
+    }
+    takeForSending(db, change, now);
     const sent = await reach(server, async (fetchLimited) => {
-      const res = await send(fetchLimited, server, change);
-      const refusal =
-        !res.ok && !isTransient(res.status) && res.status >= 400
-          ? await errorOf(res)
-          : undefined;
-      return { res, refusal };
+      const res = await send(apiOver(fetchLimited), change);
+      return { status: res.status as number, outcome: await outcomeOf(res) };
     });
     if (wiped()) return signedOut;
-    if (!sent) return unreachable(db);
-    const { res, refusal } = sent;
-    if (res.ok) {
-      settle(db, change);
-      continue;
+    if (!sent) {
+      releaseChange(db, change.seq);
+      return unreachable(db);
     }
-    if (!refusal) return failed(res);
-    settle(db, change, droppedWhenRefused(change) ? undefined : refusal);
+    const { status, outcome } = sent;
+    if (status === 401) {
+      releaseChange(db, change.seq);
+      return signedOut;
+    }
+    changed();
+    if ("failure" in outcome) {
+      releaseChange(db, change.seq, outcome.failure);
+      held = true;
+      break;
+    }
+    settleChange(
+      db,
+      change.seq,
+      "refusal" in outcome ? outcome.refusal : undefined,
+    );
   }
 
   const request = pullRequest(db);
@@ -326,7 +393,6 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
     remember(tx, { syncedAt: Date.now() });
     return names;
   });
-  // applyPull told subscribers before the waiting changes were back on top.
-  if (replaced.length > 0) dataChanged();
-  return { status: "synced" };
+  if (replaced.length > 0) changed();
+  return held ? { status: "held" } : { status: "synced" };
 }

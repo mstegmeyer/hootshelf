@@ -77,7 +77,7 @@ export async function refresh({
     sessionExpired();
   }
   if (
-    result.status === "synced" &&
+    (result.status === "synced" || result.status === "held") &&
     getSession().server === server &&
     getSession().token === token
   ) {

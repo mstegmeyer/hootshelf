@@ -230,17 +230,16 @@ export const meta = sqliteTable("meta", {
 export type ChangeKind = "status" | "progress" | "finish" | "lend" | "return";
 
 /**
- * Changes made on the phone that the server has not accepted yet, one API
- * request each, sent in `seq` order. `body` and `refs` are typed per kind in
- * queue.ts.
+ * Changes made on the phone that the server has not accepted yet, sent in
+ * `seq` order. Each is kept as what the person meant, not as an HTTP request:
+ * `intent` and `refs` are typed per kind in queue.ts, and sync.ts turns the
+ * intent into the API call when it sends it, so a change made before an app
+ * update is sent the way the updated app sends it.
  */
 export const queuedChange = sqliteTable("queued_change", {
   seq: integer("seq").primaryKey(),
   kind: text("kind").$type<ChangeKind>().notNull(),
-  method: text("method").$type<"PUT" | "POST">().notNull(),
-  /** Below `/api/v1`. */
-  path: text("path").notNull(),
-  body: text("body", { mode: "json" }).$type<unknown>().notNull(),
+  intent: text("intent", { mode: "json" }).$type<unknown>().notNull(),
   userId: text("user_id").notNull(),
   /** The synced tables the change writes to, by their name in a pull. */
   tables: text("tables", { mode: "json" })
@@ -249,11 +248,23 @@ export const queuedChange = sqliteTable("queued_change", {
   /** What the change is about, kept for describing it after a refusal. */
   refs: text("refs", { mode: "json" }).$type<unknown>().notNull(),
   state: text("state").$type<"waiting" | "refused">().notNull(),
+  /** Why the server refused it, or why its last attempt failed while it waits. */
   errorCode: text("error_code"),
   errorMessage: text("error_message"),
   queuedAt: integer("queued_at").notNull(),
+  /** How often a run took it for sending, whatever came of it. */
   attempts: integer("attempts").notNull(),
   lastAttemptAt: integer("last_attempt_at"),
+  /** How often in a row the server answered with an error that may pass. */
+  failures: integer("failures").notNull(),
+  /** A run is sending it now, so it must not be rewritten. */
+  sending: integer("sending", { mode: "boolean" }).notNull(),
+  /**
+   * The waiting change this one builds on, such as the status that starts the
+   * read-through it logs progress in; if that one is not accepted, neither is
+   * this one.
+   */
+  dependsOn: integer("depends_on"),
 });
 
 /**
@@ -327,22 +338,77 @@ export const setting = sqliteTable("setting", {
  * of the server, refilled by the next pull; anything that must survive an app
  * update, such as unsent changes, does not belong here.
  */
-const copyTables: SQLiteTable[] = [
-  ...Object.values(syncedTables),
-  syncHash,
-  meta,
-];
+const copyTables: SQLiteTable[] = [...Object.values(syncedTables), syncHash];
 
 /**
- * What only the phone knows, so it is never dropped. Created when missing
- * and otherwise left alone: a change to these columns needs a migration.
+ * What only the phone knows, so it is never dropped: made and changed only by
+ * `keptMigrations`. `meta` is among them so that what the runs found out and
+ * the reading positions' revision outlive a rebuilt copy.
  */
-const keptTables: SQLiteTable[] = [
+export const keptTables: SQLiteTable[] = [
   queuedChange,
   toAdd,
   readingPosition,
   download,
   setting,
+  meta,
+];
+
+type QueuedChangeV1 = {
+  seq: number;
+  kind: ChangeKind;
+  body: string;
+  refs: string;
+} & Record<string, unknown>;
+
+/**
+ * The steps that build the kept tables, in order; `PRAGMA user_version` counts
+ * those a database has run. A step, once shipped, never changes: a change to
+ * the kept tables is a new step at the end. Each writes its SQL out instead of
+ * deriving it from the tables above, which describe only the latest version.
+ */
+export const keptMigrations: ((tx: LocalDb) => void)[] = [
+  // 1: the tables of the 1.0 app, which created them when missing.
+  (tx) => {
+    for (const statement of [
+      `create table if not exists "queued_change" ("seq" integer primary key, "kind" text, "method" text, "path" text, "body" text, "user_id" text, "tables" text, "refs" text, "state" text, "error_code" text, "error_message" text, "queued_at" integer, "attempts" integer, "last_attempt_at" integer)`,
+      `create table if not exists "to_add" ("seq" integer primary key, "isbn13" text, "destination" text, "scanned_at" integer)`,
+      `create table if not exists "reading_position" ("file_id" text primary key, "locator" text, "fraction" real, "reached_at" integer, "sent" integer)`,
+      `create table if not exists "download" ("file_id" text primary key, "book_id" text, "format" text, "how" text, "size" integer, "downloaded_at" integer)`,
+      `create table if not exists "setting" ("key" text primary key, "value" text)`,
+      `create table if not exists "meta" ("key" text primary key, "value" text)`,
+    ]) {
+      tx.run(sql.raw(statement));
+    }
+  },
+  // 2: changes kept as intents instead of requests, with what a run needs to
+  // retry, hold back and cascade them. The book and the loan move from the
+  // path into the intent.
+  (tx) => {
+    tx.run(
+      sql.raw(
+        `create table "queued_change_2" ("seq" integer primary key, "kind" text, "intent" text, "user_id" text, "tables" text, "refs" text, "state" text, "error_code" text, "error_message" text, "queued_at" integer, "attempts" integer, "last_attempt_at" integer, "failures" integer, "sending" integer, "depends_on" integer)`,
+      ),
+    );
+    const rows = tx.all<QueuedChangeV1>(
+      sql.raw(`select * from "queued_change" order by "seq"`),
+    );
+    for (const row of rows) {
+      const body = JSON.parse(row.body) as Record<string, unknown>;
+      const refs = JSON.parse(row.refs) as { bookId: string; loanId?: string };
+      const intent =
+        row.kind === "lend"
+          ? body
+          : row.kind === "return"
+            ? { loanId: refs.loanId, ...body }
+            : { bookId: refs.bookId, ...body };
+      tx.run(
+        sql`insert into "queued_change_2" ("seq", "kind", "intent", "user_id", "tables", "refs", "state", "error_code", "error_message", "queued_at", "attempts", "last_attempt_at", "failures", "sending", "depends_on") values (${row.seq}, ${row.kind}, ${JSON.stringify(intent)}, ${row.user_id}, ${row.tables}, ${row.refs}, ${row.state}, ${row.error_code}, ${row.error_message}, ${row.queued_at}, ${row.attempts}, ${row.last_attempt_at}, 0, 0, null)`,
+      );
+    }
+    tx.run(sql.raw(`drop table "queued_change"`));
+    tx.run(sql.raw(`alter table "queued_change_2" rename to "queued_change"`));
+  },
 ];
 
 function definitionOf(table: SQLiteTable) {
@@ -369,16 +435,25 @@ const statements = copyTables.flatMap(definitionOf);
 // the copy without anyone having to remember to bump a number.
 const schemaVersion = statements.join(";\n");
 
+/** How many of `keptMigrations` the database has run. */
+export const keptVersion = (db: LocalDb) =>
+  db.get<{ user_version: number }>(sql.raw("pragma user_version"))
+    ?.user_version ?? 0;
+
 /**
- * Creates the tables of the copy when missing, after dropping them all when
- * they were made by a different version of this file, and the kept tables.
+ * Runs the steps of `keptMigrations` the database has not run yet, then
+ * creates the tables of the copy when missing, after dropping them all when
+ * they were made by a different version of this file. All or nothing.
  */
 export function prepareLocalDb(db: LocalDb) {
   db.transaction((tx) => {
-    for (const statement of keptTables.flatMap(definitionOf)) {
-      tx.run(sql.raw(statement));
+    const ran = keptVersion(tx);
+    for (const [i, migrate] of keptMigrations.entries()) {
+      if (i >= ran) migrate(tx);
     }
-    for (const statement of definitionOf(meta)) tx.run(sql.raw(statement));
+    if (ran < keptMigrations.length) {
+      tx.run(sql.raw(`pragma user_version = ${keptMigrations.length}`));
+    }
     const stored = tx
       .select({ value: meta.value })
       .from(meta)
@@ -389,11 +464,14 @@ export function prepareLocalDb(db: LocalDb) {
       tx.run(sql.raw(`drop table if exists "${getTableConfig(table).name}"`));
     }
     for (const statement of statements) tx.run(sql.raw(statement));
-    tx.insert(meta).values({ key: "schema", value: schemaVersion }).run();
+    tx.insert(meta)
+      .values({ key: "schema", value: schemaVersion })
+      .onConflictDoUpdate({ target: meta.key, set: { value: schemaVersion } })
+      .run();
   });
 }
 
-/** Empties the copy and the kept tables, as signing out does. */
+/** Empties the copy and the kept tables, as signing out does; their schema stays. */
 export function emptyLocalDb(db: LocalDb) {
   db.transaction((tx) => {
     for (const table of [...copyTables, ...keptTables]) {

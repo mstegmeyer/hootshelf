@@ -1,24 +1,30 @@
 import { createTestApp } from "@hootshelf/server/test";
 import { asc, eq, sql } from "drizzle-orm";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { listContacts } from "./contacts.ts";
 import { librarySummary } from "./library.ts";
 import { listLoans } from "./loans.ts";
 import { pullRequest } from "./pull.ts";
 import {
+  dependsOnRefused,
   discardRefused,
+  discardStuck,
   finishBook,
   lendCopy,
   listRefused,
+  listStuck,
   logProgress,
   returnLoan,
   setReadingStatus,
+  stuckAfter,
   waitingCount,
+  waitingIds,
 } from "./queue.ts";
 import { getMyReading, householdReading } from "./reading.ts";
 import { meta, prepareLocalDb, queuedChange } from "./schema.ts";
-import { sync, syncState, wipe } from "./sync.ts";
+import { holdBackMs, sync, syncState, wipe } from "./sync.ts";
 import { ok, queueHousehold, tablesOf } from "./test/fixture.ts";
+import { subscribe } from "./version.ts";
 
 const setup = () => queueHousehold(createTestApp());
 type Household = Awaited<ReturnType<typeof setup>>;
@@ -37,6 +43,14 @@ async function expectSynced(h: Household) {
   expect(tablesOf(h.db)).toEqual(await h.serverTables());
   expect(waitingCount(h.db)).toBe(0);
 }
+
+const queuedSeqs = (h: Household) =>
+  h.db
+    .select({ seq: queuedChange.seq })
+    .from(queuedChange)
+    .orderBy(asc(queuedChange.seq))
+    .all()
+    .map((row) => row.seq);
 
 const queue = (h: Household) =>
   h.db
@@ -221,6 +235,179 @@ describe("a refused change", () => {
   });
 });
 
+describe("what a refusal takes along", () => {
+  test("changes that build on a refused one are refused without being sent", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    setReadingStatus(db, actor, {
+      bookId: h.books.momo,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    logProgress(db, actor, {
+      bookId: h.books.momo,
+      date: "2026-11-21",
+      page: 40,
+      pageCount: 300,
+    });
+    finishBook(db, actor, { bookId: h.books.momo, date: "2026-11-22" });
+    const loanId = lendCopy(db, actor, {
+      copyId: h.copies.dune,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-20",
+    });
+    returnLoan(db, actor, { loanId, endedOn: "2026-11-22" });
+    logProgress(db, actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 200,
+    });
+    await ok(
+      h.admin.api.reading.books[":bookId"].$put({
+        param: { bookId: h.books.momo },
+        json: { status: "want", date: "2026-11-19" },
+      }),
+    );
+    await ok(
+      h.member.api.loans.lent.$post({
+        json: {
+          copyId: h.copies.dune,
+          contact: { name: "Tom" },
+          startedOn: "2026-11-19",
+        },
+      }),
+    );
+
+    await expectSynced(h);
+    expect(
+      listRefused(db).map((change) => [change.kind, change.error.code]),
+    ).toEqual([
+      ["status", "reading_changed"],
+      ["progress", dependsOnRefused],
+      ["finish", dependsOnRefused],
+      ["lend", "copy_lent"],
+      ["return", dependsOnRefused],
+    ]);
+    expect(queuedReached(h)).toEqual([
+      `PUT /api/v1/reading/books/${h.books.momo}`,
+      "POST /api/v1/loans/lent",
+      `POST /api/v1/reading/books/${h.books.dune}/progress`,
+    ]);
+    expect(getMyReading(db, h.admin.id, h.books.dune)?.current?.page).toBe(200);
+  });
+
+  test("a demo account's refusal is kept, unlike a proxy's 403", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "want",
+      date: "2026-11-20",
+    });
+    h.net.fault = (request) =>
+      isQueued(request)
+        ? Response.json(
+            {
+              error: {
+                code: "demo_locked",
+                message: "Demo accounts cannot be changed",
+              },
+            },
+            { status: 403 },
+          )
+        : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({
+        kind: "status",
+        error: expect.objectContaining({ code: "demo_locked" }),
+      }),
+    ]);
+    expect(getMyReading(h.db, h.admin.id, h.books.momo)?.current).toBeNull();
+  });
+
+  test("stays marked as not confirmed until a pull brings the server's rows", async () => {
+    const h = await setup();
+    const loanId = lendCopy(h.db, h.actor, {
+      copyId: h.copies.dune,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-20",
+    });
+    await ok(
+      h.member.api.loans.lent.$post({
+        json: {
+          copyId: h.copies.dune,
+          contact: { name: "Tom" },
+          startedOn: "2026-11-19",
+        },
+      }),
+    );
+    h.net.fault = (request) =>
+      pathOf(request) === "/api/v1/sync/pull" ? "fail" : undefined;
+
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    expect(listRefused(h.db)).toHaveLength(1);
+    expect(waitingCount(h.db)).toBe(0);
+    expect(waitingIds(h.db).loans).toEqual(new Set([loanId]));
+    expect(listLoans(h.db, "lent").items.map((l) => l.id)).toContain(loanId);
+
+    await expectSynced(h);
+    expect(waitingIds(h.db).loans).toEqual(new Set());
+    expect(listLoans(h.db, "lent").items.map((l) => l.id)).not.toContain(
+      loanId,
+    );
+  });
+});
+
+describe("telling subscribers", () => {
+  test("once per run, after the waiting changes are back on top of the pull", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    setReadingStatus(db, actor, {
+      bookId: h.books.momo,
+      status: "want",
+      date: "2026-11-20",
+    });
+    lendCopy(db, actor, {
+      copyId: h.copies.letters,
+      contact: { id: h.lena },
+      startedOn: "2026-11-20",
+    });
+    logProgress(db, actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 200,
+    });
+    // Another device's entry makes the pull replace the progress table.
+    await ok(
+      h.admin.api.reading.books[":bookId"].progress.$post({
+        param: { bookId: h.books.dune },
+        json: { date: "2026-11-19", page: 150 },
+      }),
+    );
+    h.net.fault = (request) =>
+      pathOf(request).endsWith("/progress") ? 503 : undefined;
+    const seen: (number | null | undefined)[] = [];
+    const unsubscribe = subscribe(() => {
+      seen.push(getMyReading(db, h.admin.id, h.books.dune)?.current?.page);
+    });
+    try {
+      expect(await sync(db, h.server)).toEqual({ status: "held" });
+    } finally {
+      unsubscribe();
+    }
+    expect(seen).toEqual([200]);
+  });
+
+  test("not at all for a run that changed nothing", async () => {
+    const h = await setup();
+    const listener = vi.fn();
+    const unsubscribe = subscribe(listener);
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    unsubscribe();
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
 describe("changes overtaken elsewhere", () => {
   test("late progress joins the read-through finished elsewhere", async () => {
     const h = await setup();
@@ -343,7 +530,7 @@ describe("a pull while changes wait", () => {
 });
 
 describe("a run that stops", () => {
-  test("on a network failure, 401, 429 or 503 keeps the queue in order", async () => {
+  test("on a network failure or 401 keeps the queue in order", async () => {
     const h = await setup();
     const { db, actor } = h;
     setReadingStatus(db, actor, {
@@ -371,23 +558,152 @@ describe("a run that stops", () => {
     ];
     expect(queue(h)).toEqual(left);
 
-    const answers = [
-      [401, { status: "signed-out" }],
-      [429, { status: "server-error", httpStatus: 429 }],
-      [503, { status: "server-error", httpStatus: 503 }],
-    ] as const;
-    for (const [status, result] of answers) {
-      h.net.fault = (request) => (isQueued(request) ? status : undefined);
-      expect(await sync(db, h.server)).toEqual(result);
-      expect(queue(h)).toEqual(left);
-    }
+    h.net.fault = (request) => (isQueued(request) ? 401 : undefined);
+    expect(await sync(db, h.server)).toEqual({ status: "signed-out" });
+    expect(queue(h)).toEqual(left);
     expect(queuedReached(h)).toHaveLength(1);
     expect(getMyReading(db, h.admin.id, h.books.dune)?.current?.page).toBe(200);
     expect(
-      db.select({ attempts: queuedChange.attempts }).from(queuedChange).all(),
-    ).toEqual([{ attempts: 4 }, { attempts: 0 }]);
+      db
+        .select({
+          attempts: queuedChange.attempts,
+          failures: queuedChange.failures,
+          sending: queuedChange.sending,
+        })
+        .from(queuedChange)
+        .all(),
+    ).toEqual([
+      { attempts: 2, failures: 0, sending: false },
+      { attempts: 0, failures: 0, sending: false },
+    ]);
 
     await expectSynced(h);
+  });
+
+  test("on a server error holds the change and those after it back, but pulls", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      let now = Date.parse("2026-11-20T10:00:00Z");
+      vi.setSystemTime(now);
+      const h = await setup();
+      const { db, actor } = h;
+      logProgress(db, actor, {
+        bookId: h.books.dune,
+        date: "2026-11-20",
+        page: 200,
+      });
+      lendCopy(db, actor, {
+        copyId: h.copies.letters,
+        contact: { id: h.lena },
+        startedOn: "2026-11-20",
+      });
+      await ok(
+        h.admin.api.reading.books[":bookId"].$put({
+          param: { bookId: h.books.momo },
+          json: { status: "want", date: "2026-11-19" },
+        }),
+      );
+      const failing = [503, 429, 403, 500];
+      h.net.fault = (request) =>
+        pathOf(request).endsWith("/progress") ? failing[0] : undefined;
+
+      expect(await sync(db, h.server)).toEqual({ status: "held" });
+      expect(queue(h)).toEqual([
+        { kind: "progress", state: "waiting" },
+        { kind: "lend", state: "waiting" },
+      ]);
+      expect(getMyReading(db, h.admin.id, h.books.momo)?.current?.status).toBe(
+        "want",
+      );
+      expect(getMyReading(db, h.admin.id, h.books.dune)?.current?.page).toBe(
+        200,
+      );
+      expect(queuedReached(h)).toEqual([]);
+
+      // Within the hold-back nothing is sent, not even what follows.
+      h.net.fault = () => undefined;
+      expect(await sync(db, h.server)).toEqual({ status: "held" });
+      expect(queuedReached(h)).toEqual([]);
+
+      // A proxy's 403 is an error that may pass, like a 5xx.
+      for (const [i, status] of failing.slice(1).entries()) {
+        now += holdBackMs(i + 1);
+        vi.setSystemTime(now);
+        h.net.fault = (request) =>
+          pathOf(request).endsWith("/progress") ? status : undefined;
+        expect(await sync(db, h.server)).toEqual({ status: "held" });
+      }
+      expect(listStuck(db)).toEqual([
+        expect.objectContaining({
+          kind: "progress",
+          page: 200,
+          failures: 4,
+          error: { code: "test", message: "Answered by the test" },
+        }),
+      ]);
+      expect(listRefused(db)).toEqual([]);
+
+      now += holdBackMs(4);
+      vi.setSystemTime(now);
+      await expectSynced(h);
+      expect(listStuck(db)).toEqual([]);
+      expect(queuedReached(h)).toEqual([
+        `POST /api/v1/reading/books/${h.books.dune}/progress`,
+        "POST /api/v1/loans/lent",
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("a stuck change can be discarded, with what builds on it", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    setReadingStatus(db, actor, {
+      bookId: h.books.momo,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    logProgress(db, actor, {
+      bookId: h.books.momo,
+      date: "2026-11-20",
+      page: 30,
+      pageCount: 300,
+    });
+    setReadingStatus(db, actor, {
+      bookId: h.books.letters,
+      status: "want",
+      date: "2026-11-20",
+    });
+    db.update(queuedChange)
+      .set({ failures: stuckAfter, lastAttemptAt: Date.now() })
+      .where(eq(queuedChange.seq, queuedSeqs(h)[0] ?? 0))
+      .run();
+    expect(await sync(db, h.server)).toEqual({ status: "held" });
+    const [stuck] = listStuck(db);
+    expect(stuck).toEqual(
+      expect.objectContaining({ kind: "status", status: "reading" }),
+    );
+
+    discardStuck(db, stuck?.id ?? 0);
+    expect(listStuck(db)).toEqual([]);
+    expect(listRefused(db)).toEqual([
+      expect.objectContaining({
+        kind: "progress",
+        page: 30,
+        error: expect.objectContaining({ code: dependsOnRefused }),
+      }),
+    ]);
+    expect(queue(h)).toEqual([
+      { kind: "progress", state: "refused" },
+      { kind: "status", state: "waiting" },
+    ]);
+
+    await expectSynced(h);
+    expect(queuedReached(h)).toEqual([
+      `PUT /api/v1/reading/books/${h.books.letters}`,
+    ]);
+    expect(getMyReading(db, h.admin.id, h.books.momo)?.current).toBeNull();
   });
 
   test("when the server is unreachable or its pull fails, sends what it can", async () => {
@@ -841,10 +1157,21 @@ describe("overlapping runs", () => {
     const h = await setup();
     const pull = holdFirstPull(h);
     const first = sync(h.db, h.server);
-    first.catch(() => prepareLocalDb(h.db));
+    // As a new app version would: the copy is rebuilt when its schema changed.
+    first.catch(() => {
+      h.db.delete(meta).where(eq(meta.key, "schema")).run();
+      prepareLocalDb(h.db);
+    });
     await pull.reached;
     const second = sync(h.db, h.server);
-    h.db.run(sql`drop table meta`);
+    // The pull brings this, and finds no table to write it to.
+    await ok(
+      h.admin.api.reading.books[":bookId"].$put({
+        param: { bookId: h.books.momo },
+        json: { status: "want", date: "2026-11-19" },
+      }),
+    );
+    h.db.run(sql`drop table reading`);
     pull.release();
 
     await expect(first).rejects.toThrow();

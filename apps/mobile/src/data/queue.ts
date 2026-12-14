@@ -1,10 +1,21 @@
 // Changes the user can make offline. Each is applied to the local copy at
-// once and kept as the API request that makes it on the server. The local
+// once and kept as an intent that sync.ts turns into the API call that makes
+// it on the server. The local
 // effect follows the rules of apps/server/src/features/reading/service.ts and
 // features/loans/service.ts with the same ids, so once the server accepted a
 // change, the next pull brings the rows the phone already shows.
 
-import { and, asc, count, desc, eq, gte, isNull, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  or,
+} from "drizzle-orm";
 import type { InferRequestType } from "hono/client";
 import type { createApi } from "./api.ts";
 import { dayEntry, raisesProgress } from "./auto-progress.ts";
@@ -20,6 +31,7 @@ import {
   queuedChange,
   reading,
   readingProgress,
+  syncHash,
 } from "./schema.ts";
 import { latestEntry, maxDuration } from "./share.ts";
 import { dataChanged } from "./version.ts";
@@ -39,16 +51,20 @@ export type ActiveStatus = Exclude<ReadingStatus, "read">;
 type Seen = { id: string; status: ReadingStatus } | null;
 type ContactInput = { id: string } | { name: string };
 
-// The API makes everything a replay needs optional; the queue always sends
-// it. Intersecting with the API's types still checks every body against them.
-type Bodies = {
+// What each change asks of the server: the request's body, and the book or
+// loan its path names. The API makes everything a replay needs optional; the
+// queue always sends it. Intersecting with the API's types still checks every
+// body against them.
+type Intents = {
   status: {
+    bookId: string;
     status: ActiveStatus;
     date: string;
     id: string;
     ifCurrent: Seen;
   } & ApiBodies["status"];
   progress: {
+    bookId: string;
     date: string;
     page?: number;
     time?: number;
@@ -59,6 +75,7 @@ type Bodies = {
     automatic?: true;
   } & ApiBodies["progress"];
   finish: {
+    bookId: string;
     date: string | null;
     pageCount?: number;
     id: string;
@@ -71,7 +88,7 @@ type Bodies = {
     note: string | null;
     id: string;
   } & ApiBodies["lend"];
-  return: { endedOn: string } & ApiBodies["return"];
+  return: { loanId: string; endedOn: string } & ApiBodies["return"];
 };
 
 type About = { bookId: string; title: string };
@@ -100,18 +117,25 @@ type Refs = {
 type NewChange = {
   [K in ChangeKind]: {
     kind: K;
-    method: "PUT" | "POST";
-    path: string;
-    body: Bodies[K];
+    intent: Intents[K];
     tables: (typeof queuedChange.$inferSelect)["tables"];
     refs: Refs[K];
+    dependsOn: number | null;
   };
 }[ChangeKind];
 
-type Change = Omit<typeof queuedChange.$inferSelect, "kind" | "body" | "refs"> &
+/** A queued change with its intent and refs typed by its kind. */
+export type QueuedChange = Omit<
+  typeof queuedChange.$inferSelect,
+  "kind" | "intent" | "refs"
+> &
   NewChange;
 
-const asChange = (row: typeof queuedChange.$inferSelect) => row as Change;
+/** Types a row of the queue by its kind. */
+export const asChange = (row: typeof queuedChange.$inferSelect) =>
+  row as QueuedChange;
+
+type Change = QueuedChange;
 
 /** Who makes changes on this phone, and how ids are made for them. */
 export type Actor = { userId: string; newId: () => string };
@@ -163,9 +187,6 @@ const isTime = (value: number) =>
 const isLength = (value: number) =>
   Number.isInteger(value) && value >= 1 && value <= maxDuration;
 
-const readingPath = (bookId: string) =>
-  `/reading/books/${encodeURIComponent(bookId)}`;
-
 const findBook = (db: LocalDb, bookId: string) =>
   db
     .select({
@@ -208,6 +229,10 @@ const readingOwner = (db: LocalDb, id: string) =>
     .from(reading)
     .where(eq(reading.id, id))
     .get();
+
+const loanCopy = (db: LocalDb, loanId: string) =>
+  db.select({ copyId: loan.copyId }).from(loan).where(eq(loan.id, loanId)).get()
+    ?.copyId;
 
 const activeLoan = (db: LocalDb, copyId: string) =>
   db
@@ -253,6 +278,49 @@ const isBeyondEnd = (
   (page !== undefined && !!totals.pageCount && page > totals.pageCount) ||
   (time !== undefined && !!totals.duration && time > totals.duration);
 
+/** The columns of a change that has not been sent yet. */
+const fresh = (actor: Actor) => ({
+  userId: actor.userId,
+  state: "waiting" as const,
+  queuedAt: Date.now(),
+  attempts: 0,
+  failures: 0,
+  sending: false,
+});
+
+/** The newest waiting change of the user that `matches`, by its `seq`. */
+function lastWaiting(
+  db: LocalDb,
+  userId: string,
+  matches: (change: Change) => boolean,
+) {
+  return (
+    db
+      .select()
+      .from(queuedChange)
+      .where(
+        and(eq(queuedChange.state, "waiting"), eq(queuedChange.userId, userId)),
+      )
+      .orderBy(desc(queuedChange.seq))
+      .all()
+      .map(asChange)
+      .find(matches)?.seq ?? null
+  );
+}
+
+/**
+ * The waiting change a change of the book's reading builds on: the newest
+ * status or finish of that book, which made the read-through what the change
+ * expects.
+ */
+const readingParent = (db: LocalDb, userId: string, bookId: string) =>
+  lastWaiting(
+    db,
+    userId,
+    (c) =>
+      (c.kind === "status" || c.kind === "finish") && c.refs.bookId === bookId,
+  );
+
 /** Stores the change, applies it and tells subscribers, all or nothing. */
 function enqueue<C extends NewChange>(
   db: LocalDb,
@@ -263,13 +331,7 @@ function enqueue<C extends NewChange>(
     const prepared = prepare(tx);
     const row = tx
       .insert(queuedChange)
-      .values({
-        ...prepared,
-        userId: actor.userId,
-        state: "waiting",
-        queuedAt: Date.now(),
-        attempts: 0,
-      })
+      .values({ ...prepared, ...fresh(actor) })
       .returning()
       .get();
     applyChange(tx, asChange(row));
@@ -302,9 +364,8 @@ export function setReadingStatus(
       (current.status === "abandoned" && input.status === "want");
     return {
       kind: "status",
-      method: "PUT",
-      path: readingPath(found.id),
-      body: {
+      intent: {
+        bookId: found.id,
         status: input.status,
         date: input.date,
         id,
@@ -316,6 +377,7 @@ export function setReadingStatus(
         title: found.title,
         readingId: creates ? id : current.id,
       },
+      dependsOn: readingParent(tx, actor.userId, found.id),
     };
   }).refs.readingId;
 }
@@ -368,9 +430,8 @@ export function logProgress(
     const id = actor.newId();
     return {
       kind: "progress",
-      method: "POST",
-      path: `${readingPath(found.id)}/progress`,
-      body: {
+      intent: {
+        bookId: found.id,
         date: input.date,
         ...(page === undefined ? { time } : { page }),
         id,
@@ -386,6 +447,7 @@ export function logProgress(
         readingId: current.id,
         progressId: id,
       },
+      dependsOn: readingParent(tx, actor.userId, found.id),
     };
   }).refs.progressId;
 }
@@ -486,7 +548,31 @@ export function logTimeReached(
   });
 }
 
-/** Queues an automatic entry, or rewrites the waiting one of the same entry, unless a run already took it (it raised `attempts` before sending); applies it to the local copy and returns its id. */
+/** The waiting automatic changes of an entry, oldest first. */
+const waitingAutomatic = (db: LocalDb, progressId: string) =>
+  db
+    .select()
+    .from(queuedChange)
+    .where(
+      and(eq(queuedChange.state, "waiting"), eq(queuedChange.kind, "progress")),
+    )
+    .orderBy(asc(queuedChange.seq))
+    .all()
+    .map(asChange)
+    .filter(
+      (change): change is Of<"progress"> =>
+        change.kind === "progress" &&
+        change.refs.automatic === true &&
+        change.refs.progressId === progressId,
+    );
+
+/**
+ * Queues an automatic entry, or rewrites the waiting change of the same entry
+ * unless a run is sending it (`sending`); applies it to the local copy and
+ * returns its id. A raise made while the change is being sent is queued as a
+ * second change, which the run folds into the first when that one comes back
+ * unsent (`releaseChange`).
+ */
 function queueAutomaticEntry(
   tx: LocalDb,
   actor: Actor,
@@ -501,28 +587,11 @@ function queueAutomaticEntry(
 ) {
   const { found, current, id, date, reached, added } = entry;
   const bookId = current.bookId;
-  const waitingEntry = tx
-    .select()
-    .from(queuedChange)
-    .where(
-      and(
-        eq(queuedChange.state, "waiting"),
-        eq(queuedChange.kind, "progress"),
-        eq(queuedChange.attempts, 0),
-      ),
-    )
-    .all()
-    .map(asChange)
-    .find(
-      (change) =>
-        change.kind === "progress" &&
-        change.refs.automatic &&
-        change.refs.progressId === id,
-    );
+  const waitingEntry = waitingAutomatic(tx, id).find((c) => !c.sending);
   const row = waitingEntry
     ? tx
         .update(queuedChange)
-        .set({ body: { ...waitingEntry.body, ...reached } })
+        .set({ intent: { ...waitingEntry.intent, ...reached } })
         .where(eq(queuedChange.seq, waitingEntry.seq))
         .returning()
         .get()
@@ -530,9 +599,8 @@ function queueAutomaticEntry(
         .insert(queuedChange)
         .values({
           kind: "progress",
-          method: "POST",
-          path: `${readingPath(bookId)}/progress`,
-          body: {
+          intent: {
+            bookId,
             date,
             ...reached,
             id,
@@ -548,10 +616,8 @@ function queueAutomaticEntry(
             progressId: id,
             automatic: true,
           },
-          userId: actor.userId,
-          state: "waiting",
-          queuedAt: Date.now(),
-          attempts: 0,
+          dependsOn: readingParent(tx, actor.userId, bookId),
+          ...fresh(actor),
         })
         .returning()
         .get();
@@ -580,9 +646,8 @@ export function finishBook(
     const id = actor.newId();
     return {
       kind: "finish",
-      method: "POST",
-      path: `${readingPath(found.id)}/finish`,
-      body: {
+      intent: {
+        bookId: found.id,
         date: input.date,
         id,
         ifCurrent: seenOf(current),
@@ -597,6 +662,7 @@ export function finishBook(
         readingId: current?.id ?? id,
         progressId: actor.newId(),
       },
+      dependsOn: readingParent(tx, actor.userId, found.id),
     };
   }).refs.readingId;
 }
@@ -609,6 +675,24 @@ const isMadeUp = (db: LocalDb, contactId: string) =>
     .where(eq(queuedChange.kind, "lend"))
     .all()
     .some(({ refs }) => (refs as Refs["lend"]).contactId === contactId);
+
+/**
+ * A person as the server can find them later: by name when a queued lend
+ * made them up, since the server never saw that id and the next pull replaces
+ * it with its own.
+ */
+export function lastingContact(
+  db: LocalDb,
+  person: ContactInput,
+): ContactInput {
+  if (!("id" in person) || !isMadeUp(db, person.id)) return person;
+  const known = db
+    .select({ name: contact.name })
+    .from(contact)
+    .where(eq(contact.id, person.id))
+    .get();
+  return known ? { name: known.name } : person;
+}
 
 /**
  * Lends one of the household's copies to a known person or a new name;
@@ -657,11 +741,10 @@ export function lendCopy(
       person = { name: contactName };
     }
     const id = actor.newId();
+    const copyId = input.copyId;
     return {
       kind: "lend",
-      method: "POST",
-      path: "/loans/lent",
-      body: {
+      intent: {
         copyId: input.copyId,
         contact: person,
         startedOn: input.startedOn,
@@ -676,6 +759,12 @@ export function lendCopy(
         contactName,
         ...("name" in person ? { contactId: actor.newId() } : {}),
       },
+      // A return still waiting is what freed the copy.
+      dependsOn: lastWaiting(
+        tx,
+        actor.userId,
+        (c) => c.kind === "return" && loanCopy(tx, c.refs.loanId) === copyId,
+      ),
     };
   }).refs.loanId;
 }
@@ -708,9 +797,7 @@ export function returnLoan(
     }
     return {
       kind: "return",
-      method: "POST",
-      path: `/loans/${encodeURIComponent(input.loanId)}/return`,
-      body: { endedOn: input.endedOn },
+      intent: { loanId: input.loanId, endedOn: input.endedOn },
       tables: ["loan"],
       refs: {
         bookId: found.bookId,
@@ -718,6 +805,11 @@ export function returnLoan(
         loanId: input.loanId,
         contactName: found.contactName,
       },
+      dependsOn: lastWaiting(
+        tx,
+        actor.userId,
+        (c) => c.kind === "lend" && c.refs.loanId === input.loanId,
+      ),
     };
   });
 }
@@ -731,44 +823,44 @@ type Of<K extends ChangeKind> = Extract<Change, { kind: K }>;
 
 function applyStatus(
   db: LocalDb,
-  { body, refs, userId, queuedAt }: Of<"status">,
+  { intent, refs, userId, queuedAt }: Of<"status">,
 ) {
-  if (!findBook(db, refs.bookId) || readingOwner(db, body.id)) return;
+  if (!findBook(db, refs.bookId) || readingOwner(db, intent.id)) return;
   const current = currentReading(db, userId, refs.bookId);
   if (
-    body.ifCurrent &&
-    current?.id === body.ifCurrent.id &&
-    current.status === body.status
+    intent.ifCurrent &&
+    current?.id === intent.ifCurrent.id &&
+    current.status === intent.status
   ) {
     return;
   }
-  if (!isSeen(current, body.ifCurrent)) return;
+  if (!isSeen(current, intent.ifCurrent)) return;
   if (
     !current ||
     current.status === "read" ||
-    (current.status === "abandoned" && body.status === "want")
+    (current.status === "abandoned" && intent.status === "want")
   ) {
-    if (current?.status === "read" && body.status === "abandoned") return;
+    if (current?.status === "read" && intent.status === "abandoned") return;
     db.insert(reading)
       .values({
-        id: body.id,
+        id: intent.id,
         userId,
         bookId: refs.bookId,
-        status: body.status,
-        startedOn: body.status === "reading" ? body.date : null,
-        endedOn: body.status === "abandoned" ? body.date : null,
+        status: intent.status,
+        startedOn: intent.status === "reading" ? intent.date : null,
+        endedOn: intent.status === "abandoned" ? intent.date : null,
         createdAt: Math.max(queuedAt, (current?.createdAt ?? 0) + 1),
       })
       .run();
-  } else if (current.status !== body.status) {
+  } else if (current.status !== intent.status) {
     db.update(reading)
       .set({
-        status: body.status,
+        status: intent.status,
         startedOn:
-          body.status === "reading"
-            ? (current.startedOn ?? body.date)
+          intent.status === "reading"
+            ? (current.startedOn ?? intent.date)
             : current.startedOn,
-        endedOn: body.status === "abandoned" ? body.date : null,
+        endedOn: intent.status === "abandoned" ? intent.date : null,
       })
       .where(eq(reading.id, current.id))
       .run();
@@ -776,7 +868,7 @@ function applyStatus(
 }
 
 function applyProgress(db: LocalDb, change: Of<"progress">) {
-  const { body, refs, userId } = change;
+  const { intent, refs, userId } = change;
   const found = findBook(db, refs.bookId);
   if (!found) return;
   const recorded = db
@@ -786,23 +878,23 @@ function applyProgress(db: LocalDb, change: Of<"progress">) {
       page: readingProgress.page,
     })
     .from(readingProgress)
-    .where(eq(readingProgress.id, body.id))
+    .where(eq(readingProgress.id, intent.id))
     .get();
-  if (body.automatic)
+  if (intent.automatic)
     return applyAutomaticProgress(db, found, recorded, change);
   if (recorded) return;
-  const owner = readingOwner(db, body.readingId);
+  const owner = readingOwner(db, intent.readingId);
   if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
-  if (isInvalidEntry(body, totalsFor(found, body))) return;
-  completePageCount(db, found, body.pageCount);
-  completeDuration(db, found, body.duration);
+  if (isInvalidEntry(intent, totalsFor(found, intent))) return;
+  completePageCount(db, found, intent.pageCount);
+  completeDuration(db, found, intent.duration);
   db.insert(readingProgress)
     .values({
-      id: body.id,
-      readingId: body.readingId,
-      date: body.date,
-      page: body.page ?? null,
-      time: body.time ?? null,
+      id: intent.id,
+      readingId: intent.readingId,
+      date: intent.date,
+      page: intent.page ?? null,
+      time: intent.time ?? null,
     })
     .run();
 }
@@ -825,31 +917,31 @@ function applyAutomaticProgress(
   recorded:
     | { readingId: string; date: string; page: number | null }
     | undefined,
-  { body, refs, userId }: Of<"progress">,
+  { intent, refs, userId }: Of<"progress">,
 ) {
-  const readingId = recorded?.readingId ?? body.readingId;
+  const readingId = recorded?.readingId ?? intent.readingId;
   const owner = readingOwner(db, readingId);
   if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
-  const totals = totalsFor(found, body);
-  if (isInvalidEntry(body, totals)) return;
-  if (recorded && (recorded.page !== null) !== (body.page !== undefined)) {
+  const totals = totalsFor(found, intent);
+  if (isInvalidEntry(intent, totals)) return;
+  if (recorded && (recorded.page !== null) !== (intent.page !== undefined)) {
     return;
   }
-  const date = recorded?.date ?? body.date;
-  const entry = { page: body.page ?? null, time: body.time ?? null };
+  const date = recorded?.date ?? intent.date;
+  const entry = { page: intent.page ?? null, time: intent.time ?? null };
   if (!raisesProgress(progressOf(db, readingId), { date, ...entry }, totals)) {
     return;
   }
-  completePageCount(db, found, body.pageCount);
-  completeDuration(db, found, body.duration);
+  completePageCount(db, found, intent.pageCount);
+  completeDuration(db, found, intent.duration);
   if (recorded) {
     db.update(readingProgress)
       .set(entry)
-      .where(eq(readingProgress.id, body.id))
+      .where(eq(readingProgress.id, intent.id))
       .run();
   } else {
     db.insert(readingProgress)
-      .values({ id: body.id, readingId, date, ...entry })
+      .values({ id: intent.id, readingId, date, ...entry })
       .run();
   }
 }
@@ -875,33 +967,33 @@ function isAudiobookOnly(db: LocalDb, bookId: string) {
 
 function applyFinish(
   db: LocalDb,
-  { body, refs, userId, queuedAt }: Of<"finish">,
+  { intent, refs, userId, queuedAt }: Of<"finish">,
 ) {
   const found = findBook(db, refs.bookId);
-  if (!found || readingOwner(db, body.id)) return;
+  if (!found || readingOwner(db, intent.id)) return;
   const current = currentReading(db, userId, refs.bookId);
-  const seen = body.ifCurrent;
+  const seen = intent.ifCurrent;
   if (
     seen &&
     current?.id === seen.id &&
     current.status === "read" &&
-    current.endedOn === body.date
+    current.endedOn === intent.date
   ) {
     return;
   }
   if (!isSeen(current, seen)) return;
-  const pageCount = completePageCount(db, found, body.pageCount);
+  const pageCount = completePageCount(db, found, intent.pageCount);
   const { duration } = found;
-  const readingId = current?.id ?? body.id;
+  const readingId = current?.id ?? intent.id;
   if (!current) {
     db.insert(reading)
       .values({
-        id: body.id,
+        id: intent.id,
         userId,
         bookId: refs.bookId,
         status: "read",
         startedOn: null,
-        endedOn: body.date,
+        endedOn: intent.date,
         createdAt: queuedAt,
       })
       .run();
@@ -926,11 +1018,11 @@ function applyFinish(
         .run();
     }
     db.update(reading)
-      .set({ status: "read", endedOn: body.date })
+      .set({ status: "read", endedOn: intent.date })
       .where(eq(reading.id, readingId))
       .run();
   }
-  if (!body.date) return;
+  if (!intent.date) return;
   const latest = db
     .select(latestEntry)
     .from(reading)
@@ -949,7 +1041,7 @@ function applyFinish(
       .values({
         id: refs.progressId,
         readingId,
-        date: body.date,
+        date: intent.date,
         [unit === "time" ? "time" : "page"]: total,
       })
       .run();
@@ -976,46 +1068,46 @@ function lendContact(db: LocalDb, person: ContactInput, madeUpId?: string) {
   return madeUpId;
 }
 
-function applyLend(db: LocalDb, { body, refs }: Of<"lend">) {
+function applyLend(db: LocalDb, { intent, refs }: Of<"lend">) {
   const existing = db
     .select({ id: loan.id })
     .from(loan)
-    .where(eq(loan.id, body.id))
+    .where(eq(loan.id, intent.id))
     .get();
   if (existing) return;
   const found = db
     .select({ bookId: copy.bookId })
     .from(copy)
-    .where(eq(copy.id, body.copyId))
+    .where(eq(copy.id, intent.copyId))
     .get();
-  if (!found || activeLoan(db, body.copyId)) return;
-  const contactId = lendContact(db, body.contact, refs.contactId);
+  if (!found || activeLoan(db, intent.copyId)) return;
+  const contactId = lendContact(db, intent.contact, refs.contactId);
   if (!contactId) return;
   db.insert(loan)
     .values({
-      id: body.id,
+      id: intent.id,
       direction: "lent",
       bookId: found.bookId,
-      copyId: body.copyId,
+      copyId: intent.copyId,
       contactId,
-      startedOn: body.startedOn,
+      startedOn: intent.startedOn,
       endedOn: null,
-      note: body.note,
+      note: intent.note,
     })
     .run();
 }
 
-function applyReturn(db: LocalDb, { body, refs }: Of<"return">) {
+function applyReturn(db: LocalDb, { intent, refs }: Of<"return">) {
   const found = db
     .select({ startedOn: loan.startedOn, endedOn: loan.endedOn })
     .from(loan)
     .where(eq(loan.id, refs.loanId))
     .get();
-  if (!found || found.endedOn !== null || body.endedOn < found.startedOn) {
+  if (!found || found.endedOn !== null || intent.endedOn < found.startedOn) {
     return;
   }
   db.update(loan)
-    .set({ endedOn: body.endedOn })
+    .set({ endedOn: intent.endedOn })
     .where(eq(loan.id, refs.loanId))
     .run();
 }
@@ -1036,9 +1128,168 @@ function applyChange(db: LocalDb, change: Change) {
 }
 
 /** Whether a refusal drops the change instead of listing it under "Not sent": automatic progress. */
-export function droppedWhenRefused(change: typeof queuedChange.$inferSelect) {
-  const { kind, refs } = asChange(change);
-  return kind === "progress" && refs.automatic === true;
+const droppedWhenRefused = (change: Change) =>
+  change.kind === "progress" && change.refs.automatic === true;
+
+/** The code of a change refused because one it builds on was not accepted. */
+export const dependsOnRefused = "depends_on_refused";
+
+/** How often in a row the server may fail on a change before it counts as stuck. */
+export const stuckAfter = 3;
+
+const rowOf = (db: LocalDb, seq: number) => {
+  const row = db
+    .select()
+    .from(queuedChange)
+    .where(eq(queuedChange.seq, seq))
+    .get();
+  return row && asChange(row);
+};
+
+/**
+ * A run takes the change for sending: it counts the attempt, and until the
+ * run releases or settles it, `logPageReached` and `logTimeReached` leave it
+ * alone.
+ */
+export function takeForSending(db: LocalDb, change: Change, now: number) {
+  db.update(queuedChange)
+    .set({ attempts: change.attempts + 1, lastAttemptAt: now, sending: true })
+    .where(eq(queuedChange.seq, change.seq))
+    .run();
+}
+
+/**
+ * Gives a change back unsent, when no answer came or `failure`, an error that
+ * may pass, which counts towards holding it back and towards it being stuck.
+ * Raises of the same automatic entry queued while it was out are folded into
+ * it, so that one change waits per entry.
+ */
+export function releaseChange(
+  db: LocalDb,
+  seq: number,
+  failure?: { code: string; message: string },
+) {
+  db.transaction((tx) => {
+    const change = rowOf(tx, seq);
+    if (!change) return;
+    let { intent, tables } = change;
+    if (change.kind === "progress" && change.refs.automatic) {
+      const later = waitingAutomatic(tx, change.refs.progressId).filter(
+        (c) => c.seq > seq,
+      );
+      for (const raise of later) {
+        intent = { ...intent, ...raise.intent };
+        tables = [...new Set([...tables, ...raise.tables])];
+      }
+      if (later.length > 0) {
+        tx.delete(queuedChange)
+          .where(
+            inArray(
+              queuedChange.seq,
+              later.map((c) => c.seq),
+            ),
+          )
+          .run();
+      }
+    }
+    tx.update(queuedChange)
+      .set({
+        intent,
+        tables,
+        sending: false,
+        ...(failure
+          ? {
+              failures: change.failures + 1,
+              errorCode: failure.code,
+              errorMessage: failure.message,
+            }
+          : {}),
+      })
+      .where(eq(queuedChange.seq, seq))
+      .run();
+  });
+}
+
+/** Releases what a run that ended with the app left marked as being sent. */
+export function releaseAll(db: LocalDb) {
+  const sending = db
+    .select({ seq: queuedChange.seq })
+    .from(queuedChange)
+    .where(eq(queuedChange.sending, true))
+    .all();
+  for (const { seq } of sending) releaseChange(db, seq);
+}
+
+/**
+ * Takes the change out of the waiting ones, and when it was not accepted, the
+ * waiting changes that build on it, directly or not: those are refused with
+ * `dependsOnRefused` without being sent. A refused change is kept with its
+ * error for the "Not sent" list, except an automatic entry, which is dropped:
+ * the person never made it by hand. The next pull brings the tables they
+ * touched as the server has them.
+ */
+function takeOut(
+  tx: LocalDb,
+  change: Change,
+  error?: { code: string; message: string },
+) {
+  const pending = [{ change, error }];
+  for (let item = pending.shift(); item; item = pending.shift()) {
+    const { change: next, error: refusal } = item;
+    tx.delete(syncHash).where(inArray(syncHash.tableName, next.tables)).run();
+    const row = eq(queuedChange.seq, next.seq);
+    if (refusal && !droppedWhenRefused(next)) {
+      tx.update(queuedChange)
+        .set({
+          state: "refused",
+          errorCode: refusal.code,
+          errorMessage: refusal.message,
+          sending: false,
+        })
+        .where(row)
+        .run();
+    } else {
+      tx.delete(queuedChange).where(row).run();
+    }
+    if (!refusal) continue;
+    const dependants = tx
+      .select()
+      .from(queuedChange)
+      .where(
+        and(
+          eq(queuedChange.state, "waiting"),
+          eq(queuedChange.dependsOn, next.seq),
+        ),
+      )
+      .orderBy(asc(queuedChange.seq))
+      .all()
+      .map(asChange);
+    for (const dependant of dependants) {
+      pending.push({
+        change: dependant,
+        error: {
+          code: dependsOnRefused,
+          message: "It builds on a change that was not accepted.",
+        },
+      });
+    }
+  }
+}
+
+/**
+ * Settles a change the server answered: gone when accepted, refused with the
+ * server's error otherwise, taking the changes that build on it along. Tells
+ * no subscribers: the run does once it is done.
+ */
+export function settleChange(
+  db: LocalDb,
+  seq: number,
+  refusal?: { code: string; message: string },
+) {
+  db.transaction((tx) => {
+    const change = rowOf(tx, seq);
+    if (change) takeOut(tx, change, refusal);
+  });
 }
 
 const waiting = (db: LocalDb) =>
@@ -1067,9 +1318,10 @@ export function waitingCount(db: LocalDb) {
 }
 
 /**
- * The read-throughs, progress entries and loans that changes still waiting
- * to be sent create or change. A read-through counts when progress waits to
- * be added to it.
+ * The read-throughs, progress entries and loans whose rows in the copy the
+ * server has not confirmed: changes still waiting to be sent create or change
+ * them, or a refused change did and no pull has brought the server's rows
+ * since. A read-through counts when progress waits to be added to it.
  */
 export function waitingIds(db: LocalDb) {
   const ids = {
@@ -1077,7 +1329,25 @@ export function waitingIds(db: LocalDb) {
     progress: new Set<string>(),
     loans: new Set<string>(),
   };
-  for (const { kind, refs } of waiting(db)) {
+  const pulled = new Set(
+    db
+      .select({ name: syncHash.tableName })
+      .from(syncHash)
+      .all()
+      .map((row) => row.name),
+  );
+  const unconfirmed = db
+    .select()
+    .from(queuedChange)
+    .orderBy(asc(queuedChange.seq))
+    .all()
+    .map(asChange)
+    .filter(
+      (change) =>
+        change.state === "waiting" ||
+        change.tables.some((table) => !pulled.has(table)),
+    );
+  for (const { kind, refs } of unconfirmed) {
     if (kind === "lend" || kind === "return") {
       ids.loans.add(refs.loanId);
       continue;
@@ -1103,37 +1373,48 @@ export type RefusedChange = Attempt & {
   error: { code: string; message: string };
 };
 
+/** A waiting change the server failed on `failures` times in a row. */
+export type StuckChange = RefusedChange & { failures: number };
+
 function attemptOf(change: Change): Attempt {
   switch (change.kind) {
     case "status":
       return {
         kind: "status",
-        status: change.body.status,
-        date: change.body.date,
+        status: change.intent.status,
+        date: change.intent.date,
       };
     case "progress":
       return {
         kind: "progress",
-        page: change.body.page ?? null,
-        time: change.body.time ?? null,
-        date: change.body.date,
+        page: change.intent.page ?? null,
+        time: change.intent.time ?? null,
+        date: change.intent.date,
       };
     case "finish":
-      return { kind: "finish", date: change.body.date };
+      return { kind: "finish", date: change.intent.date };
     case "lend":
       return {
         kind: "lend",
         contactName: change.refs.contactName,
-        date: change.body.startedOn,
+        date: change.intent.startedOn,
       };
     case "return":
       return {
         kind: "return",
         contactName: change.refs.contactName,
-        date: change.body.endedOn,
+        date: change.intent.endedOn,
       };
   }
 }
+
+const listed = (change: Change): RefusedChange => ({
+  ...attemptOf(change),
+  id: change.seq,
+  book: { id: change.refs.bookId, title: change.refs.title },
+  queuedAt: change.queuedAt,
+  error: { code: change.errorCode ?? "", message: change.errorMessage ?? "" },
+});
 
 /** The changes the server refused, oldest first. */
 export function listRefused(db: LocalDb): RefusedChange[] {
@@ -1143,16 +1424,18 @@ export function listRefused(db: LocalDb): RefusedChange[] {
     .where(eq(queuedChange.state, "refused"))
     .orderBy(asc(queuedChange.seq))
     .all()
-    .map((row) => {
-      const change = asChange(row);
-      return {
-        ...attemptOf(change),
-        id: change.seq,
-        book: { id: change.refs.bookId, title: change.refs.title },
-        queuedAt: change.queuedAt,
-        error: { code: row.errorCode ?? "", message: row.errorMessage ?? "" },
-      };
-    });
+    .map((row) => listed(asChange(row)));
+}
+
+/**
+ * The waiting changes the server failed on at least `stuckAfter` times in a
+ * row, oldest first. Until one is sent or discarded, the changes after it
+ * wait behind it.
+ */
+export function listStuck(db: LocalDb): StuckChange[] {
+  return waiting(db)
+    .filter((change) => change.failures >= stuckAfter)
+    .map((change) => ({ ...listed(change), failures: change.failures }));
 }
 
 /**
@@ -1163,5 +1446,26 @@ export function discardRefused(db: LocalDb, id: number) {
   db.delete(queuedChange)
     .where(and(eq(queuedChange.seq, id), eq(queuedChange.state, "refused")))
     .run();
+  dataChanged();
+}
+
+/**
+ * Gives up on a stuck change that no run is sending: it is forgotten, and the
+ * waiting changes that build on it are refused. Its effect stays in the copy
+ * until the next pull, which brings what it touched as the server has it, so
+ * a refresh should follow.
+ */
+export function discardStuck(db: LocalDb, id: number) {
+  db.transaction((tx) => {
+    const change = rowOf(tx, id);
+    if (change?.state !== "waiting" || change.sending) return;
+    // Taken out as refused, so that what builds on it is refused too, and
+    // then forgotten.
+    takeOut(tx, change, {
+      code: "discarded",
+      message: "Discarded on this device.",
+    });
+    tx.delete(queuedChange).where(eq(queuedChange.seq, id)).run();
+  });
   dataChanged();
 }

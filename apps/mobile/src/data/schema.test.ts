@@ -1,17 +1,36 @@
 import { createTestApp } from "@hootshelf/server/test";
-import { eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
+import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { describe, expect, test } from "vitest";
+import { listContacts } from "./contacts.ts";
 import { librarySummary } from "./library.ts";
+import { listLoans } from "./loans.ts";
 import { pullRequest, syncFormat } from "./pull.ts";
-import { setReadingStatus, waitingCount } from "./queue.ts";
+import { reapplyWaiting, setReadingStatus, waitingCount } from "./queue.ts";
+import { getMyReading } from "./reading.ts";
 import {
   book,
+  download,
+  keptMigrations,
+  keptTables,
+  keptVersion,
   meta,
   prepareLocalDb,
+  queuedChange,
+  readingPosition,
   readingProgress,
   setting,
+  toAdd,
 } from "./schema.ts";
-import { localCopy, ok, pullInto, signInAdmin } from "./test/fixture.ts";
+import { sync, syncState } from "./sync.ts";
+import {
+  localCopy,
+  ok,
+  pullInto,
+  queueHousehold,
+  signInAdmin,
+  tablesOf,
+} from "./test/fixture.ts";
 
 async function pulledCopy() {
   const { admin } = await signInAdmin(createTestApp());
@@ -81,6 +100,7 @@ describe("local schema", () => {
   });
 
   test("rebuilds a copy of an older app and keeps what only the phone knows", async () => {
+    // What the runs found and the positions' revision live in `meta`.
     const { db, api } = await pulledCopy();
     const bookId = db.select({ id: book.id }).from(book).get()?.id ?? "";
     setReadingStatus(
@@ -89,6 +109,9 @@ describe("local schema", () => {
       { bookId, status: "want", date: "2026-11-20" },
     );
     db.insert(setting).values({ key: "theme", value: "dark" }).run();
+    db.insert(meta)
+      .values({ key: "sync", value: JSON.stringify({ syncedAt: 1234 }) })
+      .run();
     db.update(meta)
       .set({ value: "tables of format 1" })
       .where(eq(meta.key, "schema"))
@@ -98,8 +121,229 @@ describe("local schema", () => {
     expect(db.select().from(book).all()).toEqual([]);
     expect(waitingCount(db)).toBe(1);
     expect(db.select().from(setting).all()).toHaveLength(1);
+    expect(syncState(db).syncedAt).toBe(1234);
 
     await pullInto(db, api);
     expect(librarySummary(db).books).toBe(1);
+  });
+});
+
+describe("kept tables", () => {
+  test("are built by their migrations as schema.ts describes them", () => {
+    const db = localCopy();
+    expect(keptVersion(db)).toBe(keptMigrations.length);
+    for (const table of keptTables) {
+      const { name, columns } = getTableConfig(table);
+      const built = db.all<{ name: string; type: string; pk: number }>(
+        sql.raw(`pragma table_info("${name}")`),
+      );
+      expect(
+        built.map((c) => [c.name, c.type.toLowerCase(), c.pk > 0]).sort(),
+        name,
+      ).toEqual(columns.map((c) => [c.name, c.getSQLType(), c.primary]).sort());
+    }
+  });
+
+  test("run each migration once", () => {
+    const db = localCopy();
+    db.insert(setting).values({ key: "theme", value: "dark" }).run();
+    prepareLocalDb(db);
+    expect(keptVersion(db)).toBe(keptMigrations.length);
+    expect(db.select().from(setting).all()).toHaveLength(1);
+  });
+
+  test("of the 1.0 app are brought up to date with their rows, and its queue is sent", async () => {
+    const h = await queueHousehold(createTestApp());
+    const { db, books, copies } = h;
+    // The database as the 1.0 app left it: no migration counted, its queue of
+    // HTTP requests, the rest of what only the phone knows, and copy tables
+    // of its own.
+    db.run(sql`drop table "queued_change"`);
+    db.run(sql`pragma user_version = 0`);
+    keptMigrations[0]?.(db);
+    db.update(meta)
+      .set({ value: "tables of the 1.0 app" })
+      .where(eq(meta.key, "schema"))
+      .run();
+    const readingId = crypto.randomUUID();
+    const progressId = crypto.randomUUID();
+    const loanId = crypto.randomUUID();
+    const automaticId = crypto.randomUUID();
+    const duneReading = getMyReading(db, h.admin.id, books.dune)?.current?.id;
+    const v1 = [
+      {
+        kind: "status",
+        method: "PUT",
+        path: `/reading/books/${books.momo}`,
+        body: {
+          status: "reading",
+          date: "2026-11-20",
+          id: readingId,
+          ifCurrent: null,
+        },
+        tables: ["reading"],
+        refs: { bookId: books.momo, title: "Momo", readingId },
+      },
+      {
+        kind: "progress",
+        method: "POST",
+        path: `/reading/books/${books.momo}/progress`,
+        body: {
+          date: "2026-11-21",
+          page: 20,
+          id: progressId,
+          readingId,
+          pageCount: 300,
+        },
+        tables: ["readingProgress", "book"],
+        refs: { bookId: books.momo, title: "Momo", readingId, progressId },
+      },
+      {
+        kind: "progress",
+        method: "POST",
+        path: `/reading/books/${books.dune}/progress`,
+        body: {
+          date: "2026-11-21",
+          page: 250,
+          id: automaticId,
+          readingId: duneReading,
+          automatic: true,
+        },
+        tables: ["readingProgress"],
+        refs: {
+          bookId: books.dune,
+          title: "Dune",
+          readingId: duneReading,
+          progressId: automaticId,
+          automatic: true,
+        },
+      },
+      {
+        kind: "lend",
+        method: "POST",
+        path: "/loans/lent",
+        body: {
+          copyId: copies.dune,
+          contact: { name: "Nina" },
+          startedOn: "2026-11-20",
+          note: null,
+          id: loanId,
+        },
+        tables: ["loan", "contact"],
+        refs: {
+          bookId: books.dune,
+          title: "Dune",
+          loanId,
+          contactName: "Nina",
+          contactId: crypto.randomUUID(),
+        },
+      },
+      {
+        kind: "return",
+        method: "POST",
+        path: `/loans/${h.hobbitLoan}/return`,
+        body: { endedOn: "2026-11-21" },
+        tables: ["loan"],
+        refs: {
+          bookId: books.hobbit,
+          title: "The Hobbit",
+          loanId: h.hobbitLoan,
+          contactName: "Lena",
+        },
+      },
+    ];
+    for (const change of v1) {
+      db.run(
+        sql`insert into "queued_change" ("kind", "method", "path", "body", "user_id", "tables", "refs", "state", "queued_at", "attempts") values (${change.kind}, ${change.method}, ${change.path}, ${JSON.stringify(change.body)}, ${h.admin.id}, ${JSON.stringify(change.tables)}, ${JSON.stringify(change.refs)}, 'waiting', 1, 0)`,
+      );
+    }
+    db.insert(toAdd)
+      .values({
+        isbn13: "9780140328721",
+        destination: { kind: "reading-list" },
+        scannedAt: 2,
+      })
+      .run();
+    db.insert(readingPosition)
+      .values({
+        fileId: "f",
+        locator: "{}",
+        fraction: 0.5,
+        reachedAt: 3,
+        sent: false,
+      })
+      .run();
+    db.insert(download)
+      .values({
+        fileId: "f",
+        bookId: books.dune,
+        format: "epub",
+        how: "hand",
+        size: 4,
+        downloadedAt: 5,
+      })
+      .run();
+    db.insert(setting).values({ key: "theme", value: "dark" }).run();
+    db.insert(meta)
+      .values({ key: "sync", value: JSON.stringify({ syncedAt: 6 }) })
+      .run();
+    const kept = () => ({
+      toAdd: db.select().from(toAdd).all(),
+      positions: db.select().from(readingPosition).all(),
+      downloads: db.select().from(download).all(),
+      settings: db.select().from(setting).all(),
+    });
+    const before = kept();
+
+    prepareLocalDb(db);
+    expect(keptVersion(db)).toBe(keptMigrations.length);
+    expect(kept()).toEqual(before);
+    expect(syncState(db).syncedAt).toBe(6);
+    expect(librarySummary(db).books).toBe(0);
+    expect(
+      db.select().from(queuedChange).orderBy(asc(queuedChange.seq)).all(),
+    ).toEqual(
+      v1.map((change, i) => ({
+        seq: i + 1,
+        kind: change.kind,
+        intent: {
+          ...(change.kind === "return"
+            ? { loanId: h.hobbitLoan }
+            : change.kind === "lend"
+              ? {}
+              : { bookId: change.refs.bookId }),
+          ...change.body,
+        },
+        userId: h.admin.id,
+        tables: change.tables,
+        refs: change.refs,
+        state: "waiting",
+        errorCode: null,
+        errorMessage: null,
+        queuedAt: 1,
+        attempts: 0,
+        lastAttemptAt: null,
+        failures: 0,
+        sending: false,
+        dependsOn: null,
+      })),
+    );
+
+    await pullInto(db, h.admin.api);
+    reapplyWaiting(db);
+    expect(getMyReading(db, h.admin.id, books.momo)?.current?.page).toBe(20);
+    h.net.fault = () => undefined;
+    expect(await sync(db, h.server)).toEqual({ status: "synced" });
+    expect(waitingCount(db)).toBe(0);
+    expect(tablesOf(db)).toEqual(await h.serverTables());
+    expect(getMyReading(db, h.admin.id, books.momo)?.current).toEqual(
+      expect.objectContaining({ id: readingId, status: "reading", page: 20 }),
+    );
+    expect(getMyReading(db, h.admin.id, books.dune)?.current?.page).toBe(250);
+    expect(listContacts(db).map((c) => c.name)).toContain("Nina");
+    expect(listLoans(db, "returned").items.map((l) => l.id)).toEqual([
+      h.hobbitLoan,
+    ]);
+    expect(kept()).toEqual(before);
   });
 });
