@@ -21,7 +21,7 @@ const openSheet = async (page: Page) => {
 test("sorting by title in the sheet survives a reload", async ({ page }) => {
   await seedBooks(page);
   await page.goto("/library");
-  const books = page.getByRole("main").getByRole("listitem");
+  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
   await expect(books).toContainText(["Middlemarch", "Atlas", "Dune"]);
 
   const sheet = await openSheet(page);
@@ -47,7 +47,7 @@ test("a reading status narrows the list and Reset clears it", async ({
   const [dune] = await seedBooks(page);
   await setStatus(page.request, dune?.id ?? "", "reading");
   await page.goto("/library");
-  const books = page.getByRole("main").getByRole("listitem");
+  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
   const button = page.getByRole("button", { name: "Sort and filter" });
   const marker = "Sorting or filters are on";
   await expect(books).toHaveCount(3);

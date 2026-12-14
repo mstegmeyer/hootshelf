@@ -9,6 +9,7 @@ export default {
   lentOut: "{{count}} verliehen",
   search: "Bibliothek durchsuchen",
   searchPlaceholder: "Titel, Autor oder ISBN",
+  bookList: "Bücher",
   gridView: "Rasteransicht",
   listView: "Listenansicht",
   allPlaces: "Alle Orte",

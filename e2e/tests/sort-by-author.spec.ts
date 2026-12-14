@@ -19,7 +19,7 @@ test("sorting by author uses the surname and the Sort as field", async ({
   await page.getByRole("button", { name: /^Sort:/ }).click();
   await page.getByRole("menuitemradio", { name: "Author" }).click();
 
-  const books = page.getByRole("main").getByRole("listitem");
+  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
   await expect(books).toContainText([
     "Foucault's Pendulum",
     "The Neverending Story",

@@ -118,6 +118,8 @@ test("sheets and dialogs keep clear of the safe areas", async ({ page }) => {
 test("the sort and filter sheet fits the phone in German", async ({ page }) => {
   await german(page);
   await setupAdmin(page);
+  // An empty library shows no sorting or filters.
+  await createBook(page, { title: "Dune", copy: {} });
   await page.goto("/library");
   const button = page.getByRole("button", { name: "Sortieren und filtern" });
   expect(await button.boundingBox()).toMatchObject({ width: 44, height: 44 });

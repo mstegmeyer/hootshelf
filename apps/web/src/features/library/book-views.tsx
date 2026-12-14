@@ -40,7 +40,10 @@ const ebookBadge =
 export function BookGrid({ items }: { items: LibraryItem[] }) {
   const { t } = useTranslation("library");
   return (
-    <ul className="grid grid-cols-3 gap-x-3 gap-y-4 md:grid-cols-[repeat(auto-fill,minmax(min(140px,100%),1fr))] md:gap-x-7 md:gap-y-8">
+    <ul
+      aria-label={t("bookList")}
+      className="grid grid-cols-3 gap-x-3 gap-y-4 md:grid-cols-[repeat(auto-fill,minmax(min(140px,100%),1fr))] md:gap-x-7 md:gap-y-8"
+    >
       {items.map((item) => (
         <li key={item.id} className="min-w-0">
           <BookLink
@@ -126,7 +129,7 @@ export function BookList({ items }: { items: LibraryItem[] }) {
           <span>{t("columns.reading")}</span>
           <span className="text-right">{t("columns.pages")}</span>
         </div>
-        <ul>
+        <ul aria-label={t("bookList")}>
           {items.map((item) => (
             <li key={item.id} className="border-border border-t">
               <BookLink
