@@ -53,7 +53,7 @@ export function GridBook({
           </View>
         )}
       </BookCover>
-      <Text style={styles.title} numberOfLines={1}>
+      <Text style={styles.title} numberOfLines={2}>
         {item.title}
       </Text>
       <Text style={styles.author} numberOfLines={1}>
