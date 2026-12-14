@@ -3,6 +3,7 @@
 // answers, each is looked up and confirmed or discarded.
 
 import { asc, count, eq } from "drizzle-orm";
+import { lastingContact } from "./queue.ts";
 import {
   bookIdentifier,
   type LocalDb,
@@ -13,14 +14,25 @@ import { dataChanged } from "./version.ts";
 
 export type ToAddEntry = typeof toAdd.$inferSelect;
 
-/** Puts a scanned book on the list; returns the entry's id. */
+/**
+ * Puts a scanned book on the list; returns the entry's id. A person a queued
+ * lend made up is kept by name, since their id on the phone does not outlive
+ * the next pull.
+ */
 export function keepToAdd(
   db: LocalDb,
   entry: { isbn13: string; destination: ToAddDestination; scannedAt: number },
 ) {
+  const { destination } = entry;
   const { seq } = db
     .insert(toAdd)
-    .values(entry)
+    .values({
+      ...entry,
+      destination:
+        destination.kind === "borrowed"
+          ? { ...destination, contact: lastingContact(db, destination.contact) }
+          : destination,
+    })
     .returning({ seq: toAdd.seq })
     .get();
   dataChanged();

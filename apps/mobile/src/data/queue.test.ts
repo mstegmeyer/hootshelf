@@ -33,6 +33,7 @@ import {
   queueHousehold,
   tablesOf,
 } from "./test/fixture.ts";
+import { getToAdd, keepToAdd } from "./to-add.ts";
 import { subscribe } from "./version.ts";
 
 const setup = () => queueHousehold(createTestApp());
@@ -321,7 +322,7 @@ describe("chains made offline", () => {
       startedOn: "2026-11-11",
     });
     const [, second] = h.db.select().from(queuedChange).all();
-    expect(second?.body).toEqual(
+    expect(second?.intent).toEqual(
       expect.objectContaining({ contact: { name: "Nina" } }),
     );
 
@@ -330,6 +331,91 @@ describe("chains made offline", () => {
       ["Lena", 1],
       ["Nina", 2],
     ]);
+  });
+});
+
+describe("what a change builds on", () => {
+  const dependsOn = (h: Household) =>
+    h.db
+      .select({
+        seq: queuedChange.seq,
+        kind: queuedChange.kind,
+        dependsOn: queuedChange.dependsOn,
+      })
+      .from(queuedChange)
+      .all();
+
+  test("is the waiting status or finish of the book, or the lend of the loan", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    logProgress(h.db, h.actor, {
+      bookId: h.books.momo,
+      date: "2026-11-20",
+      page: 10,
+      pageCount: 300,
+    });
+    logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 200,
+    });
+    finishBook(h.db, h.actor, { bookId: h.books.momo, date: "2026-11-21" });
+    const loanId = lendCopy(h.db, h.actor, {
+      copyId: h.copies.dune,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-20",
+    });
+    returnLoan(h.db, h.actor, { loanId, endedOn: "2026-11-21" });
+    returnLoan(h.db, h.actor, {
+      loanId: h.hobbitLoan,
+      endedOn: "2026-11-21",
+    });
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.hobbit,
+      contact: { id: h.lena },
+      startedOn: "2026-11-22",
+    });
+    const [status, , , finish, lend, , hobbitReturn] = dependsOn(h);
+    expect(dependsOn(h)).toEqual([
+      { seq: status?.seq, kind: "status", dependsOn: null },
+      { seq: expect.any(Number), kind: "progress", dependsOn: status?.seq },
+      { seq: expect.any(Number), kind: "progress", dependsOn: null },
+      { seq: finish?.seq, kind: "finish", dependsOn: status?.seq },
+      { seq: lend?.seq, kind: "lend", dependsOn: null },
+      { seq: expect.any(Number), kind: "return", dependsOn: lend?.seq },
+      { seq: hobbitReturn?.seq, kind: "return", dependsOn: null },
+      { seq: expect.any(Number), kind: "lend", dependsOn: hobbitReturn?.seq },
+    ]);
+    await expectSynced(h);
+  });
+
+  test("is kept as a name for a person a waiting lend made up, on the To add list too", async () => {
+    const h = await setup();
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.dune,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-10",
+    });
+    const nina = listContacts(h.db).find((c) => c.name === "Nina")?.id ?? "";
+    const borrowed = (contact: { id: string }) =>
+      getToAdd(
+        h.db,
+        keepToAdd(h.db, {
+          isbn13: "9780140328721",
+          destination: { kind: "borrowed", contact, borrowedOn: "2026-11-11" },
+          scannedAt: 1,
+        }),
+      )?.destination;
+    expect(borrowed({ id: nina })).toEqual(
+      expect.objectContaining({ contact: { name: "Nina" } }),
+    );
+    expect(borrowed({ id: h.lena })).toEqual(
+      expect.objectContaining({ contact: { id: h.lena } }),
+    );
   });
 });
 
@@ -563,9 +649,13 @@ describe("listening time", () => {
       .insert(queuedChange)
       .values({
         kind: "progress",
-        method: "POST",
-        path: `/reading/books/${h.books.dune}/progress`,
-        body: { date: "2026-11-20", page: 150, id: entryId, readingId },
+        intent: {
+          bookId: h.books.dune,
+          date: "2026-11-20",
+          page: 150,
+          id: entryId,
+          readingId,
+        },
         tables: ["readingProgress"],
         refs: {
           bookId: h.books.dune,
@@ -577,6 +667,8 @@ describe("listening time", () => {
         state: "waiting",
         queuedAt: Date.now(),
         attempts: 0,
+        failures: 0,
+        sending: false,
       })
       .run();
     reapplyWaiting(h.db);
@@ -723,7 +815,7 @@ describe("pages reached in the reader", () => {
       .select()
       .from(queuedChange)
       .all()
-      .map((change) => (change.body as { page: number }).page);
+      .map((change) => (change.intent as { page: number }).page);
   const loggedPages = (h: Household) =>
     (tablesOf(h.db).reading_progress as { date: string; page: number }[])
       .map(({ date, page }) => `${date}:${page}`)
@@ -750,9 +842,10 @@ describe("pages reached in the reader", () => {
         .select()
         .from(queuedChange)
         .all()
-        .map((change) => change.body),
+        .map((change) => change.intent),
     ).toEqual([
       {
+        bookId: h.books.dune,
         date: "2026-11-20",
         page: 125,
         id,
@@ -798,7 +891,7 @@ describe("pages reached in the reader", () => {
         .from(queuedChange)
         .all()
         .filter((change) => change.kind === "progress")
-        .map((change) => [change.body, change.tables]),
+        .map((change) => [change.intent, change.tables]),
     ).toEqual([
       [
         expect.objectContaining({ page: 15, pageCount: 44, automatic: true }),
@@ -935,6 +1028,53 @@ describe("pages reached in the reader", () => {
     expect(loggedPages(h)).toEqual(["2026-11-02:100", "2026-11-20:130"]);
   });
 
+  test("keeps one change for the entry when a raise came while sending it failed", async () => {
+    const h = await setup();
+    const id = reached(h, 120);
+    let raised: string | null | undefined;
+    h.net.fault = (request) => {
+      if (raised !== undefined || !request.url.endsWith("/progress")) {
+        return undefined;
+      }
+      raised = reached(h, 130);
+      return 503;
+    };
+    expect(await sync(h.db, h.server)).toEqual({ status: "held" });
+    expect(raised).toBe(id);
+    const rows = () =>
+      h.db
+        .select()
+        .from(queuedChange)
+        .all()
+        .map(({ intent, attempts, sending }) => ({
+          page: (intent as { page: number }).page,
+          attempts,
+          sending,
+        }));
+    expect(rows()).toEqual([{ page: 130, attempts: 1, sending: false }]);
+
+    // No run is sending it now, so a further raise rewrites it.
+    expect(reached(h, 140)).toBe(id);
+    expect(rows()).toEqual([{ page: 140, attempts: 1, sending: false }]);
+    h.db.update(queuedChange).set({ lastAttemptAt: 0 }).run();
+    await expectSynced(h);
+    expect(loggedPages(h)).toEqual(["2026-11-02:100", "2026-11-20:140"]);
+  });
+
+  test("keeps one change for the entry when a raise came while the network failed", async () => {
+    const h = await setup();
+    reached(h, 120);
+    h.net.fault = (request) => {
+      if (!request.url.endsWith("/progress")) return undefined;
+      reached(h, 135);
+      return "fail";
+    };
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    expect(queuedPages(h)).toEqual([135]);
+    await expectSynced(h);
+    expect(loggedPages(h)).toEqual(["2026-11-02:100", "2026-11-20:135"]);
+  });
+
   test("drops an automatic entry the server refuses, unlike one made by hand", async () => {
     const h = await setup();
     reached(h, 120);
@@ -1021,7 +1161,7 @@ describe("time listened in the player", () => {
         .from(queuedChange)
         .all()
         .filter((change) => change.kind === "progress")
-        .map((change) => (change.body as { time?: number }).time);
+        .map((change) => (change.intent as { time?: number }).time);
     return { ...h, only, length, heard, queuedTimes };
   }
 
@@ -1043,7 +1183,7 @@ describe("time listened in the player", () => {
       .from(queuedChange)
       .all()
       .find((c) => c.kind === "progress");
-    expect(change?.body).toMatchObject({
+    expect(change?.intent).toMatchObject({
       date: "2026-11-20",
       time: second,
       id,
@@ -1073,12 +1213,12 @@ describe("time listened in the player", () => {
     expect(h.queuedTimes()).toEqual([at]);
   });
 
-  test("queues a new entry once the waiting one was taken by a run", async () => {
+  test("queues a new entry while the waiting one is being sent", async () => {
     const h = await listening();
     const first = h.heard(Math.floor(h.length * 0.2));
     h.db
       .update(queuedChange)
-      .set({ attempts: 1 })
+      .set({ attempts: 1, sending: true })
       .where(eq(queuedChange.kind, "progress"))
       .run();
     const further = h.heard(Math.floor(h.length * 0.4));

@@ -8,6 +8,9 @@ const sync = {
     notSent: "Not sent",
     notSentCount_one: "{{count}} change the server refused",
     notSentCount_other: "{{count}} changes the server refused",
+    stuck: "Not getting through",
+    stuckCount_one: "The server keeps failing on {{count}} change",
+    stuckCount_other: "The server keeps failing on {{count}} changes",
     updateApp: "Update the app",
     updateAppHint: "The server needs a newer app to sync.",
     updateServer: "Update the server",
@@ -18,6 +21,13 @@ const sync = {
     intro:
       "The server refused these changes. They stay here until you discard them.",
     empty: "Nothing left. Every change was sent or discarded.",
+    stuck: {
+      title: "Not getting through",
+      intro:
+        "The server failed on these changes several times. The changes made after them wait until they get through or you discard them.",
+      reason: "The server failed {{count}} times in a row ({{code}}).",
+    },
+    refusedTitle: "Refused",
     done: "Done",
     discard: "Discard",
     madeToday: "Made today at {{time}}",
@@ -34,6 +44,8 @@ const sync = {
     },
     reasons: {
       copy_lent: "Someone else lent this copy out in the meantime.",
+      demo_locked: "Demo accounts cannot be changed.",
+      depends_on_refused: "It built on a change that was not sent.",
       reading_changed:
         "Your reading status of this book changed in the meantime, on another device or through a change that was not sent.",
       notFound: {

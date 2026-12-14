@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
-import { listRefused, waitingCount } from "../../data/queue.ts";
+import { listRefused, listStuck, waitingCount } from "../../data/queue.ts";
 import { toAddCount } from "../../data/to-add.ts";
 import { isToday, useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
@@ -37,6 +37,7 @@ export function useAccountMenu() {
   const { offline, update, syncedAt } = useSyncState();
   const waiting = useLocalData(waitingCount);
   const refused = useLocalData(listRefused).length;
+  const stuck = useLocalData(listStuck).length;
   const toAdd = useLocalData(toAddCount);
   const confirmSignOut = useConfirmSignOut();
 
@@ -59,6 +60,15 @@ export function useAccountMenu() {
       key: "waiting",
       icon: "clock.arrow.circlepath",
       title: t("status.waiting", { count: waiting }),
+    });
+  }
+  if (stuck > 0) {
+    lines.push({
+      key: "stuck",
+      icon: "exclamationmark.arrow.triangle.2.circlepath",
+      title: t("status.stuck"),
+      subtitle: t("status.stuckCount", { count: stuck }),
+      onPress: () => router.push("/not-sent"),
     });
   }
   if (refused > 0) {
@@ -93,7 +103,7 @@ export function useAccountMenu() {
   }
 
   const badgeColor =
-    refused > 0 || update !== null
+    refused > 0 || stuck > 0 || update !== null
       ? colors.danger
       : offline || waiting > 0 || toAdd > 0
         ? colors.inkMuted

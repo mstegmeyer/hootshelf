@@ -100,9 +100,10 @@ export async function signInAdmin(server: TestApp) {
  * What the test transport does with a request instead of delivering it:
  * fail as a network does before the server sees it (`fail`) or after the
  * server handled it (`drop`), answer with a status without reaching it, or
- * never answer at all (`hang`) until the request is aborted.
+ * never answer at all (`hang`) until the request is aborted, or answer with
+ * a response of the test's own.
  */
-export type Fault = "fail" | "drop" | "hang" | number;
+export type Fault = "fail" | "drop" | "hang" | number | Response;
 
 /**
  * A `fetch` to the test app that fails where `fault` says and lists the
@@ -129,6 +130,7 @@ export function transport(server: TestApp) {
         });
       }
       if (fault === "fail") throw new TypeError("Network request failed");
+      if (fault instanceof Response) return fault;
       if (typeof fault === "number") {
         return Response.json(
           { error: { code: "test", message: "Answered by the test" } },
