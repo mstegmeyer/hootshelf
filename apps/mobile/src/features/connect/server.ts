@@ -1,7 +1,11 @@
 import type { InferResponseType } from "hono/client";
 import { createApi } from "../../data/api.ts";
 import { syncFormat } from "../../data/pull.ts";
-import { addressProblem, serverOrigin } from "../../data/server-address.ts";
+import {
+  addressProblem,
+  candidateOrigins,
+  serverOrigin,
+} from "../../data/server-address.ts";
 import { type DemoInfo, demoOf } from "../demo/demo.ts";
 
 export type User = { id: string; name: string; role: string };
@@ -51,8 +55,10 @@ const fetchErrorPrefix = "fetch failed: ";
 
 /**
  * Asks the address for `/api/v1/instance`, which every Hootshelf server
- * answers without sign-in. `reason` is undefined when the server did not
- * answer in time.
+ * answers without sign-in. An address typed without a scheme on the local
+ * network is tried with HTTPS, then with HTTP. `reason` is undefined when
+ * the server did not answer in time, and empty when both tries failed to
+ * connect: the system's words then add nothing to the app's message.
  */
 export async function checkServer(
   input: string,
@@ -64,6 +70,24 @@ export async function checkServer(
     return { found: false, problem: "needsHTTPS" };
   }
 
+  const candidates = candidateOrigins(input);
+  let check = await checkOrigin(candidates[0] ?? origin, fetchImpl);
+  for (const next of candidates.slice(1)) {
+    // Only a refused or failed connection tries the next one: a timeout or
+    // an answer from something else means the address is the right one.
+    if (check.found || check.problem !== "unreachable" || !check.reason) break;
+    check = await checkOrigin(next, fetchImpl);
+    if (!check.found && check.problem === "unreachable") {
+      check = { found: false, problem: "unreachable", reason: "" };
+    }
+  }
+  return check;
+}
+
+async function checkOrigin(
+  origin: string,
+  fetchImpl: typeof fetch,
+): Promise<ServerCheck> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), checkTimeoutSeconds * 1000);
   let body: unknown;

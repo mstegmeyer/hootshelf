@@ -41,6 +41,20 @@ export function serverOrigin(input: string): string | undefined {
   return `${parsed.scheme}://${parsed.host}${port}`;
 }
 
+/**
+ * The origins to try for what the user typed, in order. Without a scheme the
+ * address is tried with `https://` and, on the local network only, then with
+ * `http://`, since most home servers speak plain HTTP. A typed scheme is the
+ * only candidate. Empty for an address that makes no sense.
+ */
+export function candidateOrigins(input: string): string[] {
+  const origin = serverOrigin(input);
+  const parsed = parseOrigin(input);
+  if (origin === undefined || parsed === undefined) return [];
+  if (input.includes("://") || !isLocalNetwork(parsed.host)) return [origin];
+  return [origin, origin.replace(/^https:/, "http:")];
+}
+
 /** Name suffixes reserved or conventional for home networks. */
 export const homeDomains = [
   "home.arpa",

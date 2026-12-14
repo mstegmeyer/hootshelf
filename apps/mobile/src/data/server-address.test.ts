@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   addressProblem,
+  candidateOrigins,
   homeDomains,
   isLocalNetwork,
   serverOrigin,
@@ -235,5 +236,34 @@ describe("addressProblem", () => {
     expect(
       addressProblem(serverOrigin("http://NAS.LAN") ?? ""),
     ).toBeUndefined();
+  });
+});
+
+describe("candidateOrigins", () => {
+  test("tries https, then http, for a local host without a scheme", () => {
+    expect(candidateOrigins("localhost:3917")).toEqual([
+      "https://localhost:3917",
+      "http://localhost:3917",
+    ]);
+    expect(candidateOrigins("192.168.1.20:3000")).toEqual([
+      "https://192.168.1.20:3000",
+      "http://192.168.1.20:3000",
+    ]);
+  });
+  test("tries only a typed scheme", () => {
+    expect(candidateOrigins("http://192.168.1.20:3000")).toEqual([
+      "http://192.168.1.20:3000",
+    ]);
+    expect(candidateOrigins("https://nas.local")).toEqual([
+      "https://nas.local",
+    ]);
+  });
+  test("tries only https for a host outside the local network", () => {
+    expect(candidateOrigins("books.example.net")).toEqual([
+      "https://books.example.net",
+    ]);
+  });
+  test("has no candidate for an invalid address", () => {
+    expect(candidateOrigins("ftp://nas.local")).toEqual([]);
   });
 });
