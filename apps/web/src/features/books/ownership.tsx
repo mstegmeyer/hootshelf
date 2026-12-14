@@ -4,6 +4,7 @@ import { cn } from "../../lib/cn";
 import { PersonPicker } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { LocationSelect } from "../locations/location-select";
+import { NewPlaceButton } from "../locations/new-place-button";
 import { copyFormat } from "./copy-dialogs";
 
 export const ownershipKinds = ["library", "borrowed", "reading-list"] as const;
@@ -87,19 +88,27 @@ export function OwnershipFieldset({
             t("add.readingList"),
           )}
         </div>
-        <LocationSelect
-          aria-label={t("add.shelf")}
-          noneLabel={t("add.noLocation")}
-          value={value.locationId}
-          disabled={value.kind !== "library"}
-          onChange={(event) =>
-            onChange({ ...value, locationId: event.target.value })
-          }
+        <div
           className={cn(
-            "w-full sm:col-start-2 sm:row-start-1",
+            "flex min-w-0 gap-2 sm:col-start-2 sm:row-start-1",
             value.kind !== "library" && "max-sm:hidden",
           )}
-        />
+        >
+          <LocationSelect
+            aria-label={t("add.shelf")}
+            noneLabel={t("add.noLocation")}
+            value={value.locationId}
+            disabled={value.kind !== "library"}
+            onChange={(event) =>
+              onChange({ ...value, locationId: event.target.value })
+            }
+            className="w-full flex-1"
+          />
+          <NewPlaceButton
+            disabled={value.kind !== "library"}
+            onCreated={(locationId) => onChange({ ...value, locationId })}
+          />
+        </div>
         {value.kind === "borrowed" && (
           <div className="sm:col-start-2 sm:row-start-2">
             <PersonPicker

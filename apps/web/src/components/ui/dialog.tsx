@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { cn } from "../../lib/cn";
 
 export const Dialog = Primitive.Root;
@@ -26,12 +26,19 @@ export function DialogContent({
   title,
   closeLabel,
   layout = "center",
+  initialFocus,
   className,
   children,
 }: {
   title: string;
   closeLabel: string;
   layout?: keyof typeof layouts;
+  /**
+   * The field that takes the cursor when the dialog opens. Unlike a field's
+   * `autoFocus` it also holds in a dialog opened from another one, whose
+   * focus trap would otherwise take the cursor back.
+   */
+  initialFocus?: RefObject<HTMLElement | null>;
   className?: string;
   children: ReactNode;
 }) {
@@ -40,6 +47,11 @@ export function DialogContent({
       <Primitive.Overlay className="fixed inset-0 z-50 bg-ink/40" />
       <Primitive.Content
         aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          if (!initialFocus?.current) return;
+          event.preventDefault();
+          initialFocus.current.focus();
+        }}
         className={cn(
           "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2*max(16px,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-[calc(100vw-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-2xl bg-surface px-6 py-6 sm:px-8 sm:py-7",
           layouts[layout],
