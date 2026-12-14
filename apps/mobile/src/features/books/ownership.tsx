@@ -1,12 +1,10 @@
 import { toIsoDate } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
-import { listLocations } from "../../data/locations.ts";
 import type { copy } from "../../data/schema.ts";
 import { colors } from "../../theme.ts";
-import { useLocalData } from "../../use-local-data.ts";
 import { type PersonChoice, PersonPicker } from "../contacts/person-picker.tsx";
-import { formatPath } from "../locations/path.ts";
+import { LocationRow } from "../locations/location-row.tsx";
 import { ChoiceRow } from "../shell/choice-row.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 
@@ -55,7 +53,6 @@ export function OwnershipFields({
   onChange: (value: Ownership) => void;
 }) {
   const { t } = useTranslation("books");
-  const locations = useLocalData(listLocations);
 
   return (
     <View style={styles.fields}>
@@ -74,16 +71,10 @@ export function OwnershipFields({
       </View>
       {value.kind === "library" && (
         <>
-          <ChoiceRow
+          <LocationRow
             label={t("add.shelf")}
+            noneLabel={t("add.noLocation")}
             value={value.locationId}
-            choices={[
-              { value: null, label: t("add.noLocation") },
-              ...locations.map((node) => ({
-                value: node.id,
-                label: formatPath(node.path),
-              })),
-            ]}
             onChange={(locationId) => onChange({ ...value, locationId })}
           />
           <FormatRow

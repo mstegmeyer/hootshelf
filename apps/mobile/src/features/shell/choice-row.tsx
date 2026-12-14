@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../theme.ts";
-import { showActionMenu } from "./action-menu";
+import { type MenuAction, showActionMenu } from "./action-menu";
 import { Chevron } from "./chevron.tsx";
 
 type Choice<T> = { value: T; label: string };
@@ -16,21 +16,31 @@ export function ChoiceRow<T>({
   value,
   choices,
   onChange,
+  extraActions,
+  menuMessage,
 }: {
   label: string;
   value: T;
   choices: Choice<T>[];
   onChange: (value: T) => void;
+  /** Extra actions shown after the choices, such as creating a new entry. */
+  extraActions?: MenuAction[];
+  /** Shown in the menu header when an action is disabled. */
+  menuMessage?: string;
 }) {
   const { t } = useTranslation("common");
   const chosen = choices.find((choice) => choice.value === value);
   const open = () =>
     showActionMenu({
       title: label,
-      actions: choices.map((choice) => ({
-        label: choice.label,
-        onPress: () => onChange(choice.value),
-      })),
+      message: menuMessage,
+      actions: [
+        ...choices.map((choice) => ({
+          label: choice.label,
+          onPress: () => onChange(choice.value),
+        })),
+        ...(extraActions ?? []),
+      ],
       cancel: t("form.cancel"),
     });
 
