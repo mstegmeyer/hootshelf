@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -956,6 +956,93 @@ describe("changing several books at once", () => {
       expect(res.body).toMatchObject({ error: { code: "not_found" } });
     }
     expect(await titles("genre=none")).toEqual(["One"]);
+  });
+});
+
+describe("removing books", () => {
+  it("removes every copy and file and deletes the books", async () => {
+    const { db, paths, call, addBook, lend, titles } = await setup();
+    const one = await addBook({ title: "One", isbns: ["9780156001311"] });
+    await call(`/books/${one.id}/copies`, "POST", {});
+    const two = await addBook({ title: "Two" });
+    db.insert(bookFile)
+      .values({
+        bookId: two.id,
+        format: "epub",
+        path: "Two.epub",
+        size: 1,
+        sha256: "two",
+        uploadSha256: "two",
+      })
+      .run();
+    writeFileSync(join(paths.ebookDir, "Two.epub"), "x");
+    const other = await addBook({ title: "Other" });
+    lend(other.id, other.copies[0]?.id ?? "", "2026-10-05");
+
+    const res = await call("/books/remove", "POST", {
+      bookIds: [one.id, two.id, one.id],
+    });
+    expect(res).toEqual({ status: 200, body: { removed: 2, kept: [] } });
+    expect((await call(`/books/${one.id}`)).status).toBe(404);
+    expect((await call(`/books/${two.id}`)).status).toBe(404);
+    expect(existsSync(join(paths.ebookDir, "Two.epub"))).toBe(false);
+    expect(db.select().from(copy).all()).toHaveLength(1);
+    expect(await titles()).toEqual(["Other"]);
+    // The ISBN is free again.
+    await addBook({ title: "One", isbns: ["9780156001311"] });
+
+    // A loan that ended does not refuse the removal but keeps the book.
+    const returned = await call("/books/remove", "POST", {
+      bookIds: [other.id],
+    });
+    expect(returned.body).toEqual({ removed: 0, kept: [other.id] });
+    expect((await call(`/books/${other.id}`)).status).toBe(200);
+  });
+
+  it("keeps a book that somebody has read", async () => {
+    const { call, addBook, read, titles } = await setup();
+    const book = await addBook({ title: "Dune" });
+    read(book.id, "read");
+
+    const res = await call("/books/remove", "POST", { bookIds: [book.id] });
+    expect(res.body).toEqual({ removed: 0, kept: [book.id] });
+    expect((await call(`/books/${book.id}`)).body.copies).toEqual([]);
+    expect(await titles()).toEqual([]);
+  });
+
+  it("refuses while a copy is lent out and changes nothing", async () => {
+    const { call, addBook, lend, titles } = await setup();
+    const free = await addBook({ title: "Free" });
+    const lent = await addBook({ title: "Lent" });
+    lend(lent.id, lent.copies[0]?.id ?? "");
+
+    const res = await call("/books/remove", "POST", {
+      bookIds: [free.id, lent.id],
+    });
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({
+      error: { code: "copy_lent", bookId: lent.id },
+    });
+    expect(await titles("sort=title")).toEqual(["Free", "Lent"]);
+  });
+
+  it("answers 404 for an unknown book and removes nothing", async () => {
+    const { call, addBook, titles } = await setup();
+    const one = await addBook({ title: "One" });
+    const res = await call("/books/remove", "POST", {
+      bookIds: [one.id, "nope"],
+    });
+    expect(res.status).toBe(404);
+    expect(await titles()).toEqual(["One"]);
+  });
+
+  it("requires sign-in", async () => {
+    const { request } = createTestApp();
+    const res = await request("/api/v1/books/remove", {
+      method: "POST",
+      body: { bookIds: ["x"] },
+    });
+    expect(res.status).toBe(401);
   });
 });
 
