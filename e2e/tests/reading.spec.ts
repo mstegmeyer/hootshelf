@@ -129,6 +129,29 @@ test("finishing on the book page can be undone", async ({ page }) => {
   await expect(card).toContainText("Started Jan 1, 2026");
 });
 
+test("finishing from Update progress can be undone", async ({ page }) => {
+  const book = await openBook(page, { pageCount: 300 });
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
+  await addProgress(page.request, book.id, today(), 60);
+  await page.reload();
+  const card = yourReading(page);
+  await expect(card).toContainText("Page 60 of 300");
+
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByRole("button", { name: "I finished the book" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText(`Finished on ${formatDate(new Date())}`);
+  await expect(toasts(page)).toContainText("Marked “Dune” as read");
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(card).toContainText("Page 60 of 300");
+  await expect(card).toContainText("Started Jan 1, 2026");
+});
+
 test("undoing a finish without a status before clears it", async ({ page }) => {
   await openBook(page);
   await statusButton(page, "Read").click();

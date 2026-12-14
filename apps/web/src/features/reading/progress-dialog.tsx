@@ -17,7 +17,12 @@ import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { ProgressBar } from "./progress-bar";
 import { percent, refreshReading } from "./queries";
+import { useConfirmFinished } from "./use-finish";
 
+/**
+ * Logs progress on a book, or finishes it. Offered only while the book is
+ * being read, so a finish from here can always go back to reading.
+ */
 export function ProgressDialog({
   book,
   page,
@@ -40,6 +45,7 @@ export function ProgressDialog({
   const errorMessage = useErrorMessage();
   const format = useFormat();
   const queryClient = useQueryClient();
+  const confirmFinished = useConfirmFinished();
   const pageId = useId();
   const [open, setOpen] = useState(false);
   const [unit, setUnit] = useState<"page" | "time">("page");
@@ -71,9 +77,16 @@ export function ProgressDialog({
             }),
       );
     },
-    onSuccess: async () => {
+    onSuccess: async (state, finished) => {
       await refreshReading(queryClient);
       setOpen(false);
+      if (finished) {
+        confirmFinished({
+          book,
+          before: { status: "reading" },
+          finished: state.current,
+        });
+      }
     },
   });
 
