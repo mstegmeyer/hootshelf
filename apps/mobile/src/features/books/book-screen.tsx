@@ -1,6 +1,7 @@
 import type { resources } from "@hootshelf/locales";
 import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams, usePathname } from "expo-router";
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -10,16 +11,21 @@ import {
   Text,
   View,
 } from "react-native";
+import { headerActions, missingItems } from "../../data/book-actions.ts";
 import { type BookDetail, getBook } from "../../data/library.ts";
 import { listLoans } from "../../data/loans.ts";
+import { positionToOpen } from "../../data/positions.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Audiobook } from "../audiobooks/audiobook-section.tsx";
 import { RowButton, TextButton } from "../connect/form-controls.tsx";
+import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
 import { formatPath } from "../locations/path.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
+import { useOpenAudiobook } from "../player/open-audiobook.ts";
+import { readerDevice, useOpenFile } from "../reader/open-file.ts";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -29,17 +35,20 @@ import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BookCover } from "./book-cover.tsx";
-import { Ebooks } from "./ebook-section.tsx";
-import { NoneBox, Rows, Section } from "./section.tsx";
+import { Ebooks, type EbookUpload, useEbookUpload } from "./ebook-section.tsx";
+import { Rows, Section } from "./section.tsx";
 
 type Copy = BookDetail["copies"][number];
+type BookFile = BookDetail["files"][number];
 type Source = keyof typeof resources.en.books.sources;
 
 /**
  * A book of the Library, read from the phone's copy, in the order of the
- * web's book page at phone width. Reading status and progress, lending and
- * returning work offline; editing, covers, copies, e-book files, the start
- * date and clearing the status need the server.
+ * web's book page at phone width: what you can do with it under its title,
+ * then your and the household's reading, then its copies and files. Reading
+ * status and progress, lending and returning work offline; editing, covers,
+ * copies, e-book files, the start date and clearing the status need the
+ * server.
  */
 export function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -82,11 +91,8 @@ export function BookPage({
 
   const header = <BookHeader book={book} />;
   const yourReading = <YourReading book={book} onLeave={onLeave} />;
-  const copies = <Copies book={book} onLeave={onLeave} />;
-  const ebooks = <Ebooks book={book} onLeave={onLeave} />;
-  const audiobook = <Audiobook book={book} onLeave={onLeave} />;
-  const details = <Details book={book} />;
   const household = <HouseholdReading book={book} />;
+  const contents = <BookContents book={book} onLeave={onLeave} />;
 
   return (
     <>
@@ -103,22 +109,14 @@ export function BookPage({
               {yourReading}
               {household}
             </View>
-            <View style={styles.column}>
-              {copies}
-              {ebooks}
-              {audiobook}
-              {details}
-            </View>
+            <View style={styles.column}>{contents}</View>
           </View>
         ) : (
           <View style={styles.singleColumn}>
             {header}
             {yourReading}
-            {copies}
-            {ebooks}
-            {audiobook}
-            {details}
             {household}
+            {contents}
           </View>
         )}
       </ScrollView>
@@ -258,8 +256,75 @@ function BookHeader({ book }: { book: BookDetail }) {
           )}
         </View>
       </View>
+      <MainActions book={book} />
       {book.description && (
         <Text style={styles.description}>{book.description}</Text>
+      )}
+    </View>
+  );
+}
+
+/**
+ * "Listen" (or "Continue listening") and "Read" under the title, so that a
+ * book's main action shows when its page opens; before the description, which
+ * may be long. A shortcut to the file rows, which keep their own buttons; the
+ * header's hint says when the server is out of reach.
+ */
+function MainActions({ book }: { book: BookDetail }) {
+  const { t } = useTranslation(["audiobooks", "reader", "downloads"]);
+  const reachable = useServerReachable();
+  const openAudiobook = useOpenAudiobook();
+  const openFile = useOpenFile();
+  const { listen, read } = headerActions(book.files, readerDevice);
+  const listenDownload = useFileDownload(listen?.id ?? "", reachable);
+  const readDownload = useFileDownload(read?.id ?? "", reachable);
+  const resume = useLocalData((db) =>
+    listen ? positionToOpen(db, listen.id) !== null : false,
+  );
+  if (!listen && !read) return null;
+
+  const target = (file: BookFile) => ({
+    fileId: file.id,
+    bookId: book.id,
+    format: file.format,
+    size: file.size,
+  });
+  const progress = [listenDownload.progress, readDownload.progress].find(
+    (value) => value !== null,
+  );
+
+  return (
+    <View style={styles.mainActions}>
+      <View style={styles.mainButtons}>
+        {listen && (
+          <OpenButtons
+            fileId={listen.id}
+            download={listenDownload}
+            open={{
+              label: resume ? t("continue") : t("listen"),
+              onPress: () => openAudiobook(target(listen)),
+            }}
+          />
+        )}
+        {read && (
+          <OpenButtons
+            fileId={read.id}
+            download={readDownload}
+            open={{
+              label: t("reader:read"),
+              accessibilityLabel: t("reader:readLabel", {
+                format: read.format.toUpperCase(),
+              }),
+              primary: !listen,
+              onPress: () => openFile(target(read)),
+            }}
+          />
+        )}
+      </View>
+      {progress !== undefined && (
+        <Text style={styles.progress} accessibilityLiveRegion="polite">
+          {t("downloads:progress", { percent: Math.round(progress * 100) })}
+        </Text>
       )}
     </View>
   );
@@ -315,9 +380,92 @@ function CoverLookup({
   );
 }
 
+/**
+ * The copies and files the book has, each in its section, one line offering
+ * what it has not, and its details; as the web's.
+ */
+function BookContents({
+  book,
+  onLeave,
+}: {
+  book: BookDetail;
+  onLeave: () => void;
+}) {
+  const ebookUpload = useEbookUpload(book);
+  return (
+    <>
+      <Copies book={book} onLeave={onLeave} />
+      <Ebooks book={book} upload={ebookUpload} onLeave={onLeave} />
+      <Audiobook book={book} onLeave={onLeave} />
+      <MissingLine book={book} ebookUpload={ebookUpload} />
+      <Details book={book} />
+    </>
+  );
+}
+
+/** "Add a copy · Upload an e-book", for the sections the book has nothing in. */
+function MissingLine({
+  book,
+  ebookUpload,
+}: {
+  book: BookDetail;
+  ebookUpload: EbookUpload;
+}) {
+  const { t } = useTranslation("books");
+  const reachable = useServerReachable();
+  const items = missingItems(book);
+  if (items.length === 0) return null;
+
+  const buttons = {
+    copy: (
+      <TextButton
+        label={t("copies.add")}
+        disabled={!reachable}
+        onPress={() =>
+          router.push({ pathname: "/add-copy", params: { bookId: book.id } })
+        }
+      />
+    ),
+    ebook: (
+      <TextButton
+        label={
+          ebookUpload.pending ? t("ebook.uploading") : t("ebook.uploadFirst")
+        }
+        disabled={!reachable || ebookUpload.pending}
+        onPress={ebookUpload.choose}
+      />
+    ),
+  };
+
+  return (
+    <View style={styles.missing}>
+      <View style={styles.missingLine}>
+        {items.map((item, index) => (
+          <Fragment key={item}>
+            {index > 0 && (
+              <Text
+                style={styles.missingDot}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              >
+                ·
+              </Text>
+            )}
+            {buttons[item]}
+          </Fragment>
+        ))}
+      </View>
+      {items.includes("ebook") && ebookUpload.error}
+      {!reachable && <NeedsServerHint />}
+    </View>
+  );
+}
+
+/** The book's copies; nothing when it has none, which the line of what is missing offers instead. */
 function Copies({ book, onLeave }: { book: BookDetail; onLeave: () => void }) {
   const { t } = useTranslation("books");
   const reachable = useServerReachable();
+  if (book.copies.length === 0) return null;
   return (
     <Section
       title={t("copies.title")}
@@ -331,22 +479,18 @@ function Copies({ book, onLeave }: { book: BookDetail; onLeave: () => void }) {
         />
       }
     >
-      {book.copies.length === 0 ? (
-        <NoneBox text={t("copies.none")} />
-      ) : (
-        <Rows>
-          {book.copies.map((copy, index) => (
-            <CopyRow
-              key={copy.id}
-              book={book}
-              copy={copy}
-              first={index === 0}
-              reachable={reachable}
-              onLeave={onLeave}
-            />
-          ))}
-        </Rows>
-      )}
+      <Rows>
+        {book.copies.map((copy, index) => (
+          <CopyRow
+            key={copy.id}
+            book={book}
+            copy={copy}
+            first={index === 0}
+            reachable={reachable}
+            onLeave={onLeave}
+          />
+        ))}
+      </Rows>
       {!reachable && <NeedsServerHint />}
     </Section>
   );
@@ -550,6 +694,17 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 16, lineHeight: 24, color: colors.inkMuted },
   authors: { fontSize: 16, lineHeight: 22, color: colors.ink },
   facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  mainActions: { gap: 6 },
+  mainButtons: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  progress: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  missing: { gap: 8 },
+  missingLine: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 8,
+  },
+  missingDot: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   description: {
     fontSize: 15,
     lineHeight: 24,

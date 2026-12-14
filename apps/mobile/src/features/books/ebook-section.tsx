@@ -1,23 +1,18 @@
 import { useMutation } from "@tanstack/react-query";
 import { Directory, File, Paths } from "expo-file-system";
 import { usePathname } from "expo-router";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Share, StyleSheet, Text, View } from "react-native";
 import { createApi } from "../../data/api.ts";
-import { isDownloaded, opensHere } from "../../data/downloads.ts";
+import { opensHere } from "../../data/downloads.ts";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
-import { useLocalData } from "../../use-local-data.ts";
-import { RowButton, TextButton } from "../connect/form-controls.tsx";
+import { TextButton } from "../connect/form-controls.tsx";
 import { startDownload } from "../downloads/downloads.ts";
-import {
-  cancelDownload,
-  downloadedFileUri,
-  removeDownload,
-  useDownloadProgress,
-} from "../downloads/files.ts";
+import { downloadedFileUri, removeDownload } from "../downloads/files.ts";
+import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { readerDevice, useOpenFile } from "../reader/open-file.ts";
 import {
   ApiError,
@@ -40,7 +35,7 @@ import {
   pickEbook,
   UploadError,
 } from "./add-book-upload.tsx";
-import { NoneBox, Rows, Section } from "./section.tsx";
+import { Rows, Section } from "./section.tsx";
 import { canShareFile, resolveShareUri } from "./share-file.ts";
 
 type BookFile = BookDetail["files"][number];
@@ -94,18 +89,19 @@ async function shareFile(fileId: string) {
   else await Share.share({ url: uri });
 }
 
-/** The book's e-book files, with upload, download and removal, as the web's section. */
-export function Ebooks({
-  book,
-  onLeave,
-}: {
-  book: BookDetail;
-  /** The book is gone from the library. */
-  onLeave: () => void;
-}) {
+/** Uploading an e-book file to the book, from its section or the line of what is missing. */
+export type EbookUpload = {
+  /** Picks a file and sends it, asking first to replace one of its format. */
+  choose: () => void;
+  pending: boolean;
+  /** What went wrong with the last upload, where it shows. */
+  error: ReactNode;
+};
+
+/** Uploads an e-book file to the book, as the web's `useEbookUpload`. */
+export function useEbookUpload(book: BookDetail): EbookUpload {
   const { t } = useTranslation(["books", "common"]);
   const pathname = usePathname();
-  const reachable = useServerReachable();
   /** The upload of the chosen file, kept while the server asks to replace. */
   const sent = useRef<{ file: File; id: string } | null>(null);
   /** Lets go of the chosen file, and of its upload when no book took it. */
@@ -166,41 +162,62 @@ export function Ebooks({
     }
   };
 
+  return {
+    choose: () => void choose(),
+    pending: upload.isPending,
+    error: errorCode(upload.error) !== "format_exists" && (
+      <UploadError
+        error={upload.error}
+        onOpenBook={(id) => openBook(pathname, id)}
+      />
+    ),
+  };
+}
+
+/**
+ * The book's e-book files, with upload, download and removal, as the web's
+ * section; nothing when it has none, which the line of what is missing
+ * offers instead.
+ */
+export function Ebooks({
+  book,
+  upload,
+  onLeave,
+}: {
+  book: BookDetail;
+  upload: EbookUpload;
+  /** The book is gone from the library. */
+  onLeave: () => void;
+}) {
+  const { t } = useTranslation("books");
+  const reachable = useServerReachable();
   const ebookFiles = book.files.filter((file) => file.format !== "audio");
+  if (ebookFiles.length === 0) return null;
 
   return (
     <Section
       title={t("ebook.title")}
       aside={
         <TextButton
-          label={upload.isPending ? t("ebook.uploading") : t("ebook.upload")}
-          disabled={!reachable || upload.isPending}
-          onPress={choose}
+          label={upload.pending ? t("ebook.uploading") : t("ebook.upload")}
+          disabled={!reachable || upload.pending}
+          onPress={upload.choose}
         />
       }
     >
-      {errorCode(upload.error) !== "format_exists" && (
-        <UploadError
-          error={upload.error}
-          onOpenBook={(id) => openBook(pathname, id)}
-        />
-      )}
-      {ebookFiles.length === 0 ? (
-        <NoneBox text={t("ebook.none")} />
-      ) : (
-        <Rows>
-          {ebookFiles.map((file, index) => (
-            <FileRow
-              key={file.id}
-              book={book}
-              file={file}
-              first={index === 0}
-              reachable={reachable}
-              onLeave={onLeave}
-            />
-          ))}
-        </Rows>
-      )}
+      {upload.error}
+      <Rows>
+        {ebookFiles.map((file, index) => (
+          <FileRow
+            key={file.id}
+            book={book}
+            file={file}
+            first={index === 0}
+            reachable={reachable}
+            onLeave={onLeave}
+          />
+        ))}
+      </Rows>
       {!reachable && <NeedsServerHint />}
     </Section>
   );
@@ -229,10 +246,8 @@ function FileRow({
   const format = useFormat();
   const errorMessage = useErrorMessage();
   const showError = (error: Error) => Alert.alert(errorMessage(error));
-  const downloaded = useLocalData((db) => isDownloaded(db, file.id));
-  const transfer = useDownloadProgress(file.id);
-  // A transfer of a file already on the device (a re-fetch) is not shown.
-  const progress = downloaded ? null : transfer;
+  const fileDownload = useFileDownload(file.id, reachable);
+  const { downloaded, progress } = fileDownload;
   const openFile = useOpenFile();
   const readable = opensHere(file, readerDevice);
   const share = useMutation({
@@ -353,37 +368,34 @@ function FileRow({
         </View>
       </View>
       <View style={styles.actions}>
-        {readable && (
-          <RowButton
-            primary
-            label={t("reader:read")}
-            accessibilityLabel={t("reader:readLabel", {
-              format: file.format.toUpperCase(),
-            })}
-            disabled={progress !== null || (!downloaded && !reachable)}
-            onPress={() =>
-              openFile({
-                fileId: file.id,
-                bookId: book.id,
-                format: file.format,
-                size: file.size,
-              })
-            }
-          />
-        )}
-        {progress !== null ? (
-          <RowButton
-            label={t("common:form.cancel")}
-            onPress={() => cancelDownload(file.id)}
-          />
-        ) : (
+        <OpenButtons
+          fileId={file.id}
+          download={fileDownload}
+          open={
+            readable
+              ? {
+                  label: t("reader:read"),
+                  accessibilityLabel: t("reader:readLabel", {
+                    format: file.format.toUpperCase(),
+                  }),
+                  onPress: () =>
+                    openFile({
+                      fileId: file.id,
+                      bookId: book.id,
+                      format: file.format,
+                      size: file.size,
+                    }),
+                }
+              : undefined
+          }
+        >
           <MoreButton
             label={t("downloads:fileMenu", {
               format: file.format.toUpperCase(),
             })}
             onPress={openMenu}
           />
-        )}
+        </OpenButtons>
       </View>
     </View>
   );

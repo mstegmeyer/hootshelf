@@ -1,19 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Alert, StyleSheet, Text, View } from "react-native";
-import { isDownloaded } from "../../data/downloads.ts";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
-import { useLocalData } from "../../use-local-data.ts";
 import { Rows, Section } from "../books/section.tsx";
-import { RowButton } from "../connect/form-controls.tsx";
 import { startDownload } from "../downloads/downloads.ts";
-import {
-  cancelDownload,
-  removeDownload,
-  useDownloadProgress,
-} from "../downloads/files.ts";
+import { removeDownload } from "../downloads/files.ts";
+import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { useOpenAudiobook } from "../player/open-audiobook.ts";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -72,10 +66,8 @@ function AudiobookRow({
   const { t } = useTranslation(["audiobooks", "common", "downloads", "sync"]);
   const format = useFormat();
   const errorMessage = useErrorMessage();
-  const downloaded = useLocalData((db) => isDownloaded(db, file.id));
-  const transfer = useDownloadProgress(file.id);
-  // A transfer of a file already on the device (a re-fetch) is not shown.
-  const progress = downloaded ? null : transfer;
+  const fileDownload = useFileDownload(file.id, reachable);
+  const { downloaded, progress } = fileDownload;
   const listen = useOpenAudiobook();
   const target = {
     fileId: file.id,
@@ -156,25 +148,18 @@ function AudiobookRow({
         )}
       </View>
       <View style={styles.actions}>
-        <RowButton
-          primary
-          label={t("listen")}
-          disabled={progress !== null || (!downloaded && !reachable)}
-          onPress={() => listen(target)}
-        />
-        {progress !== null ? (
-          <RowButton
-            label={t("common:form.cancel")}
-            onPress={() => cancelDownload(file.id)}
-          />
-        ) : (
+        <OpenButtons
+          fileId={file.id}
+          download={fileDownload}
+          open={{ label: t("listen"), onPress: () => listen(target) }}
+        >
           <MoreButton
             label={t("downloads:fileMenu", {
               format: file.format.toUpperCase(),
             })}
             onPress={openMenu}
           />
-        )}
+        </OpenButtons>
       </View>
     </View>
   );
