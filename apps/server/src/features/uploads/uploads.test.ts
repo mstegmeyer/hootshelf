@@ -17,11 +17,13 @@ import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import {
   appendPiece,
   createUpload,
+  deleteStaleUploads,
   discardUpload,
   maxPieceBytes,
   maxTrackBytes,
   openUpload,
   removeLegacyUploadsOnce,
+  uploadMaxAge,
 } from "./service.ts";
 
 const fixture = (name: string) =>
@@ -518,6 +520,26 @@ describe("legacy uploads cleanup", () => {
     mkdirSync(legacy, { recursive: true });
     await removeLegacyUploadsOnce(t.db, t.paths);
     expect(existsSync(legacy)).toBe(true);
+  });
+
+  it("removes stale uploads on startup while keeping fresh ones", async () => {
+    const clock = testClock(Date.now());
+    const t = createTestApp({}, { clock });
+    const staleId = await createUpload(t.paths, clock);
+    const staleDir = join(t.paths.uploadsDir, staleId);
+    writeFileSync(join(staleDir, "track.mp3"), "old");
+    const oldTime = new Date(clock.now() - uploadMaxAge - 60_000);
+    utimesSync(join(staleDir, "track.mp3"), oldTime, oldTime);
+    utimesSync(staleDir, oldTime, oldTime);
+
+    const freshId = await createUpload(t.paths, clock);
+    const freshDir = join(t.paths.uploadsDir, freshId);
+    writeFileSync(join(freshDir, "track.mp3"), "new");
+
+    await deleteStaleUploads(t.paths, clock);
+
+    expect(existsSync(staleDir)).toBe(false);
+    expect(existsSync(freshDir)).toBe(true);
   });
 });
 

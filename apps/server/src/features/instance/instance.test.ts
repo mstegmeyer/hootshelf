@@ -9,6 +9,14 @@ describe("instance", () => {
     expect(await res.json()).toMatchObject({ status: "ok" });
   });
 
+  it("reports 503 from health when the database is unreadable", async () => {
+    const { request, db } = createTestApp();
+    db.$client.close();
+    const res = await request("/api/v1/health");
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ status: "error" });
+  });
+
   it("requires setup on a fresh instance and not afterwards", async () => {
     const { request, setupAdmin } = createTestApp();
     expect(await (await request("/api/v1/instance")).json()).toMatchObject({

@@ -99,7 +99,7 @@ async function newestChange(path: string) {
   return newest;
 }
 
-async function deleteStaleUploads(paths: Paths, clock: Clock) {
+export async function deleteStaleUploads(paths: Paths, clock: Clock) {
   const root = paths.uploadsDir;
   const names = await readdir(root).catch(() => [] as string[]);
   for (const name of names) {

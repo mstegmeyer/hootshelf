@@ -43,6 +43,6 @@ COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/hootshelf-entrypoint
 VOLUME /data /ebook /audiobook
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=2s \
-  CMD ["node", "-e", "fetch(`http://localhost:${process.env.PORT}/api/v1/health`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+  CMD wget -qO- "http://127.0.0.1:${PORT:-3000}/api/v1/health" >/dev/null || exit 1
 ENTRYPOINT ["hootshelf-entrypoint"]
 CMD ["node", "apps/server/dist/main.js"]

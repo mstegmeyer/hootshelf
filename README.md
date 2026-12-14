@@ -74,11 +74,21 @@ secret). E-book files live in the `/ebook` volume, organised as
 the book's "Sort as" value. Audiobook files live in the `/audiobook`
 volume, as `<author>/<title>/` with the tracks inside. Copy an audiobook, a
 folder or a single file, into `/audiobook/_import` to add it from the web app;
-MP3, M4A and M4B are taken. `_import` and `_uploads` belong to the server. The
-server owns both folders: it renames and moves files when a book's title or
-"Sort as" changes, and writes title, authors and cover into EPUBs that are not
-copy-protected. The folders may be synced elsewhere, for example to an e-reader, but nothing else
-should write into them. Back up all three volumes.
+MP3, M4A and M4B are taken. `_import`, `_uploads` and temporary `.replaced-*`
+folders belong to the server. The server owns both folders: it renames and
+moves files when a book's title or "Sort as" changes, and writes title, authors
+and cover into EPUBs that are not copy-protected. The folders may be synced
+elsewhere, for example to an e-reader, but nothing else should write into them.
+If you sync `/audiobook` (`AUDIOBOOK_DIR`), exclude `_uploads`, `_import` and
+`.replaced-*` from your sync tool — for example, in Syncthing's `.stignore`:
+
+```text
+/_uploads
+/_import
+/.replaced-*
+```
+
+Back up all three volumes.
 
 Updating from 0.3 or earlier: the e-book folder moved. Change the mount
 `/library` to `/ebook` (and `LIBRARY_DIR` to `EBOOK_DIR`), and add a mount for

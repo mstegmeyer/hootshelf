@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -7,7 +13,7 @@ import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
 import { createUpload } from "../uploads/service.ts";
 import { importEntry, readStaged } from "./staged.ts";
-import { storeAudiobook } from "./store.ts";
+import { movePath, removeOrphanedReplaced, storeAudiobook } from "./store.ts";
 
 type File = {
   id: string;
@@ -545,5 +551,88 @@ describe("an uploaded audiobook", () => {
     expect((await call(`/uploads/${again}`)).status).toBe(409);
     expect((await call(`/uploads/${again}`, "DELETE")).status).toBe(204);
     expect(existsSync(folder)).toBe(false);
+  });
+});
+
+describe("cross-device move and startup cleanup", () => {
+  const exdevRename = () =>
+    Promise.reject(
+      Object.assign(new Error("EXDEV: cross-device link not permitted"), {
+        code: "EXDEV",
+      }),
+    );
+
+  it("falls back to copy, verify and remove on EXDEV for directories", async () => {
+    const { audioPath } = await setup();
+    const src = audioPath("_import", "Cross Device");
+    const nested = join(src, "Disc 1");
+    mkdirSync(nested, { recursive: true });
+    writeFileSync(join(src, "01.mp3"), "track-one-bytes");
+    writeFileSync(join(nested, "02.mp3"), "track-two-bytes");
+
+    const dst = audioPath("Author, Ada", "Cross Device");
+    mkdirSync(audioPath("Author, Ada"), { recursive: true });
+
+    await movePath(src, dst, exdevRename);
+
+    expect(existsSync(src)).toBe(false);
+    expect(readFileSync(join(dst, "01.mp3"), "utf8")).toBe("track-one-bytes");
+    expect(readFileSync(join(dst, "Disc 1", "02.mp3"), "utf8")).toBe(
+      "track-two-bytes",
+    );
+  });
+
+  it("falls back to copy, verify and remove on EXDEV for single files", async () => {
+    const { audioPath } = await setup();
+    const srcDir = audioPath("_import");
+    const dstDir = audioPath("Author, Ada", "Single");
+    mkdirSync(srcDir, { recursive: true });
+    mkdirSync(dstDir, { recursive: true });
+    const src = join(srcDir, "book.m4b");
+    const dst = join(dstDir, "book.m4b");
+    writeFileSync(src, "m4b-audio-payload");
+
+    await movePath(src, dst, exdevRename);
+
+    expect(existsSync(src)).toBe(false);
+    expect(readFileSync(dst, "utf8")).toBe("m4b-audio-payload");
+  });
+
+  it("rethrows non-EXDEV rename errors without removing the source", async () => {
+    const { audioPath } = await setup();
+    const src = audioPath("_import", "Locked");
+    mkdirSync(src, { recursive: true });
+    writeFileSync(join(src, "01.mp3"), "data");
+    const dst = audioPath("Author, Ada", "Locked");
+
+    const eaccesRename = () =>
+      Promise.reject(Object.assign(new Error("EACCES"), { code: "EACCES" }));
+
+    await expect(movePath(src, dst, eaccesRename)).rejects.toMatchObject({
+      code: "EACCES",
+    });
+    expect(existsSync(join(src, "01.mp3"))).toBe(true);
+    expect(existsSync(dst)).toBe(false);
+  });
+
+  it("removes orphaned .replaced-* directories on startup and keeps other folders", async () => {
+    const { paths, audioPath } = await setup();
+    const orphanA = audioPath(".replaced-11111111-1111-4111-8111-111111111111");
+    const orphanB = audioPath(".replaced-22222222-2222-4222-8222-222222222222");
+    const bookDir = audioPath("Author, Ada", "Kept Book");
+    const importDir = audioPath("_import", "Pending");
+    const uploadsDir = audioPath("_uploads", "active");
+    for (const dir of [orphanA, orphanB, bookDir, importDir, uploadsDir]) {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "file.mp3"), "audio");
+    }
+
+    await removeOrphanedReplaced(paths);
+
+    expect(existsSync(orphanA)).toBe(false);
+    expect(existsSync(orphanB)).toBe(false);
+    expect(existsSync(join(bookDir, "file.mp3"))).toBe(true);
+    expect(existsSync(join(importDir, "file.mp3"))).toBe(true);
+    expect(existsSync(join(uploadsDir, "file.mp3"))).toBe(true);
   });
 });
