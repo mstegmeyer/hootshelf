@@ -12,23 +12,35 @@ import {
 import { Field, FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { refreshReading } from "./queries";
+import { type CurrentReading, refreshReading } from "./queries";
+import { useConfirmFinished } from "./use-finish";
 
-/** Changes the start or finish date of the current read, or forgets it. */
+/**
+ * Changes the start or finish date of the current read, or forgets it. Given
+ * `confirm`, a finish is a new one: it is confirmed with a toast that offers
+ * to undo it.
+ */
 export function DateDialog({
   bookId,
   kind,
   value,
   trigger,
+  confirm,
 }: {
   bookId: string;
   kind: "start" | "finish";
   value: string | null;
   trigger: ReactNode;
+  confirm?: {
+    book: { id: string; title: string };
+    /** The current read-through before the finish, null for none. */
+    before: Pick<CurrentReading, "status"> | null;
+  };
 }) {
   const { t } = useTranslation(["reading", "common"]);
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
+  const confirmFinished = useConfirmFinished();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
   const [unknown, setUnknown] = useState(false);
@@ -45,9 +57,12 @@ export function DateDialog({
           : api.reading.books[":bookId"].finish.$post(request),
       );
     },
-    onSuccess: async () => {
+    onSuccess: async (state) => {
       await refreshReading(queryClient);
       setOpen(false);
+      if (confirm && kind === "finish") {
+        confirmFinished({ ...confirm, finished: state.current });
+      }
     },
   });
 

@@ -1,4 +1,5 @@
 import { clock, todayIso } from "@hootshelf/core";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Pause, Play, RotateCcw, RotateCw, X } from "lucide-react";
 import { Slider } from "radix-ui";
@@ -17,6 +18,7 @@ import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { DateDialog } from "../reading/date-dialog";
+import { myReadingQuery } from "../reading/queries";
 import { ChapterList, useChapterName } from "./chapter-list";
 import {
   backMs,
@@ -208,8 +210,12 @@ function CloseButton({ withText = false }: { withText?: boolean }) {
 /** What the bar says instead of the scrubber when the audio cannot play or has ended. */
 function Status({ className }: { className?: string }) {
   const { t } = useTranslation("audiobooks");
-  const { failed } = usePlayer();
+  const { failed, book } = usePlayer();
   const now = useNow();
+  const { data: reading } = useQuery({
+    ...myReadingQuery(book?.id ?? ""),
+    enabled: book !== null,
+  });
   if (now?.ended) {
     return (
       <div className={cn("flex flex-wrap items-center gap-3", className)}>
@@ -219,6 +225,11 @@ function Status({ className }: { className?: string }) {
           kind="finish"
           value={todayIso()}
           trigger={<Button className="h-9">{t("player.finish")}</Button>}
+          // Unknown until the status has loaded: no toast rather than an
+          // Undo that guesses the status from before.
+          confirm={
+            reading && { book: now.book, before: reading.current ?? null }
+          }
         />
       </div>
     );

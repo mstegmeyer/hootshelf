@@ -152,6 +152,22 @@ test("finishing from Update progress can be undone", async ({ page }) => {
   await expect(card).toContainText("Started Jan 1, 2026");
 });
 
+test("changing the finish date shows no toast", async ({ page }) => {
+  const book = await openBook(page);
+  await finishBook(page.request, book.id, "2026-03-04");
+  await page.reload();
+  const card = yourReading(page);
+  await expect(card).toContainText("Finished on Mar 4, 2026");
+
+  await card.getByRole("button", { name: "Change date" }).click();
+  const dialog = page.getByRole("dialog", { name: "When did you finish?" });
+  await dialog.getByLabel("Finished on").fill("2026-03-05");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText("Finished on Mar 5, 2026");
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+});
+
 test("undoing a finish without a status before clears it", async ({ page }) => {
   await openBook(page);
   await statusButton(page, "Read").click();
