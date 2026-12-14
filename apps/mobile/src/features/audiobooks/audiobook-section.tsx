@@ -8,7 +8,7 @@ import { Rows, Section } from "../books/section.tsx";
 import { startDownload } from "../downloads/downloads.ts";
 import { removeDownload } from "../downloads/files.ts";
 import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
-import { useOpenAudiobook } from "../player/open-audiobook.ts";
+import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
@@ -69,6 +69,7 @@ function AudiobookRow({
   const fileDownload = useFileDownload(file.id, reachable);
   const { downloaded, progress } = fileDownload;
   const listen = useOpenAudiobook();
+  const listening = useIsListening(file.id);
   const target = {
     fileId: file.id,
     bookId: book.id,
@@ -151,7 +152,10 @@ function AudiobookRow({
         <OpenButtons
           fileId={file.id}
           download={fileDownload}
-          open={{ label: t("listen"), onPress: () => listen(target) }}
+          open={{
+            label: listening ? t("player.pause") : t("listen"),
+            onPress: () => listen(target),
+          }}
         >
           <MoreButton
             label={t("downloads:fileMenu", {

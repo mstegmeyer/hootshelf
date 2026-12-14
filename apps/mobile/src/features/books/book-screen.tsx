@@ -24,7 +24,7 @@ import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
 import { formatPath } from "../locations/path.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
-import { useOpenAudiobook } from "../player/open-audiobook.ts";
+import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
 import { readerDevice, useOpenFile } from "../reader/open-file.ts";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
@@ -278,6 +278,7 @@ function MainActions({ book }: { book: BookDetail }) {
   const openFile = useOpenFile();
   const { listen, read } = headerActions(book.files, readerDevice);
   const listenDownload = useFileDownload(listen?.id ?? "", reachable);
+  const listening = useIsListening(listen?.id ?? "");
   const readDownload = useFileDownload(read?.id ?? "", reachable);
   const resume = useLocalData((db) =>
     listen ? positionToOpen(db, listen.id) !== null : false,
@@ -303,7 +304,11 @@ function MainActions({ book }: { book: BookDetail }) {
             fileId={listen.id}
             download={listenDownload}
             open={{
-              label: resume ? t("continue") : t("listen"),
+              label: listening
+                ? t("audiobooks:player.pause")
+                : resume
+                  ? t("continue")
+                  : t("listen"),
               onPress: () => openAudiobook(target(listen)),
             }}
           />

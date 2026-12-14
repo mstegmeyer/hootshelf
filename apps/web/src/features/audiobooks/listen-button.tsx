@@ -1,7 +1,7 @@
 import { todayIso } from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -138,15 +138,26 @@ export function ListenButton({
       setQuestion(null);
     });
 
+  const open = player.playing?.fileId === fileId && !player.failed;
+  const playingNow = open && player.isPlaying;
+
   return (
     <>
       <Button
         disabled={pending}
-        onClick={start}
+        onClick={open ? player.toggle : start}
         className={cn("gap-2", className)}
       >
-        <Play aria-hidden size={16} />
-        {position ? t("continue") : t("listen")}
+        {playingNow ? (
+          <Pause aria-hidden size={16} />
+        ) : (
+          <Play aria-hidden size={16} />
+        )}
+        {playingNow
+          ? t("player.pause")
+          : open || position
+            ? t("continue")
+            : t("listen")}
       </Button>
       <ListenQuestion
         question={question}
