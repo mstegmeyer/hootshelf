@@ -2107,6 +2107,96 @@
         "tags": ["Books"]
       }
     },
+    "/api/v1/books/suggestions": {
+      "get": {
+        "description": "Books the household owns whose title or authors come close to `q`, for a library search with a typo: every word of three or more letters must be near a word of the book's title or authors (exactly for three letters, one edit for four to seven, two for eight or more; the last word may also be the start of one), in any order. Best first, at most 5; books that `GET /books` finds with `q` are left out.",
+        "parameters": [
+          {
+            "description": "The search",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "The search",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/LibraryItem"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The close books, best first"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Suggest books close to a search",
+        "tags": ["Books"]
+      }
+    },
     "/api/v1/books/summary": {
       "get": {
         "responses": {

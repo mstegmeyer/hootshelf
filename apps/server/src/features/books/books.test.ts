@@ -180,6 +180,55 @@ describe("books", () => {
     expect(await titles("q=nothing")).toEqual([]);
   });
 
+  it("suggests close books for a search with a typo", async () => {
+    const { call, addBook } = await setup();
+    const potter = await addBook({
+      title: "Harry Potter and the Sorcerer's Stone",
+      authors: ["J. K. Rowling"],
+    });
+    await addBook({ title: "Harry Potter and the Chamber of Secrets" });
+    await addBook({ title: "Der Schwarm", authors: ["Frank Schätzing"] });
+    await addBook({ title: "Dune", authors: ["Frank Herbert"] });
+    await call("/books", "POST", { title: "Hary Poter", wantToRead: true });
+    const suggested = async (q: string) => {
+      const res = await call(`/books/suggestions?q=${encodeURIComponent(q)}`);
+      expect(res.status).toBe(200);
+      return res.body.items.map((b: { title: string }) => b.title);
+    };
+
+    expect(await suggested("harry poter rowling")).toEqual([
+      "Harry Potter and the Sorcerer's Stone",
+    ]);
+    // Ties go by title; a book only wanted, not owned, is never suggested.
+    expect(await suggested("harry poter")).toEqual([
+      "Harry Potter and the Chamber of Secrets",
+      "Harry Potter and the Sorcerer's Stone",
+    ]);
+    expect(await suggested("schatzimg")).toEqual(["Der Schwarm"]);
+    expect(await suggested("cryptonomicon")).toEqual([]);
+    expect(await suggested("")).toEqual([]);
+    // What the search itself finds is left out.
+    expect(await suggested("dune")).toEqual([]);
+    expect(await suggested("frank")).toEqual([]);
+
+    const item = (await call("/books/suggestions?q=sorcerr")).body.items[0];
+    expect(item).toMatchObject({
+      id: potter.id,
+      authors: ["J. K. Rowling"],
+      copyCount: 1,
+      availability: "shelf",
+    });
+  });
+
+  it("suggests at most five books", async () => {
+    const { call, addBook } = await setup();
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      await addBook({ title: `Volume ${n} of Discworld` });
+    }
+    const res = await call("/books/suggestions?q=diskworld");
+    expect(res.body.items).toHaveLength(5);
+  });
+
   it("filters by location including the locations inside", async () => {
     const { call, addBook, titles } = await setup();
     const home = (await call("/locations", "POST", { name: "Home" })).body;

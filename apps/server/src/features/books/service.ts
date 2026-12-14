@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { fold, normalizeIsbn, shareOf } from "@hootshelf/core";
+import { closeMatches, fold, normalizeIsbn, shareOf } from "@hootshelf/core";
 import {
   and,
   asc,
@@ -204,6 +204,23 @@ function after(keys: SortKey[], dir: "asc" | "desc", values: unknown[]) {
   );
 }
 
+/** What a Library item is built from (`toLibraryItems`), with its sort keys. */
+const libraryColumns = {
+  id: book.id,
+  title: book.title,
+  authors: book.authors,
+  sortAs: book.sortAs,
+  foldedTitle: book.foldedTitle,
+  foldedSortKey: book.foldedSortKey,
+  pageCount: book.pageCount,
+  duration: book.duration,
+  coverPath: book.coverPath,
+  createdAt: book.createdAt,
+  ebook: sql`${hasEbook}`.mapWith(Boolean),
+  audiobook: sql`${hasAudiobook}`.mapWith(Boolean),
+  genre: genreRef,
+};
+
 /**
  * The books the household owns, filtered and sorted for the Library. `total`
  * counts every match, not just this page.
@@ -271,21 +288,7 @@ export function listLibrary(db: Db, userId: string, query: LibraryQuery) {
 
   const order = sort.dir === "asc" ? asc : desc;
   const rows = db
-    .select({
-      id: book.id,
-      title: book.title,
-      authors: book.authors,
-      sortAs: book.sortAs,
-      foldedTitle: book.foldedTitle,
-      foldedSortKey: book.foldedSortKey,
-      pageCount: book.pageCount,
-      duration: book.duration,
-      coverPath: book.coverPath,
-      createdAt: book.createdAt,
-      ebook: sql`${hasEbook}`.mapWith(Boolean),
-      audiobook: sql`${hasAudiobook}`.mapWith(Boolean),
-      genre: genreRef,
-    })
+    .select(libraryColumns)
     .from(book)
     .leftJoin(genre, eq(genre.id, book.genreId))
     .where(and(...conditions))
@@ -301,6 +304,37 @@ export function listLibrary(db: Db, userId: string, query: LibraryQuery) {
     nextCursor: page.nextCursor,
     total,
   };
+}
+
+/** How many close matches `suggestBooks` gives at most. */
+export const maxSuggestions = 5;
+
+/**
+ * Books the household owns whose title or authors come close to `q`, for a
+ * search with a typo (`closeMatches`), best first. Books the search itself
+ * finds are left out, so with a match there is nothing to suggest.
+ */
+export function suggestBooks(db: Db, userId: string, q: string) {
+  const query = q.trim();
+  if (!query) return { items: [] };
+  const found = searchCondition(query);
+  const entries = db
+    .select({ id: book.id, text: book.foldedSearchText })
+    .from(book)
+    .where(and(ownedBook, found && not(found)))
+    .all();
+  const ids = closeMatches(query, entries, maxSuggestions);
+  if (ids.length === 0) return { items: [] };
+
+  const rows = db
+    .select(libraryColumns)
+    .from(book)
+    .leftJoin(genre, eq(genre.id, book.genreId))
+    .where(inArray(book.id, ids))
+    .all();
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const ranked = ids.flatMap((id) => byId.get(id) ?? []);
+  return { items: toLibraryItems(db, userId, ranked) };
 }
 
 function toLibraryItems(
