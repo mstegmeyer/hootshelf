@@ -680,6 +680,7 @@ export function largeLibrary(size: number): PullResponse {
         format: "epub",
         path: `Books/${id}.epub`,
         size: 1000,
+        sha256: `sha-${i}`,
         isProtected: false,
         createdAt: 1_700_000_000_000,
         createdBy: null,

@@ -1,7 +1,7 @@
 import { gunzipSync } from "node:zlib";
 import { getTableColumns, is } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as schema from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { buildPdf } from "../../test/epub.ts";
@@ -115,7 +115,8 @@ describe("sync", () => {
       { id: expect.any(String), name: "Admin" },
     ]);
     expect(first.tables.book?.columns).not.toContain("updatedAt");
-    expect(first.tables.bookFile?.columns).not.toContain("sha256");
+    expect(first.tables.bookFile?.columns).toContain("sha256");
+    expect(first.tables.bookFile?.columns).not.toContain("uploadSha256");
 
     const again = await pull(hashes(first));
     expect(Object.values(again.tables)).toEqual(
@@ -325,7 +326,7 @@ describe("sync", () => {
       return { ...app, file };
     }
 
-    it("format 3 carries the file, its tracks and chapters, without hashes", async () => {
+    it("format 3 carries the file, its tracks and chapters, with content hashes", async () => {
       const { pull, file } = await heard();
       const { tables } = await pull();
       expect(
@@ -333,6 +334,9 @@ describe("sync", () => {
           .map((f) => f.format)
           .sort(),
       ).toEqual(["audio", "pdf"]);
+      expect(records(tables.bookFile)).toContainEqual(
+        expect.objectContaining({ id: file.id, sha256: "folder" }),
+      );
       expect(tables.audioTrack?.columns).toEqual([
         "id",
         "fileId",
@@ -340,6 +344,7 @@ describe("sync", () => {
         "path",
         "size",
         "duration",
+        "sha256",
         "title",
       ]);
       expect(tables.audioChapter?.columns).toEqual([
@@ -350,18 +355,18 @@ describe("sync", () => {
         "start",
       ]);
       expect(records(tables.audioTrack)).toMatchObject([
-        { fileId: file.id, title: "One", duration: 2000 },
+        { fileId: file.id, title: "One", duration: 2000, sha256: "track" },
       ]);
       expect(records(tables.audioChapter)).toMatchObject([
         { fileId: file.id, title: "One", start: 0 },
       ]);
     });
 
-    it("keeps the track hash from every format", () => {
-      const hiddenTrack = neverExported
-        .filter((t) => t.source === schema.audioTrack)
+    it("keeps uploadSha256 hidden from every format", () => {
+      const hiddenFile = neverExported
+        .filter((t) => t.source === schema.bookFile)
         .flatMap((t) => t.columns);
-      expect(hiddenTrack).toEqual(["sha256"]);
+      expect(hiddenFile).toEqual(["uploadSha256"]);
     });
   });
 
@@ -408,5 +413,30 @@ describe("sync", () => {
       headers: { "accept-encoding": "gzip" },
     });
     expect(other.headers.get("content-encoding")).toBeNull();
+  });
+
+  it("caches unchanged pulls and invalidates immediately after a write", async () => {
+    const { db, addBook, pull } = await setup();
+    await addBook({ ...dune, copy: {} });
+
+    const txSpy = vi.spyOn(db, "transaction");
+    const first = await pull();
+    expect(txSpy).toHaveBeenCalledTimes(1);
+
+    // Unchanged pulls reuse the cached snapshot without re-scanning the DB.
+    const second = await pull(hashes(first));
+    expect(txSpy).toHaveBeenCalledTimes(1);
+    expect(sent(second)).toEqual([]);
+    const fullAgain = await pull();
+    expect(txSpy).toHaveBeenCalledTimes(1);
+    expect(fullAgain).toEqual(first);
+
+    // Any write immediately invalidates the cache.
+    const momo = await addBook({ title: "Momo", copy: {} });
+    txSpy.mockClear();
+    const after = await pull(hashes(first));
+    expect(txSpy).toHaveBeenCalledTimes(1);
+    expect(sent(after)).toEqual(["book", "copy"]);
+    expect(records(after.tables.book).map((b) => b.id)).toContain(momo.id);
   });
 });

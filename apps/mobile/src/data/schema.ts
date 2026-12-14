@@ -111,6 +111,7 @@ export const bookFile = sqliteTable(
     format: text("format").$type<Book["files"][number]["format"]>().notNull(),
     path: text("path").notNull(),
     size: integer("size").notNull(),
+    sha256: text("sha256").notNull(),
     isProtected: integer("is_protected", { mode: "boolean" }).notNull(),
     createdAt: integer("created_at").notNull(),
     createdBy: text("created_by"),
@@ -127,6 +128,7 @@ export const audioTrack = sqliteTable(
     path: text("path").notNull(),
     size: integer("size").notNull(),
     duration: integer("duration").notNull(),
+    sha256: text("sha256").notNull(),
     title: text("title").notNull(),
   },
   (t) => [index("audio_track_file_id_idx").on(t.fileId, t.position)],
@@ -321,8 +323,10 @@ export const download = sqliteTable("download", {
    * alone until then; there is no file.
    */
   how: text("how").$type<"hand" | "auto" | "declined">().notNull(),
-  /** Bytes on the device; another size on the server means a replaced file. */
+  /** Bytes on the device. */
   size: integer("size").notNull(),
+  /** Content SHA-256 of the downloaded file (or audiobook tracks hash); another hash on the server means a replaced file. */
+  sha256: text("sha256"),
   downloadedAt: integer("downloaded_at").notNull(),
 });
 
@@ -407,6 +411,10 @@ export const keptMigrations: ((tx: LocalDb) => void)[] = [
     }
     tx.run(sql.raw(`drop table "queued_change"`));
     tx.run(sql.raw(`alter table "queued_change_2" rename to "queued_change"`));
+  },
+  // 3: content hash on each downloaded file, so a same-size replacement is detected.
+  (tx) => {
+    tx.run(sql.raw(`alter table "download" add column "sha256" text`));
   },
 ];
 

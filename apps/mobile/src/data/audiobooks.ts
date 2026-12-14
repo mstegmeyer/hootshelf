@@ -21,6 +21,7 @@ export function getAudiobook(db: LocalDb, fileId: string) {
       title: track.title,
       duration: track.duration,
       size: track.size,
+      sha256: track.sha256,
       ext: extensionOf(track.path),
     }));
   const chapters = db
@@ -35,6 +36,7 @@ export function getAudiobook(db: LocalDb, fileId: string) {
     bookId: file.bookId,
     duration: tracks.reduce((sum, track) => sum + track.duration, 0),
     size: file.size,
+    sha256: file.sha256,
     tracks,
     chapters,
   };

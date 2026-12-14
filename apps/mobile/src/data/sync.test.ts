@@ -22,7 +22,13 @@ import {
 } from "./queue.ts";
 import { getMyReading, householdReading } from "./reading.ts";
 import { meta, prepareLocalDb, queuedChange } from "./schema.ts";
-import { holdBackMs, sync, syncState, wipe } from "./sync.ts";
+import {
+  holdBackMs,
+  instanceCacheTtlMs,
+  sync,
+  syncState,
+  wipe,
+} from "./sync.ts";
 import { ok, queueHousehold, tablesOf } from "./test/fixture.ts";
 import { subscribe } from "./version.ts";
 
@@ -1004,15 +1010,31 @@ describe("what the runs found", () => {
 
     await sync(
       h.db,
-      answering((info) => ({ ...info, buyLink: false })),
+      answering((info) => ({
+        ...info,
+        buyLink: false,
+        capabilities: {
+          ...(info as { capabilities?: object }).capabilities,
+          buyLink: false,
+        },
+      })),
     );
     expect(syncState(h.db).buyLink).toBe(false);
 
     await expectSynced(h);
-    // Servers from before the buy link do not report it at all.
+    // Servers from before the buy link and capabilities do not report either.
     await sync(
       h.db,
-      answering(({ buyLink: _, ...info }: { buyLink?: boolean }) => info),
+      answering(
+        ({
+          buyLink: _b,
+          capabilities: _c,
+          ...info
+        }: {
+          buyLink?: boolean;
+          capabilities?: object;
+        }) => info,
+      ),
     );
     expect(syncState(h.db).buyLink).toBe(false);
   });
@@ -1121,7 +1143,62 @@ describe("overlapping runs", () => {
     expect(await Promise.all([first, ...during])).toEqual(
       Array(4).fill({ status: "synced" }),
     );
-    expect(instanceRequests(h)).toBe(2);
+    expect(h.net.reached.filter((r) => r.endsWith("/sync/pull"))).toHaveLength(
+      2,
+    );
+    expect(instanceRequests(h)).toBe(1);
+  });
+
+  test("caches /instance across foreground syncs and refreshes on expiry or format error", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      let now = Date.parse("2026-12-14T08:00:00Z");
+      vi.setSystemTime(now);
+      const h = await setup();
+
+      await expectSynced(h);
+      expect(instanceRequests(h)).toBe(1);
+
+      // Subsequent syncs in the same session skip /instance.
+      await expectSynced(h);
+      await expectSynced(h);
+      expect(instanceRequests(h)).toBe(1);
+
+      // After TTL elapses, /instance is checked again.
+      now += instanceCacheTtlMs;
+      vi.setSystemTime(now);
+      await expectSynced(h);
+      expect(instanceRequests(h)).toBe(2);
+
+      // If /sync/pull suddenly reports sync_format_unsupported, /instance is re-checked.
+      h.net.fault = (request) => {
+        if (pathOf(request) === "/api/v1/sync/pull") {
+          return Response.json(
+            {
+              error: {
+                code: "sync_format_unsupported",
+                message: "Unsupported",
+              },
+            },
+            { status: 400 },
+          );
+        }
+        if (pathOf(request) === "/api/v1/instance") {
+          return Response.json({
+            setupRequired: false,
+            version: "2.0.0",
+            syncFormats: [syncFormat + 1],
+          });
+        }
+        return undefined;
+      };
+      expect(await sync(h.db, h.server)).toEqual({
+        status: "unsupported",
+        update: "app",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("do not start a further run asked for before a wipe", async () => {

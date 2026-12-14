@@ -1,3 +1,4 @@
+import type { InferResponseType } from "hono/client";
 import { createApi } from "../../data/api.ts";
 import { syncFormat } from "../../data/pull.ts";
 import { addressProblem, serverOrigin } from "../../data/server-address.ts";
@@ -30,13 +31,14 @@ export type ServerCheck =
 
 export const checkTimeoutSeconds = 10;
 
-type Instance = {
-  setupRequired: boolean;
-  version: string;
-  syncFormats?: number[];
-};
+type Instance = InferResponseType<
+  ReturnType<typeof createApi>["instance"]["$get"],
+  200
+>;
+type InstanceResponse = Pick<Instance, "setupRequired" | "version"> &
+  Partial<Omit<Instance, "setupRequired" | "version">>;
 
-const isInstance = (body: unknown): body is Instance =>
+const isInstance = (body: unknown): body is InstanceResponse =>
   typeof body === "object" &&
   body !== null &&
   "setupRequired" in body &&
@@ -66,10 +68,10 @@ export async function checkServer(
   const timer = setTimeout(() => abort.abort(), checkTimeoutSeconds * 1000);
   let body: unknown;
   try {
-    const res = await fetchImpl(`${origin}/api/v1/instance`, {
-      credentials: "omit",
-      signal: abort.signal,
-    });
+    const res = await createApi(origin, undefined, fetchImpl).instance.$get(
+      {},
+      { init: { signal: abort.signal } },
+    );
     body = res.ok ? await res.json().catch(() => null) : null;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

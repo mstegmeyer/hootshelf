@@ -159,6 +159,7 @@ describe("kept tables", () => {
     // HTTP requests, the rest of what only the phone knows, and copy tables
     // of its own.
     db.run(sql`drop table "queued_change"`);
+    db.run(sql`drop table "download"`);
     db.run(sql`pragma user_version = 0`);
     keptMigrations[0]?.(db);
     db.update(meta)
@@ -273,16 +274,9 @@ describe("kept tables", () => {
         sent: false,
       })
       .run();
-    db.insert(download)
-      .values({
-        fileId: "f",
-        bookId: books.dune,
-        format: "epub",
-        how: "hand",
-        size: 4,
-        downloadedAt: 5,
-      })
-      .run();
+    db.run(
+      sql`insert into "download" ("file_id", "book_id", "format", "how", "size", "downloaded_at") values ('f', ${books.dune}, 'epub', 'hand', 4, 5)`,
+    );
     db.insert(setting).values({ key: "theme", value: "dark" }).run();
     db.insert(meta)
       .values({ key: "sync", value: JSON.stringify({ syncedAt: 6 }) })
@@ -293,7 +287,22 @@ describe("kept tables", () => {
       downloads: db.select().from(download).all(),
       settings: db.select().from(setting).all(),
     });
-    const before = kept();
+    const before = {
+      toAdd: db.select().from(toAdd).all(),
+      positions: db.select().from(readingPosition).all(),
+      downloads: [
+        {
+          fileId: "f",
+          bookId: books.dune,
+          format: "epub",
+          how: "hand",
+          size: 4,
+          sha256: null,
+          downloadedAt: 5,
+        },
+      ],
+      settings: db.select().from(setting).all(),
+    };
 
     prepareLocalDb(db);
     expect(keptVersion(db)).toBe(keptMigrations.length);

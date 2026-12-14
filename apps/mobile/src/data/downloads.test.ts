@@ -61,7 +61,11 @@ const addFile = (
   db: LocalDb,
   bookId: string,
   format: "epub" | "pdf" | "audio",
-  { size = 1000, isProtected = false } = {},
+  {
+    size = 1000,
+    sha256 = `sha:${bookId}.${format}:${size}`,
+    isProtected = false,
+  }: { size?: number; sha256?: string; isProtected?: boolean } = {},
 ) =>
   db
     .insert(bookFile)
@@ -71,6 +75,7 @@ const addFile = (
       format,
       path: `${bookId}.${format}`,
       size,
+      sha256,
       isProtected,
       createdAt: 0,
     })
@@ -96,9 +101,19 @@ const setStatus = (
     })
     .run();
 
-const target = (fileId: string, size = 1000): DownloadTarget => {
+const target = (
+  fileId: string,
+  size = 1000,
+  sha256: string | null = `sha:${fileId}:${size}`,
+): DownloadTarget => {
   const [bookId = "", format] = fileId.split(".");
-  return { fileId, bookId, format: format as "epub" | "pdf" | "audio", size };
+  return {
+    fileId,
+    bookId,
+    format: format as "epub" | "pdf" | "audio",
+    size,
+    sha256,
+  };
 };
 const plan = (db: LocalDb, opensPdf = true) =>
   planAutomaticDownloads(db, me, { opensPdf });
@@ -196,6 +211,37 @@ test("fetches a replaced file again and keeps how it came", () => {
   });
 });
 
+test("detects a same-size e-book or audiobook replacement via sha256", () => {
+  const db = localCopy();
+  addBook(db, "sameSize");
+  addFile(db, "sameSize", "epub", { size: 1000, sha256: "hash-v2" });
+  recordDownload(db, {
+    ...target("sameSize.epub", 1000, "hash-v1"),
+    how: "hand",
+  });
+  addBook(db, "sameSizeAudio");
+  addFile(db, "sameSizeAudio", "audio", { size: 5000, sha256: "audio-v2" });
+  setStatus(db, "sameSizeAudio", "reading");
+  recordDownload(db, {
+    ...target("sameSizeAudio.audio", 5000, "audio-v1"),
+    how: "auto",
+  });
+  addBook(db, "legacyUnchanged");
+  addFile(db, "legacyUnchanged", "epub", { size: 1000, sha256: "hash-v1" });
+  recordDownload(db, {
+    ...target("legacyUnchanged.epub", 1000, null),
+    how: "hand",
+  });
+
+  expect(plan(db)).toEqual({
+    fetch: [
+      { ...target("sameSize.epub", 1000, "hash-v2"), how: "hand" },
+      { ...target("sameSizeAudio.audio", 5000, "audio-v2"), how: "auto" },
+    ],
+    remove: [],
+  });
+});
+
 test("keeps a removed download off the device while the book is being read", () => {
   const db = localCopy();
   addBook(db, "book");
@@ -260,6 +306,7 @@ test("records how a file came, and by hand wins", () => {
     format: "epub",
     how: "hand",
     size: 1100,
+    sha256: "sha:a.epub:1100",
     downloadedAt: 3,
   });
   expect(isDownloaded(db, "a.epub")).toBe(true);
@@ -276,8 +323,22 @@ test("lists downloads by title with their total", () => {
   declineDownload(db, target("Mango.epub"));
   expect(listDownloads(db)).toEqual({
     items: [
-      { ...target("apple.epub", 1000), title: "apple", how: "hand" },
-      { ...target("Zebra.pdf", 2500), title: "Zebra", how: "auto" },
+      {
+        fileId: "apple.epub",
+        bookId: "apple",
+        format: "epub",
+        size: 1000,
+        title: "apple",
+        how: "hand",
+      },
+      {
+        fileId: "Zebra.pdf",
+        bookId: "Zebra",
+        format: "pdf",
+        size: 2500,
+        title: "Zebra",
+        how: "auto",
+      },
     ],
     totalSize: 3500,
   });
@@ -320,6 +381,7 @@ test("opens the EPUB of a book that has one", () => {
     bookId: "Dune",
     format: "epub",
     size: 1000,
+    sha256: "sha:Dune.epub:1000",
   });
 });
 
@@ -459,8 +521,8 @@ test("names a downloaded audiobook by its file id, a file by id and format", () 
 
 describe("which tracks still need fetching", () => {
   const tracks = [
-    { position: 0, size: 100, ext: "mp3" },
-    { position: 1, size: 200, ext: "m4a" },
+    { position: 0, size: 100, ext: "mp3", sha256: "hash-0" },
+    { position: 1, size: 200, ext: "m4a", sha256: "hash-1" },
   ];
 
   test("all of them with nothing on disk", () => {
@@ -468,9 +530,9 @@ describe("which tracks still need fetching", () => {
   });
 
   test("the second after the first is complete", () => {
-    expect(tracksToFetch(tracks, [{ name: "0.mp3", size: 100 }])).toEqual([
-      tracks[1],
-    ]);
+    expect(
+      tracksToFetch(tracks, [{ name: "0.mp3", size: 100, sha256: "hash-0" }]),
+    ).toEqual([tracks[1]]);
   });
 
   test("a track of another size", () => {
@@ -482,11 +544,20 @@ describe("which tracks still need fetching", () => {
     ).toEqual([tracks[0]]);
   });
 
+  test("a same-size track with a different sha256", () => {
+    expect(
+      tracksToFetch(tracks, [
+        { name: "0.mp3", size: 100, sha256: "old-hash-0" },
+        { name: "1.m4a", size: 200, sha256: "hash-1" },
+      ]),
+    ).toEqual([tracks[0]]);
+  });
+
   test("a track whose file has another extension", () => {
     expect(
       tracksToFetch(tracks, [
-        { name: "0.mp3", size: 100 },
-        { name: "1.mp3", size: 200 },
+        { name: "0.mp3", size: 100, sha256: "hash-0" },
+        { name: "1.mp3", size: 200, sha256: "hash-1" },
       ]),
     ).toEqual([tracks[1]]);
   });
@@ -508,6 +579,7 @@ describe("pruning missing downloads from SQLite", () => {
           path: track.path,
           duration: 60_000,
           size: track.size ?? 100,
+          sha256: `sha:${fileId}:${track.position}`,
         })
         .run();
     }
