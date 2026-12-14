@@ -1,9 +1,15 @@
 // The Library and Book screens' answers from the local copy, equal to what
-// GET /books, /books/summary and /books/{id} answer for the same data. The
-// rules mirror apps/server/src/features/books/service.ts; the parity tests in
-// library.test.ts compare the two.
+// GET /books, /books/suggestions, /books/summary and /books/{id} answer for
+// the same data. The rules mirror apps/server/src/features/books/service.ts;
+// the parity tests in library.test.ts compare the two.
 
-import { fold, latestOf, normalizeIsbn, shareOf } from "@hootshelf/core";
+import {
+  closeMatches,
+  fold,
+  latestOf,
+  normalizeIsbn,
+  shareOf,
+} from "@hootshelf/core";
 import {
   and,
   asc,
@@ -42,6 +48,10 @@ import {
 type Api = ReturnType<typeof createApi>;
 type LibraryPage = InferResponseType<Api["books"]["$get"], 200>;
 export type LibraryItem = LibraryPage["items"][number];
+export type BookSuggestions = InferResponseType<
+  Api["books"]["suggestions"]["$get"],
+  200
+>;
 export type LibrarySummary = InferResponseType<
   Api["books"]["summary"]["$get"],
   200
@@ -108,6 +118,21 @@ const orders = {
   ],
 };
 
+/** What a Library item is built from (`toLibraryItems`). */
+const libraryColumns = {
+  id: book.id,
+  title: book.title,
+  authors: book.authors,
+  pageCount: book.pageCount,
+  duration: book.duration,
+  coverPath: book.coverPath,
+  // Correlated with book.id, which only works because of the join below:
+  // in a select from one table Drizzle leaves out the table names here.
+  ebook: sql`${hasEbook}`.mapWith(Boolean),
+  audiobook: sql`${hasAudiobook}`.mapWith(Boolean),
+  genre: genreRef,
+};
+
 /**
  * The books the household owns, filtered and sorted for the Library, all at
  * once. `userId` is whose reading status `reading` filters on and items show.
@@ -170,25 +195,68 @@ export function listLibrary(
   else if (query.genre) conditions.push(eq(book.genreId, query.genre));
 
   const rows = db
-    .select({
-      id: book.id,
-      title: book.title,
-      authors: book.authors,
-      pageCount: book.pageCount,
-      duration: book.duration,
-      coverPath: book.coverPath,
-      // Correlated with book.id, which only works because of the join below:
-      // in a select from one table Drizzle leaves out the table names here.
-      ebook: sql`${hasEbook}`.mapWith(Boolean),
-      audiobook: sql`${hasAudiobook}`.mapWith(Boolean),
-      genre: genreRef,
-    })
+    .select(libraryColumns)
     .from(book)
     .leftJoin(genre, eq(genre.id, book.genreId))
     .where(and(...conditions))
     .orderBy(...orders[query.sort ?? "added"])
     .all();
 
+  const items = toLibraryItems(db, userId, rows, locations);
+  return { items, total: items.length };
+}
+
+/** How many close matches `suggestBooks` gives at most. */
+export const maxSuggestions = 5;
+
+/**
+ * Books the household owns whose title or authors come close to `q`, for a
+ * search with a typo (`closeMatches`), best first. Books the search itself
+ * finds are left out, so with a match there is nothing to suggest.
+ */
+export function suggestBooks(
+  db: LocalDb,
+  userId: string,
+  q: string,
+): BookSuggestions {
+  const query = q.trim();
+  if (!query) return { items: [] };
+  const found = searchCondition(query);
+  const entries = db
+    .select({ id: book.id, text: book.foldedSearchText })
+    .from(book)
+    .where(and(ownedBook, found && not(found)))
+    .all();
+  const ids = closeMatches(query, entries, maxSuggestions);
+  if (ids.length === 0) return { items: [] };
+
+  const rows = db
+    .select(libraryColumns)
+    .from(book)
+    .leftJoin(genre, eq(genre.id, book.genreId))
+    .where(inArray(book.id, ids))
+    .all();
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const ranked = ids.flatMap((id) => byId.get(id) ?? []);
+  return { items: toLibraryItems(db, userId, ranked) };
+}
+
+function toLibraryItems(
+  db: LocalDb,
+  userId: string,
+  rows: {
+    id: string;
+    title: string;
+    authors: string[];
+    pageCount: number | null;
+    duration: number | null;
+    coverPath: string | null;
+    ebook: boolean;
+    audiobook: boolean;
+    genre: { id: string; key: string | null; name: string | null } | null;
+  }[],
+  locations = loadLocations(db),
+): LibraryItem[] {
   const copies = new Map<string, ReturnType<typeof copiesWithLoans>>();
   for (const c of copiesWithLoans(db)) {
     const own = copies.get(c.bookId);
@@ -197,7 +265,7 @@ export function listLibrary(
   }
   const readings = currentReadings(db, userId);
   const paths = pathsOf(locations);
-  const items = rows.map((row) => {
+  return rows.map((row) => {
     const own = copies.get(row.id) ?? [];
     const available = own.find((c) => c.contactName === null);
     const current = readings.get(row.id);
@@ -230,7 +298,6 @@ export function listLibrary(
         : null,
     };
   });
-  return { items, total: items.length };
 }
 
 /** Figures for the Library header. */
