@@ -487,6 +487,9 @@ importers:
 
   packages/locales:
     devDependencies:
+      '@hootshelf/core':
+        specifier: workspace:*
+        version: link:../core
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12

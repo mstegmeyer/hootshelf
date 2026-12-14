@@ -26,6 +26,8 @@ export const commonLanguages = [
   "la",
 ] as const;
 
+export type CommonLanguage = (typeof commonLanguages)[number];
+
 export type LanguageOption = { code: string; label: string };
 
 /**

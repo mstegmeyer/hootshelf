@@ -64,6 +64,8 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
     genreId: book.genre?.id ?? null,
     isbns: book.isbns,
   });
+  const audiobookLength =
+    book.files.find((file) => file.format === "audio")?.duration ?? undefined;
   const chooseCover = useChooseCover();
   const [cover, setCover] = useState<string | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -90,7 +92,12 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
       await callServer((api) =>
         api.books[":id"].$patch({
           param: { id: book.id },
-          json: { ...values, sortAs: staleSortAs ? "" : sortAs },
+          json: {
+            ...values,
+            duration:
+              audiobookLength !== undefined ? undefined : values.duration,
+            sortAs: staleSortAs ? "" : sortAs,
+          },
         }),
       );
       if (cover) {
@@ -158,7 +165,12 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
           {t("edit.title")}
         </Text>
         {!reachable && <NeedsServerHint />}
-        <BookFormFields form={form} withSortAs descriptionRef={description} />
+        <BookFormFields
+          form={form}
+          withSortAs
+          audiobookLength={audiobookLength}
+          descriptionRef={description}
+        />
         <View style={styles.cover}>
           <BookCover
             id={book.id}

@@ -1,11 +1,17 @@
+import { languageOptions } from "@hootshelf/core";
 import { type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, type TextInputInstance, View } from "react-native";
+import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
-import { Field } from "../connect/form-controls.tsx";
+import { Field, TextButton } from "../connect/form-controls.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { TimeFields } from "../reading/time-fields.tsx";
+import { ChoiceRow } from "../shell/choice-row.tsx";
 import type { BookPayload } from "./add-book-flow.ts";
+
+/** The language choice that reveals the field for any BCP 47 code. */
+const otherLanguage = Symbol("otherLanguage");
 
 const list = (value: string, separator: RegExp) =>
   value
@@ -60,14 +66,28 @@ export function useBookForm(
 export function BookFormFields({
   form,
   withSortAs = false,
+  audiobookLength,
   descriptionRef,
 }: {
   form: ReturnType<typeof useBookForm>;
   withSortAs?: boolean;
+  /** The audiobook's length when the book has one; shown instead of the length fields. */
+  audiobookLength?: number;
   descriptionRef?: Ref<TextInputInstance>;
 }) {
-  const { t } = useTranslation("books");
+  const { t, i18n } = useTranslation("books");
+  const format = useFormat();
   const { values, change } = form;
+  const [initialDuration] = useState(values.duration);
+  const [askLength, setAskLength] = useState(values.duration != null);
+  const [initialLanguage] = useState(values.language);
+  const [other, setOther] = useState(false);
+  const languages = languageOptions(
+    initialLanguage,
+    format.language,
+    i18n.resolvedLanguage,
+  );
+
   return (
     <View style={styles.form}>
       <Field
@@ -118,25 +138,67 @@ export function BookFormFields({
             maxLength={4}
           />
         </View>
-        <View style={styles.cell}>
-          <Field
-            label={t("form.language")}
-            value={values.language}
-            onChangeText={(language) => change({ language })}
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={50}
+      </View>
+      <ChoiceRow<string | typeof otherLanguage>
+        label={t("form.language")}
+        value={other ? otherLanguage : values.language}
+        choices={[
+          { value: "", label: t("form.languageNone") },
+          ...languages.map((option) => ({
+            value: option.code,
+            label: option.label,
+          })),
+          { value: otherLanguage, label: t("form.languageOther") },
+        ]}
+        onChange={(next) => {
+          if (next === otherLanguage) {
+            if (!other) {
+              setOther(true);
+              change({ language: "" });
+            }
+          } else {
+            setOther(false);
+            change({ language: next });
+          }
+        }}
+      />
+      {other && (
+        <Field
+          label={t("form.languageCode")}
+          hint={t("form.languageCodeHint")}
+          value={values.language}
+          onChangeText={(language) => change({ language })}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoFocus
+          maxLength={50}
+        />
+      )}
+      {audiobookLength !== undefined ? (
+        <View style={styles.length}>
+          <Text style={styles.label}>{t("form.length")}</Text>
+          <Text style={styles.lengthValue}>
+            {format.length(audiobookLength)}
+          </Text>
+        </View>
+      ) : askLength ? (
+        <View style={styles.length}>
+          <TimeFields
+            label={t("form.length")}
+            value={values.duration}
+            onChange={(duration) => change({ duration })}
+            autoFocus={initialDuration == null}
+          />
+          <Text style={styles.hint}>{t("form.lengthHint")}</Text>
+        </View>
+      ) : (
+        <View style={styles.addLength}>
+          <TextButton
+            label={t("form.addLength")}
+            onPress={() => setAskLength(true)}
           />
         </View>
-      </View>
-      <View style={styles.length}>
-        <TimeFields
-          label={t("form.length")}
-          value={values.duration}
-          onChange={(duration) => change({ duration })}
-        />
-        <Text style={styles.hint}>{t("form.lengthHint")}</Text>
-      </View>
+      )}
       <GenreRow
         value={values.genreId}
         onChange={(genreId) => change({ genreId })}
@@ -167,6 +229,14 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 12 },
   cell: { flex: 1 },
   length: { gap: 6 },
+  addLength: { alignItems: "flex-start" },
+  label: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+  lengthValue: { fontSize: 15, lineHeight: 20, color: colors.ink },
   hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
   description: {
     minHeight: 120,
