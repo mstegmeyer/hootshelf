@@ -116,6 +116,7 @@ const books = {
     removeLast:
       "The file is deleted from the library folder. It is the book's last copy or file, so the book leaves the library; if nobody has read or borrowed it, it is deleted.",
     removeSubmit: "Delete file",
+    removed: "File deleted",
     missing: "Missing from the library folder",
     missingTitle: "Remove the missing file?",
     missingText:
@@ -187,6 +188,8 @@ const books = {
       "It is the last copy, so the book leaves the library. If nobody has read or borrowed it, it is deleted.",
     removeOne: "The other copies stay in the library.",
     removeSubmit: "Remove copy",
+    removedCopy: "Copy removed",
+    removedBook: "Removed “{{title}}” from the library",
     removeLent: "This copy is lent out, so it cannot be removed.",
   },
   remove: {

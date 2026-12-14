@@ -17,6 +17,7 @@ import {
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { SelectField } from "../../components/ui/select";
+import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { LocationSelect } from "../locations/location-select";
@@ -206,6 +207,7 @@ export function RemoveCopyDialog({
   const errorMessage = useErrorMessage();
   const dialog = useCopyDialog();
   const navigate = useNavigate();
+  const toast = useToast();
   const remove = useMutation({
     mutationFn: () =>
       unwrap(
@@ -215,6 +217,11 @@ export function RemoveCopyDialog({
       ),
     onSuccess: async ({ bookKept }) => {
       if (!bookKept) await navigate({ to: "/library", replace: true });
+      toast({
+        message: bookKept
+          ? t("copies.removedCopy")
+          : t("copies.removedBook", { title: book.title }),
+      });
       await dialog.done();
     },
   });
@@ -235,7 +242,11 @@ export function RemoveCopyDialog({
           {remove.error ? errorMessage(remove.error) : undefined}
         </FormError>
         <DialogFooter>
-          <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <Button
+            variant="dangerSolid"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate()}
+          >
             {t("copies.removeSubmit")}
           </Button>
           <DialogClose asChild>
