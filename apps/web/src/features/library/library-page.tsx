@@ -42,6 +42,7 @@ import { libraryQuery, summaryQuery } from "./queries";
 import { forgetOpenedBook, rememberLibrary } from "./return-to-library";
 import {
   availabilities,
+  catalogueLookupOf,
   filtersOf,
   formats,
   hasFilters,
@@ -291,13 +292,23 @@ export function LibraryPage() {
           {hasFilters(filters) ? (
             <>
               <p>{t("noMatches")}</p>
-              <Link
-                to="/library"
-                search={{}}
-                className="mt-2 inline-block font-semibold"
-              >
-                {t("clearFilters")}
-              </Link>
+              <div className="mt-2 flex flex-col items-center gap-2">
+                <Link to="/library" search={{}} className="font-semibold">
+                  {t("clearFilters")}
+                </Link>
+                {filters.q && (
+                  <Link
+                    to="/library"
+                    search={(prev) => ({
+                      ...prev,
+                      ...catalogueLookupOf(filters.q ?? ""),
+                    })}
+                    className="font-semibold"
+                  >
+                    {t("lookUpInCatalogues", { q: filters.q })}
+                  </Link>
+                )}
+              </div>
             </>
           ) : (
             <>

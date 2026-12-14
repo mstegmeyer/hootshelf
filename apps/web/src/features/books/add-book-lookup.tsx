@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Field, FormError } from "../../components/ui/field";
@@ -20,6 +20,20 @@ type LookupProps = {
   children: (candidate: Candidate) => ReactNode;
 };
 
+/** Runs `run` once when the lookup opens with a value, as if it was entered. */
+function useInitialRun(
+  value: string | undefined,
+  run: (value: string) => void,
+) {
+  const ran = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only on mount
+  useEffect(() => {
+    if (ran.current || !value?.trim()) return;
+    ran.current = true;
+    run(value);
+  }, []);
+}
+
 const errorCode = (error: Error | null) =>
   error instanceof ApiError ? error.code : undefined;
 
@@ -32,18 +46,23 @@ const lookupCodes = [
 
 /** Look a book up by its ISBN. */
 export function IsbnLookup({
+  initialIsbn,
   onNotRight,
   onManual,
   onFound,
   children,
-}: LookupProps) {
+}: LookupProps & {
+  /** Fills the field with this ISBN and looks it up. */
+  initialIsbn?: string;
+}) {
   const { t } = useTranslation("books");
   const id = useId();
-  const [isbn, setIsbn] = useState("");
+  const [isbn, setIsbn] = useState(initialIsbn ?? "");
   const lookup = useMutation({
     mutationFn: (value: string) => lookupIsbn(value.replace(/\s/g, "")),
     onSuccess: onFound,
   });
+  useInitialRun(initialIsbn, lookup.mutate);
   const code = errorCode(lookup.error);
   const manual = (
     <Button variant="secondary" onClick={() => onManual(isbn.trim())}>
@@ -123,15 +142,20 @@ export function IsbnLookup({
 
 /** Search the catalogues by title or author and pick one of the results. */
 export function TitleSearch({
+  initialQuery,
   onNotRight,
   onManual,
   onFound,
   children,
-}: LookupProps) {
+}: LookupProps & {
+  /** Fills the field with this query and searches for it. */
+  initialQuery?: string;
+}) {
   const { t } = useTranslation("books");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [chosen, setChosen] = useState<Candidate>();
   const search = useMutation({ mutationFn: searchCatalogues });
+  useInitialRun(initialQuery, (value) => search.mutate(value.trim()));
   const code = errorCode(search.error);
   const manual = (
     <Button variant="secondary" onClick={() => onManual()}>

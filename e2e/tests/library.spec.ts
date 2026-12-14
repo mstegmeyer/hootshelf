@@ -127,6 +127,74 @@ test("searching by title, author and ISBN", async ({ page }) => {
   ).toBeVisible();
 });
 
+// The metadata stub knows "Der Vorleser" by title and 9780140328721 is its
+// "Fantastic Mr. Fox"; neither is in the library.
+test("a search that finds nothing looks the title up in the catalogues", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: "Dune",
+    authors: ["Frank Herbert"],
+    copy: {},
+  });
+  await page.goto("/library");
+  await page
+    .getByRole("searchbox", { name: "Search the library" })
+    .fill("Der Vorleser");
+  await page
+    .getByRole("link", { name: "Look up “Der Vorleser” in the catalogues" })
+    .click();
+
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await expect(
+    dialog.getByRole("tab", { name: "Search by title" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    dialog.getByRole("searchbox", { name: "Title or author" }),
+  ).toHaveValue("Der Vorleser");
+  const results = dialog.getByRole("list", { name: "Search results" });
+  await expect(results.getByRole("listitem")).toHaveCount(7);
+  await expect(results.getByRole("button").first()).toContainText(
+    "Der Vorleser",
+  );
+});
+
+test("a search for an ISBN that finds nothing looks the ISBN up", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: "Dune",
+    authors: ["Frank Herbert"],
+    copy: {},
+  });
+  await page.goto("/library");
+  await page
+    .getByRole("searchbox", { name: "Search the library" })
+    .fill("978-0-14-032872-1");
+  await page
+    .getByRole("link", {
+      name: "Look up “978-0-14-032872-1” in the catalogues",
+    })
+    .click();
+
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await expect(dialog.getByRole("tab", { name: "ISBN" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(dialog.getByRole("textbox", { name: "ISBN" })).toHaveValue(
+    "9780140328721",
+  );
+  await expect(dialog).toContainText("Fantastic Mr. Fox");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("link", { name: /Fantastic Mr\. Fox/ }),
+  ).toBeVisible();
+});
+
 test("filtering by location", async ({ page }) => {
   await setupAdmin(page);
   const home = await createLocation(page, "Home");
