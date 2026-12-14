@@ -1,4 +1,4 @@
-import { listeningChart } from "@hootshelf/core";
+import { listeningChart, perDayDisplay } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -16,6 +16,9 @@ import { MonthChart } from "./month-chart";
 import { membersQuery, statisticsQuery } from "./queries";
 
 const household = "household";
+
+/** One minute in milliseconds, the unit of a listening tile. */
+const minuteMs = 60_000;
 
 export function StatisticsPage() {
   const { t, i18n } = useTranslation("statistics");
@@ -35,6 +38,10 @@ export function StatisticsPage() {
   });
   const stats = statsQuery.data;
   const listening = stats && listeningChart(stats.timePerMonth);
+  const pagesDisplay =
+    stats && perDayDisplay(stats.pagesRead, stats.pagesPerDay, 1);
+  const timeDisplay =
+    stats && perDayDisplay(stats.timeListened, stats.timePerDay, minuteMs);
 
   const me = members.find((m) => m.id === session?.user.id);
   const choices = [
@@ -124,13 +131,23 @@ export function StatisticsPage() {
               <Tile
                 label={t("tiles.pagesRead")}
                 value={format.number(stats.pagesRead)}
-                note={t("tiles.perDay", {
-                  value: format.number(stats.pagesPerDay),
-                })}
+                note={
+                  pagesDisplay === "underOne"
+                    ? t("tiles.pagesPerDayUnderOne")
+                    : pagesDisplay === "value"
+                      ? t("tiles.perDay", {
+                          value: format.number(stats.pagesPerDay),
+                        })
+                      : undefined
+                }
               />
               <Tile
                 label={t("tiles.pagesPerDay")}
-                value={format.number(stats.pagesPerDay)}
+                value={
+                  pagesDisplay === "underOne"
+                    ? t("tiles.underOne")
+                    : format.number(stats.pagesPerDay)
+                }
                 className="md:hidden"
               />
               {stats.timeListened > 0 && (
@@ -138,13 +155,23 @@ export function StatisticsPage() {
                   <Tile
                     label={t("tiles.timeListened")}
                     value={format.length(stats.timeListened)}
-                    note={t("tiles.perDay", {
-                      value: format.length(stats.timePerDay),
-                    })}
+                    note={
+                      timeDisplay === "underOne"
+                        ? t("tiles.perDayUnderOne")
+                        : timeDisplay === "value"
+                          ? t("tiles.perDay", {
+                              value: format.length(stats.timePerDay),
+                            })
+                          : undefined
+                    }
                   />
                   <Tile
                     label={t("tiles.timePerDay")}
-                    value={format.length(stats.timePerDay)}
+                    value={
+                      timeDisplay === "underOne"
+                        ? t("tiles.underOneMinute")
+                        : format.length(stats.timePerDay)
+                    }
                     className="md:hidden"
                   />
                 </>
