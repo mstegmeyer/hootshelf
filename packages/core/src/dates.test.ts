@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { fromIsoDate, todayIso, toIsoDate } from "./dates.ts";
+import { daysBetween, fromIsoDate, todayIso, toIsoDate } from "./dates.ts";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -22,4 +22,14 @@ it("parses YYYY-MM-DD as a local date", () => {
     2026, 3, 14,
   ]);
   expect(toIsoDate(date)).toBe("2026-03-14");
+});
+
+it("counts whole days across the change to summer time", () => {
+  expect(daysBetween("2026-03-28", "2026-03-30")).toBe(2);
+  expect(daysBetween("2026-10-24", "2026-10-26")).toBe(2);
+  expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
+});
+
+it("counts backwards for a date in the past", () => {
+  expect(daysBetween("2026-03-30", "2026-03-28")).toBe(-2);
 });

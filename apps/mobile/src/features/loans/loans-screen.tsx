@@ -1,5 +1,7 @@
-import { fromIsoDate, toIsoDate } from "@hootshelf/core";
+import { daysBetween, isLongLoan, todayIso } from "@hootshelf/core";
+import { Image } from "expo-image";
 import { router, Stack } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -30,11 +32,6 @@ import { useAccountMenu } from "../sync/account-menu.tsx";
 import { usePullToRefresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { useLoanMenu } from "./loan-menu.ts";
-
-const daysBetween = (from: string, to: string) =>
-  Math.round(
-    (fromIsoDate(to).getTime() - fromIsoDate(from).getTime()) / 86_400_000,
-  );
 
 /** Lent out, borrowed and returned loans, and the people. */
 export function LoansScreen() {
@@ -152,45 +149,54 @@ function LoanRow({
   const openMenu = useLoanMenu();
   const open = () => openBook("/loans", loan.book.id);
 
-  const lines: string[] = (
-    list === "returned"
-      ? [
-          loan.direction === "lent"
-            ? t("lentToName", { name: loan.contact.name })
-            : t("borrowedFromName", { name: loan.contact.name }),
-          `${t("period", {
-            start: format.day(loan.startedOn),
-            end: format.day(loan.endedOn ?? ""),
-          })} · ${t("days", {
-            count: daysBetween(loan.startedOn, loan.endedOn ?? ""),
-          })}`,
-        ]
+  const today = todayIso();
+  const days = daysBetween(loan.startedOn, today);
+  const since = days === 0 ? t("today") : t("days", { count: days });
+  const long = list !== "returned" && isLongLoan(loan.startedOn, today);
+  const who =
+    list === "borrowed"
+      ? t("fromName", { name: loan.contact.name })
+      : loan.contact.name;
+  const prefix = [who, format.day(loan.startedOn)].join(" · ");
+  const place =
+    list === "lent"
+      ? `${t("columns.goesBackTo")} ${
+          loan.copy?.locationPath.length
+            ? formatPath(loan.copy.locationPath)
+            : t("noLocation")
+        }`
+      : undefined;
+
+  const returnedLines = [
+    loan.direction === "lent"
+      ? t("lentToName", { name: loan.contact.name })
+      : t("borrowedFromName", { name: loan.contact.name }),
+    `${t("period", {
+      start: format.day(loan.startedOn),
+      end: format.day(loan.endedOn ?? ""),
+    })} · ${t("days", {
+      count: daysBetween(loan.startedOn, loan.endedOn ?? ""),
+    })}`,
+  ];
+
+  const accessibilityLabel = [
+    loan.book.title,
+    ...(list === "returned"
+      ? returnedLines
       : [
-          [
-            list === "borrowed"
-              ? t("fromName", { name: loan.contact.name })
-              : loan.contact.name,
-            format.day(loan.startedOn),
-            t("days", {
-              count: daysBetween(loan.startedOn, toIsoDate(new Date())),
-            }),
-          ].join(" · "),
-          list === "lent" &&
-            `${t("columns.goesBackTo")} ${
-              loan.copy?.locationPath.length
-                ? formatPath(loan.copy.locationPath)
-                : t("noLocation")
-            }`,
-        ]
-  ).filter((line) => line !== false);
+          `${prefix} · ${since}`,
+          long && t(`longLoan.${loan.direction}`),
+          place,
+        ]),
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <View style={[styles.row, !first && styles.line]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[loan.book.title, ...lines]
-          .filter(Boolean)
-          .join(", ")}
+        accessibilityLabel={accessibilityLabel}
         onPress={open}
         style={({ pressed }) => [styles.book, pressed && styles.pressed]}
       >
@@ -206,11 +212,50 @@ function LoanRow({
           <Text style={styles.title} numberOfLines={1}>
             {loan.book.title}
           </Text>
-          {lines.filter(Boolean).map((line) => (
-            <Text key={line} style={styles.note} numberOfLines={2}>
-              {line}
-            </Text>
-          ))}
+          {list === "returned" ? (
+            returnedLines.map((line) => (
+              <Text key={line} style={styles.note} numberOfLines={2}>
+                {line}
+              </Text>
+            ))
+          ) : (
+            <>
+              {long ? (
+                <View style={styles.sinceRow}>
+                  <Text style={styles.note}>{`${prefix} · `}</Text>
+                  <View
+                    accessible
+                    accessibilityLabel={t(`longLoan.${loan.direction}`)}
+                    style={styles.longSince}
+                  >
+                    {process.env.EXPO_OS === "android" ? (
+                      <SymbolView
+                        name={{ android: "schedule" }}
+                        size={12}
+                        tintColor={colors.lent}
+                      />
+                    ) : (
+                      <Image
+                        source="sf:clock"
+                        tintColor={colors.lent}
+                        style={styles.clock}
+                      />
+                    )}
+                    <Text style={styles.longDays}>{since}</Text>
+                  </View>
+                </View>
+              ) : (
+                <Text style={styles.note} numberOfLines={2}>
+                  {`${prefix} · ${since}`}
+                </Text>
+              )}
+              {place && (
+                <Text style={styles.note} numberOfLines={2}>
+                  {place}
+                </Text>
+              )}
+            </>
+          )}
           {waiting && <WaitingMark />}
         </View>
       </Pressable>
@@ -253,6 +298,23 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   note: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  sinceRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+  },
+  longSince: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  clock: { width: 12, height: 12 },
+  longDays: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: colors.lent,
+  },
   toggle: {
     flexDirection: "row",
     alignItems: "center",

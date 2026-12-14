@@ -79,6 +79,7 @@ const loans = {
     label: "More for {{title}}",
     edit: "Edit loan",
     copyReminder: "Copy reminder",
+    shareReminder: "Share reminder",
     delete: "Delete loan",
   },
   edit: {
