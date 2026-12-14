@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { getToAdd, removeToAdd } from "../../data/to-add.ts";
@@ -61,13 +61,16 @@ const borrowed: Ownership = {
 /**
  * "Add a book" by ISBN, by a title search, by hand or from an e-book file,
  * as the web's Add dialog without the cover image. `isbn` opens manual entry
- * with it; `entry` is a book of the "To add" list, whose choice of where it
- * goes is filled in and which leaves the list once added; `own` is
- * "borrowed" to start with a book someone lent us.
+ * with it; `lookupIsbn` opens the ISBN lookup and looks it up; `title` opens
+ * the title search and searches for it; `entry` is a book of the "To add"
+ * list, whose choice of where it goes is filled in and which leaves the list
+ * once added; `own` is "borrowed" to start with a book someone lent us.
  */
 export function AddBookSheet() {
   const params = useLocalSearchParams<{
     isbn?: string;
+    lookupIsbn?: string;
+    title?: string;
     entry?: string;
     own?: string;
   }>();
@@ -78,7 +81,11 @@ export function AddBookSheet() {
     params.entry ? getToAdd(localDb, Number(params.entry)) : null,
   );
   const isbn = entry?.isbn13 ?? params.isbn;
-  const [tab, setTab] = useState<Tab>(isbn ? "manual" : "isbn");
+  const [tab, setTab] = useState<Tab>(
+    isbn ? "manual" : params.title && !params.lookupIsbn ? "search" : "isbn",
+  );
+  const [initialIsbn, setInitialIsbn] = useState(params.lookupIsbn);
+  const [initialTitle, setInitialTitle] = useState(params.title);
   const [isbnKey, setIsbnKey] = useState(0);
   const [manual, setManual] = useState<{
     key: number;
@@ -93,6 +100,8 @@ export function AddBookSheet() {
   const startNext = () => {
     flow.reset();
     setEbook(undefined);
+    setInitialIsbn(undefined);
+    setInitialTitle(undefined);
     setTab("isbn");
     setIsbnKey((key) => key + 1);
   };
@@ -223,7 +232,11 @@ export function AddBookSheet() {
             { value: "manual", label: t("add.tabs.manual") },
             { value: "upload", label: t("add.tabs.upload") },
           ]}
-          onChange={setTab}
+          onChange={(next) => {
+            setInitialIsbn(undefined);
+            setInitialTitle(undefined);
+            setTab(next);
+          }}
           lines={2}
         />
         {added && (
@@ -231,8 +244,16 @@ export function AddBookSheet() {
             {added}
           </Text>
         )}
-        {tab === "isbn" && <IsbnLookup key={isbnKey} {...lookupProps} />}
-        {tab === "search" && <TitleSearch {...lookupProps} />}
+        {tab === "isbn" && (
+          <IsbnLookup
+            key={isbnKey}
+            initialIsbn={isbnKey === 0 ? initialIsbn : undefined}
+            {...lookupProps}
+          />
+        )}
+        {tab === "search" && (
+          <TitleSearch initialQuery={initialTitle} {...lookupProps} />
+        )}
         {tab === "manual" && (
           <ManualEntry key={manual.key} values={manual.values}>
             {(payload, complete) => manualFooter(payload, complete)}
@@ -450,15 +471,39 @@ type LookupProps = {
   children: (candidate: Candidate) => ReactNode;
 };
 
+/** Runs `run` once when the lookup opens with a value, as if it was entered. */
+function useInitialRun(
+  value: string | undefined,
+  run: (value: string) => void,
+) {
+  const ran = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only on mount
+  useEffect(() => {
+    if (ran.current || !value?.trim()) return;
+    ran.current = true;
+    run(value);
+  }, []);
+}
+
 /** Look a book up by its ISBN. */
-function IsbnLookup({ onNotRight, onManual, onFound, children }: LookupProps) {
+function IsbnLookup({
+  initialIsbn,
+  onNotRight,
+  onManual,
+  onFound,
+  children,
+}: LookupProps & {
+  /** Fills the field with this ISBN and looks it up. */
+  initialIsbn?: string;
+}) {
   const { t } = useTranslation("books");
   const errorMessage = useErrorMessage();
-  const [isbn, setIsbn] = useState("");
+  const [isbn, setIsbn] = useState(initialIsbn ?? "");
   const lookup = useMutation({
     mutationFn: (value: string) => lookupIsbn(value.replace(/\s/g, "")),
     onSuccess: onFound,
   });
+  useInitialRun(initialIsbn, lookup.mutate);
   const code = errorCode(lookup.error);
   const manual = (
     <SecondaryButton
@@ -529,12 +574,22 @@ function IsbnLookup({ onNotRight, onManual, onFound, children }: LookupProps) {
 }
 
 /** Search the catalogues by title or author and pick one of the results. */
-function TitleSearch({ onNotRight, onManual, onFound, children }: LookupProps) {
+function TitleSearch({
+  initialQuery,
+  onNotRight,
+  onManual,
+  onFound,
+  children,
+}: LookupProps & {
+  /** Fills the field with this query and searches for it. */
+  initialQuery?: string;
+}) {
   const { t } = useTranslation("books");
   const errorMessage = useErrorMessage();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [chosen, setChosen] = useState<Candidate>();
   const search = useMutation({ mutationFn: searchCatalogues });
+  useInitialRun(initialQuery, (value) => search.mutate(value.trim()));
   const code = errorCode(search.error);
   const manual = (
     <SecondaryButton

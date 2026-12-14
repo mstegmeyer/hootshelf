@@ -6,6 +6,7 @@ import {
   type LibraryQuery,
   librarySummary,
   listLibrary,
+  suggestBooks,
 } from "./library.ts";
 import { applyPull } from "./pull.ts";
 import { book, type LocalDb } from "./schema.ts";
@@ -168,6 +169,44 @@ describe("library parity", () => {
     expect(titles({ sort: "author" })[0]).toBe("Encyclopædia of Œuvres");
   });
 
+  test("suggestions equal GET /books/suggestions for typos, transpositions and non-matches", async () => {
+    const { db, admin, member } = await setup();
+    const suggestionQueries = [
+      "hobit",
+      "tolken",
+      "frankenstien",
+      "hobbti",
+      "herbrt",
+      "wizzard earthse",
+      "borowed",
+      "cryptonomicon",
+      "dune",
+      "frank",
+      "",
+      "   ",
+    ];
+    for (const user of [admin, member]) {
+      for (const q of suggestionQueries) {
+        const local = suggestBooks(db, user.id, q);
+        const remote = await ok(
+          user.api.books.suggestions.$get({ query: { q } }),
+        );
+        expect(local, `${user.id}:${q}`).toEqual(remote);
+      }
+    }
+    const titles = (q: string) =>
+      suggestBooks(db, admin.id, q).items.map((b) => b.title);
+    // Typo
+    expect(titles("hobit")).toEqual(["The Hobbit"]);
+    expect(titles("herbrt")).toEqual(["Dune", "dune messiah"]);
+    // Transposition
+    expect(titles("frankenstien")).toEqual(["Frankenstein"]);
+    // No match, exact match, and unowned book
+    expect(titles("cryptonomicon")).toEqual([]);
+    expect(titles("dune")).toEqual([]);
+    expect(titles("borowed")).toEqual([]);
+  });
+
   test("the summary equals GET /books/summary", async () => {
     const { db, admin } = await setup();
     expect(librarySummary(db)).toEqual(
@@ -281,6 +320,7 @@ describe("library at the size of a real household", () => {
       (db: LocalDb) =>
         listLibrary(db, "user-2", { q: "story 1", sort: "author" }),
       (db: LocalDb) => listLibrary(db, "user-1", { reading: "none" }),
+      (db: LocalDb) => suggestBooks(db, "user-1", "stry"),
       (db: LocalDb) => librarySummary(db),
       (db: LocalDb) => getBook(db, "book-3"),
     ];
