@@ -90,7 +90,7 @@ describe("local schema", () => {
       }),
     );
     const db = localCopy();
-    expect(pullRequest(db).format).toBe(3);
+    expect(pullRequest(db).format).toBe(syncFormat);
 
     await pullInto(db, admin.api);
     expect(db.select().from(book).get()?.duration).toBe(36_000_000);

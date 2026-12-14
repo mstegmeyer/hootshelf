@@ -35,6 +35,7 @@ import {
   refreshReading,
   wantQuery,
 } from "./queries";
+import { Stars } from "./review";
 import { useFinish } from "./use-finish";
 
 /** Opens the add dialog of the Library for a book that is only wanted. */
@@ -553,6 +554,9 @@ function FinishedSection() {
                   <th scope="col" className={th}>
                     {t("finished.date")}
                   </th>
+                  <th scope="col" className={th}>
+                    {t("finished.rating")}
+                  </th>
                   <th scope="col" className={cn(th, "text-right")}>
                     {t("finished.pages")}
                   </th>
@@ -570,6 +574,13 @@ function FinishedSection() {
                       {item.endedOn
                         ? format.date(fromIsoDate(item.endedOn))
                         : t("finished.dateUnknown")}
+                    </td>
+                    <td className={td}>
+                      {item.rating !== null ? (
+                        <Stars rating={item.rating} size={14} />
+                      ) : (
+                        <span aria-hidden>–</span>
+                      )}
                     </td>
                     <td className={cn(td, "text-right tabular-nums")}>
                       {item.book.pageCount ?? "–"}

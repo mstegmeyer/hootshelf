@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { and, asc, desc, eq, like } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, like } from "drizzle-orm";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -19,6 +19,7 @@ import { createTestApp } from "../../test/app.ts";
 import { audiobookMissing } from "../audiobooks/store.ts";
 import { addDemoCovers } from "./covers.ts";
 import { daysBetween, shiftDate } from "./dates.ts";
+import { reviews } from "./household.ts";
 import { seedDemo } from "./seed.ts";
 
 const today = "2026-12-12";
@@ -225,6 +226,20 @@ describe("demo seed", () => {
     expect(res.status).toBe(200);
     const { timeListened } = (await res.json()) as { timeListened: number };
     expect(timeListened).toBeGreaterThan(0);
+  });
+
+  it("rates the finished books it names, some with a note", async () => {
+    const { db } = await seeded();
+    const rated = db
+      .select({ rating: reading.rating, note: reading.note })
+      .from(reading)
+      .where(isNotNull(reading.rating))
+      .all();
+    const named = Object.values(reviews).flatMap((r) => Object.values(r));
+    expect(rated).toHaveLength(named.length);
+    expect(rated.filter((r) => r.note).length).toBe(
+      named.filter((r) => r.note).length,
+    );
   });
 
   it("returns the printed books for covers", async () => {

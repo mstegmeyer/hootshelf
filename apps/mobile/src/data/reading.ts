@@ -72,6 +72,8 @@ const listColumns = {
   status: reading.status,
   startedOn: reading.startedOn,
   endedOn: reading.endedOn,
+  rating: reading.rating,
+  note: reading.note,
   ...latestEntry,
   inLibrary: owned.mapWith(Boolean),
   borrowedFrom,
@@ -204,6 +206,8 @@ export function getMyReading(
       status: reading.status,
       startedOn: reading.startedOn,
       endedOn: reading.endedOn,
+      rating: reading.rating,
+      note: reading.note,
       createdAt: reading.createdAt,
     })
     .from(reading)
@@ -253,6 +257,8 @@ export function householdReading(
       status: reading.status,
       startedOn: reading.startedOn,
       endedOn: reading.endedOn,
+      rating: reading.rating,
+      note: reading.note,
     })
     .from(reading)
     .innerJoin(member, eq(member.id, reading.userId))

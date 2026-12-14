@@ -16,6 +16,7 @@ import {
   reapplyWaiting,
   returnLoan,
   setReadingStatus,
+  setReview,
   takeForSending,
   undoFinishBook,
   waitingCount,
@@ -450,6 +451,8 @@ describe("chains made offline", () => {
         startedOn: "2026-11-10",
         endedOn: "2026-11-20",
         createdAt: expect.any(Number),
+        rating: null,
+        note: null,
         page: 300,
         time: null,
       },
@@ -1466,5 +1469,169 @@ describe("time listened in the player", () => {
   test("logs nothing for an invalid date", async () => {
     const h = await listening();
     expect(h.heard(1000, "2026-13-40")).toBe(null);
+  });
+});
+
+describe("rating and a note", () => {
+  test("a review made offline on a book finished offline shows and is sent after it", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    const bookId = h.books.momo;
+    const readingId = finishBook(db, actor, { bookId, date: "2026-11-20" });
+    setReview(db, actor, {
+      bookId,
+      readingId,
+      rating: 4,
+      note: "  Worth a second read  ",
+    });
+    await offline(h);
+
+    const shown = (rating: number | null, note: string | null) =>
+      expect(getMyReading(db, h.admin.id, bookId)?.current).toMatchObject({
+        status: "read",
+        rating,
+        note,
+      });
+    shown(4, "Worth a second read");
+    expect(waitingCount(db)).toBe(2);
+
+    await expectSynced(h);
+    shown(4, "Worth a second read");
+
+    setReview(db, actor, { bookId, readingId, rating: null, note: "   " });
+    await expectSynced(h);
+    shown(null, null);
+  });
+
+  test("a rating keeps a note written elsewhere that the phone has not seen", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    const bookId = h.books.momo;
+    const readingId = finishBook(db, actor, { bookId, date: "2026-11-20" });
+    await expectSynced(h);
+    // The web writes a note the phone has not pulled when it rates.
+    await ok(
+      h.admin.api.reading.books[":bookId"].review.$put({
+        param: { bookId },
+        json: { note: "From the web" },
+      }),
+    );
+    setReview(db, actor, { bookId, readingId, rating: 4 });
+    expect(getMyReading(db, h.admin.id, bookId)?.current?.note).toBeNull();
+
+    await expectSynced(h);
+    expect(getMyReading(db, h.admin.id, bookId)?.current).toMatchObject({
+      rating: 4,
+      note: "From the web",
+    });
+
+    setReview(db, actor, { bookId, readingId, note: "From the phone" });
+    expect(getMyReading(db, h.admin.id, bookId)?.current).toMatchObject({
+      rating: 4,
+      note: "From the phone",
+    });
+    await expectSynced(h);
+  });
+
+  test("undoing a finish made offline forgets the reviews built on it", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    const bookId = h.books.momo;
+    const before = tablesOf(db);
+    const readingId = finishBook(db, actor, { bookId, date: "2026-11-20" });
+    setReview(db, actor, { bookId, readingId, rating: 4 });
+    setReview(db, actor, { bookId, readingId, note: "Short" });
+    await offline(h);
+    expect(
+      undoFinishBook(db, actor, { bookId, readingId, undo: { kind: "clear" } }),
+    ).toBe("discarded");
+    expect(waitingCount(db)).toBe(0);
+    expect(tablesOf(db)).toEqual(before);
+    await expectSynced(h);
+  });
+
+  test("undoing a finish of a book being read takes the review away too", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    const bookId = h.books.dune;
+    const readingId = finishBook(db, actor, { bookId, date: "2026-11-21" });
+    setReview(db, actor, { bookId, readingId, rating: 2, note: "Hm" });
+    expect(
+      undoFinishBook(db, actor, {
+        bookId,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      }),
+    ).toBe("discarded");
+    expect(getMyReading(db, h.admin.id, bookId)?.current).toMatchObject({
+      status: "reading",
+      rating: null,
+      note: null,
+    });
+    await expectSynced(h);
+  });
+
+  test("a reopen takes the review away, as on the server", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    const bookId = h.books.momo;
+    const readingId = setReadingStatus(db, actor, {
+      bookId,
+      status: "reading",
+      date: "2026-11-10",
+    });
+    finishBook(db, actor, { bookId, date: "2026-11-20" });
+    await expectSynced(h);
+    setReview(db, actor, { bookId, readingId, rating: 5, note: "Lovely" });
+    await expectSynced(h);
+    undoFinishBook(db, actor, {
+      bookId,
+      readingId,
+      undo: { kind: "reopen", status: "reading" },
+    });
+    expect(getMyReading(db, h.admin.id, bookId)?.current).toMatchObject({
+      status: "reading",
+      rating: null,
+      note: null,
+    });
+    await expectSynced(h);
+  });
+
+  test("what the server would certainly refuse is not queued", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    const bookId = h.books.momo;
+    const readingId = setReadingStatus(db, actor, {
+      bookId,
+      status: "reading",
+      date: "2026-11-10",
+    });
+    const refuses = (code: string, change: () => unknown) => {
+      expect(change).toThrow(expect.objectContaining({ code }));
+    };
+    refuses("not_finished", () =>
+      setReview(db, actor, { bookId, readingId, rating: 3, note: null }),
+    );
+    finishBook(db, actor, { bookId, date: "2026-11-20" });
+    refuses("invalid", () =>
+      setReview(db, actor, { bookId, readingId, rating: 6, note: null }),
+    );
+    refuses("invalid", () =>
+      setReview(db, actor, {
+        bookId,
+        readingId,
+        rating: 3,
+        note: "x".repeat(2001),
+      }),
+    );
+    refuses("not_found", () =>
+      setReview(db, actor, {
+        bookId,
+        readingId: "other",
+        rating: 3,
+        note: null,
+      }),
+    );
+    expect(waitingCount(db)).toBe(2);
   });
 });

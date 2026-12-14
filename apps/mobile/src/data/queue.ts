@@ -9,6 +9,7 @@ import {
   dayEntry,
   fold,
   maxDuration,
+  maxReviewNote,
   raisesProgress,
   type UndoFinish,
 } from "@hootshelf/core";
@@ -48,6 +49,7 @@ type ApiBodies = {
   progress: InferRequestType<ReadingBook["progress"]["$post"]>["json"];
   finish: InferRequestType<ReadingBook["finish"]["$post"]>["json"];
   reopen: InferRequestType<ReadingBook["reopen"]["$post"]>["json"];
+  review: InferRequestType<ReadingBook["review"]["$put"]>["json"];
   lend: InferRequestType<Api["loans"]["lent"]["$post"]>["json"];
   return: InferRequestType<Api["loans"][":id"]["return"]["$post"]>["json"];
 };
@@ -57,6 +59,7 @@ export type ActiveStatus = Exclude<ReadingStatus, "read">;
 type Seen = { id: string; status: ReadingStatus } | null;
 /** The statuses undoing a finish gives back. */
 type Reopened = Extract<UndoFinish, { kind: "reopen" }>["status"];
+const noReview = { rating: null, note: null };
 type ContactInput = { id: string } | { name: string };
 
 // What each change asks of the server: the request's body, and the book or
@@ -94,6 +97,13 @@ type Intents = {
     status: Reopened;
     ifCurrent: { id: string; status: "read" };
   } & ApiBodies["reopen"];
+  /** A field left out stays as it is, as on the server. */
+  review: {
+    bookId: string;
+    rating?: number | null;
+    note?: string | null;
+    readingId: string;
+  } & ApiBodies["review"];
   lend: {
     copyId: string;
     contact: ContactInput;
@@ -121,6 +131,8 @@ type Refs = {
   finish: About & { readingId: string; progressId: string };
   /** `readingId`: the read-through that gets its status from before back. */
   reopen: About & { readingId: string };
+  /** `readingId`: the finished or abandoned read-through that is reviewed. */
+  review: About & { readingId: string };
   /**
    * `contactId` names a person the server finds or makes by name, on the
    * phone only, until the next pull brings the server's.
@@ -715,23 +727,42 @@ function waitingFinish(
   return seq === null ? undefined : (rowOf(db, seq) as Of<"finish">);
 }
 
-const hasDependants = (db: LocalDb, seq: number) =>
+const dependants = (db: LocalDb, seq: number) =>
   db
-    .select({ seq: queuedChange.seq })
+    .select()
     .from(queuedChange)
     .where(
       and(eq(queuedChange.state, "waiting"), eq(queuedChange.dependsOn, seq)),
     )
-    .get() !== undefined;
+    .all()
+    .map(asChange);
+
+/**
+ * The waiting changes built on a finish that go with it when it is taken
+ * back: reviews of its read-through that no run is sending. Nothing builds on
+ * a review, so they leave no dependants behind. Null when anything else
+ * builds on the finish.
+ */
+function takenBackWith(db: LocalDb, change: Of<"finish">) {
+  const built = dependants(db, change.seq);
+  const reviews = built.filter(
+    (c) =>
+      c.kind === "review" &&
+      !c.sending &&
+      c.refs.readingId === change.refs.readingId,
+  );
+  return reviews.length === built.length ? reviews : null;
+}
 
 /**
  * Whether forgetting the waiting finish can give the copy back as it was:
- * no run is sending it, nothing builds on it, and the read-through had no
- * end before, so finishing lost nothing.
+ * no run is sending it, nothing but reviews of its read-through builds on it
+ * (they go with it), and the read-through had no end before, so finishing
+ * lost nothing.
  */
 const isTakeBack = (db: LocalDb, change: Of<"finish">) =>
   !change.sending &&
-  !hasDependants(db, change.seq) &&
+  takenBackWith(db, change) !== null &&
   (change.intent.ifCurrent === null ||
     change.intent.ifCurrent.status === "want" ||
     change.intent.ifCurrent.status === "reading");
@@ -750,7 +781,7 @@ function revertFinish(db: LocalDb, { intent, refs }: Of<"finish">) {
     db.delete(reading).where(eq(reading.id, intent.id)).run();
   } else {
     db.update(reading)
-      .set({ status: intent.ifCurrent.status, endedOn: null })
+      .set({ status: intent.ifCurrent.status, endedOn: null, ...noReview })
       .where(eq(reading.id, refs.readingId))
       .run();
     db.delete(readingProgress)
@@ -769,8 +800,9 @@ function revertFinish(db: LocalDb, { intent, refs }: Of<"finish">) {
 
 /**
  * Undoes marking a book as read, as `undoFinish` in core planned it from the
- * status before. While the finish still waits and nothing builds on it, it
- * is forgotten: nothing is sent and the copy is as before. Otherwise a
+ * status before. While the finish still waits and nothing but reviews of the
+ * read-through builds on it, it is forgotten with them: nothing is sent and
+ * the copy is as before. Otherwise a
  * `reopen` is queued, building on the finish when that still waits. A
  * read-through the finish made can then only be cleared by the server, which
  * the answer `needs-server` leaves to the caller.
@@ -793,6 +825,9 @@ export function undoFinishBook(
     }
     const finish = waitingFinish(tx, actor.userId, found.id, current.id);
     if (finish && isTakeBack(tx, finish)) {
+      for (const review of takenBackWith(tx, finish) ?? []) {
+        tx.delete(queuedChange).where(eq(queuedChange.seq, review.seq)).run();
+      }
       tx.delete(queuedChange).where(eq(queuedChange.seq, finish.seq)).run();
       revertFinish(tx, finish);
       reapplyWaiting(tx);
@@ -820,6 +855,65 @@ export function undoFinishBook(
   });
   if (done !== "needs-server") dataChanged();
   return done;
+}
+
+/**
+ * Sets, changes or clears (null) the rating, the note or both of one of the
+ * user's finished or abandoned read-throughs, as the server's `setReview`. A
+ * field left out stays as it is, so a change never carries an outdated copy
+ * of the other one. The note is trimmed, and a blank one is none.
+ */
+export function setReview(
+  db: LocalDb,
+  actor: Actor,
+  input: {
+    bookId: string;
+    readingId: string;
+    rating?: number | null;
+    note?: string | null;
+  },
+) {
+  const note =
+    input.note === undefined ? undefined : input.note?.trim() || null;
+  check(
+    (input.rating == null ||
+      (Number.isInteger(input.rating) &&
+        input.rating >= 1 &&
+        input.rating <= 5)) &&
+      (note == null || note.length <= maxReviewNote),
+  );
+  enqueue(db, actor, (tx) => {
+    const found = requireBook(tx, input.bookId);
+    const target = readingOwner(tx, input.readingId);
+    if (target?.userId !== actor.userId || target.bookId !== found.id) {
+      throw new LocalRefusal("not_found");
+    }
+    if (!isReviewable(tx, input.readingId)) {
+      throw new LocalRefusal("not_finished");
+    }
+    return {
+      kind: "review",
+      intent: {
+        bookId: found.id,
+        readingId: input.readingId,
+        ...(input.rating !== undefined && { rating: input.rating }),
+        ...(note !== undefined && { note }),
+      },
+      tables: ["reading"],
+      refs: {
+        bookId: found.id,
+        title: found.title,
+        readingId: input.readingId,
+      },
+      dependsOn: lastWaiting(
+        tx,
+        actor.userId,
+        (c) =>
+          (c.kind === "status" || c.kind === "finish" || c.kind === "reopen") &&
+          c.refs.readingId === input.readingId,
+      ),
+    };
+  });
 }
 
 /** Whether a person exists only because a queued lend made them up. */
@@ -1016,6 +1110,7 @@ function applyStatus(
             ? (current.startedOn ?? intent.date)
             : current.startedOn,
         endedOn: intent.status === "abandoned" ? intent.date : null,
+        ...(intent.status === "abandoned" ? {} : noReview),
       })
       .where(eq(reading.id, current.id))
       .run();
@@ -1216,6 +1311,28 @@ function applyFinish(
   }
 }
 
+/** Whether the read-through is finished or abandoned, so may have a review. */
+const isReviewable = (db: LocalDb, readingId: string) => {
+  const status = db
+    .select({ status: reading.status })
+    .from(reading)
+    .where(eq(reading.id, readingId))
+    .get()?.status;
+  return status === "read" || status === "abandoned";
+};
+
+function applyReview(db: LocalDb, { intent, refs, userId }: Of<"review">) {
+  const owner = readingOwner(db, intent.readingId);
+  if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
+  if (!isReviewable(db, intent.readingId)) return;
+  const changes = {
+    ...(intent.rating !== undefined && { rating: intent.rating }),
+    ...(intent.note !== undefined && { note: intent.note?.trim() || null }),
+  };
+  if (Object.keys(changes).length === 0) return;
+  db.update(reading).set(changes).where(eq(reading.id, intent.readingId)).run();
+}
+
 function applyReopen(db: LocalDb, { intent, refs, userId }: Of<"reopen">) {
   const found = findBook(db, refs.bookId);
   if (!found) return;
@@ -1227,7 +1344,7 @@ function applyReopen(db: LocalDb, { intent, refs, userId }: Of<"reopen">) {
   if (!isSeen(current, intent.ifCurrent) || current?.status !== "read") return;
   deleteFinalEntry(db, current, found);
   db.update(reading)
-    .set({ status: intent.status, endedOn: null })
+    .set({ status: intent.status, endedOn: null, ...noReview })
     .where(eq(reading.id, current.id))
     .run();
 }
@@ -1306,6 +1423,8 @@ function applyChange(db: LocalDb, change: Change) {
       return applyFinish(db, change);
     case "reopen":
       return applyReopen(db, change);
+    case "review":
+      return applyReview(db, change);
     case "lend":
       return applyLend(db, change);
     case "return":
@@ -1551,6 +1670,7 @@ type Attempt =
   | { kind: "progress"; page: number | null; time: number | null; date: string }
   | { kind: "finish"; date: string | null }
   | { kind: "reopen"; status: Reopened }
+  | { kind: "review" }
   | { kind: "lend" | "return"; contactName: string; date: string };
 
 /** A change the server refused, as the "Not sent" list shows it. */
@@ -1584,6 +1704,8 @@ function attemptOf(change: Change): Attempt {
       return { kind: "finish", date: change.intent.date };
     case "reopen":
       return { kind: "reopen", status: change.intent.status };
+    case "review":
+      return { kind: "review" };
     case "lend":
       return {
         kind: "lend",

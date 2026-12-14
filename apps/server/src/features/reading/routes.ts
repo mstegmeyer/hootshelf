@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { maxDuration } from "@hootshelf/core";
+import { maxDuration, maxReviewNote } from "@hootshelf/core";
 import { errors, json } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
@@ -16,6 +16,7 @@ import {
   listFinished,
   listWanted,
   reopen,
+  setReview,
   setStartDate,
   setStatus,
 } from "./service.ts";
@@ -40,6 +41,17 @@ const CurrentSeen = z
       "The current read-through the client saw when the user made the change; null for none",
   });
 
+const Rating = z.number().int().min(1).max(5).nullable().openapi({
+  description: "Stars, 1 to 5; null for none",
+});
+
+const Note = z
+  .string()
+  .nullable()
+  .openapi({
+    description: `What the reader wrote about the book, at most ${maxReviewNote} characters, visible to the whole household; null for none`,
+  });
+
 const ReadThrough = z.object({
   id: z.string(),
   status: Status,
@@ -47,6 +59,8 @@ const ReadThrough = z.object({
   endedOn: z.string().nullable().openapi({
     description: "Finished or abandoned on; null when not known",
   }),
+  rating: Rating,
+  note: Note,
 });
 
 const MyReading = z
@@ -77,6 +91,8 @@ const HouseholdReading = z
     status: Status,
     startedOn: z.string().nullable(),
     endedOn: z.string().nullable(),
+    rating: Rating,
+    note: Note,
   })
   .openapi("HouseholdReading");
 
@@ -391,6 +407,42 @@ export const readingRoutes = createRouter()
       const { id } = c.var.user;
       const { status, ifCurrent } = c.req.valid("json");
       reopen(c.var.db, id, bookId, status, { ifCurrent });
+      return c.json(getMyReading(c.var.db, id, bookId), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "put",
+      path: "/books/{bookId}/review",
+      tags: ["Reading"],
+      summary: "Rate a finished book and write a note",
+      description: `Sets \`rating\`, \`note\` or both of the current read-through, or of \`readingId\`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is \`read\` or \`abandoned\` has a review, otherwise 409 \`not_finished\`; one that stops being finished or abandoned (reopened, started again) loses its review. Without \`readingId\`, \`ifCurrent\` names the current read-through the client saw, and another one gives 409 \`reading_changed\`; a \`readingId\` that is not one of the user's for this book (any more) gives 409 \`reading_changed\`. Sending the same review again changes nothing.`,
+      request: {
+        params: BookParams,
+        ...jsonBody(
+          z.object({
+            rating: Rating.optional().openapi({
+              description: "Stars, 1 to 5; null for none; left out to keep",
+            }),
+            note: z
+              .string()
+              .max(maxReviewNote)
+              .nullable()
+              .optional()
+              .openapi({
+                description: `At most ${maxReviewNote} characters; null for none; left out to keep`,
+              }),
+            readingId: z.string().optional(),
+            ifCurrent: CurrentSeen,
+          }),
+        ),
+      },
+      responses: { 200: json(MyReading, "The new state"), ...errors },
+    }),
+    (c) => {
+      const { bookId } = c.req.valid("param");
+      const { id } = c.var.user;
+      setReview(c.var.db, id, bookId, c.req.valid("json"));
       return c.json(getMyReading(c.var.db, id, bookId), 200);
     },
   )

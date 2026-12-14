@@ -79,6 +79,7 @@ export default function RootLayout() {
           <Stack.Screen name="not-sent" options={modal} />
           <Stack.Screen name="progress" options={changeSheet} />
           <Stack.Screen name="finish-date" options={changeSheet} />
+          <Stack.Screen name="review-note" options={changeSheet} />
           <Stack.Screen name="lend" options={changeSheet} />
           <Stack.Screen name="return" options={changeSheet} />
           <Stack.Screen name="edit-loan" options={changeSheet} />

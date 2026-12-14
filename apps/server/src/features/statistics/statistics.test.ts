@@ -42,10 +42,11 @@ async function setup() {
     status: "reading" | "read" | "abandoned",
     endedOn: string | null,
     entries: [string, number | { time: number }][] = [],
+    rating: number | null = null,
   ) => {
     const row = app.db
       .insert(reading)
-      .values({ userId, bookId, status, endedOn })
+      .values({ userId, bookId, status, endedOn, rating })
       .returning()
       .get();
     for (const [date, reached] of entries) {
@@ -169,6 +170,21 @@ describe("statistics", () => {
       allTime: 3,
     });
     expect(household.booksPerMonth.slice(0, 4)).toEqual([0, 1, 0, 2]);
+  });
+
+  it("averages the ratings of the year's finished books that have one", async () => {
+    const { mara, ben, addBook, readThrough, stats } = await setup();
+    const book = await addBook(100);
+    readThrough(mara, book, "read", "2025-02-01", [], 5);
+    readThrough(mara, book, "read", "2025-03-01", [], 4);
+    readThrough(mara, book, "read", "2025-04-01");
+    readThrough(mara, book, "read", "2024-04-01", [], 1);
+    readThrough(mara, book, "abandoned", "2025-05-01", [], 1);
+    readThrough(ben, book, "read", "2025-06-01", [], 4);
+
+    expect((await stats(2025, mara)).averageRating).toBe(4.5);
+    expect((await stats(2025)).averageRating).toBe(4.3);
+    expect((await stats(2024, ben)).averageRating).toBeNull();
   });
 
   it("counts a book owned as an e-book file as in the library", async () => {

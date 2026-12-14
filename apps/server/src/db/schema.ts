@@ -380,6 +380,10 @@ export const reading = sqliteTable(
     status: text("status", { enum: readingStatuses }).notNull(),
     startedOn: text("started_on"),
     endedOn: text("ended_on"),
+    // The reader's verdict on a finished or abandoned read-through, visible to
+    // the household. The note's length is enforced in the API.
+    rating: integer("rating"),
+    note: text("note"),
     createdAt: timestamp("created_at"),
     updatedAt: timestamp("updated_at").$onUpdateFn(() => Date.now()),
   },
@@ -389,6 +393,10 @@ export const reading = sqliteTable(
     check(
       "reading_status_check",
       sql`${t.status} in ('want', 'reading', 'read', 'abandoned')`,
+    ),
+    check(
+      "reading_rating_check",
+      sql`${t.rating} is null or ${t.rating} between 1 and 5`,
     ),
   ],
 );

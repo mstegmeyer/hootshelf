@@ -1,4 +1,4 @@
-import { shareOf } from "@hootshelf/core";
+import { averageRating, shareOf } from "@hootshelf/core";
 import { and, asc, desc, eq, like } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
@@ -209,6 +209,7 @@ export function statistics(
     .select({
       id: reading.id,
       endedOn: reading.endedOn,
+      rating: reading.rating,
       pageCount: book.pageCount,
       duration: book.duration,
       audiobookOnly: audiobookOnly(book.id).mapWith(Boolean),
@@ -270,6 +271,7 @@ export function statistics(
     timeListened,
     timePerDay: days ? Math.round(timeListened / days) : 0,
     notInLibrary: finished.filter((read) => !read.inLibrary).length,
+    averageRating: averageRating(finished.map((read) => read.rating)),
     booksPerMonth,
     pagesPerMonth,
     timePerMonth,

@@ -70,6 +70,16 @@ async function addStatisticsCases({ admin, member, books }: Library) {
   await progress(member.api, books.letters, "2024-12-30", 50);
   await finish(member.api, books.borrowed, "2026-11-20");
   await finish(member.api, books.earthsea, null);
+  const rate = (by: Api, bookId: string, rating: number) =>
+    ok(
+      by.reading.books[":bookId"].review.$put({
+        param: { bookId },
+        json: { rating, note: null },
+      }),
+    );
+  await rate(api, books.quiz, 5);
+  await rate(api, books.messiah, 4);
+  await rate(member.api, books.borrowed, 2);
 
   const namesake = await ok(
     api.users.$post({
@@ -133,6 +143,10 @@ describe("statistics parity", () => {
       books: 2,
     });
     expect(household?.notInLibrary).toBe(1);
+    // Letters is not rated, so it does not count.
+    expect(mine2026?.averageRating).toBe(4.5);
+    expect(household?.averageRating).toBe(3.7);
+    expect(mine2025?.averageRating).toBeNull();
     expect(statistics(db, member.id, 2024, today)).toMatchObject({
       booksFinished: 0,
       pagesRead: 0,

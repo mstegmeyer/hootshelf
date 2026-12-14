@@ -152,6 +152,13 @@ export function StatisticsPage() {
                 value={format.number(stats.notInLibrary)}
                 note={t("tiles.ofBooks", { count: stats.booksFinished })}
               />
+              {stats.averageRating !== null && (
+                <Tile
+                  label={t("tiles.averageRating")}
+                  value={format.number(stats.averageRating)}
+                  note={t("tiles.outOfFive")}
+                />
+              )}
             </div>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(440px,100%),1fr))] gap-3 md:gap-4">
               <MonthChart

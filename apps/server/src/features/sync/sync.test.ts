@@ -370,9 +370,63 @@ describe("sync", () => {
     });
   });
 
+  describe("with a review", () => {
+    async function reviewed() {
+      const app = await setup();
+      const book = await app.addBook({ title: "Dune", copy: {} });
+      await app.call(`/reading/books/${book.id}/finish`, "POST", {
+        date: "2026-03-01",
+      });
+      await app.call(`/reading/books/${book.id}/review`, "PUT", {
+        rating: 4,
+        note: "Sand",
+      });
+      return app;
+    }
+
+    it("format 4 carries the rating and the note", async () => {
+      const { pull } = await reviewed();
+      const { tables } = await pull(undefined, 4);
+      expect(tables.reading?.columns).toEqual([
+        "id",
+        "userId",
+        "bookId",
+        "status",
+        "startedOn",
+        "endedOn",
+        "rating",
+        "note",
+        "createdAt",
+      ]);
+      expect(records(tables.reading)).toMatchObject([
+        { status: "read", rating: 4, note: "Sand" },
+      ]);
+    });
+
+    it("format 3 stays as it was, without them", async () => {
+      const { pull } = await reviewed();
+      const { tables } = await pull();
+      expect(tables.reading?.columns).toEqual([
+        "id",
+        "userId",
+        "bookId",
+        "status",
+        "startedOn",
+        "endedOn",
+        "createdAt",
+      ]);
+    });
+
+    it("format 4 has the tables of format 3", () => {
+      expect(Object.keys(formats[4] ?? {})).toEqual(
+        Object.keys(formats[3] ?? {}),
+      );
+    });
+  });
+
   it("refuses formats 1, 2 and any other format it does not know", async () => {
     const { call } = await setup();
-    for (const format of [1, 2, 4]) {
+    for (const format of [1, 2, 5]) {
       const res = await call("/sync/pull", "POST", { format });
       expect(res.status, `format ${format}`).toBe(400);
       expect(res.body).toMatchObject({

@@ -1,0 +1,26 @@
+/** The longest note a member may write on a finished book, in characters. */
+export const maxReviewNote = 2000;
+
+/**
+ * The mean of the ratings given, to one decimal; unrated reads (null) do not
+ * count, and without any rating there is no average (null).
+ */
+export function averageRating(ratings: readonly (number | null)[]) {
+  const given = ratings.filter((rating) => rating !== null);
+  if (given.length === 0) return null;
+  const sum = given.reduce((total, rating) => total + rating, 0);
+  return Math.round((sum / given.length) * 10) / 10;
+}
+
+/**
+ * The first line of a note with text, trimmed, as the household's lists show
+ * it; "" when it has none.
+ */
+export function firstLine(note: string) {
+  return (
+    note
+      .split("\n")
+      .find((line) => line.trim() !== "")
+      ?.trim() ?? ""
+  );
+}

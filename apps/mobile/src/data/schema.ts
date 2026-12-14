@@ -27,7 +27,7 @@ type Reading = InferResponseType<
   200
 >["items"][number];
 
-// One table per table of sync format 3, with exactly its columns. The types
+// One table per table of sync format 4, with exactly its columns. The types
 // follow the server's columns, but the created tables accept null everywhere:
 // a column missing from a pull is stored as null rather than refused.
 
@@ -178,6 +178,8 @@ export const reading = sqliteTable(
     status: text("status").$type<Reading["status"]>().notNull(),
     startedOn: text("started_on"),
     endedOn: text("ended_on"),
+    rating: integer("rating"),
+    note: text("note"),
     createdAt: integer("created_at").notNull(),
   },
   (t) => [
@@ -198,7 +200,7 @@ export const readingProgress = sqliteTable(
   (t) => [index("reading_progress_reading_id_idx").on(t.readingId, t.date)],
 );
 
-/** The local table for each table of sync format 3, by its name in a pull. */
+/** The local table for each table of sync format 4, by its name in a pull. */
 export const syncedTables = {
   member,
   genre,
@@ -233,6 +235,7 @@ export type ChangeKind =
   | "progress"
   | "finish"
   | "reopen"
+  | "review"
   | "lend"
   | "return";
 

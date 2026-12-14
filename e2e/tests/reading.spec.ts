@@ -1,11 +1,13 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
 import {
   addProgress,
   addTimeProgress,
   finishBook,
+  rateBook,
   setStatus,
+  signIn,
   today,
 } from "../reading.ts";
 import { toasts } from "../toast.ts";
@@ -436,4 +438,88 @@ test("the Reading page shows the time reached", async ({ page }) => {
   await expect(
     page.getByRole("region", { name: "Currently reading" }),
   ).toContainText("3:00:00 of 10:00:00");
+});
+
+test("rating a finished book from the toast, then editing the note", async ({
+  page,
+}) => {
+  const book = await openBook(page, { pageCount: 300 });
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
+  await page.reload();
+  const card = yourReading(page);
+
+  await card.getByRole("button", { name: "Finished", exact: true }).click();
+  await toasts(page).getByRole("button", { name: "Rate" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rate “Dune”" });
+  await dialog.getByRole("radio", { name: "4 of 5 stars" }).check();
+  await dialog.getByRole("textbox", { name: "Note" }).fill("Spice.");
+  await expect(dialog).toContainText("visible to everyone in the household");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card.getByRole("radio", { name: "4 of 5 stars" })).toBeChecked();
+  await expect(card).toContainText("Spice.");
+  // The toast comes back with "Undo" alone.
+  await expect(
+    toasts(page).getByRole("button", { name: "Undo" }),
+  ).toBeVisible();
+  await expect(toasts(page).getByRole("button", { name: "Rate" })).toHaveCount(
+    0,
+  );
+
+  await card.getByRole("button", { name: "Edit note" }).click();
+  const edit = page.getByRole("dialog", { name: "Rate “Dune”" });
+  await edit.getByRole("textbox", { name: "Note" }).fill("Worms.");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(card).toContainText("Worms.");
+  await expect(card).not.toContainText("Spice.");
+  await expect(card.getByRole("radio", { name: "4 of 5 stars" })).toBeChecked();
+
+  await card.getByRole("button", { name: "Clear rating" }).click();
+  await expect(
+    card.getByRole("radio", { name: "4 of 5 stars" }),
+  ).not.toBeChecked();
+  await expect(card).toContainText("Worms.");
+});
+
+test("closing the rating unsaved still leaves the finish to undo", async ({
+  page,
+}) => {
+  const book = await openBook(page, { pageCount: 300 });
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
+  await page.reload();
+  const card = yourReading(page);
+
+  await card.getByRole("button", { name: "Finished", exact: true }).click();
+  await toasts(page).getByRole("button", { name: "Rate" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rate “Dune”" });
+  await dialog.getByRole("button", { name: "Cancel" }).first().click();
+  await expect(dialog).toBeHidden();
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(card).not.toContainText("Finished on");
+});
+
+test("another member’s rating and first note line show in the household panel", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const book = await openBook(page);
+  const member = await createMember(page);
+  const ben = await playwright.request.newContext({ baseURL });
+  await signIn(ben, member);
+  await finishBook(ben, book.id, today());
+  await rateBook(ben, book.id, 5, "Loved it.\nSecond line.");
+  await ben.dispose();
+
+  await page.reload();
+  const household = page.getByRole("region", { name: "Household" });
+  await expect(
+    household.getByRole("img", { name: "5 of 5 stars" }),
+  ).toBeVisible();
+  await expect(household).toContainText("Loved it.");
+  await expect(household).not.toContainText("Second line.");
 });

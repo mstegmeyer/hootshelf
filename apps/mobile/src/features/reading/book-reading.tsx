@@ -1,11 +1,15 @@
-import { clock, toIsoDate } from "@hootshelf/core";
+import { clock, firstLine, toIsoDate } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
-import { type RefusalCode, setReadingStatus } from "../../data/queue.ts";
+import {
+  type RefusalCode,
+  setReadingStatus,
+  setReview,
+} from "../../data/queue.ts";
 import {
   getMyReading,
   householdReading,
@@ -27,6 +31,7 @@ import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BuyLink } from "./buy-link.tsx";
 import { useReadingRefusal } from "./refusal.ts";
+import { StarPicker, Stars } from "./stars.tsx";
 import { useFinish } from "./use-finish.ts";
 
 type CurrentReading = NonNullable<MyReading["current"]>;
@@ -273,6 +278,7 @@ function StatusBody({
               }
             />
           </View>
+          <Review book={book} current={current} />
           <StartDate
             bookId={book.id}
             startedOn={current.startedOn}
@@ -292,6 +298,51 @@ function StatusBody({
         </>
       );
   }
+}
+
+/**
+ * The rating of a finished book, chosen with a tap, and its note, written in
+ * the `/review-note` sheet.
+ */
+function Review({
+  book,
+  current,
+}: {
+  book: BookDetail;
+  current: CurrentReading;
+}) {
+  const { t } = useTranslation("reading");
+  const refusalMessage = useReadingRefusal();
+  const [refusal, setRefusal] = useState<RefusalCode | null>(null);
+  const rate = (rating: number | null) =>
+    setRefusal(
+      saveChange((db, actor) =>
+        setReview(db, actor, {
+          bookId: book.id,
+          readingId: current.id,
+          rating,
+        }),
+      ),
+    );
+  return (
+    <View style={styles.review}>
+      <StarPicker rating={current.rating} onChange={rate} />
+      {current.note && <Text style={styles.note}>{current.note}</Text>}
+      <View style={styles.noteAction}>
+        <TextButton
+          label={t(current.note ? "review.editNote" : "review.addNote")}
+          onPress={() =>
+            router.push({
+              pathname: "/review-note",
+              params: { bookId: book.id },
+            })
+          }
+        />
+      </View>
+      <Text style={styles.info}>{t("review.visible")}</Text>
+      <RefusalText message={refusal && refusalMessage(refusal)} />
+    </View>
+  );
 }
 
 function StartDate({
@@ -415,6 +466,12 @@ export function HouseholdReading({ book }: { book: BookDetail }) {
           <View style={styles.memberText}>
             <Text style={styles.name}>{member.user.name}</Text>
             <Text style={styles.describe}>{describe(member)}</Text>
+            {member.rating !== null && <Stars rating={member.rating} />}
+            {member.note && (
+              <Text style={styles.describe} numberOfLines={1}>
+                {firstLine(member.note)}
+              </Text>
+            )}
           </View>
         </View>
       ))}
@@ -450,6 +507,9 @@ const styles = StyleSheet.create({
     columnGap: 12,
   },
   dateText: { flexShrink: 1 },
+  review: { gap: 6 },
+  note: { fontSize: 15, lineHeight: 22, color: colors.ink },
+  noteAction: { alignItems: "flex-start" },
   progress: { gap: 8 },
   progressLine: {
     flexDirection: "row",

@@ -3,7 +3,7 @@
 // same data. The rules mirror apps/server/src/features/statistics/service.ts;
 // the parity tests in statistics.test.ts compare the two.
 
-import { shareOf } from "@hootshelf/core";
+import { averageRating, shareOf } from "@hootshelf/core";
 import { and, asc, desc, eq, like } from "drizzle-orm";
 import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
@@ -232,6 +232,7 @@ export function statistics(
     .select({
       id: reading.id,
       endedOn: reading.endedOn,
+      rating: reading.rating,
       pageCount: book.pageCount,
       duration: book.duration,
       inLibrary: owned.mapWith(Boolean),
@@ -292,6 +293,7 @@ export function statistics(
     timeListened,
     timePerDay: days ? Math.round(timeListened / days) : 0,
     notInLibrary: finished.filter((read) => !read.inLibrary).length,
+    averageRating: averageRating(finished.map((read) => read.rating)),
     booksPerMonth,
     pagesPerMonth,
     timePerMonth,

@@ -6,6 +6,7 @@ import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { type CurrentReading, refreshReading } from "./queries";
+import { useReviewDialog } from "./review";
 
 type FinishedBook = { id: string; title: string };
 /** The current read-through before the finish, null for none. */
@@ -20,6 +21,7 @@ export function useConfirmFinished() {
   const queryClient = useQueryClient();
   const router = useRouter();
   const toast = useToast();
+  const openReview = useReviewDialog();
   const errorMessage = useErrorMessage();
 
   const undo = async (
@@ -64,18 +66,42 @@ export function useConfirmFinished() {
     book: FinishedBook;
     before: Before;
     /** The current read-through the finish answered with. */
-    finished: Pick<CurrentReading, "id"> | null;
+    finished: Pick<CurrentReading, "id" | "rating" | "note"> | null;
   }) => {
     const plan = undoFinish(before);
+    const undoAction = plan &&
+      finished && {
+        label: t("finishedToast.undo"),
+        onClick: () => void undo(book.id, plan, finished.id),
+      };
+    const message = t("finishedToast.marked", { title: book.title });
     toast({
-      message: t("finishedToast.marked", { title: book.title }),
-      action:
-        plan && finished
-          ? {
-              label: t("finishedToast.undo"),
-              onClick: () => void undo(book.id, plan, finished.id),
-            }
-          : undefined,
+      message,
+      actions: [
+        ...(finished
+          ? [
+              {
+                label: t("finishedToast.rate"),
+                // Every action closes the toast: it comes back with "Undo"
+                // when the dialog closes, saved or not.
+                onClick: () =>
+                  openReview(
+                    {
+                      bookId: book.id,
+                      readingId: finished.id,
+                      title: book.title,
+                      rating: finished.rating,
+                      note: finished.note,
+                    },
+                    undoAction
+                      ? () => toast({ message, actions: [undoAction] })
+                      : undefined,
+                  ),
+              },
+            ]
+          : []),
+        ...(undoAction ? [undoAction] : []),
+      ],
     });
   };
 }

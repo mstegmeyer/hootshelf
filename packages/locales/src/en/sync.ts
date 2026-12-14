@@ -40,6 +40,7 @@ const sync = {
       finish: "Finished on {{date}}",
       finishUndated: "Finished, date not known",
       reopen: "Undid marking it as read",
+      review: "Rating and note",
       lend: "Lent to {{name}} on {{date}}",
       return: "Marked returned on {{date}}, loan with {{name}}",
     },

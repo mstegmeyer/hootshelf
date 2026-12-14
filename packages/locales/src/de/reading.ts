@@ -24,6 +24,17 @@ export default {
   finishedToast: {
     marked: "„{{title}}“ als gelesen markiert",
     undo: "Rückgängig",
+    rate: "Bewerten",
+  },
+  review: {
+    title: "„{{title}}“ bewerten",
+    rating: "Deine Bewertung",
+    stars: "{{rating}} von 5 Sternen",
+    clearRating: "Bewertung entfernen",
+    note: "Notiz",
+    addNote: "Notiz hinzufügen",
+    editNote: "Notiz ändern",
+    visible: "Deine Bewertung und Notiz sind für alle im Haushalt sichtbar.",
   },
   book: {
     title: "Dein Lesen",
@@ -129,6 +140,7 @@ export default {
     statistics: "Zur Statistik",
     book: "Buch",
     date: "Beendet",
+    rating: "Bewertung",
     pages: "Seiten",
     library: "Bibliothek",
     inLibrary: "In der Bibliothek",

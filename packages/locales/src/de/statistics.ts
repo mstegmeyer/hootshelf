@@ -19,6 +19,8 @@ export default {
     outside: "Nicht aus der Bibliothek",
     ofBooks_one: "von {{count}} Buch",
     ofBooks_other: "von {{count}} Büchern",
+    averageRating: "Durchschnittliche Bewertung",
+    outOfFive: "von 5",
   },
   charts: {
     booksPerMonth: "Gelesene Bücher pro Monat",
