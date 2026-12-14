@@ -11,8 +11,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { api } from "../../lib/api";
+import { bookQuery } from "../books/queries";
 import { myReadingQuery, refreshReading } from "../reading/queries";
-import { audiobookQuery, positionQuery } from "./queries";
+import { audiobookQuery, hasPlayableAudioFile, positionQuery } from "./queries";
 import { chapterAt, opensAt, type Timeline, timeOf, trackAt } from "./timeline";
 import {
   entryIdFor,
@@ -460,16 +461,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem(openKey);
       return;
     }
-    latest.current
-      .open(stored.book, stored.fileId, { autoplay: false })
-      .catch(() => {
-        // Gone, for example removed meanwhile: forget it and show no bar.
-        const now = parseOpenPlayer(localStorage.getItem(openKey));
-        if (!loadedRef.current && now?.fileId === stored.fileId) {
-          localStorage.removeItem(openKey);
+    const forget = () => {
+      const now = parseOpenPlayer(localStorage.getItem(openKey));
+      if (!loadedRef.current && now?.fileId === stored.fileId) {
+        localStorage.removeItem(openKey);
+      }
+    };
+    const seq = openSeqRef.current;
+    void queryClient
+      .fetchQuery(bookQuery(stored.book.id))
+      .then((detail) => {
+        if (openSeqRef.current !== seq) return;
+        if (!hasPlayableAudioFile(detail.files, stored.fileId)) {
+          forget();
+          return;
         }
-      });
-  }, []);
+        return latest.current.open(stored.book, stored.fileId, {
+          autoplay: false,
+        });
+      })
+      .catch(forget);
+  }, [queryClient]);
 
   // Whatever the element does itself, such as a media key pausing it.
   const onPlay = () => {

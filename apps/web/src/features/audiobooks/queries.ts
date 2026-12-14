@@ -7,6 +7,24 @@ import type { BookDetail, FileDetail } from "../books/queries";
 export const audiobookOf = (book: BookDetail): FileDetail | undefined =>
   book.files.find((file) => file.format === "audio");
 
+/** Whether `fileId` is an audio file of the book whose files are missing on disk. */
+export const isAudioFileMissing = (
+  files: Pick<FileDetail, "id" | "format" | "missing">[],
+  fileId: string,
+): boolean =>
+  files.some(
+    (file) => file.id === fileId && file.format === "audio" && file.missing,
+  );
+
+/** Whether `fileId` is a present audio file of the book that can be played. */
+export const hasPlayableAudioFile = (
+  files: Pick<FileDetail, "id" | "format" | "missing">[],
+  fileId: string,
+): boolean =>
+  files.some(
+    (file) => file.id === fileId && file.format === "audio" && !file.missing,
+  );
+
 /** The tracks and chapters of a stored audiobook. */
 export const audiobookQuery = (fileId: string) =>
   queryOptions({

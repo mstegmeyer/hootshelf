@@ -64,6 +64,10 @@ const audiobooks = {
     finish: "Finish book",
     ended: "You reached the end.",
     failed: "This audiobook cannot be played right now.",
+    missing: "The files of this audiobook are missing on the server.",
+    missingAdmin:
+      "The files of this audiobook are missing on the server. Add the audiobook again from its book page.",
+    open: "Open",
     startListening: "Start listening",
     listenAgain: "Listen again",
     pickUp: "Pick up again",
