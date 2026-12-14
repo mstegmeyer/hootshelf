@@ -1,3 +1,4 @@
+import { coverFit } from "@hootshelf/core";
 import { Image, type ImageSource } from "expo-image";
 import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -140,6 +141,11 @@ export function BookCover({
   const reachable = useServerReachable();
   // Kept per address, since the list recycles a cover for other books.
   const [failed, setFailed] = useState<string[]>([]);
+  // Kept per address too, for the same reason.
+  const [shape, setShape] = useState<{
+    uri: string;
+    fit: "cover" | "contain";
+  }>();
   const style = sizes[size];
   // Back in reach, the server gets another chance at what failed while away.
   useEffect(() => {
@@ -176,7 +182,10 @@ export function BookCover({
           source={source}
           placeholder={source === thumbnail ? undefined : thumbnail}
           recyclingKey={id}
-          contentFit="cover"
+          contentFit={shape?.uri === source.uri ? shape.fit : "cover"}
+          onLoad={(event) =>
+            setShape({ uri: source.uri as string, fit: coverFit(event.source) })
+          }
           style={StyleSheet.absoluteFill}
           onError={() =>
             setFailed((urls) =>

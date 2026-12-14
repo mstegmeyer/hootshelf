@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { coverFit } from "@hootshelf/core";
+import { type ReactNode, useState } from "react";
 import { cn } from "../../lib/cn";
 
 /**
@@ -103,6 +104,12 @@ export function BookCover({
   children?: ReactNode;
 }) {
   const style = sizes[size];
+  // Kept with its address, since a list may show another book's cover here.
+  const [shape, setShape] = useState<{
+    url: string;
+    fit: "cover" | "contain";
+  }>();
+  const fit = shape?.url === imageUrl ? shape.fit : "cover";
   return (
     <div
       className={cn(
@@ -119,7 +126,19 @@ export function BookCover({
           src={imageUrl}
           alt=""
           loading="lazy"
-          className="absolute inset-0 size-full object-cover"
+          onLoad={(event) =>
+            setShape({
+              url: imageUrl,
+              fit: coverFit({
+                width: event.currentTarget.naturalWidth,
+                height: event.currentTarget.naturalHeight,
+              }),
+            })
+          }
+          className={cn(
+            "absolute inset-0 size-full",
+            fit === "contain" ? "object-contain" : "object-cover",
+          )}
         />
       ) : (
         <>

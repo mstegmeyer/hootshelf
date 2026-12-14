@@ -1,5 +1,6 @@
 export { dayEntry, type LoggedEntry, raisesProgress } from "./auto-progress.ts";
 export { closeMatches } from "./close-match.ts";
+export { coverFit, squareCoverRatio } from "./cover-fit.ts";
 export { daysBetween, fromIsoDate, todayIso, toIsoDate } from "./dates.ts";
 export { clock, fromParts, toParts } from "./duration.ts";
 export { fold } from "./fold.ts";
