@@ -47,6 +47,7 @@ export default {
   return: {
     title: "Als zurückgegeben markieren",
     returnedOn: "Zurückgegeben am",
+    done: "Als zurückgegeben markiert",
   },
   lend: {
     title: "Dieses Buch verleihen",
@@ -57,6 +58,7 @@ export default {
     submit: "Verleihen",
     submitTo: "An {{name}} verleihen",
     copyLent: "Dieses Exemplar ist bereits verliehen.",
+    lentTo: "An {{name}} verliehen",
   },
   pick: {
     title: "Buch verleihen",

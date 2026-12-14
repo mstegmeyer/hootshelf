@@ -18,6 +18,10 @@ const reading = {
   showAll: "Show all",
   showLess: "Show less",
   loadMore: "Load more",
+  finishedToast: {
+    marked: "Marked “{{title}}” as read",
+    undo: "Undo",
+  },
   book: {
     title: "Your reading",
     status: "Reading status",

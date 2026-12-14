@@ -1,0 +1,112 @@
+import { X } from "lucide-react";
+import { Toast as Primitive } from "radix-ui";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useState,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { cn } from "../../lib/cn";
+
+export type ToastOptions = {
+  message: string;
+  /** A button in the toast, such as "Undo"; clicking it also closes the toast. */
+  action?: { label: string; onClick: () => void };
+  /** In milliseconds; 6 s by default. */
+  duration?: number;
+};
+
+type Shown = ToastOptions & { id: number };
+
+const ToastContext = createContext<((toast: ToastOptions) => void) | null>(
+  null,
+);
+
+/**
+ * Shows a short confirmation at the bottom of the screen:
+ * `toast({ message, action?, duration? })`. A new toast replaces the one
+ * shown. Works from anywhere inside `ToastProvider`, also after the calling
+ * component has gone, such as a dialog that closed.
+ */
+export function useToast() {
+  const toast = useContext(ToastContext);
+  if (!toast) throw new Error("useToast needs a ToastProvider");
+  return toast;
+}
+
+let nextId = 0;
+
+/** Holds the one toast shown; place `ToastViewport` somewhere inside. */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const [shown, setShown] = useState<Shown | null>(null);
+  const toast = useCallback((options: ToastOptions) => {
+    nextId += 1;
+    setShown({ ...options, id: nextId });
+  }, []);
+
+  return (
+    <ToastContext.Provider value={toast}>
+      <Primitive.Provider
+        duration={6000}
+        swipeDirection="down"
+        label={t("toast.label")}
+      >
+        {children}
+        {shown && (
+          <Primitive.Root
+            key={shown.id}
+            duration={shown.duration}
+            onOpenChange={(open) => {
+              if (!open) {
+                setShown((current) =>
+                  current?.id === shown.id ? null : current,
+                );
+              }
+            }}
+            className={cn(
+              "pointer-events-auto flex min-h-12 w-full items-center gap-2 rounded-xl bg-ink py-1.5 pr-1.5 pl-4 text-sm text-white leading-5 shadow-lg",
+              "data-[swipe=move]:translate-y-[var(--radix-toast-swipe-move-y)] data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform",
+              "motion-safe:data-[state=open]:animate-toast-in motion-safe:data-[state=closed]:animate-toast-out motion-safe:data-[swipe=end]:animate-toast-swipe-out",
+            )}
+          >
+            <Primitive.Description className="min-w-0 flex-1 py-1.5">
+              {shown.message}
+            </Primitive.Description>
+            {shown.action && (
+              <Primitive.Action
+                altText={shown.action.label}
+                onClick={shown.action.onClick}
+                className="h-9 shrink-0 cursor-pointer rounded-lg px-3 font-semibold text-accent-tint hover:bg-white/10"
+              >
+                {shown.action.label}
+              </Primitive.Action>
+            )}
+            <Primitive.Close
+              aria-label={t("toast.close")}
+              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white"
+            >
+              <X aria-hidden size={18} />
+            </Primitive.Close>
+          </Primitive.Root>
+        )}
+      </Primitive.Provider>
+    </ToastContext.Provider>
+  );
+}
+
+/** Where toasts appear: at the bottom centre, over the page. */
+export function ToastViewport({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <Primitive.Viewport
+      label={t("toast.region")}
+      className={cn(
+        "pointer-events-none fixed inset-x-0 z-[60] mx-auto flex w-full max-w-[480px] flex-col p-4 outline-none",
+        className,
+      )}
+    />
+  );
+}

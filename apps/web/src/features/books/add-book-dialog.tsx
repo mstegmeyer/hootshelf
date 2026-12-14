@@ -1,10 +1,11 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Tabs } from "radix-ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
+import { useToast } from "../../components/ui/toast";
 import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { AddAudiobook, StagedAudiobookCard } from "../audiobooks/add-audiobook";
@@ -123,6 +124,8 @@ function AddBook({
   useEffect(() => () => dropFile(fileRef.current), []);
   const [intent, setIntent] = useState<Intent>("add");
   const [added, setAdded] = useState<string>();
+  const toast = useToast();
+  const navigate = useNavigate();
 
   const startNext = () => {
     flow.reset();
@@ -134,10 +137,20 @@ function AddBook({
   const flow = useAddBook({
     own,
     file,
-    onAdded: (message) => {
+    onAdded: ({ bookId, title, statusKept, message }) => {
       onAdded?.(message);
       replaceFile(undefined);
-      if (intent === "add") return onDone();
+      if (intent === "add") {
+        toast({
+          message: statusKept ? message : t("add.toast", { title }),
+          action: {
+            label: t("add.open"),
+            onClick: () =>
+              void navigate({ to: "/books/$bookId", params: { bookId } }),
+          },
+        });
+        return onDone();
+      }
       setAdded(message);
       startNext();
     },

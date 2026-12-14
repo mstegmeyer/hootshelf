@@ -3,13 +3,16 @@ import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
 import { cn } from "../../lib/cn";
+import { ToastProvider, ToastViewport } from "../ui/toast";
 import { Sidebar } from "./sidebar";
 import { TabBar } from "./tab-bar";
 
 export function AppShell() {
   return (
     <PlayerProvider>
-      <Shell />
+      <ToastProvider>
+        <Shell />
+      </ToastProvider>
     </PlayerProvider>
   );
 }
@@ -41,6 +44,15 @@ function Shell() {
         <TabBar />
       </div>
       <PlayerBar />
+      {/* Above the tab bar on phones and above the player bar while it shows. */}
+      <ToastViewport
+        className={cn(
+          "md:left-[232px]",
+          playing
+            ? "bottom-[calc(113px+max(env(safe-area-inset-bottom),8px))] md:bottom-[72px]"
+            : "bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] md:bottom-0",
+        )}
+      />
       <AddBookDialog
         open={search.add === true}
         own={search.own}

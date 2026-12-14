@@ -11,6 +11,7 @@ import {
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
 import { SelectField } from "../../components/ui/select";
+import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
@@ -34,6 +35,7 @@ function LendForm({ copyId, onDone }: { copyId: string; onDone: () => void }) {
   const [startedOn, setStartedOn] = useState(() => todayIso());
   const [note, setNote] = useState("");
   const name = useChosenName(person);
+  const toast = useToast();
 
   const lend = useMutation({
     mutationFn: (contact: ContactChoice) =>
@@ -44,6 +46,7 @@ function LendForm({ copyId, onDone }: { copyId: string; onDone: () => void }) {
       ),
     onSuccess: async () => {
       await refreshLoans(queryClient);
+      toast({ message: t("lend.lentTo", { name }) });
       onDone();
     },
   });

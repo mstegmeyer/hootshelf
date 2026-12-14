@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { createBook, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 import { createContact, lendCopy, returnLoan } from "../loans.ts";
+import { toasts } from "../toast.ts";
 
 const section = (page: Page, name: RegExp) =>
   page.getByRole("region", { name });
@@ -35,6 +36,7 @@ test("lending a copy from the book page shows it as lent in the library", async 
   await dialog.getByLabel("Note (optional)").fill("Take care");
   await dialog.getByRole("button", { name: "Lend to Lena K." }).click();
   await expect(dialog).toBeHidden();
+  await expect(toasts(page)).toContainText("Lent to Lena K.");
   await expect(
     copies.getByText(/Lent to Lena K\. since/).filter({ visible: true }),
   ).toBeVisible();
@@ -62,6 +64,7 @@ test("marking a lent copy returned from the book page", async ({
   await dialog.getByLabel("Returned on").fill("2026-11-01");
   await dialog.getByRole("button", { name: "Mark returned" }).click();
   await expect(dialog).toBeHidden();
+  await expect(toasts(page)).toContainText("Marked as returned");
   await expect(copies.getByText("On the shelf")).toBeAttached();
   await expect(copies.getByRole("button", { name: "Lend" })).toBeVisible();
 

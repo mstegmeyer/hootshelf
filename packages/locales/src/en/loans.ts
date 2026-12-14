@@ -41,6 +41,7 @@ const loans = {
   return: {
     title: "Mark as returned",
     returnedOn: "Returned on",
+    done: "Marked as returned",
   },
   lend: {
     title: "Lend this book",
@@ -51,6 +52,7 @@ const loans = {
     submit: "Lend",
     submitTo: "Lend to {{name}}",
     copyLent: "This copy is already lent out.",
+    lentTo: "Lent to {{name}}",
   },
   pick: {
     title: "Lend a book",

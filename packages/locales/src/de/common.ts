@@ -40,6 +40,11 @@ export default {
     minutesUnit: "Min.",
     secondsUnit: "Sek.",
   },
+  toast: {
+    label: "Mitteilung",
+    region: "Mitteilungen ({hotkey})",
+    close: "Schließen",
+  },
   errors: {
     generic: "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",
     network: "Der Server ist nicht erreichbar.",

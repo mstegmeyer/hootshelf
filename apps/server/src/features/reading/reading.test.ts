@@ -505,6 +505,107 @@ describe("requests sent again or late", () => {
   });
 });
 
+describe("undoing a finish", () => {
+  const reopen = (
+    call: Awaited<ReturnType<typeof setup>>["call"],
+    bookId: string,
+    body: Record<string, unknown>,
+  ) => call(`/reading/books/${bookId}/reopen`, "POST", body);
+
+  it("puts the reading back as it was before the finish", async () => {
+    const { addBook, setStatus, progress, finish, call, state, db } =
+      await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading", "2026-11-01");
+    await progress(book, "2026-11-01", 120);
+    await progress(book, "2026-11-10", 200);
+    const before = await state(book);
+    const stats = async () =>
+      (await call("/statistics?year=2026&today=2026-12-31")).body;
+
+    await finish(book, "2026-11-10");
+    expect((await stats()).booksFinished).toBe(1);
+
+    const res = await reopen(call, book, { status: "reading" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(before);
+    expect(
+      db
+        .select({ date: readingProgress.date, page: readingProgress.page })
+        .from(readingProgress)
+        .orderBy(readingProgress.page)
+        .all(),
+    ).toEqual([
+      { date: "2026-11-01", page: 120 },
+      { date: "2026-11-10", page: 200 },
+    ]);
+    const after = await stats();
+    expect(after.booksFinished).toBe(0);
+    expect(after.allTime).toBe(0);
+    expect(after.pagesRead).toBe(200);
+  });
+
+  it("puts a wanted book back on the list", async () => {
+    const { addBook, setStatus, finish, call, state } = await setup();
+    const book = await addBook({ title: "Momo", pageCount: 300, copy: {} });
+    await setStatus(book, "want");
+    const before = await state(book);
+    await finish(book, "2026-11-10");
+
+    expect((await reopen(call, book, { status: "want" })).body).toEqual(before);
+  });
+
+  it("refuses a book that is not finished", async () => {
+    const { addBook, setStatus, call, state } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    const none = await reopen(call, book, { status: "reading" });
+    expect(none.status).toBe(409);
+    expect(none.body.error.code).toBe("not_finished");
+
+    await setStatus(book, "reading");
+    const reading = await reopen(call, book, { status: "want" });
+    expect(reading.status).toBe(409);
+    expect(reading.body.error.code).toBe("not_finished");
+    expect((await state(book)).current).toMatchObject({ status: "reading" });
+  });
+
+  it("changes nothing when sent again", async () => {
+    const { addBook, setStatus, progress, finish, call, state } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading", "2026-11-01");
+    await progress(book, "2026-11-10", 400);
+    const { id } = (await finish(book, "2026-11-10")).body.current;
+    const send = () =>
+      reopen(call, book, {
+        status: "reading",
+        ifCurrent: { id, status: "read" },
+      });
+
+    expect((await send()).status).toBe(200);
+    expect((await state(book)).current).toMatchObject({
+      status: "reading",
+      page: 400,
+    });
+    // The page reached later must stay when the undo arrives again.
+    await progress(book, "2026-11-11", 450);
+    expect((await send()).status).toBe(200);
+    expect((await state(book)).current).toMatchObject({
+      id,
+      status: "reading",
+      endedOn: null,
+      page: 450,
+    });
+
+    // A different status than the one already applied: the reading changed.
+    const other = await reopen(call, book, {
+      status: "want",
+      ifCurrent: { id, status: "read" },
+    });
+    expect(other.status).toBe(409);
+    expect(other.body.error.code).toBe("reading_changed");
+  });
+});
+
 describe("clearing the status", () => {
   it("falls back to the earlier finished read", async () => {
     const { addBook, setStatus, finish, progress, clear, state } =

@@ -26,6 +26,7 @@ export const errorCodes = [
   "reading_changed",
   "not_reading",
   "already_finished",
+  "not_finished",
   "beyond_last_page",
   "beyond_end",
   "no_duration",
