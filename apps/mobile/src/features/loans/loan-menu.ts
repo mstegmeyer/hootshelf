@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Alert } from "react-native";
+import { Alert, Share } from "react-native";
 import type { LoanItem } from "../../data/loans.ts";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { showActionMenu } from "../shell/action-menu";
@@ -16,14 +16,23 @@ export function useLoanWho() {
 }
 
 /**
- * The menu of a loan card: edit or delete the loan, as the web's. Both need
- * the server, so they are disabled, with the reason, while it is out of reach.
+ * The menu of a loan card: share a reminder for an active lent loan (works
+ * offline), and edit or delete the loan (both need the server, so they are
+ * disabled, with the reason, while it is out of reach).
  */
 export function useLoanMenu() {
   const { t } = useTranslation(["loans", "sync", "common"]);
   const reachable = useServerReachable();
   const errorMessage = useErrorMessage();
   const who = useLoanWho();
+
+  const shareReminder = (loan: LoanItem) => {
+    const message = t("reminder.text", {
+      name: loan.contact.name,
+      title: loan.book.title,
+    });
+    void Share.share({ message }).catch(() => {});
+  };
 
   const remove = async (loan: LoanItem) => {
     try {
@@ -51,12 +60,21 @@ export function useLoanMenu() {
       ],
     );
 
-  return (loan: LoanItem) =>
+  return (loan: LoanItem) => {
+    const asksBack = loan.direction === "lent" && !loan.endedOn;
     showActionMenu({
       title: loan.book.title,
       message: reachable ? undefined : t("sync:needsServer"),
       cancel: t("common:form.cancel"),
       actions: [
+        ...(asksBack
+          ? [
+              {
+                label: t("menu.shareReminder"),
+                onPress: () => shareReminder(loan),
+              },
+            ]
+          : []),
         {
           label: t("menu.edit"),
           disabled: !reachable,
@@ -74,4 +92,5 @@ export function useLoanMenu() {
         },
       ],
     });
+  };
 }

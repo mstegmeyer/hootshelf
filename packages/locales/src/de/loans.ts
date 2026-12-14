@@ -85,6 +85,7 @@ export default {
     label: "Mehr zu {{title}}",
     edit: "Ausleihe bearbeiten",
     copyReminder: "Erinnerung kopieren",
+    shareReminder: "Erinnerung teilen",
     delete: "Ausleihe löschen",
   },
   edit: {
