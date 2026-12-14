@@ -15,7 +15,8 @@ import { useReadingRefusal } from "./refusal.ts";
 
 /**
  * Writes, changes or removes (left blank) the note on the finished
- * read-through of a book, keeping its rating, as the web's review dialog.
+ * read-through of a book. Only the note is sent, so a rating given elsewhere
+ * meanwhile stays.
  */
 export function ReviewNoteSheet() {
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
@@ -34,7 +35,6 @@ export function ReviewNoteSheet() {
       setReview(db, actor, {
         bookId,
         readingId: current.id,
-        rating: current.rating,
         note,
       }),
     );

@@ -33,9 +33,13 @@ export type ReviewTarget = Review & {
   title: string;
 };
 
+/**
+ * Sends only the fields given: the server keeps one left out, so a change
+ * never carries back an outdated copy of the other.
+ */
 const saveReview = (
   target: Pick<ReviewTarget, "bookId" | "readingId">,
-  review: Review,
+  review: Partial<Review>,
 ) =>
   unwrap(
     api.reading.books[":bookId"].review.$put({
@@ -153,7 +157,13 @@ function ReviewForm({
   const [note, setNote] = useState(target.note ?? "");
 
   const save = useMutation({
-    mutationFn: () => saveReview(target, { rating, note: note.trim() || null }),
+    mutationFn: () => {
+      const trimmed = note.trim() || null;
+      return saveReview(target, {
+        ...(rating !== target.rating && { rating }),
+        ...(trimmed !== target.note && { note: trimmed }),
+      });
+    },
     onSuccess: async () => {
       await refreshReading(queryClient);
       onDone();
@@ -254,8 +264,7 @@ export function YourReview({
   };
 
   const rate = useMutation({
-    mutationFn: (rating: number | null) =>
-      saveReview(target, { rating, note: current.note }),
+    mutationFn: (rating: number | null) => saveReview(target, { rating }),
     onSuccess: () => refreshReading(queryClient),
   });
 

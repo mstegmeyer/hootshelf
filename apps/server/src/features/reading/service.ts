@@ -470,18 +470,19 @@ export function reopen(
 }
 
 /**
- * Sets, changes or clears (null) the rating and the note of a read-through:
- * the one `readingId` names, or else the current one, which `ifCurrent` must
- * match. Only a finished or abandoned read-through has a review. The note is
- * trimmed, and a blank one is none.
+ * Sets, changes or clears (null) the rating, the note or both of a
+ * read-through: the one `readingId` names, or else the current one, which
+ * `ifCurrent` must match. A field left out (undefined) stays as it is. Only a
+ * finished or abandoned read-through has a review. The note is trimmed, and a
+ * blank one is none.
  */
 export function setReview(
   db: Db,
   userId: string,
   bookId: string,
   input: {
-    rating: number | null;
-    note: string | null;
+    rating?: number | null;
+    note?: string | null;
     readingId?: string;
   } & Pick<Replay, "ifCurrent">,
 ) {
@@ -509,10 +510,12 @@ export function setReview(
         "Only a finished or abandoned book has a review",
       );
     }
-    tx.update(reading)
-      .set({ rating: input.rating, note: input.note?.trim() || null })
-      .where(eq(reading.id, target.id))
-      .run();
+    const changes = {
+      ...(input.rating !== undefined && { rating: input.rating }),
+      ...(input.note !== undefined && { note: input.note?.trim() || null }),
+    };
+    if (Object.keys(changes).length === 0) return;
+    tx.update(reading).set(changes).where(eq(reading.id, target.id)).run();
   });
 }
 

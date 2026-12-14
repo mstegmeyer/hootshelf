@@ -1006,6 +1006,23 @@ describe("reviews", () => {
     expect(blank.body.current).toMatchObject({ rating: null, note: null });
   });
 
+  it("keeps the field a change leaves out", async () => {
+    const { addBook, finish, call } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await finish(book, "2026-03-01");
+    await review(call, book, { rating: 4, note: "Sand!" });
+
+    const rated = await review(call, book, { rating: 2 });
+    expect(rated.body.current).toMatchObject({ rating: 2, note: "Sand!" });
+    const noted = await review(call, book, { note: "Worms" });
+    expect(noted.body.current).toMatchObject({ rating: 2, note: "Worms" });
+    const nothing = await review(call, book, {});
+    expect(nothing.status).toBe(200);
+    expect(nothing.body.current).toMatchObject({ rating: 2, note: "Worms" });
+    const cleared = await review(call, book, { note: null });
+    expect(cleared.body.current).toMatchObject({ rating: 2, note: null });
+  });
+
   it("refuses a rating outside 1 to 5 and a note over 2000 characters", async () => {
     const { addBook, finish, call } = await setup();
     const book = await addBook({ title: "Dune", copy: {} });

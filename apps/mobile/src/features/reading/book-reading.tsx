@@ -321,7 +321,6 @@ function Review({
           bookId: book.id,
           readingId: current.id,
           rating,
-          note: current.note,
         }),
       ),
     );
