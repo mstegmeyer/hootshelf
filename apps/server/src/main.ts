@@ -4,12 +4,12 @@ import { createAuth } from "./auth.ts";
 import { systemClock } from "./clock.ts";
 import { demoRequested, loadConfig, loadPaths, version } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
-import { removeOrphanedReplaced } from "./features/audiobooks/store.ts";
 import { estimateMissingPageCountsOnce } from "./features/books/files.ts";
 import { addDemoCovers } from "./features/demo/covers.ts";
 import { serverToday } from "./features/demo/dates.ts";
 import { forgetDemo, resetForDemo } from "./features/demo/reset.ts";
 import { seedDemo } from "./features/demo/seed.ts";
+import { recoverReplacements } from "./features/files/replacements.ts";
 import {
   deleteStaleUploads,
   removeLegacyUploadsOnce,
@@ -23,6 +23,10 @@ const config = loadConfig(paths);
 const clock = systemClock;
 const db = openDatabase(paths.dataDir);
 const auth = createAuth(db, config);
+// Before anything reads the files: a change a stop interrupted is undone.
+await recoverReplacements(db, paths).catch((error) =>
+  console.warn(`Interrupted file replacements not recovered: ${error}`),
+);
 if (config.demo) {
   const printed = await seedDemo(
     { config, paths, clock, db, auth },
@@ -40,9 +44,6 @@ void removeLegacyUploadsOnce(db, paths).catch((error) =>
 );
 await deleteStaleUploads(paths, clock).catch((error) =>
   console.warn(`Stale uploads not cleaned: ${error}`),
-);
-await removeOrphanedReplaced(paths).catch((error) =>
-  console.warn(`Orphaned replaced folders not cleaned: ${error}`),
 );
 
 const server = serve(

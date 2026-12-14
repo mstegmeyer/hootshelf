@@ -1,19 +1,23 @@
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { audioChapter, audioTrack, bookFile, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
+import { stopBeforeCommit } from "../../test/stop.ts";
+import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
 import { createUpload } from "../uploads/service.ts";
 import { importEntry, readStaged } from "./staged.ts";
-import { movePath, removeOrphanedReplaced, storeAudiobook } from "./store.ts";
+import { movePath, storeAudiobook } from "./store.ts";
 
 type File = {
   id: string;
@@ -560,7 +564,7 @@ describe("an uploaded audiobook", () => {
   });
 });
 
-describe("cross-device move and startup cleanup", () => {
+describe("cross-device move", () => {
   const exdevRename = () =>
     Promise.reject(
       Object.assign(new Error("EXDEV: cross-device link not permitted"), {
@@ -579,7 +583,7 @@ describe("cross-device move and startup cleanup", () => {
     const dst = audioPath("Author, Ada", "Cross Device");
     mkdirSync(audioPath("Author, Ada"), { recursive: true });
 
-    await movePath(src, dst, exdevRename);
+    await movePath(src, dst, { rename: exdevRename });
 
     expect(existsSync(src)).toBe(false);
     expect(readFileSync(join(dst, "01.mp3"), "utf8")).toBe("track-one-bytes");
@@ -598,7 +602,7 @@ describe("cross-device move and startup cleanup", () => {
     const dst = join(dstDir, "book.m4b");
     writeFileSync(src, "m4b-audio-payload");
 
-    await movePath(src, dst, exdevRename);
+    await movePath(src, dst, { rename: exdevRename });
 
     expect(existsSync(src)).toBe(false);
     expect(readFileSync(dst, "utf8")).toBe("m4b-audio-payload");
@@ -614,31 +618,209 @@ describe("cross-device move and startup cleanup", () => {
     const eaccesRename = () =>
       Promise.reject(Object.assign(new Error("EACCES"), { code: "EACCES" }));
 
-    await expect(movePath(src, dst, eaccesRename)).rejects.toMatchObject({
+    await expect(
+      movePath(src, dst, { rename: eaccesRename }),
+    ).rejects.toMatchObject({
       code: "EACCES",
     });
     expect(existsSync(join(src, "01.mp3"))).toBe(true);
     expect(existsSync(dst)).toBe(false);
   });
 
-  it("removes orphaned .replaced-* directories on startup and keeps other folders", async () => {
-    const { paths, audioPath } = await setup();
-    const orphanA = audioPath(".replaced-11111111-1111-4111-8111-111111111111");
-    const orphanB = audioPath(".replaced-22222222-2222-4222-8222-222222222222");
+  it("copies under a temporary name, so a copy failing halfway leaves nothing at the destination", async () => {
+    const { audioPath } = await setup();
+    const src = audioPath("_import", "Halfway");
+    mkdirSync(src, { recursive: true });
+    writeFileSync(join(src, "01.mp3"), "track-one-bytes");
+    writeFileSync(join(src, "02.mp3"), "track-two-bytes");
+    const parent = audioPath("Author, Ada");
+    mkdirSync(parent, { recursive: true });
+    const dst = join(parent, "Halfway");
+
+    const copiedTo: string[] = [];
+    const halfwayCopy = async (from: string | URL, to: string | URL) => {
+      copiedTo.push(String(to));
+      mkdirSync(String(to));
+      copyFileSync(join(String(from), "01.mp3"), join(String(to), "01.mp3"));
+      throw new Error("ENOSPC: no space left on device");
+    };
+    await expect(
+      movePath(src, dst, { rename: exdevRename, cp: halfwayCopy }),
+    ).rejects.toThrow("ENOSPC");
+
+    expect(basename(copiedTo[0] ?? "")).toMatch(/^\.moving-[0-9a-f-]{36}$/);
+    expect(existsSync(dst)).toBe(false);
+    expect(readdirSync(parent)).toEqual([]);
+    expect(readdirSync(src).sort()).toEqual(["01.mp3", "02.mp3"]);
+  });
+});
+
+describe("recovering at startup", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("brings back an audiobook whose replacement stopped before the commit", async () => {
+    const app = await setup();
+    const { db, paths, clock, call, addTwoFiles, inImport, audioPath } = app;
+    const first = await addTwoFiles("First");
+    const fileId = first.body.files[0]?.id ?? "";
+    inImport("book.m4b", "Spike Book.m4b");
+    const spike = await readStaged(
+      db,
+      paths,
+      await importEntry(paths, "Spike Book.m4b"),
+    );
+    const userId = db.select({ id: user.id }).from(user).get()?.id ?? "";
+
+    const stop = stopBeforeCommit(db, [paths.audiobookDir]);
+    await expect(
+      storeAudiobook(db, paths, clock, userId, first.body.id, spike, true),
+    ).rejects.toThrow("Stopped");
+    stop.restore();
+    // As the stop left it: the old audiobook aside, the new one in its place.
+    const asides = () =>
+      readdirSync(paths.audiobookDir).filter((name) =>
+        name.startsWith(".replaced-"),
+      );
+    expect(asides()).toHaveLength(1);
+    expect(readdirSync(audioPath("Author, Ada/First"))).toEqual([
+      "Spike Book.m4b",
+    ]);
+    expect(pendingEntries(db)).toHaveLength(1);
+
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await recoverReplacements(db, paths);
+
+    expect(asides()).toEqual([]);
+    expect(pendingEntries(db)).toEqual([]);
+    expect(readdirSync(audioPath("Author, Ada/First")).sort()).toEqual([
+      "01 one.mp3",
+      "02 two.mp3",
+      "notes.txt",
+    ]);
+    const after = await call(`/books/${first.body.id}`);
+    expect(after.body.files[0]).toMatchObject({
+      id: fileId,
+      path: "Author, Ada/First",
+      missing: false,
+      tracks: 2,
+    });
+    for (const [position, name] of ["01 one.mp3", "02 two.mp3"].entries()) {
+      const res = await app.request(
+        `/api/v1/files/${fileId}/tracks/${position}`,
+        { token: app.token },
+      );
+      expect(res.status).toBe(200);
+      expect(Buffer.from(await res.arrayBuffer())).toEqual(
+        readFileSync(audioPath("Author, Ada/First", name)),
+      );
+    }
+  });
+
+  it("moves an audiobook back whose move stopped before the commit", async () => {
+    const { db, paths, call, addTwoFiles, audioPath } = await setup();
+    const { body } = await addTwoFiles();
+    const stop = stopBeforeCommit(db, [paths.audiobookDir]);
+    const renamed = await call(`/books/${body.id}`, "PATCH", {
+      title: "Renamed",
+    });
+    expect(renamed.status).toBe(500);
+    stop.restore();
+    expect(existsSync(audioPath("Author, Ada/Renamed/01 one.mp3"))).toBe(true);
+
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await recoverReplacements(db, paths);
+
+    expect(existsSync(audioPath("Author, Ada/Two Files/01 one.mp3"))).toBe(
+      true,
+    );
+    expect(existsSync(audioPath("Author, Ada/Renamed"))).toBe(false);
+    const after = await call(`/books/${body.id}`);
+    expect(after.body.files[0]).toMatchObject({
+      path: "Author, Ada/Two Files",
+      missing: false,
+    });
+  });
+
+  it("leaves no pending entry after a replacement that committed or rolled back", async () => {
+    const {
+      db,
+      paths,
+      clock,
+      call,
+      addTwoFiles,
+      twoFiles,
+      inImport,
+      imported,
+    } = await setup();
+    twoFiles("Second");
+    const second = await readStaged(
+      db,
+      paths,
+      await importEntry(paths, "Second"),
+    );
+    const first = await addTwoFiles("First");
+    inImport("book.m4b", "Spike Book.m4b");
+    const spike = await call("/books", "POST", {
+      title: "Spike Book",
+      authors: ["Someone Else"],
+      upload: await imported("Spike Book.m4b"),
+    });
+    const userId = db.select({ id: user.id }).from(user).get()?.id ?? "";
+    await expect(
+      storeAudiobook(db, paths, clock, userId, spike.body.id, second, true),
+    ).rejects.toMatchObject({ code: "duplicate_file" });
+    expect(pendingEntries(db)).toEqual([]);
+    await storeAudiobook(db, paths, clock, userId, first.body.id, second, true);
+    expect(pendingEntries(db)).toEqual([]);
+    expect(
+      readdirSync(paths.audiobookDir).filter((name) =>
+        name.startsWith(".replaced-"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("deletes asides of committed replacements and partial copies, and keeps other folders", async () => {
+    const { db, paths, audioPath } = await setup();
+    const asideA = audioPath(".replaced-11111111-1111-4111-8111-111111111111");
+    const asideB = audioPath(".replaced-22222222-2222-4222-8222-222222222222");
+    const movingTop = audioPath(".moving-33333333-3333-4333-8333-333333333333");
+    const movingAuthor = audioPath(
+      "Author, Ada",
+      ".moving-44444444-4444-4444-8444-444444444444",
+    );
+    const movingBook = audioPath(
+      "Author, Ada",
+      "Kept Book",
+      ".moving-55555555-5555-4555-8555-555555555555",
+    );
+    const notOurs = audioPath(".replaced-by-hand");
     const bookDir = audioPath("Author, Ada", "Kept Book");
     const importDir = audioPath("_import", "Pending");
     const uploadsDir = audioPath("_uploads", "active");
-    for (const dir of [orphanA, orphanB, bookDir, importDir, uploadsDir]) {
+    for (const dir of [
+      asideA,
+      asideB,
+      movingTop,
+      movingAuthor,
+      movingBook,
+      notOurs,
+      bookDir,
+      importDir,
+      uploadsDir,
+    ]) {
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, "file.mp3"), "audio");
     }
 
-    await removeOrphanedReplaced(paths);
+    await recoverReplacements(db, paths);
 
-    expect(existsSync(orphanA)).toBe(false);
-    expect(existsSync(orphanB)).toBe(false);
-    expect(existsSync(join(bookDir, "file.mp3"))).toBe(true);
-    expect(existsSync(join(importDir, "file.mp3"))).toBe(true);
-    expect(existsSync(join(uploadsDir, "file.mp3"))).toBe(true);
+    for (const gone of [asideA, asideB, movingTop, movingAuthor, movingBook]) {
+      expect(existsSync(gone)).toBe(false);
+    }
+    for (const kept of [notOurs, bookDir, importDir, uploadsDir]) {
+      expect(existsSync(join(kept, "file.mp3"))).toBe(true);
+    }
   });
 });

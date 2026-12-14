@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -8,9 +10,11 @@ import {
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { book } from "../../db/schema.ts";
+import { book, bookFile } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
+import { stopBeforeCommit } from "../../test/stop.ts";
+import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import { readEpub } from "./epub.ts";
 import {
@@ -827,5 +831,113 @@ describe("estimating page counts", () => {
       .where(eq(book.id, bookId))
       .get();
     expect(stored?.coverPath).toBeNull();
+  });
+});
+
+describe("recovering at startup", () => {
+  const sha256Of = (path: string) =>
+    createHash("sha256").update(readFileSync(path)).digest("hex");
+
+  /** Runs the startup step and checks every e-book row against its file. */
+  async function recover(app: ReturnType<typeof createTestApp>) {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await recoverReplacements(app.db, app.paths);
+    expect(pendingEntries(app.db)).toEqual([]);
+    for (const row of app.db.select().from(bookFile).all()) {
+      expect(sha256Of(join(app.ebookDir, row.path))).toBe(row.sha256);
+    }
+  }
+
+  it("brings back an e-book whose replacement stopped before the commit", async () => {
+    const { app, call, attach, onDisk } = await setup();
+    const added = (await call("/books", "POST", { title: "Dune", copy: {} }))
+      .body as Book;
+    const first = await attach(added.id, buildPdf("first"));
+    const path = first.body.files[0].path as string;
+    const before = readFileSync(onDisk(path));
+
+    const stop = stopBeforeCommit(app.db, [app.ebookDir]);
+    const replaced = await attach(added.id, buildPdf("second"), true);
+    expect(replaced.status).toBe(500);
+    stop.restore();
+    // As the stop left it: the new file in place, the old one aside.
+    expect(readFileSync(onDisk(path), "latin1")).toContain("second");
+    expect(readdirSync(onDisk("Unknown author"))).toHaveLength(2);
+
+    await recover(app);
+    expect(readFileSync(onDisk(path))).toEqual(before);
+    expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
+  });
+
+  it("moves an e-book back whose move stopped before the commit", async () => {
+    const { app, addFile, call, onDisk } = await setup();
+    const added = await addFile(buildEpub({ title: "Rose" }), {
+      title: "The Name of the Rose",
+      authors: ["Umberto Eco"],
+    });
+    const path = added.body.files[0].path as string;
+
+    const stop = stopBeforeCommit(app.db, [app.ebookDir]);
+    await call(`/books/${added.body.id}`, "PATCH", { title: "Renamed" });
+    stop.restore();
+    expect(existsSync(onDisk("Eco, Umberto/Renamed.epub"))).toBe(true);
+
+    await recover(app);
+    expect(existsSync(onDisk(path))).toBe(true);
+    expect(readdirSync(onDisk("Eco, Umberto"))).toEqual([
+      "The Name of the Rose.epub",
+    ]);
+  });
+
+  it("brings back an EPUB whose rewrite stopped before the commit", async () => {
+    const { app, addFile, putCover, onDisk } = await setup();
+    const added = await addFile(buildEpub({ title: "Momo" }), {
+      title: "Momo",
+    });
+    const path = added.body.files[0].path as string;
+    const before = readFileSync(onDisk(path));
+
+    const stop = stopBeforeCommit(app.db, [app.ebookDir]);
+    await putCover(added.body.id, "#123456");
+    stop.restore();
+    expect(readFileSync(onDisk(path))).not.toEqual(before);
+
+    await recover(app);
+    expect(readFileSync(onDisk(path))).toEqual(before);
+    expect(readdirSync(onDisk("Unknown author"))).toEqual(["Momo.epub"]);
+  });
+
+  it("leaves no pending entry or aside after a replacement", async () => {
+    const { app, call, attach, onDisk } = await setup();
+    const added = (await call("/books", "POST", { title: "Dune", copy: {} }))
+      .body as Book;
+    await attach(added.id, buildPdf("first"));
+    expect((await attach(added.id, buildPdf("second"), true)).status).toBe(201);
+    expect(pendingEntries(app.db)).toEqual([]);
+    expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
+  });
+
+  it("deletes leftover asides and temporary files, and nothing else", async () => {
+    const { app, onDisk } = await setup();
+    const folder = onDisk("Eco, Umberto");
+    mkdirSync(folder, { recursive: true });
+    const gone = [
+      ".11111111-1111-4111-8111-111111111111.tmp",
+      ".replaced-22222222-2222-4222-8222-222222222222.tmp",
+    ];
+    const kept = [
+      ".notes.tmp",
+      "Book.tmp",
+      ".replaced-by-hand.tmp",
+      "11111111-1111-4111-8111-111111111111.tmp",
+      "Rose.epub",
+    ];
+    for (const name of [...gone, ...kept]) {
+      writeFileSync(join(folder, name), "bytes");
+    }
+
+    await recoverReplacements(app.db, app.paths);
+
+    expect(readdirSync(folder).sort()).toEqual([...kept].sort());
   });
 });
