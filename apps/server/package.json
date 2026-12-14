@@ -13,7 +13,8 @@
     "start": "node dist/main.js",
     "typecheck": "tsc",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "openapi:snapshot": "node src/api/openapi-snapshot.ts"
   },
   "dependencies": {
     "better-sqlite3": "13.2.0",
