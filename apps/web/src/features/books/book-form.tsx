@@ -72,6 +72,7 @@ export function BookForm({
   const [cover, setCover] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [duration, setDuration] = useState(initialValues.duration ?? null);
+  const [askLength, setAskLength] = useState(initialValues.duration != null);
 
   useEffect(() => {
     if (!cover) return;
@@ -165,21 +166,30 @@ export function BookForm({
           className="w-full min-w-0"
         />
       </div>
-      {audiobookLength === undefined ? (
-        <TimeField
-          label={t("form.length")}
-          hint={t("form.lengthHint")}
-          name="duration"
-          value={duration}
-          onChange={setDuration}
-        />
-      ) : (
+      {audiobookLength !== undefined ? (
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold text-[13px] leading-[18px]">
             {t("form.length")}
           </span>
           <p className="text-sm">{format.length(audiobookLength)}</p>
         </div>
+      ) : askLength ? (
+        <TimeField
+          label={t("form.length")}
+          hint={t("form.lengthHint")}
+          name="duration"
+          value={duration}
+          onChange={setDuration}
+          autoFocus={initialValues.duration == null}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAskLength(true)}
+          className="h-10 cursor-pointer self-start font-semibold text-accent text-sm hover:text-accent-hover"
+        >
+          {t("form.addLength")}
+        </button>
       )}
       <GenreSelect name="genreId" defaultValue={initialValues.genreId ?? ""} />
       <Field

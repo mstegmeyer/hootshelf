@@ -207,12 +207,34 @@ test("the book page names the book's language", async ({ page }) => {
   await expect(page.getByText("xx", { exact: true })).toBeVisible();
 });
 
+test("a book's length is asked for only once wanted", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await openBookAction(page, "Edit details");
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("Dune");
+  await expect(dialog.getByRole("group", { name: "Length" })).toHaveCount(0);
+  await expect(dialog.getByLabel("Hours")).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Add listening length" }).click();
+  const length = dialog.getByRole("group", { name: "Length" });
+  await expect(length.getByLabel("Hours")).toBeFocused();
+  await expect(
+    dialog.getByText("For an audiobook you listen to outside Hootshelf."),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Add listening length" }),
+  ).toHaveCount(0);
+});
+
 test("a book's length is set, shown and cleared", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
   await openBookAction(page, "Edit details");
   const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await dialog.getByRole("button", { name: "Add listening length" }).click();
   const length = dialog.getByRole("group", { name: "Length" });
   await length.getByLabel("Hours").fill("10");
   await length.getByLabel("Minutes").fill("5");
