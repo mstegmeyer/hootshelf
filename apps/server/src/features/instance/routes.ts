@@ -53,6 +53,10 @@ export function createInstanceRoutes() {
             z.object({
               setupRequired: z.boolean(),
               version: z.string(),
+              serverTime: z.number().int().openapi({
+                description:
+                  "The server's current time in milliseconds since the Unix epoch",
+              }),
               syncFormats: z.array(z.number().int()).openapi({
                 description: "The formats `POST /sync/pull` supports",
               }),
@@ -60,6 +64,24 @@ export function createInstanceRoutes() {
                 description:
                   "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
               }),
+              capabilities: z
+                .object({
+                  buyLink: z.boolean().openapi({
+                    description:
+                      "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
+                  }),
+                  audiobooks: z.boolean().openapi({
+                    description:
+                      "Whether the server supports audiobook files and tracks",
+                  }),
+                  fileHashes: z.boolean().openapi({
+                    description:
+                      "Whether `POST /sync/pull` includes content SHA-256 hashes for files and tracks",
+                  }),
+                })
+                .openapi({
+                  description: "Features this server supports and has enabled",
+                }),
               demo: z
                 .object({
                   password: z.string(),
@@ -86,8 +108,14 @@ export function createInstanceRoutes() {
           {
             setupRequired: countUsers(c.var.db) === 0,
             version,
+            serverTime: c.var.clock.now(),
             syncFormats,
             buyLink: c.var.config.buyLink,
+            capabilities: {
+              buyLink: c.var.config.buyLink,
+              audiobooks: true,
+              fileHashes: true,
+            },
             ...(c.var.config.demo && {
               demo: {
                 password: demoPassword,

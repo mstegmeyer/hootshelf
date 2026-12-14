@@ -105,6 +105,16 @@ type Slot = {
 const slots = new WeakMap<LocalDb, Slot>();
 const wipes = new WeakMap<LocalDb, number>();
 
+type CachedInstance = {
+  baseUrl: string;
+  fetch: typeof fetch | undefined;
+  checkedAt: number;
+};
+
+/** How long a compatible `/instance` check is reused in the same session. */
+export const instanceCacheTtlMs = 15 * 60_000;
+const instanceCache = new WeakMap<LocalDb, CachedInstance>();
+
 function startRun(db: LocalDb, server: Server): Slot {
   const slot: Slot = { current: runOnce(db, server) };
   slots.set(db, slot);
@@ -156,6 +166,7 @@ export function wipeCount(db: LocalDb) {
 export function wipe(db: LocalDb) {
   wipes.set(db, (wipes.get(db) ?? 0) + 1);
   slots.delete(db);
+  instanceCache.delete(db);
   emptyLocalDb(db);
   dataChanged();
 }
@@ -291,6 +302,58 @@ async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
   }
 }
 
+async function checkInstance(
+  db: LocalDb,
+  server: Server,
+  wiped: () => boolean,
+): Promise<SyncResult | null> {
+  const checked = await reach(server, async (fetchLimited) => {
+    const res = await createApi(
+      server.baseUrl,
+      server.token,
+      fetchLimited,
+    ).instance.$get();
+    const info = res.ok ? await res.json().catch(() => undefined) : undefined;
+    return { res, info };
+  });
+  if (wiped()) return signedOut;
+  if (!checked) return unreachable(db);
+  remember(db, { offline: false });
+  if (!checked.res.ok) {
+    instanceCache.delete(db);
+    return failed(checked.res);
+  }
+  const { info } = checked;
+  // Servers from before the phone app do not list sync formats at all.
+  const formats: unknown = info?.syncFormats;
+  if (!Array.isArray(formats) || !formats.includes(syncFormat)) {
+    instanceCache.delete(db);
+    const newer = Array.isArray(formats) && formats.some((f) => f > syncFormat);
+    const update = newer ? "app" : "server";
+    remember(db, { update });
+    return { status: "unsupported", update };
+  }
+  // Servers from before the buy link do not report it.
+  const buyLink = info?.capabilities?.buyLink ?? info?.buyLink === true;
+  remember(db, { update: null, buyLink });
+  instanceCache.set(db, {
+    baseUrl: server.baseUrl,
+    fetch: server.fetch,
+    checkedAt: Date.now(),
+  });
+  return null;
+}
+
+function hasFreshInstanceCheck(db: LocalDb, server: Server) {
+  const cached = instanceCache.get(db);
+  return (
+    cached !== undefined &&
+    cached.baseUrl === server.baseUrl &&
+    cached.fetch === server.fetch &&
+    Date.now() - cached.checkedAt < instanceCacheTtlMs
+  );
+}
+
 async function sendAndPull(
   db: LocalDb,
   server: Server,
@@ -302,26 +365,10 @@ async function sendAndPull(
   // Runs never overlap, so nothing is being sent when one starts.
   releaseAll(db);
 
-  const checked = await reach(server, async (fetchLimited) => {
-    const res = await apiOver(fetchLimited).instance.$get();
-    const info = res.ok ? await res.json().catch(() => undefined) : undefined;
-    return { res, info };
-  });
-  if (wiped()) return signedOut;
-  if (!checked) return unreachable(db);
-  remember(db, { offline: false });
-  if (!checked.res.ok) return failed(checked.res);
-  const { info } = checked;
-  // Servers from before the phone app do not list sync formats at all.
-  const formats: unknown = info?.syncFormats;
-  if (!Array.isArray(formats) || !formats.includes(syncFormat)) {
-    const newer = Array.isArray(formats) && formats.some((f) => f > syncFormat);
-    const update = newer ? "app" : "server";
-    remember(db, { update });
-    return { status: "unsupported", update };
+  if (!hasFreshInstanceCheck(db, server)) {
+    const problem = await checkInstance(db, server, wiped);
+    if (problem) return problem;
   }
-  // Servers from before the buy link do not report it.
-  remember(db, { update: null, buyLink: info?.buyLink === true });
 
   // Changes are sent in order: one the server failed on holds back the ones
   // after it, which may build on it, but not the pull.
@@ -380,17 +427,26 @@ async function sendAndPull(
   const answer = await reach(server, async (fetchLimited) => {
     const res = await apiOver(fetchLimited).sync.pull.$post({ json: request });
     const body = res.ok ? await res.json().catch(() => undefined) : undefined;
-    return { res, body };
+    const error = !res.ok ? await errorOf(res) : undefined;
+    return { res, body, error };
   });
   if (wiped()) return signedOut;
   if (!answer) return unreachable(db);
-  const { res: pulled, body: response } = answer;
-  if (!pulled.ok) return failed(pulled);
+  const { res: pulled, body: response, error: pullError } = answer;
+  remember(db, { offline: false });
+  if (!pulled.ok) {
+    if (pullError?.code === "sync_format_unsupported") {
+      instanceCache.delete(db);
+      const rechecked = await checkInstance(db, server, wiped);
+      if (rechecked) return rechecked;
+    }
+    return failed(pulled);
+  }
   if (!response) return { status: "server-error", httpStatus: pulled.status };
   const replaced = db.transaction((tx) => {
     const names = applyPull(tx, response);
     if (names.length > 0) reapplyWaiting(tx);
-    remember(tx, { syncedAt: Date.now() });
+    remember(tx, { offline: false, syncedAt: Date.now() });
     return names;
   });
   if (replaced.length > 0) changed();

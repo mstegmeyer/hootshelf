@@ -13,12 +13,13 @@ import { dataChanged } from "./version.ts";
 
 type FileFormat = (typeof bookFile.$inferSelect)["format"];
 export type DownloadWay = "hand" | "auto";
-/** A library file as the device fetches it; `size` is the server's. */
+/** A library file as the device fetches it; `size` and `sha256` are the server's. */
 export type DownloadTarget = {
   fileId: string;
   bookId: string;
   format: FileFormat;
   size: number;
+  sha256?: string | null;
 };
 export type PlannedDownload = DownloadTarget & { how: DownloadWay };
 export type DownloadPlan = { fetch: PlannedDownload[]; remove: string[] };
@@ -42,6 +43,7 @@ export function recordDownload(
     format: file.format,
     how,
     size: file.size,
+    sha256: file.sha256 ?? null,
     downloadedAt: now,
   };
   db.insert(download)
@@ -62,6 +64,7 @@ export function declineDownload(
     format: file.format,
     how: "declined" as const,
     size: 0,
+    sha256: null,
     downloadedAt: now,
   };
   db.insert(download)
@@ -72,13 +75,23 @@ export function declineDownload(
 }
 
 export function declineAllDownloads(db: LocalDb) {
-  db.update(download).set({ how: "declined", size: 0 }).run();
+  db.update(download).set({ how: "declined", size: 0, sha256: null }).run();
   dataChanged();
 }
 
 export function forgetDownload(db: LocalDb, fileId: string) {
   db.delete(download).where(eq(download.fileId, fileId)).run();
   dataChanged();
+}
+
+export function findBookFileSha256(db: LocalDb, fileId: string) {
+  return (
+    db
+      .select({ sha256: bookFile.sha256 })
+      .from(bookFile)
+      .where(eq(bookFile.id, fileId))
+      .get()?.sha256 ?? null
+  );
 }
 
 export function findDownload(db: LocalDb, fileId: string) {
@@ -201,6 +214,7 @@ export function fileToOpen(
         bookId: file.bookId,
         format: file.format,
         size: file.size,
+        sha256: file.sha256,
       }
     : null;
 }
@@ -268,6 +282,7 @@ export function planAutomaticDownloads(
       bookId: file.bookId,
       format: file.format,
       size: file.size,
+      sha256: file.sha256,
       how: "auto",
     });
   }
@@ -278,12 +293,17 @@ export function planAutomaticDownloads(
     const file = serverFiles.get(row.fileId);
     if (!file || row.how === "declined" || remove.includes(row.fileId))
       continue;
-    if (file.size === row.size) continue;
+    const unchanged =
+      row.sha256 != null && file.sha256 != null
+        ? file.sha256 === row.sha256
+        : file.size === row.size;
+    if (unchanged) continue;
     replaced.push({
       fileId: row.fileId,
       bookId: row.bookId,
       format: row.format,
       size: file.size,
+      sha256: file.sha256,
       how: row.how,
     });
   }
@@ -293,17 +313,33 @@ export function planAutomaticDownloads(
 }
 
 /** A track of an audiobook as the device stores it: `<position>.<ext>`. */
-type TrackFile = { position: number; size: number; ext: string };
+type TrackFile = {
+  position: number;
+  size: number;
+  ext: string;
+  sha256?: string | null;
+};
 
-/** The tracks whose file in the audiobook's folder is missing or has another size. */
+export type DiskTrackEntry = {
+  name: string;
+  size: number;
+  sha256?: string | null;
+};
+
+/** The tracks whose file in the audiobook's folder is missing or differs in content hash (or size when no hash is known). */
 export function tracksToFetch<Track extends TrackFile>(
   tracks: readonly Track[],
-  onDisk: readonly { name: string; size: number }[],
+  onDisk: readonly DiskTrackEntry[],
 ) {
-  const sizes = new Map(onDisk.map(({ name, size }) => [name, size]));
-  return tracks.filter(
-    ({ position, ext, size }) => sizes.get(`${position}.${ext}`) !== size,
-  );
+  const entries = new Map(onDisk.map((entry) => [entry.name, entry]));
+  return tracks.filter(({ position, ext, size, sha256 }) => {
+    const entry = entries.get(`${position}.${ext}`);
+    if (!entry) return true;
+    if (sha256 != null && entry.sha256 != null) {
+      return entry.sha256 !== sha256;
+    }
+    return entry.size !== size;
+  });
 }
 
 /** Entry names in an audiobook's `.part` folder that do not belong to `tracks`. */

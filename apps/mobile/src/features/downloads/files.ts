@@ -4,12 +4,14 @@ import { createApi } from "../../data/api.ts";
 import { getAudiobook } from "../../data/audiobooks.ts";
 import {
   classifyDownloadError,
+  type DiskTrackEntry,
   type DownloadTarget,
   type DownloadWay,
   declineAllDownloads,
   declineDownload,
   downloadedFileNames,
   extraTrackFiles,
+  findBookFileSha256,
   findDownload,
   forgetDownload,
   pruneMissingDownloads,
@@ -279,6 +281,8 @@ async function transferFile(
   onUnauthorized: () => void,
 ): Promise<DownloadResult> {
   const started = generation;
+  const expectedSha256 =
+    file.sha256 ?? findBookFileSha256(localDb, file.fileId);
   let part: File | undefined;
   try {
     prepareFolder();
@@ -319,6 +323,7 @@ async function transferFile(
     recordDownload(localDb, {
       ...file,
       size: final.size ?? file.size,
+      sha256: expectedSha256,
       how: transfer.how,
     });
     return "downloaded";
@@ -329,10 +334,18 @@ async function transferFile(
   }
 }
 
-const sizeOfEntries = (entries: (File | Directory)[]) =>
-  entries
-    .filter((entry): entry is File => entry instanceof File)
-    .map((entry) => ({ name: entry.name, size: entry.size }));
+async function entriesWithHashes(
+  entries: (File | Directory)[],
+): Promise<DiskTrackEntry[]> {
+  const files = entries.filter((entry): entry is File => entry instanceof File);
+  return Promise.all(
+    files.map(async (entry) => ({
+      name: entry.name,
+      size: entry.size,
+      sha256: await entry.digest("SHA-256").catch(() => null),
+    })),
+  );
+}
 
 /** An audiobook: one track at a time into the part folder, each through its own part file; the folder takes its place and the row is written when every track is there. */
 async function transferAudiobook(
@@ -352,7 +365,7 @@ async function transferAudiobook(
     partFolder.create({ idempotent: true, intermediates: true });
     const missing = tracksToFetch(
       audiobook.tracks,
-      sizeOfEntries(partFolder.list()),
+      await entriesWithHashes(partFolder.list()),
     );
     const total = audiobook.size > 0 ? audiobook.size : file.size;
     let received =
@@ -392,7 +405,10 @@ async function transferAudiobook(
       report(received);
     }
     const entries = partFolder.list();
-    const incomplete = tracksToFetch(audiobook.tracks, sizeOfEntries(entries));
+    const incomplete = tracksToFetch(
+      audiobook.tracks,
+      await entriesWithHashes(entries),
+    );
     if (incomplete.length > 0) return "refused";
     // An open player keeps its copy; the next pass after it closed fetches again.
     if (held.has(file.fileId)) return "cancelled";
@@ -409,7 +425,12 @@ async function transferAudiobook(
     deleteIfThere(final);
     deletePart = false;
     partFolder.rename(file.fileId);
-    recordDownload(localDb, { ...file, size: file.size, how: transfer.how });
+    recordDownload(localDb, {
+      ...file,
+      size: file.size,
+      sha256: audiobook.sha256,
+      how: transfer.how,
+    });
     return "downloaded";
   } catch (error) {
     if (transfer.controller.signal.aborted) return "cancelled";

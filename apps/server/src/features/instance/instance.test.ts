@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createTestApp } from "../../test/app.ts";
+import { testClock } from "../../test/clock.ts";
 
 describe("instance", () => {
   it("reports health", async () => {
@@ -46,6 +47,24 @@ describe("instance", () => {
     const { request } = createTestApp({ BUY_LINK: "off" });
     expect(await (await request("/api/v1/instance")).json()).toMatchObject({
       buyLink: false,
+      capabilities: {
+        buyLink: false,
+        audiobooks: true,
+        fileHashes: true,
+      },
+    });
+  });
+
+  it("reports serverTime from the clock and structured capabilities", async () => {
+    const at = Date.parse("2026-12-14T08:00:00Z");
+    const { request } = createTestApp(undefined, { clock: testClock(at) });
+    expect(await (await request("/api/v1/instance")).json()).toMatchObject({
+      serverTime: at,
+      capabilities: {
+        buyLink: true,
+        audiobooks: true,
+        fileHashes: true,
+      },
     });
   });
 

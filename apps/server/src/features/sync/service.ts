@@ -88,6 +88,7 @@ export const formats: Record<
       "format",
       "path",
       "size",
+      "sha256",
       "isProtected",
       "createdAt",
       "createdBy",
@@ -99,6 +100,7 @@ export const formats: Record<
       "path",
       "size",
       "duration",
+      "sha256",
       "title",
     ]),
     audioChapter: exported(audioChapter, [
@@ -167,11 +169,10 @@ export const neverExported = [
   // as they were, which would resend the whole table for nothing.
   hidden(book, ["updatedAt"]),
   hidden(reading, ["updatedAt"]),
-  hidden(bookFile, ["sha256", "uploadSha256"]),
+  hidden(bookFile, ["uploadSha256"]),
   // Private to its owner and rewritten on every page turn; phones fetch
   // their own through the reading routes.
   hidden(readingPosition, "all"),
-  hidden(audioTrack, ["sha256"]),
   hidden(meta, "all"),
 ];
 
@@ -181,6 +182,37 @@ const hashOf = (columns: string[], rows: SyncValue[][]) =>
   createHash("sha256")
     .update(JSON.stringify([columns, rows]))
     .digest("hex");
+
+type CachedTable = {
+  name: string;
+  hash: string;
+  columns: string[];
+  rows: SyncValue[][];
+};
+
+type CachedSnapshot = {
+  revision: string;
+  tables: CachedTable[];
+};
+
+const snapshotCache = new WeakMap<Db, Map<number, CachedSnapshot>>();
+
+/**
+ * Changes whenever any connection modifies the database: `PRAGMA data_version`
+ * bumps on writes from other connections, `total_changes()` on writes from this
+ * connection.
+ */
+function dbRevision(db: Db): string {
+  const dataVersion = db.$client
+    .prepare("pragma data_version")
+    .pluck()
+    .get() as number;
+  const totalChanges = db.$client
+    .prepare("select total_changes()")
+    .pluck()
+    .get() as number;
+  return `${dataVersion}:${totalChanges}`;
+}
 
 /**
  * Every table of the format with the hash of its content, and the columns and
@@ -199,28 +231,41 @@ export function pull(
       `This server supports sync format ${syncFormats.join(", ")}`,
     );
   }
-  // One read transaction, so all tables show the same moment and a loan never
-  // arrives without its book.
-  const snapshot = db.transaction((tx) =>
-    Object.entries(tables).map(([name, { source, columns, selection }]) => {
-      const records = tx
-        .select(selection)
-        .from(source)
-        .orderBy(asc(source.id))
-        .all();
-      const rows = records.map((record) =>
-        columns.map((column) => record[column] as SyncValue),
+  const byFormat = snapshotCache.get(db);
+  let snapshot = byFormat?.get(format);
+  if (!snapshot || snapshot.revision !== dbRevision(db)) {
+    // One read transaction, so all tables show the same moment and a loan never
+    // arrives without its book.
+    snapshot = db.transaction((tx) => {
+      const revision = dbRevision(db);
+      const entries = Object.entries(tables).map(
+        ([name, { source, columns, selection }]) => {
+          const records = tx
+            .select(selection)
+            .from(source)
+            .orderBy(asc(source.id))
+            .all();
+          const rows = records.map((record) =>
+            columns.map((column) => record[column] as SyncValue),
+          );
+          return { name, hash: hashOf(columns, rows), columns, rows };
+        },
       );
-      return { name, columns, rows };
-    }),
-  );
+      return { revision, tables: entries };
+    });
+    if (byFormat) {
+      byFormat.set(format, snapshot);
+    } else {
+      snapshotCache.set(db, new Map([[format, snapshot]]));
+    }
+  }
   return {
     format,
     tables: Object.fromEntries(
-      snapshot.map(({ name, columns, rows }) => {
-        const hash = hashOf(columns, rows);
-        return [name, have[name] === hash ? { hash } : { hash, columns, rows }];
-      }),
+      snapshot.tables.map(({ name, hash, columns, rows }) => [
+        name,
+        have[name] === hash ? { hash } : { hash, columns, rows },
+      ]),
     ),
   };
 }
