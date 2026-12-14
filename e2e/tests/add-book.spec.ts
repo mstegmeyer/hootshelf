@@ -58,6 +58,52 @@ test("adding a book by ISBN into the library", async ({ page }) => {
   expect(book.coverUrl).not.toBeNull();
 });
 
+test("a new place made while adding a book holds its copy", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+  await dialog.getByLabel("Title", { exact: true }).fill("Field Notes");
+
+  await dialog.getByRole("button", { name: "New place…" }).click();
+  const place = page.getByRole("dialog", { name: "Add a location" });
+  await expect(place.getByLabel("Name")).toBeFocused();
+  // Escape closes only the place's dialog, keeping what was entered.
+  await page.keyboard.press("Escape");
+  await expect(place).toBeHidden();
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(
+    "Field Notes",
+  );
+
+  await dialog.getByRole("button", { name: "New place…" }).click();
+  await place.getByLabel("Name").fill("Study");
+  await place.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(place).toBeHidden();
+  await expect(dialog.getByLabel("Shelf").locator("option:checked")).toHaveText(
+    "Study",
+  );
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(
+    "Field Notes",
+  );
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  const res = await page.request.get("/api/v1/books?q=Field%20Notes");
+  const [item] = (await res.json()).items;
+  const book = await (
+    await page.request.get(`/api/v1/books/${item.id}`)
+  ).json();
+  expect(book.copies).toMatchObject([{ location: { path: ["Study"] } }]);
+
+  // The next book goes to the same place.
+  const next = await openDialog(page);
+  await next.getByRole("tab", { name: "Enter manually" }).click();
+  await expect(next.getByLabel("Shelf").locator("option:checked")).toHaveText(
+    "Study",
+  );
+});
+
 test("the confirmation after adding opens the book", async ({ page }) => {
   await setupAdmin(page);
   const dialog = await openDialog(page);

@@ -81,6 +81,29 @@ test("moving a copy to another location", async ({ page }) => {
   await expect(copies.getByText("Home › Shelf A")).toHaveCount(0);
 });
 
+test("moving a copy to a new place inside a room", async ({ page }) => {
+  await setupAdmin(page);
+  await createLocation(page, "Room");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const copies = page.getByRole("region", { name: "Copies" });
+  await copies.getByRole("button", { name: "Move", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Move this copy" });
+
+  await dialog.getByRole("button", { name: "New place…" }).click();
+  const place = page.getByRole("dialog", { name: "Add a location" });
+  await place.getByLabel("Name").fill("New shelf");
+  await place.getByLabel("Inside").selectOption({ label: "Room" });
+  await place.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(place).toBeHidden();
+  await expect(
+    dialog.getByLabel("Location").locator("option:checked"),
+  ).toHaveText("Room › New shelf");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(copies.getByText("Room › New shelf")).toBeVisible();
+});
+
 test("removing the last copy of a book without history deletes it", async ({
   page,
 }) => {

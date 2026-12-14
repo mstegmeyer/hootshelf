@@ -19,6 +19,7 @@ import { SelectField } from "../../components/ui/select";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { LocationSelect } from "../locations/location-select";
+import { NewPlaceButton } from "../locations/new-place-button";
 import { type BookDetail, type CopyDetail, refreshCatalogue } from "./queries";
 
 const formats = ["paperback", "hardcover", "other"] as const;
@@ -41,6 +42,30 @@ export function CopyFormatSelect(
         </option>
       ))}
     </SelectField>
+  );
+}
+
+/** "Location" of a copy, with "New place…" beside it. */
+function CopyLocationField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (locationId: string) => void;
+}) {
+  const { t } = useTranslation("books");
+  return (
+    <div className="flex items-end gap-2">
+      <LocationSelect
+        label={t("copies.location")}
+        noneLabel={t("copies.noLocation")}
+        autoFocus
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-w-0 flex-1"
+      />
+      <NewPlaceButton onCreated={onChange} />
+    </div>
   );
 }
 
@@ -96,13 +121,7 @@ export function AddCopyDialog({
         closeLabel={t("common:form.cancel")}
       >
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <LocationSelect
-            label={t("copies.location")}
-            noneLabel={t("copies.noLocation")}
-            autoFocus
-            value={locationId}
-            onChange={(event) => setLocationId(event.target.value)}
-          />
+          <CopyLocationField value={locationId} onChange={setLocationId} />
           <CopyFormatSelect
             value={format}
             onChange={(event) => setFormat(event.target.value)}
@@ -156,13 +175,7 @@ export function MoveCopyDialog({
         closeLabel={t("common:form.cancel")}
       >
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <LocationSelect
-            label={t("copies.location")}
-            noneLabel={t("copies.noLocation")}
-            autoFocus
-            value={locationId}
-            onChange={(event) => setLocationId(event.target.value)}
-          />
+          <CopyLocationField value={locationId} onChange={setLocationId} />
           <FormError>
             {move.error ? errorMessage(move.error) : undefined}
           </FormError>
