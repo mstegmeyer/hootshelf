@@ -28,7 +28,7 @@ const reading = {
     rating: "Your rating",
     stars: "{{rating}} of 5 stars",
     clearRating: "Clear rating",
-    note: "Add a note",
+    note: "Note",
     addNote: "Add a note",
     editNote: "Edit note",
     visible: "Your rating and note are visible to everyone in the household.",

@@ -31,7 +31,7 @@ export default {
     rating: "Deine Bewertung",
     stars: "{{rating}} von 5 Sternen",
     clearRating: "Bewertung entfernen",
-    note: "Notiz hinzufügen",
+    note: "Notiz",
     addNote: "Notiz hinzufügen",
     editNote: "Notiz ändern",
     visible: "Deine Bewertung und Notiz sind für alle im Haushalt sichtbar.",
