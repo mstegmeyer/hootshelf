@@ -182,10 +182,15 @@ function coverItem(opf: Document) {
   return items.find((item) => id && item.getAttribute("id") === id);
 }
 
-const resolve = (epub: Epub, href: string) =>
-  posix.normalize(
-    posix.join(posix.dirname(epub.opfPath), decodeURIComponent(href)),
-  );
+function resolve(epub: Epub, href: string) {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(href);
+  } catch {
+    throw new EpubError(`Invalid path in package document: ${href}`);
+  }
+  return posix.normalize(posix.join(posix.dirname(epub.opfPath), decoded));
+}
 
 /**
  * Counts with text operations rather than the XML parser, so chapters that

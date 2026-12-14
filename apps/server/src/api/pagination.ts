@@ -11,14 +11,43 @@ export const PaginationQuery = z.object({
 export const page = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), nextCursor: z.string().nullable() });
 
-type CursorKey = (string | number)[];
+export type CursorValue = string | number | null;
+export type CursorKey = CursorValue[];
+export type CursorPart = "string" | "number" | "string?";
 
-export function decodeCursor(cursor: string): CursorKey {
+type DecodedPart<P extends CursorPart> = P extends "string"
+  ? string
+  : P extends "number"
+    ? number
+    : string | null;
+
+type DecodedCursor<S extends readonly CursorPart[]> = {
+  [K in keyof S]: DecodedPart<S[K]>;
+};
+
+function matchesPart(value: unknown, part: CursorPart): boolean {
+  if (part === "string") return typeof value === "string";
+  if (part === "number") {
+    return typeof value === "number" && Number.isFinite(value);
+  }
+  return value === null || typeof value === "string";
+}
+
+export function decodeCursor<const S extends readonly CursorPart[]>(
+  cursor: string,
+  shape: S,
+): DecodedCursor<S> {
   try {
     const key: unknown = JSON.parse(
       Buffer.from(cursor, "base64url").toString(),
     );
-    if (Array.isArray(key)) return key;
+    if (
+      Array.isArray(key) &&
+      key.length === shape.length &&
+      shape.every((part, i) => matchesPart(key[i], part))
+    ) {
+      return key as DecodedCursor<S>;
+    }
   } catch {}
   throw new ApiError(400, "bad_request", "Invalid cursor");
 }

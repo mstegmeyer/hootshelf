@@ -1,8 +1,15 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, max } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
-import { book, bookIdentifier, copy, genre } from "../../db/schema.ts";
+import {
+  book,
+  bookIdentifier,
+  copy,
+  genre,
+  reading,
+  readingProgress,
+} from "../../db/schema.ts";
 import { guessBinding } from "../metadata/guess-binding.ts";
 import { guessGenre } from "../metadata/guess-genre.ts";
 import { downloadCover, lookupIsbn, merge } from "../metadata/service.ts";
@@ -67,12 +74,22 @@ export async function refreshFromCatalogue(
         .where(eq(genre.key, guessed))
         .get()?.id
     : undefined;
+  const maxPage = db
+    .select({ page: max(readingProgress.page) })
+    .from(readingProgress)
+    .innerJoin(reading, eq(reading.id, readingProgress.readingId))
+    .where(eq(reading.bookId, bookId))
+    .get()?.page;
+  const safePageCount =
+    found.pageCount != null && (maxPage == null || found.pageCount >= maxPage)
+      ? found.pageCount
+      : undefined;
   const replacements: Partial<BookInput> = {
     title: found.title,
     subtitle: found.subtitle ?? undefined,
     authors: found.authors.length > 0 ? found.authors : undefined,
     description: found.description ?? undefined,
-    pageCount: found.pageCount ?? undefined,
+    pageCount: safePageCount,
     publishedYear: found.publishedYear ?? undefined,
     language: found.language ?? undefined,
     genreId,

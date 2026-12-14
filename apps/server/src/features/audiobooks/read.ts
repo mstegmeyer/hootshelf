@@ -3,6 +3,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { parseFile } from "music-metadata";
+import { ApiError } from "../../api/errors.ts";
 
 const mediaTypes: Record<string, string> = {
   ".mp3": "audio/mpeg",
@@ -61,12 +62,28 @@ export async function readTrack(
   file: string,
   path: string,
 ): Promise<TrackInfo> {
-  const [metadata, size, sha256] = await Promise.all([
-    parseFile(file, { duration: true, includeChapters: true }),
+  let metadata: Awaited<ReturnType<typeof parseFile>>;
+  try {
+    metadata = await parseFile(file, {
+      duration: true,
+      includeChapters: true,
+    });
+  } catch {
+    throw new ApiError(
+      400,
+      "unsupported_file",
+      `Audio file ${path} could not be read`,
+    );
+  }
+  const [size, sha256] = await Promise.all([
     stat(file).then((s) => s.size),
     sha256OfFile(file),
   ]);
   const { common, format } = metadata;
+  const duration =
+    format.duration !== undefined && Number.isFinite(format.duration)
+      ? Math.max(0, milliseconds(format.duration))
+      : 0;
   const artists = common.artists?.length
     ? common.artists
     : common.artist
@@ -75,7 +92,7 @@ export async function readTrack(
   return {
     path,
     size,
-    duration: milliseconds(format.duration ?? 0),
+    duration,
     sha256,
     title: common.title?.trim() ?? "",
     disc: common.discNumber ?? null,
@@ -146,6 +163,10 @@ export function layoutOf(tracks: TrackInfo[]): Layout {
  * passed on: they are the file's word, not what the bytes are.
  */
 export async function coverOf(file: string): Promise<Uint8Array | null> {
-  const { common } = await parseFile(file);
-  return common.picture?.[0]?.data ?? null;
+  try {
+    const { common } = await parseFile(file);
+    return common.picture?.[0]?.data ?? null;
+  } catch {
+    return null;
+  }
 }

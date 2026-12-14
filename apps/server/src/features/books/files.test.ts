@@ -6,6 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { book } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
@@ -771,5 +772,54 @@ describe("estimating page counts", () => {
     // Still skipped on subsequent starts once the marker file is gone.
     await estimateMissingPageCountsOnce(app.db, app.paths);
     expect(await pageCountOf(added.body.id)).toBeNull();
+  });
+
+  it("preserves the old file and skips cover save when replacing fails", async () => {
+    const { app, addFile, onDisk } = await setup();
+    const { attachFile } = await import("./files.ts");
+    const first = await addFile(buildEpub({ title: "Keep Me" }), {
+      title: "Keep Me",
+    });
+    const bookId = first.body.id as string;
+    const oldPath = first.body.files[0].path as string;
+    const oldBytes = readFileSync(onDisk(oldPath));
+
+    await expect(
+      attachFile(
+        app.db,
+        app.paths,
+        app.clock,
+        "missing-user",
+        bookId,
+        {
+          format: "epub",
+          path: join(app.paths.uploadsDir, "does-not-exist.epub"),
+          size: 100,
+          sha256: "deadbeef",
+          bytes: null,
+          epub: {
+            title: "Broken",
+            authors: [],
+            language: null,
+            isbns: [],
+            description: null,
+            publishedYear: null,
+            cover: await image("png"),
+            isProtected: false,
+            characters: null,
+          },
+        },
+        true,
+      ),
+    ).rejects.toThrow();
+
+    expect(existsSync(onDisk(oldPath))).toBe(true);
+    expect(readFileSync(onDisk(oldPath))).toEqual(oldBytes);
+    const stored = app.db
+      .select({ coverPath: book.coverPath })
+      .from(book)
+      .where(eq(book.id, bookId))
+      .get();
+    expect(stored?.coverPath).toBeNull();
   });
 });

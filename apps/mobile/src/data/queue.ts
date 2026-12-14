@@ -296,7 +296,10 @@ export function setReadingStatus(
       throw new LocalRefusal("finished");
     }
     const id = actor.newId();
-    const creates = !current || current.status === "read";
+    const creates =
+      !current ||
+      current.status === "read" ||
+      (current.status === "abandoned" && input.status === "want");
     return {
       kind: "status",
       method: "PUT",
@@ -740,8 +743,12 @@ function applyStatus(
     return;
   }
   if (!isSeen(current, body.ifCurrent)) return;
-  if (!current || current.status === "read") {
-    if (current && body.status === "abandoned") return;
+  if (
+    !current ||
+    current.status === "read" ||
+    (current.status === "abandoned" && body.status === "want")
+  ) {
+    if (current?.status === "read" && body.status === "abandoned") return;
     db.insert(reading)
       .values({
         id: body.id,

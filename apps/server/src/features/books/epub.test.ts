@@ -1,4 +1,4 @@
-import { strFromU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import {
@@ -235,4 +235,29 @@ it("leaves out scripts and styles", () => {
   const text =
     "<script>var x = 1;</script><p>Hello</p><style>p { color: red }</style>";
   expect(readEpub(buildEpub({ text })).characters).toBe(5);
+});
+
+it("throws EpubError instead of URIError for a malformed cover href", () => {
+  const opf = `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>Broken Cover</dc:title>
+  </metadata>
+  <manifest>
+    <item id="cov" href="bad%zz.jpg" media-type="image/jpeg" properties="cover-image"/>
+  </manifest>
+  <spine/>
+</package>`;
+  const container = `<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`;
+  const epub = zipSync({
+    mimetype: [strToU8("application/epub+zip"), { level: 0 }],
+    "META-INF/container.xml": strToU8(container),
+    "OEBPS/content.opf": strToU8(opf),
+  });
+  expect(() => readEpub(epub)).toThrow(EpubError);
 });

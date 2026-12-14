@@ -120,13 +120,8 @@ export function listLoans(
   ];
   const total = countRows(db, loan, and(...conditions));
   if (query.cursor) {
-    const [day, id] = decodeCursor(query.cursor);
-    conditions.push(
-      or(
-        lt(date, String(day)),
-        and(eq(date, String(day)), lt(loan.id, String(id))),
-      ),
-    );
+    const [day, id] = decodeCursor(query.cursor, ["string", "string"]);
+    conditions.push(or(lt(date, day), and(eq(date, day), lt(loan.id, id))));
   }
   const rows = selectLoans(db)
     .where(and(...conditions))

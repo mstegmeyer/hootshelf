@@ -152,11 +152,11 @@ describe("reading status", () => {
     const book = await addBook({ title: "Dune", copy: {} });
     await finish(book, "2019-03-10");
 
-    await setStatus(book, "reading");
+    await setStatus(book, "reading", "2026-10-01");
     let result = await state(book);
     expect(result.current).toMatchObject({
       status: "reading",
-      startedOn: today(),
+      startedOn: "2026-10-01",
       page: null,
     });
     expect(result.earlier).toMatchObject([
@@ -217,7 +217,7 @@ describe("reading status", () => {
   it("finishes with or without a date and ends on the last page", async () => {
     const { addBook, setStatus, finish, progress, state, call } = await setup();
     const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
-    await setStatus(book, "reading");
+    await setStatus(book, "reading", "2026-11-01");
     await progress(book, "2026-11-01", 200);
 
     await finish(book, "2026-11-10");
@@ -335,7 +335,8 @@ describe("requests sent again or late", () => {
     const { addBook, setStatus, finish, clear, addMember, call, state, db } =
       await setup();
     const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
-    const readingId = (await setStatus(book, "reading")).body.current.id;
+    const readingId = (await setStatus(book, "reading", "2026-11-01")).body
+      .current.id;
     await finish(book, "2026-11-10");
     const send = (id: string) =>
       call(`/reading/books/${book}/progress`, "POST", {
@@ -439,7 +440,8 @@ describe("requests sent again or late", () => {
   it("finishes once when a finish is sent again", async () => {
     const { addBook, setStatus, call, db } = await setup();
     const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
-    const { id } = (await setStatus(book, "reading")).body.current;
+    const { id } = (await setStatus(book, "reading", "2026-11-01")).body
+      .current;
     const send = () =>
       call(`/reading/books/${book}/finish`, "POST", {
         date: "2026-11-10",
@@ -746,7 +748,7 @@ describe("listening time", () => {
   it("finishes in the unit of the latest entry", async () => {
     const { addBook, setStatus, finish, call, db } = await setup();
     const id = await addBook({ title: "Heard", duration: 36_000_000 });
-    await setStatus(id, "reading");
+    await setStatus(id, "reading", "2026-11-01");
     await call(`/reading/books/${id}/progress`, "POST", {
       date: "2026-11-01",
       time: 28_800_000,
@@ -954,5 +956,101 @@ describe("automatic progress", () => {
     });
     expect(gone.status).toBe(409);
     expect(gone.body.error.code).toBe("reading_changed");
+  });
+});
+
+describe("edge cases", () => {
+  it("paginates abandoned reads including rows where endedOn is null", async () => {
+    const { addBook, setStatus, call, db } = await setup();
+    const b1 = await addBook({ title: "Dated 1", copy: {} });
+    const b2 = await addBook({ title: "Dated 2", copy: {} });
+    const b3 = await addBook({ title: "Undated 1", copy: {} });
+    const b4 = await addBook({ title: "Undated 2", copy: {} });
+    await setStatus(b1, "abandoned", "2026-11-10");
+    await setStatus(b2, "abandoned", "2026-11-15");
+    await setStatus(b3, "abandoned", "2026-11-01");
+    await setStatus(b4, "abandoned", "2026-11-02");
+    db.update(reading)
+      .set({ endedOn: null })
+      .where(eq(reading.bookId, b3))
+      .run();
+    db.update(reading)
+      .set({ endedOn: null })
+      .where(eq(reading.bookId, b4))
+      .run();
+
+    const collected: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const url = cursor
+        ? `/reading/abandoned?limit=1&cursor=${encodeURIComponent(cursor)}`
+        : "/reading/abandoned?limit=1";
+      const page = await call(url);
+      expect(page.status).toBe(200);
+      for (const item of page.body.items as { book: { id: string } }[]) {
+        collected.push(item.book.id);
+      }
+      cursor = page.body.nextCursor as string | null;
+    } while (cursor);
+
+    expect(collected).toHaveLength(4);
+    expect(collected.slice(0, 2)).toEqual([b2, b1]);
+    expect(new Set(collected.slice(2))).toEqual(new Set([b3, b4]));
+  });
+
+  it("starts a fresh read-through when moving from abandoned to want", async () => {
+    const { addBook, setStatus, progress, state } = await setup();
+    const book = await addBook({
+      title: "Fresh Try",
+      pageCount: 300,
+      copy: {},
+    });
+    await setStatus(book, "reading", "2026-10-01");
+    await progress(book, "2026-10-05", 80);
+    await setStatus(book, "abandoned", "2026-10-10");
+
+    await setStatus(book, "want", "2026-11-01");
+    const result = await state(book);
+    expect(result.current).toMatchObject({
+      status: "want",
+      startedOn: null,
+      endedOn: null,
+      page: null,
+    });
+    expect(result.earlier).toMatchObject([
+      { status: "abandoned", endedOn: "2026-10-10" },
+    ]);
+  });
+
+  it("rejects endedOn before startedOn with 400 ends_before_start", async () => {
+    const { addBook, setStatus, finish, call } = await setup();
+    const book = await addBook({ title: "Chronology", copy: {} });
+    await setStatus(book, "reading", "2026-11-10");
+
+    const earlyFinish = await finish(book, "2026-11-01");
+    expect(earlyFinish.status).toBe(400);
+    expect(earlyFinish.body.error.code).toBe("ends_before_start");
+
+    const earlyAbandon = await setStatus(book, "abandoned", "2026-11-05");
+    expect(earlyAbandon.status).toBe(400);
+    expect(earlyAbandon.body.error.code).toBe("ends_before_start");
+
+    expect((await finish(book, "2026-11-15")).status).toBe(200);
+    const lateStart = await call(`/reading/books/${book}/start-date`, "PUT", {
+      date: "2026-11-20",
+    });
+    expect(lateStart.status).toBe(400);
+    expect(lateStart.body.error.code).toBe("ends_before_start");
+  });
+
+  it("matches zero-padded years below 1000 in listFinished", async () => {
+    const { addBook, finish, call } = await setup();
+    const book = await addBook({ title: "Ancient", copy: {} });
+    await finish(book, "0026-05-01");
+
+    const res = await call("/reading/finished?year=26");
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(1);
+    expect(res.body.items[0].book.id).toBe(book);
   });
 });

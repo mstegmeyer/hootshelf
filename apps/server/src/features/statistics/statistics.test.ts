@@ -349,4 +349,23 @@ describe("time listened", () => {
     ]);
     expect((await stats(2022, mara)).years).toEqual([2022]);
   });
+
+  it("handles years below 1000 without producing NaN", async () => {
+    const { mara, addBook, readThrough, stats } = await setup();
+    readThrough(mara, await addBook(365), "read", "0026-06-01");
+    const result = await stats(26, mara, "2026-12-31");
+    expect(result.booksFinished).toBe(1);
+    expect(result.pagesRead).toBe(365);
+    expect(result.pagesPerDay).toBe(1);
+    expect(Number.isNaN(result.pagesPerDay)).toBe(false);
+  });
+
+  it("counts a finished book whose progress entries have no share", async () => {
+    const { mara, addBook, readThrough, stats } = await setup();
+    // Book has duration but no pageCount; a page entry has share === null.
+    const bookId = await addBook(null, true, hours(5));
+    readThrough(mara, bookId, "read", "2026-04-10", [["2026-04-05", 50]]);
+    const result = await stats(2026, mara);
+    expect(result.timePerMonth[3]).toBe(hours(5));
+  });
 });

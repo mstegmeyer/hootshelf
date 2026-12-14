@@ -45,8 +45,19 @@ export const maxPieceBytes = 16 * 1024 * 1024;
 export const uploadMaxAge = 24 * 60 * 60 * 1000;
 const maxFiles = 500;
 const partSuffix = ".part";
+const totalSuffix = ".total";
 // An upload of an import entry is a file that names the entry.
 const importSuffix = ".import";
+
+const fsCode = (error: unknown) =>
+  error && typeof error === "object" && "code" in error
+    ? (error as { code?: unknown }).code
+    : undefined;
+
+const isPathCollision = (error: unknown) => {
+  const code = fsCode(error);
+  return code === "EEXIST" || code === "ENOTDIR" || code === "EISDIR";
+};
 
 const uploadId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -141,16 +152,25 @@ export async function uploadState(paths: Paths, id: string) {
     const entry = await importEntry(paths, found.name);
     const { root, files: audio } = await audioOf(paths, entry);
     for (const path of audio.sort()) {
-      const { size } = await stat(join(root, path));
-      files.push({ name: path, size, complete: true });
+      const info = await stat(join(root, path)).catch((error) => {
+        if (fsCode(error) === "ENOENT") return null;
+        throw error;
+      });
+      if (info) files.push({ name: path, size: info.size, complete: true });
     }
     return { files };
   }
   for (const path of (await filesIn(found.folder)).sort()) {
+    if (path.endsWith(totalSuffix)) continue;
     const complete = !path.endsWith(partSuffix);
+    const info = await stat(join(found.folder, path)).catch((error) => {
+      if (fsCode(error) === "ENOENT") return null;
+      throw error;
+    });
+    if (!info) continue;
     files.push({
       name: complete ? path : path.slice(0, -partSuffix.length),
-      size: (await stat(join(found.folder, path))).size,
+      size: info.size,
       complete,
     });
   }
@@ -245,6 +265,13 @@ export async function appendPiece(
   }
 }
 
+async function readExpectedTotal(path: string) {
+  const raw = await readFile(path, "utf8").catch(() => null);
+  if (raw === null) return null;
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
 async function receivePiece(
   folder: string,
   path: string,
@@ -253,13 +280,25 @@ async function receivePiece(
 ) {
   const final = join(folder, path);
   const part = `${final}${partSuffix}`;
-  const finished = await sizeOf(final);
+  const meta = `${part}${totalSuffix}`;
+  const finalStat = await stat(final).catch(() => null);
+  if (finalStat?.isDirectory()) {
+    throw new ApiError(400, "bad_request", "Path collides with a folder");
+  }
+  const finished = finalStat?.size ?? null;
+  if (finished !== null) {
+    throw new ApiError(409, "offset_mismatch", "The file is already complete", {
+      size: finished,
+    });
+  }
   const partial = await sizeOf(part);
-  const held = finished ?? partial ?? 0;
-  if (finished === null && partial === null) {
-    const others = (await filesIn(folder)).map((file) =>
-      file.endsWith(partSuffix) ? file.slice(0, -partSuffix.length) : file,
-    );
+  const held = partial ?? 0;
+  if (partial === null) {
+    const others = (await filesIn(folder))
+      .filter((file) => !file.endsWith(totalSuffix))
+      .map((file) =>
+        file.endsWith(partSuffix) ? file.slice(0, -partSuffix.length) : file,
+      );
     if (
       others.length > 0 &&
       (isEbookName(path) || others.some((file) => isEbookName(file)))
@@ -277,6 +316,15 @@ async function receivePiece(
         "An upload holds up to 500 files",
       );
     }
+  } else {
+    const expected = await readExpectedTotal(meta);
+    if (expected !== null && expected !== total) {
+      throw new ApiError(
+        400,
+        "bad_request",
+        "The file's total size does not match",
+      );
+    }
   }
   if (offset !== held) {
     throw new ApiError(
@@ -292,7 +340,15 @@ async function receivePiece(
     total - offset < maxPieceBytes
       ? tooLarge("The piece goes past the file's total")
       : tooLarge(`Pieces can be up to ${maxPieceBytes / 1024 / 1024} MB`);
-  await mkdir(dirname(final), { recursive: true });
+  try {
+    await mkdir(dirname(final), { recursive: true });
+    if (partial === null) await writeFile(meta, String(total));
+  } catch (error) {
+    if (isPathCollision(error)) {
+      throw new ApiError(400, "bad_request", "Path collides with another file");
+    }
+    throw error;
+  }
   try {
     await pipeline(
       Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]),
@@ -300,13 +356,29 @@ async function receivePiece(
       createWriteStream(part, { flags: "a" }),
     );
   } catch (error) {
-    if (error instanceof ApiError) await truncate(part, offset).catch(() => {});
+    if (error instanceof ApiError) {
+      if (offset === 0) {
+        await rm(part, { force: true }).catch(() => {});
+        await rm(meta, { force: true }).catch(() => {});
+      } else {
+        await truncate(part, offset).catch(() => {});
+      }
+    } else if (offset === 0 && (await sizeOf(part)) === 0) {
+      await rm(part, { force: true }).catch(() => {});
+      await rm(meta, { force: true }).catch(() => {});
+    }
+    if (isPathCollision(error)) {
+      throw new ApiError(400, "bad_request", "Path collides with another file");
+    }
     throw error;
   }
 
   const size = (await sizeOf(part)) ?? 0;
   const complete = size === total;
-  if (complete) await rename(part, final);
+  if (complete) {
+    await rename(part, final);
+    await rm(meta, { force: true }).catch(() => {});
+  }
   return { size, complete };
 }
 
@@ -332,7 +404,9 @@ export async function openUpload(
       staged: await readStaged(db, paths, entry),
     };
   }
-  const files = await filesIn(found.folder);
+  const files = (await filesIn(found.folder)).filter(
+    (file) => !file.endsWith(totalSuffix),
+  );
   if (files.length === 0 || files.some((file) => file.endsWith(partSuffix))) {
     throw notComplete();
   }

@@ -1,6 +1,6 @@
 import { asc, count, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
-import type { Db } from "../../db/client.ts";
+import type { Db, DbOrTx } from "../../db/client.ts";
 import { book, genre } from "../../db/schema.ts";
 import { fold } from "../books/fold.ts";
 
@@ -41,7 +41,10 @@ function assertNameFree(db: Db, name: string, id?: string) {
   }
 }
 
-export function assertGenreExists(db: Db, id: string | null | undefined) {
+export function assertGenreExists(
+  db: Pick<DbOrTx, "select">,
+  id: string | null | undefined,
+) {
   if (!id) return;
   const found = db
     .select({ id: genre.id })

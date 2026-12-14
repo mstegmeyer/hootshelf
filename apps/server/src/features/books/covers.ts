@@ -140,9 +140,22 @@ export async function readCover(
   if (!row?.coverPath) {
     throw new ApiError(404, "not_found", "This book has no cover");
   }
-  const image = await readFile(
-    join(paths.coversDir, fileName(row.coverPath, size)),
-  );
+  let image: Buffer;
+  try {
+    image = await readFile(
+      join(paths.coversDir, fileName(row.coverPath, size)),
+    );
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code?: unknown }).code === "ENOENT"
+    ) {
+      throw new ApiError(404, "not_found", "The cover file is missing");
+    }
+    throw error;
+  }
   return { image, coverPath: row.coverPath };
 }
 

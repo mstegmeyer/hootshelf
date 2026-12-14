@@ -635,6 +635,91 @@ describe("looking up a cover", () => {
     expect(res.body).toMatchObject({ error: { code: "cover_not_found" } });
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it("returns 404 when the cover file is missing on disk", async () => {
+    const { app, token, paths, addBook } = await setup();
+    const { rmSync } = await import("node:fs");
+    const book = await addBook({ title: "Vanished Cover", copy: {} });
+    expect((await uploadCover(app, token, book.id)).status).toBe(200);
+    rmSync(paths.coversDir, { recursive: true, force: true });
+    const res = await app.request(`/api/v1/books/${book.id}/cover`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.status).toBe(404);
+  });
+
+  it("rejects cursors reused across different library sorts with 400", async () => {
+    const { call, addBook } = await setup();
+    await addBook({ title: "Alpha", copy: {} });
+    await addBook({ title: "Beta", copy: {} });
+    const added = await call("/books?sort=added&limit=1");
+    expect(added.status).toBe(200);
+    const cursor = added.body.nextCursor as string;
+    expect(cursor).toBeTruthy();
+
+    const asTitle = await call(
+      `/books?sort=title&limit=1&cursor=${encodeURIComponent(cursor)}`,
+    );
+    expect(asTitle.status).toBe(400);
+    expect(asTitle.body.error.code).toBe("bad_request");
+
+    const asAuthor = await call(
+      `/books?sort=author&limit=1&cursor=${encodeURIComponent(cursor)}`,
+    );
+    expect(asAuthor.status).toBe(400);
+    expect(asAuthor.body.error.code).toBe("bad_request");
+  });
+
+  it("refuses shrinking or clearing pageCount or duration below logged progress", async () => {
+    const { call, addBook } = await setup();
+    const book = await addBook({
+      title: "Long Read",
+      pageCount: 400,
+      duration: 3_600_000,
+      copy: {},
+    });
+    await call(`/reading/books/${book.id}`, "PUT", {
+      status: "reading",
+      date: "2026-11-01",
+    });
+    await call(`/reading/books/${book.id}/progress`, "POST", {
+      date: "2026-11-02",
+      page: 200,
+    });
+    await call(`/reading/books/${book.id}/progress`, "POST", {
+      date: "2026-11-03",
+      time: 1_800_000,
+    });
+
+    const shrinkPages = await call(`/books/${book.id}`, "PATCH", {
+      pageCount: 150,
+    });
+    expect(shrinkPages.status).toBe(400);
+    expect(shrinkPages.body.error.code).toBe("beyond_last_page");
+
+    const clearPages = await call(`/books/${book.id}`, "PATCH", {
+      pageCount: null,
+    });
+    expect(clearPages.status).toBe(400);
+    expect(clearPages.body.error.code).toBe("beyond_last_page");
+
+    const shrinkTime = await call(`/books/${book.id}`, "PATCH", {
+      duration: 1_000_000,
+    });
+    expect(shrinkTime.status).toBe(400);
+    expect(shrinkTime.body.error.code).toBe("beyond_end");
+
+    const clearTime = await call(`/books/${book.id}`, "PATCH", {
+      duration: null,
+    });
+    expect(clearTime.status).toBe(400);
+    expect(clearTime.body.error.code).toBe("beyond_end");
+
+    const okPages = await call(`/books/${book.id}`, "PATCH", {
+      pageCount: 200,
+    });
+    expect(okPages.status).toBe(200);
+  });
 });
 
 describe("OpenAPI", () => {
