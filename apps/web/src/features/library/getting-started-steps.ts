@@ -6,6 +6,12 @@ export type GettingStartedState = {
   hidden: boolean;
   /** The phone step was followed; there is no data to check it by. */
   phoneOpened: boolean;
+  /**
+   * This browser has seen the household still setting up: a step with data
+   * behind it (people, places or books) was open. Until then a household that
+   * is already set up never sees the card for the phone step alone.
+   */
+  seenOpen: boolean;
 };
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
@@ -24,6 +30,7 @@ export function readGettingStarted(storage: StorageLike): GettingStartedState {
   return {
     hidden: value.hidden === true,
     phoneOpened: value.phoneOpened === true,
+    seenOpen: value.seenOpen === true,
   };
 }
 
@@ -59,4 +66,24 @@ export function gettingStartedSteps({
     { step: "books", done: summary.books > 0 },
     { step: "phone", done: phoneOpened },
   ];
+}
+
+/** Whether a step that is checked by the household's data is still open. */
+export function hasOpenDataStep(
+  steps: { step: GettingStartedStep; done: boolean }[],
+): boolean {
+  return steps.some(({ step, done }) => step !== "phone" && !done);
+}
+
+/**
+ * Whether the card shows: only to a browser that has seen the household
+ * setting up, until every step is done or the card is hidden.
+ */
+export function showsGettingStarted(
+  state: Pick<GettingStartedState, "hidden" | "seenOpen">,
+  steps: { step: GettingStartedStep; done: boolean }[],
+): boolean {
+  if (state.hidden) return false;
+  if (!state.seenOpen && !hasOpenDataStep(steps)) return false;
+  return !steps.every(({ done }) => done);
 }

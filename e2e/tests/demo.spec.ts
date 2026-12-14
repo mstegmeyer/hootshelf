@@ -36,3 +36,14 @@ test("explains that a demo password cannot change", async ({ page }) => {
     "Demo accounts cannot be changed. Add an account of your own to try this.",
   );
 });
+
+test("shows the demo library without first steps", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Sign in as Mara" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByText("Dune").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^All/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Get started" })).toHaveCount(
+    0,
+  );
+});

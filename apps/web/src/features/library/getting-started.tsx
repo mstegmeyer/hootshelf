@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { Circle, CircleCheck } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { sessionQuery } from "../../lib/session";
@@ -10,7 +10,9 @@ import { usersQuery } from "../users/queries";
 import {
   type GettingStartedStep,
   gettingStartedSteps,
+  hasOpenDataStep,
   readGettingStarted,
+  showsGettingStarted,
   writeGettingStarted,
 } from "./getting-started-steps";
 
@@ -41,15 +43,26 @@ export function GettingStarted({
     enabled: isAdmin && !state.hidden,
   });
 
-  if (state.hidden || !summary || (isAdmin && !users.data)) return null;
+  const steps =
+    state.hidden || !summary || (isAdmin && !users.data)
+      ? undefined
+      : gettingStartedSteps({
+          isAdmin,
+          userCount: users.data?.pages[0]?.items.length ?? 0,
+          summary,
+          phoneOpened: state.phoneOpened,
+        });
+  const opensSetup = steps !== undefined && hasOpenDataStep(steps);
 
-  const steps = gettingStartedSteps({
-    isAdmin,
-    userCount: users.data?.pages[0]?.items.length ?? 0,
-    summary,
-    phoneOpened: state.phoneOpened,
-  });
-  if (steps.every(({ done }) => done)) return null;
+  // Remember that this browser saw the household setting up, so the card stays
+  // for the phone step once the data steps are done.
+  useEffect(() => {
+    if (opensSetup && !state.seenOpen) {
+      setState(writeGettingStarted(localStorage, { seenOpen: true }));
+    }
+  }, [opensSetup, state.seenOpen]);
+
+  if (!steps || !showsGettingStarted(state, steps)) return null;
 
   const change = (changes: Parameters<typeof writeGettingStarted>[1]) =>
     setState(writeGettingStarted(localStorage, changes));

@@ -100,6 +100,22 @@ test("the first steps can be hidden for good", async ({ page }) => {
   await expect(card).toHaveCount(0);
 });
 
+test("a household set up before the first visit sees no first steps", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createMember(page);
+  const room = await createLocation(page, "Living room");
+  await createBook(page, { title: "Dune", copy: { locationId: room.id } });
+  await page.goto("/library");
+
+  await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^All/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Get started" })).toHaveCount(
+    0,
+  );
+});
+
 test("a member is not asked to add people", async ({
   page,
   browser,
