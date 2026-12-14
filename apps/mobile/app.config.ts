@@ -352,6 +352,10 @@ const config: ExpoConfig = {
   orientation: "portrait",
   userInterfaceStyle: "light",
   icon: "./assets/icon.png",
+  // The system's permission questions, in the phone's language: the keys are
+  // Info.plist's usage descriptions, which the config and the plugins below
+  // set in English (the fallback for any other language).
+  locales: { en: "./locales/en.json", de: "./locales/de.json" },
   ios: {
     icon: "./assets/AppIcon.icon",
     supportsTablet: true,
