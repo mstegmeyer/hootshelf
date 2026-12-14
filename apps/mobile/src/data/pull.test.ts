@@ -1,9 +1,9 @@
 import { createTestApp } from "@hootshelf/server/test";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import { getBook, listLibrary } from "./library.ts";
-import { applyPull, pullRequest, syncFormat } from "./pull.ts";
-import type { LocalDb } from "./schema.ts";
+import { applyPull, hasLoaded, pullRequest, syncFormat } from "./pull.ts";
+import { type LocalDb, meta, prepareLocalDb } from "./schema.ts";
 import { localCopy, ok, pullInto, signInAdmin } from "./test/fixture.ts";
 import { getVersion, subscribe } from "./version.ts";
 
@@ -30,6 +30,30 @@ const changes = (db: LocalDb) =>
   db.get<{ n: number }>(sql`select total_changes() as n`).n;
 
 describe("pull", () => {
+  test("a copy has loaded once a pull filled it, until its tables are rebuilt", async () => {
+    const { admin, db } = await setup();
+    expect(hasLoaded(db)).toBe(false);
+    await pullInto(db, admin.api);
+    expect(hasLoaded(db)).toBe(true);
+
+    db.insert(meta)
+      .values({ key: "sync", value: JSON.stringify({ syncedAt: 1234 }) })
+      .run();
+    db.update(meta)
+      .set({ value: "tables of format 1" })
+      .where(eq(meta.key, "schema"))
+      .run();
+    prepareLocalDb(db);
+    expect(hasLoaded(db)).toBe(false);
+  });
+
+  test("a pull of an empty library counts as loaded", async () => {
+    const { admin } = await signInAdmin(createTestApp());
+    const db = localCopy();
+    await pullInto(db, admin.api);
+    expect(hasLoaded(db)).toBe(true);
+  });
+
   test("asks for everything first, then sends the hashes it holds", async () => {
     const { admin, db } = await setup();
     expect(pullRequest(db)).toEqual({ format: syncFormat, have: {} });

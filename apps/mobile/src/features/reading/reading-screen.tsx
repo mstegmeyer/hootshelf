@@ -15,7 +15,8 @@ import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { TwoPane } from "../shell/two-pane.tsx";
-import { usePullToRefresh } from "../sync/refresh.ts";
+import { NotLoaded } from "../sync/not-loaded.tsx";
+import { useLoadState, usePullToRefresh } from "../sync/refresh.ts";
 import { AbandonedReads } from "./abandoned-reads.tsx";
 import { CurrentReading } from "./current-reading.tsx";
 import { FinishedReads } from "./finished-reads.tsx";
@@ -26,9 +27,15 @@ type Segment = (typeof segments)[number];
 
 /** The four reading lists of the web's Reading page at phone width. */
 export function ReadingScreen() {
+  const { t } = useTranslation("common");
+  const state = useLoadState();
   return (
     <TwoPane tab="reading">
-      <ReadingLists />
+      {state === "loaded" ? (
+        <ReadingLists />
+      ) : (
+        <NotLoaded state={state} title={t("nav.reading")} />
+      )}
     </TwoPane>
   );
 }

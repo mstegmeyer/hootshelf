@@ -20,7 +20,8 @@ import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
-import { usePullToRefresh } from "../sync/refresh.ts";
+import { NotLoaded } from "../sync/not-loaded.tsx";
+import { useLoadState, usePullToRefresh } from "../sync/refresh.ts";
 import { BarRows } from "./bar-rows.tsx";
 import { Card } from "./card.tsx";
 import { MonthChart } from "./month-chart.tsx";
@@ -29,6 +30,16 @@ const household = "household";
 
 /** One person's or the household's reading in a year, as the web's Statistics page at phone width. */
 export function StatisticsScreen() {
+  const { t } = useTranslation("common");
+  const state = useLoadState();
+  return state === "loaded" ? (
+    <StatisticsPage />
+  ) : (
+    <NotLoaded state={state} title={t("nav.statistics")} />
+  );
+}
+
+function StatisticsPage() {
   const { t, i18n } = useTranslation(["statistics", "genres", "common"]);
   const format = useFormat();
   const genreName = useGenreName();

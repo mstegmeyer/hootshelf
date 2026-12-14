@@ -29,15 +29,26 @@ import { MoreButton } from "../shell/more-button.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { useAccountMenu } from "../sync/account-menu.tsx";
-import { usePullToRefresh, useServerReachable } from "../sync/refresh.ts";
+import { NotLoaded } from "../sync/not-loaded.tsx";
+import {
+  useLoadState,
+  usePullToRefresh,
+  useServerReachable,
+} from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { useLoanMenu } from "./loan-menu.ts";
 
 /** Lent out, borrowed and returned loans, and the people. */
 export function LoansScreen() {
+  const { t } = useTranslation("common");
+  const state = useLoadState();
   return (
     <TwoPane tab="loans">
-      <LoanLists />
+      {state === "loaded" ? (
+        <LoanLists />
+      ) : (
+        <NotLoaded state={state} title={t("nav.loans")} />
+      )}
     </TwoPane>
   );
 }
