@@ -123,7 +123,7 @@ function useLocationMenu(locations: LocationNode[]) {
   const remove = async (node: LocationNode) => {
     try {
       await callServer((api) =>
-        api.locations[":id"].$delete({ param: { id: node.id } }),
+        api.locations[":id"].$delete({ param: { id: node.id }, query: {} }),
       );
     } catch (error) {
       let message = errorMessage(error as Error);

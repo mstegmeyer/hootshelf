@@ -5,6 +5,7 @@ import {
   createLocation,
   deleteLocation,
   listLocations,
+  moveContents,
   updateLocation,
 } from "./service.ts";
 
@@ -96,14 +97,66 @@ export const locationsRoutes = createRouter()
       method: "delete",
       path: "/{id}",
       tags: ["Locations"],
-      summary: "Delete an empty location",
+      summary: "Delete a location",
       description:
-        "Fails with 409 `location_not_empty` while copies or other locations are inside.",
-      request: { params: LocationParams },
+        "Without `moveContentsTo` the location must be empty: 409 `location_not_empty` while copies or other locations are inside. With it, the copies (lent ones too) and the locations directly inside move there first, in the same step: to another location, or with `nowhere` the copies become unplaced and the locations top-level. An unknown target gives 404 `not_found`, the location itself or one inside it 409 `location_cycle`.",
+      request: {
+        params: LocationParams,
+        query: z.object({
+          moveContentsTo: z.string().min(1).optional().openapi({
+            description:
+              "A location id, or `nowhere`, for what the location holds",
+          }),
+        }),
+      },
       responses: { 204: { description: "Deleted" }, ...errors },
     }),
     (c) => {
-      deleteLocation(c.var.db, c.req.valid("param").id);
+      const { moveContentsTo } = c.req.valid("query");
+      deleteLocation(
+        c.var.db,
+        c.req.valid("param").id,
+        moveContentsTo === "nowhere" ? null : moveContentsTo,
+      );
       return c.body(null, 204);
     },
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{id}/move-books",
+      tags: ["Locations"],
+      summary: "Move all copies out of a location",
+      description:
+        "Moves every copy standing directly in the location, lent ones too, to `to`, or unplaces them with `null`. The locations inside stay. An unknown `to` gives 404 `not_found`, the location itself or one inside it 409 `location_cycle`.",
+      request: {
+        params: LocationParams,
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({ to: z.string().nullable() }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(
+          z.object({ moved: z.number().int() }),
+          "How many copies moved",
+        ),
+        ...errors,
+      },
+    }),
+    (c) =>
+      c.json(
+        {
+          moved: moveContents(
+            c.var.db,
+            c.req.valid("param").id,
+            c.req.valid("json").to,
+          ),
+        },
+        200,
+      ),
   );
