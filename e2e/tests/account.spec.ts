@@ -1,10 +1,12 @@
 import {
   admin,
+  createMember,
   expect,
   openAccountMenu,
   setupAdmin,
   test,
 } from "../fixtures.ts";
+import { toasts } from "../toast.ts";
 
 test("changing one's own name and password", async ({
   page,
@@ -57,4 +59,46 @@ test("changing one's own name and password", async ({
   await otherPage.getByRole("button", { name: "Sign in" }).click();
   await expect(otherPage).toHaveURL(/\/library$/);
   await otherDevice.close();
+});
+
+test("a member finds what to enter in the phone app", async ({
+  page,
+  context,
+  baseURL,
+}, testInfo) => {
+  await setupAdmin(page);
+  const member = await createMember(page);
+  await context.clearCookies();
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(member.email);
+  await page.getByLabel("Password").fill(member.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Account" }).click();
+  const phone = page.getByRole("region", { name: "Phone app" });
+  const origin = new URL(baseURL ?? "").origin;
+  await expect(
+    phone.getByRole("textbox", { name: "In the app, enter this address:" }),
+  ).toHaveValue(origin);
+  await expect(phone).toContainText(
+    `…and sign in with ${member.email} and your password.`,
+  );
+  // The e2e server runs on localhost, which a phone cannot reach.
+  await expect(phone).toContainText(
+    "This address only works on this computer.",
+  );
+  await expect(phone.getByRole("link")).toHaveCount(0);
+
+  // Only Chromium lets a test grant clipboard access.
+  if (testInfo.project.name !== "desktop") return;
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin,
+  });
+  await phone.getByRole("button", { name: "Copy" }).click();
+  await expect(toasts(page)).toContainText("Address copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    origin,
+  );
 });

@@ -15,6 +15,19 @@ const account = {
   newPassword: "New password",
   wrongPassword: "The current password is incorrect.",
   passwordSaved: "Your password was changed.",
+  phoneTitle: "Phone app",
+  phoneIntro:
+    "The Hootshelf app for iPhone and Android scans barcodes, reads e-books and plays audiobooks, also offline.",
+  phoneAddress: "In the app, enter this address:",
+  phoneCopy: "Copy",
+  phoneCopied: "Address copied",
+  phoneCopyFailed:
+    "The address could not be copied. It is selected, so copy it yourself.",
+  phoneLocalOnly:
+    "This address only works on this computer. On your phone, use the address other devices reach this server at, for example http://192.168.1.20:3000.",
+  phoneSignIn: "…and sign in with {{email}} and your password.",
+  appStore: "App Store",
+  playStore: "Google Play",
 };
 
 export default account;
