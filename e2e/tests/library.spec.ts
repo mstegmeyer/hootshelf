@@ -167,6 +167,41 @@ test("searching by title, author and ISBN", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("a search with a typo suggests the book that was meant", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: "Harry Potter and the Sorcerer's Stone",
+    authors: ["J. K. Rowling"],
+    copy: {},
+  });
+  await createBook(page, {
+    title: "Dune",
+    authors: ["Frank Herbert"],
+    copy: {},
+  });
+  await page.goto("/library");
+  await page
+    .getByRole("searchbox", { name: "Search the library" })
+    .fill("harry poter");
+
+  await expect(page.getByText("No books match")).toBeVisible();
+  const suggestions = page.getByRole("region", { name: "Did you mean:" });
+  await expect(suggestions.getByRole("link")).toHaveCount(1);
+  await expect(
+    page.getByRole("link", { name: "Look up “harry poter” in the catalogues" }),
+  ).toBeVisible();
+  await suggestions
+    .getByRole("link", { name: "Harry Potter and the Sorcerer's Stone" })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Harry Potter and the Sorcerer's Stone",
+    }),
+  ).toBeVisible();
+});
+
 // The metadata stub knows "Der Vorleser" by title and 9780140328721 is its
 // "Fantastic Mr. Fox"; neither is in the library.
 test("a search that finds nothing looks the title up in the catalogues", async ({

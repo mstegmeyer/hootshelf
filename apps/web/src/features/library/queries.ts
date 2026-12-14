@@ -38,3 +38,10 @@ export const summaryQuery = queryOptions({
   queryKey: queryKeys.library.summary(),
   queryFn: () => unwrap(api.books.summary.$get()),
 });
+
+/** Books close to a search with a typo, for "Did you mean". */
+export const suggestionsQuery = (q: string) =>
+  queryOptions({
+    queryKey: queryKeys.library.suggestions(q),
+    queryFn: () => unwrap(api.books.suggestions.$get({ query: { q } })),
+  });

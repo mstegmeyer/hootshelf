@@ -71,6 +71,7 @@ const library = {
   addFirst: "Add your first book",
   noMatches: "No books match your search and filters.",
   clearFilters: "Clear search and filters",
+  didYouMean: "Did you mean:",
   lookUpInCatalogues: "Look up “{{q}}” in the catalogues",
 };
 
