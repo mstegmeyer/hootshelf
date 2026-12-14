@@ -25,6 +25,8 @@ export default {
     pagesPerMonth: "Gelesene Seiten pro Monat",
     hoursPerMonth: "Gehörte Stunden pro Monat",
     hours: "Stunden",
+    minutesPerMonth: "Gehörte Minuten pro Monat",
+    minutes: "Minuten",
     books: "Bücher",
     pages: "Seiten",
     month: "Monat",

@@ -99,10 +99,31 @@ test("time listened shows once there is some", async ({ page }) => {
     page.getByRole("region", { name: "Hours listened per month" }),
   ).toHaveCount(0);
 
+  // Seconds show in the tile, but a chart of nothing but zeros stays away.
+  await addTimeProgress(page.request, book.id, today(), 8_000);
+  await page.reload();
+  await expect(tile(page, "Time listened", "0 min")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: /listened per month/ }),
+  ).toHaveCount(0);
+
+  await addTimeProgress(page.request, book.id, today(), 1_800_000);
+  await page.reload();
+  await expect(tile(page, "Time listened", "30 min")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Minutes listened per month" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Hours listened per month" }),
+  ).toHaveCount(0);
+
   await addTimeProgress(page.request, book.id, today(), 10_800_000);
   await page.reload();
   await expect(tile(page, "Time listened", "3 h 0 min")).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Hours listened per month" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Minutes listened per month" }),
+  ).toHaveCount(0);
 });
