@@ -1,7 +1,11 @@
 type StorageLike = Pick<Storage, "length" | "key" | "removeItem">;
 
 const userPrefixes = ["player.entry.", "player.looking.", "uploads.upload"];
-const userKeys = new Set(["books.lastLocation", "library.gettingStarted"]);
+const userKeys = new Set([
+  "books.lastLocation",
+  "library.gettingStarted",
+  "player.open",
+]);
 
 /** Removes browser state belonging to the signed-in user so another member does not see it. */
 export function clearUserStorage(storage: StorageLike = localStorage) {
