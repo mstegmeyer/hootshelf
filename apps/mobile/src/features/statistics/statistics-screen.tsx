@@ -1,4 +1,4 @@
-import { isLessThanOne, listeningChart, toIsoDate } from "@hootshelf/core";
+import { listeningChart, perDayDisplay, toIsoDate } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -60,10 +60,10 @@ function StatisticsPage() {
     statistics(db, who === household ? undefined : who, year, todayIso),
   );
   const listening = stats && listeningChart(stats.timePerMonth);
-  const pagesUnderOne =
-    !!stats && isLessThanOne(stats.pagesRead, stats.pagesPerDay, 1);
-  const timeUnderOne =
-    !!stats && isLessThanOne(stats.timeListened, stats.timePerDay, minuteMs);
+  const pagesDisplay =
+    stats && perDayDisplay(stats.pagesRead, stats.pagesPerDay, 1);
+  const timeDisplay =
+    stats && perDayDisplay(stats.timeListened, stats.timePerDay, minuteMs);
 
   const me = members.find((member) => member.id === userId);
   const choices = [
@@ -131,7 +131,7 @@ function StatisticsPage() {
               <Tile
                 label={t("tiles.pagesPerDay")}
                 value={
-                  pagesUnderOne
+                  pagesDisplay === "underOne"
                     ? t("tiles.underOne")
                     : format.number(stats.pagesPerDay)
                 }
@@ -141,11 +141,13 @@ function StatisticsPage() {
                   label={t("tiles.timeListened")}
                   value={format.length(stats.timeListened)}
                   note={
-                    timeUnderOne
+                    timeDisplay === "underOne"
                       ? t("tiles.perDayUnderOne")
-                      : t("tiles.perDay", {
-                          value: format.length(stats.timePerDay),
-                        })
+                      : timeDisplay === "value"
+                        ? t("tiles.perDay", {
+                            value: format.length(stats.timePerDay),
+                          })
+                        : undefined
                   }
                 />
               )}

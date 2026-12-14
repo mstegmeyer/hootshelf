@@ -1,4 +1,4 @@
-import { isLessThanOne, listeningChart } from "@hootshelf/core";
+import { listeningChart, perDayDisplay } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -36,10 +36,10 @@ export function StatisticsPage() {
   });
   const stats = statsQuery.data;
   const listening = stats && listeningChart(stats.timePerMonth);
-  const pagesUnderOne =
-    !!stats && isLessThanOne(stats.pagesRead, stats.pagesPerDay, 1);
-  const timeUnderOne =
-    !!stats && isLessThanOne(stats.timeListened, stats.timePerDay, minuteMs);
+  const pagesDisplay =
+    stats && perDayDisplay(stats.pagesRead, stats.pagesPerDay, 1);
+  const timeDisplay =
+    stats && perDayDisplay(stats.timeListened, stats.timePerDay, minuteMs);
 
   const me = members.find((m) => m.id === session?.user.id);
   const choices = [
@@ -130,17 +130,19 @@ export function StatisticsPage() {
                 label={t("tiles.pagesRead")}
                 value={format.number(stats.pagesRead)}
                 note={
-                  pagesUnderOne
+                  pagesDisplay === "underOne"
                     ? t("tiles.pagesPerDayUnderOne")
-                    : t("tiles.perDay", {
-                        value: format.number(stats.pagesPerDay),
-                      })
+                    : pagesDisplay === "value"
+                      ? t("tiles.perDay", {
+                          value: format.number(stats.pagesPerDay),
+                        })
+                      : undefined
                 }
               />
               <Tile
                 label={t("tiles.pagesPerDay")}
                 value={
-                  pagesUnderOne
+                  pagesDisplay === "underOne"
                     ? t("tiles.underOne")
                     : format.number(stats.pagesPerDay)
                 }
@@ -152,17 +154,19 @@ export function StatisticsPage() {
                     label={t("tiles.timeListened")}
                     value={format.length(stats.timeListened)}
                     note={
-                      timeUnderOne
+                      timeDisplay === "underOne"
                         ? t("tiles.perDayUnderOne")
-                        : t("tiles.perDay", {
-                            value: format.length(stats.timePerDay),
-                          })
+                        : timeDisplay === "value"
+                          ? t("tiles.perDay", {
+                              value: format.length(stats.timePerDay),
+                            })
+                          : undefined
                     }
                   />
                   <Tile
                     label={t("tiles.timePerDay")}
                     value={
-                      timeUnderOne
+                      timeDisplay === "underOne"
                         ? t("tiles.underOneMinute")
                         : format.length(stats.timePerDay)
                     }
