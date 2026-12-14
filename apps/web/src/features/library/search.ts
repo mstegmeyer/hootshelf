@@ -1,3 +1,5 @@
+import { normalizeIsbn } from "@hootshelf/core";
+
 export const availabilities = ["shelf", "lent"] as const;
 export const formats = ["print", "ebook", "audiobook"] as const;
 export const readingFilters = [
@@ -18,6 +20,10 @@ export type AddBookSearch = {
   own?: (typeof owns)[number];
   /** Opens the dialog's manual entry with this ISBN. */
   isbn?: string;
+  /** Opens the dialog's title search and searches the catalogues for this. */
+  title?: string;
+  /** Opens the dialog's ISBN lookup and looks this ISBN up. */
+  lookupIsbn?: string;
 };
 
 /** The Library's state in the URL, so going back restores it. */
@@ -45,6 +51,8 @@ export function parseAddBookSearch(
     add: search.add === true || undefined,
     own: oneOf(owns, search.own),
     isbn: text(search.isbn),
+    title: text(search.title),
+    lookupIsbn: text(search.lookupIsbn),
   };
 }
 
@@ -63,14 +71,27 @@ export function parseLibrarySearch(
   };
 }
 
-export type LibraryFilters = Omit<LibrarySearch, "add" | "own" | "isbn">;
+export type LibraryFilters = Omit<LibrarySearch, keyof AddBookSearch>;
 
 export const filtersOf = ({
   add: _add,
   own: _own,
   isbn: _isbn,
+  title: _title,
+  lookupIsbn: _lookupIsbn,
   ...filters
 }: LibrarySearch): LibraryFilters => filters;
 
 export const hasFilters = (filters: LibraryFilters) =>
   Object.values(filters).some((value) => value !== undefined);
+
+/**
+ * Opens the "Add a book" dialog on a catalogue lookup of a library search:
+ * the ISBN lookup when the search is an ISBN, the title search otherwise.
+ */
+export function catalogueLookupOf(q: string): AddBookSearch {
+  const isbn = normalizeIsbn(q);
+  return isbn
+    ? { add: true, lookupIsbn: isbn }
+    : { add: true, title: q.trim() };
+}

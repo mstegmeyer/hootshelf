@@ -57,6 +57,8 @@ function Shell() {
         open={search.add === true}
         own={search.own}
         isbn={search.isbn}
+        title={search.title}
+        lookupIsbn={search.lookupIsbn}
         onOpenChange={(open) =>
           void navigate({
             to: ".",
@@ -65,6 +67,8 @@ function Shell() {
               add: open || undefined,
               own: undefined,
               isbn: undefined,
+              title: undefined,
+              lookupIsbn: undefined,
             }),
             replace: true,
           })

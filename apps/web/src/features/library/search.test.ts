@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { filtersOf, hasFilters, parseLibrarySearch } from "./search";
+import {
+  catalogueLookupOf,
+  filtersOf,
+  hasFilters,
+  parseAddBookSearch,
+  parseLibrarySearch,
+} from "./search";
 
 it("keeps the values the Library understands", () => {
   expect(
@@ -53,4 +59,41 @@ it("counts only the filters as filters, not the add dialog's state", () => {
   expect(filtersOf(search)).not.toHaveProperty("add");
   expect(hasFilters(filtersOf(search))).toBe(false);
   expect(hasFilters(filtersOf({ ...search, sort: "title" }))).toBe(true);
+});
+
+it("reads the catalogue lookup a library search opens", () => {
+  expect(
+    parseAddBookSearch({ add: true, title: "der vorleser", lookupIsbn: "" }),
+  ).toEqual({ add: true, title: "der vorleser" });
+  expect(
+    parseAddBookSearch({ add: true, lookupIsbn: "9780140328721", title: 3 }),
+  ).toEqual({ add: true, lookupIsbn: "9780140328721" });
+});
+
+it("does not count the catalogue lookup as a filter", () => {
+  const search = parseLibrarySearch({
+    add: true,
+    title: "dune",
+    lookupIsbn: "9780140328721",
+  });
+
+  expect(filtersOf(search)).not.toHaveProperty("title");
+  expect(filtersOf(search)).not.toHaveProperty("lookupIsbn");
+  expect(hasFilters(filtersOf(search))).toBe(false);
+});
+
+it("looks an ISBN up by its ISBN and anything else by title", () => {
+  expect(catalogueLookupOf("0-14-032872-6")).toEqual({
+    add: true,
+    lookupIsbn: "9780140328721",
+  });
+  expect(catalogueLookupOf(" der vorleser ")).toEqual({
+    add: true,
+    title: "der vorleser",
+  });
+  // A number with a wrong check digit is searched as text.
+  expect(catalogueLookupOf("9780140328722")).toEqual({
+    add: true,
+    title: "9780140328722",
+  });
 });

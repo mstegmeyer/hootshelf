@@ -61,6 +61,8 @@ export function AddBookDialog({
   onOpenChange,
   own,
   isbn,
+  title,
+  lookupIsbn,
   onAdded,
 }: {
   open: boolean;
@@ -69,6 +71,10 @@ export function AddBookDialog({
   own?: Exclude<OwnershipKind, "library">;
   /** Opens manual entry with this ISBN filled in. */
   isbn?: string;
+  /** Opens the title search and searches the catalogues for this. */
+  title?: string;
+  /** Opens the ISBN lookup and looks this ISBN up. */
+  lookupIsbn?: string;
   /** Called with the confirmation for every book added. */
   onAdded?: (message: string) => void;
 }) {
@@ -84,6 +90,8 @@ export function AddBookDialog({
         <AddBook
           own={own}
           isbn={isbn}
+          title={title}
+          lookupIsbn={lookupIsbn}
           onAdded={onAdded}
           onDone={() => onOpenChange(false)}
         />
@@ -95,17 +103,23 @@ export function AddBookDialog({
 function AddBook({
   own,
   isbn,
+  title,
+  lookupIsbn,
   onAdded,
   onDone,
 }: {
   own?: OwnershipKind;
   isbn?: string;
+  title?: string;
+  lookupIsbn?: string;
   onAdded?: (message: string) => void;
   onDone: () => void;
 }) {
   const { t } = useTranslation("books");
   const { t: tAudiobooks } = useTranslation("audiobooks");
-  const [tab, setTab] = useState<Tab>(isbn ? "manual" : "isbn");
+  const [tab, setTab] = useState<Tab>(
+    isbn ? "manual" : title && !lookupIsbn ? "search" : "isbn",
+  );
   const [isbnKey, setIsbnKey] = useState(0);
   const [manual, setManual] = useState<{
     key: number;
@@ -272,10 +286,15 @@ function AddBook({
         </p>
       )}
       <Tabs.Content value="isbn">
-        <IsbnLookup key={isbnKey} {...lookupProps} />
+        <IsbnLookup
+          key={isbnKey}
+          // "Add and enter next" starts with an empty field.
+          initialIsbn={isbnKey === 0 ? lookupIsbn : undefined}
+          {...lookupProps}
+        />
       </Tabs.Content>
       <Tabs.Content value="search">
-        <TitleSearch {...lookupProps} />
+        <TitleSearch initialQuery={title} {...lookupProps} />
       </Tabs.Content>
       <Tabs.Content value="manual">
         <BookForm
