@@ -2,7 +2,7 @@ import { createTestApp } from "@hootshelf/server/test";
 import { describe, expect, test } from "vitest";
 import { applyPull } from "./pull.ts";
 import type { LocalDb } from "./schema.ts";
-import { listMembers, statistics } from "./statistics.ts";
+import { finishedInMonth, listMembers, statistics } from "./statistics.ts";
 import {
   type Api,
   addListeningCases,
@@ -155,6 +155,80 @@ describe("statistics parity", () => {
       ...[member.id, namesake].sort(),
     ]);
   });
+
+  test("finishedInMonth equals GET /statistics/finished and matches booksPerMonth", async () => {
+    const { db, admin, member, namesake } = await setup();
+    for (const userId of [admin.id, member.id, namesake, undefined]) {
+      for (const year of [2025, 2026]) {
+        const stats = statistics(db, userId, year, today);
+        expect(stats).not.toBeNull();
+        for (let month = 1; month <= 12; month++) {
+          const remote = await ok(
+            member.api.statistics.finished.$get({
+              query: {
+                year: String(year),
+                month: String(month),
+                userId,
+              },
+            }),
+          );
+          const local = finishedInMonth(db, { userId, year, month });
+          expect(local, `${userId} ${year}-${month}`).toEqual(remote);
+          expect(local?.items.length, `${userId} ${year}-${month}`).toBe(
+            stats?.booksPerMonth[month - 1],
+          );
+        }
+      }
+    }
+
+    const res = await admin.api.statistics.finished.$get({
+      query: { year: "2026", month: "3", userId: "unknown" },
+    });
+    expect(res.status).toBe(404);
+    expect(
+      finishedInMonth(db, { userId: "unknown", year: 2026, month: 3 }),
+    ).toBeNull();
+  });
+
+  test("finishedInMonth orders newest endedOn first and lists a book once per reader in the household", async () => {
+    const library = await buildLibrary(createTestApp());
+    const { admin, member, books } = library;
+    const finish = (by: Api, bookId: string, date: string) =>
+      ok(
+        by.reading.books[":bookId"].finish.$post({
+          param: { bookId },
+          json: { date },
+        }),
+      );
+    await finish(admin.api, books.frankenstein, "2026-04-10");
+    await finish(member.api, books.frankenstein, "2026-04-20");
+    await finish(admin.api, books.apples, "2026-04-20");
+
+    const db = localCopy();
+    await pullInto(db, admin.api);
+
+    const household = finishedInMonth(db, { year: 2026, month: 4 });
+    const remote = await ok(
+      admin.api.statistics.finished.$get({
+        query: { year: "2026", month: "4" },
+      }),
+    );
+    expect(household).toEqual(remote);
+    expect(
+      household?.items.map((item) => ({
+        bookId: item.book.id,
+        userId: item.user.id,
+        endedOn: item.endedOn,
+      })),
+    ).toEqual([
+      { bookId: books.frankenstein, userId: member.id, endedOn: "2026-04-20" },
+      { bookId: books.apples, userId: admin.id, endedOn: "2026-04-20" },
+      { bookId: books.frankenstein, userId: admin.id, endedOn: "2026-04-10" },
+    ]);
+    expect(household?.items.length).toBe(
+      statistics(db, undefined, 2026, today)?.booksPerMonth[3],
+    );
+  });
 });
 
 describe("statistics parity with listening time", () => {
@@ -220,6 +294,9 @@ describe("statistics at the size of a real household", () => {
     const queries = [
       (db: LocalDb) => statistics(db, "user-1", 2026, "2026-11-23"),
       (db: LocalDb) => statistics(db, undefined, 2026, "2026-11-23"),
+      (db: LocalDb) =>
+        finishedInMonth(db, { userId: "user-1", year: 2026, month: 6 }),
+      (db: LocalDb) => finishedInMonth(db, { year: 2026, month: 6 }),
       (db: LocalDb) => listMembers(db),
     ];
     for (const query of queries) {

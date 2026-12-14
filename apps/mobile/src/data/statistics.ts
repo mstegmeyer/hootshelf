@@ -1,12 +1,13 @@
 // The Statistics screen's answers from the local copy, equal to what
-// GET /statistics and /statistics/members answer for the same data. The rules
-// mirror apps/server/src/features/statistics/service.ts; the parity tests in
-// statistics.test.ts compare the two.
+// GET /statistics, /statistics/finished and /statistics/members answer for the
+// same data. The rules mirror apps/server/src/features/statistics/service.ts;
+// the parity tests in statistics.test.ts compare the two.
 
 import { shareOf } from "@hootshelf/core";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, like } from "drizzle-orm";
 import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
+import { coverUrls } from "./library.ts";
 import { owned } from "./reading.ts";
 import {
   book,
@@ -19,6 +20,10 @@ import {
 
 type StatisticsApi = ReturnType<typeof createApi>["statistics"];
 export type Statistics = InferResponseType<StatisticsApi["$get"], 200>;
+export type FinishedInMonth = InferResponseType<
+  StatisticsApi["finished"]["$get"],
+  200
+>;
 export type Members = InferResponseType<StatisticsApi["members"]["$get"], 200>;
 type GenreRef = Statistics["byGenre"][number]["genre"];
 
@@ -140,6 +145,64 @@ function perGenre(reads: { genre: GenreRef }[]) {
       b.books - a.books ||
       (a.genre?.id ?? "").localeCompare(b.genre?.id ?? ""),
   );
+}
+
+/**
+ * The read-throughs behind one bar of `booksPerMonth`: finished, with `endedOn`
+ * in `year` and `month` (1 to 12), of one user or of the whole household when
+ * `userId` is missing (a book read by two people is there once per reader);
+ * null where the API answers 404. Newest `endedOn` first.
+ */
+export function finishedInMonth(
+  db: LocalDb,
+  { userId, year, month }: { userId?: string; year: number; month: number },
+): FinishedInMonth | null {
+  if (
+    userId &&
+    !db
+      .select({ id: member.id })
+      .from(member)
+      .where(eq(member.id, userId))
+      .get()
+  ) {
+    return null;
+  }
+  const prefix = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-`;
+  const items = db
+    .select({
+      readingId: reading.id,
+      userId: member.id,
+      userName: member.name,
+      bookId: book.id,
+      title: book.title,
+      authors: book.authors,
+      coverPath: book.coverPath,
+      endedOn: reading.endedOn,
+    })
+    .from(reading)
+    .innerJoin(book, eq(book.id, reading.bookId))
+    .innerJoin(member, eq(member.id, reading.userId))
+    .where(
+      and(
+        userId ? eq(reading.userId, userId) : undefined,
+        eq(reading.status, "read"),
+        like(reading.endedOn, `${prefix}%`),
+      ),
+    )
+    .orderBy(desc(reading.endedOn), asc(book.title), asc(reading.id))
+    .all()
+    .map((row) => ({
+      readingId: row.readingId,
+      user: { id: row.userId, name: row.userName },
+      book: {
+        id: row.bookId,
+        title: row.title,
+        authors: row.authors,
+        thumbnailUrl: coverUrls(row.bookId, row.coverPath).thumbnailUrl,
+      },
+      endedOn: row.endedOn ?? "",
+    }));
+  return { items };
 }
 
 /**
