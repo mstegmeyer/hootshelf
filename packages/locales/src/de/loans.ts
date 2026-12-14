@@ -64,6 +64,15 @@ export default {
     submitTo: "An {{name}} verleihen",
     copyLent: "Dieses Exemplar ist bereits verliehen.",
     lentTo: "An {{name}} verliehen",
+    household: {
+      youReading: "Du liest es gerade.",
+      youReadingPage: "Du liest es gerade (Seite {{page}}).",
+      youReadingTime: "Du liest es gerade (bei {{time}}).",
+      reading_one: "{{names}} liest es gerade.",
+      reading_other: "{{names}} lesen es gerade.",
+      wants_one: "{{names}} möchte es lesen.",
+      wants_other: "{{names}} möchten es lesen.",
+    },
   },
   pick: {
     title: "Buch verleihen",
