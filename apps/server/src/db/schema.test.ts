@@ -167,6 +167,35 @@ it("mends rows that the constraints migration would refuse", () => {
   migrated.close();
 });
 
+it("numbers the stored positions in the order they were reached", () => {
+  const { dataDir, old } = databaseBefore("0011_brave_blue_shield");
+  old.exec(`
+    insert into user (id, name, email, created_at, updated_at) values ('u1', 'A', 'a@example.com', 1, 1);
+    insert into book (id, title, created_at, updated_at) values ('b1', 'T', 1, 1);
+    insert into book_file (id, book_id, format, path, size, sha256, upload_sha256, created_at) values
+      ('f1', 'b1', 'epub', 'a.epub', 1, 'x', 'x', 1), ('f2', 'b1', 'pdf', 'a.pdf', 1, 'y', 'y', 1);
+    insert into reading_position (id, user_id, file_id, locator, fraction, reached_at) values
+      ('p1', 'u1', 'f1', 'a', 0.5, 2000), ('p2', 'u1', 'f2', 'b', 0.1, 1000);
+  `);
+  old.close();
+
+  const migrated = openDatabase(dataDir).$client;
+  expect(
+    migrated
+      .prepare("select id, revision from reading_position order by id")
+      .all(),
+  ).toEqual([
+    { id: "p1", revision: 2 },
+    { id: "p2", revision: 1 },
+  ]);
+  expect(
+    migrated
+      .prepare("select value from meta where key = 'reading_position_revision'")
+      .get(),
+  ).toEqual({ value: "2" });
+  migrated.close();
+});
+
 describe("constraints", () => {
   let sqlite: Database.Database;
   beforeEach(() => {

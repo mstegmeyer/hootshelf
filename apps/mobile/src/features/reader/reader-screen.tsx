@@ -21,7 +21,6 @@ import { downloadedFileUri, holdFile } from "../downloads/files.ts";
 import { getSession } from "../session/session.ts";
 import { readerColumns } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
-import { useServerReachable } from "../sync/refresh.ts";
 import {
   BackTo,
   CapsuleRow,
@@ -88,8 +87,6 @@ export function ReaderScreen() {
   const screenReader = useRef(false);
   const controls = useRef(controlsShown);
   controls.current = controlsShown;
-  const reachable = useRef(true);
-  reachable.current = useServerReachable();
 
   useReaderTracking(bookId);
   const title = book?.title ?? "";
@@ -108,7 +105,7 @@ export function ReaderScreen() {
     return () => {
       release();
       if (sessionId.current) closeReaderSession(sessionId.current);
-      if (reachable.current) sendPositions();
+      sendPositions();
     };
   }, [opened]);
   useEffect(() => {

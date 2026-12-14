@@ -119,11 +119,32 @@ const Position = z
     reachedAt: z.number().int().openapi({
       description: "When the device reached it, in milliseconds",
     }),
+    revision: z.number().int().openapi({
+      description:
+        "Goes up with every change of a position; the highest one seen is the next `since`",
+    }),
   })
   .openapi("ReadingPosition");
 
+const PositionPage = page(Position).extend({
+  serverTime: z.number().int().openapi({
+    description:
+      "The server's now, in milliseconds, for a device to tell how far its own clock is off",
+  }),
+});
+
+const PositionQuery = PaginationQuery.extend({
+  since: z.coerce.number().int().min(0).optional().openapi({
+    description:
+      "Only the positions whose `revision` is higher, oldest change first",
+  }),
+});
+
+// Readium's locators carry text from around the place.
+const maxLocatorLength = 65_536;
+
 const PositionInput = z.object({
-  locator: z.string().min(1).max(4000),
+  locator: z.string().min(1).max(maxLocatorLength),
   fraction: z.number().min(0).max(1),
   reachedAt: z.number().int().min(0),
 });
@@ -385,14 +406,24 @@ export const readingRoutes = createRouter()
       path: "/positions",
       tags: ["Reading"],
       summary: "Where the signed-in user is in their files",
-      request: { query: PaginationQuery },
+      description:
+        "Newest `reachedAt` first, or with `since` only what changed after that revision. A device that keeps the highest `revision` it has seen and sends it as `since` gets every later change, also one made while it pages. A position goes when its file does, which `since` does not show.",
+      request: { query: PositionQuery },
       responses: {
-        200: json(page(Position), "Newest `reachedAt` first"),
+        200: json(PositionPage, "The positions and the server's now"),
         ...errors,
       },
     }),
     (c) =>
-      c.json(listPositions(c.var.db, c.var.user.id, c.req.valid("query")), 200),
+      c.json(
+        listPositions(
+          c.var.db,
+          c.var.user.id,
+          c.req.valid("query"),
+          c.var.clock,
+        ),
+        200,
+      ),
   )
   .openapi(
     createRoute({
@@ -416,7 +447,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Save where you are in a file",
       description:
-        "The later `reachedAt` wins, so a request that arrives late changes nothing. A time in the future counts as now. The answer is what is stored afterwards, and repeating a request changes nothing.",
+        "The later `reachedAt` wins, so a request that arrives late changes nothing. A time in the future counts as now: a device whose clock is off adds the difference to the list's `serverTime` first. The answer is what is stored afterwards, and repeating a request changes nothing.",
       request: {
         params: z.object({ fileId: z.string() }),
         ...jsonBody(PositionInput),

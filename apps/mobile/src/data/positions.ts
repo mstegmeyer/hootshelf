@@ -1,6 +1,12 @@
 import { and, asc, count, eq, notInArray } from "drizzle-orm";
 import { createApi } from "./api.ts";
-import { type LocalDb, readingPosition } from "./schema.ts";
+import {
+  bookFile,
+  type LocalDb,
+  meta,
+  readingPosition,
+  syncHash,
+} from "./schema.ts";
 import { reach, type Server, wipeCount } from "./sync.ts";
 import { dataChanged } from "./version.ts";
 
@@ -52,33 +58,132 @@ export function unsentPositionCount(db: LocalDb): number {
 
 export type PositionSync = "synced" | "unsupported" | "stopped";
 
-const running = new WeakMap<LocalDb, Promise<PositionSync>>();
+export type PositionSyncOptions = {
+  /** How many positions to ask for at once. */
+  pageSize?: number;
+  /** This device's clock, in milliseconds. */
+  now?: () => number;
+};
 
-/** Fetches the signed-in person's positions, keeps the newer one per file, then sends what the server does not have. */
+type Slot = {
+  current: Promise<PositionSync>;
+  /** The one further run that every call during `current` shares. */
+  next?: Promise<PositionSync>;
+  nextServer?: Server;
+};
+
+const slots = new WeakMap<LocalDb, Slot>();
+
+function startRun(
+  db: LocalDb,
+  server: Server,
+  options: PositionSyncOptions,
+): Slot {
+  const slot: Slot = { current: runOnce(db, server, options) };
+  slots.set(db, slot);
+  const settle = () => {
+    if (slots.get(db) === slot && !slot.next) slots.delete(db);
+  };
+  slot.current.then(settle, settle);
+  return slot;
+}
+
+/**
+ * Fetches what changed in the signed-in person's positions, keeps the newer
+ * one per file, then sends what the server does not have. Runs never overlap:
+ * a call while one is in progress gets one further run that starts when it
+ * ends, since the running one may be past sending a save made just now; all
+ * calls during the same run share that further run.
+ */
 export function syncPositions(
   db: LocalDb,
   server: Server,
-  pageSize = 100,
+  options: PositionSyncOptions = {},
 ): Promise<PositionSync> {
-  const current = running.get(db);
-  if (current) return current;
-  const run = runOnce(db, server, pageSize).finally(() => {
-    if (running.get(db) === run) running.delete(db);
-  });
-  running.set(db, run);
-  return run;
+  const slot = slots.get(db);
+  if (!slot) return startRun(db, server, options).current;
+  slot.nextServer = server;
+  if (slot.next) return slot.next;
+  const wipesWhenAsked = wipeCount(db);
+  slot.next = slot.current
+    .then(
+      () => undefined,
+      () => undefined,
+    )
+    .then(() =>
+      wipeCount(db) !== wipesWhenAsked
+        ? "stopped"
+        : startRun(db, slot.nextServer ?? server, options).current,
+    );
+  return slot.next;
 }
 
 /** Whether the server may accept the position when sent again later. */
 const isTransient = (status: number) =>
   status === 401 || status === 408 || status === 429 || status >= 500;
 
-type Stored = { locator: string; fraction: number; reachedAt: number };
+/** The highest revision fetched, so that the next run asks only for later ones. */
+const revisionKey = "positionRevision";
+
+function storedRevision(db: Pick<LocalDb, "select">) {
+  const stored = db
+    .select({ value: meta.value })
+    .from(meta)
+    .where(eq(meta.key, revisionKey))
+    .get();
+  return stored ? Number(stored.value) : 0;
+}
+
+/**
+ * How far this device's clock is behind the server's (negative when ahead):
+ * zero unless the server's now lies outside the time the request took, so
+ * that the time on the way never counts as a difference.
+ */
+function clockOffset(serverTime: number, sentAt: number, answeredAt: number) {
+  if (serverTime < sentAt) return serverTime - sentAt;
+  if (serverTime > answeredAt) return serverTime - answeredAt;
+  return 0;
+}
+
+/**
+ * Forgets the fetched positions of files the copy no longer has: the server
+ * dropped them with the file, and a list of changes does not show that.
+ * Returns how many went.
+ */
+function forgetDroppedFiles(db: LocalDb) {
+  const pulled = db
+    .select({ tableName: syncHash.tableName })
+    .from(syncHash)
+    .where(eq(syncHash.tableName, "bookFile"))
+    .get();
+  if (!pulled) return 0;
+  return db
+    .delete(readingPosition)
+    .where(
+      and(
+        eq(readingPosition.sent, true),
+        notInArray(
+          readingPosition.fileId,
+          db.select({ id: bookFile.id }).from(bookFile),
+        ),
+      ),
+    )
+    .returning({ fileId: readingPosition.fileId })
+    .all().length;
+}
+
+type Fetched = {
+  fileId: string;
+  locator: string;
+  fraction: number;
+  reachedAt: number;
+  revision?: number;
+};
 
 async function runOnce(
   db: LocalDb,
   server: Server,
-  pageSize: number,
+  { pageSize = 100, now = Date.now }: PositionSyncOptions,
 ): Promise<PositionSync> {
   const wipesBefore = wipeCount(db);
   const wiped = () => wipeCount(db) !== wipesBefore;
@@ -86,14 +191,20 @@ async function runOnce(
     createApi(server.baseUrl, server.token, fetchLimited);
   let changed = false;
   try {
-    const fetched: (Stored & { fileId: string })[] = [];
+    // A position forgotten because the copy does not have its file yet would
+    // never come again with `since`: after forgetting, ask for them all.
+    const forgotten = forgetDroppedFiles(db);
+    if (forgotten > 0) changed = true;
+    const since = forgotten > 0 ? 0 : storedRevision(db);
+
+    const fetched: Fetched[] = [];
+    let offset: number | undefined;
     let cursor: string | undefined;
-    let pages = 0;
     do {
-      pages++;
+      const sentAt = now();
       const page = await reach(server, async (fetchLimited) => {
         const res = await apiOver(fetchLimited).reading.positions.$get({
-          query: { cursor, limit: String(pageSize) },
+          query: { cursor, limit: String(pageSize), since: String(since) },
         });
         return {
           status: res.status as number,
@@ -103,9 +214,17 @@ async function runOnce(
       if (wiped() || !page) return "stopped";
       if (page.status === 404) return "unsupported";
       if (!page.body) return "stopped";
+      const { serverTime } = page.body as { serverTime?: number };
+      offset ??=
+        typeof serverTime === "number"
+          ? clockOffset(serverTime, sentAt, now())
+          : 0;
       fetched.push(...page.body.items);
       cursor = page.body.nextCursor ?? undefined;
     } while (cursor);
+    // Saves made here are in this device's time; fetched and sent ones are
+    // in the server's.
+    const shift = offset ?? 0;
 
     db.transaction((tx) => {
       const local = new Map(
@@ -117,7 +236,16 @@ async function runOnce(
       );
       for (const item of fetched) {
         const mine = local.get(item.fileId);
-        if (mine && item.reachedAt < mine.reachedAt) continue;
+        if (mine) {
+          const mineAt = mine.sent ? mine.reachedAt : mine.reachedAt + shift;
+          if (item.reachedAt < mineAt) continue;
+          const same =
+            mine.sent &&
+            mine.locator === item.locator &&
+            mine.fraction === item.fraction &&
+            mine.reachedAt === item.reachedAt;
+          if (same) continue;
+        }
         const row = {
           locator: item.locator,
           fraction: item.fraction,
@@ -130,23 +258,16 @@ async function runOnce(
           .run();
         changed = true;
       }
-      // With several pages, a position changed meanwhile may have moved past the
-      // cursor and be missing from the list.
-      if (pages > 1) return;
-      const dropped = tx
-        .delete(readingPosition)
-        .where(
-          and(
-            eq(readingPosition.sent, true),
-            notInArray(
-              readingPosition.fileId,
-              fetched.map((item) => item.fileId),
-            ),
-          ),
-        )
-        .returning()
-        .all();
-      if (dropped.length > 0) changed = true;
+      const revisions = fetched.flatMap((item) =>
+        typeof item.revision === "number" ? [item.revision] : [],
+      );
+      // A server without revisions sends the whole list every time.
+      if (revisions.length === 0) return;
+      const value = String(Math.max(since, ...revisions));
+      tx.insert(meta)
+        .values({ key: revisionKey, value })
+        .onConflictDoUpdate({ target: meta.key, set: { value } })
+        .run();
     });
 
     const unsent = db
@@ -164,12 +285,19 @@ async function runOnce(
           json: {
             locator: row.locator,
             fraction: row.fraction,
-            reachedAt: row.reachedAt,
+            reachedAt: Math.max(0, row.reachedAt + shift),
           },
         });
+        if (res.ok) {
+          return { status: 200, body: await res.json(), code: undefined };
+        }
+        const refusal = (await res.json().catch(() => null)) as {
+          error?: { code?: string };
+        } | null;
         return {
           status: res.status as number,
-          body: res.ok ? await res.json() : undefined,
+          body: undefined,
+          code: refusal?.error?.code,
         };
       });
       if (wiped() || !answer || isTransient(answer.status)) return "stopped";
@@ -189,10 +317,13 @@ async function runOnce(
           })
           .where(stillThisSave)
           .run();
-      } else {
+        changed = true;
+      } else if (answer.status === 404 && answer.code === "not_found") {
+        // The file is gone from the server, and the position with it.
         db.delete(readingPosition).where(stillThisSave).run();
+        changed = true;
       }
-      changed = true;
+      // Any other refusal keeps the position here, to open at and send again.
     }
 
     return "synced";

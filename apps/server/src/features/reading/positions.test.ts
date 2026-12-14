@@ -65,10 +65,11 @@ describe("reading positions", () => {
     const member = await addMember();
     const res = await admin.put(fileId, at(1000));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ fileId, bookId, ...at(1000) });
+    expect(res.body).toEqual({ fileId, bookId, ...at(1000), revision: 1 });
     expect((await admin.list()).body).toEqual({
-      items: [{ fileId, bookId, ...at(1000) }],
+      items: [{ fileId, bookId, ...at(1000), revision: 1 }],
       nextCursor: null,
+      serverTime: expect.any(Number),
     });
     expect((await member.list()).body.items).toEqual([]);
     await member.put(fileId, at(5000, 0.9));
@@ -85,6 +86,7 @@ describe("reading positions", () => {
       fileId,
       bookId,
       ...at(1000),
+      revision: 1,
     });
     const other = await member.get(fileId);
     expect(other.status).toBe(404);
@@ -146,14 +148,14 @@ describe("reading positions", () => {
     expect(res.body.error.code).toBe("not_found");
   });
 
-  it("refuses a fraction outside 0 to 1 and a locator over 4000 characters", async () => {
+  it("refuses a fraction outside 0 to 1 and a locator over 65536 characters", async () => {
     const { admin, addEpub } = await setup();
     const { fileId } = await addEpub("Dune");
     for (const body of [
       at(1000, 1.2),
       at(1000, -0.1),
       { ...at(1000), locator: "" },
-      { ...at(1000), locator: "x".repeat(4001) },
+      { ...at(1000), locator: "x".repeat(65_537) },
       { ...at(1000), reachedAt: -1 },
     ]) {
       const res = await admin.put(fileId, body);
@@ -163,6 +165,8 @@ describe("reading positions", () => {
     expect(
       (await admin.put(fileId, { ...at(1000), locator: "not json" })).status,
     ).toBe(200);
+    const long = { ...at(2000), locator: "x".repeat(65_536) };
+    expect((await admin.put(fileId, long)).body.locator).toBe(long.locator);
   });
 
   it("lists newest first, in pages", async () => {
@@ -224,5 +228,99 @@ describe("reading positions", () => {
     expect(db.select().from(readingPosition).all()).toHaveLength(1);
     await admin.call(`/users/${member.id}`, "DELETE");
     expect(db.select().from(readingPosition).all()).toEqual([]);
+  });
+
+  it("tells the server's now with the list", async () => {
+    const clock = testClock(Date.UTC(2026, 11, 1));
+    const { admin } = await setup(clock);
+    expect((await admin.list()).body.serverTime).toBe(Date.UTC(2026, 11, 1));
+    expect(
+      (await admin.call("/reading/positions?since=0")).body.serverTime,
+    ).toBe(Date.UTC(2026, 11, 1));
+  });
+
+  it("raises the revision with every change, and not with a late request", async () => {
+    const { admin, addEpub } = await setup();
+    const dune = (await addEpub("Dune")).fileId;
+    const momo = (await addEpub("Momo")).fileId;
+    expect((await admin.put(dune, at(1000))).body.revision).toBe(1);
+    expect((await admin.put(momo, at(1000))).body.revision).toBe(2);
+    expect((await admin.put(dune, at(2000))).body.revision).toBe(3);
+    expect((await admin.put(dune, at(1500))).body.revision).toBe(3);
+  });
+
+  it("lists only what changed since a revision, oldest change first", async () => {
+    const { admin, addEpub } = await setup();
+    const dune = (await addEpub("Dune")).fileId;
+    const momo = (await addEpub("Momo")).fileId;
+    await admin.put(dune, at(1000));
+    await admin.put(momo, at(500));
+    await admin.put(dune, at(3000));
+    const all = await admin.call("/reading/positions?since=0");
+    expect(all.body.items.map((p: Position) => [p.fileId, p.revision])).toEqual(
+      [
+        [momo, 2],
+        [dune, 3],
+      ],
+    );
+    const later = await admin.call("/reading/positions?since=2");
+    expect(later.body.items.map((p: Position) => p.fileId)).toEqual([dune]);
+    expect((await admin.call("/reading/positions?since=3")).body.items).toEqual(
+      [],
+    );
+  });
+
+  it("pages what changed, and shows a change made meanwhile on a later page", async () => {
+    const { admin, addEpub } = await setup();
+    const ids: string[] = [];
+    for (const title of ["One", "Two", "Three"]) {
+      const { fileId } = await addEpub(title);
+      ids.push(fileId);
+      await admin.put(fileId, at(1000));
+    }
+    const first = await admin.call("/reading/positions?since=0&limit=2");
+    expect(first.body.items.map((p: Position) => p.fileId)).toEqual([
+      ids[0],
+      ids[1],
+    ]);
+    await admin.put(ids[0] ?? "", at(2000));
+    const rest = await admin.call(
+      `/reading/positions?since=0&limit=2&cursor=${first.body.nextCursor}`,
+    );
+    expect(rest.body.items.map((p: Position) => p.fileId)).toEqual([
+      ids[2],
+      ids[0],
+    ]);
+    expect(rest.body.nextCursor).toBeNull();
+  });
+
+  it("lists only the person's own changes since a revision", async () => {
+    const { admin, addEpub, addMember } = await setup();
+    const { fileId } = await addEpub("Dune");
+    const member = await addMember();
+    await member.put(fileId, at(1000));
+    expect((await admin.call("/reading/positions?since=0")).body.items).toEqual(
+      [],
+    );
+    expect(
+      (await member.call("/reading/positions?since=0")).body.items,
+    ).toHaveLength(1);
+  });
+
+  it("never gives a revision again after the position that had it went", async () => {
+    const { admin, addEpub } = await setup();
+    const dune = (await addEpub("Dune")).fileId;
+    const momo = (await addEpub("Momo")).fileId;
+    await admin.put(dune, at(1000));
+    await admin.put(momo, at(1000));
+    await admin.call(`/files/${momo}`, "DELETE");
+    expect((await admin.put(dune, at(2000))).body.revision).toBe(3);
+  });
+
+  it("refuses a revision below zero", async () => {
+    const { admin } = await setup();
+    const res = await admin.call("/reading/positions?since=-1");
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_failed");
   });
 });
