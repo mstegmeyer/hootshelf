@@ -55,8 +55,13 @@ export type Catalogues = {
 
 export type Config = {
   port: number;
+  host: string | undefined;
   authSecret: string;
   baseUrl: string | undefined;
+  /** Number of reverse-proxy hops to trust for `X-Forwarded-For`; 0 ignores it. */
+  trustProxy: number;
+  /** Additional origins accepted by Better Auth, from `TRUSTED_ORIGINS`. */
+  trustedOrigins: string[];
   /** The apps show a buy link on wishlist books unless `BUY_LINK=off`. */
   buyLink: boolean;
   /** `DEMO=on` empties both folders on every start and fills them with a demo household. */
@@ -99,26 +104,134 @@ export function pathsIn({
   };
 }
 
-/** Whether `DEMO=on`; read before `loadConfig`, which writes to the folders. */
-export const demoRequested = (env: Env = process.env) => env.DEMO === "on";
+/** Whether `DEMO` is enabled; read before `loadConfig`, which writes to the folders. */
+export const demoRequested = (env: Env = process.env) =>
+  parseBoolean("DEMO", env.DEMO, false);
 
 /**
  * Reads every setting. Creates the three folders and, unless `AUTH_SECRET` is
  * set, keeps a generated secret in the data folder.
  */
 export function loadConfig(paths: Paths, env: Env = process.env): Config {
+  const port = parsePort(env.PORT);
+  const host = parseHost(env.HOST);
+  const baseUrl = parseBaseUrl(env.BASE_URL);
+  const trustProxy = parseTrustProxy(env.TRUST_PROXY);
+  const trustedOrigins = parseTrustedOrigins(env.TRUSTED_ORIGINS);
+  const buyLink = parseBoolean("BUY_LINK", env.BUY_LINK, true);
+  const demo = demoRequested(env);
+  const explicitSecret = parseAuthSecret(env.AUTH_SECRET);
+  const catalogues = loadCatalogues(env);
+
   mkdirSync(paths.dataDir, { recursive: true });
   mkdirSync(paths.ebookDir, { recursive: true });
   mkdirSync(paths.audiobookDir, { recursive: true });
   return {
-    port: Number(env.PORT ?? 3000),
-    authSecret: env.AUTH_SECRET || persistedSecret(paths.dataDir),
-    baseUrl: env.BASE_URL || undefined,
-    buyLink: env.BUY_LINK !== "off",
-    demo: demoRequested(env),
+    port,
+    host,
+    authSecret: explicitSecret ?? persistedSecret(paths.dataDir),
+    baseUrl,
+    trustProxy,
+    trustedOrigins,
+    buyLink,
+    demo,
     production: env.NODE_ENV === "production",
-    catalogues: loadCatalogues(env),
+    catalogues,
   };
+}
+
+function parseBoolean(
+  name: string,
+  raw: string | undefined,
+  defaultValue: boolean,
+): boolean {
+  if (raw === undefined) return defaultValue;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "on" || normalized === "true" || normalized === "1") {
+    return true;
+  }
+  if (normalized === "off" || normalized === "false" || normalized === "0") {
+    return false;
+  }
+  throw new Error(
+    `${name} must be on/true/1 or off/false/0, got ${JSON.stringify(raw)}`,
+  );
+}
+
+function parsePort(raw: string | undefined): number {
+  if (raw === undefined) return 3000;
+  const trimmed = raw.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const port = Number(trimmed);
+    if (Number.isInteger(port) && port >= 1 && port <= 65535) return port;
+  }
+  throw new Error(
+    `PORT must be an integer between 1 and 65535, got ${JSON.stringify(raw)}`,
+  );
+}
+
+function parseHost(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  return trimmed || undefined;
+}
+
+function parseHttpUrl(name: string, raw: string): string {
+  const trimmed = raw.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(
+      `${name} must be a valid http:// or https:// URL, got ${JSON.stringify(raw)}`,
+    );
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(
+      `${name} must use http: or https:, got ${JSON.stringify(raw)}`,
+    );
+  }
+  return withoutSlash(parsed.toString());
+}
+
+function parseBaseUrl(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw.trim() === "") return undefined;
+  return parseHttpUrl("BASE_URL", raw);
+}
+
+function parseAuthSecret(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  if (raw.length < 32) {
+    throw new Error("AUTH_SECRET must be at least 32 characters long");
+  }
+  return raw;
+}
+
+function parseTrustProxy(raw: string | undefined): number {
+  if (raw === undefined) return 0;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "off" || normalized === "false" || normalized === "0") {
+    return 0;
+  }
+  if (normalized === "on" || normalized === "true" || normalized === "1") {
+    return 1;
+  }
+  if (/^\d+$/.test(normalized)) {
+    const hops = Number(normalized);
+    if (Number.isSafeInteger(hops) && hops >= 1) return hops;
+  }
+  throw new Error(
+    `TRUST_PROXY must be off/false/0, on/true/1, or a positive integer, got ${JSON.stringify(raw)}`,
+  );
+}
+
+function parseTrustedOrigins(raw: string | undefined): string[] {
+  if (raw === undefined || raw.trim() === "") return [];
+  return raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => parseHttpUrl("TRUSTED_ORIGINS", entry));
 }
 
 const withoutSlash = (url: string) => {

@@ -1,6 +1,30 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, test } from "vitest";
-import { loadCatalogues, loadPaths } from "./config.ts";
+import { afterEach, describe, expect, test } from "vitest";
+import {
+  demoRequested,
+  loadCatalogues,
+  loadConfig,
+  loadPaths,
+  pathsIn,
+} from "./config.ts";
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const dir of dirs.splice(0))
+    rmSync(dir, { recursive: true, force: true });
+});
+
+function tempPaths() {
+  const root = mkdtempSync(join(tmpdir(), "hootshelf-config-"));
+  dirs.push(root);
+  return pathsIn({
+    dataDir: join(root, "data"),
+    ebookDir: join(root, "ebook"),
+    audiobookDir: join(root, "audiobook"),
+  });
+}
 
 test("the folders default to ./data, ./ebook and ./audiobook", () => {
   expect(loadPaths({})).toMatchObject({
@@ -60,5 +84,163 @@ test("the catalogue settings lose a trailing slash", () => {
     openLibrary: "http://localhost:4010",
     dnbCovers: "http://localhost:4020/cover",
     googleBooksApiKey: "key",
+  });
+});
+
+describe("loadConfig", () => {
+  test("defaults are applied when env is empty", () => {
+    const config = loadConfig(tempPaths(), {});
+    expect(config).toMatchObject({
+      port: 3000,
+      host: undefined,
+      baseUrl: undefined,
+      trustProxy: 0,
+      trustedOrigins: [],
+      buyLink: true,
+      demo: false,
+      production: false,
+    });
+    expect(config.authSecret.length).toBeGreaterThanOrEqual(32);
+  });
+
+  test("validates PORT is an integer in 1..65535", () => {
+    expect(loadConfig(tempPaths(), { PORT: "1" }).port).toBe(1);
+    expect(loadConfig(tempPaths(), { PORT: "8080" }).port).toBe(8080);
+    expect(loadConfig(tempPaths(), { PORT: "65535" }).port).toBe(65535);
+
+    for (const invalid of [
+      "",
+      "  ",
+      "0",
+      "-1",
+      "65536",
+      "3000.5",
+      "abc",
+      "1e3",
+    ]) {
+      expect(() => loadConfig(tempPaths(), { PORT: invalid }), invalid).toThrow(
+        /PORT/,
+      );
+    }
+  });
+
+  test("parses optional HOST", () => {
+    expect(loadConfig(tempPaths(), {}).host).toBeUndefined();
+    expect(loadConfig(tempPaths(), { HOST: "" }).host).toBeUndefined();
+    expect(loadConfig(tempPaths(), { HOST: "   " }).host).toBeUndefined();
+    expect(loadConfig(tempPaths(), { HOST: "127.0.0.1" }).host).toBe(
+      "127.0.0.1",
+    );
+    expect(loadConfig(tempPaths(), { HOST: " ::1 " }).host).toBe("::1");
+  });
+
+  test("validates and normalizes BASE_URL", () => {
+    expect(loadConfig(tempPaths(), { BASE_URL: "" }).baseUrl).toBeUndefined();
+    expect(
+      loadConfig(tempPaths(), { BASE_URL: "https://books.example.net" })
+        .baseUrl,
+    ).toBe("https://books.example.net");
+    expect(
+      loadConfig(tempPaths(), { BASE_URL: "https://books.example.net///" })
+        .baseUrl,
+    ).toBe("https://books.example.net");
+    expect(
+      loadConfig(tempPaths(), { BASE_URL: "http://localhost:3000/app/" })
+        .baseUrl,
+    ).toBe("http://localhost:3000/app");
+
+    for (const invalid of [
+      "books.example.net",
+      "ftp://books.example.net",
+      "javascript:alert(1)",
+      "not a url",
+    ]) {
+      expect(
+        () => loadConfig(tempPaths(), { BASE_URL: invalid }),
+        invalid,
+      ).toThrow(/BASE_URL/);
+    }
+  });
+
+  test("validates AUTH_SECRET length when explicitly set", () => {
+    const valid = "a".repeat(32);
+    expect(loadConfig(tempPaths(), { AUTH_SECRET: valid }).authSecret).toBe(
+      valid,
+    );
+    expect(
+      loadConfig(tempPaths(), { AUTH_SECRET: "" }).authSecret.length,
+    ).toBeGreaterThanOrEqual(32);
+    expect(() => loadConfig(tempPaths(), { AUTH_SECRET: "too-short" })).toThrow(
+      /AUTH_SECRET/,
+    );
+    expect(() =>
+      loadConfig(tempPaths(), { AUTH_SECRET: "a".repeat(31) }),
+    ).toThrow(/AUTH_SECRET/);
+  });
+
+  test("strictly parses BUY_LINK and DEMO booleans", () => {
+    for (const truthy of ["on", "ON", "true", "True", "1"]) {
+      expect(loadConfig(tempPaths(), { BUY_LINK: truthy }).buyLink).toBe(true);
+      expect(loadConfig(tempPaths(), { DEMO: truthy }).demo).toBe(true);
+      expect(demoRequested({ DEMO: truthy })).toBe(true);
+    }
+    for (const falsy of ["off", "OFF", "false", "False", "0"]) {
+      expect(loadConfig(tempPaths(), { BUY_LINK: falsy }).buyLink).toBe(false);
+      expect(loadConfig(tempPaths(), { DEMO: falsy }).demo).toBe(false);
+      expect(demoRequested({ DEMO: falsy })).toBe(false);
+    }
+    for (const invalid of ["", "yes", "no", "2", "enabled"]) {
+      expect(
+        () => loadConfig(tempPaths(), { BUY_LINK: invalid }),
+        `BUY_LINK=${invalid}`,
+      ).toThrow(/BUY_LINK/);
+      expect(
+        () => loadConfig(tempPaths(), { DEMO: invalid }),
+        `DEMO=${invalid}`,
+      ).toThrow(/DEMO/);
+      expect(() => demoRequested({ DEMO: invalid })).toThrow(/DEMO/);
+    }
+  });
+
+  test("parses TRUST_PROXY as off/on or a positive hop count", () => {
+    expect(loadConfig(tempPaths(), {}).trustProxy).toBe(0);
+    for (const off of ["off", "OFF", "false", "False", "0"]) {
+      expect(loadConfig(tempPaths(), { TRUST_PROXY: off }).trustProxy).toBe(0);
+    }
+    for (const one of ["on", "ON", "true", "True", "1"]) {
+      expect(loadConfig(tempPaths(), { TRUST_PROXY: one }).trustProxy).toBe(1);
+    }
+    expect(loadConfig(tempPaths(), { TRUST_PROXY: "2" }).trustProxy).toBe(2);
+    expect(loadConfig(tempPaths(), { TRUST_PROXY: "5" }).trustProxy).toBe(5);
+
+    for (const invalid of ["", "-1", "1.5", "yes", "abc", "00"]) {
+      expect(
+        () => loadConfig(tempPaths(), { TRUST_PROXY: invalid }),
+        invalid,
+      ).toThrow(/TRUST_PROXY/);
+    }
+  });
+
+  test("parses and validates comma-separated TRUSTED_ORIGINS", () => {
+    expect(loadConfig(tempPaths(), {}).trustedOrigins).toEqual([]);
+    expect(
+      loadConfig(tempPaths(), { TRUSTED_ORIGINS: "" }).trustedOrigins,
+    ).toEqual([]);
+    expect(
+      loadConfig(tempPaths(), {
+        TRUSTED_ORIGINS:
+          "https://books.example.net/, http://192.168.1.10:3000/ ,",
+      }).trustedOrigins,
+    ).toEqual(["https://books.example.net", "http://192.168.1.10:3000"]);
+
+    for (const invalid of [
+      "books.example.net",
+      "https://books.example.net, ftp://bad.example",
+    ]) {
+      expect(
+        () => loadConfig(tempPaths(), { TRUSTED_ORIGINS: invalid }),
+        invalid,
+      ).toThrow(/TRUSTED_ORIGINS/);
+    }
   });
 });

@@ -39,8 +39,12 @@ const server = serve(
   {
     fetch: createApp({ config, paths, clock, db, auth }).fetch,
     port: config.port,
+    ...(config.host ? { hostname: config.host } : {}),
   },
-  (info) => console.log(`Hootshelf ${version} listening on port ${info.port}`),
+  (info) =>
+    console.log(
+      `Hootshelf ${version} listening on ${config.host ? `${config.host}, ` : ""}port ${info.port}`,
+    ),
 );
 
 /** How long requests that are under way may take to finish at shutdown. */

@@ -191,7 +191,7 @@ describe("session and account", () => {
     }
   });
 
-  it("forwards x-forwarded-for as the session client address when BASE_URL is set", async () => {
+  it("ignores x-forwarded-for when TRUST_PROXY is off even if BASE_URL is set", async () => {
     const { db, setupAdmin, request } = createTestApp({
       BASE_URL: "http://localhost",
     });
@@ -204,6 +204,36 @@ describe("session and account", () => {
       body: { email: "admin@example.com", password: "password123" },
     });
     expect(res.status).toBe(200);
-    expect(db.select().from(session).get()?.ipAddress).toBe("203.0.113.9");
+    expect(db.select().from(session).get()?.ipAddress).toBe("127.0.0.1");
+  });
+
+  it("extracts the configured hop from x-forwarded-for when TRUST_PROXY is set", async () => {
+    const oneHop = createTestApp({ TRUST_PROXY: "1" });
+    await oneHop.setupAdmin("admin@example.com");
+    oneHop.db.delete(session).run();
+
+    const res1 = await oneHop.request("/api/v1/session", {
+      method: "POST",
+      headers: { "x-forwarded-for": "198.51.100.1, 203.0.113.9" },
+      body: { email: "admin@example.com", password: "password123" },
+    });
+    expect(res1.status).toBe(200);
+    expect(oneHop.db.select().from(session).get()?.ipAddress).toBe(
+      "203.0.113.9",
+    );
+
+    const twoHops = createTestApp({ TRUST_PROXY: "2" });
+    await twoHops.setupAdmin("admin@example.com");
+    twoHops.db.delete(session).run();
+
+    const res2 = await twoHops.request("/api/v1/session", {
+      method: "POST",
+      headers: { "x-forwarded-for": "192.0.2.1, 198.51.100.1, 203.0.113.9" },
+      body: { email: "admin@example.com", password: "password123" },
+    });
+    expect(res2.status).toBe(200);
+    expect(twoHops.db.select().from(session).get()?.ipAddress).toBe(
+      "198.51.100.1",
+    );
   });
 });

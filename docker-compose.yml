@@ -13,10 +13,13 @@ services:
       - library-files:/ebook
       # The audiobook files, as <author>/<title>/ with the tracks inside.
       - library-audiobooks:/audiobook
-    # Set the public address when the library is served over HTTPS through a
-    # reverse proxy. Without it, whatever address is used is accepted.
+    # Set BASE_URL and TRUST_PROXY when the library is served over HTTPS through
+    # a reverse proxy. Without BASE_URL, whatever address is used is accepted.
     # environment:
     #   BASE_URL: https://books.example.net
+    #   TRUST_PROXY: "1"
+    #   TRUSTED_ORIGINS: http://192.168.1.10:3000
+    #   HOST: 0.0.0.0
     restart: unless-stopped
 
 volumes:

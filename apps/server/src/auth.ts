@@ -50,6 +50,9 @@ export function createAuth(db: Db, config: Config) {
     // instance works under whatever address the household uses. Secure cookies
     // then follow BASE_URL: forcing them would break plain-HTTP LAN setups.
     baseURL: config.baseUrl,
+    ...(config.trustedOrigins.length > 0
+      ? { trustedOrigins: config.trustedOrigins }
+      : {}),
     basePath: "/api/auth",
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
     emailAndPassword: { enabled: true, disableSignUp: true },
@@ -104,21 +107,46 @@ export function createAuth(db: Db, config: Config) {
 export type Auth = ReturnType<typeof createAuth>;
 
 /**
- * Passes a request to Better Auth together with the client's address. With
- * BASE_URL set the server is behind a reverse proxy, so the connection comes
- * from the proxy and the client's address is the one the proxy appended to
- * X-Forwarded-For.
+ * Extracts the client's IP address for rate limiting and session metadata.
+ * When `trustProxy` is 0, `X-Forwarded-For` is ignored and `connectionAddress`
+ * is used. When `trustProxy` is N >= 1, the Nth entry from the right of
+ * `X-Forwarded-For` is used, falling back to `connectionAddress` if there are
+ * fewer than N entries.
+ */
+export function extractClientAddress(
+  headers: Headers,
+  connectionAddress: string | undefined,
+  trustProxy: number,
+): string | undefined {
+  if (trustProxy >= 1) {
+    const entries = headers
+      .get("x-forwarded-for")
+      ?.split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    const hop = entries?.at(-trustProxy);
+    if (hop) return hop;
+  }
+  return connectionAddress;
+}
+
+/**
+ * Passes a request to Better Auth together with the client's address, without
+ * mutating the incoming request's headers.
  */
 export function handleAuthRequest(
   auth: Auth,
   request: Request,
   connectionAddress: string | undefined,
+  trustProxy = 0,
 ) {
-  const forwarded = auth.options.baseURL
-    ? request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim()
-    : undefined;
-  const address = forwarded || connectionAddress;
-  if (address) request.headers.set(clientAddressHeader, address);
-  else request.headers.delete(clientAddressHeader);
-  return auth.handler(request);
+  const address = extractClientAddress(
+    request.headers,
+    connectionAddress,
+    trustProxy,
+  );
+  const headers = new Headers(request.headers);
+  if (address) headers.set(clientAddressHeader, address);
+  else headers.delete(clientAddressHeader);
+  return auth.handler(new Request(request, { headers }));
 }

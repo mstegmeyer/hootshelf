@@ -34,11 +34,11 @@ afterEach(() => {
 });
 
 describe("demo flag", () => {
-  it("reads DEMO=on", () => {
+  it("reads DEMO=on and rejects invalid values", () => {
     const paths = pathsIn({ dataDir, ebookDir, audiobookDir });
     expect(loadConfig(paths, { DEMO: "on" }).demo).toBe(true);
     expect(loadConfig(paths, {}).demo).toBe(false);
-    expect(loadConfig(paths, { DEMO: "yes" }).demo).toBe(false);
+    expect(() => loadConfig(paths, { DEMO: "yes" })).toThrow(/DEMO/);
   });
 });
 
