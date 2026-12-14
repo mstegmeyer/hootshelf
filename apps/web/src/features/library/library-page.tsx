@@ -20,6 +20,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
+import { searchFieldId } from "../../components/shell/shortcuts";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -440,8 +441,10 @@ function SearchBox({
     <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-[#eceee9] px-3 text-ink-muted md:h-10 md:w-80 md:flex-none md:rounded-lg md:border md:border-control md:bg-surface">
       <Search aria-hidden size={16} />
       <input
+        id={searchFieldId}
         type="search"
         aria-label={t("search")}
+        title={t("searchShortcut")}
         placeholder={t("searchPlaceholder")}
         value={text}
         onChange={(event) => setText(event.target.value)}

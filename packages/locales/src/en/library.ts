@@ -7,6 +7,7 @@ const library = {
   lentOut: "{{count}} lent out",
   search: "Search the library",
   searchPlaceholder: "Title, author or ISBN",
+  searchShortcut: "Search the library (/)",
   bookList: "Books",
   gridView: "Grid view",
   listView: "List view",

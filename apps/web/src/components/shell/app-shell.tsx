@@ -1,10 +1,17 @@
 import { Outlet, useNavigate, useSearch } from "@tanstack/react-router";
-import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
+import { useEffect, useRef } from "react";
+import {
+  backMs,
+  forwardMs,
+  PlayerProvider,
+  usePlayer,
+} from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
 import { ReviewProvider } from "../../features/reading/review";
 import { cn } from "../../lib/cn";
 import { ToastProvider, ToastViewport } from "../ui/toast";
+import { keyPressOf, searchFieldId, shortcutFor } from "./shortcuts";
 import { Sidebar } from "./sidebar";
 import { TabBar } from "./tab-bar";
 
@@ -20,8 +27,51 @@ export function AppShell() {
   );
 }
 
+/** One keydown listener for every signed-in page. */
+function useShortcuts() {
+  const player = usePlayer();
+  const navigate = useNavigate();
+  const latest = useRef({ player, navigate });
+  latest.current = { player, navigate };
+
+  useEffect(() => {
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const focusSearch = (triesLeft: number) => {
+      const field = document.getElementById(searchFieldId);
+      if (field) field.focus();
+      else if (triesLeft > 0) {
+        retry = setTimeout(() => focusSearch(triesLeft - 1), 100);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const { player, navigate } = latest.current;
+      const shortcut = shortcutFor(keyPressOf(event), {
+        playerOpen: player.playing !== null,
+      });
+      if (!shortcut) return;
+      event.preventDefault();
+      if (shortcut === "toggle") player.toggle();
+      else if (shortcut === "back") player.skip(-backMs);
+      else if (shortcut === "forward") player.skip(forwardMs);
+      else {
+        clearTimeout(retry);
+        if (!document.getElementById(searchFieldId)) {
+          void navigate({ to: "/library" });
+        }
+        focusSearch(20);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      clearTimeout(retry);
+    };
+  }, []);
+}
+
 function Shell() {
   const { playing } = usePlayer();
+  useShortcuts();
   const search = useSearch({ from: "/_app" });
   const navigate = useNavigate();
 
