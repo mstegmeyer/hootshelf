@@ -448,9 +448,14 @@ const statements = copyTables.flatMap(definitionOf);
 // the copy without anyone having to remember to bump a number.
 const schemaVersion = statements.join(";\n");
 
-/** How many of `keptMigrations` the database has run. */
+/**
+ * How many of `keptMigrations` the database has run. Read with `all`, never
+ * `get`: for raw SQL the phone's driver steps `get` once and leaves the
+ * statement open, and SQLite then refuses every `drop table` that follows in
+ * `prepareLocalDb`. A query builder's `get` runs to its end and is safe.
+ */
 export const keptVersion = (db: LocalDb) =>
-  db.get<{ user_version: number }>(sql.raw("pragma user_version"))
+  db.all<{ user_version: number }>(sql.raw("pragma user_version"))[0]
     ?.user_version ?? 0;
 
 /**
