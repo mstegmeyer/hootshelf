@@ -260,6 +260,8 @@ function SignInForm({ server, firstField }: FormProps) {
         disabled={!complete}
         onPress={submit}
       />
+      {/* A household server sends no emails: an admin resets passwords. */}
+      <Text style={styles.forgot}>{t("login.forgot")}</Text>
       {server.demo && (
         <DemoAccounts
           demo={server.demo}
@@ -352,4 +354,5 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: colors.danger,
   },
+  forgot: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
 });
