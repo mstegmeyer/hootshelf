@@ -9,8 +9,13 @@ import {
   trackAt,
 } from "../../data/audio-timeline.ts";
 import { getAudiobook } from "../../data/audiobooks.ts";
-import { isDownloaded } from "../../data/downloads.ts";
 import { getBook } from "../../data/library.ts";
+import {
+  forgetOpenPlayer,
+  openPlayerToRestore,
+  rememberOpenPlayer,
+  stillPlayable,
+} from "../../data/open-player.ts";
 import {
   type SleepChoice,
   sleepAfterMove,
@@ -72,6 +77,8 @@ let lastSaved = 0;
 let lastLogged = 0;
 let stopWatching: (() => void) | null = null;
 let opening: string | null = null;
+/** Opened paused after a restart and not yet played or moved: nothing is saved or logged. */
+let untouched = false;
 const listeners = new Set<() => void>();
 
 function publish(next: PlayerSession | null) {
@@ -97,6 +104,7 @@ export function usePlayerSession(): PlayerSession | null {
 }
 
 function flush(s: PlayerSession, time: number) {
+  if (untouched) return;
   savePlace(s.line, time);
   logProgress(s.line, time);
   lastSaved = lastLogged = Date.now();
@@ -132,6 +140,8 @@ function onStatus(status: EngineStatus) {
   if (!s) return;
   const time = Math.round(timeOf(s.line, trackIndex, status.offset));
   const playing = status.playing || (status.buffering && s.playing);
+  // Played from outside, such as from the lock screen.
+  if (playing) untouched = false;
   update({ time, playing });
   if (s.playing && !playing) {
     // Paused from outside: the lock screen, a call, another app's sound.
@@ -175,12 +185,20 @@ function onFinished() {
   loadTrack(start, !due);
 }
 
-/** Opens an audiobook and plays it from `from`, else from where the person left off; replaces one that is open. */
+/**
+ * Opens an audiobook and plays it from `from`, else from where the person
+ * left off; replaces one that is open. `autoplay: false` opens it paused, as
+ * when it comes back after the app was ended: then nothing is saved or logged
+ * until it is played or moved, and the audio is not taken from other apps
+ * until it is played.
+ */
 export async function openPlayer(file: {
   fileId: string;
   bookId: string;
   from?: number;
+  autoplay?: boolean;
 }) {
+  const autoplay = file.autoplay !== false;
   if (session?.fileId === file.fileId || opening === file.fileId) return;
   closePlayer();
   const line = getAudiobook(localDb, file.fileId);
@@ -206,13 +224,18 @@ export async function openPlayer(file: {
       ...(coverUri && { artworkUrl: coverUri }),
     },
     rate,
-  );
+    autoplay,
+  ).catch((error: unknown) => {
+    if (generation === own) opening = null;
+    throw error;
+  });
   if (generation !== own) {
     opened.release();
     return;
   }
   opening = null;
   engine = opened;
+  untouched = !autoplay;
   lastSaved = lastLogged = Date.now();
   publish({
     bookId: file.bookId,
@@ -233,7 +256,7 @@ export async function openPlayer(file: {
     if (state === "background" && session) flush(session, session.time);
   });
   const unsubscribe = subscribe(() => {
-    if (session && !isDownloaded(localDb, session.fileId)) closePlayer();
+    if (session && !stillPlayable(localDb, session)) closePlayer();
   });
   // An update of the audiobook must not swap the files under the player.
   const release = holdFile(file.fileId);
@@ -242,12 +265,42 @@ export async function openPlayer(file: {
     unsubscribe();
     release();
   };
-  loadTrack(start, true);
+  rememberOpenPlayer(localDb, {
+    book: {
+      id: book.id,
+      title: book.title,
+      authors: book.authors,
+      thumbnailUrl: book.thumbnailUrl,
+    },
+    fileId: file.fileId,
+  });
+  loadTrack(start, autoplay);
+}
+
+/**
+ * Brings back, paused at the saved place, the audiobook that was open when
+ * the app was last ended; forgets it when it can no longer be played here.
+ */
+export async function restorePlayer() {
+  if (session || opening) return;
+  const open = openPlayerToRestore(localDb);
+  if (!open) return;
+  try {
+    await openPlayer({
+      fileId: open.fileId,
+      bookId: open.book.id,
+      autoplay: false,
+    });
+  } catch {
+    // The audiobook could not be loaded: show no mini player.
+    if (!session) forgetOpenPlayer(localDb);
+  }
 }
 
 /** Stops the audiobook, keeps the place and removes the mini player. */
 export function closePlayer() {
   stopPlayer(true);
+  forgetOpenPlayer(localDb);
 }
 
 function stopPlayer(keepPlace: boolean) {
@@ -256,6 +309,7 @@ function stopPlayer(keepPlace: boolean) {
   generation++;
   if (!s) return;
   if (keepPlace) flush(s, s.time);
+  untouched = false;
   stopWatching?.();
   stopWatching = null;
   engine?.release();
@@ -266,6 +320,7 @@ function stopPlayer(keepPlace: boolean) {
 export function togglePlay() {
   const s = session;
   if (!s || !engine) return;
+  untouched = false;
   if (s.playing) {
     pauseNow();
   } else if (s.atEnd || s.failed) {
@@ -281,6 +336,7 @@ export function togglePlay() {
 export function seekTo(time: number) {
   const s = session;
   if (!s || !engine) return;
+  untouched = false;
   const target = Math.min(Math.max(time, 0), s.line.duration);
   if (trackAt(s.line, target).index === trackIndex && !s.failed) {
     engine.seek(trackAt(s.line, target).offset);

@@ -1,4 +1,5 @@
 import { NativeTabs } from "expo-router/native-tabs";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import {
@@ -6,7 +7,10 @@ import {
   MiniPlayerBar,
   MiniPlayerRow,
 } from "../../features/player/mini-player.tsx";
-import { usePlayerSession } from "../../features/player/player-session.ts";
+import {
+  restorePlayer,
+  usePlayerSession,
+} from "../../features/player/player-session.ts";
 import { SnackbarHost } from "../../features/shell/snackbar.tsx";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
 import { colors } from "../../theme.ts";
@@ -14,6 +18,10 @@ import { colors } from "../../theme.ts";
 export default function TabsLayout() {
   const { t } = useTranslation();
   useRefreshTriggers();
+  // Bring back, paused, what was playing before the system ended the app.
+  useEffect(() => {
+    void restorePlayer();
+  }, []);
   const playing = usePlayerSession() !== null;
 
   return (
