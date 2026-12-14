@@ -73,4 +73,5 @@ export default {
   addFirst: "Füge dein erstes Buch hinzu",
   noMatches: "Keine Bücher passen zu deiner Suche und deinen Filtern.",
   clearFilters: "Suche und Filter zurücksetzen",
+  lookUpInCatalogues: "„{{q}}“ in den Katalogen nachschlagen",
 } satisfies Translation<"library">;
