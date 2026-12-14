@@ -1,7 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 import { createBook, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
-import { dnbOnlyIsbn, unknownIsbn, unreachableIsbn } from "../metadata-stub.ts";
+import {
+  dnbOnlyIsbn,
+  partlyUnreachableIsbn,
+  unknownIsbn,
+  unreachableIsbn,
+} from "../metadata-stub.ts";
 import { toasts } from "../toast.ts";
 
 // The metadata stub answers with recorded catalogue data: 9780140328721 is
@@ -207,6 +212,19 @@ test("unreachable catalogues offer to try again or enter by hand", async ({
   await expect(dialog.getByRole("textbox", { name: "ISBN" })).toHaveValue(
     unreachableIsbn,
   );
+});
+
+test("one catalogue that does not answer is not reported as not knowing the book", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await lookUp(dialog, partlyUnreachableIsbn);
+  await expect(
+    dialog.getByText("The catalogues cannot be reached right now."),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(dialog.getByText(/None of the catalogues/)).toBeHidden();
 });
 
 test("an invalid ISBN is pointed out", async ({ page }) => {
