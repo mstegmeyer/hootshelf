@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, lstat, mkdir, readdir, rename, rm, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -15,10 +14,15 @@ import {
   safeName,
   unknownAuthorFolder,
 } from "../files/common.ts";
+import {
+  audiobookAside,
+  clearPending,
+  movingPath,
+  recordPending,
+} from "../files/replacements.ts";
 import { assertNotInLibrary, type Staged, stagedCover } from "./staged.ts";
 
 const reservedTopLevel = [importFolder, uploadsFolder];
-const replacedPrefix = ".replaced-";
 
 const fsErrorCode = (error: unknown) =>
   error && typeof error === "object" && "code" in error
@@ -53,39 +57,41 @@ async function verifyCopy(from: string, to: string): Promise<void> {
 
 /**
  * Moves a file or directory from `from` to `to`. Tries an atomic `rename`
- * first and falls back to recursive copy, verification and removal on `EXDEV`
- * so staging or a bind-mounted `_import` works across filesystems.
+ * first and falls back on `EXDEV` to a copy under a temporary `.moving-*`
+ * name beside `to`, verified and then renamed into place, so staging or a
+ * bind-mounted `_import` works across filesystems and a stop during the
+ * copy leaves nothing under the real name.
  */
 export async function movePath(
   from: string,
   to: string,
-  renameImpl: typeof rename = rename,
+  io: { rename?: typeof rename; cp?: typeof cp } = {},
 ): Promise<void> {
   try {
-    await renameImpl(from, to);
+    await (io.rename ?? rename)(from, to);
     return;
   } catch (error) {
     if (fsErrorCode(error) !== "EXDEV") throw error;
   }
+  if (existsSync(to)) {
+    throw Object.assign(new Error(`EEXIST: ${to} already exists`), {
+      code: "EEXIST",
+    });
+  }
+  const moving = movingPath(dirname(to));
   try {
-    await cp(from, to, { recursive: true, force: false, errorOnExist: true });
-    await verifyCopy(from, to);
+    await (io.cp ?? cp)(from, moving, {
+      recursive: true,
+      force: false,
+      errorOnExist: true,
+    });
+    await verifyCopy(from, moving);
+    await rename(moving, to);
   } catch (error) {
-    await rm(to, { recursive: true, force: true }).catch(() => {});
+    await rm(moving, { recursive: true, force: true }).catch(() => {});
     throw error;
   }
   await rm(from, { recursive: true, force: true });
-}
-
-/** Removes leftover `.replaced-*` directories left behind by a crash. */
-export async function removeOrphanedReplaced(
-  paths: Pick<Paths, "audiobookDir">,
-) {
-  const names = await readdir(paths.audiobookDir).catch(() => [] as string[]);
-  for (const name of names) {
-    if (!name.startsWith(replacedPrefix)) continue;
-    await rm(join(paths.audiobookDir, name), { recursive: true, force: true });
-  }
 }
 
 /**
@@ -186,18 +192,28 @@ export async function storeAudiobook(
     ? null
     : await stagedCover(staged).catch(() => null);
 
-  // The replaced folder steps aside first, so a new one may take its name.
-  const aside =
-    existing && existsSync(join(audiobookDir, existing.path))
-      ? join(audiobookDir, `${replacedPrefix}${randomUUID()}`)
-      : null;
-  if (aside && existing) {
-    await movePath(join(audiobookDir, existing.path), aside);
-  }
-
   const path = freeFolder(db, audiobookDir, target, existing);
+  // The replaced folder steps aside first, so a new one may take its name.
+  const current =
+    existing && existsSync(join(audiobookDir, existing.path))
+      ? existing.path
+      : null;
+  const aside = current ? audiobookAside() : null;
+  // Recorded first: a stop before the commit is undone at the next start.
+  const pending = recordPending(db, {
+    root: "audiobook",
+    fileId: existing?.id ?? null,
+    target: path,
+    aside: aside && current ? { path: aside, from: current } : null,
+  });
+
+  let asideMoved = false;
   let moveBack: (() => Promise<void>) | undefined;
   try {
+    if (aside && current) {
+      await movePath(join(audiobookDir, current), join(audiobookDir, aside));
+      asideMoved = true;
+    }
     moveBack = await moveIn(audiobookDir, staged, path);
     const { layout } = staged;
     db.transaction((tx) => {
@@ -245,6 +261,7 @@ export async function storeAudiobook(
           .set({ duration: layout.duration || null })
           .where(eq(book.id, bookId))
           .run();
+        clearPending(tx, pending);
       } catch (error) {
         const code = sqliteErrorCode(error);
         if (code === "SQLITE_CONSTRAINT_UNIQUE") {
@@ -262,19 +279,26 @@ export async function storeAudiobook(
       }
     });
   } catch (error) {
-    await moveBack?.().catch(() => {});
-    if (aside && existing) {
-      await movePath(aside, join(audiobookDir, existing.path)).catch(() => {});
+    // Kept when the files could not be put back, for the next start to.
+    let restored = true;
+    const failed = () => {
+      restored = false;
+    };
+    await moveBack?.().catch(failed);
+    if (aside && current && asideMoved) {
+      await movePath(
+        join(audiobookDir, aside),
+        join(audiobookDir, current),
+      ).catch(failed);
     }
+    if (restored) clearPending(db, pending);
     await removeEmptyAuthorFolder(audiobookDir, path);
     throw error;
   }
 
-  if (aside && existing) {
-    await rm(aside, { recursive: true, force: true });
-    if (existing.path !== path) {
-      await removeEmptyAuthorFolder(audiobookDir, existing.path);
-    }
+  if (aside && current) {
+    await rm(join(audiobookDir, aside), { recursive: true, force: true });
+    if (current !== path) await removeEmptyAuthorFolder(audiobookDir, current);
   }
   if (cover) {
     try {
@@ -297,9 +321,25 @@ export async function moveAudiobook(
   if (!file || !existsSync(join(audiobookDir, file.path))) return;
   const path = freeFolder(db, audiobookDir, findBook(db, bookId), file);
   if (path === file.path) return;
-  await mkdir(dirname(join(audiobookDir, path)), { recursive: true });
-  await movePath(join(audiobookDir, file.path), join(audiobookDir, path));
-  db.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
+  // The moved folder is the aside: a stop before the commit moves it back.
+  const pending = recordPending(db, {
+    root: "audiobook",
+    fileId: file.id,
+    target: null,
+    aside: { path, from: file.path },
+  });
+  try {
+    await mkdir(dirname(join(audiobookDir, path)), { recursive: true });
+    await movePath(join(audiobookDir, file.path), join(audiobookDir, path));
+  } catch (error) {
+    clearPending(db, pending);
+    await removeEmptyAuthorFolder(audiobookDir, path);
+    throw error;
+  }
+  db.transaction((tx) => {
+    tx.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
+    clearPending(tx, pending);
+  });
   await removeEmptyAuthorFolder(audiobookDir, file.path);
 }
 

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
   copyFile,
@@ -33,6 +33,13 @@ import {
   safeName,
   unknownAuthorFolder,
 } from "../files/common.ts";
+import {
+  clearPending,
+  ebookAside,
+  type PendingReplace,
+  recordPending,
+  temporaryPath,
+} from "../files/replacements.ts";
 import { deleteCoverFiles, readCover, saveCover } from "./covers.ts";
 import {
   EpubError,
@@ -222,7 +229,7 @@ function freePath(
  */
 async function writeTempFile(path: string, from: Uint8Array | string) {
   await mkdir(dirname(path), { recursive: true });
-  const temporary = join(dirname(path), `.${randomUUID()}.tmp`);
+  const temporary = temporaryPath(dirname(path));
   try {
     if (typeof from === "string") await copyFile(from, temporary);
     else await writeFile(temporary, from);
@@ -234,17 +241,49 @@ async function writeTempFile(path: string, from: Uint8Array | string) {
 }
 
 /**
- * Writes through a temporary file, so a reader never sees half a book. A
- * path is copied, so the upload stays whole until the book has its file.
+ * Puts the temporary file at `path`, with the current file moved aside
+ * first when there is one. `undo` puts both back and says whether it
+ * could; `finish`, after the commit, deletes the aside.
  */
-async function writeAtomically(path: string, from: Uint8Array | string) {
-  const temporary = await writeTempFile(path, from);
-  try {
-    await rename(temporary, path);
-  } catch (error) {
-    await rm(temporary, { force: true }).catch(() => {});
-    throw error;
-  }
+function swapper(
+  ebookDir: string,
+  temporary: string,
+  path: string,
+  aside: PendingReplace["aside"],
+) {
+  let asideMoved = false;
+  let moved = false;
+  return {
+    async run() {
+      if (aside) {
+        await rename(join(ebookDir, aside.from), join(ebookDir, aside.path));
+        asideMoved = true;
+      }
+      await rename(temporary, join(ebookDir, path));
+      moved = true;
+    },
+    async undo() {
+      let restored = true;
+      const failed = () => {
+        restored = false;
+      };
+      if (moved) await rm(join(ebookDir, path), { force: true }).catch(failed);
+      else await rm(temporary, { force: true }).catch(() => {});
+      if (aside && asideMoved) {
+        await rename(
+          join(ebookDir, aside.path),
+          join(ebookDir, aside.from),
+        ).catch(failed);
+      }
+      await removeEmptyFolder(ebookDir, path);
+      return restored;
+    },
+    async finish() {
+      if (!aside) return;
+      await rm(join(ebookDir, aside.path), { force: true }).catch(() => {});
+      if (aside.from !== path) await removeEmptyFolder(ebookDir, aside.from);
+    },
+  };
 }
 
 /** Keeps the folder tidy: an author folder goes with its last file. */
@@ -337,19 +376,22 @@ export async function attachFile(
   const destination = join(ebookDir, path);
   const temporary = await writeTempFile(destination, rewritten ?? upload.path);
 
-  let aside: string | null = null;
-  let moved = false;
+  // The current file steps aside, so the new one may take its name.
+  const current =
+    existing && existsSync(join(ebookDir, existing.path))
+      ? existing.path
+      : null;
+  const aside = current ? { path: ebookAside(current), from: current } : null;
+  // Recorded first: a stop before the commit is undone at the next start.
+  const pending = recordPending(db, {
+    root: "ebook",
+    fileId: existing?.id ?? null,
+    target: path,
+    aside,
+  });
+  const swap = swapper(ebookDir, temporary, path, aside);
   try {
-    if (existing && existing.path === path && existsSync(destination)) {
-      const targetAside = join(
-        dirname(destination),
-        `.replaced-${randomUUID()}.tmp`,
-      );
-      await rename(destination, targetAside);
-      aside = targetAside;
-    }
-    await rename(temporary, destination);
-    moved = true;
+    await swap.run();
 
     const fields = {
       path,
@@ -399,6 +441,7 @@ export async function attachFile(
             .run();
         }
         if (pageCount !== null) fillPageCount(tx, bookId, pageCount);
+        clearPending(tx, pending);
       } catch (error) {
         const code = sqliteErrorCode(error);
         if (code === "SQLITE_CONSTRAINT_UNIQUE") {
@@ -416,19 +459,11 @@ export async function attachFile(
       }
     });
   } catch (error) {
-    if (moved) await rm(destination, { force: true }).catch(() => {});
-    else await rm(temporary, { force: true }).catch(() => {});
-    if (aside) await rename(aside, destination).catch(() => {});
-    else await removeEmptyFolder(ebookDir, path);
+    // Kept when the files could not be put back, for the next start to.
+    if (await swap.undo()) clearPending(db, pending);
     throw error;
   }
-
-  if (aside) {
-    await rm(aside, { force: true }).catch(() => {});
-  } else if (existing && existing.path !== path) {
-    await rm(join(ebookDir, existing.path), { force: true });
-    await removeEmptyFolder(ebookDir, existing.path);
-  }
+  await swap.finish();
   if (!target.coverPath && upload.epub?.cover) {
     try {
       await saveCover(db, paths, bookId, upload.epub.cover);
@@ -485,6 +520,70 @@ export async function estimateMissingPageCountsOnce(db: Db, paths: Paths) {
   setMeta(db, pageCountsEstimatedKey, "1");
 }
 
+/** Moves an e-book to `path`; a stop before the commit moves it back. */
+async function moveFile(
+  db: Db,
+  ebookDir: string,
+  file: { id: string; path: string },
+  path: string,
+) {
+  const pending = recordPending(db, {
+    root: "ebook",
+    fileId: file.id,
+    target: null,
+    aside: { path, from: file.path },
+  });
+  try {
+    await mkdir(dirname(join(ebookDir, path)), { recursive: true });
+    await rename(join(ebookDir, file.path), join(ebookDir, path));
+  } catch (error) {
+    clearPending(db, pending);
+    await removeEmptyFolder(ebookDir, path);
+    throw error;
+  }
+  db.transaction((tx) => {
+    tx.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
+    clearPending(tx, pending);
+  });
+  await removeEmptyFolder(ebookDir, file.path);
+}
+
+/**
+ * Replaces the e-book at `path` with `bytes` and records its new size and
+ * hash; a stop before the commit brings the old file back.
+ */
+async function rewriteFile(
+  db: Db,
+  ebookDir: string,
+  fileId: string,
+  path: string,
+  bytes: Uint8Array,
+) {
+  const temporary = await writeTempFile(join(ebookDir, path), bytes);
+  const aside = { path: ebookAside(path), from: path };
+  const pending = recordPending(db, {
+    root: "ebook",
+    fileId,
+    target: path,
+    aside,
+  });
+  const swap = swapper(ebookDir, temporary, path, aside);
+  try {
+    await swap.run();
+    db.transaction((tx) => {
+      tx.update(bookFile)
+        .set({ size: bytes.length, sha256: sha256(bytes) })
+        .where(eq(bookFile.id, fileId))
+        .run();
+      clearPending(tx, pending);
+    });
+  } catch (error) {
+    if (await swap.undo()) clearPending(db, pending);
+    throw error;
+  }
+  await swap.finish();
+}
+
 /**
  * Brings the book's files in line with the catalogue: moves them when the
  * title or "Sort as" changed, and writes title, authors and (with `cover`)
@@ -508,12 +607,7 @@ export async function syncFiles(
     if (file.format === "audio") continue;
     if (!existsSync(join(ebookDir, file.path))) continue;
     const path = freePath(db, ebookDir, target, file.format, file);
-    if (path !== file.path) {
-      await mkdir(dirname(join(ebookDir, path)), { recursive: true });
-      await rename(join(ebookDir, file.path), join(ebookDir, path));
-      db.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
-      await removeEmptyFolder(ebookDir, file.path);
-    }
+    if (path !== file.path) await moveFile(db, ebookDir, file, path);
     if (file.format !== "epub" || file.isProtected) continue;
     if (!write.metadata && !(write.cover && target.coverPath)) continue;
     const full = join(ebookDir, path);
@@ -525,11 +619,7 @@ export async function syncFiles(
       target,
       write.cover ?? false,
     );
-    await writeAtomically(full, bytes);
-    db.update(bookFile)
-      .set({ size: bytes.length, sha256: sha256(bytes) })
-      .where(eq(bookFile.id, file.id))
-      .run();
+    await rewriteFile(db, ebookDir, file.id, path, bytes);
   }
   await moveAudiobook(db, audiobookDir, bookId);
 }
