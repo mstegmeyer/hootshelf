@@ -6,7 +6,7 @@ import {
   withoutHeld,
 } from "../../data/downloads.ts";
 import { localDb } from "../../local-db.ts";
-import { getSession } from "../session/session.ts";
+import { getSession, sessionExpired } from "../session/session.ts";
 import {
   type DownloadResult,
   downloadsGeneration,
@@ -14,7 +14,14 @@ import {
   fetchFile,
   heldFiles,
   isTransferring,
+  prepareDownloads,
 } from "./files.ts";
+
+const expireIfCurrent = (server: string, token: string) => () => {
+  if (getSession().server === server && getSession().token === token) {
+    sessionExpired();
+  }
+};
 
 /** Downloads a file by hand, over any network; joins a running download of it and makes it a hand one. */
 export async function startDownload(
@@ -22,7 +29,7 @@ export async function startDownload(
 ): Promise<DownloadResult> {
   const { server, token } = getSession();
   if (server === null || token === null) return "unreachable";
-  return fetchFile(file, "hand", server, token);
+  return fetchFile(file, "hand", server, token, expireIfCurrent(server, token));
 }
 
 let running = false;
@@ -42,6 +49,7 @@ export async function downloadAutomatically(
   const started = downloadsGeneration();
   const tried = new Set<string>();
   try {
+    prepareDownloads();
     // Planned again before each file, so that a removal, a status change or
     // signing out during the pass counts.
     while (
@@ -64,7 +72,15 @@ export async function downloadAutomatically(
       if (type !== NetworkStateType.WIFI && !mobileDataAllowed(localDb)) return;
       if (downloadsGeneration() !== started) return;
       tried.add(next.fileId);
-      if ((await fetchFile(next, next.how, server, token)) === "unreachable") {
+      if (
+        (await fetchFile(
+          next,
+          next.how,
+          server,
+          token,
+          expireIfCurrent(server, token),
+        )) === "unreachable"
+      ) {
         return;
       }
     }

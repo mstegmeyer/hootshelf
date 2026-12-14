@@ -14,6 +14,7 @@ import { RowButton, TextButton } from "../connect/form-controls.tsx";
 import { startDownload } from "../downloads/downloads.ts";
 import {
   cancelDownload,
+  downloadedFileUri,
   removeDownload,
   useDownloadProgress,
 } from "../downloads/files.ts";
@@ -40,6 +41,7 @@ import {
   UploadError,
 } from "./add-book-upload.tsx";
 import { NoneBox, Rows, Section } from "./section.tsx";
+import { canShareFile, resolveShareUri } from "./share-file.ts";
 
 type BookFile = BookDetail["files"][number];
 
@@ -49,34 +51,47 @@ const downloads = new Directory(Paths.cache, "downloads");
 
 /**
  * Downloads an e-book file under the name the server gives it, as the web's
- * download link, and hands it to the system's share sheet (on Android, to an
- * app that opens it).
+ * download link, for sharing when it is not already downloaded on disk.
  */
-async function shareFile(fileId: string) {
+async function downloadForShare(fileId: string): Promise<string> {
   const { server, token } = getSession();
   if (server === null || token === null) throw new Unreachable();
   if (downloads.exists) downloads.delete();
   downloads.create();
-  let file: File;
   try {
-    file = await File.downloadFileAsync(
+    const file = await File.downloadFileAsync(
       createApi(server, token)
         .files[":fileId"].$url({ param: { fileId } })
         .toString(),
       downloads,
       { headers: { Authorization: `Bearer ${token}` } },
     );
+    return file.uri;
   } catch (error) {
     // expo-file-system says only this much about an answer it refused.
     const status = /status (\d+)/.exec(String(error))?.[1];
-    if (status) throw new ApiError(Number(status), "internal", status, {});
+    if (status) {
+      if (Number(status) === 401) refresh();
+      throw new ApiError(Number(status), "internal", status, {});
+    }
     refresh();
     throw new Unreachable();
   }
+}
+
+/**
+ * Hands an e-book file to the system's share sheet (on Android, to an app that
+ * opens it), sharing directly from disk when already downloaded.
+ */
+async function shareFile(fileId: string) {
+  const uri = await resolveShareUri(fileId, {
+    localUri: downloadedFileUri,
+    download: downloadForShare,
+  });
   // Android's share sheet takes no files from React Native; its "open with"
   // lists the readers that can take this one.
-  if (process.env.EXPO_OS === "android") await file.preview();
-  else await Share.share({ url: file.uri });
+  if (process.env.EXPO_OS === "android") await new File(uri).preview();
+  else await Share.share({ url: uri });
 }
 
 /** The book's e-book files, with upload, download and removal, as the web's section. */
@@ -288,7 +303,11 @@ function FileRow({
             process.env.EXPO_OS === "android"
               ? t("downloads:openWith")
               : t("downloads:share"),
-          disabled: !reachable || share.isPending,
+          disabled: !canShareFile({
+            reachable,
+            downloaded,
+            pending: share.isPending,
+          }),
           onPress: () => share.mutate(),
         },
         {

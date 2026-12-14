@@ -3,7 +3,9 @@ import { Directory, File, Paths } from "expo-file-system";
 import { getNetworkStateAsync, NetworkStateType } from "expo-network";
 import { coverUrls } from "../../data/library.ts";
 import { book } from "../../data/schema.ts";
+import { dataChanged } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
+import { excludeFromBackup } from "../downloads/backup";
 
 // Cover thumbnails live in the documents folder rather than in expo-image's
 // cache, which iOS may empty and which forgets files after a week: offline,
@@ -21,6 +23,7 @@ let run = new AbortController();
 function downloaded() {
   if (names === undefined) {
     folder.create({ idempotent: true });
+    excludeFromBackup(folder.uri);
     // Records rather than `list()`, which makes a native object per file and
     // takes most of a second for a few thousand.
     names = new Set(
@@ -57,6 +60,7 @@ export async function downloadThumbnails(
   running = true;
   const { signal } = run;
   const stopped = () => signal.aborted || !current();
+  let stored = false;
   try {
     const wanted = new Map<string, string>();
     for (const row of localDb
@@ -91,6 +95,7 @@ export async function downloadThumbnails(
             return;
           }
           have.add(name);
+          stored = true;
         }),
       );
       if (stopped()) return;
@@ -99,6 +104,7 @@ export async function downloadThumbnails(
     }
   } finally {
     running = false;
+    if (stored && !stopped()) dataChanged();
   }
 }
 

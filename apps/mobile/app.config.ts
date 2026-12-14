@@ -79,23 +79,29 @@ const withCleartextTraffic: ConfigPlugin = (config) =>
   });
 
 /**
- * Downloaded e-books can be fetched again, so Android's backups and device
- * transfers leave out their folder. iOS does the same per file, through
- * excludeFromBackup in src/features/downloads/backup.ts.
+ * Downloaded books and cached cover thumbnails can be fetched again, so
+ * Android's backups and device transfers leave out their folders. iOS does
+ * the same through excludeFromBackup in src/features/downloads/backup.ts.
  */
-const withEbooksOutOfBackup: ConfigPlugin = (config) => {
+const withDownloadsOutOfBackup: ConfigPlugin = (config) => {
   const backupRules = `<?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+  <exclude domain="file" path="downloads/"/>
   <exclude domain="file" path="ebooks/"/>
+  <exclude domain="file" path="thumbnails/"/>
 </full-backup-content>
 `;
   const dataExtractionRules = `<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
   <cloud-backup>
+    <exclude domain="file" path="downloads/"/>
     <exclude domain="file" path="ebooks/"/>
+    <exclude domain="file" path="thumbnails/"/>
   </cloud-backup>
   <device-transfer>
+    <exclude domain="file" path="downloads/"/>
     <exclude domain="file" path="ebooks/"/>
+    <exclude domain="file" path="thumbnails/"/>
   </device-transfer>
 </data-extraction-rules>
 `;
@@ -474,7 +480,7 @@ export default withReadiumPods(
     withPhonePortraitLock(
       withLightAccentTheme(
         withCleartextTraffic(
-          withEbooksOutOfBackup(withAccentColor(config, colors.accent)),
+          withDownloadsOutOfBackup(withAccentColor(config, colors.accent)),
         ),
         colors.accent,
       ),
