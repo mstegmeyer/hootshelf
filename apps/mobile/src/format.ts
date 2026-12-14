@@ -11,7 +11,7 @@ export const isToday = (value: number) =>
  * ignores `maximumFractionDigits`.
  */
 export function useFormat() {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation(["common", "books"]);
   const locale = i18n.resolvedLanguage;
   const date = (value: number | Date) =>
     new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(value);
@@ -59,8 +59,14 @@ export function useFormat() {
     },
     /** The name of a BCP 47 language, or the code where there is none. */
     language: (code: string) => {
+      const names: Record<string, string> = t("books:languages", {
+        returnObjects: true,
+      });
+      if (Object.hasOwn(names, code)) return names[code];
       try {
-        return new Intl.DisplayNames(locale, { type: "language" }).of(code);
+        return (
+          new Intl.DisplayNames(locale, { type: "language" }).of(code) ?? code
+        );
       } catch {
         return code;
       }
