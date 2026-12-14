@@ -1,4 +1,11 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   Image,
@@ -40,12 +47,18 @@ type Found = Extract<ServerCheck, { found: true }>;
 async function startCheck(
   input: string,
   setCheck: (update: (previous?: Check) => Check | undefined) => void,
+  setAddress?: Dispatch<SetStateAction<string>>,
 ) {
   setCheck(() => ({ input, result: "checking" }));
   const result = await checkServer(input);
+  // The field shows the address that worked, e.g. with http:// added.
+  const shown = result.found ? result.origin : input;
   setCheck((previous) =>
-    previous?.input === input ? { input, result } : previous,
+    previous?.input === input ? { input: shown, result } : previous,
   );
+  if (shown !== input) {
+    setAddress?.((typed) => (typed === input ? shown : typed));
+  }
 }
 
 /** Follows docs/design/AppConnect.dc.html. */
@@ -61,7 +74,7 @@ export function ConnectScreen() {
   // The address of the last session is checked right away, so signing in
   // again needs no extra step.
   useEffect(() => {
-    if (storedServer) startCheck(storedServer, setCheck);
+    if (storedServer) startCheck(storedServer, setCheck, setAddress);
   }, [storedServer]);
 
   // A result for an address that has been edited since does not count.
@@ -70,7 +83,7 @@ export function ConnectScreen() {
 
   const connect = () => {
     if (found) firstField.current?.focus();
-    else startCheck(address, setCheck);
+    else startCheck(address, setCheck, setAddress);
   };
 
   return (
@@ -131,7 +144,7 @@ export function ConnectScreen() {
         ) : found.setupRequired ? (
           <SetupInBrowser
             server={found}
-            onCheckAgain={() => startCheck(address, setCheck)}
+            onCheckAgain={() => startCheck(address, setCheck, setAddress)}
           />
         ) : (
           <SignInForm server={found} firstField={firstField} />

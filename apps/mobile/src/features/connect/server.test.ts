@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { syncFormat } from "../../data/pull.ts";
-import { checkTimeoutSeconds, signIn, verifySameServer } from "./server.ts";
+import {
+  checkServer,
+  checkTimeoutSeconds,
+  signIn,
+  verifySameServer,
+} from "./server.ts";
 
 const instanceOk = () =>
   new Response(
@@ -256,5 +261,55 @@ describe("signIn", () => {
         fakeFetch,
       ),
     ).toEqual({ ok: false, error: "invalid" });
+  });
+});
+
+describe("checkServer", () => {
+  it("falls back to http when https fails on a local host without a scheme", async () => {
+    const urls: string[] = [];
+    const fakeFetch: typeof fetch = async (input) => {
+      urls.push(String(input));
+      if (String(input).startsWith("https:")) {
+        throw new Error(
+          "fetch failed: A TLS error caused the secure connection to fail.",
+        );
+      }
+      return instanceOk();
+    };
+    const check = await checkServer("localhost:3917", fakeFetch);
+    expect(check).toMatchObject({
+      found: true,
+      origin: "http://localhost:3917",
+    });
+    expect(urls).toEqual([
+      "https://localhost:3917/api/v1/instance",
+      "http://localhost:3917/api/v1/instance",
+    ]);
+  });
+
+  it("reports one plain message when both tries fail", async () => {
+    const fakeFetch: typeof fetch = async () => {
+      throw new Error("fetch failed: Could not connect");
+    };
+    expect(await checkServer("192.168.1.20:3000", fakeFetch)).toEqual({
+      found: false,
+      problem: "unreachable",
+      reason: "",
+    });
+  });
+
+  it("does not fall back when a scheme was typed", async () => {
+    let calls = 0;
+    const fakeFetch: typeof fetch = async () => {
+      calls += 1;
+      throw new Error("fetch failed: nope");
+    };
+    const check = await checkServer("https://localhost:3917", fakeFetch);
+    expect(check).toEqual({
+      found: false,
+      problem: "unreachable",
+      reason: "nope",
+    });
+    expect(calls).toBe(1);
   });
 });
