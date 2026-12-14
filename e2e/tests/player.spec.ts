@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { importAudiobook } from "../catalogue.ts";
 import {
@@ -333,4 +335,87 @@ test("the end offers to finish", async ({ page, audiobookDir }) => {
   await expect
     .poll(async () => (await reading(page, book.id))?.status)
     .toBe("reading");
+});
+
+async function deleteAudiobookFolder(
+  page: Page,
+  audiobookDir: string,
+  bookId: string,
+) {
+  const folder = await page.request
+    .get(`/api/v1/books/${bookId}`)
+    .then((res) => res.json())
+    .then(
+      (detail: { files: { format: string; path: string }[] }) =>
+        detail.files.find((file) => file.format === "audio")?.path ?? "",
+    );
+  expect(folder).not.toBe("");
+  await rm(join(audiobookDir, folder), { recursive: true, force: true });
+}
+
+test("missing audiobook on Reading shows a toast and no player bar", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const member = await createMember(page);
+  const book = await importAudiobook(page, audiobookDir, title, twoFiles);
+  await setStatus(page.request, book.id, "reading");
+  await deleteAudiobookFolder(page, audiobookDir, book.id);
+
+  await page.goto("/reading");
+  const card = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: title }) });
+  await card.getByRole("button", { name: "Listen", exact: true }).click();
+  await expect(toasts(page)).toContainText(
+    "The files of this audiobook are missing on the server.",
+  );
+  await expect(toasts(page)).toContainText(
+    "Add the audiobook again from its book page.",
+  );
+  await expect(bar(page)).toBeHidden();
+  await toasts(page).getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/books/${book.id}$`));
+
+  await page.goto("/library");
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Email").fill(member.email);
+  await page.getByLabel("Password").fill(member.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+
+  await setStatus(page.request, book.id, "reading");
+  await page.goto("/reading");
+  await card.getByRole("button", { name: "Listen", exact: true }).click();
+  await expect(toasts(page)).toContainText(
+    "The files of this audiobook are missing on the server.",
+  );
+  await expect(toasts(page)).not.toContainText(
+    "Add the audiobook again from its book page.",
+  );
+  await expect(
+    toasts(page).getByRole("button", { name: "Open", exact: true }),
+  ).toBeHidden();
+  await expect(bar(page)).toBeHidden();
+});
+
+test("a reload forgets a missing audiobook instead of showing the bar", async ({
+  page,
+  audiobookDir,
+}) => {
+  const book = await setUp(page, audiobookDir);
+  await listen(page);
+  await expect(bar(page)).toContainText(title);
+  await deleteAudiobookFolder(page, audiobookDir, book.id);
+
+  await page.goto("/library");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("player.open")))
+    .toBeNull();
+  await expect(bar(page)).toBeHidden();
 });

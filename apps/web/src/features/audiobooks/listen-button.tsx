@@ -1,16 +1,20 @@
 import { todayIso } from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
+import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { sessionQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { bookQuery } from "../books/queries";
 import { myReadingQuery, refreshReading } from "../reading/queries";
 import { ListenQuestion, type Question } from "./listen-question";
 import { type PlayerBook, usePlayer } from "./player";
-import { positionQuery } from "./queries";
+import { isAudioFileMissing, positionQuery } from "./queries";
 import { lookingKey, lookingState, stillLooking } from "./tracking";
 
 const questionFor = {
@@ -32,11 +36,36 @@ export function ListenButton({
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const player = usePlayer();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const { data: session } = useQuery(sessionQuery);
+  const isAdmin = session?.user.role === "admin";
   const { data: position } = useQuery(positionQuery(fileId));
   const [question, setQuestion] = useState<Question | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Error>();
   const seen = useRef<{ id: string; status: string } | null>(null);
+
+  const notifyMissing = () => {
+    toast({
+      message: t(isAdmin ? "player.missingAdmin" : "player.missing"),
+      action: isAdmin
+        ? {
+            label: t("player.open"),
+            onClick: () =>
+              void navigate({
+                to: "/books/$bookId",
+                params: { bookId: book.id },
+              }),
+          }
+        : undefined,
+    });
+  };
+
+  const isMissing = async () => {
+    const detail = await queryClient.fetchQuery(bookQuery(book.id));
+    return isAudioFileMissing(detail.files, fileId);
+  };
 
   const run = async (task: () => Promise<void>) => {
     setPending(true);
@@ -52,6 +81,10 @@ export function ListenButton({
 
   const start = () =>
     run(async () => {
+      if (await isMissing()) {
+        notifyMissing();
+        return;
+      }
       const { current } = await queryClient.fetchQuery({
         ...myReadingQuery(book.id),
         staleTime: 0,
@@ -81,6 +114,11 @@ export function ListenButton({
 
   const answer = (choice: "start" | "looking") =>
     run(async () => {
+      if (await isMissing()) {
+        setQuestion(null);
+        notifyMissing();
+        return;
+      }
       if (choice === "start") {
         await unwrap(
           api.reading.books[":bookId"].$put({
