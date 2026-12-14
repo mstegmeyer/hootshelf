@@ -9,6 +9,7 @@ import {
   dayEntry,
   fold,
   maxDuration,
+  maxReviewNote,
   raisesProgress,
   type UndoFinish,
 } from "@hootshelf/core";
@@ -48,6 +49,7 @@ type ApiBodies = {
   progress: InferRequestType<ReadingBook["progress"]["$post"]>["json"];
   finish: InferRequestType<ReadingBook["finish"]["$post"]>["json"];
   reopen: InferRequestType<ReadingBook["reopen"]["$post"]>["json"];
+  review: InferRequestType<ReadingBook["review"]["$put"]>["json"];
   lend: InferRequestType<Api["loans"]["lent"]["$post"]>["json"];
   return: InferRequestType<Api["loans"][":id"]["return"]["$post"]>["json"];
 };
@@ -57,6 +59,7 @@ export type ActiveStatus = Exclude<ReadingStatus, "read">;
 type Seen = { id: string; status: ReadingStatus } | null;
 /** The statuses undoing a finish gives back. */
 type Reopened = Extract<UndoFinish, { kind: "reopen" }>["status"];
+const noReview = { rating: null, note: null };
 type ContactInput = { id: string } | { name: string };
 
 // What each change asks of the server: the request's body, and the book or
@@ -94,6 +97,12 @@ type Intents = {
     status: Reopened;
     ifCurrent: { id: string; status: "read" };
   } & ApiBodies["reopen"];
+  review: {
+    bookId: string;
+    rating: number | null;
+    note: string | null;
+    readingId: string;
+  } & ApiBodies["review"];
   lend: {
     copyId: string;
     contact: ContactInput;
@@ -121,6 +130,8 @@ type Refs = {
   finish: About & { readingId: string; progressId: string };
   /** `readingId`: the read-through that gets its status from before back. */
   reopen: About & { readingId: string };
+  /** `readingId`: the finished or abandoned read-through that is reviewed. */
+  review: About & { readingId: string };
   /**
    * `contactId` names a person the server finds or makes by name, on the
    * phone only, until the next pull brings the server's.
@@ -822,6 +833,63 @@ export function undoFinishBook(
   return done;
 }
 
+/**
+ * Sets, changes or clears (null) the rating and the note of one of the user's
+ * finished or abandoned read-throughs, as the server's `setReview`. The note
+ * is trimmed, and a blank one is none.
+ */
+export function setReview(
+  db: LocalDb,
+  actor: Actor,
+  input: {
+    bookId: string;
+    readingId: string;
+    rating: number | null;
+    note: string | null;
+  },
+) {
+  const note = input.note?.trim() || null;
+  check(
+    (input.rating === null ||
+      (Number.isInteger(input.rating) &&
+        input.rating >= 1 &&
+        input.rating <= 5)) &&
+      (note === null || note.length <= maxReviewNote),
+  );
+  enqueue(db, actor, (tx) => {
+    const found = requireBook(tx, input.bookId);
+    const target = readingOwner(tx, input.readingId);
+    if (target?.userId !== actor.userId || target.bookId !== found.id) {
+      throw new LocalRefusal("not_found");
+    }
+    if (!isReviewable(tx, input.readingId)) {
+      throw new LocalRefusal("not_finished");
+    }
+    return {
+      kind: "review",
+      intent: {
+        bookId: found.id,
+        readingId: input.readingId,
+        rating: input.rating,
+        note,
+      },
+      tables: ["reading"],
+      refs: {
+        bookId: found.id,
+        title: found.title,
+        readingId: input.readingId,
+      },
+      dependsOn: lastWaiting(
+        tx,
+        actor.userId,
+        (c) =>
+          (c.kind === "status" || c.kind === "finish" || c.kind === "reopen") &&
+          c.refs.readingId === input.readingId,
+      ),
+    };
+  });
+}
+
 /** Whether a person exists only because a queued lend made them up. */
 const isMadeUp = (db: LocalDb, contactId: string) =>
   db
@@ -1016,6 +1084,7 @@ function applyStatus(
             ? (current.startedOn ?? intent.date)
             : current.startedOn,
         endedOn: intent.status === "abandoned" ? intent.date : null,
+        ...(intent.status === "abandoned" ? {} : noReview),
       })
       .where(eq(reading.id, current.id))
       .run();
@@ -1216,6 +1285,26 @@ function applyFinish(
   }
 }
 
+/** Whether the read-through is finished or abandoned, so may have a review. */
+const isReviewable = (db: LocalDb, readingId: string) => {
+  const status = db
+    .select({ status: reading.status })
+    .from(reading)
+    .where(eq(reading.id, readingId))
+    .get()?.status;
+  return status === "read" || status === "abandoned";
+};
+
+function applyReview(db: LocalDb, { intent, refs, userId }: Of<"review">) {
+  const owner = readingOwner(db, intent.readingId);
+  if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
+  if (!isReviewable(db, intent.readingId)) return;
+  db.update(reading)
+    .set({ rating: intent.rating, note: intent.note?.trim() || null })
+    .where(eq(reading.id, intent.readingId))
+    .run();
+}
+
 function applyReopen(db: LocalDb, { intent, refs, userId }: Of<"reopen">) {
   const found = findBook(db, refs.bookId);
   if (!found) return;
@@ -1227,7 +1316,7 @@ function applyReopen(db: LocalDb, { intent, refs, userId }: Of<"reopen">) {
   if (!isSeen(current, intent.ifCurrent) || current?.status !== "read") return;
   deleteFinalEntry(db, current, found);
   db.update(reading)
-    .set({ status: intent.status, endedOn: null })
+    .set({ status: intent.status, endedOn: null, ...noReview })
     .where(eq(reading.id, current.id))
     .run();
 }
@@ -1306,6 +1395,8 @@ function applyChange(db: LocalDb, change: Change) {
       return applyFinish(db, change);
     case "reopen":
       return applyReopen(db, change);
+    case "review":
+      return applyReview(db, change);
     case "lend":
       return applyLend(db, change);
     case "return":
@@ -1551,6 +1642,7 @@ type Attempt =
   | { kind: "progress"; page: number | null; time: number | null; date: string }
   | { kind: "finish"; date: string | null }
   | { kind: "reopen"; status: Reopened }
+  | { kind: "review"; rating: number | null }
   | { kind: "lend" | "return"; contactName: string; date: string };
 
 /** A change the server refused, as the "Not sent" list shows it. */
@@ -1584,6 +1676,8 @@ function attemptOf(change: Change): Attempt {
       return { kind: "finish", date: change.intent.date };
     case "reopen":
       return { kind: "reopen", status: change.intent.status };
+    case "review":
+      return { kind: "review", rating: change.intent.rating };
     case "lend":
       return {
         kind: "lend",

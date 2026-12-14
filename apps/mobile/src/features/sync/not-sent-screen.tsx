@@ -163,6 +163,8 @@ function attempt(
         : t("notSent.attempts.finish", { date: day(change.date) });
     case "reopen":
       return t("notSent.attempts.reopen");
+    case "review":
+      return t("notSent.attempts.review");
     case "lend":
     case "return":
       return t(`notSent.attempts.${change.kind}`, {

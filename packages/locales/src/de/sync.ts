@@ -43,6 +43,7 @@ export default {
       finish: "Am {{date}} beendet",
       finishUndated: "Beendet, Datum unbekannt",
       reopen: "Als gelesen markieren rückgängig gemacht",
+      review: "Bewertung und Notiz",
       lend: "Am {{date}} an {{name}} verliehen",
       return: "Am {{date}} als zurückgegeben markiert, Ausleihe mit {{name}}",
     },

@@ -245,6 +245,13 @@ function send(api: ReturnType<typeof createApi>, change: QueuedChange) {
         json,
       });
     }
+    case "review": {
+      const { bookId, ...json } = change.intent;
+      return api.reading.books[":bookId"].review.$put({
+        param: { bookId },
+        json,
+      });
+    }
     case "lend":
       return api.loans.lent.$post({ json: change.intent });
     case "return": {
