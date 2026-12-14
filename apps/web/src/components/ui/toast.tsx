@@ -12,8 +12,8 @@ import { cn } from "../../lib/cn";
 
 export type ToastOptions = {
   message: string;
-  /** A button in the toast, such as "Undo"; clicking it also closes the toast. */
-  action?: { label: string; onClick: () => void };
+  /** Buttons in the toast, such as "Undo"; clicking one also closes the toast. */
+  actions?: { label: string; onClick: () => void }[];
   /** In milliseconds; 6 s by default. */
   duration?: number;
 };
@@ -26,7 +26,7 @@ const ToastContext = createContext<((toast: ToastOptions) => void) | null>(
 
 /**
  * Shows a short confirmation at the bottom of the screen:
- * `toast({ message, action?, duration? })`. A new toast replaces the one
+ * `toast({ message, actions?, duration? })`. A new toast replaces the one
  * shown. Works from anywhere inside `ToastProvider`, also after the calling
  * component has gone, such as a dialog that closed.
  */
@@ -75,15 +75,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <Primitive.Description className="min-w-0 flex-1 py-1.5">
               {shown.message}
             </Primitive.Description>
-            {shown.action && (
+            {shown.actions?.map((action) => (
               <Primitive.Action
-                altText={shown.action.label}
-                onClick={shown.action.onClick}
+                key={action.label}
+                altText={action.label}
+                onClick={action.onClick}
                 className="h-9 shrink-0 cursor-pointer rounded-lg px-3 font-semibold text-accent-tint hover:bg-white/10"
               >
-                {shown.action.label}
+                {action.label}
               </Primitive.Action>
-            )}
+            ))}
             <Primitive.Close
               aria-label={t("toast.close")}
               className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white"

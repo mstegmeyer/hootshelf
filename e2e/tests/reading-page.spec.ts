@@ -173,3 +173,21 @@ test("finishing a book from its card can be undone", async ({ page }) => {
   );
   expect((await statistics.json()).allTime).toBe(0);
 });
+
+test("the Finished list shows the rating", async ({ page, isMobile }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await finishBook(page.request, book.id, today());
+  const rated = await page.request.put(
+    `/api/v1/reading/books/${book.id}/review`,
+    { data: { rating: 3, note: null } },
+  );
+  expect(rated.status()).toBe(200);
+  await page.goto("/reading");
+  await openTab(page, isMobile, "Finished");
+  await expect(
+    page
+      .getByRole("table", { name: "Finished" })
+      .getByRole("img", { name: "3 of 5 stars" }),
+  ).toBeVisible();
+});

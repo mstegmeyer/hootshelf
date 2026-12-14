@@ -31,6 +31,7 @@ import {
   refreshReading,
   useMonthYear,
 } from "./queries";
+import { firstLine, Stars, YourReview } from "./review";
 import { useFinish } from "./use-finish";
 
 const statuses = ["want", "reading", "read", "abandoned"] as const;
@@ -280,24 +281,27 @@ function StatusBody({
       );
     case "read":
       return (
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <p className="font-semibold text-[15px] leading-[22px]">
-            {current.endedOn
-              ? t("book.finishedOn", { date: date(current.endedOn) })
-              : t("book.finishedUndated")}
-          </p>
-          <DateDialog
-            bookId={book.id}
-            kind="finish"
-            value={current.endedOn}
-            trigger={
-              <button type="button" className={textButton}>
-                {t("book.changeDate")}
-              </button>
-            }
-          />
-          <StartDate bookId={book.id} startedOn={current.startedOn} />
-        </div>
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <p className="font-semibold text-[15px] leading-[22px]">
+              {current.endedOn
+                ? t("book.finishedOn", { date: date(current.endedOn) })
+                : t("book.finishedUndated")}
+            </p>
+            <DateDialog
+              bookId={book.id}
+              kind="finish"
+              value={current.endedOn}
+              trigger={
+                <button type="button" className={textButton}>
+                  {t("book.changeDate")}
+                </button>
+              }
+            />
+            <StartDate bookId={book.id} startedOn={current.startedOn} />
+          </div>
+          <YourReview book={book} current={current} />
+        </>
       );
     case "abandoned":
       return (
@@ -466,6 +470,12 @@ export function HouseholdReading({
               <span className="text-[13px] text-ink-muted leading-[18px]">
                 {describe(member)}
               </span>
+              {member.rating !== null && <Stars rating={member.rating} />}
+              {member.note && (
+                <span className="truncate text-[13px] leading-[18px]">
+                  {firstLine(member.note)}
+                </span>
+              )}
             </div>
           </li>
         ))}

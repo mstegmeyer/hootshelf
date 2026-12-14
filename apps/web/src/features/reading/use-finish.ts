@@ -6,6 +6,7 @@ import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { type CurrentReading, refreshReading } from "./queries";
+import { useReviewDialog } from "./review";
 
 type FinishedBook = { id: string; title: string };
 /** The current read-through before the finish, null for none. */
@@ -20,6 +21,7 @@ export function useConfirmFinished() {
   const queryClient = useQueryClient();
   const router = useRouter();
   const toast = useToast();
+  const openReview = useReviewDialog();
   const errorMessage = useErrorMessage();
 
   const undo = async (
@@ -69,13 +71,31 @@ export function useConfirmFinished() {
     const plan = undoFinish(before);
     toast({
       message: t("finishedToast.marked", { title: book.title }),
-      action:
-        plan && finished
-          ? {
-              label: t("finishedToast.undo"),
-              onClick: () => void undo(book.id, plan, finished.id),
-            }
-          : undefined,
+      actions: [
+        ...(finished
+          ? [
+              {
+                label: t("finishedToast.rate"),
+                onClick: () =>
+                  openReview({
+                    bookId: book.id,
+                    readingId: finished.id,
+                    title: book.title,
+                    rating: null,
+                    note: null,
+                  }),
+              },
+            ]
+          : []),
+        ...(plan && finished
+          ? [
+              {
+                label: t("finishedToast.undo"),
+                onClick: () => void undo(book.id, plan, finished.id),
+              },
+            ]
+          : []),
+      ],
     });
   };
 }

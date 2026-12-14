@@ -49,15 +49,17 @@ export function ListenButton({
   const notifyMissing = () => {
     toast({
       message: t(isAdmin ? "player.missingAdmin" : "player.missing"),
-      action: isAdmin
-        ? {
-            label: t("player.open"),
-            onClick: () =>
-              void navigate({
-                to: "/books/$bookId",
-                params: { bookId: book.id },
-              }),
-          }
+      actions: isAdmin
+        ? [
+            {
+              label: t("player.open"),
+              onClick: () =>
+                void navigate({
+                  to: "/books/$bookId",
+                  params: { bookId: book.id },
+                }),
+            },
+          ]
         : undefined,
     });
   };

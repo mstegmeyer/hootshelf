@@ -2,6 +2,7 @@ import { Outlet, useNavigate, useSearch } from "@tanstack/react-router";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
+import { ReviewProvider } from "../../features/reading/review";
 import { cn } from "../../lib/cn";
 import { ToastProvider, ToastViewport } from "../ui/toast";
 import { Sidebar } from "./sidebar";
@@ -11,7 +12,9 @@ export function AppShell() {
   return (
     <PlayerProvider>
       <ToastProvider>
-        <Shell />
+        <ReviewProvider>
+          <Shell />
+        </ReviewProvider>
       </ToastProvider>
     </PlayerProvider>
   );

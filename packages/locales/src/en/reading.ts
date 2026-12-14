@@ -21,6 +21,17 @@ const reading = {
   finishedToast: {
     marked: "Marked “{{title}}” as read",
     undo: "Undo",
+    rate: "Rate",
+  },
+  review: {
+    title: "Rate “{{title}}”",
+    rating: "Your rating",
+    stars: "{{rating}} of 5 stars",
+    clearRating: "Clear rating",
+    note: "Add a note",
+    addNote: "Add a note",
+    editNote: "Edit note",
+    visible: "Your rating and note are visible to everyone in the household.",
   },
   book: {
     title: "Your reading",
@@ -125,6 +136,7 @@ const reading = {
     statistics: "See statistics",
     book: "Book",
     date: "Finished",
+    rating: "Rating",
     pages: "Pages",
     library: "Library",
     inLibrary: "In the library",

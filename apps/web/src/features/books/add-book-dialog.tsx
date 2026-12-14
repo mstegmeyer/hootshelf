@@ -161,11 +161,13 @@ function AddBook({
       if (intent === "add") {
         toast({
           message: statusKept ? message : t("add.toast", { title }),
-          action: {
-            label: t("add.open"),
-            onClick: () =>
-              void navigate({ to: "/books/$bookId", params: { bookId } }),
-          },
+          actions: [
+            {
+              label: t("add.open"),
+              onClick: () =>
+                void navigate({ to: "/books/$bookId", params: { bookId } }),
+            },
+          ],
         });
         return onDone();
       }
