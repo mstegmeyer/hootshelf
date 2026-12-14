@@ -1,6 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 import { importAudiobook } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import {
+  createMember,
+  expect,
+  openAccountMenu,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 import { setStatus, today } from "../reading.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
@@ -174,6 +180,69 @@ test("the place is kept", async ({ page, audiobookDir }) => {
   await expect(bar(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Just looking" })).toBeHidden();
   await expect(shown(bar(page), "Two")).toBeVisible();
+});
+
+/** The saved place, once it is `at`. */
+const placeSavedAt = (page: Page, at: number) =>
+  expect
+    .poll(async () => {
+      const res = await page.request.get("/api/v1/reading/positions");
+      return ((await res.json()) as { items: { locator: string }[] }).items[0]
+        ?.locator;
+    })
+    .toBe(String(at));
+
+test("the bar comes back paused after a reload", async ({
+  page,
+  audiobookDir,
+}) => {
+  const book = await setUp(page, audiobookDir);
+  await listen(page);
+  let player = await jumpToTwoAndPause(page);
+  const slider = (where: Locator) =>
+    where.getByRole("slider", { name: "Position in the chapter" });
+  const at = await slider(player).getAttribute("aria-valuenow");
+  await placeSavedAt(page, Number(at));
+
+  await page.goto("/library");
+  await page.reload();
+  await expect(bar(page)).toContainText(title);
+  await expect(
+    bar(page).getByRole("button", { name: "Play", exact: true }),
+  ).toBeVisible();
+  player = await controls(page);
+  await expect(shown(player, "Two")).toBeVisible();
+  await expect(slider(player)).toHaveAttribute("aria-valuenow", String(at));
+
+  // Coming back is not listening: nothing is logged.
+  expect(await reading(page, book.id)).toBeNull();
+});
+
+test("signing out forgets the open audiobook", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  const member = await createMember(page);
+  await listen(page);
+  await jumpToTwoAndPause(page);
+  await page.keyboard.press("Escape");
+  await page.goto("/library");
+  await expect(bar(page)).toBeVisible();
+
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Email").fill(member.email);
+  await page.getByLabel("Password").fill(member.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await expect(bar(page)).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await expect(bar(page)).toBeHidden();
 });
 
 test("listening logs progress while reading", async ({

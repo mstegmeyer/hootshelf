@@ -16,6 +16,9 @@ import { audiobookQuery, positionQuery } from "./queries";
 import { chapterAt, opensAt, type Timeline, timeOf, trackAt } from "./timeline";
 import {
   entryIdFor,
+  openKey,
+  type PlayerBook,
+  parseOpenPlayer,
   placeBody,
   pruneEntryKeys,
   seekTimeToMs,
@@ -33,12 +36,7 @@ const progressEveryMs = 60_000;
 /** Sent with `keepalive` so that it still goes out when the page is closing. */
 const lasting = { init: { keepalive: true } };
 
-export type PlayerBook = {
-  id: string;
-  title: string;
-  authors: string[];
-  coverUrl: string | null;
-};
+export type { PlayerBook };
 
 type Loaded = { book: PlayerBook; fileId: string; line: Timeline };
 
@@ -53,7 +51,8 @@ type Player = {
   open(
     book: PlayerBook,
     fileId: string,
-    options?: { fromStart?: boolean },
+    /** `autoplay: false` opens it paused, as when it comes back after a reload. */
+    options?: { fromStart?: boolean; autoplay?: boolean },
   ): Promise<void>;
   close(): Promise<void>;
   toggle(): void;
@@ -136,6 +135,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const timeRef = useRef(0);
   const loggedRef = useRef<number | null>(null);
   const openSeqRef = useRef(0);
+  /** Brought back after a reload and not played or moved since: nothing to save. */
+  const untouchedRef = useRef(false);
 
   // Keep the playing book's reading status subscribed so navigating away from
   // /books/$bookId does not let TanStack Query GC it and halt progress logging.
@@ -252,11 +253,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   };
 
   const flush = (at = timeRef.current): Promise<void> =>
-    Promise.all([savePlace(at), logProgress(at)]).then(() => {});
+    untouchedRef.current
+      ? Promise.resolve()
+      : Promise.all([savePlace(at), logProgress(at)]).then(() => {});
 
   const seek: Player["seek"] = (target, options) => {
     const current = loadedRef.current;
     if (!current) return;
+    untouchedRef.current = false;
     const place = Math.round(
       Math.min(Math.max(target, 0), current.line.duration),
     );
@@ -274,6 +278,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const play = () => {
     const current = loadedRef.current;
     if (!current) return;
+    untouchedRef.current = false;
     setFailed(false);
     if (timeRef.current >= current.line.duration) {
       setTimeNow(0);
@@ -305,6 +310,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const close: Player["close"] = () => {
     openSeqRef.current++;
     const flushed = flush();
+    untouchedRef.current = false;
+    localStorage.removeItem(openKey);
     stopAudio();
     loadedRef.current = null;
     setLoaded(null);
@@ -316,8 +323,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const open: Player["open"] = async (book, fileId, options) => {
     const seq = ++openSeqRef.current;
+    const autoplay = options?.autoplay !== false;
     if (loadedRef.current?.fileId === fileId) {
-      if (!playingRef.current) play();
+      if (autoplay && !playingRef.current) play();
       return;
     }
     const fresh = { staleTime: 0 };
@@ -344,14 +352,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (loadedRef.current) void flush();
     stopAudio();
     const next = { book, fileId, line };
+    localStorage.setItem(openKey, JSON.stringify({ book, fileId }));
     loadedRef.current = next;
     loggedRef.current = null;
+    untouchedRef.current = !autoplay;
     setLoaded(next);
     setFailed(false);
     setTimeNow(start);
     const { index, offset } = trackAt(line, start);
-    goTo(index, offset, true);
-    setPlayingNow(true);
+    goTo(index, offset, autoplay);
+    setPlayingNow(autoplay);
   };
 
   const setRate = (next: number) => {
@@ -443,9 +453,29 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     logProgress: () => logProgress(timeRef.current),
   };
 
+  // Bring back what was open before a reload, paused: playing needs a gesture.
+  useEffect(() => {
+    const stored = parseOpenPlayer(localStorage.getItem(openKey));
+    if (!stored) {
+      localStorage.removeItem(openKey);
+      return;
+    }
+    latest.current
+      .open(stored.book, stored.fileId, { autoplay: false })
+      .catch(() => {
+        // Gone, for example removed meanwhile: forget it and show no bar.
+        const now = parseOpenPlayer(localStorage.getItem(openKey));
+        if (!loadedRef.current && now?.fileId === stored.fileId) {
+          localStorage.removeItem(openKey);
+        }
+      });
+  }, []);
+
   // Whatever the element does itself, such as a media key pausing it.
   const onPlay = () => {
-    if (loadedRef.current) setPlayingNow(true);
+    if (!loadedRef.current) return;
+    untouchedRef.current = false;
+    setPlayingNow(true);
   };
   const onPause = () => {
     const audio = audioRef.current;
