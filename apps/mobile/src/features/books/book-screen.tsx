@@ -36,6 +36,7 @@ import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BookCover } from "./book-cover.tsx";
 import { Ebooks, type EbookUpload, useEbookUpload } from "./ebook-section.tsx";
+import { useReadUnderway } from "./read-underway.ts";
 import { Rows, Section } from "./section.tsx";
 
 type Copy = BookDetail["copies"][number];
@@ -281,6 +282,7 @@ function MainActions({ book }: { book: BookDetail }) {
   const resume = useLocalData((db) =>
     listen ? positionToOpen(db, listen.id) !== null : false,
   );
+  const readUnderway = useReadUnderway(book.id, read?.id ?? "");
   if (!listen && !read) return null;
 
   const target = (file: BookFile) => ({
@@ -311,7 +313,7 @@ function MainActions({ book }: { book: BookDetail }) {
             fileId={read.id}
             download={readDownload}
             open={{
-              label: t("reader:read"),
+              label: readUnderway ? t("reader:continue") : t("reader:read"),
               accessibilityLabel: t("reader:readLabel", {
                 format: read.format.toUpperCase(),
               }),

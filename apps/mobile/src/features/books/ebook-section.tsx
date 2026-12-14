@@ -35,6 +35,7 @@ import {
   pickEbook,
   UploadError,
 } from "./add-book-upload.tsx";
+import { useReadUnderway } from "./read-underway.ts";
 import { Rows, Section } from "./section.tsx";
 import { canShareFile, resolveShareUri } from "./share-file.ts";
 
@@ -248,6 +249,7 @@ function FileRow({
   const showError = (error: Error) => Alert.alert(errorMessage(error));
   const fileDownload = useFileDownload(file.id, reachable);
   const { downloaded, progress } = fileDownload;
+  const readUnderway = useReadUnderway(book.id, file.id);
   const openFile = useOpenFile();
   const readable = opensHere(file, readerDevice);
   const share = useMutation({
@@ -374,7 +376,7 @@ function FileRow({
           open={
             readable
               ? {
-                  label: t("reader:read"),
+                  label: readUnderway ? t("reader:continue") : t("reader:read"),
                   accessibilityLabel: t("reader:readLabel", {
                     format: file.format.toUpperCase(),
                   }),
