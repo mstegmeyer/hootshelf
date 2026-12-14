@@ -75,7 +75,10 @@ export function LoansPage() {
       />
 
       <div className="flex flex-wrap items-start gap-3 md:gap-8">
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-3 md:gap-8">
+        {/* The tables' basis is wide enough for the lent table in English
+            and German, so the People card wraps below them until there is
+            room beside them (from about 1330 px). */}
+        <div className="flex min-w-0 flex-[999_1_720px] flex-col gap-3 md:gap-8">
           <Section list="lent" title={t("sections.lent")} query={lent} />
           <Section
             list="borrowed"
@@ -267,9 +270,14 @@ function MarkReturned({ loan, className }: { loan: Loan; className: string }) {
   );
 }
 
-const th =
-  "px-4 py-2.5 text-left font-semibold text-ink-muted text-xs leading-[18px]";
-const td = "px-4 py-2.5";
+// Narrower gaps between the columns than at the table's edges keep the lent
+// table within its column at desktop widths.
+const cell = "px-3 py-2.5 first:pl-4 last:pr-4";
+const th = cn(
+  cell,
+  "text-left font-semibold text-ink-muted text-xs leading-[18px]",
+);
+const td = cell;
 
 function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
   const { t } = useTranslation("loans");
@@ -330,7 +338,7 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
                   </div>
                 </div>
               </td>
-              <td className={cn(td, "whitespace-nowrap")}>
+              <td className={td}>
                 {list === "returned" ? text.who(loan) : loan.contact.name}
               </td>
               <td className={cn(td, "whitespace-nowrap")}>
