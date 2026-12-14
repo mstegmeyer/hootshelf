@@ -59,7 +59,7 @@ test("setting each status on the book page", async ({ page }) => {
 
 test("updating progress and finishing from the dialog", async ({ page }) => {
   const book = await openBook(page, { pageCount: 300 });
-  await setStatus(page.request, book.id, "reading");
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
   await addProgress(page.request, book.id, today(), 60);
   await page.reload();
   const card = yourReading(page);
@@ -85,7 +85,7 @@ test("updating progress and finishing from the dialog", async ({ page }) => {
 
 test("finishing with a date and without one", async ({ page }) => {
   const book = await openBook(page);
-  await setStatus(page.request, book.id, "reading");
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
   await page.reload();
   const card = yourReading(page);
 
