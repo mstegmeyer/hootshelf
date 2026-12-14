@@ -32,6 +32,13 @@ export default {
     month: "Monat",
     viewAsTable: "Als Tabelle",
     viewAsChart: "Als Diagramm",
+    monthBooks_one: "{{month}}: {{count}} Buch",
+    monthBooks_other: "{{month}}: {{count}} Bücher",
+  },
+  finished: {
+    title: "Gelesen im {{month}}",
+    readBy: "Gelesen von {{name}}",
+    none: "Im {{month}} keine Bücher gelesen.",
   },
   perYear: {
     title: "Gelesene Bücher pro Jahr",

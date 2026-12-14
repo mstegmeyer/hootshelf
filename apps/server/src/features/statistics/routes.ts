@@ -2,7 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { GenreRef } from "../genres/routes.ts";
-import { listMembers, statistics } from "./service.ts";
+import { finishedInMonth, listMembers, statistics } from "./service.ts";
 
 const Months = z.array(z.number().int()).length(12).openapi({
   description: "January to December",
@@ -49,6 +49,20 @@ const Statistics = z
   })
   .openapi("Statistics");
 
+const FinishedRead = z
+  .object({
+    readingId: z.string(),
+    user: z.object({ id: z.string(), name: z.string() }),
+    book: z.object({
+      id: z.string(),
+      title: z.string(),
+      authors: z.array(z.string()),
+      thumbnailUrl: z.string().nullable(),
+    }),
+    endedOn: z.iso.date(),
+  })
+  .openapi("FinishedRead");
+
 export const statisticsRoutes = createRouter()
   .openapi(
     createRoute({
@@ -73,6 +87,42 @@ export const statisticsRoutes = createRouter()
     (c) => {
       const { userId, year, today } = c.req.valid("query");
       return c.json(statistics(c.var.db, userId, year, today), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/finished",
+      tags: ["Statistics"],
+      summary: "Books finished in a month",
+      description:
+        "The finished reads behind one month of `booksPerMonth`, newest `endedOn` first. Of one user, or of the whole household when `userId` is missing; there a book read by two people is listed once per reader.",
+      request: {
+        query: z.object({
+          userId: z.string().optional(),
+          year: z.coerce.number().int().min(0).max(9999),
+          month: z.coerce
+            .number()
+            .int()
+            .min(1)
+            .max(12)
+            .openapi({ description: "1 (January) to 12 (December)" }),
+        }),
+      },
+      responses: {
+        200: json(
+          z.object({ items: z.array(FinishedRead) }),
+          "The finished reads",
+        ),
+        ...errors,
+      },
+    }),
+    (c) => {
+      const { userId, year, month } = c.req.valid("query");
+      return c.json(
+        { items: finishedInMonth(c.var.db, userId, year, month) },
+        200,
+      );
     },
   )
   .openapi(

@@ -30,6 +30,13 @@ const statistics = {
     month: "Month",
     viewAsTable: "View as table",
     viewAsChart: "View as chart",
+    monthBooks_one: "{{month}}: {{count}} book",
+    monthBooks_other: "{{month}}: {{count}} books",
+  },
+  finished: {
+    title: "Finished in {{month}}",
+    readBy: "Read by {{name}}",
+    none: "No books finished in {{month}}.",
   },
   perYear: {
     title: "Books finished per year",

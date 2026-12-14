@@ -127,3 +127,60 @@ test("time listened shows once there is some", async ({ page }) => {
     page.getByRole("region", { name: "Minutes listened per month" }),
   ).toHaveCount(0);
 });
+
+test("a month's bar opens the books finished in it", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await setupAdmin(page);
+  const year = new Date().getFullYear();
+  const stoner = await createBook(page, {
+    title: "Stoner",
+    authors: ["John Williams"],
+    pageCount: 300,
+    copy: {},
+  });
+  await finishBook(page.request, stoner.id, `${year}-03-15`);
+  const member = await createMember(page);
+  const ben = await playwright.request.newContext({ baseURL });
+  await signIn(ben, member);
+  await finishBook(ben, stoner.id, `${year}-03-20`);
+  await ben.dispose();
+
+  await page.goto("/statistics");
+  const perMonth = page.getByRole("region", {
+    name: "Books finished per month",
+  });
+  await perMonth.getByRole("button", { name: "March: 1 book" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: `Finished in March ${year}`,
+  });
+  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+  await expect(dialog.getByRole("link", { name: /Stoner/ })).toContainText(
+    "John Williams",
+  );
+  await expect(dialog).not.toContainText("Read by");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // The household lists the book once per reader, with each one's name.
+  await page
+    .getByRole("group", { name: "Whose reading" })
+    .getByRole("button", { name: "Household" })
+    .click();
+  await perMonth.getByRole("button", { name: "View as table" }).click();
+  await perMonth.getByRole("button", { name: "March: 2 books" }).click();
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.getByRole("listitem").first()).toContainText(
+    "Read by Ben",
+  );
+  await expect(dialog.getByRole("listitem").last()).toContainText(
+    "Read by Mara",
+  );
+
+  await dialog.getByRole("link", { name: /Read by Ben/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Stoner", level: 1 }),
+  ).toBeVisible();
+});

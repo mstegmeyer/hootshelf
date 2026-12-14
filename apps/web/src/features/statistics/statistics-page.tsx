@@ -9,6 +9,7 @@ import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
 import { type GenreRef, useGenreName } from "../genres/queries";
 import { Card } from "./card";
+import { FinishedDialog } from "./finished-dialog";
 import { listeningChart } from "./listening";
 import { MonthChart } from "./month-chart";
 import { membersQuery, statisticsQuery } from "./queries";
@@ -23,6 +24,7 @@ export function StatisticsPage() {
   const { data: session } = useQuery(sessionQuery);
   const { data: members = [] } = useQuery(membersQuery);
   const [chosen, setChosen] = useState<string>();
+  const [month, setMonth] = useState<number | null>(null);
   const who = chosen ?? session?.user.id ?? household;
   const userId = who === household ? undefined : who;
   const statsQuery = useQuery({
@@ -157,6 +159,7 @@ export function StatisticsPage() {
                 unit={t("charts.books")}
                 values={stats.booksPerMonth}
                 currentMonth={year === thisYear ? new Date().getMonth() : null}
+                onSelectMonth={setMonth}
               />
               <MonthChart
                 title={t("charts.pagesPerMonth")}
@@ -212,6 +215,14 @@ export function StatisticsPage() {
             </div>
           </div>
         )
+      )}
+      {month !== null && (
+        <FinishedDialog
+          userId={userId}
+          year={year}
+          month={month}
+          onClose={() => setMonth(null)}
+        />
       )}
     </>
   );

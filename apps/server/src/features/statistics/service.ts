@@ -1,5 +1,5 @@
 import { shareOf } from "@hootshelf/core";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, like } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import {
@@ -9,6 +9,7 @@ import {
   readingProgress,
   user,
 } from "../../db/schema.ts";
+import { coverUrls } from "../books/covers.ts";
 import type { GenreRef } from "../books/service.ts";
 import { audiobookOnly, owned } from "../reading/service.ts";
 
@@ -135,6 +136,62 @@ function perGenre(reads: { genre: GenreRef | null }[]) {
   );
 }
 
+function checkUser(db: Db, userId: string | undefined) {
+  if (userId && !db.select().from(user).where(eq(user.id, userId)).get()) {
+    throw new ApiError(404, "not_found", "User not found");
+  }
+}
+
+/**
+ * The read-throughs behind one bar of `booksPerMonth`: finished, with `endedOn`
+ * in `year` and `month` (1 to 12), of one user or of the whole household when
+ * `userId` is missing (a book read by two people is there once per reader).
+ * Newest `endedOn` first.
+ */
+export function finishedInMonth(
+  db: Db,
+  userId: string | undefined,
+  year: number,
+  month: number,
+) {
+  checkUser(db, userId);
+  const prefix = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-`;
+  return db
+    .select({
+      readingId: reading.id,
+      userId: user.id,
+      userName: user.name,
+      bookId: book.id,
+      title: book.title,
+      authors: book.authors,
+      coverPath: book.coverPath,
+      endedOn: reading.endedOn,
+    })
+    .from(reading)
+    .innerJoin(book, eq(book.id, reading.bookId))
+    .innerJoin(user, eq(user.id, reading.userId))
+    .where(
+      and(
+        userId ? eq(reading.userId, userId) : undefined,
+        eq(reading.status, "read"),
+        like(reading.endedOn, `${prefix}%`),
+      ),
+    )
+    .orderBy(desc(reading.endedOn), asc(book.title), asc(reading.id))
+    .all()
+    .map((row) => ({
+      readingId: row.readingId,
+      user: { id: row.userId, name: row.userName },
+      book: {
+        id: row.bookId,
+        title: row.title,
+        authors: row.authors,
+        thumbnailUrl: coverUrls(row.bookId, row.coverPath).thumbnailUrl,
+      },
+      endedOn: row.endedOn ?? "",
+    }));
+}
+
 /**
  * Reading statistics of one user, or of the whole household when `userId` is
  * missing (a book read by two people counts twice). `today` is the client's,
@@ -146,9 +203,7 @@ export function statistics(
   year: number,
   today: string,
 ) {
-  if (userId && !db.select().from(user).where(eq(user.id, userId)).get()) {
-    throw new ApiError(404, "not_found", "User not found");
-  }
+  checkUser(db, userId);
   const who = userId ? eq(reading.userId, userId) : undefined;
   const reads = db
     .select({

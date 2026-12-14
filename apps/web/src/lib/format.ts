@@ -8,6 +8,15 @@ export function useFormat() {
   return {
     date: (value: number | Date) =>
       new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(value),
+    /** The month's name, such as "March", "Mar" or "M". */
+    month: (value: Date, style: "long" | "short" | "narrow" = "long") =>
+      new Intl.DateTimeFormat(locale, { month: style }).format(value),
+    /** A month with its year, such as "March 2026". */
+    monthYear: (value: Date) =>
+      new Intl.DateTimeFormat(locale, {
+        month: "long",
+        year: "numeric",
+      }).format(value),
     number: (value: number) => new Intl.NumberFormat(locale).format(value),
     fileSize: (bytes: number) =>
       new Intl.NumberFormat(locale, {
