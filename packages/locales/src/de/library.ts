@@ -33,7 +33,7 @@ export default {
   reading: {
     label: "Mein Lesen",
     any: "Alle",
-    want: "Möchte ich lesen",
+    want: "Will ich lesen",
     reading: "Lese ich",
     read: "Gelesen",
     abandoned: "Abgebrochen",
