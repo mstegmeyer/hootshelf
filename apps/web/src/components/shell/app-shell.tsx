@@ -44,13 +44,16 @@ function Shell() {
         <TabBar />
       </div>
       <PlayerBar />
-      {/* Above the tab bar on phones and above the player bar while it shows. */}
+      {/* Above the tab bar on phones and above the player bar while it shows.
+          On phones a dialog is a sheet at the bottom with its buttons there, so
+          while one is open the toast goes to the top instead of covering them. */}
       <ToastViewport
         className={cn(
           "md:left-[232px]",
           playing
             ? "bottom-[calc(113px+max(env(safe-area-inset-bottom),8px))] md:bottom-[72px]"
             : "bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] md:bottom-0",
+          "max-md:in-[body:has([role=dialog])]:top-[env(safe-area-inset-top)] max-md:in-[body:has([role=dialog])]:bottom-auto",
         )}
       />
       <AddBookDialog

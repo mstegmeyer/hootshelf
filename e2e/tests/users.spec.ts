@@ -145,7 +145,19 @@ test("resetting a member's password signs the member out", async ({
   await expect(text).toHaveValue(
     `Your Hootshelf account: ${new URL(page.url()).origin} · ${member.email} · password ${generated}. You can change the password under Account.`,
   );
-  await details.getByRole("button", { name: "Done" }).click();
+  // The toast stays clear of the dialog's buttons, also on a phone's sheet.
+  const done = details.getByRole("button", { name: "Done" });
+  const toastBox = await toasts(page).getByRole("listitem").boundingBox();
+  const doneBox = await done.boundingBox();
+  expect(toastBox).not.toBeNull();
+  expect(doneBox).not.toBeNull();
+  if (toastBox && doneBox) {
+    const apart =
+      toastBox.y + toastBox.height <= doneBox.y ||
+      doneBox.y + doneBox.height <= toastBox.y;
+    expect(apart).toBe(true);
+  }
+  await done.click();
   await expect(details).toBeHidden();
 
   await memberPage.reload();
