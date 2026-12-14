@@ -749,6 +749,36 @@ describe("reading lists", () => {
     ]);
   });
 
+  it("names the audiobook of each listed book", async () => {
+    const { addBook, setStatus, call, db } = await setup();
+    const heard = await addBook({ title: "Heard", copy: {} });
+    const read = await addBook({ title: "Read", copy: {} });
+    const audio = db
+      .insert(bookFile)
+      .values({
+        bookId: heard,
+        format: "audio",
+        path: "Heard",
+        size: 1,
+        sha256: "heard",
+        uploadSha256: "heard",
+      })
+      .returning()
+      .get();
+    await setStatus(heard, "reading");
+    await setStatus(read, "reading");
+
+    const items = (await call("/reading/current")).body.items;
+    expect(items).toMatchObject([
+      { book: { title: "Read", audiobookFileId: null } },
+      { book: { title: "Heard", audiobookFileId: audio.id } },
+    ]);
+    await setStatus(heard, "want");
+    expect((await call("/reading/want?reach=within")).body.items).toMatchObject(
+      [{ book: { title: "Heard", audiobookFileId: audio.id } }],
+    );
+  });
+
   it("takes the latest entry of a day as the one further into the book", async () => {
     const { addBook, setStatus, call, db } = await setup();
     const id = await addBook({ title: "Heard", pageCount: 400 });

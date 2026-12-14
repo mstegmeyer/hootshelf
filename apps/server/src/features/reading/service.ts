@@ -119,6 +119,10 @@ const borrowed = sql`exists (select 1 from "loan" where "loan"."book_id" = "read
 const borrowedFrom = sql<
   string | null
 >`(select "contact"."name" from "loan" join "contact" on "contact"."id" = "loan"."contact_id" where "loan"."book_id" = "reading"."book_id" and "loan"."direction" = 'borrowed' and "loan"."ended_on" is null order by "loan"."started_on" desc, "loan"."id" limit 1)`;
+/** The read book's audiobook file, if it has one (at most one per book). */
+const audiobookFileId = sql<
+  string | null
+>`(select "book_file"."id" from "book_file" where "book_file"."book_id" = "reading"."book_id" and "book_file"."format" = 'audio')`;
 
 /** The signed-in user's reading of a book with their earlier read-throughs. */
 export function getMyReading(db: Db, userId: string, bookId: string) {
@@ -645,6 +649,7 @@ const listColumns = {
   pageCount: book.pageCount,
   duration: book.duration,
   coverPath: book.coverPath,
+  audiobookFileId,
 };
 
 const readingList = (db: Db) =>
@@ -662,6 +667,7 @@ const toItem = ({
   pageCount,
   duration,
   coverPath,
+  audiobookFileId,
   createdAt: _,
   ...rest
 }: ListRow) => ({
@@ -673,6 +679,7 @@ const toItem = ({
     pageCount,
     duration,
     ...coverUrls(bookId, coverPath),
+    audiobookFileId,
   },
 });
 

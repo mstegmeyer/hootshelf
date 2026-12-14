@@ -22,6 +22,7 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
+import { ListenButton } from "../audiobooks/listen-button";
 import { BookCover } from "../books/book-cover";
 import { statisticsQuery } from "../statistics/queries";
 import { Reached } from "./book-reading";
@@ -242,12 +243,29 @@ function CurrentlyReading() {
                     duration={item.book.duration}
                   />
                   <div className="mt-1 flex flex-wrap gap-2">
+                    {item.book.audiobookFileId && (
+                      <ListenButton
+                        book={{
+                          id: item.book.id,
+                          title: item.book.title,
+                          authors: item.book.authors,
+                          coverUrl: item.book.coverUrl,
+                        }}
+                        fileId={item.book.audiobookFileId}
+                        className="h-9 px-3 md:px-3.5"
+                      />
+                    )}
                     <ProgressDialog
                       book={item.book}
                       page={item.page}
                       time={item.time}
                       trigger={
-                        <Button className="h-9 px-3 md:px-3.5">
+                        <Button
+                          variant={
+                            item.book.audiobookFileId ? "secondary" : "primary"
+                          }
+                          className="h-9 px-3 md:px-3.5"
+                        >
                           {t("book.updateProgress")}
                         </Button>
                       }

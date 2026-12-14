@@ -62,6 +62,10 @@ const borrowed = sql`exists (select 1 from ${loan} where ${activeBorrow})`;
 const borrowedFrom = sql<
   string | null
 >`(select ${contact.name} from ${loan} join ${contact} on ${contact.id} = ${loan.contactId} where ${activeBorrow} order by ${loan.startedOn} desc, ${loan.id} limit 1)`;
+/** The read book's audiobook file, if it has one (at most one per book). */
+const audiobookFileId = sql<
+  string | null
+>`(select ${bookFile.id} from ${bookFile} where ${bookFile.bookId} = ${reading.bookId} and ${bookFile.format} = 'audio')`;
 
 const listColumns = {
   id: reading.id,
@@ -77,6 +81,7 @@ const listColumns = {
   pageCount: book.pageCount,
   duration: book.duration,
   coverPath: book.coverPath,
+  audiobookFileId,
 };
 
 /** The user's read-throughs matching `where`, newest first by `sortBy`. */
@@ -104,6 +109,7 @@ function readingList(
         pageCount,
         duration,
         coverPath,
+        audiobookFileId,
         ...rest
       }) => ({
         ...rest,
@@ -114,6 +120,7 @@ function readingList(
           pageCount,
           duration,
           ...coverUrls(bookId, coverPath),
+          audiobookFileId,
         },
       }),
     );

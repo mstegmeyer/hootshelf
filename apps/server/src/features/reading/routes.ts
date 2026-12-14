@@ -101,6 +101,9 @@ const ReadingItem = ReadThrough.extend({
     duration: z.number().int().nullable(),
     coverUrl: z.string().nullable(),
     thumbnailUrl: z.string().nullable(),
+    audiobookFileId: z.string().nullable().openapi({
+      description: "The book's audiobook, if it has one",
+    }),
   }),
 }).openapi("ReadingItem");
 
