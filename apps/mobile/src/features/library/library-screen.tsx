@@ -1,3 +1,4 @@
+import { normalizeIsbn } from "@hootshelf/core";
 import { FlashList } from "@shopify/flash-list";
 import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
@@ -10,19 +11,22 @@ import {
   type LibrarySummary,
   librarySummary,
   listLibrary,
+  suggestBooks,
 } from "../../data/library.ts";
 import { listLocations } from "../../data/locations.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
+import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
+import { openBook } from "../shell/chosen-book.ts";
 import { coverColumns } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { useAccountMenu } from "../sync/account-menu.tsx";
-import { usePullToRefresh } from "../sync/refresh.ts";
+import { usePullToRefresh, useServerReachable } from "../sync/refresh.ts";
 import { GridBook } from "./grid-book.tsx";
 import {
   changeLibraryQuery,
@@ -59,6 +63,8 @@ function LibraryGrid() {
   const { refreshing, onRefresh } = usePullToRefresh();
   const miniInset = useMiniPlayerInset();
   const accountMenu = useAccountMenu();
+  const reachable = useServerReachable();
+  const trimmedQuery = query.q?.trim() ?? "";
 
   const clearSearchAndFilters = () => {
     searchBar.current?.clearText();
@@ -128,12 +134,48 @@ function LibraryGrid() {
                 <Pressable
                   accessibilityRole="button"
                   onPress={clearSearchAndFilters}
-                  style={styles.emptyAction}
+                  style={({ pressed }) => [
+                    styles.emptyAction,
+                    pressed && styles.pressed,
+                  ]}
                 >
                   <Text style={styles.emptyActionText}>
                     {t("clearFilters")}
                   </Text>
                 </Pressable>
+                {trimmedQuery !== "" && (
+                  <>
+                    <Suggestions q={trimmedQuery} userId={user?.id ?? ""} />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: !reachable }}
+                      disabled={!reachable}
+                      onPress={() => {
+                        const isbn = normalizeIsbn(trimmedQuery);
+                        router.push({
+                          pathname: "/add-book",
+                          params: isbn
+                            ? { lookupIsbn: isbn }
+                            : { title: trimmedQuery },
+                        });
+                      }}
+                      style={({ pressed }) => [
+                        styles.emptyAction,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.emptyActionText,
+                          !reachable && styles.emptyActionDisabled,
+                        ]}
+                      >
+                        {t("lookUpInCatalogues", { q: trimmedQuery })}
+                      </Text>
+                    </Pressable>
+                    {!reachable && <NeedsServerHint />}
+                  </>
+                )}
               </>
             ) : (
               <Text style={styles.emptyText}>{t("empty")}</Text>
@@ -153,6 +195,31 @@ function LibraryGrid() {
         onRefresh={onRefresh}
       />
     </>
+  );
+}
+
+/** "Did you mean": books close to a search with a typo, if any. */
+function Suggestions({ q, userId }: { q: string; userId: string }) {
+  const { t } = useTranslation("library");
+  const { items } = useLocalData((db) => suggestBooks(db, userId, q));
+  if (items.length === 0) return null;
+  return (
+    <View style={styles.suggestions}>
+      <Text style={styles.emptyText}>{t("didYouMean")}</Text>
+      {items.map((item) => (
+        <Pressable
+          key={item.id}
+          accessibilityRole="button"
+          onPress={() => openBook("/", item.id)}
+          style={({ pressed }) => [
+            styles.emptyAction,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={styles.emptyActionText}>{item.title}</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -254,6 +321,14 @@ const styles = StyleSheet.create({
     color: colors.inkMuted,
     textAlign: "center",
   },
+  suggestions: { marginVertical: 8, alignItems: "center" },
   emptyAction: { minHeight: 44, justifyContent: "center" },
-  emptyActionText: { fontSize: 14, fontWeight: "600", color: colors.accent },
+  emptyActionText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.accent,
+    textAlign: "center",
+  },
+  emptyActionDisabled: { color: colors.control },
+  pressed: { opacity: 0.7 },
 });
