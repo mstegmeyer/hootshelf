@@ -169,6 +169,77 @@ test("long loans stand out and a loan from today says today", async ({
   await expect(longBorrowed.locator("..")).toHaveText("61 days");
 });
 
+test("copying a reminder to ask for a lent book back", async ({
+  page,
+  context,
+  baseURL,
+}, testInfo) => {
+  // Only Chromium lets a test grant clipboard access.
+  test.skip(testInfo.project.name !== "desktop", "needs clipboard access");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: new URL(baseURL ?? "").origin,
+  });
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena K." });
+  await createBook(page, {
+    title: "Klara and the Sun",
+    borrowedFrom: { name: "Sophie" },
+    borrowedOn: "2026-10-28",
+  });
+  await page.goto("/loans");
+
+  await section(page, /^Lent out/)
+    .getByRole("button", { name: "More for Dune" })
+    .click();
+  await page.getByRole("menuitem", { name: "Copy reminder" }).click();
+  await expect(toasts(page)).toContainText("Reminder copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "Hi Lena K., do you still have my copy of “Dune”? No rush, I'd just love it back when you're done.",
+  );
+
+  // A borrowed book is not ours to ask back.
+  await page.keyboard.press("Escape");
+  await section(page, /^Borrowed/)
+    .getByRole("button", { name: "More for Klara and the Sun" })
+    .click();
+  await expect(page.getByRole("menuitem", { name: "Edit loan" })).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Copy reminder" }),
+  ).toHaveCount(0);
+});
+
+test("without a clipboard the reminder shows, selected to copy", async ({
+  page,
+}) => {
+  // Plain http on the LAN has no clipboard.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async () => {
+          throw new Error("Not allowed");
+        },
+      },
+    });
+  });
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Momo", copy: {} });
+  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena" });
+  await page.goto("/loans");
+
+  await section(page, /^Lent out/)
+    .getByRole("button", { name: "More for Momo" })
+    .click();
+  await page.getByRole("menuitem", { name: "Copy reminder" }).click();
+  await expect(toasts(page)).toContainText("could not be copied");
+  const dialog = page.getByRole("dialog", { name: "Reminder for Lena" });
+  const text = dialog.getByLabel("Text to send");
+  await expect(text).toBeFocused();
+  await expect(text).toHaveValue(
+    "Hi Lena, do you still have my copy of “Momo”? No rush, I'd just love it back when you're done.",
+  );
+});
+
 test("lending a book from the loans page", async ({ page }) => {
   await setupAdmin(page);
   await createContact(page, "Tobias");

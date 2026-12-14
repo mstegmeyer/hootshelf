@@ -75,6 +75,7 @@ export default {
   menu: {
     label: "Mehr zu {{title}}",
     edit: "Ausleihe bearbeiten",
+    copyReminder: "Erinnerung kopieren",
     delete: "Ausleihe löschen",
   },
   edit: {
@@ -83,6 +84,14 @@ export default {
     endedOn: "Zurückgegeben am",
     note: "Notiz",
     save: "Speichern",
+  },
+  reminder: {
+    text: "Hallo {{name}}, hast du mein Exemplar von „{{title}}“ noch? Keine Eile, ich hätte es nur gern zurück, wenn du damit fertig bist.",
+    copied: "Erinnerung kopiert",
+    copyFailed:
+      "Die Erinnerung konnte nicht kopiert werden. Der Text ist markiert, kopiere ihn selbst.",
+    title: "Erinnerung an {{name}}",
+    label: "Text zum Weitergeben",
   },
   delete: {
     title: "Diese Ausleihe löschen?",

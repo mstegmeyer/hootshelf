@@ -69,6 +69,7 @@ const loans = {
   menu: {
     label: "More for {{title}}",
     edit: "Edit loan",
+    copyReminder: "Copy reminder",
     delete: "Delete loan",
   },
   edit: {
@@ -77,6 +78,14 @@ const loans = {
     endedOn: "Returned on",
     note: "Note",
     save: "Save",
+  },
+  reminder: {
+    text: "Hi {{name}}, do you still have my copy of “{{title}}”? No rush, I'd just love it back when you're done.",
+    copied: "Reminder copied",
+    copyFailed:
+      "The reminder could not be copied. The text is selected, so copy it yourself.",
+    title: "Reminder for {{name}}",
+    label: "Text to send",
   },
   delete: {
     title: "Delete this loan?",

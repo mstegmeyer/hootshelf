@@ -1,7 +1,7 @@
 import { todayIso } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -105,12 +105,32 @@ export function ReturnDialog({
   );
 }
 
-/** A loan row's menu for corrections: edit or delete the loan. */
+/**
+ * A loan row's menu: a reminder to copy for a book lent out, and
+ * corrections (edit or delete the loan).
+ */
 export function LoanMenu({ loan }: { loan: Loan }) {
   const { t } = useTranslation("loans");
-  const [dialog, setDialog] = useState<"edit" | "delete">();
+  const toast = useToast();
+  const [dialog, setDialog] = useState<"edit" | "delete" | "reminder">();
   const onOpenChange = (open: boolean) => {
     if (!open) setDialog(undefined);
+  };
+  const asksBack = loan.direction === "lent" && !loan.endedOn;
+  const reminder = t("reminder.text", {
+    name: loan.contact.name,
+    title: loan.book.title,
+  });
+
+  const copyReminder = async () => {
+    try {
+      await navigator.clipboard.writeText(reminder);
+      toast({ message: t("reminder.copied") });
+    } catch {
+      // No clipboard outside a secure context, such as plain http on the LAN.
+      setDialog("reminder");
+      toast({ message: t("reminder.copyFailed") });
+    }
   };
 
   return (
@@ -123,6 +143,11 @@ export function LoanMenu({ loan }: { loan: Loan }) {
           <MoreHorizontal aria-hidden size={18} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {asksBack && (
+            <DropdownMenuItem onSelect={() => void copyReminder()}>
+              {t("menu.copyReminder")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => setDialog("edit")}>
             {t("menu.edit")}
           </DropdownMenuItem>
@@ -141,7 +166,59 @@ export function LoanMenu({ loan }: { loan: Loan }) {
         open={dialog === "delete"}
         onOpenChange={onOpenChange}
       />
+      {asksBack && (
+        <ReminderDialog
+          name={loan.contact.name}
+          text={reminder}
+          open={dialog === "reminder"}
+          onOpenChange={onOpenChange}
+        />
+      )}
     </>
+  );
+}
+
+/** Shows the reminder selected, to copy by hand where copying failed. */
+function ReminderDialog({
+  name,
+  text,
+  open,
+  onOpenChange,
+}: {
+  name: string;
+  text: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation(["loans", "common"]);
+  const messageId = useId();
+  const message = useRef<HTMLTextAreaElement>(null);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title={t("reminder.title", { name })}
+        closeLabel={t("common:form.cancel")}
+        initialFocus={message}
+      >
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor={messageId}
+            className="font-semibold text-[13px] leading-[18px]"
+          >
+            {t("reminder.label")}
+          </label>
+          <textarea
+            ref={message}
+            id={messageId}
+            readOnly
+            rows={4}
+            value={text}
+            onFocus={(event) => event.currentTarget.select()}
+            className="resize-none rounded-lg border border-border bg-ground px-3 py-2 text-ink text-sm"
+          />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
