@@ -61,7 +61,7 @@ function CoverGrid({ items }: { items: ReadingItem[] }) {
           >
             {waiting.readings.has(item.id) && <WaitingMark iconOnly />}
           </BookCover>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={styles.title} numberOfLines={2}>
             {item.book.title}
           </Text>
           <Text style={styles.author} numberOfLines={1}>
@@ -134,7 +134,13 @@ export function WantSection({ reach }: { reach: "within" | "wishlist" }) {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: gap, rowGap: 20 },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "flex-start",
+    columnGap: gap,
+    rowGap: 20,
+  },
   pressed: { opacity: 0.7 },
   title: {
     marginTop: 8,
