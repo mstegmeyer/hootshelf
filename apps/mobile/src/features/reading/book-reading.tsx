@@ -300,7 +300,10 @@ function StatusBody({
   }
 }
 
-/** The rating of a finished book, chosen with a tap, and its note. */
+/**
+ * The rating of a finished book, chosen with a tap, and its note, written in
+ * the `/review-note` sheet.
+ */
 function Review({
   book,
   current,
@@ -325,7 +328,18 @@ function Review({
   return (
     <View style={styles.review}>
       <StarPicker rating={current.rating} onChange={rate} />
-      {current.note && <Text style={styles.info}>{current.note}</Text>}
+      {current.note && <Text style={styles.note}>{current.note}</Text>}
+      <View style={styles.noteAction}>
+        <TextButton
+          label={t(current.note ? "review.editNote" : "review.addNote")}
+          onPress={() =>
+            router.push({
+              pathname: "/review-note",
+              params: { bookId: book.id },
+            })
+          }
+        />
+      </View>
       <Text style={styles.info}>{t("review.visible")}</Text>
       <RefusalText message={refusal && refusalMessage(refusal)} />
     </View>
@@ -495,6 +509,8 @@ const styles = StyleSheet.create({
   },
   dateText: { flexShrink: 1 },
   review: { gap: 6 },
+  note: { fontSize: 15, lineHeight: 22, color: colors.ink },
+  noteAction: { alignItems: "flex-start" },
   progress: { gap: 8 },
   progressLine: {
     flexDirection: "row",
