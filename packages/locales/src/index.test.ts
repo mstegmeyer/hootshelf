@@ -1,4 +1,5 @@
 import { readdirSync } from "node:fs";
+import { commonLanguages } from "@hootshelf/core";
 import { describe, expect, it } from "vitest";
 import { type Language, languages, resources } from "./index.ts";
 import { resources as webResources } from "./web.ts";
@@ -169,6 +170,22 @@ describe("translation integrity", () => {
           resources[language] as TranslationTree,
         ),
       ).toEqual([]);
+    },
+  );
+
+  it.each(languageCodes)(
+    "names every common book language in %s",
+    (language) => {
+      const names = resources[language].books.languages as Record<
+        string,
+        string
+      >;
+      for (const code of commonLanguages) {
+        expect(
+          names[code]?.trim().length,
+          `${language}: ${code}`,
+        ).toBeGreaterThan(0);
+      }
     },
   );
 
