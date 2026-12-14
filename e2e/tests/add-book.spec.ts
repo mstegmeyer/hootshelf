@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { createBook, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 import { dnbOnlyIsbn, unknownIsbn, unreachableIsbn } from "../metadata-stub.ts";
+import { toasts } from "../toast.ts";
 
 // The metadata stub answers with recorded catalogue data: 9780140328721 is
 // "Fantastic Mr. Fox", 9780547928227 "The Hobbit", 9783257229530 "Der Vorleser".
@@ -55,6 +56,23 @@ test("adding a book by ISBN into the library", async ({ page }) => {
     copies: [{ location: { path: ["Home"] } }],
   });
   expect(book.coverUrl).not.toBeNull();
+});
+
+test("the confirmation after adding opens the book", async ({ page }) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await lookUp(dialog, "9780140328721");
+  await expect(dialog).toContainText("Fantastic Mr. Fox");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(toasts(page)).toContainText("Added “Fantastic Mr. Fox”");
+  await toasts(page).getByRole("button", { name: "Open" }).click();
+  const book = await bookWithIsbn(page, "9780140328721");
+  await expect(page).toHaveURL(new RegExp(`/books/${book.id}$`));
+  await expect(
+    page.getByRole("heading", { name: "Fantastic Mr. Fox", level: 1 }),
+  ).toBeVisible();
 });
 
 test("a book only the DNB knows arrives with its cover", async ({ page }) => {

@@ -49,6 +49,8 @@ export default {
     submit: "Hinzufügen",
     submitNext: "Hinzufügen und nächstes",
     added: "„{{title}}“ wurde hinzugefügt.",
+    toast: "„{{title}}“ hinzugefügt",
+    open: "Öffnen",
     statusKept:
       "„{{title}}“ hat bereits einen Lesestatus von dir. Der bleibt, wie er ist.",
     close: "Schließen",

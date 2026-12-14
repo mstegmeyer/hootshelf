@@ -49,6 +49,15 @@ export const fromCandidate = (candidate: Candidate): BookPayload => ({
 
 export type AddBookFlow = ReturnType<typeof useAddBook>;
 
+/** A book that was added, with the confirmation to show. */
+export type Added = {
+  bookId: string;
+  title: string;
+  /** The book was on the user's list already and kept its reading status. */
+  statusKept: boolean;
+  message: string;
+};
+
 /**
  * The ownership (with the remembered shelf) and saving: either creating a new
  * book (`POST /books`) or adding to a matched book through that book's own
@@ -63,7 +72,7 @@ export function useAddBook({
   own?: OwnershipKind;
   /** An e-book or audiobook the book is added with, instead of an ownership. */
   file?: Staged;
-  onAdded: (message: string) => void;
+  onAdded: (added: Added) => void;
 }) {
   const { t } = useTranslation("books");
   const queryClient = useQueryClient();
@@ -92,11 +101,11 @@ export function useAddBook({
     return true;
   };
 
-  const finish = async (message: string) => {
+  const finish = async (added: Added) => {
     if (file) forgetUpload(file.id);
     localStorage.setItem(lastLocationKey, current.locationId);
     await invalidate(queryClient, "bookAdded");
-    onAdded(message);
+    onAdded(added);
   };
 
   const save = useMutation({
@@ -111,7 +120,7 @@ export function useAddBook({
           }),
         );
         if (request.cover) await uploadCover(book.id, request.cover);
-        return { title: book.title, statusKept: false };
+        return { bookId: book.id, title: book.title, statusKept: false };
       }
 
       const plan = planAddToMatch(request.match, {
@@ -135,7 +144,11 @@ export function useAddBook({
           action.upload,
           action.replace,
         );
-        return { title: updated.title, statusKept: false };
+        return {
+          bookId: action.bookId,
+          title: updated.title,
+          statusKept: false,
+        };
       }
       if (action.kind === "copy") {
         const updated = await unwrap(
@@ -144,7 +157,11 @@ export function useAddBook({
             json: { locationId: action.locationId, format: action.format },
           }),
         );
-        return { title: updated.title, statusKept: false };
+        return {
+          bookId: action.bookId,
+          title: updated.title,
+          statusKept: false,
+        };
       }
       if (action.kind === "borrowed") {
         await unwrap(
@@ -156,7 +173,11 @@ export function useAddBook({
             },
           }),
         );
-        return { title: request.match.book.title, statusKept: false };
+        return {
+          bookId: request.match.book.id,
+          title: request.match.book.title,
+          statusKept: false,
+        };
       }
       if (action.kind === "want") {
         try {
@@ -170,20 +191,37 @@ export function useAddBook({
               },
             }),
           );
-          return { title: request.match.book.title, statusKept: false };
+          return {
+            bookId: request.match.book.id,
+            title: request.match.book.title,
+            statusKept: false,
+          };
         } catch (error) {
           if (error instanceof ApiError && error.code === "reading_changed") {
-            return { title: request.match.book.title, statusKept: true };
+            return {
+              bookId: request.match.book.id,
+              title: request.match.book.title,
+              statusKept: true,
+            };
           }
           throw error;
         }
       }
-      return { title: request.match.book.title, statusKept: true };
+      return {
+        bookId: request.match.book.id,
+        title: request.match.book.title,
+        statusKept: true,
+      };
     },
-    onSuccess: ({ title, statusKept }) =>
-      finish(
-        statusKept ? t("add.statusKept", { title }) : t("add.added", { title }),
-      ),
+    onSuccess: ({ bookId, title, statusKept }) =>
+      finish({
+        bookId,
+        title,
+        statusKept,
+        message: statusKept
+          ? t("add.statusKept", { title })
+          : t("add.added", { title }),
+      }),
   });
 
   return {

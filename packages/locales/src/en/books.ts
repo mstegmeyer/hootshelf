@@ -47,6 +47,8 @@ const books = {
     submit: "Add",
     submitNext: "Add and enter next",
     added: "“{{title}}” was added.",
+    toast: "Added “{{title}}”",
+    open: "Open",
     statusKept:
       "“{{title}}” already has a reading status of yours, so that was left as it is.",
     close: "Close",

@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Field, FormError } from "../../components/ui/field";
+import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
@@ -41,6 +42,7 @@ export function ReturnDialog({
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [endedOn, setEndedOn] = useState(() => todayIso());
+  const toast = useToast();
 
   const markReturned = useMutation({
     mutationFn: async () =>
@@ -52,6 +54,7 @@ export function ReturnDialog({
       ),
     onSuccess: async () => {
       await refreshLoans(queryClient);
+      toast({ message: t("return.done") });
       setOpen(false);
     },
   });
