@@ -1,4 +1,4 @@
-import { listeningChart, toIsoDate } from "@hootshelf/core";
+import { isLessThanOne, listeningChart, toIsoDate } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,6 +27,9 @@ import { Card } from "./card.tsx";
 import { MonthChart } from "./month-chart.tsx";
 
 const household = "household";
+
+/** One minute in milliseconds, the unit of a listening tile. */
+const minuteMs = 60_000;
 
 /** One person's or the household's reading in a year, as the web's Statistics page at phone width. */
 export function StatisticsScreen() {
@@ -57,6 +60,10 @@ function StatisticsPage() {
     statistics(db, who === household ? undefined : who, year, todayIso),
   );
   const listening = stats && listeningChart(stats.timePerMonth);
+  const pagesUnderOne =
+    !!stats && isLessThanOne(stats.pagesRead, stats.pagesPerDay, 1);
+  const timeUnderOne =
+    !!stats && isLessThanOne(stats.timeListened, stats.timePerDay, minuteMs);
 
   const me = members.find((member) => member.id === userId);
   const choices = [
@@ -123,15 +130,23 @@ function StatisticsPage() {
               />
               <Tile
                 label={t("tiles.pagesPerDay")}
-                value={format.number(stats.pagesPerDay)}
+                value={
+                  pagesUnderOne
+                    ? t("tiles.underOne")
+                    : format.number(stats.pagesPerDay)
+                }
               />
               {listening && (
                 <Tile
                   label={t("tiles.timeListened")}
                   value={format.length(stats.timeListened)}
-                  note={t("tiles.perDay", {
-                    value: format.length(stats.timePerDay),
-                  })}
+                  note={
+                    timeUnderOne
+                      ? t("tiles.perDayUnderOne")
+                      : t("tiles.perDay", {
+                          value: format.length(stats.timePerDay),
+                        })
+                  }
                 />
               )}
               <Tile
