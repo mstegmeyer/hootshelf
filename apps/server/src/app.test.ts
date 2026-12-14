@@ -19,6 +19,8 @@ function webApp() {
   writeFileSync(join(dir, "index.html"), "<!doctype html><title>Hootshelf");
   writeFileSync(join(dir, "assets", "index-abc123.js"), "console.log(1)");
   writeFileSync(join(dir, "favicon.svg"), "<svg/>");
+  writeFileSync(join(dir, "manifest.webmanifest"), "{}");
+  writeFileSync(join(dir, "apple-touch-icon.png"), "png");
   return dir;
 }
 
@@ -115,7 +117,20 @@ describe("the web app", () => {
     );
     const icon = await app.request("/favicon.svg");
     expect(icon.status).toBe(200);
-    expect(icon.headers.get("cache-control")).toBeNull();
+    expect(icon.headers.get("cache-control")).toBe("public, max-age=86400");
+  });
+
+  it("serves the manifest and icons without sign-in, for a day", async () => {
+    const { app } = production();
+    const manifest = await app.request("/manifest.webmanifest");
+    expect(manifest.status).toBe(200);
+    expect(manifest.headers.get("content-type")).toContain(
+      "application/manifest+json",
+    );
+    expect(manifest.headers.get("cache-control")).toBe("public, max-age=86400");
+    const touch = await app.request("/apple-touch-icon.png");
+    expect(touch.status).toBe(200);
+    expect(touch.headers.get("content-type")).toBe("image/png");
   });
 
   it("answers 404 for a missing asset, not the page", async () => {

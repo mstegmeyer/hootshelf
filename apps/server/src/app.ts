@@ -113,6 +113,13 @@ export function createApp(deps: Deps) {
       // The page names the current build's assets, so it is asked for again.
       if (c.res.headers.get("content-type")?.startsWith("text/html")) {
         c.res.headers.set("cache-control", "no-cache");
+      } else if (c.res.ok) {
+        // The icons and the manifest keep their names across builds: a day
+        // without asking again, so a change reaches phones the next day.
+        c.res.headers.set("cache-control", "public, max-age=86400");
+        if (c.req.path.endsWith(".webmanifest")) {
+          c.res.headers.set("content-type", "application/manifest+json");
+        }
       }
     });
     app.get("*", serveStatic({ root }));
