@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, rename, rm, rmdir } from "node:fs/promises";
+import { cp, lstat, mkdir, readdir, rename, rm, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
@@ -18,6 +18,75 @@ import {
 import { assertNotInLibrary, type Staged, stagedCover } from "./staged.ts";
 
 const reservedTopLevel = [importFolder, uploadsFolder];
+const replacedPrefix = ".replaced-";
+
+const fsErrorCode = (error: unknown) =>
+  error && typeof error === "object" && "code" in error
+    ? (error as { code?: unknown }).code
+    : undefined;
+
+/** Verifies every entry in `from` was copied to `to` with matching type and size. */
+async function verifyCopy(from: string, to: string): Promise<void> {
+  const src = await lstat(from);
+  const dst = await lstat(to);
+  if (src.isDirectory()) {
+    if (!dst.isDirectory()) {
+      throw new Error(`Copy verification failed: ${to} is not a directory`);
+    }
+    for (const name of await readdir(from)) {
+      await verifyCopy(join(from, name), join(to, name));
+    }
+    return;
+  }
+  if (src.isSymbolicLink()) {
+    if (!dst.isSymbolicLink()) {
+      throw new Error(`Copy verification failed: ${to} is not a symlink`);
+    }
+    return;
+  }
+  if (!dst.isFile() || dst.size !== src.size) {
+    throw new Error(
+      `Copy verification failed: ${to} size ${dst.size} != ${src.size}`,
+    );
+  }
+}
+
+/**
+ * Moves a file or directory from `from` to `to`. Tries an atomic `rename`
+ * first and falls back to recursive copy, verification and removal on `EXDEV`
+ * so staging or a bind-mounted `_import` works across filesystems.
+ */
+export async function movePath(
+  from: string,
+  to: string,
+  renameImpl: typeof rename = rename,
+): Promise<void> {
+  try {
+    await renameImpl(from, to);
+    return;
+  } catch (error) {
+    if (fsErrorCode(error) !== "EXDEV") throw error;
+  }
+  try {
+    await cp(from, to, { recursive: true, force: false, errorOnExist: true });
+    await verifyCopy(from, to);
+  } catch (error) {
+    await rm(to, { recursive: true, force: true }).catch(() => {});
+    throw error;
+  }
+  await rm(from, { recursive: true, force: true });
+}
+
+/** Removes leftover `.replaced-*` directories left behind by a crash. */
+export async function removeOrphanedReplaced(
+  paths: Pick<Paths, "audiobookDir">,
+) {
+  const names = await readdir(paths.audiobookDir).catch(() => [] as string[]);
+  for (const name of names) {
+    if (!name.startsWith(replacedPrefix)) continue;
+    await rm(join(paths.audiobookDir, name), { recursive: true, force: true });
+  }
+}
 
 /**
  * `<Sort as>/<title>`, with " (2)", " (3)" … when another audiobook has the
@@ -83,14 +152,14 @@ async function moveIn(audiobookDir: string, staged: Staged, path: string) {
   const destination = join(audiobookDir, path);
   await mkdir(dirname(destination), { recursive: true });
   if (!staged.single) {
-    await rename(staged.root, destination);
-    return () => rename(destination, staged.root);
+    await movePath(staged.root, destination);
+    return () => movePath(destination, staged.root);
   }
   const name = staged.name;
   await mkdir(destination);
-  await rename(join(staged.root, name), join(destination, name));
+  await movePath(join(staged.root, name), join(destination, name));
   return async () => {
-    await rename(join(destination, name), join(staged.root, name));
+    await movePath(join(destination, name), join(staged.root, name));
     await rmdir(destination);
   };
 }
@@ -120,9 +189,11 @@ export async function storeAudiobook(
   // The replaced folder steps aside first, so a new one may take its name.
   const aside =
     existing && existsSync(join(audiobookDir, existing.path))
-      ? join(audiobookDir, `.replaced-${randomUUID()}`)
+      ? join(audiobookDir, `${replacedPrefix}${randomUUID()}`)
       : null;
-  if (aside && existing) await rename(join(audiobookDir, existing.path), aside);
+  if (aside && existing) {
+    await movePath(join(audiobookDir, existing.path), aside);
+  }
 
   const path = freeFolder(db, audiobookDir, target, existing);
   let moveBack: (() => Promise<void>) | undefined;
@@ -193,7 +264,7 @@ export async function storeAudiobook(
   } catch (error) {
     await moveBack?.().catch(() => {});
     if (aside && existing) {
-      await rename(aside, join(audiobookDir, existing.path)).catch(() => {});
+      await movePath(aside, join(audiobookDir, existing.path)).catch(() => {});
     }
     await removeEmptyAuthorFolder(audiobookDir, path);
     throw error;
@@ -227,7 +298,7 @@ export async function moveAudiobook(
   const path = freeFolder(db, audiobookDir, findBook(db, bookId), file);
   if (path === file.path) return;
   await mkdir(dirname(join(audiobookDir, path)), { recursive: true });
-  await rename(join(audiobookDir, file.path), join(audiobookDir, path));
+  await movePath(join(audiobookDir, file.path), join(audiobookDir, path));
   db.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
   await removeEmptyAuthorFolder(audiobookDir, file.path);
 }

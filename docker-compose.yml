@@ -24,5 +24,6 @@ services:
 
 volumes:
   library-data:
+  # Holds /ebook; key kept as library-files so existing installs keep their volume.
   library-files:
   library-audiobooks:

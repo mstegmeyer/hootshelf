@@ -4,12 +4,16 @@ import { createAuth } from "./auth.ts";
 import { systemClock } from "./clock.ts";
 import { demoRequested, loadConfig, loadPaths, version } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
+import { removeOrphanedReplaced } from "./features/audiobooks/store.ts";
 import { estimateMissingPageCountsOnce } from "./features/books/files.ts";
 import { addDemoCovers } from "./features/demo/covers.ts";
 import { serverToday } from "./features/demo/dates.ts";
 import { forgetDemo, resetForDemo } from "./features/demo/reset.ts";
 import { seedDemo } from "./features/demo/seed.ts";
-import { removeLegacyUploadsOnce } from "./features/uploads/service.ts";
+import {
+  deleteStaleUploads,
+  removeLegacyUploadsOnce,
+} from "./features/uploads/service.ts";
 
 const paths = loadPaths();
 // Before loadConfig, which would create files an unmarked folder must not get.
@@ -33,6 +37,12 @@ void estimateMissingPageCountsOnce(db, paths).catch((error) =>
 );
 void removeLegacyUploadsOnce(db, paths).catch((error) =>
   console.warn(`Legacy uploads folder not removed: ${error}`),
+);
+await deleteStaleUploads(paths, clock).catch((error) =>
+  console.warn(`Stale uploads not cleaned: ${error}`),
+);
+await removeOrphanedReplaced(paths).catch((error) =>
+  console.warn(`Orphaned replaced folders not cleaned: ${error}`),
 );
 
 const server = serve(

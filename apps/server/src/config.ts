@@ -72,6 +72,7 @@ export type Config = {
 };
 
 export function loadPaths(env: Env = process.env): Paths {
+  // Hard-fail guard for installs upgrading from 0.3 or earlier (LIBRARY_DIR -> EBOOK_DIR).
   if (env.LIBRARY_DIR && !env.EBOOK_DIR) {
     throw new Error(
       "LIBRARY_DIR is now EBOOK_DIR: rename the setting. Audiobooks go to AUDIOBOOK_DIR.",

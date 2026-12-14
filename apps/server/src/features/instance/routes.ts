@@ -25,11 +25,22 @@ export function createInstanceRoutes() {
         responses: {
           200: json(
             z.object({ status: z.literal("ok"), version: z.string() }),
-            "The server is up",
+            "The server is up and the database is reachable",
+          ),
+          503: json(
+            z.object({ status: z.literal("error") }),
+            "The database is not reachable",
           ),
         },
       }),
-      (c) => c.json({ status: "ok" as const, version }, 200),
+      (c) => {
+        try {
+          c.var.db.$client.prepare("select 1").get();
+        } catch {
+          return c.json({ status: "error" as const }, 503);
+        }
+        return c.json({ status: "ok" as const, version }, 200);
+      },
     )
     .openapi(
       createRoute({
