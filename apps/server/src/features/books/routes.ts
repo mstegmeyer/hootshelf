@@ -26,7 +26,9 @@ import {
   getBook,
   librarySummary,
   listLibrary,
+  maxSuggestions,
   removeCopy,
+  suggestBooks,
   updateBook,
   updateCopy,
 } from "./service.ts";
@@ -324,6 +326,32 @@ export const booksRoutes = createRouter()
       },
     }),
     (c) => c.json(librarySummary(c.var.db), 200),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/suggestions",
+      tags: ["Books"],
+      summary: "Suggest books close to a search",
+      description: `Books the household owns whose title or authors come close to \`q\`, for a library search with a typo: every word of three or more letters must be near a word of the book's title or authors (exactly for three letters, one edit for four to seven, two for eight or more; the last word may also be the start of one), in any order. Best first, at most ${maxSuggestions}; books that \`GET /books\` finds with \`q\` are left out.`,
+      request: {
+        query: z.object({
+          q: z.string().openapi({ description: "The search" }),
+        }),
+      },
+      responses: {
+        200: json(
+          z.object({ items: z.array(LibraryItem) }),
+          "The close books, best first",
+        ),
+        ...errors,
+      },
+    }),
+    (c) =>
+      c.json(
+        suggestBooks(c.var.db, c.var.user.id, c.req.valid("query").q),
+        200,
+      ),
   )
   .openapi(
     createRoute({

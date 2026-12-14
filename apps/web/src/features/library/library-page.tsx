@@ -38,7 +38,7 @@ import { useSortedGenres } from "../genres/queries";
 import { formatPath, locationsQuery } from "../locations/queries";
 import { BookGrid, BookList } from "./book-views";
 import { GettingStarted } from "./getting-started";
-import { libraryQuery, summaryQuery } from "./queries";
+import { libraryQuery, suggestionsQuery, summaryQuery } from "./queries";
 import { forgetOpenedBook, rememberLibrary } from "./return-to-library";
 import {
   availabilities,
@@ -296,6 +296,7 @@ export function LibraryPage() {
                 <Link to="/library" search={{}} className="font-semibold">
                   {t("clearFilters")}
                 </Link>
+                {filters.q && <Suggestions q={filters.q} />}
                 {filters.q && (
                   <Link
                     to="/library"
@@ -341,6 +342,32 @@ export function LibraryPage() {
         </p>
       )}
     </>
+  );
+}
+
+/** "Did you mean": books close to a search with a typo, if any. */
+function Suggestions({ q }: { q: string }) {
+  const { t } = useTranslation("library");
+  const headingId = useId();
+  const { data } = useQuery(suggestionsQuery(q));
+  if (!data?.items.length) return null;
+  return (
+    <section aria-labelledby={headingId} className="my-2">
+      <p id={headingId}>{t("didYouMean")}</p>
+      <ul className="mt-1 flex flex-col items-center gap-1">
+        {data.items.map((item) => (
+          <li key={item.id}>
+            <Link
+              to="/books/$bookId"
+              params={{ bookId: item.id }}
+              className="font-semibold"
+            >
+              {item.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
