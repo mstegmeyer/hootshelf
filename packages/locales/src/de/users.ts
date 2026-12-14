@@ -22,6 +22,7 @@ export default {
   detailsEmail: "E-Mail",
   detailsPassword: "Passwort",
   detailsCopy: "Kopieren",
+  detailsShare: "Teilen",
   detailsCopied: "Anmeldedaten kopiert",
   detailsCopyFailed:
     "Die Anmeldedaten konnten nicht kopiert werden. Der Text ist markiert, kopiere ihn selbst.",

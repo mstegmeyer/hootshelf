@@ -3,74 +3,76 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text } from "react-native";
-import { Field, PrimaryButton, TextButton } from "../connect/form-controls.tsx";
+import { PrimaryButton, TextButton } from "../connect/form-controls.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { useServerReachable } from "../sync/refresh.ts";
+import { PasswordField, SignInDetailsSheet } from "./sign-in-details.tsx";
 
 /** A new password for another user, who is then signed out everywhere. */
 export function ResetPasswordSheet() {
-  const { id, name } = useLocalSearchParams<{ id: string; name: string }>();
+  const { id, name, email } = useLocalSearchParams<{
+    id: string;
+    name: string;
+    email: string;
+  }>();
   const { t } = useTranslation(["users", "common"]);
   const errorMessage = useErrorMessage();
   const reachable = useServerReachable();
   const [password, setPassword] = useState("");
 
   const reset = useMutation({
-    mutationFn: () =>
+    mutationFn: (nextPassword: string) =>
       callServer((api) =>
         api.users[":id"].password.$put({
           param: { id },
-          json: { password },
+          json: { password: nextPassword },
         }),
       ),
   });
+
+  if (reset.isSuccess) {
+    return (
+      <SignInDetailsSheet
+        name={name}
+        email={email}
+        password={reset.variables}
+        notice={t("resetDone", { name })}
+        onDone={() => router.back()}
+      />
+    );
+  }
 
   return (
     <SheetContent
       title={t("resetTitle", { name })}
       footer={
-        reset.isSuccess ? (
-          <PrimaryButton label={t("done")} onPress={() => router.back()} />
-        ) : (
-          <>
-            {!reachable && <NeedsServerHint />}
-            <RefusalText
-              message={reset.error ? errorMessage(reset.error) : null}
-            />
-            <PrimaryButton
-              label={t("common:form.save")}
-              busy={reset.isPending}
-              disabled={password.length < 8 || !reachable}
-              onPress={() => reset.mutate()}
-            />
-            <TextButton
-              label={t("common:form.cancel")}
-              onPress={() => router.back()}
-            />
-          </>
-        )
-      }
-    >
-      {reset.isSuccess ? (
-        <Text accessibilityRole="alert">{t("resetDone", { name })}</Text>
-      ) : (
         <>
-          <Text>{t("resetSignsOut", { name })}</Text>
-          <Field
-            label={t("newPassword")}
-            hint={t("common:form.passwordHint")}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            maxLength={128}
-            textContentType="newPassword"
-            autoComplete="new-password"
-            autoFocus
+          {!reachable && <NeedsServerHint />}
+          <RefusalText
+            message={reset.error ? errorMessage(reset.error) : null}
+          />
+          <PrimaryButton
+            label={t("common:form.save")}
+            busy={reset.isPending}
+            disabled={password.length < 8 || !reachable}
+            onPress={() => reset.mutate(password)}
+          />
+          <TextButton
+            label={t("common:form.cancel")}
+            onPress={() => router.back()}
           />
         </>
-      )}
+      }
+    >
+      <Text>{t("resetSignsOut", { name })}</Text>
+      <PasswordField
+        label={t("newPassword")}
+        value={password}
+        onChangeText={setPassword}
+        autoFocus
+      />
     </SheetContent>
   );
 }
