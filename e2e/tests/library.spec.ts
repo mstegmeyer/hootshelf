@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { createBook, createLocation } from "../catalogue.ts";
+import { createBook, createCopy, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 import { setStatus } from "../reading.ts";
 import { toasts } from "../toast.ts";
@@ -363,7 +363,7 @@ test("several books move to another place and take a genre in one go", async ({
     );
   }
 
-  await bar.getByRole("button", { name: "Move…" }).click();
+  await bar.getByRole("button", { name: "Move…", exact: true }).click();
   const move = page.getByRole("dialog", { name: "Move books" });
   await move.getByLabel("Move to").selectOption({ label: "Study" });
   await move.getByRole("button", { name: "Move", exact: true }).click();
@@ -402,4 +402,40 @@ test("several books move to another place and take a genre in one go", async ({
   }
   await expect(books).toHaveCount(2);
   await expect(books).toContainText(["Emma", "Dune"]);
+});
+
+test("selected books leave the library in one step and stay in the reading histories", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await createCopy(page, dune.id);
+  const emma = await createBook(page, { title: "Emma", copy: {} });
+  await setStatus(page.request, emma.id, "reading");
+  await createBook(page, { title: "Ulysses", copy: {} });
+  await page.goto("/library");
+  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
+  await expect(books).toHaveCount(3);
+  const bar = page.getByRole("region", { name: "Selected books" });
+
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Dune" }).check();
+  await page.getByRole("checkbox", { name: "Emma" }).check();
+  await bar.getByRole("button", { name: "Remove…" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Remove 2 books from the library?",
+  });
+  await expect(dialog).toContainText(
+    "Removes 2 books from the library. Also removed: 3 copies.",
+  );
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(toasts(page)).toContainText("Removed 2 books from the library.");
+  await expect(bar).toHaveCount(0);
+  await expect(books).toHaveCount(1);
+  await expect(books).toContainText(["Ulysses"]);
+
+  await page.goto("/reading");
+  await expect(
+    page.getByRole("region", { name: "Currently reading" }),
+  ).toContainText("Emma");
 });

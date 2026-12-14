@@ -121,15 +121,19 @@ export async function openAccountMenu(page: Page) {
 }
 
 /**
- * Opens "Edit details" or "Update from the catalogue" on a book's page: a
- * header button on wider screens, an item of the "Edit" menu at phone width.
+ * Opens "Edit details", "Update from the catalogue" or "Remove from
+ * library…" on a book's page: a header button (the last in its "More actions"
+ * menu) on wider screens, an item of the "Edit" menu at phone width.
  */
 export async function openBookAction(
   page: Page,
-  name: "Edit details" | "Update from the catalogue",
+  name: "Edit details" | "Update from the catalogue" | "Remove from library…",
 ) {
   if ((page.viewportSize()?.width ?? 1280) < 768) {
     await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("menuitem", { name }).click();
+  } else if (name === "Remove from library…") {
+    await page.getByRole("button", { name: "More actions" }).click();
     await page.getByRole("menuitem", { name }).click();
   } else {
     await page.getByRole("button", { name }).click();
