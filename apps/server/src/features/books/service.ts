@@ -428,13 +428,27 @@ function currentReadings(db: Db, userId: string, bookIds: string[]) {
     .where(and(eq(reading.userId, userId), inArray(reading.bookId, bookIds)))
     .orderBy(desc(reading.createdAt), desc(reading.id))
     .all();
+  const chosen: typeof rows = [];
+  const seen = new Set<string>();
   for (const row of rows) {
-    if (latest.has(row.bookId)) continue;
-    const progress = db
-      .select(latestEntry)
-      .from(reading)
-      .where(eq(reading.id, row.id))
-      .get();
+    if (seen.has(row.bookId)) continue;
+    seen.add(row.bookId);
+    chosen.push(row);
+  }
+  if (chosen.length === 0) return latest;
+  const progressRows = db
+    .select({ id: reading.id, ...latestEntry })
+    .from(reading)
+    .where(
+      inArray(
+        reading.id,
+        chosen.map((row) => row.id),
+      ),
+    )
+    .all();
+  const progressByReading = new Map(progressRows.map((row) => [row.id, row]));
+  for (const row of chosen) {
+    const progress = progressByReading.get(row.id);
     latest.set(row.bookId, {
       status: row.status,
       page: progress?.page ?? null,

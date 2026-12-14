@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { createReadStream, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import {
   copyFile,
   mkdir,
@@ -21,11 +21,18 @@ import {
   book,
   bookFile,
   type ebookFormats,
-  type fileFormats,
   reading,
   readingProgress,
 } from "../../db/schema.ts";
 import { moveAudiobook, removeAudiobook } from "../audiobooks/store.ts";
+import {
+  type AnyFileFormat,
+  assertFormatFree,
+  findFile,
+  hashFile,
+  safeName,
+  unknownAuthorFolder,
+} from "../files/common.ts";
 import { deleteCoverFiles, readCover, saveCover } from "./covers.ts";
 import {
   EpubError,
@@ -37,7 +44,13 @@ import {
 import { deleteUnreferencedBook } from "./service.ts";
 
 export type FileFormat = (typeof ebookFormats)[number];
-export type AnyFileFormat = (typeof fileFormats)[number];
+export {
+  type AnyFileFormat,
+  assertFormatFree,
+  findFile,
+  safeName,
+  unknownAuthorFolder,
+};
 
 export const maxFileBytes = 300 * 1024 * 1024;
 
@@ -95,20 +108,29 @@ export type Upload = {
   epub: EpubMetadata | null;
 };
 
-const fileNotFound = () => new ApiError(404, "not_found", "File not found");
-
 const sha256 = (bytes: Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
 
-/** The SHA-256 and size of a file, read as a stream. */
-async function hashFile(path: string) {
-  const hash = createHash("sha256");
-  let size = 0;
-  for await (const chunk of createReadStream(path)) {
-    hash.update(chunk as Buffer);
-    size += (chunk as Buffer).length;
+/** 409 `duplicate_file` when an e-book with this hash is already in the library. */
+export function assertEbookNotInLibrary(
+  db: Pick<DbOrTx, "select">,
+  hash: string,
+) {
+  const existing = db
+    .select({ bookId: bookFile.bookId })
+    .from(bookFile)
+    .where(or(eq(bookFile.sha256, hash), eq(bookFile.uploadSha256, hash)))
+    .get();
+  if (existing) {
+    throw new ApiError(
+      409,
+      "duplicate_file",
+      "This file is already in the library",
+      {
+        bookId: existing.bookId,
+      },
+    );
   }
-  return { sha256: hash.digest("hex"), size };
 }
 
 async function startsWithPdf(path: string) {
@@ -159,71 +181,8 @@ export async function inspectFile(db: Db, path: string): Promise<Upload> {
       epub,
     };
   }
-  const hash = upload.sha256;
-  const existing = db
-    .select({ bookId: bookFile.bookId })
-    .from(bookFile)
-    .where(or(eq(bookFile.sha256, hash), eq(bookFile.uploadSha256, hash)))
-    .get();
-  if (existing) {
-    throw new ApiError(
-      409,
-      "duplicate_file",
-      "This file is already in the library",
-      {
-        bookId: existing.bookId,
-      },
-    );
-  }
+  assertEbookNotInLibrary(db, upload.sha256);
   return upload;
-}
-
-/** Refuses a second file of the same format unless it is to replace the first. */
-export function assertFormatFree(
-  db: Pick<DbOrTx, "select">,
-  bookId: string,
-  format: AnyFileFormat,
-  replace = false,
-) {
-  if (replace) return;
-  const taken = db
-    .select({ id: bookFile.id })
-    .from(bookFile)
-    .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, format)))
-    .get();
-  if (taken) {
-    throw new ApiError(
-      409,
-      "format_exists",
-      format === "audio"
-        ? "The book already has an audiobook"
-        : `The book already has a ${format.toUpperCase()} file`,
-      {
-        bookId,
-      },
-    );
-  }
-}
-
-// Characters Windows, macOS or Linux do not allow in names, and controls.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: they are what is removed
-const forbidden = /[<>:"/\\|?*\u0000-\u001f\u007f]/g;
-const reserved = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
-const maxNameLength = 100;
-export const unknownAuthorFolder = "Unknown author";
-
-/** A file or folder name that every common file system accepts. */
-export function safeName(text: string) {
-  let name = text
-    .normalize("NFC")
-    .replace(/\s+/g, " ")
-    .replace(forbidden, "_")
-    .trim();
-  name = [...name].slice(0, maxNameLength).join("");
-  // No hidden files, and Windows drops trailing dots and spaces.
-  name = name.replace(/^[.\s]+|[.\s]+$/g, "");
-  if (reserved.test(name)) name = `${name}_`;
-  return name || "_";
 }
 
 /**
@@ -575,16 +534,6 @@ export async function syncFiles(
       .run();
   }
   await moveAudiobook(db, audiobookDir, bookId);
-}
-
-export function findFile(db: Db, bookId: string, fileId: string) {
-  const file = db
-    .select()
-    .from(bookFile)
-    .where(and(eq(bookFile.id, fileId), eq(bookFile.bookId, bookId)))
-    .get();
-  if (!file) throw fileNotFound();
-  return file;
 }
 
 /**

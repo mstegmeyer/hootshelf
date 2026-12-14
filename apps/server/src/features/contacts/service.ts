@@ -37,8 +37,28 @@ export function listContacts(db: Db) {
   );
 }
 
+function assertExists(db: Db, id: string) {
+  const found = db
+    .select({ id: contact.id })
+    .from(contact)
+    .where(eq(contact.id, id))
+    .get();
+  if (!found) throw notFound();
+}
+
 function getContact(db: Db, id: string) {
-  const found = listContacts(db).find((c) => c.id === id);
+  const found = db
+    .select({
+      id: contact.id,
+      name: contact.name,
+      lent: activeLoans("lent"),
+      borrowed: activeLoans("borrowed"),
+    })
+    .from(contact)
+    .leftJoin(loan, eq(loan.contactId, contact.id))
+    .where(eq(contact.id, id))
+    .groupBy(contact.id)
+    .get();
   if (!found) throw notFound();
   return found;
 }
@@ -66,11 +86,11 @@ function assertNameFree(db: Db, name: string, id?: string) {
 export function createContact(db: Db, name: string) {
   assertNameFree(db, name);
   const created = db.insert(contact).values({ name }).returning().get();
-  return getContact(db, created.id);
+  return { id: created.id, name: created.name, lent: 0, borrowed: 0 };
 }
 
 export function renameContact(db: Db, id: string, name: string) {
-  getContact(db, id);
+  assertExists(db, id);
   assertNameFree(db, name, id);
   db.update(contact).set({ name }).where(eq(contact.id, id)).run();
   return getContact(db, id);
@@ -78,7 +98,7 @@ export function renameContact(db: Db, id: string, name: string) {
 
 /** Deletes a person unless a loan, active or finished, refers to them. */
 export function deleteContact(db: Db, id: string) {
-  getContact(db, id);
+  assertExists(db, id);
   if (countRows(db, loan, eq(loan.contactId, id))) {
     throw new ApiError(
       409,

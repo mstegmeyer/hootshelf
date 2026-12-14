@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
+import { hashFile } from "../files/common.ts";
 
 const mediaTypes: Record<string, string> = {
   ".mp3": "audio/mpeg",
@@ -46,16 +45,6 @@ export type Layout = {
   chapters: { title: string; start: number }[];
 };
 
-export function sha256OfFile(file: string) {
-  return new Promise<string>((resolve, reject) => {
-    const hash = createHash("sha256");
-    createReadStream(file)
-      .on("error", reject)
-      .on("data", (chunk) => hash.update(chunk))
-      .on("end", () => resolve(hash.digest("hex")));
-  });
-}
-
 const milliseconds = (seconds: number) => Math.round(seconds * 1000);
 
 export async function readTrack(
@@ -75,10 +64,7 @@ export async function readTrack(
       `Audio file ${path} could not be read`,
     );
   }
-  const [size, sha256] = await Promise.all([
-    stat(file).then((s) => s.size),
-    sha256OfFile(file),
-  ]);
+  const { size, sha256 } = await hashFile(file);
   const { common, format } = metadata;
   const duration =
     format.duration !== undefined && Number.isFinite(format.duration)

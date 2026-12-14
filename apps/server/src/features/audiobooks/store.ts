@@ -14,7 +14,7 @@ import {
   findFile,
   safeName,
   unknownAuthorFolder,
-} from "../books/files.ts";
+} from "../files/common.ts";
 import { assertNotInLibrary, type Staged, stagedCover } from "./staged.ts";
 
 const reservedTopLevel = [importFolder, uploadsFolder];

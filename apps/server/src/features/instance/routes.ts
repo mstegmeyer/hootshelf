@@ -8,121 +8,127 @@ import { syncFormats } from "../sync/service.ts";
 import { NewUser } from "../users/routes.ts";
 import { countUsers, createUser } from "../users/service.ts";
 
-// Serialises setup requests so two visitors cannot both become admin.
-let setupRunning = false;
 const setupDone = () =>
   new ApiError(409, "setup_done", "Setup is already complete");
 
-export const instanceRoutes = createPublicRouter()
-  .openapi(
-    createRoute({
-      method: "get",
-      path: "/health",
-      tags: ["Instance"],
-      summary: "Health check",
-      responses: {
-        200: json(
-          z.object({ status: z.literal("ok"), version: z.string() }),
-          "The server is up",
-        ),
-      },
-    }),
-    (c) => c.json({ status: "ok" as const, version }, 200),
-  )
-  .openapi(
-    createRoute({
-      method: "get",
-      path: "/instance",
-      tags: ["Instance"],
-      summary: "Instance information",
-      responses: {
-        200: json(
-          z.object({
-            setupRequired: z.boolean(),
-            version: z.string(),
-            syncFormats: z.array(z.number().int()).openapi({
-              description: "The formats `POST /sync/pull` supports",
-            }),
-            buyLink: z.boolean().openapi({
-              description:
-                "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
-            }),
-            demo: z
-              .object({
-                password: z.string(),
-                accounts: z.array(
-                  z.object({
-                    name: z.string(),
-                    email: z.string(),
-                    role: z.enum(["admin", "member"]),
-                  }),
-                ),
-              })
-              .optional()
-              .openapi({
-                description:
-                  "The demo accounts to offer on the sign-in screen; present only in demo mode",
-              }),
-          }),
-          "Whether the first admin still has to be created",
-        ),
-      },
-    }),
-    (c) =>
-      c.json(
-        {
-          setupRequired: countUsers(c.var.db) === 0,
-          version,
-          syncFormats,
-          buyLink: c.var.config.buyLink,
-          ...(c.var.config.demo && {
-            demo: {
-              password: demoPassword,
-              accounts: demoAccounts.map(({ name, email, role }) => ({
-                name,
-                email,
-                role,
-              })),
-            },
-          }),
+export function createInstanceRoutes() {
+  // Serialises setup requests so two visitors cannot both become admin.
+  let setupRunning = false;
+
+  return createPublicRouter()
+    .openapi(
+      createRoute({
+        method: "get",
+        path: "/health",
+        tags: ["Instance"],
+        summary: "Health check",
+        responses: {
+          200: json(
+            z.object({ status: z.literal("ok"), version: z.string() }),
+            "The server is up",
+          ),
         },
-        200,
-      ),
-  )
-  .openapi(
-    createRoute({
-      method: "post",
-      path: "/setup",
-      tags: ["Instance"],
-      summary: "Create the first admin and sign in",
-      description:
-        "Works only while no user exists, 409 `setup_done` after that. Sets the session cookie and returns a bearer token in the `set-auth-token` header.",
-      request: {
-        body: { content: { "application/json": { schema: NewUser } } },
-      },
-      responses: {
-        201: json(z.object({ id: z.string() }), "The admin was created"),
-        ...errors,
-      },
-    }),
-    async (c) => {
-      const input = c.req.valid("json");
-      if (setupRunning) throw setupDone();
-      setupRunning = true;
-      try {
-        if (countUsers(c.var.db) > 0) throw setupDone();
-        const admin = await createUser(c.var.auth, { ...input, role: "admin" });
-        const { headers } = await c.var.auth.api.signInEmail({
-          body: { email: input.email, password: input.password },
-          returnHeaders: true,
-        });
-        for (const cookie of headers.getSetCookie()) {
-          c.header("set-cookie", cookie, { append: true });
+      }),
+      (c) => c.json({ status: "ok" as const, version }, 200),
+    )
+    .openapi(
+      createRoute({
+        method: "get",
+        path: "/instance",
+        tags: ["Instance"],
+        summary: "Instance information",
+        responses: {
+          200: json(
+            z.object({
+              setupRequired: z.boolean(),
+              version: z.string(),
+              syncFormats: z.array(z.number().int()).openapi({
+                description: "The formats `POST /sync/pull` supports",
+              }),
+              buyLink: z.boolean().openapi({
+                description:
+                  "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
+              }),
+              demo: z
+                .object({
+                  password: z.string(),
+                  accounts: z.array(
+                    z.object({
+                      name: z.string(),
+                      email: z.string(),
+                      role: z.enum(["admin", "member"]),
+                    }),
+                  ),
+                })
+                .optional()
+                .openapi({
+                  description:
+                    "The demo accounts to offer on the sign-in screen; present only in demo mode",
+                }),
+            }),
+            "Whether the first admin still has to be created",
+          ),
+        },
+      }),
+      (c) =>
+        c.json(
+          {
+            setupRequired: countUsers(c.var.db) === 0,
+            version,
+            syncFormats,
+            buyLink: c.var.config.buyLink,
+            ...(c.var.config.demo && {
+              demo: {
+                password: demoPassword,
+                accounts: demoAccounts.map(({ name, email, role }) => ({
+                  name,
+                  email,
+                  role,
+                })),
+              },
+            }),
+          },
+          200,
+        ),
+    )
+    .openapi(
+      createRoute({
+        method: "post",
+        path: "/setup",
+        tags: ["Instance"],
+        summary: "Create the first admin and sign in",
+        description:
+          "Works only while no user exists, 409 `setup_done` after that. Sets the session cookie and returns a bearer token in the `set-auth-token` header.",
+        request: {
+          body: { content: { "application/json": { schema: NewUser } } },
+        },
+        responses: {
+          201: json(z.object({ id: z.string() }), "The admin was created"),
+          ...errors,
+        },
+      }),
+      async (c) => {
+        const input = c.req.valid("json");
+        if (setupRunning) throw setupDone();
+        setupRunning = true;
+        try {
+          if (countUsers(c.var.db) > 0) throw setupDone();
+          const admin = await createUser(c.var.auth, {
+            ...input,
+            role: "admin",
+          });
+          const { headers } = await c.var.auth.api.signInEmail({
+            body: { email: input.email, password: input.password },
+            returnHeaders: true,
+          });
+          for (const cookie of headers.getSetCookie()) {
+            c.header("set-cookie", cookie, { append: true });
+          }
+          c.header("set-auth-token", headers.get("set-auth-token") ?? "");
+          return c.json({ id: admin.id }, 201);
+        } finally {
+          setupRunning = false;
         }
-        c.header("set-auth-token", headers.get("set-auth-token") ?? "");
-        return c.json({ id: admin.id }, 201);
-      } finally {
-        setupRunning = false;
-      }
-    },
-  );
+      },
+    );
+}

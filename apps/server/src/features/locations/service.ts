@@ -1,4 +1,12 @@
-import { asc, eq, isNotNull, isNull, max } from "drizzle-orm";
+import {
+  asc,
+  countDistinct,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  max,
+} from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { countRows, type Db } from "../../db/client.ts";
 import { copy, location } from "../../db/schema.ts";
@@ -97,10 +105,38 @@ export function listLocations(db: Db): LocationNode[] {
   return nodes;
 }
 
-function getNode(db: Db, id: string) {
-  const node = listLocations(db).find((n) => n.id === id);
-  if (!node) throw notFound();
-  return node;
+function pathOfRow(db: Db, row: LocationRow) {
+  const names = [row.name];
+  let parentId = row.parentId;
+  while (parentId) {
+    const parent = db
+      .select({ name: location.name, parentId: location.parentId })
+      .from(location)
+      .where(eq(location.id, parentId))
+      .get();
+    if (!parent) break;
+    names.unshift(parent.name);
+    parentId = parent.parentId;
+  }
+  return names;
+}
+
+function getNode(db: Db, id: string): LocationNode {
+  const row = db.select().from(location).where(eq(location.id, id)).get();
+  if (!row) throw notFound();
+  const ids = locationWithDescendants(db, id);
+  const countRow = db
+    .select({ count: countDistinct(copy.bookId) })
+    .from(copy)
+    .where(inArray(copy.locationId, ids))
+    .get();
+  return {
+    id: row.id,
+    parentId: row.parentId,
+    name: row.name,
+    path: pathOfRow(db, row),
+    bookCount: countRow?.count ?? 0,
+  };
 }
 
 const childrenOf = (parentId: string | null) =>
@@ -139,7 +175,13 @@ export function createLocation(
     })
     .returning()
     .get();
-  return getNode(db, row.id);
+  return {
+    id: row.id,
+    parentId: row.parentId,
+    name: row.name,
+    path: pathOfRow(db, row),
+    bookCount: 0,
+  };
 }
 
 export function updateLocation(

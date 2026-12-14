@@ -10,11 +10,15 @@ import { createPublicRouter, type PublicEnv } from "./api/router.ts";
 import { version } from "./config.ts";
 import type { Deps } from "./deps.ts";
 import { features } from "./features/index.ts";
-import { instanceRoutes } from "./features/instance/routes.ts";
+import { createInstanceRoutes } from "./features/instance/routes.ts";
 import { publicSessionRoutes } from "./features/session/routes.ts";
 
 const requireUser = createMiddleware<PublicEnv>(async (c, next) => {
-  if (!c.var.user) throw new ApiError(401, "unauthorized", "Not signed in");
+  const session = await c.var.auth.api.getSession({
+    headers: c.req.raw.headers,
+  });
+  if (!session?.user) throw new ApiError(401, "unauthorized", "Not signed in");
+  c.set("user", session.user);
   await next();
 });
 
@@ -56,11 +60,6 @@ export function createApp(deps: Deps) {
     c.set("auth", auth);
     await next();
   });
-  app.use("/api/v1/*", async (c, next) => {
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
-    c.set("user", session?.user ?? null);
-    await next();
-  });
 
   app.doc("/api/v1/openapi.json", {
     openapi: "3.1.0",
@@ -68,7 +67,7 @@ export function createApp(deps: Deps) {
   });
 
   const routes = app
-    .route("/api/v1", instanceRoutes)
+    .route("/api/v1", createInstanceRoutes())
     .route("/api/v1", publicSessionRoutes)
     .use("/api/v1/*", requireUser)
     .route("/api/v1", features);

@@ -20,6 +20,7 @@ import type { Db } from "../../db/client.ts";
 import { getMeta, setMeta } from "../../db/meta.ts";
 import { isAudioFile } from "../audiobooks/read.ts";
 import {
+  assertNotInLibrary,
   audioOf,
   filesIn,
   importEntry,
@@ -30,14 +31,14 @@ import {
 } from "../audiobooks/staged.ts";
 import { storeAudiobook } from "../audiobooks/store.ts";
 import {
-  type AnyFileFormat,
+  assertEbookNotInLibrary,
   attachFile,
   inspectFile,
   maxFileBytes,
-  safeName,
   type Upload,
 } from "../books/files.ts";
 import { demoMaxFileBytes } from "../demo/limits.ts";
+import { type AnyFileFormat, safeName } from "../files/common.ts";
 import { imageTypeOf } from "./image-type.ts";
 
 export const maxTrackBytes = 4 * 1024 ** 3;
@@ -105,6 +106,10 @@ async function deleteStaleUploads(paths: Paths, clock: Clock) {
     const path = join(root, name);
     const newest = await newestChange(path).catch(() => null);
     if (newest !== null && clock.now() - newest > uploadMaxAge) {
+      const id = name.endsWith(importSuffix)
+        ? name.slice(0, -importSuffix.length)
+        : name;
+      openedCache.delete(join(root, id));
       await rm(path, { recursive: true, force: true });
     }
   }
@@ -257,10 +262,13 @@ export async function appendPiece(
       { size: (await sizeOf(`${final}${partSuffix}`)) ?? 0 },
     );
   }
+  const cacheKey = pathsOf(paths, id).folder;
+  openedCache.delete(cacheKey);
   receiving.add(final);
   try {
     return await receivePiece(found.folder, path, at, body);
   } finally {
+    openedCache.delete(cacheKey);
     receiving.delete(final);
   }
 }
@@ -387,41 +395,78 @@ export type Opened =
   | { kind: "ebook"; name: string; upload: Upload }
   | { kind: "audiobook"; staged: Staged };
 
+const maxCachedUploads = 32;
+const openedCache = new Map<string, Opened>();
+
+function cacheOpened(key: string, opened: Opened) {
+  openedCache.delete(key);
+  openedCache.set(key, opened);
+  if (openedCache.size > maxCachedUploads) {
+    const oldest = openedCache.keys().next().value;
+    if (oldest !== undefined) openedCache.delete(oldest);
+  }
+}
+
+function assertOpenedNotInLibrary(db: Db, opened: Opened) {
+  if (opened.kind === "ebook") {
+    assertEbookNotInLibrary(db, opened.upload.sha256);
+  } else {
+    assertNotInLibrary(
+      db,
+      opened.staged.layout.tracks.map((track) => track.sha256),
+    );
+  }
+}
+
 /**
  * Reads what the upload holds. Refuses an upload that is not complete (409
  * `upload_incomplete`) and files the library has (409 `duplicate_file`).
+ * Caches the inspected result per upload until mutated, discarded or consumed.
  */
 export async function openUpload(
   db: Db,
   paths: Paths,
   id: string,
 ): Promise<Opened> {
+  const key = pathsOf(paths, id).folder;
+  const cached = openedCache.get(key);
+  if (cached) {
+    assertOpenedNotInLibrary(db, cached);
+    cacheOpened(key, cached);
+    return cached;
+  }
+
   const found = await find(paths, id);
+  let opened: Opened;
   if (found.kind === "import") {
     const entry = await importEntry(paths, found.name);
-    return {
+    opened = {
       kind: "audiobook",
       staged: await readStaged(db, paths, entry),
     };
+  } else {
+    const files = (await filesIn(found.folder)).filter(
+      (file) => !file.endsWith(totalSuffix),
+    );
+    if (files.length === 0 || files.some((file) => file.endsWith(partSuffix))) {
+      throw notComplete();
+    }
+    const [only] = files;
+    if (files.length === 1 && only && isEbookName(only)) {
+      opened = {
+        kind: "ebook",
+        name: basename(only),
+        upload: await inspectFile(db, join(found.folder, only)),
+      };
+    } else {
+      opened = {
+        kind: "audiobook",
+        staged: await readStaged(db, paths, uploadEntry(found.folder)),
+      };
+    }
   }
-  const files = (await filesIn(found.folder)).filter(
-    (file) => !file.endsWith(totalSuffix),
-  );
-  if (files.length === 0 || files.some((file) => file.endsWith(partSuffix))) {
-    throw notComplete();
-  }
-  const [only] = files;
-  if (files.length === 1 && only && isEbookName(only)) {
-    return {
-      kind: "ebook",
-      name: basename(only),
-      upload: await inspectFile(db, join(found.folder, only)),
-    };
-  }
-  return {
-    kind: "audiobook",
-    staged: await readStaged(db, paths, uploadEntry(found.folder)),
-  };
+  cacheOpened(key, opened);
+  return opened;
 }
 
 /**
@@ -450,6 +495,7 @@ export async function uploadCover(db: Db, paths: Paths, id: string) {
  */
 export async function discardUpload(paths: Paths, id: string) {
   const { folder, reference } = pathsOf(paths, id);
+  openedCache.delete(folder);
   await rm(folder, { recursive: true, force: true });
   await rm(reference, { force: true });
 }
@@ -469,20 +515,33 @@ export async function pendingUpload(
   id: string,
 ): Promise<Pending> {
   const opened = await openUpload(db, paths, id);
+  const key = pathsOf(paths, id).folder;
   const discard = () => discardUpload(paths, id);
   if (opened.kind === "ebook") {
     const { upload } = opened;
     return {
       format: upload.format,
-      attach: (bookId, replace) =>
-        attachFile(db, paths, clock, userId, bookId, upload, replace),
+      attach: async (bookId, replace) => {
+        await attachFile(db, paths, clock, userId, bookId, upload, replace);
+        openedCache.delete(key);
+      },
       discard,
     };
   }
   return {
     format: "audio",
-    attach: (bookId, replace) =>
-      storeAudiobook(db, paths, clock, userId, bookId, opened.staged, replace),
+    attach: async (bookId, replace) => {
+      await storeAudiobook(
+        db,
+        paths,
+        clock,
+        userId,
+        bookId,
+        opened.staged,
+        replace,
+      );
+      openedCache.delete(key);
+    },
     discard,
   };
 }
