@@ -1,6 +1,12 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
-import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
+import {
+  expect,
+  openAccountMenu,
+  openBookAction,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 import { finishBook } from "../reading.ts";
 
 // In the metadata stub, 9783897484832 is "Kochen mit Bibi Blocksberg": the
@@ -99,7 +105,7 @@ test("choosing a genre when adding by hand, and changing it", async ({
     "Hardcover",
   );
 
-  await page.getByRole("button", { name: /^Edit/ }).first().click();
+  await openBookAction(page, "Edit details");
   const edit = page.getByRole("dialog", { name: "Edit details" });
   await expect(edit.getByLabel("Genre")).toHaveValue(
     await genreId(page, "science-fiction"),
@@ -222,7 +228,7 @@ test("the statistics break the year's books down by genre", async ({
   await expect(card.getByRole("definition")).toHaveText(["2", "1"]);
 });
 
-test("updating a book from the catalogue", async ({ page, isMobile }) => {
+test("updating a book from the catalogue", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, {
     title: "Kochen",
@@ -238,15 +244,7 @@ test("updating a book from the catalogue", async ({ page, isMobile }) => {
   ).toHaveCount(0);
 
   await page.goto(`/books/${book.id}`);
-  const action = page.getByRole("button", {
-    name: "Update from the catalogue",
-  });
-  if (isMobile) {
-    const box = await action.boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-    expect(box?.width).toBeGreaterThanOrEqual(44);
-  }
-  await action.click();
+  await openBookAction(page, "Update from the catalogue");
   const dialog = page.getByRole("dialog", {
     name: "Update from the catalogue?",
   });

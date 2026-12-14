@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { buildEpub, buildPdf } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
 
 // EPUBs and PDFs are built in code; the metadata stub knows 9780140328721
 // as "Fantastic Mr. Fox".
@@ -115,7 +115,7 @@ test("renaming a book moves its file", async ({ page, ebookDir }) => {
     section.getByText("Eco, Umberto/Name of the Rose.pdf"),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: /^Edit/ }).first().click();
+  await openBookAction(page, "Edit details");
   const dialog = page.getByRole("dialog", { name: "Edit details" });
   await dialog.getByLabel("Title", { exact: true }).fill("Der Name der Rose");
   await dialog.getByRole("button", { name: "Save" }).click();

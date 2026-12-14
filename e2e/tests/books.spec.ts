@@ -1,5 +1,5 @@
 import { createBook, createLocation } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
 import { dnbOnlyIsbn, unknownIsbn } from "../metadata-stub.ts";
 
 test.describe("looking for a cover", () => {
@@ -211,7 +211,7 @@ test("a book's length is set, shown and cleared", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
-  await page.getByRole("button", { name: /^Edit/ }).first().click();
+  await openBookAction(page, "Edit details");
   const dialog = page.getByRole("dialog", { name: "Edit details" });
   const length = dialog.getByRole("group", { name: "Length" });
   await length.getByLabel("Hours").fill("10");
@@ -220,7 +220,7 @@ test("a book's length is set, shown and cleared", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(page.getByText("10 h 5 min to listen to")).toBeVisible();
 
-  await page.getByRole("button", { name: /^Edit/ }).first().click();
+  await openBookAction(page, "Edit details");
   await expect(length.getByLabel("Hours")).toHaveValue("10");
   await expect(length.getByLabel("Minutes")).toHaveValue("5");
   await length.getByLabel("Hours").fill("");
@@ -228,4 +228,52 @@ test("a book's length is set, shown and cleared", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("to listen to")).toHaveCount(0);
+});
+
+test("at phone width, Edit opens a menu of the book's edits", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "the menu is the phone's");
+  await setupAdmin(page);
+  const withIsbn = await createBook(page, {
+    title: "Der Teepalast",
+    isbns: [dnbOnlyIsbn],
+    copy: {},
+  });
+  const withoutIsbn = await createBook(page, { title: "Notes", copy: {} });
+
+  await page.goto(`/books/${withIsbn.id}`);
+  const edit = page.getByRole("button", { name: "Edit", exact: true });
+  await edit.click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Edit details",
+    "Update from the catalogue",
+  ]);
+  await menu.getByRole("menuitem", { name: "Edit details" }).click();
+  const details = page.getByRole("dialog", { name: "Edit details" });
+  await expect(details.getByLabel("Title", { exact: true })).toHaveValue(
+    "Der Teepalast",
+  );
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+
+  await edit.click();
+  await menu
+    .getByRole("menuitem", { name: "Update from the catalogue" })
+    .click();
+  const update = page.getByRole("dialog", {
+    name: "Update from the catalogue?",
+  });
+  await expect(update).toContainText("will be replaced");
+  await page.keyboard.press("Escape");
+  await expect(update).toBeHidden();
+
+  await page.goto(`/books/${withoutIsbn.id}`);
+  await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
+  await edit.click();
+  await expect(menu.getByRole("menuitem")).toHaveText(["Edit details"]);
+  await menu.getByRole("menuitem", { name: "Edit details" }).click();
+  await expect(details).toBeVisible();
 });
