@@ -12,7 +12,8 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 
 ## Decided by you
 
-- Offline: the full library is readable and searchable. Queued changes: reading status, progress, finishing a book, lending, returning. All else needs the server.
+- Offline: the full library is readable and searchable. Queued changes: reading status, progress, finishing a book, undoing a finish, lending, returning. All else needs the server.
+- Marking a book as finished ("Finished" on a Reading card, or "Read" on the book's page) shows a snackbar above the tab bar and the mini player for six seconds (until dismissed while a screen reader is on): "Marked “…” as read", with "Undo" where the status from before can come back (`undoFinish` in `packages/core`, shared with the web): a book that was wanted or being read gets that status back, one with no status loses the read-through the finish made, an abandoned one offers no Undo. While the finish still waits to be sent, Undo forgets it, so nothing reaches the server. Once it was sent, Undo is queued as a reopen like any change, offline too; only clearing a read-through the finish made after it was sent needs the server, as "Clear status" does, and says so when the server cannot be reached.
 - A change the server refuses later stays in a "Not sent" list with the reason until you discard it.
 - An offline scan of an unknown ISBN goes on a "To add" list together with where it goes (library copy and place, borrowed, or want to read). Back online, each entry is confirmed against the lookup result.
 - Sessions last 90 days without use (server-wide, browsers included).
