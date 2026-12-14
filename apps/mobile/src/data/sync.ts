@@ -258,6 +258,10 @@ function send(api: ReturnType<typeof createApi>, change: QueuedChange) {
       const { loanId, ...json } = change.intent;
       return api.loans[":id"].return.$post({ param: { id: loanId }, json });
     }
+    case "pageCount": {
+      const { bookId, ...json } = change.intent;
+      return api.books[":id"].$patch({ param: { id: bookId }, json });
+    }
   }
 }
 

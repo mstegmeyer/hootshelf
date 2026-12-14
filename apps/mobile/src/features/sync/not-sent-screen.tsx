@@ -171,10 +171,12 @@ function attempt(
         name: change.contactName,
         date: day(change.date),
       });
+    case "pageCount":
+      return t("notSent.attempts.pageCount", { count: change.pageCount });
   }
 }
 
-// The codes the server answers these six requests with. Where one code has
+// The codes the server answers these seven requests with. Where one code has
 // several causes, the kind of change tells which it was. `conflict` and
 // `bad_request` stand for several rules on servers before 1.0.
 function reason(
@@ -187,7 +189,11 @@ function reason(
     case "beyond_end":
       return t("reading:refused.beyondEnd", { total: length });
     case "beyond_last_page":
-      return t("notSent.reasons.badRequest.pages");
+      return t(
+        change.kind === "pageCount"
+          ? "notSent.reasons.badRequest.pageCount"
+          : "notSent.reasons.badRequest.pages",
+      );
     case "not_reading":
       return t("reading:refused.notReading");
     case "already_finished":

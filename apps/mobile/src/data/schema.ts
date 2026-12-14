@@ -237,7 +237,8 @@ export type ChangeKind =
   | "reopen"
   | "review"
   | "lend"
-  | "return";
+  | "return"
+  | "pageCount";
 
 /**
  * Changes made on the phone that the server has not accepted yet, sent in

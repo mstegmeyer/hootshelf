@@ -4,7 +4,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { getBook } from "../../data/library.ts";
-import { finishBook, logProgress } from "../../data/queue.ts";
+import {
+  finishBook,
+  logProgress,
+  logProgressInEdition,
+} from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
@@ -13,6 +17,7 @@ import {
   Field,
   PrimaryButton,
   SecondaryButton,
+  TextButton,
 } from "../connect/form-controls.tsx";
 import { useSession } from "../session/session.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
@@ -56,14 +61,20 @@ export function ProgressSheet() {
   const { duration } = book;
   const inTime = unit === "time" && duration !== null;
   const beyondEnd = inTime && pastEnd(newTime, duration);
+  const beyondLastPage =
+    !inTime && !!book.pageCount && newPage !== "" && reached > book.pageCount;
   const canSave = inTime
     ? canSaveProgress({ inTime, time: newTime, duration })
     : canSaveProgress({ inTime, page: newPage });
 
-  const save = (finished: boolean) => {
+  const save = (mode: "save" | "finish" | "correct") => {
     const refused = saveChange((db, actor) => {
-      if (finished) {
+      if (mode === "finish") {
         return finishBook(db, actor, { bookId, date, pageCount: added });
+      }
+      // The typed page is the edition's page count: saved first, offline too.
+      if (mode === "correct") {
+        return logProgressInEdition(db, actor, { bookId, date, page: reached });
       }
       return inTime
         ? logProgress(db, actor, { bookId, date, time: newTime ?? 0 })
@@ -79,7 +90,7 @@ export function ProgressSheet() {
   };
   // The keyboard's return key saves as the Save button does, when it may.
   const submit = () => {
-    if (canSave) save(false);
+    if (canSave && !beyondLastPage) save("save");
   };
 
   return (
@@ -92,17 +103,26 @@ export function ProgressSheet() {
             message={
               beyondEnd
                 ? t("refused.beyondEnd", { total: format.length(duration) })
-                : refusal
+                : beyondLastPage
+                  ? t("progress.beyondLastPage", { count: book.pageCount })
+                  : refusal
             }
           />
+          {beyondLastPage ? (
+            <TextButton
+              label={t("progress.myEdition", { page: reached })}
+              disabled={!canSave}
+              onPress={() => save("correct")}
+            />
+          ) : null}
           <PrimaryButton
             label={t("common:form.save")}
-            disabled={!canSave}
-            onPress={() => save(false)}
+            disabled={!canSave || beyondLastPage}
+            onPress={() => save("save")}
           />
           <SecondaryButton
             label={t("progress.finished")}
-            onPress={() => save(true)}
+            onPress={() => save("finish")}
           />
         </>
       }
@@ -178,7 +198,7 @@ export function ProgressSheet() {
           </Text>
         </View>
       ) : null}
-      {!inTime && pageCount && newPage !== "" && reached <= pageCount ? (
+      {!inTime && pageCount && newPage !== "" ? (
         <View style={styles.progress}>
           <ProgressBar value={percent(reached, pageCount)} />
           <Text style={styles.progressText}>

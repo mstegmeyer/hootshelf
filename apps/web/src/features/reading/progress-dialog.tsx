@@ -15,6 +15,7 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { refreshCatalogue } from "../books/queries";
 import { ProgressBar } from "./progress-bar";
 import { percent, refreshReading } from "./queries";
 import { useConfirmFinished } from "./use-finish";
@@ -59,7 +60,18 @@ export function ProgressDialog({
 
   const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
   const save = useMutation({
-    mutationFn: (finished: boolean) => {
+    mutationFn: async (mode: "save" | "finish" | "correct") => {
+      const finished = mode === "finish";
+      // The typed number is the edition's page count: save it first.
+      if (mode === "correct") {
+        await unwrap(
+          api.books[":id"].$patch({
+            param: { id: book.id },
+            json: { pageCount: reached },
+          }),
+        );
+        await refreshCatalogue(queryClient);
+      }
       const param = { bookId: book.id };
       const added = book.pageCount ? undefined : pageCount;
       return unwrap(
@@ -77,10 +89,10 @@ export function ProgressDialog({
             }),
       );
     },
-    onSuccess: async (state, finished) => {
+    onSuccess: async (state, mode) => {
       await refreshReading(queryClient);
       setOpen(false);
-      if (finished) {
+      if (mode === "finish") {
         confirmFinished({
           book,
           before: { status: "reading" },
@@ -102,12 +114,20 @@ export function ProgressDialog({
     save.reset();
   };
 
+  const reached = Number(newPage);
+  const beyondLastPage =
+    unit === "page" &&
+    !!book.pageCount &&
+    newPage !== "" &&
+    reached > book.pageCount;
+  const errorId = `${pageId}-error`;
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate(false);
+    if (beyondLastPage) return;
+    save.mutate("save");
   };
 
-  const reached = Number(newPage);
   const since = reached - (page ?? 0);
   const { duration } = book;
   const inTime = unit === "time" && duration !== null;
@@ -124,7 +144,7 @@ export function ProgressDialog({
         layout="sheet"
       >
         <p className="-mt-4 text-ink-muted text-sm leading-5">{book.title}</p>
-        <form onSubmit={submit} className="flex flex-col gap-[18px]">
+        <form noValidate onSubmit={submit} className="flex flex-col gap-[18px]">
           {duration !== null && (
             <fieldset
               aria-label={t("progress.unit")}
@@ -190,7 +210,8 @@ export function ProgressDialog({
                   inputMode="numeric"
                   required
                   min={0}
-                  max={pageCount}
+                  aria-invalid={beyondLastPage || undefined}
+                  aria-describedby={beyondLastPage ? errorId : undefined}
                   autoFocus={!unitChanged}
                   value={newPage}
                   onChange={(event) => setNewPage(event.target.value)}
@@ -204,6 +225,24 @@ export function ProgressDialog({
                   </span>
                 )}
               </div>
+              {beyondLastPage && (
+                <div
+                  id={errorId}
+                  className="flex flex-wrap items-baseline gap-x-3 text-sm"
+                >
+                  <p role="alert" className="text-danger">
+                    {t("progress.beyondLastPage", { count: book.pageCount })}
+                  </p>
+                  <Button
+                    variant="ghost"
+                    className="h-auto px-0 text-accent hover:bg-transparent hover:underline"
+                    disabled={save.isPending}
+                    onClick={() => save.mutate("correct")}
+                  >
+                    {t("progress.myEdition", { page: reached })}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
           {!inTime && !book.pageCount && (
@@ -230,7 +269,7 @@ export function ProgressDialog({
               </span>
             </div>
           )}
-          {!inTime && pageCount && newPage !== "" && reached <= pageCount && (
+          {!inTime && pageCount && newPage !== "" && (
             <div className="flex flex-col gap-2">
               <ProgressBar value={percent(reached, pageCount)} />
               <span className="text-ink-muted text-sm leading-5">
@@ -267,7 +306,7 @@ export function ProgressDialog({
             <Button
               variant="secondary"
               disabled={save.isPending || !date}
-              onClick={() => save.mutate(true)}
+              onClick={() => save.mutate("finish")}
             >
               {t("progress.finished")}
             </Button>
