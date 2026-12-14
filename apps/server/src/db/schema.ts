@@ -431,9 +431,13 @@ export const readingPosition = sqliteTable(
     fraction: real("fraction").notNull(),
     // On the device that reached it, never later than the server's now.
     reachedAt: integer("reached_at").notNull(),
+    // Taken from a counter that only goes up (`meta`), at every change of the
+    // row, so that a device can ask for what changed since it last asked.
+    revision: integer("revision").notNull().default(0),
   },
   (t) => [
     uniqueIndex("reading_position_user_file_idx").on(t.userId, t.fileId),
+    index("reading_position_user_revision_idx").on(t.userId, t.revision),
     check(
       "reading_position_fraction_check",
       sql`${t.fraction} between 0 and 1`,
@@ -441,7 +445,7 @@ export const readingPosition = sqliteTable(
   ],
 );
 
-/** Server-internal records of one-time data tasks; phones never get it. */
+/** Server-internal records, such as one-time data tasks and counters; phones never get it. */
 export const meta = sqliteTable("meta", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),

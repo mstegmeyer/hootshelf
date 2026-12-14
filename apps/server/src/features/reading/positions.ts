@@ -1,8 +1,20 @@
-import { and, asc, desc, eq, lt, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  lt,
+  max,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Clock } from "../../clock.ts";
 import type { Db } from "../../db/client.ts";
+import { getMeta, setMeta } from "../../db/meta.ts";
 import { bookFile, readingPosition } from "../../db/schema.ts";
 
 export type Position = {
@@ -11,6 +23,7 @@ export type Position = {
   locator: string;
   fraction: number;
   reachedAt: number;
+  revision: number;
 };
 
 const selectPosition = (db: Pick<Db, "select">) =>
@@ -21,15 +34,38 @@ const selectPosition = (db: Pick<Db, "select">) =>
       locator: readingPosition.locator,
       fraction: readingPosition.fraction,
       reachedAt: readingPosition.reachedAt,
+      revision: readingPosition.revision,
     })
     .from(readingPosition)
     .innerJoin(bookFile, eq(bookFile.id, readingPosition.fileId));
 
+/**
+ * The person's positions, newest `reachedAt` first. With `since`, only those
+ * whose revision is higher, oldest change first: a position that changes
+ * while the pages are fetched moves to the end instead of past the cursor.
+ */
 export function listPositions(
   db: Db,
   userId: string,
-  query: { cursor?: string; limit: number },
+  query: { cursor?: string; limit: number; since?: number },
+  clock: Clock,
 ) {
+  const serverTime = clock.now();
+  const own = eq(readingPosition.userId, userId);
+  if (query.since !== undefined) {
+    const from = query.cursor
+      ? Number(decodeCursor(query.cursor)[0])
+      : query.since;
+    const rows = selectPosition(db)
+      .where(and(own, gt(readingPosition.revision, from)))
+      .orderBy(asc(readingPosition.revision))
+      .limit(query.limit + 1)
+      .all();
+    return {
+      ...toPage(rows, query.limit, (row) => [row.revision]),
+      serverTime,
+    };
+  }
   let after: SQL | undefined;
   if (query.cursor) {
     const [reachedAt, fileId] = decodeCursor(query.cursor);
@@ -42,11 +78,34 @@ export function listPositions(
     );
   }
   const rows = selectPosition(db)
-    .where(and(eq(readingPosition.userId, userId), after))
+    .where(and(own, after))
     .orderBy(desc(readingPosition.reachedAt), asc(readingPosition.fileId))
     .limit(query.limit + 1)
     .all();
-  return toPage(rows, query.limit, (row) => [row.reachedAt, row.fileId]);
+  return {
+    ...toPage(rows, query.limit, (row) => [row.reachedAt, row.fileId]),
+    serverTime,
+  };
+}
+
+const revisionKey = "reading_position_revision";
+
+/**
+ * The next revision. The counter is kept apart from the rows, so that it never
+ * goes back when the position with the highest one goes with its file.
+ */
+function nextRevision(tx: Pick<Db, "select" | "insert">) {
+  const stored = getMeta(tx, revisionKey);
+  const last =
+    stored === undefined
+      ? (tx
+          .select({ n: max(readingPosition.revision) })
+          .from(readingPosition)
+          .get()?.n ?? 0)
+      : Number(stored);
+  const next = last + 1;
+  setMeta(tx, revisionKey, String(next));
+  return next;
 }
 
 export function readPosition(db: Db, userId: string, fileId: string) {
@@ -97,6 +156,7 @@ export function savePosition(
           locator: input.locator,
           fraction: input.fraction,
           reachedAt,
+          revision: nextRevision(tx),
         })
         .run();
     } else if (stored.reachedAt < reachedAt) {
@@ -105,6 +165,7 @@ export function savePosition(
           locator: input.locator,
           fraction: input.fraction,
           reachedAt,
+          revision: nextRevision(tx),
         })
         .where(own)
         .run();
