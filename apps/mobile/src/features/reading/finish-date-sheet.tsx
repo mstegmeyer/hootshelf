@@ -1,10 +1,10 @@
+import { toIsoDate } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Switch, Text, View } from "react-native";
 import { finishBook, type RefusalCode } from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
-import { toIsoDate } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { PrimaryButton } from "../connect/form-controls.tsx";

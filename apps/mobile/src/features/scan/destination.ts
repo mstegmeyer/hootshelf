@@ -1,8 +1,9 @@
+import { toIsoDate } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import { listContacts } from "../../data/contacts.ts";
 import { listLocations } from "../../data/locations.ts";
 import type { ToAddDestination } from "../../data/schema.ts";
-import { toIsoDate, useFormat } from "../../format.ts";
+import { useFormat } from "../../format.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import type { Ownership } from "../books/ownership.tsx";
 import { formatPath } from "../locations/path.ts";

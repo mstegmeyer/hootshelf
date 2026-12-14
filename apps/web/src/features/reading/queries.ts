@@ -1,3 +1,4 @@
+import { fromIsoDate } from "@hootshelf/core";
 import {
   infiniteQueryOptions,
   type QueryClient,
@@ -7,7 +8,6 @@ import {
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../../lib/api";
 import { invalidate, queryKeys } from "../../lib/query-keys";
-import { fromIsoDate } from "../books/queries";
 
 const fetchMyReading = (bookId: string) =>
   unwrap(api.reading.books[":bookId"].$get({ param: { bookId } }));
@@ -78,14 +78,6 @@ export const abandonedQuery = pages(queryKeys.reading.abandoned(), (cursor) =>
 /** Refreshes everything that shows reading status, progress or figures. */
 export const refreshReading = (queryClient: QueryClient) =>
   invalidate(queryClient, "reading");
-
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** Today in the browser's time zone as `YYYY-MM-DD`. */
-export function todayIso() {
-  const now = new Date();
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 export const percent = (page: number, pageCount: number) =>
   Math.min(100, Math.round((page / pageCount) * 100));

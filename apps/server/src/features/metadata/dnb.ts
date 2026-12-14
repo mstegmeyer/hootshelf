@@ -1,5 +1,5 @@
+import { normalizeIsbn } from "@hootshelf/core";
 import { DOMParser, type Element } from "@xmldom/xmldom";
-import { normalizeIsbn } from "../books/isbn.ts";
 import {
   type Candidate,
   candidate,

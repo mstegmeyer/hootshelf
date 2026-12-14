@@ -1,8 +1,8 @@
+import { clock } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { clock } from "../../data/duration.ts";
 import { getBook } from "../../data/library.ts";
 import {
   discardRefused,

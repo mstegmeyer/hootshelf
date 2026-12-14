@@ -1,3 +1,4 @@
+import { clock, todayIso } from "@hootshelf/core";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Pause, Play, RotateCcw, RotateCw, X } from "lucide-react";
 import { Slider } from "radix-ui";
@@ -13,11 +14,9 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
-import { clock } from "../../lib/duration";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { DateDialog } from "../reading/date-dialog";
-import { todayIso } from "../reading/queries";
 import { ChapterList, useChapterName } from "./chapter-list";
 import {
   backMs,

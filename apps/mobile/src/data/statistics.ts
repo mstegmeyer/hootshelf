@@ -3,6 +3,7 @@
 // mirror apps/server/src/features/statistics/service.ts; the parity tests in
 // statistics.test.ts compare the two.
 
+import { shareOf } from "@hootshelf/core";
 import { and, asc, eq } from "drizzle-orm";
 import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
@@ -15,7 +16,6 @@ import {
   reading,
   readingProgress,
 } from "./schema.ts";
-import { shareOf } from "./share.ts";
 
 type StatisticsApi = ReturnType<typeof createApi>["statistics"];
 export type Statistics = InferResponseType<StatisticsApi["$get"], 200>;

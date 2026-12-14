@@ -24,12 +24,6 @@ export const bookQuery = (id: string) =>
 export const refreshCatalogue = (queryClient: QueryClient) =>
   invalidate(queryClient, "catalogue");
 
-/** A `YYYY-MM-DD` date from the API as a local date. */
-export function fromIsoDate(value: string) {
-  const [year = 0, month = 1, day = 1] = value.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
-
 export const lookupIsbn = (isbn: string) =>
   unwrap(api.metadata.isbn[":isbn"].$get({ param: { isbn } }));
 

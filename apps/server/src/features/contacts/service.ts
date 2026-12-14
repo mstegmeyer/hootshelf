@@ -1,8 +1,8 @@
+import { fold } from "@hootshelf/core";
 import { eq, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { countRows, type Db } from "../../db/client.ts";
 import { contact, loan, type loanDirections } from "../../db/schema.ts";
-import { fold } from "../books/fold.ts";
 
 /** An existing person by id, or a new one by name. */
 export type ContactInput = { id: string } | { name: string };

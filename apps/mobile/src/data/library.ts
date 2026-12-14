@@ -3,6 +3,7 @@
 // rules mirror apps/server/src/features/books/service.ts; the parity tests in
 // library.test.ts compare the two.
 
+import { fold, latestOf, normalizeIsbn, shareOf } from "@hootshelf/core";
 import {
   and,
   asc,
@@ -21,8 +22,6 @@ import {
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
-import { fold } from "./fold.ts";
-import { normalizeIsbn } from "./isbn.ts";
 import { loadLocations, pathsOf, withDescendants } from "./locations.ts";
 import {
   audioTrack,
@@ -39,7 +38,6 @@ import {
   reading,
   readingProgress,
 } from "./schema.ts";
-import { latestOf, shareOf } from "./share.ts";
 
 type Api = ReturnType<typeof createApi>;
 type LibraryPage = InferResponseType<Api["books"]["$get"], 200>;

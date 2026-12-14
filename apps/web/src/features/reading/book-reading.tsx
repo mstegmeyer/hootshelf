@@ -1,3 +1,4 @@
+import { clock, fromIsoDate, todayIso } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
@@ -12,11 +13,10 @@ import {
 import { FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { clock } from "../../lib/duration";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
-import { type BookDetail, fromIsoDate } from "../books/queries";
+import type { BookDetail } from "../books/queries";
 import { BuyLink } from "./buy-link";
 import { DateDialog } from "./date-dialog";
 import { ProgressBar } from "./progress-bar";
@@ -28,7 +28,6 @@ import {
   myReadingQuery,
   reachedPercent,
   refreshReading,
-  todayIso,
   useMonthYear,
 } from "./queries";
 

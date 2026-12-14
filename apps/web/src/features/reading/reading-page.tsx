@@ -1,3 +1,4 @@
+import { fromIsoDate, todayIso } from "@hootshelf/core";
 import {
   useInfiniteQuery,
   useMutation,
@@ -22,7 +23,6 @@ import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
 import { BookCover } from "../books/book-cover";
-import { fromIsoDate } from "../books/queries";
 import { statisticsQuery } from "../statistics/queries";
 import { Reached } from "./book-reading";
 import { ProgressDialog } from "./progress-dialog";
@@ -32,7 +32,6 @@ import {
   finishedQuery,
   type ReadingItem,
   refreshReading,
-  todayIso,
   wantQuery,
 } from "./queries";
 

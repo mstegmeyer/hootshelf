@@ -1,3 +1,4 @@
+import { clock, todayIso } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,11 +12,10 @@ import { Field, FormError } from "../../components/ui/field";
 import { TimeField } from "../../components/ui/time-field";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { clock } from "../../lib/duration";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { ProgressBar } from "./progress-bar";
-import { percent, refreshReading, todayIso } from "./queries";
+import { percent, refreshReading } from "./queries";
 
 export function ProgressDialog({
   book,

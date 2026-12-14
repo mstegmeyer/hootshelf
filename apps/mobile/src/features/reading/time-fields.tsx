@@ -1,7 +1,7 @@
+import { fromParts, toParts } from "@hootshelf/core";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, TextInput, View } from "react-native";
-import { fromParts, toParts } from "../../data/duration.ts";
 import { colors, fonts } from "../../theme.ts";
 
 type Parts = { hours: string; minutes: string; seconds: string };

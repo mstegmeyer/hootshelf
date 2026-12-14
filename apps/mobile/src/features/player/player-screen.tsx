@@ -1,10 +1,10 @@
+import { clock } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { chapterAt } from "../../data/audio-timeline.ts";
-import { clock } from "../../data/duration.ts";
 import {
   type SleepChoice,
   skipBack,

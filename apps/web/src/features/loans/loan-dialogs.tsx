@@ -1,3 +1,4 @@
+import { todayIso } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -20,7 +21,7 @@ import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
-import { type Loan, refreshLoans, today } from "./queries";
+import { type Loan, refreshLoans } from "./queries";
 
 /**
  * "Mark returned": asks for the day the book came back, today by default.
@@ -39,7 +40,7 @@ export function ReturnDialog({
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [endedOn, setEndedOn] = useState(today);
+  const [endedOn, setEndedOn] = useState(() => todayIso());
 
   const markReturned = useMutation({
     mutationFn: async () =>
@@ -65,7 +66,7 @@ export function ReturnDialog({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        setEndedOn(today());
+        setEndedOn(todayIso());
         markReturned.reset();
       }}
     >

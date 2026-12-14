@@ -1,3 +1,4 @@
+import { todayIso } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +11,7 @@ import {
 import { Field, FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { refreshReading, todayIso } from "./queries";
+import { refreshReading } from "./queries";
 
 /** Changes the start or finish date of the current read, or forgets it. */
 export function DateDialog({

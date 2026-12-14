@@ -1,9 +1,9 @@
+import { clock, toIsoDate } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, StyleSheet, Text, View } from "react-native";
-import { clock } from "../../data/duration.ts";
 import type { BookDetail } from "../../data/library.ts";
 import {
   finishBook,
@@ -15,7 +15,7 @@ import {
   householdReading,
   type MyReading,
 } from "../../data/reading.ts";
-import { toIsoDate, useFormat } from "../../format.ts";
+import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { coverColor } from "../books/book-cover.tsx";

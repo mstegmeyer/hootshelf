@@ -1,7 +1,7 @@
 // SQLite ignores case only for A to Z and knows nothing of accents, so the
 // Library searches and sorts by folded copies of the text, stored beside it.
-// apps/mobile/src/data/fold.ts is a copy of `fold` and must stay the same.
 
+import { fold } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { getMeta, setMeta } from "../../db/meta.ts";
@@ -10,29 +10,6 @@ import { book } from "../../db/schema.ts";
 /** Bump whenever `fold` changes, so existing libraries refold on next start. */
 export const foldVersion = "1";
 const foldVersionKey = "fold_version";
-
-// Letters that Unicode does not decompose into a base letter and a mark.
-const baseLetters: Record<string, string> = {
-  ß: "ss",
-  æ: "ae",
-  œ: "oe",
-  ø: "o",
-  ł: "l",
-  đ: "d",
-};
-
-/**
- * Text as search and sorting compare it: accents and umlauts become their
- * base letter and every letter lower case, so "Émile" folds to "emile" and
- * "Strauß" to "strauss" (but "Müller" to "muller", not "mueller").
- */
-export function fold(text: string) {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[ßæœøłđ]/g, (letter) => baseLetters[letter] ?? letter);
-}
 
 type BookText = { title: string; authors: string[]; sortKey: string };
 

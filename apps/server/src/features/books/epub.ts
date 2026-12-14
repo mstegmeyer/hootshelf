@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import { normalizeIsbn } from "@hootshelf/core";
 import {
   DOMParser,
   type Document,
@@ -7,7 +8,6 @@ import {
 } from "@xmldom/xmldom";
 import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from "fflate";
 import { languageOf, yearOf } from "../metadata/source.ts";
-import { normalizeIsbn } from "./isbn.ts";
 
 // EPUB 3.3 (https://www.w3.org/TR/epub-33/), which also covers EPUB 2 files
 // for everything read and written here.

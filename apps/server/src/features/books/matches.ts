@@ -1,3 +1,4 @@
+import { fold } from "@hootshelf/core";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import {
@@ -9,7 +10,6 @@ import {
   reading,
 } from "../../db/schema.ts";
 import { coverUrls } from "./covers.ts";
-import { fold } from "./fold.ts";
 import { copyDetails } from "./service.ts";
 import { guessSortKey } from "./sort-key.ts";
 

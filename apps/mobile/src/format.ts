@@ -1,17 +1,5 @@
+import { fromIsoDate, toParts } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
-import { toParts } from "./data/duration.ts";
-
-/** A `YYYY-MM-DD` day as a local date. */
-export function fromIsoDate(value: string) {
-  const [year = 0, month = 1, day = 1] = value.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
-
-const pad = (value: number) => String(value).padStart(2, "0");
-
-/** A local date as `YYYY-MM-DD`. */
-export const toIsoDate = (date: Date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 /** Whether a moment falls on the phone's today. */
 export const isToday = (value: number) =>

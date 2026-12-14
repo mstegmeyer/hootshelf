@@ -1,12 +1,12 @@
+import { clock, toIsoDate } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, TextInput, View } from "react-native";
-import { clock } from "../../data/duration.ts";
 import { getBook } from "../../data/library.ts";
 import { finishBook, logProgress } from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
-import { toIsoDate, useFormat } from "../../format.ts";
+import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import {

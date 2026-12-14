@@ -12,8 +12,6 @@ export type LoggedEntry = {
  * Whether an automatic entry may be written: it is further into the book than
  * every entry of its read-through, and none of them is dated after it.
  * Entries of its own unit compare by value, entries of the other by share.
- * Mirrors `addProgress` with `automatic` in
- * apps/server/src/features/reading/service.ts.
  */
 export function raisesProgress(
   entries: readonly Omit<LoggedEntry, "id">[],
@@ -34,7 +32,11 @@ export function raisesProgress(
   });
 }
 
-/** The entry a page (or, with `unit` "time", a time) reached on `date` raises: that day's entry of the unit with the highest value (then the greatest id); null when the day has none. */
+/**
+ * The entry a page (or, with `unit` "time", a time) reached on `date` raises:
+ * that day's entry of the unit with the highest value (then the greatest id);
+ * null when the day has none.
+ */
 export function dayEntry(
   entries: readonly LoggedEntry[],
   date: string,

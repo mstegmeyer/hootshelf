@@ -1,24 +1,5 @@
 import { sql } from "drizzle-orm";
 
-/** The longest audiobook an entry can name: 1000 hours, in milliseconds. */
-export const maxDuration = 3_600_000_000;
-
-export type Reached = { page: number | null; time: number | null };
-export type Totals = { pageCount: number | null; duration: number | null };
-
-/**
- * How far into the book an entry is, from 0 to 1; null when the total of its
- * unit is missing, which makes it comparable with nothing.
- */
-export function shareOf(entry: Reached, book: Totals): number | null {
-  const [reached, total] =
-    entry.page !== null
-      ? [entry.page, book.pageCount]
-      : [entry.time, book.duration];
-  if (reached === null || !total) return null;
-  return Math.min(1, reached / total);
-}
-
 // Written out with table names, for a `reading_progress` row joined to its
 // `book`: Drizzle leaves columns unqualified in single-table queries, which
 // would bind them to a subquery's table.

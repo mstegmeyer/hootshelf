@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "5.3.1",
     "@fontsource-variable/literata": "5.3.1",
+    "@hootshelf/core": "workspace:*",
     "@hootshelf/locales": "workspace:*",
     "@tanstack/react-query": "5.108.7",
     "@tanstack/react-router": "1.171.0",

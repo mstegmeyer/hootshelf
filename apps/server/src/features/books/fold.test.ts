@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { book } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
-import { fold, withFolded } from "./fold.ts";
+import { withFolded } from "./fold.ts";
 
 async function setup() {
   const app = createTestApp();
@@ -48,27 +48,6 @@ async function setup() {
       .get();
   return { ...app, call, addBook, titles, walk, stored };
 }
-
-describe("folding", () => {
-  it.each([
-    ["Émile", "emile"],
-    ["ÉMILE", "emile"],
-    ["Émile", "emile"],
-    ["Müller", "muller"],
-    ["Äpfel", "apfel"],
-    ["Strauß", "strauss"],
-    ["STRAUẞ", "strauss"],
-    ["Encyclopædia", "encyclopaedia"],
-    ["Œuvres", "oeuvres"],
-    ["Søren", "soren"],
-    ["Łódź", "lodz"],
-    ["Đurić", "duric"],
-    ["100% Fun_Facts", "100% fun_facts"],
-    ["́̈", ""],
-  ])("folds %j to %j", (text, folded) => {
-    expect(fold(text)).toBe(folded);
-  });
-});
 
 describe("search with folded text", () => {
   async function library() {

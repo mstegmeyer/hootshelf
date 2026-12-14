@@ -1,4 +1,4 @@
-import { normalizeIsbn } from "../books/isbn.ts";
+import { normalizeIsbn } from "@hootshelf/core";
 import {
   type Candidate,
   candidate,

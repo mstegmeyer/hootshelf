@@ -1,9 +1,9 @@
+import { todayIso } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { PersonPicker } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { LocationSelect } from "../locations/location-select";
-import { todayIso } from "../reading/queries";
 import { copyFormat } from "./copy-dialogs";
 
 export const ownershipKinds = ["library", "borrowed", "reading-list"] as const;

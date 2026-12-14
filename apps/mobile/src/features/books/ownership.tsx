@@ -1,8 +1,8 @@
+import { toIsoDate } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { listLocations } from "../../data/locations.ts";
 import type { copy } from "../../data/schema.ts";
-import { toIsoDate } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { type PersonChoice, PersonPicker } from "../contacts/person-picker.tsx";

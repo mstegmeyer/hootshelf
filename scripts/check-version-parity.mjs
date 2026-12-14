@@ -6,6 +6,7 @@ const PACKAGE_FILES = [
   "apps/server/package.json",
   "apps/web/package.json",
   "apps/mobile/package.json",
+  "packages/core/package.json",
   "packages/locales/package.json",
 ];
 
