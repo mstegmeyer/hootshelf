@@ -59,7 +59,13 @@ export function CurrentReading() {
 }
 
 function CurrentCard({ item }: { item: ReadingItem }) {
-  const { t } = useTranslation(["reading", "common", "downloads", "reader"]);
+  const { t } = useTranslation([
+    "reading",
+    "common",
+    "downloads",
+    "reader",
+    "audiobooks",
+  ]);
   const format = useFormat();
   const reachable = useServerReachable();
   const openFile = useOpenFile();
@@ -119,7 +125,11 @@ function CurrentCard({ item }: { item: ReadingItem }) {
         {file && (
           <RowButton
             primary
-            label={t("reader:continue")}
+            label={
+              file.format === "audio"
+                ? t("audiobooks:continue")
+                : t("reader:continue")
+            }
             disabled={progress !== null || cannotStart}
             onPress={() =>
               file.format === "audio" ? openAudiobook(file) : openFile(file)
