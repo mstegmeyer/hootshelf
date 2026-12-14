@@ -7,7 +7,6 @@ import {
   lt,
   or,
   type SQL,
-  sql,
 } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
@@ -16,7 +15,11 @@ import { countRows, type Db } from "../../db/client.ts";
 import { book, contact, copy, loan } from "../../db/schema.ts";
 import { coverUrls, deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
-import { assertContact, type ContactInput } from "../contacts/service.ts";
+import {
+  assertContact,
+  type ContactInput,
+  contactNamed,
+} from "../contacts/service.ts";
 import { locationPaths } from "../locations/service.ts";
 
 export type LoanList = "lent" | "borrowed" | "returned";
@@ -159,16 +162,13 @@ function assertOrder(startedOn: string, endedOn: string | null) {
 }
 
 /**
- * The person's id. A name that someone already has means that person, so
- * typing a known name while lending does not create a double.
+ * The person's id. A name that someone already has, ignoring case and
+ * accents, means that person, so typing a known name while lending does not
+ * create a double.
  */
 function contactIdOf(tx: Pick<Db, "insert" | "select">, input: ContactInput) {
   if ("id" in input) return input.id;
-  const known = tx
-    .select({ id: contact.id })
-    .from(contact)
-    .where(sql`${contact.name} = ${input.name} collate nocase`)
-    .get();
+  const known = contactNamed(tx, input.name);
   if (known) return known.id;
   return tx.insert(contact).values({ name: input.name }).returning().get().id;
 }

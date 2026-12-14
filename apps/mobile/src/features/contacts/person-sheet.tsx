@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { listContacts } from "../../data/contacts.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Field, PrimaryButton, TextButton } from "../connect/form-controls.tsx";
-import { callServer, useErrorMessage } from "../server/call.ts";
+import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
@@ -41,7 +41,15 @@ export function PersonSheet() {
       footer={
         <>
           {!reachable && <NeedsServerHint />}
-          <RefusalText message={save.error ? errorMessage(save.error) : null} />
+          <RefusalText
+            message={
+              save.error
+                ? errorCode(save.error) === "contact_exists"
+                  ? t("exists")
+                  : errorMessage(save.error)
+                : null
+            }
+          />
           <PrimaryButton
             label={id ? t("save") : t("addSubmit")}
             busy={save.isPending}

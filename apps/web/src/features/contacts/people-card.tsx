@@ -193,7 +193,12 @@ function NameForm({ submit, initial = "", save, onDone }: NameFormProps) {
         required
       />
       <FormError>
-        {mutation.error ? errorMessage(mutation.error) : undefined}
+        {mutation.error
+          ? mutation.error instanceof ApiError &&
+            mutation.error.code === "contact_exists"
+            ? t("exists")
+            : errorMessage(mutation.error)
+          : undefined}
       </FormError>
       <Button
         type="submit"

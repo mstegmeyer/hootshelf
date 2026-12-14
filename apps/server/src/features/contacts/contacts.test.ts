@@ -37,6 +37,44 @@ describe("contacts", () => {
     ).toBe(404);
   });
 
+  it("refuses a name someone has, ignoring case and accents", async () => {
+    const { call } = await setup();
+    const emile = (await call("/contacts", "POST", { name: "Émile" })).body;
+    const lena = (await call("/contacts", "POST", { name: "Lena" })).body;
+    for (const name of ["émile", "EMILE", "Emile"]) {
+      const twice = await call("/contacts", "POST", { name });
+      expect(twice.status).toBe(409);
+      expect(twice.body).toMatchObject({ error: { code: "contact_exists" } });
+    }
+    const taken = await call(`/contacts/${lena.id}`, "PATCH", {
+      name: "emile",
+    });
+    expect(taken.status).toBe(409);
+    expect(taken.body).toMatchObject({ error: { code: "contact_exists" } });
+
+    // A person may take their own name in another case.
+    const recased = await call(`/contacts/${emile.id}`, "PATCH", {
+      name: "émile",
+    });
+    expect(recased.body).toMatchObject({ id: emile.id, name: "émile" });
+    expect((await call("/contacts")).body.items).toHaveLength(2);
+  });
+
+  it("lends to the person a name means, ignoring case and accents", async () => {
+    const { call, copyOf } = await setup();
+    const emile = (await call("/contacts", "POST", { name: "Émile" })).body;
+    const lent = await call("/loans/lent", "POST", {
+      copyId: await copyOf("Dune"),
+      contact: { name: "emile" },
+      startedOn: "2026-10-02",
+    });
+    expect(lent.status).toBe(201);
+    expect(lent.body.contact).toEqual({ id: emile.id, name: "Émile" });
+    expect((await call("/contacts")).body.items).toEqual([
+      expect.objectContaining({ id: emile.id, lent: 1 }),
+    ]);
+  });
+
   it("lists people with accents and any case among their base letters", async () => {
     const { call } = await setup();
     for (const name of [

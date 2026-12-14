@@ -56,6 +56,8 @@ export const contactsRoutes = createRouter()
       path: "/",
       tags: ["Contacts"],
       summary: "Add a person",
+      description:
+        "A name someone has, ignoring case and accents, gives 409 `contact_exists`: lending to that name means them.",
       request: { body: ContactBody },
       responses: { 201: json(Contact, "The new person"), ...errors },
     }),
@@ -67,6 +69,8 @@ export const contactsRoutes = createRouter()
       path: "/{id}",
       tags: ["Contacts"],
       summary: "Rename a person",
+      description:
+        "A name someone else has, ignoring case and accents, gives 409 `contact_exists`.",
       request: { params: ContactParams, body: ContactBody },
       responses: { 200: json(Contact, "The renamed person"), ...errors },
     }),

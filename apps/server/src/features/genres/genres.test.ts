@@ -60,7 +60,7 @@ describe("genres", () => {
     expect(counts).toEqual([{ ...crime, bookCount: 2 }]);
   });
 
-  it("adds and renames genres with names unique ignoring case", async () => {
+  it("adds and renames genres with names unique ignoring case and accents", async () => {
     const { call, builtIn } = await setup();
     const added = await call("/genres", "POST", { name: "  Cozy mystery " });
     expect(added.status).toBe(201);
@@ -73,6 +73,8 @@ describe("genres", () => {
     const twice = await call("/genres", "POST", { name: "cozy MYSTERY" });
     expect(twice.status).toBe(409);
     expect(twice.body).toMatchObject({ error: { code: "genre_exists" } });
+    const accented = await call("/genres", "POST", { name: "Cozy mystéry" });
+    expect(accented.status).toBe(409);
 
     // Only custom names count: a built-in shown as "Thriller" does not.
     expect((await call("/genres", "POST", { name: "Thriller" })).status).toBe(
