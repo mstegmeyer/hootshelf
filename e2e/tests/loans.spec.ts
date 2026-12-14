@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { createBook, createLocation } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
 import { createContact, daysAgo, lendCopy, returnLoan } from "../loans.ts";
+import { addProgress, setStatus, signIn, today } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
 const section = (page: Page, name: RegExp) =>
@@ -47,6 +48,46 @@ test("lending a copy from the book page shows it as lent in the library", async 
       name: isMobile ? /^Lent out Dune/ : /Dune.*Lent to Lena K\./,
     }),
   ).toBeVisible();
+});
+
+test("the lend dialog tells who is reading or wants the book", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await setupAdmin(page);
+  const dune = await createBook(page, {
+    title: "Dune",
+    pageCount: 600,
+    copy: {},
+  });
+  const momo = await createBook(page, { title: "Momo", copy: {} });
+  await setStatus(page.request, dune.id, "reading");
+  await addProgress(page.request, dune.id, today(), 450);
+  const member = await createMember(page);
+  const ben = await playwright.request.newContext({ baseURL });
+  await signIn(ben, member);
+  await setStatus(ben, dune.id, "want");
+  await ben.dispose();
+
+  await page.goto(`/books/${dune.id}`);
+  await page
+    .getByRole("region", { name: "Copies" })
+    .getByRole("button", { name: "Lend", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Lend this book" });
+  await expect(
+    dialog.getByText("You're reading this (page 450). Ben wants to read this."),
+  ).toBeVisible();
+
+  await page.goto(`/books/${momo.id}`);
+  await page
+    .getByRole("region", { name: "Copies" })
+    .getByRole("button", { name: "Lend", exact: true })
+    .click();
+  const quiet = page.getByRole("dialog", { name: "Lend this book" });
+  await expect(quiet).toContainText("Momo");
+  await expect(quiet.getByText(/reading this|wants to read/)).toHaveCount(0);
 });
 
 test("marking a lent copy returned from the book page", async ({
