@@ -14,6 +14,7 @@ import {
   keptMigrations,
   keptTables,
   keptVersion,
+  type LocalDb,
   meta,
   prepareLocalDb,
   queuedChange,
@@ -129,6 +130,16 @@ describe("local schema", () => {
 });
 
 describe("kept tables", () => {
+  // The phone's driver leaves the statement of a raw one-row read (`get`)
+  // open, and SQLite refuses to drop a table while a read is open. Node's
+  // driver closes it, so only the way the version is read can be checked here.
+  test("read their version with a statement that runs to its end", () => {
+    const onlyAll = {
+      all: () => [{ user_version: 2 }],
+    } as unknown as LocalDb;
+    expect(keptVersion(onlyAll)).toBe(2);
+  });
+
   test("are built by their migrations as schema.ts describes them", () => {
     const db = localCopy();
     expect(keptVersion(db)).toBe(keptMigrations.length);
