@@ -34,6 +34,8 @@ export const errorCodes = [
   "location_not_empty",
   "location_cycle",
   "genre_exists",
+  "series_exists",
+  "series_not_empty",
   "invalid_isbn",
   "invalid_image",
   "metadata_not_found",

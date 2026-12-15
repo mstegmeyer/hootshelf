@@ -8,7 +8,7 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
@@ -178,7 +178,7 @@ function BookHeader({
   book: BookDetail;
   onOpen: (dialog: BookDialog) => void;
 }) {
-  const { t } = useTranslation("books");
+  const { t } = useTranslation(["books", "series"]);
   const format = useFormat();
   const facts = [
     book.publishedYear,
@@ -211,6 +211,44 @@ function BookHeader({
         <p className="text-base leading-[22px] md:text-[17px] md:leading-6">
           {book.authors.join(", ")}
         </p>
+        {book.series && (
+          <p className="text-ink-muted text-sm leading-5">
+            {book.series.position !== null ? (
+              <Trans
+                ns="series"
+                i18nKey="bookOf"
+                values={{
+                  position: book.series.position,
+                  name: book.series.name,
+                }}
+                components={{
+                  1: (
+                    <Link
+                      to="/library"
+                      search={{ series: book.series.id }}
+                      className="font-medium text-accent hover:text-accent-hover"
+                    />
+                  ),
+                }}
+              />
+            ) : (
+              <Trans
+                ns="series"
+                i18nKey="partOf"
+                values={{ name: book.series.name }}
+                components={{
+                  1: (
+                    <Link
+                      to="/library"
+                      search={{ series: book.series.id }}
+                      className="font-medium text-accent hover:text-accent-hover"
+                    />
+                  ),
+                }}
+              />
+            )}
+          </p>
+        )}
         {facts.length > 0 && (
           <p className="text-ink-muted text-sm leading-5">
             {facts.join(" · ")}
@@ -483,7 +521,7 @@ function Copies({ book }: { book: BookDetail }) {
 }
 
 function CopyRow({ book, copy }: { book: BookDetail; copy: CopyDetail }) {
-  const { t } = useTranslation("books");
+  const { t } = useTranslation(["books", "series"]);
   const format = useFormat();
   const place = copy.location
     ? formatPath(copy.location.path)

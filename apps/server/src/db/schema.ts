@@ -127,6 +127,17 @@ export const genre = sqliteTable(
   ],
 );
 
+export const series = sqliteTable(
+  "series",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    foldedName: text("folded_name").notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (t) => [uniqueIndex("series_folded_name_idx").on(t.foldedName)],
+);
+
 export const book = sqliteTable(
   "book",
   {
@@ -156,6 +167,10 @@ export const book = sqliteTable(
     genreId: text("genre_id").references(() => genre.id, {
       onDelete: "restrict",
     }),
+    seriesId: text("series_id").references(() => series.id, {
+      onDelete: "restrict",
+    }),
+    seriesPosition: real("series_position"),
     createdAt: timestamp("created_at"),
     // Removing a user keeps the books and copies they added.
     createdBy: text("created_by").references(() => user.id, {
@@ -169,6 +184,7 @@ export const book = sqliteTable(
     index("book_folded_sort_key_idx").on(t.foldedSortKey, t.foldedTitle),
     index("book_created_at_idx").on(t.createdAt),
     index("book_genre_id_idx").on(t.genreId),
+    index("book_series_id_idx").on(t.seriesId, t.seriesPosition),
     check(
       "book_page_count_check",
       sql`${t.pageCount} is null or ${t.pageCount} > 0`,
@@ -176,6 +192,10 @@ export const book = sqliteTable(
     check(
       "book_duration_check",
       sql`${t.duration} is null or ${t.duration} > 0`,
+    ),
+    check(
+      "book_series_position_check",
+      sql`${t.seriesPosition} is null or ${t.seriesPosition} >= 0`,
     ),
   ],
 );

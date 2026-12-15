@@ -35,6 +35,8 @@ export type LibrarySearch = {
   reading?: (typeof readingFilters)[number];
   /** A genre's id, or "none". */
   genre?: string;
+  /** A series's id. */
+  series?: string;
   sort?: Exclude<(typeof sorts)[number], "added">;
 } & AddBookSearch;
 
@@ -66,6 +68,7 @@ export function parseLibrarySearch(
     format: oneOf(formats, search.format),
     reading: oneOf(readingFilters, search.reading),
     genre: text(search.genre),
+    series: text(search.series),
     sort: oneOf(["title", "author"] as const, search.sort),
     ...parseAddBookSearch(search),
   };

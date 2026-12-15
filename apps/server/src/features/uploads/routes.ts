@@ -122,6 +122,7 @@ async function candidateOf(
         sources: ["epub"],
         categories: [],
         bindings: [],
+        series: null,
       }
     : null;
   const isbn = epub?.isbns[0];

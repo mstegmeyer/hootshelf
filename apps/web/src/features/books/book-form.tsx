@@ -9,6 +9,8 @@ import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { GenreSelect } from "../genres/genre-select";
+import type { SeriesChoice } from "../series/queries";
+import { SeriesField } from "../series/series-picker";
 import { BookCover } from "./book-cover";
 
 export type BookFormValues = {
@@ -24,6 +26,8 @@ export type BookFormValues = {
   publishedYear: number | null;
   language: string | null;
   genreId: string | null;
+  series: SeriesChoice | null;
+  seriesPosition: number | null;
   isbns: string[];
 };
 
@@ -79,6 +83,12 @@ export function BookForm({
   const [duration, setDuration] = useState(initialValues.duration ?? null);
   const [askLength, setAskLength] = useState(initialValues.duration != null);
   const [language, setLanguage] = useState(initialValues.language ?? "");
+  const [series, setSeries] = useState<SeriesChoice | null>(
+    initialValues.series ?? null,
+  );
+  const [seriesPosition, setSeriesPosition] = useState<number | null>(
+    initialValues.seriesPosition ?? null,
+  );
   const languages = languageOptions(
     initialValues.language,
     format.language,
@@ -111,6 +121,8 @@ export function BookForm({
         publishedYear: number(data.get("publishedYear")),
         language: text(data.get("language")),
         genreId: text(data.get("genreId")),
+        series,
+        seriesPosition: series ? seriesPosition : null,
         isbns: list(data.get("isbns"), /[,;\n]/),
       },
       cover,
@@ -220,6 +232,12 @@ export function BookForm({
         </button>
       )}
       <GenreSelect name="genreId" defaultValue={initialValues.genreId ?? ""} />
+      <SeriesField
+        value={series}
+        position={seriesPosition}
+        onChange={setSeries}
+        onPositionChange={setSeriesPosition}
+      />
       <Field
         label={t("form.isbns")}
         hint={t("form.isbnsHint")}

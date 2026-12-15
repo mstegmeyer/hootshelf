@@ -8,6 +8,7 @@ import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useChosenName } from "../contacts/person-picker";
 import { formatPath, locationsQuery } from "../locations/queries";
+import { resolveSeriesId } from "../series/queries";
 import type { Staged } from "../uploads/queries";
 import { forgetUpload } from "../uploads/upload";
 import { BookCover } from "./book-cover";
@@ -42,6 +43,12 @@ export const fromCandidate = (candidate: Candidate): BookPayload => ({
   publishedYear: candidate.publishedYear,
   language: candidate.language,
   genreId: candidate.genreId,
+  series: candidate.series
+    ? candidate.series.id
+      ? { id: candidate.series.id }
+      : { name: candidate.series.name }
+    : null,
+  seriesPosition: candidate.series?.position ?? null,
   isbns: candidate.isbn13 ? [candidate.isbn13] : [],
   coverUrl: candidate.coverUrl ?? undefined,
   sources: candidate.sources,
@@ -111,10 +118,14 @@ export function useAddBook({
   const save = useMutation({
     mutationFn: async (request: Save) => {
       if (request.kind === "create") {
+        const { series, seriesPosition, ...rest } = request.payload;
+        const seriesId = await resolveSeriesId(queryClient, series);
         const book = await unwrap(
           api.books.$post({
             json: {
-              ...request.payload,
+              ...rest,
+              seriesId,
+              seriesPosition: seriesId ? seriesPosition : null,
               ...(file ? { upload: file.id } : ownershipJson(current)),
             },
           }),

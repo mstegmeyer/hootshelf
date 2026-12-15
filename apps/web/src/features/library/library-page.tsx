@@ -39,6 +39,7 @@ import { useDocumentTitle } from "../../lib/document-title";
 import { removableItem } from "../books/removal";
 import { useSortedGenres } from "../genres/queries";
 import { formatPath, locationsQuery } from "../locations/queries";
+import { seriesQuery } from "../series/queries";
 import { BookGrid, BookList } from "./book-views";
 import { GettingStarted } from "./getting-started";
 import { libraryQuery, suggestionsQuery, summaryQuery } from "./queries";
@@ -55,6 +56,7 @@ import {
   sorts,
 } from "./search";
 import { SelectionBar } from "./selection-bar";
+import { withSeriesGaps } from "./series-gaps";
 import { useLibrarySelection } from "./use-library-selection";
 
 const viewKey = "library.view";
@@ -82,9 +84,11 @@ function useGenreOptions() {
 }
 
 export function LibraryPage() {
-  const { t } = useTranslation(["library", "genres"]);
+  const { t } = useTranslation(["library", "genres", "series"]);
   useDocumentTitle(t("title"));
   const genreOptions = useGenreOptions();
+  const { data: allSeries = [] } = useQuery(seriesQuery);
+  const seriesOptions = allSeries.map((s) => ({ value: s.id, label: s.name }));
   const search = useSearch({ from: "/_app/library" });
   const navigate = useNavigate({ from: "/library" });
   const filters = filtersOf(search);
@@ -129,7 +133,20 @@ export function LibraryPage() {
   // with no matches keeps them.
   const hasBooks = summary.data?.books !== 0;
   const selectedLocation = locations.find((n) => n.id === filters.location);
+  const selectedSeries = allSeries.find((s) => s.id === filters.series);
   const selecting = useLibrarySelection(items);
+  const showSeriesGaps = Boolean(
+    filters.series &&
+      !filters.sort &&
+      !filters.q &&
+      !filters.location &&
+      !filters.availability &&
+      !filters.format &&
+      !filters.reading &&
+      !filters.genre &&
+      !hasNextPage,
+  );
+  const seriesEntries = showSeriesGaps ? withSeriesGaps(items) : undefined;
 
   return (
     <>
@@ -207,6 +224,13 @@ export function LibraryPage() {
             <Pill pressed onClick={() => setSearch({ location: undefined })}>
               {formatPath(selectedLocation.path)}
             </Pill>
+          )}
+          {selectedSeries && (
+            <span className="md:hidden">
+              <Pill pressed onClick={() => setSearch({ series: undefined })}>
+                {selectedSeries.name}
+              </Pill>
+            </span>
           )}
           <span className="md:hidden">
             <Pill
@@ -288,6 +312,15 @@ export function LibraryPage() {
               anyLabel={t("anyGenre")}
               onChange={(genre) => setSearch({ genre })}
             />
+            {(seriesOptions.length > 0 || filters.series) && (
+              <FilterMenu
+                label={t("series:series")}
+                value={filters.series}
+                options={seriesOptions}
+                anyLabel={t("series:any")}
+                onChange={(series) => setSearch({ series })}
+              />
+            )}
           </div>
           <div className="ml-auto hidden md:block">
             <SortMenu
@@ -346,9 +379,19 @@ export function LibraryPage() {
 
       {items.length > 0 &&
         (view === "list" && isDesktop ? (
-          <BookList items={items} selection={selecting.selection} />
+          <BookList
+            items={items}
+            entries={seriesEntries}
+            showSeriesPosition={Boolean(filters.series)}
+            selection={selecting.selection}
+          />
         ) : (
-          <BookGrid items={items} selection={selecting.selection} />
+          <BookGrid
+            items={items}
+            entries={seriesEntries}
+            showSeriesPosition={Boolean(filters.series)}
+            selection={selecting.selection}
+          />
         ))}
 
       <div ref={sentinel} />
@@ -613,8 +656,10 @@ function SortFilterSheet({
   filters: LibraryFilters;
   onChange: (changes: Partial<LibrarySearch>) => void;
 }) {
-  const { t } = useTranslation(["library", "genres"]);
+  const { t } = useTranslation(["library", "genres", "series"]);
   const genreOptions = useGenreOptions();
+  const { data: allSeries = [] } = useQuery(seriesQuery);
+  const seriesOptions = allSeries.map((s) => ({ value: s.id, label: s.name }));
   const activeId = useId();
   const [open, setOpen] = useState(false);
   const active = Boolean(
@@ -622,7 +667,8 @@ function SortFilterSheet({
       filters.format ||
       filters.availability ||
       filters.reading ||
-      filters.genre,
+      filters.genre ||
+      filters.series,
   );
 
   return (
@@ -702,6 +748,17 @@ function SortFilterSheet({
           ]}
           onChange={(genre) => onChange({ genre })}
         />
+        {(seriesOptions.length > 0 || filters.series) && (
+          <Choices
+            label={t("series:series")}
+            value={filters.series}
+            options={[
+              { value: undefined, label: t("series:any") },
+              ...seriesOptions,
+            ]}
+            onChange={(series) => onChange({ series })}
+          />
+        )}
         <div className="mt-1 grid grid-cols-2 gap-2">
           <Button
             variant="secondary"
@@ -712,6 +769,7 @@ function SortFilterSheet({
                 availability: undefined,
                 reading: undefined,
                 genre: undefined,
+                series: undefined,
               })
             }
             className="h-12 rounded-xl text-base"
