@@ -17,6 +17,7 @@ import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { PeopleCard } from "../contacts/people-card";
+import { formatPath } from "../locations/queries";
 import { LendBookDialog } from "./lend-dialog";
 import { LoanMenu, ReturnDialog } from "./loan-dialogs";
 import { type Loan, type LoanList, loansQuery } from "./queries";
@@ -226,7 +227,7 @@ function useLoanText() {
         .join(" · "),
     place: (loan: Loan) =>
       loan.copy?.locationPath.length
-        ? loan.copy.locationPath.join(" · ")
+        ? formatPath(loan.copy.locationPath)
         : t("noLocation"),
   };
 }
