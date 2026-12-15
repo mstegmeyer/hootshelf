@@ -1,11 +1,12 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { importAudiobook } from "../catalogue.ts";
+import { createBook, importAudiobook } from "../catalogue.ts";
 import {
   createMember,
   expect,
   openAccountMenu,
+  openBookAction,
   setupAdmin,
   test,
 } from "../fixtures.ts";
@@ -161,6 +162,48 @@ test("closing removes the bar", async ({ page, audiobookDir }) => {
   const player = await controls(page);
   await player.getByRole("button", { name: "Close the player" }).click();
   await expect(bar(page)).toBeHidden();
+});
+
+test("removing the book closes the player without asking for its files", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  const failed: string[] = [];
+  page.on("response", (res) => {
+    if (res.status() >= 400) failed.push(`${res.status()} ${res.url()}`);
+  });
+
+  await openBookAction(page, "Remove from library…");
+  const dialog = page.getByRole("dialog", {
+    name: "Remove this book from the library?",
+  });
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(toasts(page)).toContainText("Removed 1 book from the library.");
+  await expect(bar(page)).toBeHidden();
+  await page.waitForLoadState("networkidle");
+  expect(failed).toEqual([]);
+});
+
+test("removing another book leaves the player alone", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  const other = await createBook(page, { title: "Emma", copy: {} });
+  await listen(page);
+
+  await page.goto(`/books/${other.id}`);
+  await openBookAction(page, "Remove from library…");
+  await page
+    .getByRole("dialog", { name: "Remove this book from the library?" })
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect(toasts(page)).toContainText("Removed 1 book from the library.");
+  // A reload restores the bar only if the player was not closed.
+  await page.reload();
+  await expect(bar(page)).toContainText(title);
 });
 
 test("Start listening sets the status", async ({ page, audiobookDir }) => {
