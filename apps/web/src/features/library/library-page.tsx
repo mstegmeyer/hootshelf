@@ -1,21 +1,15 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LayoutGrid, List, Search } from "lucide-react";
-import {
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useDesktop } from "../../lib/use-desktop";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
 import { searchFieldId } from "../../components/shell/shortcuts";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
+import { useDesktop } from "../../lib/use-desktop";
 import { removableItem } from "../books/removal";
 import { formatPath, locationsQuery } from "../locations/queries";
 import { seriesQuery } from "../series/queries";
