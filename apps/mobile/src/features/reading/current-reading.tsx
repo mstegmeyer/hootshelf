@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fileToOpen, isDownloaded } from "../../data/downloads.ts";
 import { listCurrent, type ReadingItem } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
@@ -18,8 +18,6 @@ import { useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { PageReached } from "./book-reading.tsx";
 import { openBook } from "./open-book.ts";
-import { useReadingRefusal } from "./refusal.ts";
-import { useFinish } from "./use-finish.ts";
 
 const coverWidth = 64;
 const cardGap = 14;
@@ -80,13 +78,6 @@ function CurrentCard({ item }: { item: ReadingItem }) {
   const progress = downloaded ? null : transfer;
   const cannotStart = !downloaded && !reachable;
   const waiting = useWaitingIds();
-  const markFinished = useFinish();
-  const refusalMessage = useReadingRefusal();
-  // A list's button has no room to say why the phone refused it.
-  const finish = () => {
-    const refused = markFinished(item.book, { status: item.status });
-    if (refused) Alert.alert(refusalMessage(refused));
-  };
 
   return (
     <View style={styles.card}>
@@ -155,7 +146,6 @@ function CurrentCard({ item }: { item: ReadingItem }) {
             })
           }
         />
-        <RowButton label={t("book.finished")} onPress={finish} />
       </View>
       {progress !== null && (
         <Text style={styles.hint}>
