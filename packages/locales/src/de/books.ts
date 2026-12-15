@@ -229,10 +229,11 @@ export default {
     none: "Keine",
   },
   update: {
-    action: "Aus dem Katalog aktualisieren",
-    title: "Aus dem Katalog aktualisieren?",
-    text: "Titel, Autoren und die übrigen Angaben, das Cover, das Genre und das Format der Exemplare werden durch die Angaben der Kataloge ersetzt. Eigene Korrekturen gehen dabei verloren.",
-    submit: "Aktualisieren",
+    action: "Angaben aus dem Katalog laden",
+    title: "Angaben aus dem Katalog laden?",
+    hint: "Ersetzt Titel, Autoren, Cover und weitere Angaben anhand der ISBN.",
+    text: "Titel, Autoren und die übrigen Angaben, das Cover, das Genre und das Format der Exemplare werden durch die Angaben der Kataloge ersetzt. Eigene Korrekturen und ungespeicherte Änderungen gehen dabei verloren.",
+    submit: "Ersetzen",
     notFound: "Die Kataloge kennen dieses Buch nicht.",
   },
   edit: {

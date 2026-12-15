@@ -355,7 +355,6 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem")).toHaveText([
     "Edit details",
-    "Update from the catalogue",
     "Remove from library…",
   ]);
   await menu.getByRole("menuitem", { name: "Edit details" }).click();
@@ -367,15 +366,20 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
   await expect(details).toBeHidden();
 
   await edit.click();
-  await menu
-    .getByRole("menuitem", { name: "Update from the catalogue" })
-    .click();
+  await menu.getByRole("menuitem", { name: "Edit details" }).click();
+  const load = details.getByRole("button", {
+    name: "Load details from the catalogue",
+  });
+  await load.click();
   const update = page.getByRole("dialog", {
-    name: "Update from the catalogue?",
+    name: "Load details from the catalogue?",
   });
   await expect(update).toContainText("will be replaced");
   await page.keyboard.press("Escape");
   await expect(update).toBeHidden();
+  // Only the confirmation closes; the form stays.
+  await expect(details).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await page.goto(`/books/${withoutIsbn.id}`);
   await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
@@ -386,6 +390,7 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
   ]);
   await menu.getByRole("menuitem", { name: "Edit details" }).click();
   await expect(details).toBeVisible();
+  await expect(load).toHaveCount(0);
 });
 
 test("a book leaves the library with all its copies in one step", async ({

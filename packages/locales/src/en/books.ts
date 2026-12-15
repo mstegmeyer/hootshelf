@@ -223,10 +223,11 @@ const books = {
     none: "None",
   },
   update: {
-    action: "Update from the catalogue",
-    title: "Update from the catalogue?",
-    text: "Title, authors and the other details, the cover, the genre and the copies' format will be replaced by what the catalogues say. Corrections made by hand are lost.",
-    submit: "Update",
+    action: "Load details from the catalogue",
+    title: "Load details from the catalogue?",
+    hint: "Replaces title, authors, cover and other details, found by the ISBN.",
+    text: "Title, authors and the other details, the cover, the genre and the copies' format will be replaced by what the catalogues say. Corrections made by hand and unsaved changes are lost.",
+    submit: "Replace",
     notFound: "The catalogues do not know this book.",
   },
   edit: {
