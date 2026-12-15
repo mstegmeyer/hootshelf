@@ -99,14 +99,14 @@ test("the Series field works from the keyboard and Escape closes its list first"
   );
   await series.press("Enter");
   await expect(series).toHaveValue("Dune");
-  await expect(dialog.getByRole("option")).toHaveCount(0);
+  await expect(dialog.getByRole("listbox")).toBeHidden();
   await expect(dialog).toBeVisible();
 
   // The first Escape closes the open list, the second the dialog.
   await series.fill("Du");
   await expect(dialog.getByRole("option", { name: "Dune" })).toBeVisible();
   await series.press("Escape");
-  await expect(dialog.getByRole("option")).toHaveCount(0);
+  await expect(dialog.getByRole("listbox")).toBeHidden();
   await expect(dialog).toBeVisible();
   await series.press("Escape");
   await expect(dialog).toBeHidden();
