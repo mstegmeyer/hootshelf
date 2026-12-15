@@ -17,7 +17,7 @@ export default defineConfig({
       "src/features/reader/anchor.test.ts",
       "src/features/reader/moves.test.ts",
       "src/features/reader/search-store.test.ts",
-      "src/features/reader/slider-math.test.ts",
+      "src/features/shell/slider-math.test.ts",
       "src/features/reader/viewport.test.ts",
       "src/features/reading/progress-form.test.ts",
     ],

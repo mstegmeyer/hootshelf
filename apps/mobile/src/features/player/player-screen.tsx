@@ -15,13 +15,13 @@ import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
-import { RowButton } from "../connect/form-controls.tsx";
-import { palettes } from "../reader/palette.ts";
-import { ReaderSlider } from "../reader/slider.tsx";
 import { useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
+import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { palettes } from "../shell/palette.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
+import { ReaderSlider } from "../shell/slider.tsx";
 import { IconButton, PillButton, skipBackBadge } from "./controls.tsx";
 import {
   closePlayer,

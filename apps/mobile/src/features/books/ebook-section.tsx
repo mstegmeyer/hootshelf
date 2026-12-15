@@ -8,7 +8,6 @@ import { opensHere } from "../../data/downloads.ts";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
-import { TextButton } from "../connect/form-controls.tsx";
 import {
   downloadOrExplain,
   shareFile,
@@ -26,6 +25,7 @@ import {
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { openBook } from "../shell/chosen-book.ts";
+import { TextButton } from "../shell/form-controls.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import {

@@ -28,7 +28,7 @@ import { ReaderEngine } from "./engine.tsx";
 import type { EngineHandle, Look } from "./engine-types.ts";
 import { FinishOffer } from "./finish-offer.tsx";
 import { ReaderFooter } from "./footer.tsx";
-import { useReaderLook } from "./palette.ts";
+import { useReaderLook } from "./look.ts";
 import { PdfEngine } from "./pdf-engine";
 import {
   closeReaderSession,

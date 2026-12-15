@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listContacts } from "../../data/contacts.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { Field, PrimaryButton, TextButton } from "../connect/form-controls.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { Field, PrimaryButton, TextButton } from "../shell/form-controls.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 

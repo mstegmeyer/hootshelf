@@ -12,9 +12,10 @@ import {
 } from "../../data/reader-settings.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
+import { type Palette, palettes } from "../shell/palette.ts";
+import { ReaderSlider } from "../shell/slider.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
-import { type Palette, palettes, useReaderLook } from "./palette.ts";
-import { ReaderSlider } from "./slider.tsx";
+import { useReaderLook } from "./look.ts";
 
 const themeOptions: ReaderTheme[] = ["light", "sepia", "dark", "auto"];
 const typefaceOptions: Typeface[] = ["book", "literata", "system"];

@@ -4,8 +4,8 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pagesLeftInChapter, percentAt, shownPages } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
+import type { Palette } from "../shell/palette.ts";
 import { footerBottom, sideMargin } from "./footer-bottom.ts";
-import type { Palette } from "./palette.ts";
 import type { ReaderSession } from "./reader-session.ts";
 
 export function ReaderFooter({

@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../theme.ts";
-import { PrimaryButton } from "../connect/form-controls.tsx";
+import { PrimaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
 

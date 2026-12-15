@@ -26,7 +26,6 @@ import {
   rememberLocation,
   useAddBook,
 } from "../books/add-book-flow.ts";
-import { Problem } from "../books/add-book-sheet.tsx";
 import { KnownBook } from "../books/add-question.tsx";
 import {
   reportAdded,
@@ -36,14 +35,15 @@ import {
 } from "../books/added.ts";
 import { OwnershipFields } from "../books/ownership.tsx";
 import { useCameraAccess } from "../camera/use-camera-access.ts";
+import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
+import { NeedsServerHint } from "../server/needs-server.tsx";
 import {
   PrimaryButton,
   SecondaryButton,
   TextButton,
-} from "../connect/form-controls.tsx";
-import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
-import { NeedsServerHint } from "../server/needs-server.tsx";
+} from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { Problem } from "../shell/problem.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";

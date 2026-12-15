@@ -20,13 +20,13 @@ import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { useSession } from "../session/session.ts";
 import {
   Field,
   PrimaryButton,
   SecondaryButton,
   TextButton,
-} from "../connect/form-controls.tsx";
-import { useSession } from "../session/session.ts";
+} from "../shell/form-controls.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";

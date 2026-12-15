@@ -19,11 +19,11 @@ import {
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
 import { readableColumn } from "../shell/layout.ts";
+import type { Palette } from "../shell/palette.ts";
+import { ReaderSlider } from "../shell/slider.tsx";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 import { footerBottom, sideMargin } from "./footer-bottom.ts";
-import type { Palette } from "./palette.ts";
 import { jumpInReader, type ReaderSession } from "./reader-session.ts";
-import { ReaderSlider } from "./slider.tsx";
 
 const scrubPanelHeight = 112;
 

@@ -18,7 +18,7 @@ import { localDb } from "../../local-db.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox, Rows, Section } from "../books/section.tsx";
-import { RowButton, TextButton } from "../connect/form-controls.tsx";
+import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { removeAllDownloads, removeDownload } from "./files.ts";
 

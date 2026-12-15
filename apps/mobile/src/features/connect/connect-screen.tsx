@@ -37,8 +37,12 @@ import {
   signedIn,
   useSession,
 } from "../session/session.ts";
+import {
+  Field,
+  PrimaryButton,
+  SecondaryButton,
+} from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
-import { Field, PrimaryButton, SecondaryButton } from "./form-controls.tsx";
 import { ScanConnectCode } from "./scan-connect-code.tsx";
 import {
   checkServer,

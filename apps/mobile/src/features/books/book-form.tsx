@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, type TextInputInstance, View } from "react-native";
 import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
-import { Field, TextButton } from "../connect/form-controls.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { TimeFields } from "../reading/time-fields.tsx";
 import { ChoiceRow } from "../shell/choice-row.tsx";
+import { Field, TextButton } from "../shell/form-controls.tsx";
 import type { BookPayload } from "./add-book-flow.ts";
 
 /** The language choice that reveals the field for any BCP 47 code. */

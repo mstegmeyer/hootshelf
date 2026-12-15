@@ -13,7 +13,6 @@ import {
 import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { Rows } from "../books/section.tsx";
-import { SecondaryButton } from "../connect/form-controls.tsx";
 import {
   type Api,
   callServer,
@@ -23,6 +22,7 @@ import {
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
+import { SecondaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { Toolbar } from "../shell/toolbar";

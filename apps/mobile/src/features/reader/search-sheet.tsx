@@ -13,7 +13,7 @@ import {
 import { chapterAt, pageAt, percentAt } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
 import type { Hit } from "./engine-types.ts";
-import { useReaderLook } from "./palette.ts";
+import { useReaderLook } from "./look.ts";
 import {
   hideReaderControls,
   jumpInReader,

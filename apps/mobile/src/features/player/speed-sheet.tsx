@@ -5,8 +5,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { nearestRate, rateRange } from "../../data/player-settings.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
-import { palettes } from "../reader/palette.ts";
-import { ReaderSlider } from "../reader/slider.tsx";
+import { palettes } from "../shell/palette.ts";
+import { ReaderSlider } from "../shell/slider.tsx";
 import { IconButton } from "./controls.tsx";
 import { setRate, usePlayerSession } from "./player-session.ts";
 

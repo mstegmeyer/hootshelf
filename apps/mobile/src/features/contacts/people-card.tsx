@@ -5,10 +5,10 @@ import { type ContactItem, listContacts } from "../../data/contacts.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { sectionTitle } from "../books/section.tsx";
-import { RowButton } from "../connect/form-controls.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
+import { RowButton } from "../shell/form-controls.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { listLoans } from "../../data/loans.ts";
 import { type RefusalCode, returnLoan } from "../../data/queue.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { PrimaryButton } from "../connect/form-controls.tsx";
+import { PrimaryButton } from "../shell/form-controls.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { useLoanRefusal } from "./refusal.ts";

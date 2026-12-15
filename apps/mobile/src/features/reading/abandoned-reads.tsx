@@ -7,8 +7,8 @@ import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Rows, Section } from "../books/section.tsx";
-import { RowButton } from "../connect/form-controls.tsx";
 import { useSession } from "../session/session.ts";
+import { RowButton } from "../shell/form-controls.tsx";
 import { ReadRow } from "./read-row.tsx";
 import { useSaveFromList } from "./refusal.ts";
 

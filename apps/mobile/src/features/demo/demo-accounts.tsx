@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { colors, fonts } from "../../theme.ts";
-import { SecondaryButton } from "../connect/form-controls.tsx";
+import { SecondaryButton } from "../shell/form-controls.tsx";
 import type { DemoInfo } from "./demo.ts";
 
 /** The demo logins offered under the sign-in form. */

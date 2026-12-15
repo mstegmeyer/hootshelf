@@ -17,8 +17,8 @@ import {
 import { MatchesChoice } from "../books/add-question.tsx";
 import { ScannedBook } from "../books/candidate.tsx";
 import { OwnershipFields } from "../books/ownership.tsx";
-import { PrimaryButton } from "../connect/form-controls.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
+import { PrimaryButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 
 /**
