@@ -45,11 +45,18 @@ export function SortFilterSheet() {
       </Text>
       <Choices
         label={t("sheet.sortBy")}
-        value={query.sort === "added" ? undefined : query.sort}
-        options={sorts.map((value) => ({
-          value: value === "added" ? undefined : value,
-          label: t(`sort.${value}`),
-        }))}
+        value={query.sort}
+        options={(query.series ? (["series", ...sorts] as const) : sorts).map(
+          (value) => ({
+            // Under a series no sort is the order by number, so "Recently
+            // added" is sent; elsewhere it is no sort.
+            value:
+              value === "series" || (value === "added" && !query.series)
+                ? undefined
+                : value,
+            label: t(`sort.${value}`),
+          }),
+        )}
         onChange={(sort) => changeLibraryQuery({ sort })}
       />
       <Choices

@@ -148,6 +148,12 @@ describe("library parity", () => {
       books.dune,
       books.messiah,
     ]);
+    // Under a series, "added" is sent rather than left out.
+    const byDate = { series: series.dune, sort: "added" } as const;
+    expect(ids(byDate)).toEqual([books.quiz, books.messiah, books.dune]);
+    expect(listLibrary(db, admin.id, byDate)).toEqual(
+      await fetchLibrary(admin.api, byDate),
+    );
     expect(
       listLibrary(db, admin.id, { series: series.dune }).items[0]?.series,
     ).toEqual({ id: series.dune, name: "Dune", position: 1 });

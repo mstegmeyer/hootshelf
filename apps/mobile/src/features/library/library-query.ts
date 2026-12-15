@@ -19,6 +19,11 @@ export function useLibraryQuery() {
 
 export function changeLibraryQuery(changes: Partial<LibraryQuery>) {
   query = { ...query, ...changes };
+  // As the web's address keeps it: only under a series, where no sort means
+  // the order by number, is "added" a sort of its own.
+  if (!query.series && query.sort === "added") {
+    query = { ...query, sort: undefined };
+  }
   for (const listener of listeners) listener();
 }
 
