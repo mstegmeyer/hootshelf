@@ -32,14 +32,13 @@ function useCopyName() {
 
 /** Who in the household is reading or wants the book; information only. */
 function HouseholdNote({ bookId }: { bookId: string }) {
-  const { t, i18n } = useTranslation("loans");
+  const { t } = useTranslation("loans");
   const format = useFormat();
   const { data: mine } = useQuery(myReadingQuery(bookId));
   const { data: members } = useQuery(householdQuery(bookId));
   const note = lendNote(mine?.current, members ?? []);
   if (!note) return null;
 
-  const list = new Intl.ListFormat(i18n.resolvedLanguage);
   const sentences: string[] = [];
   if (note.mine) {
     const { page, time } = note.mine;
@@ -54,7 +53,7 @@ function HouseholdNote({ bookId }: { bookId: string }) {
   if (note.reading.length > 0) {
     sentences.push(
       t("lend.household.reading", {
-        names: list.format(note.reading),
+        names: format.list(note.reading),
         count: note.reading.length,
       }),
     );
@@ -62,7 +61,7 @@ function HouseholdNote({ bookId }: { bookId: string }) {
   if (note.wanting.length > 0) {
     sentences.push(
       t("lend.household.wants", {
-        names: list.format(note.wanting),
+        names: format.list(note.wanting),
         count: note.wanting.length,
       }),
     );

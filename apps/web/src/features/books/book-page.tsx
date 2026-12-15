@@ -589,7 +589,7 @@ function CopyRow({ book, copy }: { book: BookDetail; copy: CopyDetail }) {
 }
 
 function Details({ book }: { book: BookDetail }) {
-  const { t, i18n } = useTranslation(["books", "genres"]);
+  const { t } = useTranslation(["books", "genres"]);
   const format = useFormat();
   const genreName = useGenreName();
   return (
@@ -616,7 +616,7 @@ function Details({ book }: { book: BookDetail }) {
         <dt className="text-ink-muted">{t("details.metadata")}</dt>
         <dd>
           {book.sources.length > 0
-            ? new Intl.ListFormat(i18n.resolvedLanguage).format(
+            ? format.list(
                 book.sources.map((source) =>
                   t(`sources.${source as Candidate["sources"][number]}`),
                 ),
