@@ -1,5 +1,7 @@
 {
-  "NSCameraUsageDescription": "Hootshelf uses the camera to scan the barcodes on your books and to photograph their covers.",
-  "NSLocalNetworkUsageDescription": "Hootshelf connects to your library's server when it runs in your home network.",
-  "NSPhotoLibraryUsageDescription": "Hootshelf uses your photos when you choose a picture as a book's cover."
+  "ios": {
+    "NSCameraUsageDescription": "Hootshelf uses the camera to scan the barcodes on your books and to photograph their covers.",
+    "NSLocalNetworkUsageDescription": "Hootshelf connects to your library's server when it runs in your home network.",
+    "NSPhotoLibraryUsageDescription": "Hootshelf uses your photos when you choose a picture as a book's cover."
+  }
 }
