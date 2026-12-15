@@ -19,6 +19,7 @@ import {
 } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { type CursorPart, decodeCursor, toPage } from "../../api/pagination.ts";
+import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import {
   countRows,
@@ -54,7 +55,7 @@ import {
   locationWithDescendants,
 } from "../locations/service.ts";
 import { latestEntry } from "../reading/share.ts";
-import { assertSeriesExists } from "../series/service.ts";
+import { assertSeriesExists, findOrCreateSeries } from "../series/service.ts";
 import { coverUrls, deleteCoverFiles } from "./covers.ts";
 import { withFolded } from "./fold.ts";
 import { guessSortKey } from "./sort-key.ts";
@@ -89,6 +90,7 @@ export type BookInput = {
   language?: string | null;
   genreId?: string | null;
   seriesId?: string | null;
+  seriesName?: string;
   seriesPosition?: number | null;
   /** ISBN-13s as returned by `normalizeIsbn`. */
   isbns?: string[];
@@ -716,6 +718,25 @@ const bookFields = (input: Partial<BookInput>) => ({
 
 export const unique = (values: string[]) => [...new Set(values)];
 
+function resolveBookSeries(
+  tx: DbOrTx,
+  input: Pick<BookInput, "seriesId" | "seriesName">,
+  clock?: Clock,
+): string | null | undefined {
+  if (input.seriesId !== undefined && input.seriesName !== undefined) {
+    throw new ApiError(
+      400,
+      "validation_failed",
+      "seriesName: Give either seriesId or seriesName, not both",
+    );
+  }
+  if (input.seriesName !== undefined) {
+    return findOrCreateSeries(tx, input.seriesName, clock);
+  }
+  assertSeriesExists(tx, input.seriesId);
+  return input.seriesId;
+}
+
 /**
  * Creates a book, optionally with its first copy. A non-empty `sortAs` is the
  * sort key; otherwise it is guessed from the first author. Returns the new id.
@@ -728,21 +749,21 @@ export function createBook(
     copy?: CopyInput;
     sources?: string[];
   },
+  clock?: Clock,
 ) {
   const isbns = unique(input.isbns ?? []);
   return db.transaction((tx) => {
     assertIsbnsFree(tx, isbns);
     assertLocationExists(tx, input.copy?.locationId);
     assertGenreExists(tx, input.genreId);
-    assertSeriesExists(tx, input.seriesId);
+    const seriesId = resolveBookSeries(tx, input, clock);
     try {
       const created = tx
         .insert(book)
         .values({
           ...bookFields(input),
-          seriesPosition: input.seriesId
-            ? (input.seriesPosition ?? null)
-            : null,
+          seriesId,
+          seriesPosition: seriesId ? (input.seriesPosition ?? null) : null,
           ...withFolded({
             title: input.title,
             authors: input.authors ?? [],
@@ -790,6 +811,7 @@ export function updateBook(
   db: Db,
   id: string,
   input: Partial<BookInput> & { sortAs?: string },
+  clock?: Clock,
 ) {
   const isbns = input.isbns && unique(input.isbns);
   return db.transaction((tx) => {
@@ -863,9 +885,8 @@ export function updateBook(
         input.authors.join("\n") !== current.authors.join("\n"));
     if (isbns) assertIsbnsFree(tx, isbns, id);
     assertGenreExists(tx, input.genreId);
-    assertSeriesExists(tx, input.seriesId);
-    const nextSeriesId =
-      input.seriesId !== undefined ? input.seriesId : current.seriesId;
+    const seriesId = resolveBookSeries(tx, input, clock);
+    const nextSeriesId = seriesId !== undefined ? seriesId : current.seriesId;
     const sortAs =
       input.sortAs === undefined && input.authors === undefined
         ? current.sortAs
@@ -876,8 +897,9 @@ export function updateBook(
       input.sortAs !== undefined;
     const fields = {
       ...bookFields(input),
+      ...(seriesId !== undefined ? { seriesId } : {}),
       ...(nextSeriesId === null &&
-      (input.seriesId !== undefined || input.seriesPosition !== undefined)
+      (seriesId !== undefined || input.seriesPosition !== undefined)
         ? { seriesPosition: null }
         : {}),
       ...(textSent

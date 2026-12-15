@@ -68,6 +68,30 @@ export function assertSeriesExists(
   if (!found) throw new ApiError(400, "bad_request", "Unknown series");
 }
 
+/** Finds a series by its folded name or creates it in the same transaction. */
+export function findOrCreateSeries(
+  db: Pick<DbOrTx, "select" | "insert">,
+  name: string,
+  clock?: Clock,
+): string {
+  const folded = fold(name);
+  const existing = db
+    .select({ id: series.id })
+    .from(series)
+    .where(eq(series.foldedName, folded))
+    .get();
+  if (existing) return existing.id;
+  return db
+    .insert(series)
+    .values({
+      name,
+      foldedName: folded,
+      ...(clock ? { createdAt: clock.now() } : {}),
+    })
+    .returning({ id: series.id })
+    .get().id;
+}
+
 export function createSeries(db: Db, clock: Clock, name: string) {
   assertNameFree(db, name);
   const created = db
