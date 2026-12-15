@@ -261,3 +261,145 @@ describe("adding to a known book through its own routes", () => {
     expect(await reading(owned.id)).toBe("reading");
   });
 });
+
+describe("seriesName on add and edit", () => {
+  it("creates a new series together with the book", async () => {
+    const { add, call } = await setup();
+    const res = await add({
+      ...rose,
+      seriesName: "  Dune Chronicles  ",
+      seriesPosition: 1.5,
+      copy: {},
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.series).toMatchObject({
+      name: "Dune Chronicles",
+      position: 1.5,
+    });
+    const allSeries = (await call("/series")).body.items;
+    expect(allSeries).toMatchObject([
+      { id: res.body.series.id, name: "Dune Chronicles", bookCount: 1 },
+    ]);
+  });
+
+  it("reuses an existing series ignoring case and accents", async () => {
+    const { add, call } = await setup();
+    const existing = (await call("/series", "POST", { name: "Ärger im Café" }))
+      .body;
+    const res = await add({
+      ...rose,
+      seriesName: "arger im cafe",
+      seriesPosition: 2,
+      copy: {},
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.series).toMatchObject({
+      id: existing.id,
+      name: "Ärger im Café",
+      position: 2,
+    });
+    expect((await call("/series")).body.items).toHaveLength(1);
+  });
+
+  it("leaves no series behind when adding a book fails", async () => {
+    const { add, call } = await setup();
+    await add({ ...rose, copy: {} });
+
+    const duplicateIsbn = await add({
+      ...rose,
+      seriesName: "Ghost Series",
+      copy: {},
+    });
+    expect(duplicateIsbn.status).toBe(409);
+    expect(duplicateIsbn.body.error.code).toBe("isbn_taken");
+
+    const unknownPerson = await add({
+      title: "Another Book",
+      seriesName: "Another Ghost",
+      borrowedFrom: { id: "nobody" },
+      borrowedOn: "2026-11-02",
+    });
+    expect(unknownPerson.status).toBe(400);
+
+    expect((await call("/series")).body.items).toEqual([]);
+  });
+
+  it("rejects giving both seriesId and seriesName", async () => {
+    const { add, call } = await setup();
+    const existing = (await call("/series", "POST", { name: "Dune" })).body;
+
+    const both = await add({
+      ...rose,
+      seriesId: existing.id,
+      seriesName: "New Series",
+      copy: {},
+    });
+    expect(both.status).toBe(400);
+    expect(both.body.error.code).toBe("validation_failed");
+
+    const nullAndName = await add({
+      ...rose,
+      seriesId: null,
+      seriesName: "New Series",
+      copy: {},
+    });
+    expect(nullAndName.status).toBe(400);
+    expect(nullAndName.body.error.code).toBe("validation_failed");
+
+    expect((await call("/series")).body.items).toHaveLength(1);
+  });
+
+  it("creates or reuses a series when editing a book and rolls back on failure", async () => {
+    const { add, call } = await setup();
+    const first = (await add({ ...rose, copy: {} })).body;
+    const second = (
+      await add({
+        title: "Foucault's Pendulum",
+        isbns: ["9780544176560"],
+        copy: {},
+      })
+    ).body;
+
+    // Refused edit (taken ISBN) leaves no series behind.
+    const refused = await call(`/books/${second.id}`, "PATCH", {
+      isbns: rose.isbns,
+      seriesName: "Never Created",
+    });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe("isbn_taken");
+    expect((await call("/series")).body.items).toEqual([]);
+
+    // Giving both seriesId and seriesName on edit is rejected.
+    const both = await call(`/books/${first.id}`, "PATCH", {
+      seriesId: null,
+      seriesName: "Eco Novels",
+    });
+    expect(both.status).toBe(400);
+    expect(both.body.error.code).toBe("validation_failed");
+    expect((await call("/series")).body.items).toEqual([]);
+
+    // Valid edit creates the series and assigns position.
+    const edited = await call(`/books/${first.id}`, "PATCH", {
+      seriesName: "Éco Novels",
+      seriesPosition: 1,
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.body.series).toMatchObject({
+      name: "Éco Novels",
+      position: 1,
+    });
+
+    // Editing another book with different case/accents reuses the series.
+    const reused = await call(`/books/${second.id}`, "PATCH", {
+      seriesName: "eco novels",
+      seriesPosition: 2,
+    });
+    expect(reused.status).toBe(200);
+    expect(reused.body.series).toMatchObject({
+      id: edited.body.series.id,
+      name: "Éco Novels",
+      position: 2,
+    });
+    expect((await call("/series")).body.items).toHaveLength(1);
+  });
+});

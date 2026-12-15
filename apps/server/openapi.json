@@ -2200,6 +2200,12 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "seriesName": {
+                    "description": "Alternative to `seriesId`: finds a series with the same name (ignoring case and accents) or creates it",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
                   "seriesPosition": {
                     "description": "Position in the series (decimals such as `1.5` allowed); cleared when `seriesId` is null",
                     "maximum": 10000,
@@ -2936,6 +2942,12 @@
                   },
                   "seriesId": {
                     "nullable": true,
+                    "type": "string"
+                  },
+                  "seriesName": {
+                    "description": "Alternative to `seriesId`: finds a series with the same name (ignoring case and accents) or creates it",
+                    "maxLength": 200,
+                    "minLength": 1,
                     "type": "string"
                   },
                   "seriesPosition": {

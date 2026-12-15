@@ -8,7 +8,7 @@ import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useChosenName } from "../contacts/person-picker";
 import { formatPath, locationsQuery } from "../locations/queries";
-import { resolveSeriesId } from "../series/queries";
+import { resolveSeriesPayload } from "../series/queries";
 import type { SeriesSuggestion } from "../series/series-picker";
 import type { Staged } from "../uploads/queries";
 import { forgetUpload } from "../uploads/upload";
@@ -127,13 +127,16 @@ export function useAddBook({
     mutationFn: async (request: Save) => {
       if (request.kind === "create") {
         const { series, seriesPosition, ...rest } = request.payload;
-        const seriesId = await resolveSeriesId(queryClient, series);
+        const seriesFields = await resolveSeriesPayload(
+          queryClient,
+          series,
+          seriesPosition,
+        );
         const book = await unwrap(
           api.books.$post({
             json: {
               ...rest,
-              seriesId,
-              seriesPosition: seriesId ? seriesPosition : null,
+              ...seriesFields,
               ...(file ? { upload: file.id } : ownershipJson(current)),
             },
           }),

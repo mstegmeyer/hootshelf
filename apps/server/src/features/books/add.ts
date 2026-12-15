@@ -79,11 +79,16 @@ export async function addBook(
     : undefined;
 
   const bookId = db.transaction(() => {
-    const id = createBook(db, userId, {
-      ...input,
-      isbns: unique(input.isbns ?? []),
-      sources: input.sources ?? [],
-    });
+    const id = createBook(
+      db,
+      userId,
+      {
+        ...input,
+        isbns: unique(input.isbns ?? []),
+        sources: input.sources ?? [],
+      },
+      clock,
+    );
     if (input.borrowedFrom) {
       if (!input.borrowedOn) {
         throw new ApiError(

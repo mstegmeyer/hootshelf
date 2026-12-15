@@ -90,12 +90,26 @@ const BookFields = z.object({
   language: Text(50),
   genreId: z.string().nullable().optional(),
   seriesId: z.string().nullable().optional(),
+  seriesName: z.string().trim().min(1).max(200).optional().openapi({
+    description:
+      "Alternative to `seriesId`: finds a series with the same name (ignoring case and accents) or creates it",
+  }),
   seriesPosition: z.number().min(0).max(10_000).nullable().optional().openapi({
     description:
       "Position in the series (decimals such as `1.5` allowed); cleared when `seriesId` is null",
   }),
   isbns: z.array(Isbn).max(20).optional(),
 });
+
+const notBothSeries = (input: {
+  seriesId?: string | null;
+  seriesName?: string;
+}) => input.seriesId === undefined || input.seriesName === undefined;
+
+const seriesConflict = {
+  message: "Give either seriesId or seriesName, not both",
+  path: ["seriesName"],
+};
 
 const SortAs = z.string().trim().max(200).optional().openapi({
   description:
@@ -410,6 +424,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
                 coverUrl: z.url().max(2000).optional(),
                 sources: z.array(z.enum(sourceNames)).optional(),
               })
+                .refine(notBothSeries, seriesConflict)
                 .refine(
                   (input) =>
                     [
@@ -566,7 +581,9 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
           required: true,
           content: {
             "application/json": {
-              schema: BookFields.partial().extend({ sortAs: SortAs }),
+              schema: BookFields.partial()
+                .extend({ sortAs: SortAs })
+                .refine(notBothSeries, seriesConflict),
             },
           },
         },
@@ -579,6 +596,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
         c.var.db,
         id,
         c.req.valid("json"),
+        c.var.clock,
       );
       await syncFiles(c.var.db, c.var.paths, id, {
         metadata: titleOrAuthorsChanged,
