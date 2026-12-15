@@ -1,45 +1,6 @@
-import { Image } from "expo-image";
-import { type AndroidSymbol, SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../theme.ts";
-
-const androidSymbols: Record<string, AndroidSymbol> = {
-  "play.fill": "play_arrow",
-  "pause.fill": "pause",
-  "gobackward.15": "replay",
-  "goforward.30": "forward_30",
-  "list.bullet": "toc",
-  "moon.zzz": "bedtime",
-  speedometer: "speed",
-  minus: "remove",
-  plus: "add",
-  xmark: "close",
-};
-
-/** An SF Symbol on iOS, the matching Material symbol on Android. */
-function PlayerSymbol({
-  name,
-  size,
-  color = colors.ink,
-}: {
-  name: keyof typeof androidSymbols;
-  size: number;
-  color?: string;
-}) {
-  const symbol = androidSymbols[name];
-  if (process.env.EXPO_OS === "android") {
-    return symbol ? (
-      <SymbolView name={{ android: symbol }} size={size} tintColor={color} />
-    ) : null;
-  }
-  return (
-    <Image
-      source={`sf:${name}`}
-      tintColor={color}
-      style={{ width: size, height: size }}
-    />
-  );
-}
+import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 
 /** A round icon button; `badge` is a short text over the icon, for a symbol that has no number of its own. */
 export function IconButton({
@@ -50,7 +11,7 @@ export function IconButton({
   disabled = false,
   onPress,
 }: {
-  symbol: keyof typeof androidSymbols;
+  symbol: SymbolName;
   label: string;
   size?: number;
   badge?: string;
@@ -72,7 +33,7 @@ export function IconButton({
         disabled && styles.disabled,
       ]}
     >
-      <PlayerSymbol name={symbol} size={size} />
+      <PlatformSymbol name={symbol} size={size} />
       {badge !== undefined && (
         <View style={styles.badge} pointerEvents="none">
           <Text style={styles.badgeText}>{badge}</Text>
@@ -94,7 +55,7 @@ export function PillButton({
   onPress,
 }: {
   label: string;
-  symbol: keyof typeof androidSymbols;
+  symbol: SymbolName;
   accessibilityLabel: string;
   onPress: () => void;
 }) {
@@ -105,7 +66,7 @@ export function PillButton({
       onPress={onPress}
       style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
     >
-      <PlayerSymbol name={symbol} size={16} color={colors.accent} />
+      <PlatformSymbol name={symbol} size={16} color={colors.accent} />
       <Text style={styles.pillLabel} numberOfLines={1}>
         {label}
       </Text>

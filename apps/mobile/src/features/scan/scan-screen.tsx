@@ -2,9 +2,7 @@ import { normalizeIsbn } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { type BarcodeScanningResult, CameraView } from "expo-camera";
 import { ImpactFeedbackStyle, impactAsync } from "expo-haptics";
-import { Image } from "expo-image";
 import { router, useIsFocused } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -47,6 +45,7 @@ import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
+import { PlatformSymbol } from "../shell/symbol.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { toDestination } from "./destination.ts";
 import { FoundCard } from "./found-card.tsx";
@@ -350,19 +349,7 @@ export function ScanScreen() {
             onPress={() => router.back()}
             style={styles.headerButton}
           >
-            {process.env.EXPO_OS === "android" ? (
-              <SymbolView
-                name={{ android: "close" }}
-                size={22}
-                tintColor={colors.white}
-              />
-            ) : (
-              <Image
-                source="sf:xmark"
-                tintColor={colors.white}
-                style={styles.icon}
-              />
-            )}
+            <PlatformSymbol name="xmark" size={22} color={colors.white} />
           </Pressable>
           <Text style={styles.title} accessibilityRole="header">
             {t("title")}
@@ -375,19 +362,11 @@ export function ScanScreen() {
               onPress={() => setTorch(!torch)}
               style={styles.headerButton}
             >
-              {process.env.EXPO_OS === "android" ? (
-                <SymbolView
-                  name={{ android: torch ? "flash_on" : "flash_off" }}
-                  size={22}
-                  tintColor={torch ? scanLine : colors.white}
-                />
-              ) : (
-                <Image
-                  source={torch ? "sf:bolt.fill" : "sf:bolt"}
-                  tintColor={torch ? scanLine : colors.white}
-                  style={styles.icon}
-                />
-              )}
+              <PlatformSymbol
+                name={torch ? "bolt.fill" : "bolt"}
+                size={22}
+                color={torch ? scanLine : colors.white}
+              />
             </Pressable>
           ) : (
             <View style={styles.headerButton} />
@@ -505,7 +484,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  icon: { width: 22, height: 22 },
   title: {
     fontSize: 16,
     lineHeight: 22,

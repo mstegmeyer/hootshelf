@@ -12,7 +12,7 @@ import {
 } from "../../data/reader-settings.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
-import { ReaderSymbol } from "./controls.tsx";
+import { PlatformSymbol } from "../shell/symbol.tsx";
 import { type Palette, palettes, useReaderLook } from "./palette.ts";
 import { ReaderSlider } from "./slider.tsx";
 
@@ -225,7 +225,7 @@ export function LookSheet() {
                 {t(`typefaces.${typeface}`)}
               </Text>
               {selected && (
-                <ReaderSymbol
+                <PlatformSymbol
                   name="checkmark"
                   color={palette.accent}
                   size={18}
