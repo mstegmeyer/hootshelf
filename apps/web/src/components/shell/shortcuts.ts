@@ -39,7 +39,9 @@ export function shortcutFor(
   }
   if (press.dialogOpen) return null;
   const key = press.key.length === 1 ? press.key.toLowerCase() : press.key;
-  if (key === "/") return press.shiftKey ? null : "search";
+  // Some layouts need Shift for `/` (and then Shift+/ is `?`), so `/` counts
+  // whatever Shift does; `?` keeps its meaning.
+  if (key === "/") return "search";
   if (!playerOpen || press.shiftKey) return null;
   if (key === " ") {
     // Space presses a focused button or link, and holding it must not repeat.
