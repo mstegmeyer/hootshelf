@@ -312,6 +312,7 @@ function AddBook({
           id="add-book"
           initialValues={manual.values}
           coverUrl={manual.coverPreview ?? manual.values.coverUrl}
+          seriesSuggestion={manual.values.seriesSuggestion}
           onSubmit={({ sortAs: _, ...values }, cover, nextIntent) =>
             createBook(
               {
@@ -472,9 +473,10 @@ function CandidateActions({
         if (selectedMatch) {
           onAddToMatch(selectedMatch, isbn13, nextIntent);
         } else {
+          const { seriesSuggestion: _, ...rest } = payload;
           onCreate(
             {
-              ...withGenre(payload, event.currentTarget),
+              ...withGenre(rest, event.currentTarget),
               series,
               seriesPosition: series ? seriesPosition : null,
             },
@@ -499,6 +501,7 @@ function CandidateActions({
           <SeriesField
             value={series}
             position={seriesPosition}
+            suggestion={payload.seriesSuggestion}
             onChange={setSeries}
             onPositionChange={setSeriesPosition}
           />

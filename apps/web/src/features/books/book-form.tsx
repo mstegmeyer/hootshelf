@@ -10,7 +10,7 @@ import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { GenreSelect } from "../genres/genre-select";
 import type { SeriesChoice } from "../series/queries";
-import { SeriesField } from "../series/series-picker";
+import { SeriesField, type SeriesSuggestion } from "../series/series-picker";
 import { BookCover } from "./book-cover";
 
 export type BookFormValues = {
@@ -52,6 +52,7 @@ export function BookForm({
   id,
   initialValues = {},
   coverUrl = null,
+  seriesSuggestion,
   withSortAs = false,
   audiobookLength,
   onSubmit,
@@ -61,6 +62,7 @@ export function BookForm({
   initialValues?: Partial<BookFormValues>;
   /** The current cover, shown until another image is chosen. */
   coverUrl?: string | null;
+  seriesSuggestion?: SeriesSuggestion;
   withSortAs?: boolean;
   /** The length of the book's audiobook in milliseconds: shown, not edited. */
   audiobookLength?: number;
@@ -235,6 +237,7 @@ export function BookForm({
       <SeriesField
         value={series}
         position={seriesPosition}
+        suggestion={seriesSuggestion}
         onChange={setSeries}
         onPositionChange={setSeriesPosition}
       />

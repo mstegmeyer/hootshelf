@@ -7,6 +7,9 @@ import { Field } from "../../components/ui/field";
 import { cn } from "../../lib/cn";
 import { type SeriesChoice, seriesQuery } from "./queries";
 
+/** A series found by a lookup that the library does not have yet. */
+export type SeriesSuggestion = { name: string; position: number | null };
+
 /**
  * Combobox for picking an existing series or creating a new one, paired with
  * a decimal "Number" input (e.g. 1.5).
@@ -14,11 +17,14 @@ import { type SeriesChoice, seriesQuery } from "./queries";
 export function SeriesField({
   value,
   position,
+  suggestion,
   onChange,
   onPositionChange,
 }: {
   value: SeriesChoice | null;
   position: number | null;
+  /** Offered under the field until a series is typed or chosen. */
+  suggestion?: SeriesSuggestion;
   onChange: (value: SeriesChoice | null) => void;
   onPositionChange: (position: number | null) => void;
 }) {
@@ -242,6 +248,21 @@ export function SeriesField({
         }}
         className="w-full min-w-0 tabular-nums"
       />
+      {suggestion && value === null && !text && (
+        <p className="col-span-2 -mt-1 text-ink-muted text-sm">
+          {t("suggested")}{" "}
+          <button
+            type="button"
+            onClick={() => {
+              choose({ name: suggestion.name }, suggestion.name);
+              onPositionChange(suggestion.position);
+            }}
+            className="cursor-pointer font-semibold text-accent hover:text-accent-hover"
+          >
+            {suggestion.name}
+          </button>
+        </p>
+      )}
     </div>
   );
 }
