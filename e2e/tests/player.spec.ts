@@ -500,3 +500,46 @@ test("a reload forgets a missing audiobook instead of showing the bar", async ({
     .toBeNull();
   await expect(bar(page)).toBeHidden();
 });
+
+test("an expired session during playback leads to sign-in at the next save", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  await page.clock.install();
+  await listen(page);
+
+  const res = await page.request.delete("/api/v1/session");
+  expect(res.ok()).toBe(true);
+
+  await page.clock.fastForward("00:31");
+  await expect(page).toHaveURL(/\/login(\?|$)/);
+  await expect(bar(page)).toBeHidden();
+});
+
+test("a lost connection while saving does not interrupt listening", async ({
+  page,
+  audiobookDir,
+}) => {
+  const book = await setUp(page, audiobookDir);
+  await listen(page);
+
+  let aborted = false;
+  await page.route("**/api/v1/reading/positions/*", async (route) => {
+    aborted = true;
+    await route.abort("failed");
+  });
+
+  const player = await controls(page);
+  await player.getByRole("button", { name: "Chapters" }).click();
+  await page
+    .getByRole("dialog", { name: "Chapters" })
+    .getByRole("button", { name: /^Two/ })
+    .click();
+  await expect(shown(player, "Two")).toBeVisible();
+  await expect.poll(() => aborted).toBe(true);
+
+  await expect(page).toHaveURL(new RegExp(`/books/${book.id}$`));
+  await expect(player).toBeVisible();
+  await expect(player.getByRole("button", { name: "Pause" })).toBeVisible();
+});

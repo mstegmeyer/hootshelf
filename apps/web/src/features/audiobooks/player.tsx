@@ -6,7 +6,7 @@ import {
   sleepFor,
   todayIso,
 } from "@hootshelf/core";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
@@ -17,13 +17,14 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { api } from "../../lib/api";
+import { api, unwrap } from "../../lib/api";
 import { bookQuery } from "../books/queries";
 import { myReadingQuery, refreshReading } from "../reading/queries";
 import { audiobookQuery, hasPlayableAudioFile, positionQuery } from "./queries";
 import { chapterAt, opensAt, type Timeline, timeOf, trackAt } from "./timeline";
 import {
   entryIdFor,
+  ignoreUnlessUnauthorized,
   openKey,
   type PlayerBook,
   parseOpenPlayer,
@@ -223,20 +224,66 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (play) playAudio();
   };
 
+  const savePlaceMutation = useMutation({
+    mutationFn: async ({
+      fileId,
+      body,
+    }: {
+      fileId: string;
+      body: ReturnType<typeof placeBody>;
+    }) => {
+      try {
+        const position = await unwrap(
+          api.reading.positions[":fileId"].$put(
+            { param: { fileId }, json: body },
+            lasting,
+          ),
+        );
+        queryClient.setQueryData(positionQuery(fileId).queryKey, position);
+      } catch (error) {
+        ignoreUnlessUnauthorized(error);
+      }
+    },
+  });
+
+  const logProgressMutation = useMutation({
+    mutationFn: async ({
+      bookId,
+      date,
+      time,
+      id,
+    }: {
+      bookId: string;
+      date: string;
+      time: number;
+      id: string;
+    }) => {
+      try {
+        await unwrap(
+          api.reading.books[":bookId"].progress.$post(
+            {
+              param: { bookId },
+              json: { date, time, id, automatic: true },
+            },
+            lasting,
+          ),
+        );
+      } catch (error) {
+        // A refusal is expected, for example after the status changed.
+        ignoreUnlessUnauthorized(error);
+      }
+      void refreshReading(queryClient);
+    },
+  });
+
   const savePlace = (at: number): Promise<void> => {
     const current = loadedRef.current;
     if (!current) return Promise.resolve();
     const { fileId, line } = current;
-    return api.reading.positions[":fileId"]
-      .$put(
-        { param: { fileId }, json: placeBody(at, line.duration, Date.now()) },
-        lasting,
-      )
-      .then((res) => (res.ok ? res.json() : null))
-      .then((position) => {
-        if (position) {
-          queryClient.setQueryData(positionQuery(fileId).queryKey, position);
-        }
+    return savePlaceMutation
+      .mutateAsync({
+        fileId,
+        body: placeBody(at, line.duration, Date.now()),
       })
       .catch(() => {});
   };
@@ -254,21 +301,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const date = todayIso();
     const id = entryIdFor(localStorage, book.id, date);
     loggedRef.current = at;
-    return (
-      api.reading.books[":bookId"].progress
-        .$post(
-          {
-            param: { bookId: book.id },
-            json: { date, time: at, id, automatic: true },
-          },
-          lasting,
-        )
-        // A refusal is expected, for example after the status changed.
-        .catch(() => {})
-        .then(() => {
-          void refreshReading(queryClient);
-        })
-    );
+    return logProgressMutation
+      .mutateAsync({ bookId: book.id, date, time: at, id })
+      .catch(() => {});
   };
 
   const flush = (at = timeRef.current): Promise<void> =>
