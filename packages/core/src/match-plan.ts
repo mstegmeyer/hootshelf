@@ -64,11 +64,6 @@ export const matchesToChoose = <M extends Pick<PlanMatch, "reason">>(
   return exact ? [exact] : [...matches];
 };
 
-/** Whether the user can still create a separate book instead of adding to a match. */
-export const canCreateSeparate = (
-  matches: readonly Pick<PlanMatch, "reason">[],
-) => isbnMatchOf(matches) === null;
-
 /** Whether attaching `file` to `match` will replace an existing file of the same format. */
 export const replacesExistingFile = (
   match: Pick<PlanMatch, "files">,
