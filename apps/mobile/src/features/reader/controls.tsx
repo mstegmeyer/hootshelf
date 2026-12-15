@@ -1,6 +1,4 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
-import { Image } from "expo-image";
-import { type AndroidSymbol, SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,47 +19,13 @@ import {
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
 import { readableColumn } from "../shell/layout.ts";
+import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 import { footerBottom, sideMargin } from "./footer-bottom.ts";
 import type { Palette } from "./palette.ts";
 import { jumpInReader, type ReaderSession } from "./reader-session.ts";
 import { ReaderSlider } from "./slider.tsx";
 
 const scrubPanelHeight = 112;
-
-const androidSymbols: Record<string, AndroidSymbol> = {
-  "chevron.backward": "arrow_back",
-  xmark: "close",
-  "list.bullet": "toc",
-  magnifyingglass: "search",
-  checkmark: "check",
-  ellipsis: "more_vert",
-};
-
-/** An SF Symbol on iOS, the matching Material symbol on Android. */
-export function ReaderSymbol({
-  name,
-  color,
-  size,
-}: {
-  name: string;
-  color: string;
-  size: number;
-}) {
-  if (process.env.EXPO_OS !== "android") {
-    return (
-      <Image
-        source={`sf:${name}`}
-        tintColor={color}
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-  const symbol = androidSymbols[name];
-  if (!symbol) return null;
-  return (
-    <SymbolView name={{ android: symbol }} size={size} tintColor={color} />
-  );
-}
 
 /**
  * System glass where it exists; elsewhere a plain view in the palette's glass
@@ -284,7 +248,7 @@ export function ReaderButton({
   label: string;
   palette: Palette;
   onPress(): void;
-  symbol?: string;
+  symbol?: SymbolName;
   text?: string;
 }) {
   return (
@@ -295,7 +259,7 @@ export function ReaderButton({
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
       {symbol ? (
-        <ReaderSymbol
+        <PlatformSymbol
           name={symbol}
           color={palette.ink}
           size={process.env.EXPO_OS === "android" ? 24 : 20}
