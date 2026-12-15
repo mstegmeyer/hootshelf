@@ -60,11 +60,6 @@ export function createInstanceRoutes() {
               syncFormats: z.array(z.number().int()).openapi({
                 description: "The formats `POST /sync/pull` supports",
               }),
-              buyLink: z.boolean().openapi({
-                deprecated: true,
-                description:
-                  "Deprecated: read `capabilities.buyLink` instead. Still answered for apps from before `capabilities`.",
-              }),
               capabilities: z
                 .object({
                   buyLink: z.boolean().openapi({
@@ -103,7 +98,6 @@ export function createInstanceRoutes() {
             version,
             serverTime: c.var.clock.now(),
             syncFormats,
-            buyLink: c.var.config.buyLink,
             capabilities: {
               buyLink: c.var.config.buyLink,
             },

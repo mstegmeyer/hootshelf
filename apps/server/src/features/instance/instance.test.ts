@@ -39,18 +39,25 @@ describe("instance", () => {
   it("offers the buy link by default", async () => {
     const { request } = createTestApp();
     expect(await (await request("/api/v1/instance")).json()).toMatchObject({
-      buyLink: true,
+      capabilities: {
+        buyLink: true,
+      },
     });
   });
 
   it("hides the buy link with BUY_LINK=off", async () => {
     const { request } = createTestApp({ BUY_LINK: "off" });
     expect(await (await request("/api/v1/instance")).json()).toMatchObject({
-      buyLink: false,
       capabilities: {
         buyLink: false,
       },
     });
+  });
+
+  it("no longer reports the buy link at the top level", async () => {
+    const { request } = createTestApp();
+    const body = await (await request("/api/v1/instance")).json();
+    expect(body).not.toHaveProperty("buyLink");
   });
 
   it("reports serverTime from the clock and structured capabilities", async () => {

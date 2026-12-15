@@ -335,8 +335,10 @@ async function checkInstance(
     remember(db, { update });
     return { status: "unsupported", update };
   }
-  // Servers from before the buy link do not report it.
-  const buyLink = info?.capabilities?.buyLink ?? info?.buyLink === true;
+  // Servers from before the buy link do not report it, and servers from
+  // before `capabilities` report it only at the top level.
+  const topLevel = info as { buyLink?: boolean } | undefined;
+  const buyLink = info?.capabilities?.buyLink ?? topLevel?.buyLink === true;
   remember(db, { update: null, buyLink });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,
