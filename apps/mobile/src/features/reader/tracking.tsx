@@ -6,29 +6,21 @@ import { useTranslation } from "react-i18next";
 import { Alert, AppState } from "react-native";
 import { pageAt } from "../../data/pages.ts";
 import { logPageReached, setReadingStatus } from "../../data/queue.ts";
-import {
-  answerJustLooking,
-  readerQuestion,
-} from "../../data/reader-question.ts";
 import { getMyReading } from "../../data/reading.ts";
-import { dataChanged } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useReadingRefusal } from "../reading/refusal.ts";
-import { getSession, onSessionReset, useSession } from "../session/session.ts";
+import {
+  askStartQuestion,
+  markLogged,
+  sendLogged,
+} from "../reading/tracking.ts";
+import { getSession, useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
-import { refresh } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { ReaderButton } from "./controls.tsx";
 import type { Palette } from "./palette.ts";
 import { jumpInReader, useReaderSession } from "./reader-session.ts";
-
-let logged = false;
-
-// Progress logged before the phone's copy is emptied went with it.
-onSessionReset(() => {
-  logged = false;
-});
 
 /** Logs the page a turn reached while the person is reading the book; `filePages` (a PDF's) stands in for a missing page count. */
 export function logTurn(
@@ -50,14 +42,7 @@ export function logTurn(
       ...(pageCount === null && { pageCount: pages }),
     },
   );
-  if (id !== null) logged = true;
-}
-
-function sendLogged() {
-  if (!logged) return;
-  logged = false;
-  dataChanged();
-  void refresh();
+  if (id !== null) markLogged();
 }
 
 function useStartReading(bookId: string) {
@@ -81,7 +66,6 @@ function useStartReading(bookId: string) {
 export function useReaderTracking(bookId: string) {
   const { t } = useTranslation("reader");
   const { t: tReading } = useTranslation("reading");
-  const userId = useSession().user?.id ?? "";
   const session = useReaderSession();
   const shown = session?.place != null;
   const asked = useRef(false);
@@ -102,32 +86,29 @@ export function useReaderTracking(bookId: string) {
   useEffect(() => {
     if (!shown || asked.current) return;
     asked.current = true;
-    const question = readerQuestion(localDb, userId, bookId);
-    if (!question) return;
-    const title = {
-      start: t("question.start"),
-      again: t("question.again"),
-      pickUp: t("question.pickUp"),
-    }[question];
-    const text = {
-      start: t("question.startText"),
-      again: t("question.againText"),
-      pickUp: t("question.startText"),
-    }[question];
-    const startLabel = {
-      start: t("startReading"),
-      again: t("readAgain"),
-      pickUp: tReading("abandoned.pickUp"),
-    }[question];
-    Alert.alert(title, text, [
+    askStartQuestion(
+      bookId,
       {
-        text: t("justLooking"),
-        style: "cancel",
-        onPress: () => answerJustLooking(localDb, userId, bookId),
+        title: {
+          start: t("question.start"),
+          again: t("question.again"),
+          pickUp: t("question.pickUp"),
+        },
+        text: {
+          start: t("question.startText"),
+          again: t("question.againText"),
+          pickUp: t("question.startText"),
+        },
+        start: {
+          start: t("startReading"),
+          again: t("readAgain"),
+          pickUp: tReading("abandoned.pickUp"),
+        },
+        justLooking: t("justLooking"),
       },
-      { text: startLabel, isPreferred: true, onPress: () => start.current() },
-    ]);
-  }, [shown, userId, bookId, t, tReading]);
+      () => start.current(),
+    );
+  }, [shown, bookId, t, tReading]);
 }
 
 /** The top bar's "…" with "Start reading" or "Read again"; nothing while the book is being read. */
