@@ -12,8 +12,8 @@ import {
 } from "react-native";
 import { chapterAt, pageAt, percentAt } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
-import { useReaderLook } from "../shell/palette.ts";
 import type { Hit } from "./engine-types.ts";
+import { useReaderLook } from "./look.ts";
 import {
   hideReaderControls,
   jumpInReader,

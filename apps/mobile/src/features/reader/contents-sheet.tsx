@@ -4,7 +4,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { chapterAt, pageAt } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
-import { useReaderLook } from "../shell/palette.ts";
+import { useReaderLook } from "./look.ts";
 import {
   hideReaderControls,
   jumpInReader,
