@@ -1,6 +1,10 @@
 import type { Ref } from "react";
 import type { Chapter } from "../../data/pages.ts";
-import type { Typeface } from "../../data/reader-settings.ts";
+import type {
+  LineSpacing,
+  Margins,
+  Typeface,
+} from "../../data/reader-settings.ts";
 import type { VisibleRange } from "./reader-support";
 import type { Hit, HitPage } from "./search-store.ts";
 
@@ -12,6 +16,8 @@ export type Look = {
   page: string;
   ink: string;
   typeface: Typeface;
+  lineSpacing: LineSpacing;
+  margins: Margins;
   columns: 1 | 2;
 };
 

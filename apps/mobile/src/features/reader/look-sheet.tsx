@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
+  lineSpacings,
+  marginOptions,
   type ReaderTheme,
   saveReaderSettings,
   type Typeface,
@@ -21,9 +23,64 @@ const literata =
   process.env.EXPO_OS === "android"
     ? "Literata_400Regular"
     : "Literata-Regular";
+// Readium's Kotlin navigator loses the reading place when a book opens with
+// page margins of its own, so Android keeps the book's margins.
+const offersMargins = process.env.EXPO_OS !== "android";
 
 function Heading({ text, palette }: { text: string; palette: Palette }) {
   return <Text style={[styles.heading, { color: palette.muted }]}>{text}</Text>;
+}
+
+function Steps<T extends string>({
+  label,
+  options,
+  value,
+  text,
+  palette,
+  onChange,
+}: {
+  label: string;
+  options: readonly T[];
+  value: T;
+  text: (option: T) => string;
+  palette: Palette;
+  onChange: (option: T) => void;
+}) {
+  return (
+    <View
+      accessibilityLabel={label}
+      style={[styles.steps, { backgroundColor: palette.track }]}
+    >
+      {options.map((option) => {
+        const selected = option === value;
+        return (
+          <Pressable
+            key={option}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(option)}
+            style={[
+              styles.step,
+              selected && { backgroundColor: palette.sheet },
+            ]}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={[
+                styles.stepLabel,
+                { color: palette.ink },
+                selected && styles.stepSelected,
+              ]}
+            >
+              {text(option)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 function ThemeTile({ theme }: { theme: ReaderTheme }) {
@@ -81,6 +138,30 @@ export function LookSheet() {
         </View>
         <Text style={[styles.largeA, { color: palette.ink }]}>A</Text>
       </View>
+
+      <Heading text={t("lineSpacing")} palette={palette} />
+      <Steps
+        label={t("lineSpacing")}
+        options={lineSpacings}
+        value={settings.lineSpacing}
+        text={(option) => t(`lineSpacings.${option}`)}
+        palette={palette}
+        onChange={(lineSpacing) => saveReaderSettings(localDb, { lineSpacing })}
+      />
+
+      {offersMargins && (
+        <>
+          <Heading text={t("margins")} palette={palette} />
+          <Steps
+            label={t("margins")}
+            options={marginOptions}
+            value={settings.margins}
+            text={(option) => t(`marginOptions.${option}`)}
+            palette={palette}
+            onChange={(margins) => saveReaderSettings(localDb, { margins })}
+          />
+        </>
+      )}
 
       <Heading text={t("theme")} palette={palette} />
       <View style={styles.tiles}>
@@ -173,6 +254,23 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   slider: { flex: 1 },
+  steps: {
+    flexDirection: "row",
+    gap: 2,
+    padding: 3,
+    borderRadius: 11,
+    marginBottom: 16,
+  },
+  step: {
+    flex: 1,
+    minHeight: 40,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepLabel: { fontSize: 13, fontWeight: "500" },
+  stepSelected: { fontWeight: "600" },
   smallA: { fontSize: 13 },
   largeA: { fontSize: 22 },
   tiles: {

@@ -4,10 +4,14 @@ import { dataChanged } from "./version.ts";
 
 export type ReaderTheme = "light" | "sepia" | "dark" | "auto";
 export type Typeface = "book" | "literata" | "system";
+export type LineSpacing = "book" | "wider" | "widest";
+export type Margins = "narrow" | "book" | "wide";
 export type ReaderSettings = {
   textSize: number;
   theme: ReaderTheme;
   typeface: Typeface;
+  lineSpacing: LineSpacing;
+  margins: Margins;
 };
 
 export const textSizes = { min: 0.8, max: 2, step: 0.1 } as const;
@@ -15,11 +19,15 @@ export const defaultReaderSettings: ReaderSettings = {
   textSize: 1,
   theme: "light",
   typeface: "book",
+  lineSpacing: "book",
+  margins: "book",
 };
 
 const READER = "reader";
 const themes: readonly ReaderTheme[] = ["light", "sepia", "dark", "auto"];
 const typefaces: readonly Typeface[] = ["book", "literata", "system"];
+export const lineSpacings: readonly LineSpacing[] = ["book", "wider", "widest"];
+export const marginOptions: readonly Margins[] = ["narrow", "book", "wide"];
 
 function normalizeTextSize(value: unknown) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -30,7 +38,7 @@ function normalizeTextSize(value: unknown) {
 }
 
 function normalize(stored: Record<string, unknown>): ReaderSettings {
-  const { theme, typeface } = stored;
+  const { theme, typeface, lineSpacing, margins } = stored;
   return {
     textSize: normalizeTextSize(stored.textSize),
     theme:
@@ -38,6 +46,12 @@ function normalize(stored: Record<string, unknown>): ReaderSettings {
     typeface:
       typefaces.find((known) => known === typeface) ??
       defaultReaderSettings.typeface,
+    lineSpacing:
+      lineSpacings.find((known) => known === lineSpacing) ??
+      defaultReaderSettings.lineSpacing,
+    margins:
+      marginOptions.find((known) => known === margins) ??
+      defaultReaderSettings.margins,
   };
 }
 
