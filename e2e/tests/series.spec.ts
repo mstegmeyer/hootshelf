@@ -192,5 +192,9 @@ test("the sheet names the series order and Recently added can be chosen", async 
   ).toBeChecked();
   await sortBy.getByRole("radio", { name: "Recently added" }).click();
   await expect(page).toHaveURL(/sort=added/);
+  await page
+    .getByRole("dialog", { name: "Sort and filter" })
+    .getByRole("button", { name: "Done" })
+    .click();
   await expect(books).toContainText(["The Fellowship", "The Hobbit"]);
 });
