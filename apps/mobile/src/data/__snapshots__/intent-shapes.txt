@@ -1,0 +1,248 @@
+status
+{
+  "intent": {
+    "bookId": "<momo>",
+    "status": "reading",
+    "date": "2026-11-20",
+    "id": "id-1",
+    "ifCurrent": null
+  },
+  "refs": {
+    "bookId": "<momo>",
+    "title": "Momo",
+    "readingId": "id-1"
+  }
+}
+
+progress
+{
+  "intent": {
+    "bookId": "<dune>",
+    "date": "2026-11-20",
+    "page": 250,
+    "id": "id-2",
+    "readingId": "<server id>"
+  },
+  "refs": {
+    "bookId": "<dune>",
+    "title": "Dune",
+    "readingId": "<server id>",
+    "progressId": "id-2"
+  }
+}
+
+progress
+{
+  "intent": {
+    "bookId": "<dune>",
+    "date": "2026-11-20",
+    "time": 3600000,
+    "id": "id-3",
+    "readingId": "<server id>",
+    "duration": 36000000
+  },
+  "refs": {
+    "bookId": "<dune>",
+    "title": "Dune",
+    "readingId": "<server id>",
+    "progressId": "id-3"
+  }
+}
+
+progress
+{
+  "intent": {
+    "bookId": "<dune>",
+    "date": "2026-11-21",
+    "page": 300,
+    "id": "id-4",
+    "readingId": "<server id>",
+    "automatic": true
+  },
+  "refs": {
+    "bookId": "<dune>",
+    "title": "Dune",
+    "readingId": "<server id>",
+    "progressId": "id-4",
+    "automatic": true
+  }
+}
+
+finish
+{
+  "intent": {
+    "bookId": "<hobbit>",
+    "date": "2026-11-21",
+    "id": "id-5",
+    "ifCurrent": null
+  },
+  "refs": {
+    "bookId": "<hobbit>",
+    "title": "The Hobbit",
+    "readingId": "id-5",
+    "progressId": "id-6"
+  }
+}
+
+finish
+{
+  "intent": {
+    "bookId": "<letters>",
+    "date": null,
+    "id": "id-7",
+    "ifCurrent": null
+  },
+  "refs": {
+    "bookId": "<letters>",
+    "title": "Letters",
+    "readingId": "id-7",
+    "progressId": "id-8"
+  }
+}
+
+reopen
+{
+  "intent": {
+    "bookId": "<emma>",
+    "status": "reading",
+    "ifCurrent": {
+      "id": "<server id>",
+      "status": "read"
+    }
+  },
+  "refs": {
+    "bookId": "<emma>",
+    "title": "Emma",
+    "readingId": "<server id>"
+  }
+}
+
+finish
+{
+  "intent": {
+    "bookId": "<dune>",
+    "date": "2026-11-22",
+    "id": "id-9",
+    "ifCurrent": {
+      "id": "<server id>",
+      "status": "reading"
+    }
+  },
+  "refs": {
+    "bookId": "<dune>",
+    "title": "Dune",
+    "readingId": "<server id>",
+    "progressId": "id-10"
+  }
+}
+
+review
+{
+  "intent": {
+    "bookId": "<dune>",
+    "readingId": "<server id>",
+    "rating": 4,
+    "note": "Sand"
+  },
+  "refs": {
+    "bookId": "<dune>",
+    "title": "Dune",
+    "readingId": "<server id>"
+  }
+}
+
+lend
+{
+  "intent": {
+    "copyId": "<copy-momo>",
+    "contact": {
+      "id": "<lena>"
+    },
+    "startedOn": "2026-11-20",
+    "note": "With the bookmark",
+    "id": "id-11"
+  },
+  "refs": {
+    "bookId": "<momo>",
+    "title": "Momo",
+    "loanId": "id-11",
+    "contactName": "Lena"
+  }
+}
+
+lend
+{
+  "intent": {
+    "copyId": "<copy-dune>",
+    "contact": {
+      "name": "Nina"
+    },
+    "startedOn": "2026-11-20",
+    "note": null,
+    "id": "id-12"
+  },
+  "refs": {
+    "bookId": "<dune>",
+    "title": "Dune",
+    "loanId": "id-12",
+    "contactName": "Nina",
+    "contactId": "id-13"
+  }
+}
+
+return
+{
+  "intent": {
+    "loanId": "<hobbit-loan>",
+    "endedOn": "2026-11-15"
+  },
+  "refs": {
+    "bookId": "<hobbit>",
+    "title": "The Hobbit",
+    "loanId": "<hobbit-loan>",
+    "contactName": "Lena"
+  }
+}
+
+pageCount
+{
+  "intent": {
+    "bookId": "<momo>",
+    "pageCount": 50
+  },
+  "refs": {
+    "bookId": "<momo>",
+    "title": "Momo"
+  }
+}
+
+progress
+{
+  "intent": {
+    "bookId": "<momo>",
+    "date": "2026-11-20",
+    "page": 50,
+    "id": "id-14",
+    "readingId": "id-1"
+  },
+  "refs": {
+    "bookId": "<momo>",
+    "title": "Momo",
+    "readingId": "id-1",
+    "progressId": "id-14"
+  }
+}
+
+remove
+{
+  "intent": {
+    "bookIds": [
+      "<spare>"
+    ]
+  },
+  "refs": {
+    "bookId": "<spare>",
+    "title": "Spare",
+    "count": 1
+  }
+}
