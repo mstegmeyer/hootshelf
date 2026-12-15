@@ -13,6 +13,7 @@ import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { usePlayer } from "../audiobooks/player";
 import { lentTitle, type Removable, removalOf } from "./removal";
 
 /**
@@ -36,6 +37,7 @@ export function RemoveBooksDialog({
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const player = usePlayer();
   const removal = removalOf(books);
   const remove = useMutation({
     mutationFn: () =>
@@ -45,6 +47,11 @@ export function RemoveBooksDialog({
         }),
       ),
     onSuccess: async () => {
+      // Before the queries refresh: the player must not ask for the deleted file.
+      const playing = player.playing;
+      if (playing && books.some((book) => book.id === playing.bookId)) {
+        await player.close({ save: false });
+      }
       await onRemoved();
       onOpenChange(false);
       toast({ message: t("remove.done", { count: removal.books }) });
