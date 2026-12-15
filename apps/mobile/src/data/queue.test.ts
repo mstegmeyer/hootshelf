@@ -1093,6 +1093,19 @@ describe("refused on the phone", () => {
           returnLoan(db, actor, { loanId: momoLoan, endedOn: "2026-11-19" }),
         "ends_before_start",
       ],
+      [
+        () => finishBook(db, actor, { bookId: books.dune, date: "2026-10-31" }),
+        "ends_before_start",
+      ],
+      [
+        () =>
+          setReadingStatus(db, actor, {
+            bookId: books.dune,
+            status: "abandoned",
+            date: "2026-10-31",
+          }),
+        "ends_before_start",
+      ],
     ];
     for (const [change, code] of refusals) {
       let refused: unknown;
@@ -1106,6 +1119,79 @@ describe("refused on the phone", () => {
     }
     expect(waitingCount(db)).toBe(4);
     expect(tablesOf(db)).toEqual(before);
+  });
+
+  test("refuses a finish or abandon date before the start date, matching the server, and accepts the same day", async () => {
+    const h = await setup();
+    const { db, actor, books } = h;
+    // Dune started on 2026-11-01 in the fixture.
+    const before = tablesOf(db);
+    const localCode = (change: () => unknown) => {
+      try {
+        change();
+        return null;
+      } catch (error) {
+        expect(error).toBeInstanceOf(LocalRefusal);
+        return (error as LocalRefusal).code;
+      }
+    };
+
+    const errorCodeOf = async (res: Response) => {
+      expect(res.status).toBe(400);
+      return ((await res.json()) as { error: { code: string } }).error.code;
+    };
+
+    const earlyFinish = await h.admin.api.reading.books[":bookId"].finish.$post(
+      {
+        param: { bookId: books.dune },
+        json: { date: "2026-10-31" },
+      },
+    );
+    expect(
+      localCode(() =>
+        finishBook(db, actor, { bookId: books.dune, date: "2026-10-31" }),
+      ),
+    ).toBe(await errorCodeOf(earlyFinish));
+
+    const earlyAbandon = await h.admin.api.reading.books[":bookId"].$put({
+      param: { bookId: books.dune },
+      json: { status: "abandoned", date: "2026-10-31" },
+    });
+    expect(
+      localCode(() =>
+        setReadingStatus(db, actor, {
+          bookId: books.dune,
+          status: "abandoned",
+          date: "2026-10-31",
+        }),
+      ),
+    ).toBe(await errorCodeOf(earlyAbandon));
+
+    expect(waitingCount(db)).toBe(0);
+    expect(tablesOf(db)).toEqual(before);
+
+    // Same day is accepted for both finish and abandon.
+    setReadingStatus(db, actor, {
+      bookId: books.momo,
+      status: "reading",
+      date: "2026-11-10",
+    });
+    setReadingStatus(db, actor, {
+      bookId: books.momo,
+      status: "abandoned",
+      date: "2026-11-10",
+    });
+    finishBook(db, actor, { bookId: books.dune, date: "2026-11-01" });
+    // Changing a finished book's date to before its start is still refused;
+    // forgetting the finish date is allowed.
+    expect(
+      localCode(() =>
+        finishBook(db, actor, { bookId: books.dune, date: "2026-10-31" }),
+      ),
+    ).toBe("ends_before_start");
+    finishBook(db, actor, { bookId: books.dune, date: null });
+
+    await expectSynced(h);
   });
 });
 

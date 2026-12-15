@@ -228,6 +228,9 @@ const isTime = (value: number) =>
 const isLength = (value: number) =>
   Number.isInteger(value) && value >= 1 && value <= maxDuration;
 
+const endsBeforeStart = (startedOn: string | null, endedOn: string | null) =>
+  startedOn !== null && endedOn !== null && endedOn < startedOn;
+
 const findBook = (db: LocalDb, bookId: string) =>
   db
     .select({
@@ -410,6 +413,14 @@ export function setReadingStatus(
       !current ||
       current.status === "read" ||
       (current.status === "abandoned" && input.status === "want");
+    if (
+      !creates &&
+      current.status !== input.status &&
+      input.status === "abandoned" &&
+      endsBeforeStart(current.startedOn, input.date)
+    ) {
+      throw new LocalRefusal("ends_before_start");
+    }
     return {
       kind: "status",
       intent: {
@@ -775,6 +786,9 @@ export function finishBook(
   return enqueue(db, actor, (tx) => {
     const found = requireBook(tx, input.bookId);
     const current = currentReading(tx, actor.userId, found.id);
+    if (current && endsBeforeStart(current.startedOn, input.date)) {
+      throw new LocalRefusal("ends_before_start");
+    }
     const added = found.pageCount === null ? input.pageCount : undefined;
     const id = actor.newId();
     return {
@@ -1264,14 +1278,17 @@ function applyStatus(
       })
       .run();
   } else if (current.status !== intent.status) {
+    const startedOn =
+      intent.status === "reading"
+        ? (current.startedOn ?? intent.date)
+        : current.startedOn;
+    const endedOn = intent.status === "abandoned" ? intent.date : null;
+    if (endsBeforeStart(startedOn, endedOn)) return;
     db.update(reading)
       .set({
         status: intent.status,
-        startedOn:
-          intent.status === "reading"
-            ? (current.startedOn ?? intent.date)
-            : current.startedOn,
-        endedOn: intent.status === "abandoned" ? intent.date : null,
+        startedOn,
+        endedOn,
         ...(intent.status === "abandoned" ? {} : noReview),
       })
       .where(eq(reading.id, current.id))
@@ -1422,6 +1439,7 @@ function applyFinish(
     return;
   }
   if (!isSeen(current, seen)) return;
+  if (current && endsBeforeStart(current.startedOn, intent.date)) return;
   const pageCount = completePageCount(db, found, intent.pageCount);
   const { duration } = found;
   const readingId = current?.id ?? intent.id;
