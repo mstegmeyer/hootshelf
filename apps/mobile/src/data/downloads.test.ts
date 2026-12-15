@@ -14,6 +14,7 @@ import {
   findDownload,
   forgetDownload,
   isDownloaded,
+  keptAudiobookPartNames,
   listDownloads,
   mobileDataAllowed,
   opensHere,
@@ -687,6 +688,86 @@ describe("cleaning stale files from an audiobook .part folder", () => {
 
   test("returns nothing when every entry matches an expected track", () => {
     expect(extraTrackFiles(tracks, ["0.m4a", "1.m4a"])).toEqual([]);
+  });
+});
+
+describe("which audiobook .part folders survive the launch sweep", () => {
+  const kept = (db: LocalDb, opensPdf = true) =>
+    [...keptAudiobookPartNames(db, me, { opensPdf })].sort();
+
+  test("keeps part folders for wanted audiobooks and updates, and ignores e-books", () => {
+    const db = localCopy();
+    for (const title of [
+      "readingAudio",
+      "readingEpub",
+      "updatedHand",
+      "updatedAuto",
+      "upToDate",
+    ]) {
+      addBook(db, title);
+    }
+    addFile(db, "readingAudio", "audio");
+    setStatus(db, "readingAudio", "reading");
+
+    addFile(db, "readingEpub", "epub");
+    setStatus(db, "readingEpub", "reading");
+
+    addFile(db, "updatedHand", "audio", { size: 5000, sha256: "v2" });
+    recordDownload(db, {
+      ...target("updatedHand.audio", 5000, "v1"),
+      how: "hand",
+    });
+
+    addFile(db, "updatedAuto", "audio", { size: 4000, sha256: "v2" });
+    setStatus(db, "updatedAuto", "reading");
+    recordDownload(db, {
+      ...target("updatedAuto.audio", 4000, "v1"),
+      how: "auto",
+    });
+
+    addFile(db, "upToDate", "audio", { size: 3000, sha256: "v1" });
+    setStatus(db, "upToDate", "reading");
+    recordDownload(db, {
+      ...target("upToDate.audio", 3000, "v1"),
+      how: "auto",
+    });
+
+    expect(kept(db)).toEqual([
+      "readingAudio.audio.part",
+      "updatedAuto.audio.part",
+      "updatedHand.audio.part",
+    ]);
+  });
+
+  test("drops part folders for files that left the copy or are no longer wanted", () => {
+    const db = localCopy();
+    for (const title of [
+      "finished",
+      "abandoned",
+      "wanted",
+      "declined",
+      "theirs",
+      "pdfAndAudio",
+    ]) {
+      addBook(db, title);
+      addFile(db, title, "audio");
+    }
+    setStatus(db, "finished", "read");
+    setStatus(db, "abandoned", "abandoned");
+    setStatus(db, "wanted", "want");
+    setStatus(db, "declined", "reading");
+    declineDownload(db, target("declined.audio"));
+    setStatus(db, "theirs", "reading", "someone else");
+
+    // File removed from the local copy, even if a hand download row remains.
+    recordDownload(db, { ...target("gone.audio", 3000, "v1"), how: "hand" });
+
+    // A book with both PDF and audio prefers PDF on iOS, audio on Android.
+    addFile(db, "pdfAndAudio", "pdf");
+    setStatus(db, "pdfAndAudio", "reading");
+
+    expect(kept(db, true)).toEqual([]);
+    expect(kept(db, false)).toEqual(["pdfAndAudio.audio.part"]);
   });
 });
 

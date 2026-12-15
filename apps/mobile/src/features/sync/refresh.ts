@@ -166,7 +166,8 @@ export function usePullToRefresh() {
 /** Refreshes when the signed-in app starts and whenever it comes back to the foreground. */
 export function useRefreshTriggers() {
   useEffect(() => {
-    prepareDownloads();
+    const userId = getSession().user?.id;
+    if (userId) prepareDownloads(userId);
     refresh();
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") refresh();

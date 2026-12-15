@@ -14,6 +14,7 @@ import {
   findBookFileSha256,
   findDownload,
   forgetDownload,
+  keptAudiobookPartNames,
   pruneMissingDownloads,
   recordDownload,
   tracksToFetch,
@@ -83,21 +84,23 @@ function prepareFolder() {
   folder.create({ idempotent: true, intermediates: true });
   excludeFromBackup(folder.uri);
   folderReady = true;
-  sweepFolder();
 }
 
 /** Ensures the downloads folder is migrated, excluded from backups, and reconciled with SQLite once per launch. */
-export function prepareDownloads() {
+export function prepareDownloads(userId: string) {
   prepareFolder();
+  sweepFolder(userId);
 }
 
 /**
  * Once per launch: reconciles SQLite and disk in both directions. Removes
  * `download` rows whose expected file or audiobook tracks are missing on disk
  * (such as after a device restore), and deletes unknown disk entries (such as
- * a part left after a crash). A running transfer's part stays.
+ * a part left after a crash). A running transfer's part and `<fileId>.part`
+ * folders for audiobooks still wanted on the device stay so the next pass can
+ * continue.
  */
-function sweepFolder() {
+function sweepFolder(userId: string) {
   if (swept) return;
   swept = true;
   try {
@@ -126,6 +129,11 @@ function sweepFolder() {
       },
     });
     const keep = downloadedFileNames(localDb);
+    for (const name of keptAudiobookPartNames(localDb, userId, {
+      opensPdf: process.env.EXPO_OS === "ios",
+    })) {
+      if (dirs.has(name)) keep.add(name);
+    }
     for (const { part } of transfers.values()) keep.add(part);
     for (const entry of entries) {
       if (!keep.has(entry.name)) deleteIfThere(entry);
@@ -410,8 +418,11 @@ async function transferAudiobook(
       await entriesWithHashes(entries),
     );
     if (incomplete.length > 0) return "refused";
-    // An open player keeps its copy; the next pass after it closed fetches again.
-    if (held.has(file.fileId)) return "cancelled";
+    // An open player keeps its copy; the next pass after it closed renames the part folder into place.
+    if (held.has(file.fileId)) {
+      deletePart = false;
+      return "cancelled";
+    }
     const stale = new Set(
       extraTrackFiles(
         audiobook.tracks,
@@ -449,6 +460,9 @@ export function removeDownload(fileId: string) {
   const transfer = transfers.get(fileId);
   transfer?.controller.abort();
   if (row) deleteIfThere(copyOf(fileId, row.format));
+  if (!transfer && row?.format === "audio") {
+    deleteIfThere(new Directory(folder, `${fileId}.part`));
+  }
   const target = transfer?.file ?? row;
   if (target) declineDownload(localDb, target);
 }
@@ -458,6 +472,9 @@ export function dropDownload(fileId: string) {
   if (transfers.has(fileId)) return;
   const row = findDownload(localDb, fileId);
   if (row) deleteIfThere(copyOf(fileId, row.format));
+  if (row?.format === "audio") {
+    deleteIfThere(new Directory(folder, `${fileId}.part`));
+  }
   forgetDownload(localDb, fileId);
 }
 
