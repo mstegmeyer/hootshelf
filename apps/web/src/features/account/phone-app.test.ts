@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLocalOnlyHost } from "./phone-app";
+import { connectLink, isLocalOnlyHost } from "./phone-app";
 
 describe("isLocalOnlyHost", () => {
   it.each([
@@ -24,5 +24,20 @@ describe("isLocalOnlyHost", () => {
     "10.0.0.127",
   ])("lets other devices use %s", (host) => {
     expect(isLocalOnlyHost(host)).toBe(false);
+  });
+});
+
+describe("connectLink", () => {
+  it("carries the address and the e-mail", () => {
+    expect(connectLink("http://192.168.1.20:3000", "ben@example.com")).toBe(
+      "hootshelf://connect?server=http%3A%2F%2F192.168.1.20%3A3000&email=ben%40example.com",
+    );
+  });
+
+  it("escapes characters that would end a part of the link", () => {
+    const link = connectLink("https://books.example.org", "a+b&c=d@x.org");
+    const query = new URLSearchParams(link.slice(link.indexOf("?")));
+    expect(query.get("server")).toBe("https://books.example.org");
+    expect(query.get("email")).toBe("a+b&c=d@x.org");
   });
 });

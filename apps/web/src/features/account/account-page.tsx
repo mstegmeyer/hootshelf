@@ -17,10 +17,12 @@ import { sessionQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
 import {
   appStoreUrl,
+  connectLink,
   isLocalOnlyHost,
   phoneAppSectionId,
   playStoreUrl,
 } from "./phone-app";
+import { QrCode } from "./qr-code";
 
 function Section({
   title,
@@ -234,6 +236,16 @@ function PhoneApp() {
         <p className="text-sm">
           {t("phoneSignIn", { email: session.user.email })}
         </p>
+      )}
+      {session && !isLocalOnlyHost(hostname) && (
+        <div className="flex flex-col items-start gap-2">
+          <QrCode
+            value={connectLink(origin, session.user.email)}
+            label={t("phoneQr")}
+            className="size-44 rounded-lg border border-border bg-white p-2"
+          />
+          <p className="text-ink-muted text-sm">{t("phoneQrHint")}</p>
+        </div>
       )}
       {stores.length > 0 && (
         <ul className="flex flex-wrap gap-2">

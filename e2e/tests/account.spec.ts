@@ -1,3 +1,4 @@
+import { networkInterfaces } from "node:os";
 import {
   admin,
   createMember,
@@ -90,6 +91,8 @@ test("a member finds what to enter in the phone app", async ({
     "This address only works on this computer.",
   );
   await expect(phone.getByRole("link")).toHaveCount(0);
+  // A QR code of an address only this computer reaches would be no use.
+  await expect(phone.getByRole("img", { name: /QR code/ })).toHaveCount(0);
 
   // Only Chromium lets a test grant clipboard access.
   if (testInfo.project.name !== "desktop") return;
@@ -101,4 +104,28 @@ test("a member finds what to enter in the phone app", async ({
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     origin,
   );
+});
+
+test("the phone app's QR code shows for an address on the network", async ({
+  page,
+  baseURL,
+}) => {
+  const lan = Object.values(networkInterfaces())
+    .flat()
+    .find((net) => net?.family === "IPv4" && !net.internal)?.address;
+  test.skip(lan === undefined, "this computer has no network address");
+  const url = new URL(baseURL ?? "");
+  url.hostname = lan ?? "";
+
+  await setupAdmin(page);
+  await page.goto(`${url.origin}/login`);
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password").fill(admin.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await page.goto(`${url.origin}/account`);
+
+  const phone = page.getByRole("region", { name: "Phone app" });
+  await expect(phone.getByRole("img", { name: /QR code/ })).toBeVisible();
+  await expect(phone).not.toContainText("only works on this computer");
 });

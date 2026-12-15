@@ -29,6 +29,9 @@ export default {
   phoneLocalOnly:
     "Diese Adresse funktioniert nur auf diesem Computer. Nutze auf deinem Handy die Adresse, unter der andere Geräte diesen Server erreichen, zum Beispiel http://192.168.1.20:3000.",
   phoneSignIn: "…und melde dich mit {{email}} und deinem Passwort an.",
+  phoneQr: "QR-Code zum Verbinden der Handy-App",
+  phoneQrHint:
+    "Oder scanne diesen Code auf dem Verbindungsbildschirm der App. Er enthält die Adresse und deine E-Mail-Adresse, aber kein Passwort.",
   appStore: "App Store",
   playStore: "Google Play",
 } satisfies Translation<"account">;

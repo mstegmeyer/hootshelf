@@ -23,3 +23,12 @@ export function isLocalOnlyHost(hostname: string): boolean {
     host === "::1"
   );
 }
+
+/**
+ * The link the phone app's connect screen reads from a QR code: this server's
+ * address and the signed-in e-mail, never a password.
+ */
+export function connectLink(server: string, email: string): string {
+  const query = new URLSearchParams({ server, email });
+  return `hootshelf://connect?${query}`;
+}
