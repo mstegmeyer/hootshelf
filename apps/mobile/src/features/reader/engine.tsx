@@ -32,8 +32,10 @@ function parseLocator(json: string): Locator | null {
   }
 }
 
-// Readium's own line height is 1.2 and its margins 1, within 1–2 and 0–4.
-const lineHeights = { wider: 1.5, widest: 1.8 } as const;
+// Readium takes a line height of 1–2 and margins of 0–4 around its own 1.
+// Without a line height a page comes out near 1.4 on iOS and 1.5 on Android
+// (measured), so both steps sit clearly above that.
+const lineHeights = { wider: 1.75, widest: 2 } as const;
 const pageMargins = { narrow: 0.5, wide: 2 } as const;
 
 function preferencesFor(look: Look) {
