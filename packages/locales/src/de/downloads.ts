@@ -7,6 +7,8 @@ export default {
   openWith: "Öffnen mit …",
   fileMenu: "Mehr für die {{format}}-Datei",
   downloaded: "Heruntergeladen",
+  notDownloaded: "Nicht auf diesem Gerät",
+  downloadLabel: "{{format}}-Datei herunterladen",
   progress: "Wird geladen … {{percent}} %",
   title: "Downloads",
   intro:

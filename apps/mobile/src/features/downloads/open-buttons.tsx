@@ -38,7 +38,8 @@ export type OpenButton = {
 };
 
 /**
- * The button that opens a file ("Read", "Listen"), if `open` is given:
+ * The book's main action under its title, which downloads the file first when
+ * needed ("Read", "Listen"), if `open` is given:
  * disabled while the file's first download runs, with "Cancel" beside it then,
  * and `children` (its "…") there otherwise.
  */
@@ -73,6 +74,58 @@ export function OpenButtons({
       ) : (
         children
       )}
+    </>
+  );
+}
+
+/**
+ * A file row's buttons: "Download" while the file is not on the device (when
+ * it opens here, `open` given), "Cancel" while its first download runs, and
+ * the button that opens it ("Read", "Listen") once it is here; then `children`
+ * (its "…"). The row's `FileStatusIcon` shows where the file stands.
+ */
+export function FileRowButtons({
+  fileId,
+  download,
+  reachable,
+  onDownload,
+  downloadLabel,
+  open,
+  children,
+}: {
+  fileId: string;
+  download: FileDownload;
+  reachable: boolean;
+  onDownload: () => void;
+  /** For screen readers, naming the file. */
+  downloadLabel?: string;
+  open?: OpenButton;
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation(["common", "downloads"]);
+  return (
+    <>
+      {download.progress !== null ? (
+        <RowButton
+          label={t("form.cancel")}
+          onPress={() => cancelDownload(fileId)}
+        />
+      ) : open && download.downloaded ? (
+        <RowButton
+          primary={open.primary ?? true}
+          label={open.label}
+          accessibilityLabel={open.accessibilityLabel}
+          onPress={open.onPress}
+        />
+      ) : open ? (
+        <RowButton
+          label={t("downloads:download")}
+          accessibilityLabel={downloadLabel}
+          disabled={!reachable}
+          onPress={onDownload}
+        />
+      ) : null}
+      {children}
     </>
   );
 }

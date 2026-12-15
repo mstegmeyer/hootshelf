@@ -1,10 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { Alert, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { downloadOrExplain, useRemoveFile } from "../downloads/actions.ts";
+import { FileStatusIcon } from "../downloads/file-status-icon.tsx";
 import { removeDownload } from "../downloads/files.ts";
-import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
+import { FileRowButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
@@ -91,16 +92,15 @@ function AudiobookRow({
       message: reachable ? undefined : t("sync:needsServer"),
       cancel: t("common:form.cancel"),
       actions: [
-        downloaded
-          ? {
-              label: t("downloads:remove"),
-              onPress: () => removeDownload(file.id),
-            }
-          : {
-              label: t("downloads:download"),
-              disabled: !reachable,
-              onPress: download,
-            },
+        // It downloads from the row's button.
+        ...(downloaded
+          ? [
+              {
+                label: t("downloads:remove"),
+                onPress: () => removeDownload(file.id),
+              },
+            ]
+          : []),
         {
           label: t("remove.submit"),
           destructive: true,
@@ -112,26 +112,30 @@ function AudiobookRow({
 
   return (
     <View style={[rowStyles.row, !first && rowStyles.rowLine]}>
-      <View style={rowStyles.rowText}>
-        <Text style={rowStyles.rowTitle}>{title}</Text>
-        {file.duration ? (
-          <Text style={rowStyles.rowDetail}>
-            {format.length(file.duration)}
-          </Text>
-        ) : null}
-        {downloaded && (
-          <Text style={rowStyles.rowDetail}>{t("downloads:downloaded")}</Text>
-        )}
-        {progress !== null && (
-          <Text style={rowStyles.rowDetail}>
-            {t("downloads:progress", { percent: Math.round(progress * 100) })}
-          </Text>
-        )}
+      <View style={rowStyles.rowMain}>
+        <FileStatusIcon kind="audio" download={fileDownload} />
+        <View style={styles.rowText}>
+          <Text style={rowStyles.rowTitle}>{title}</Text>
+          {file.duration ? (
+            <Text style={rowStyles.rowDetail}>
+              {format.length(file.duration)}
+            </Text>
+          ) : null}
+          {progress !== null && (
+            <Text style={rowStyles.rowDetail}>
+              {t("downloads:progress", {
+                percent: Math.round(progress * 100),
+              })}
+            </Text>
+          )}
+        </View>
       </View>
       <View style={rowStyles.actions}>
-        <OpenButtons
+        <FileRowButtons
           fileId={file.id}
           download={fileDownload}
+          reachable={reachable}
+          onDownload={() => void download()}
           open={{
             label: listening ? t("player.pause") : t("listen"),
             onPress: () => listen(target),
@@ -143,8 +147,12 @@ function AudiobookRow({
             })}
             onPress={openMenu}
           />
-        </OpenButtons>
+        </FileRowButtons>
       </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  rowText: { flex: 1, gap: 2 },
+});

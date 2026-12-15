@@ -7,14 +7,14 @@ import { Alert, StyleSheet, Text, View } from "react-native";
 import { opensHere } from "../../data/downloads.ts";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
 import {
   downloadOrExplain,
   shareFile,
   useRemoveFile,
 } from "../downloads/actions.ts";
+import { FileStatusIcon } from "../downloads/file-status-icon.tsx";
 import { removeDownload } from "../downloads/files.ts";
-import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
+import { FileRowButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { readerDevice, useOpenFile } from "../reader/open-file.ts";
 import {
   callServer,
@@ -239,16 +239,23 @@ function FileRow({
       message: reachable ? undefined : t("sync:needsServer"),
       cancel: t("common:form.cancel"),
       actions: [
-        downloaded
-          ? {
-              label: t("downloads:remove"),
-              onPress: () => removeDownload(file.id),
-            }
-          : {
-              label: t("downloads:download"),
-              disabled: !reachable,
-              onPress: download,
-            },
+        // A file that opens here downloads from its row's button.
+        ...(downloaded
+          ? [
+              {
+                label: t("downloads:remove"),
+                onPress: () => removeDownload(file.id),
+              },
+            ]
+          : readable
+            ? []
+            : [
+                {
+                  label: t("downloads:download"),
+                  disabled: !reachable,
+                  onPress: download,
+                },
+              ]),
         {
           label:
             process.env.EXPO_OS === "android"
@@ -273,9 +280,7 @@ function FileRow({
   return (
     <View style={[rowStyles.row, !first && rowStyles.rowLine]}>
       <View style={rowStyles.rowMain}>
-        <View style={styles.phone}>
-          <View style={styles.phoneButton} />
-        </View>
+        <FileStatusIcon kind="ebook" download={fileDownload} />
         <View style={styles.rowText}>
           <Text style={rowStyles.rowTitle}>
             {t("ebook.file", {
@@ -293,9 +298,6 @@ function FileRow({
           {file.format === "pdf" && !readerDevice.opensPdf && (
             <Text style={rowStyles.rowDetail}>{t("reader:pdfNotHere")}</Text>
           )}
-          {downloaded && (
-            <Text style={rowStyles.rowDetail}>{t("downloads:downloaded")}</Text>
-          )}
           {progress !== null && (
             <Text style={rowStyles.rowDetail}>
               {t("downloads:progress", { percent: Math.round(progress * 100) })}
@@ -304,9 +306,14 @@ function FileRow({
         </View>
       </View>
       <View style={rowStyles.actions}>
-        <OpenButtons
+        <FileRowButtons
           fileId={file.id}
           download={fileDownload}
+          reachable={reachable}
+          onDownload={() => void download()}
+          downloadLabel={t("downloads:downloadLabel", {
+            format: file.format.toUpperCase(),
+          })}
           open={
             readable
               ? {
@@ -331,7 +338,7 @@ function FileRow({
             })}
             onPress={openMenu}
           />
-        </OpenButtons>
+        </FileRowButtons>
       </View>
     </View>
   );
@@ -339,22 +346,4 @@ function FileRow({
 
 const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
-  // The outline of a phone, as the web's e-book icon.
-  phone: {
-    width: 14,
-    height: 20,
-    marginHorizontal: 4,
-    borderWidth: 1.75,
-    borderRadius: 3,
-    borderColor: colors.inkMuted,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    paddingBottom: 2,
-  },
-  phoneButton: {
-    width: 2,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: colors.inkMuted,
-  },
 });
