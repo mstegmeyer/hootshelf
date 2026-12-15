@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 8,
     borderRadius: 10,
-    backgroundColor: "#e6e9e3",
+    backgroundColor: colors.chip,
   },
   icon: { width: 12, height: 12 },
   text: {

@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
     height: 260,
     borderRadius: 12,
     overflow: "hidden",
-    backgroundColor: "#0e1110",
+    backgroundColor: colors.scanner,
   },
   prompt: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   problem: {

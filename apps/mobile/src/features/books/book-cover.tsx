@@ -2,7 +2,7 @@ import { coverColorIndex, coverFit } from "@hootshelf/core";
 import { Image, type ImageSource } from "expo-image";
 import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { colors, fonts } from "../../theme.ts";
+import { colors, coverCloths, fonts } from "../../theme.ts";
 import { onSessionReset, useSession } from "../session/session.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import { thumbnailFile } from "./thumbnails.ts";
@@ -17,28 +17,8 @@ onSessionReset(() => {
 // Enough for the few addresses one cover tries at a time.
 const failuresKept = 8;
 
-/** Cloth colours for books without a cover image, as on the web. */
-const coverColors = [
-  "#6e2f2a",
-  "#8a5a1f",
-  "#2e4a62",
-  "#3f5e6b",
-  "#2f4a3e",
-  "#7b6a4a",
-  "#5b3a5e",
-  "#262626",
-  "#a0522d",
-  "#36514a",
-  "#6b5b4b",
-  "#9a6b1f",
-  "#7a4458",
-  "#1f4a5c",
-  "#4a4a4a",
-  "#6a4a2e",
-];
-
 export function coverColor(seed: string) {
-  return coverColors[coverColorIndex(seed, coverColors.length)];
+  return coverCloths[coverColorIndex(seed, coverCloths.length)];
 }
 
 const sizes = {

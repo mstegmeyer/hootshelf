@@ -61,10 +61,6 @@ type OfflineScan = {
   unreachable: boolean;
 };
 
-const dark = "#0e1110";
-const scanLine = "#7fd1ae";
-const lightText = "#d5d9d4";
-
 // The camera sees a code many times a second: it counts once while it stays
 // in view, and again once it was gone for 1.5 seconds.
 const goneAfter = 1500;
@@ -365,7 +361,7 @@ export function ScanScreen() {
               <PlatformSymbol
                 name={torch ? "bolt.fill" : "bolt"}
                 size={22}
-                color={torch ? scanLine : colors.white}
+                color={torch ? colors.scanHighlight : colors.white}
               />
             </Pressable>
           ) : (
@@ -469,7 +465,7 @@ function KeepForLater({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: dark },
+  screen: { flex: 1, backgroundColor: colors.scanner },
   layout: { flex: 1 },
   header: {
     height: 44,
@@ -515,14 +511,14 @@ const styles = StyleSheet.create({
     top: 72,
     height: 2,
     borderRadius: 1,
-    backgroundColor: scanLine,
+    backgroundColor: colors.scanHighlight,
   },
   hint: {
     maxWidth: 250,
     textAlign: "center",
     fontSize: 14,
     lineHeight: 20,
-    color: lightText,
+    color: colors.onDarkMuted,
   },
   sheet: {
     ...readableColumn,

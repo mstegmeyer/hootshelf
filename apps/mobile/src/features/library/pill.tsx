@@ -65,5 +65,5 @@ const styles = StyleSheet.create({
   label: { fontSize: 14, fontWeight: "500", color: colors.ink },
   labelOn: { color: colors.white },
   count: { color: colors.inkMuted },
-  countOn: { color: "#d5d9d4" },
+  countOn: { color: colors.onDarkMuted },
 });
