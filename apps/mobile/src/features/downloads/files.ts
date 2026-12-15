@@ -94,7 +94,7 @@ export function prepareDownloads(userId: string) {
 
 /**
  * Once per launch: reconciles SQLite and disk in both directions. Removes
- * `download` rows whose expected file or audiobook tracks are missing on disk
+ * `download` rows whose expected file or audiobook folder is missing on disk
  * (such as after a device restore), and deletes unknown disk entries (such as
  * a part left after a crash). A running transfer's part and `<fileId>.part`
  * folders for audiobooks still wanted on the device stay so the next pass can
@@ -110,23 +110,14 @@ function sweepFolder(userId: string) {
         .filter((entry): entry is File => entry instanceof File)
         .map((entry) => entry.name),
     );
-    const dirs = new Map(
+    const dirs = new Set(
       entries
         .filter((entry): entry is Directory => entry instanceof Directory)
-        .map((entry) => [entry.name, entry]),
+        .map((entry) => entry.name),
     );
     pruneMissingDownloads(localDb, {
       hasFile: (name) => files.has(name),
-      audiobookTracks: (fileId) => {
-        const dir = dirs.get(fileId);
-        if (!dir) return null;
-        return new Set(
-          dir
-            .list()
-            .filter((entry): entry is File => entry instanceof File)
-            .map((entry) => entry.name),
-        );
-      },
+      hasFolder: (name) => dirs.has(name),
     });
     const keep = downloadedFileNames(localDb);
     for (const name of keptAudiobookPartNames(localDb, userId, {
