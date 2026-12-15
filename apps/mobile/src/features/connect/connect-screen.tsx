@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  addressToCheckOnStart,
   type ConnectDetails,
   connectDetails,
 } from "../../data/connect-link.ts";
@@ -84,6 +85,8 @@ export function ConnectScreen() {
   const link = connectDetails(params.server, params.email);
   const linkServer = link?.server;
   const linkEmail = link?.email;
+  // The link the screen opened with: only that one decides the start check.
+  const [openingLink] = useState(() => link);
 
   const applyDetails = (details: ConnectDetails) => {
     setScanning(false);
@@ -99,10 +102,14 @@ export function ConnectScreen() {
   }, [linkServer, linkEmail]);
 
   // The address of the last session is checked right away, so signing in
-  // again needs no extra step.
+  // again needs no extra step. When a connect link opened the screen, its
+  // server is checked above instead, and this check must not overwrite it.
   useEffect(() => {
-    if (storedServer) startCheck(storedServer, setCheck, setAddress);
-  }, [storedServer]);
+    const address = addressToCheckOnStart(storedServer, openingLink);
+    if (openingLink === undefined && address !== undefined) {
+      startCheck(address, setCheck, setAddress);
+    }
+  }, [storedServer, openingLink]);
 
   // A result for an address that has been edited since does not count.
   const current = check?.input === address ? check.result : undefined;

@@ -25,6 +25,19 @@ export function connectDetails(
   return { server: origin, email: mail };
 }
 
+/**
+ * The server the connect screen checks when it opens: a connect link's server
+ * wins over the address stored from the last session, and with neither
+ * nothing is checked.
+ */
+export function addressToCheckOnStart(
+  storedServer: string | undefined,
+  link: ConnectDetails | undefined,
+): string | undefined {
+  if (link !== undefined) return link.server;
+  return storedServer || undefined;
+}
+
 function decode(part: string): string | undefined {
   try {
     return decodeURIComponent(part.replace(/\+/g, " "));
