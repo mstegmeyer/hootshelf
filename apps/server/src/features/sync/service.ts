@@ -19,6 +19,7 @@ import {
   reading,
   readingPosition,
   readingProgress,
+  series,
   session,
   user,
   verification,
@@ -138,21 +139,50 @@ const format3: Projection = {
   ]),
 };
 
+const format4: Projection = {
+  ...format3,
+  reading: exported(reading, [
+    "id",
+    "userId",
+    "bookId",
+    "status",
+    "startedOn",
+    "endedOn",
+    "rating",
+    "note",
+    "createdAt",
+  ]),
+};
+
 export const formats: Record<number, Projection> = {
   3: format3,
   // Adds the reading's rating and note.
-  4: {
-    ...format3,
-    reading: exported(reading, [
+  4: format4,
+  // Adds series and each book's series link and position.
+  5: {
+    ...format4,
+    series: exported(series, ["id", "name", "foldedName", "createdAt"]),
+    book: exported(book, [
       "id",
-      "userId",
-      "bookId",
-      "status",
-      "startedOn",
-      "endedOn",
-      "rating",
-      "note",
+      "title",
+      "subtitle",
+      "authors",
+      "sortAs",
+      "foldedTitle",
+      "foldedSortKey",
+      "foldedSearchText",
+      "description",
+      "pageCount",
+      "duration",
+      "publishedYear",
+      "language",
+      "coverPath",
+      "sources",
+      "genreId",
+      "seriesId",
+      "seriesPosition",
       "createdAt",
+      "createdBy",
     ]),
   },
 };

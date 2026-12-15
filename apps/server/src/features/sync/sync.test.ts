@@ -424,9 +424,58 @@ describe("sync", () => {
     });
   });
 
+  describe("with a series", () => {
+    async function inSeries() {
+      const app = await setup();
+      const s = (await app.call("/series", "POST", { name: "Dune" })).body;
+      const book = await app.addBook({
+        title: "Dune",
+        seriesId: s.id,
+        seriesPosition: 1.5,
+        copy: {},
+      });
+      return { ...app, series: s, book };
+    }
+
+    it("format 5 carries the series table and the book's series columns", async () => {
+      const { pull, series, book } = await inSeries();
+      const { tables } = await pull(undefined, 5);
+      expect(tables.series?.columns).toEqual([
+        "id",
+        "name",
+        "foldedName",
+        "createdAt",
+      ]);
+      expect(records(tables.series)).toEqual([
+        {
+          id: series.id,
+          name: "Dune",
+          foldedName: "dune",
+          createdAt: series.createdAt,
+        },
+      ]);
+      expect(tables.book?.columns).toEqual(
+        expect.arrayContaining(["seriesId", "seriesPosition"]),
+      );
+      expect(records(tables.book)).toMatchObject([
+        { id: book.id, seriesId: series.id, seriesPosition: 1.5 },
+      ]);
+    });
+
+    it("formats 3 and 4 stay as they were, without series", async () => {
+      const { pull } = await inSeries();
+      for (const format of [3, 4]) {
+        const { tables } = await pull(undefined, format);
+        expect(tables.series).toBeUndefined();
+        expect(tables.book?.columns).not.toContain("seriesId");
+        expect(tables.book?.columns).not.toContain("seriesPosition");
+      }
+    });
+  });
+
   it("refuses formats 1, 2 and any other format it does not know", async () => {
     const { call } = await setup();
-    for (const format of [1, 2, 5]) {
+    for (const format of [1, 2, 6]) {
       const res = await call("/sync/pull", "POST", { format });
       expect(res.status, `format ${format}`).toBe(400);
       expect(res.body).toMatchObject({
