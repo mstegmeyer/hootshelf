@@ -25,12 +25,14 @@ import { ReaderSlider } from "../shell/slider.tsx";
 import { IconButton, PillButton, skipBackBadge } from "./controls.tsx";
 import {
   closePlayer,
+  type PlayerSession,
   seekTo,
   setSleep,
   skip,
   togglePlay,
   usePlayerSession,
 } from "./player-session.ts";
+import { useSmoothTime } from "./smooth-time.ts";
 
 export function PlayerScreen() {
   const { t } = useTranslation(["audiobooks", "common"]);
@@ -52,8 +54,6 @@ export function PlayerScreen() {
 
   const chapter = chapterAt(session.line, session.time);
   const length = Math.max(1, chapter.end - chapter.start);
-  const elapsed =
-    scrub ?? Math.min(length, Math.max(0, session.time - chapter.start));
   const chapterTitle =
     chapter.title ||
     (session.line.chapters.length > 0
@@ -143,25 +143,13 @@ export function PlayerScreen() {
           </View>
         )}
 
-        <View style={styles.scrubber}>
-          <ReaderSlider
-            value={elapsed}
-            min={0}
-            max={length}
-            label={t("player.position")}
-            valueText={clock(elapsed)}
-            palette={palettes.light}
-            onChange={setScrub}
-            onRelease={(value) => {
-              setScrub(null);
-              seekTo(chapter.start + value);
-            }}
-          />
-          <View style={styles.times}>
-            <Text style={styles.time}>{clock(elapsed)}</Text>
-            <Text style={styles.time}>{`−${clock(length - elapsed)}`}</Text>
-          </View>
-        </View>
+        <Scrubber
+          session={session}
+          chapter={chapter}
+          length={length}
+          scrub={scrub}
+          setScrub={setScrub}
+        />
 
         <View style={styles.transport}>
           <IconButton
@@ -251,3 +239,47 @@ const styles = StyleSheet.create({
   end: { alignItems: "center", gap: 10 },
   message: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
 });
+
+function Scrubber({
+  session,
+  chapter,
+  length,
+  scrub,
+  setScrub,
+}: {
+  session: PlayerSession;
+  chapter: ReturnType<typeof chapterAt>;
+  length: number;
+  scrub: number | null;
+  setScrub(value: number | null): void;
+}) {
+  const { t } = useTranslation("audiobooks");
+  const time = useSmoothTime(
+    session.time,
+    session.playing,
+    session.rate,
+    chapter.end,
+  );
+  const elapsed = scrub ?? Math.min(length, Math.max(0, time - chapter.start));
+  return (
+    <View style={styles.scrubber}>
+      <ReaderSlider
+        value={elapsed}
+        min={0}
+        max={length}
+        label={t("player.position")}
+        valueText={clock(elapsed)}
+        palette={palettes.light}
+        onChange={setScrub}
+        onRelease={(value) => {
+          setScrub(null);
+          seekTo(chapter.start + value);
+        }}
+      />
+      <View style={styles.times}>
+        <Text style={styles.time}>{clock(elapsed)}</Text>
+        <Text style={styles.time}>{`−${clock(length - elapsed)}`}</Text>
+      </View>
+    </View>
+  );
+}
