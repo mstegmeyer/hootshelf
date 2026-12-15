@@ -51,6 +51,8 @@ export type EngineProps = {
   onJumping(): void;
   /** Right before the engine goes to the saved place itself, because the saved one is gone from a replaced file. */
   onRestoring(): void;
+  /** Right before the engine goes back to the place from before a relayout: its arrival is not a page turn and the way back stays. */
+  onReturning(): void;
   onMove(place: Place): void;
   onVisibleRange(range: VisibleRange): void;
   onCenterTap(): void;

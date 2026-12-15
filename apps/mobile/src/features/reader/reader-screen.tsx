@@ -194,6 +194,7 @@ export function ReaderScreen() {
           }}
           onJumping={readerLinking}
           onRestoring={readerJumping}
+          onReturning={readerReflowing}
           onMove={(place) => {
             const { save, turned } = readerMoved(place);
             if (save) {
