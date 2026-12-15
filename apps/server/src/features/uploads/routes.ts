@@ -2,26 +2,19 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { ApiError } from "../../api/errors.ts";
 import { binary, errors, fileErrors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
-import type { Catalogues } from "../../config.ts";
 import { ebookFormats } from "../../db/schema.ts";
 import { listImport } from "../audiobooks/staged.ts";
-import type { Upload } from "../books/files.ts";
-import { createMatcher } from "../books/matches.ts";
 import { BookMatch } from "../books/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
-import { withGuesses } from "../metadata/guesses.ts";
 import { Candidate } from "../metadata/routes.ts";
-import { lookupIsbn, merge } from "../metadata/service.ts";
-import type { Candidate as CandidateValue } from "../metadata/source.ts";
 import { imageTypes } from "./image-type.ts";
 import {
   appendPiece,
   createUpload,
   discardUpload,
+  getUpload,
   maxPieceBytes,
-  openUpload,
   uploadCover,
-  uploadState,
 } from "./service.ts";
 
 const ImportItem = z
@@ -102,37 +95,6 @@ const PieceQuery = z.object({
   total: z.coerce.number().int().min(1),
 });
 
-/** The file's own metadata, completed by a catalogue lookup of its ISBN. */
-async function candidateOf(
-  catalogues: Catalogues,
-  upload: Upload,
-): Promise<CandidateValue | null> {
-  const epub = upload.epub;
-  const fromFile: CandidateValue | null = epub?.title
-    ? {
-        isbn13: epub.isbns[0] ?? null,
-        title: epub.title,
-        subtitle: null,
-        authors: epub.authors,
-        description: epub.description,
-        pageCount: null,
-        publishedYear: epub.publishedYear,
-        language: epub.language,
-        coverUrl: null,
-        sources: ["epub"],
-        categories: [],
-        bindings: [],
-        series: null,
-      }
-    : null;
-  const isbn = epub?.isbns[0];
-  const found = isbn ? await lookupIsbn(catalogues, isbn) : null;
-  if (found === null || typeof found === "string") return fromFile;
-  return fromFile ? merge(fromFile, found) : found;
-}
-
-const coverUrlOf = (id: string) => `/api/v1/uploads/${id}/cover`;
-
 export const uploadsRoutes = createRouter()
   .openapi(
     createRoute({
@@ -195,59 +157,11 @@ export const uploadsRoutes = createRouter()
       request: { params: UploadParams },
       responses: { 200: json(UploadState, "The upload"), ...errors },
     }),
-    async (c) => {
-      const { id } = c.req.valid("param");
-      const { paths, db } = c.var;
-      const { files } = await uploadState(paths, id);
-      if (files.length === 0 || files.some((file) => !file.complete)) {
-        return c.json({ id, files, contents: null }, 200);
-      }
-      const opened = await openUpload(db, paths, id);
-      const match = createMatcher(db, c.var.user.id);
-      if (opened.kind === "ebook") {
-        const { upload, name } = opened;
-        const candidate = await candidateOf(c.var.config.catalogues, upload);
-        return c.json(
-          {
-            id,
-            files,
-            contents: {
-              kind: "ebook" as const,
-              name,
-              format: upload.format,
-              size: upload.size,
-              isProtected: upload.epub?.isProtected ?? false,
-              candidate:
-                candidate &&
-                withGuesses(db, c.var.config.catalogues, match, candidate),
-              coverUrl: upload.epub?.cover ? coverUrlOf(id) : null,
-            },
-          },
-          200,
-        );
-      }
-      const { staged } = opened;
-      return c.json(
-        {
-          id,
-          files,
-          contents: {
-            kind: "audiobook" as const,
-            name: staged.name,
-            size: staged.layout.size,
-            duration: staged.layout.duration,
-            tracks: staged.layout.tracks.length,
-            chapters: staged.layout.chapters.length,
-            candidate: {
-              ...staged.candidate,
-              matches: match({ isbns: [], ...staged.candidate }),
-            },
-            coverUrl: staged.coverFile ? coverUrlOf(id) : null,
-          },
-        },
+    async (c) =>
+      c.json(
+        await getUpload(c.var, c.var.user.id, c.req.valid("param").id),
         200,
-      );
-    },
+      ),
   )
   .openapi(
     createRoute({
