@@ -11,14 +11,10 @@ import {
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { getBook } from "../../data/library.ts";
 import { isAtEnd } from "../../data/pages.ts";
-import {
-  positionToOpen,
-  savePosition,
-  syncPositions,
-} from "../../data/positions.ts";
+import { positionToOpen, savePosition } from "../../data/positions.ts";
 import { localDb } from "../../local-db.ts";
 import { downloadedFileUri, holdFile } from "../downloads/files.ts";
-import { getSession } from "../session/session.ts";
+import { sendPositions } from "../reading/tracking.ts";
 import { readerColumns } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import {
@@ -46,11 +42,6 @@ import {
   useReaderSession,
 } from "./reader-session.ts";
 import { logTurn, StartMenuButton, useReaderTracking } from "./tracking.tsx";
-
-function sendPositions() {
-  const { server, token } = getSession();
-  if (server && token) void syncPositions(localDb, { baseUrl: server, token });
-}
 
 export function ReaderScreen() {
   const { t } = useTranslation("reader");

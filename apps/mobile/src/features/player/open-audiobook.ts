@@ -1,19 +1,12 @@
 import { toIsoDate } from "@hootshelf/core";
-import { router, useIsFocused } from "expo-router";
-import { useEffect, useRef } from "react";
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Alert } from "react-native";
 import type { DownloadTarget } from "../../data/downloads.ts";
 import { setReadingStatus } from "../../data/queue.ts";
-import {
-  answerJustLooking,
-  readerQuestion,
-} from "../../data/reader-question.ts";
-import { localDb } from "../../local-db.ts";
-import { downloadOrExplain } from "../downloads/actions.ts";
-import { downloadedFileUri } from "../downloads/files.ts";
+import { useDownloadThenOpen } from "../reading/download-then-open.ts";
 import { useReadingRefusal } from "../reading/refusal.ts";
-import { getSession } from "../session/session.ts";
+import { askStartQuestion } from "../reading/tracking.ts";
 import { saveChange } from "../sync/save-change.ts";
 import {
   openPlayer,
@@ -33,15 +26,7 @@ export function useOpenAudiobook() {
   const { t } = useTranslation(["audiobooks", "common"]);
   const refusalMessage = useReadingRefusal();
   const playing = usePlayerSession();
-  const focused = useRef(false);
-  focused.current = useIsFocused();
-  // A popped native-stack screen unmounts without rendering unfocused first.
-  useEffect(
-    () => () => {
-      focused.current = false;
-    },
-    [],
-  );
+  const downloadThenOpen = useDownloadThenOpen();
 
   const play = async (file: DownloadTarget, from?: number) => {
     try {
@@ -67,38 +52,30 @@ export function useOpenAudiobook() {
   };
 
   const ask = (file: DownloadTarget) => {
-    const userId = getSession().user?.id ?? "";
-    const question = readerQuestion(localDb, userId, file.bookId);
-    if (!question) return void play(file);
-    const again = question === "again";
-    const label = {
-      start: t("audiobooks:player.startListening"),
-      again: t("audiobooks:player.listenAgain"),
-      pickUp: t("audiobooks:player.pickUp"),
-    }[question];
-    const title = {
-      start: t("audiobooks:player.question.start"),
-      again: t("audiobooks:player.question.again"),
-      pickUp: t("audiobooks:player.question.pickUp"),
-    }[question];
-    const text = again
-      ? t("audiobooks:player.question.againText")
-      : t("audiobooks:player.question.startText");
-    Alert.alert(title, text, [
+    const asked = askStartQuestion(
+      file.bookId,
       {
-        text: t("audiobooks:player.justLooking"),
-        style: "cancel",
-        onPress: () => {
-          answerJustLooking(localDb, userId, file.bookId);
-          void play(file);
+        title: {
+          start: t("audiobooks:player.question.start"),
+          again: t("audiobooks:player.question.again"),
+          pickUp: t("audiobooks:player.question.pickUp"),
         },
+        text: {
+          start: t("audiobooks:player.question.startText"),
+          again: t("audiobooks:player.question.againText"),
+          pickUp: t("audiobooks:player.question.startText"),
+        },
+        start: {
+          start: t("audiobooks:player.startListening"),
+          again: t("audiobooks:player.listenAgain"),
+          pickUp: t("audiobooks:player.pickUp"),
+        },
+        justLooking: t("audiobooks:player.justLooking"),
       },
-      {
-        text: label,
-        isPreferred: true,
-        onPress: () => startListening(file, again),
-      },
-    ]);
+      (kind) => startListening(file, kind === "again"),
+      () => void play(file),
+    );
+    if (!asked) void play(file);
   };
 
   return async (file: DownloadTarget) => {
@@ -107,10 +84,6 @@ export function useOpenAudiobook() {
       return togglePlay();
     }
     if (playing?.fileId === file.fileId) return void router.push("/player");
-    if (downloadedFileUri(file.fileId) !== null) {
-      return ask(file);
-    }
-    const result = await downloadOrExplain(file);
-    if (result === "downloaded" && focused.current) ask(file);
+    return downloadThenOpen(file, ask);
   };
 }

@@ -29,6 +29,7 @@ import { subscribe } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { thumbnailFile } from "../books/thumbnails.ts";
 import { holdFile, trackUri } from "../downloads/files.ts";
+import { sendLogged, sendPositions } from "../reading/tracking.ts";
 import {
   getSession,
   onSessionChange,
@@ -39,13 +40,7 @@ import {
   type Engine,
   type EngineStatus,
 } from "./player-engine.ts";
-import {
-  forgetLogged,
-  logProgress,
-  savePlace,
-  sendLogged,
-  sendPositions,
-} from "./tracking.ts";
+import { logProgress, savePlace } from "./tracking.ts";
 
 type Line = NonNullable<ReturnType<typeof getAudiobook>>;
 
@@ -383,5 +378,4 @@ onSessionChange(() => {
 // and the progress belong to the person leaving and stay out of it.
 onSessionReset(() => {
   stopPlayer(false);
-  forgetLogged();
 });
