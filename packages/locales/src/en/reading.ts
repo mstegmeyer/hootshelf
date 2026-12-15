@@ -41,6 +41,7 @@ const reading = {
     clearText: "This removes:",
     clearStatus: "Your status “{{status}}”",
     clearProgress: "Your progress, up to page {{page}}",
+    clearReached: "Your progress: {{place}}",
     wantSince: "On your list since {{date}}",
     updateProgress: "Update progress",
     finished: "Finished",

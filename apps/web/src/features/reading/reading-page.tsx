@@ -28,7 +28,7 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { ListenButton } from "../audiobooks/listen-button";
 import { BookCover } from "../books/book-cover";
 import { statisticsQuery } from "../statistics/queries";
-import { Reached } from "./book-reading";
+import { placeTranslate, Reached } from "./book-reading";
 import { ProgressDialog } from "./progress-dialog";
 import {
   abandonedQuery,
@@ -38,6 +38,7 @@ import {
   refreshReading,
   wantQuery,
 } from "./queries";
+import { reachedText } from "./reached-text";
 import { Stars } from "./review";
 import { useFinish } from "./use-finish";
 
@@ -695,14 +696,15 @@ function AbandonedSection() {
                   {item.endedOn && format.date(fromIsoDate(item.endedOn))}
                 </td>
                 <td className={td}>
-                  {item.page === null
-                    ? "–"
-                    : item.book.pageCount
-                      ? t("pageOf", {
-                          page: item.page,
-                          total: item.book.pageCount,
-                        })
-                      : t("page", { page: item.page })}
+                  {reachedText(
+                    {
+                      page: item.page,
+                      time: item.time,
+                      pageCount: item.book.pageCount,
+                      duration: item.book.duration,
+                    },
+                    placeTranslate(t),
+                  ) ?? "–"}
                 </td>
                 <td className={cn(td, "text-right")}>
                   <Button

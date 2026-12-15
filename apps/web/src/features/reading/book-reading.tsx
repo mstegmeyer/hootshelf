@@ -1,6 +1,7 @@
-import { clock, firstLine, fromIsoDate, todayIso } from "@hootshelf/core";
+import { firstLine, fromIsoDate, todayIso } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -31,6 +32,7 @@ import {
   refreshReading,
   useMonthYear,
 } from "./queries";
+import { type ReachedTranslate, reachedText } from "./reached-text";
 import { Stars, YourReview } from "./review";
 import { useFinish } from "./use-finish";
 
@@ -95,6 +97,7 @@ export function YourReading({ book }: { book: BookDetail }) {
         {current && (
           <ClearStatus
             current={current}
+            book={book}
             disabled={pending}
             onClear={() => change.mutate(null)}
           />
@@ -158,14 +161,17 @@ export function YourReading({ book }: { book: BookDetail }) {
 /** Asks first unless clearing loses no more than a plain status. */
 function ClearStatus({
   current,
+  book,
   disabled,
   onClear,
 }: {
   current: CurrentReading;
+  book: BookDetail;
   disabled: boolean;
   onClear: () => void;
 }) {
-  const { t } = useTranslation(["reading", "common"]);
+  const { t } = useTranslation("reading");
+  const { t: tCommon } = useTranslation("common");
   const format = useFormat();
   const [open, setOpen] = useState(false);
   const date = (value: string) => format.date(fromIsoDate(value));
@@ -179,8 +185,12 @@ function ClearStatus({
       {t("book.clear")}
     </button>
   );
+  const place = reachedText(
+    { ...current, pageCount: book.pageCount, duration: book.duration },
+    placeTranslate(t),
+  );
   const ask =
-    current.page !== null ||
+    place !== null ||
     current.startedOn !== null ||
     current.status === "read" ||
     current.status === "abandoned";
@@ -189,7 +199,7 @@ function ClearStatus({
   const removed = [
     t("book.clearStatus", { status: t(`statuses.${current.status}`) }),
     current.startedOn && t("book.started", { date: date(current.startedOn) }),
-    current.page !== null && t("book.clearProgress", { page: current.page }),
+    place !== null && t("book.clearReached", { place }),
     current.status === "read" &&
       (current.endedOn
         ? t("book.finishedOn", { date: date(current.endedOn) })
@@ -204,7 +214,7 @@ function ClearStatus({
       <DialogTrigger asChild>{button()}</DialogTrigger>
       <DialogContent
         title={t("book.clearTitle")}
-        closeLabel={t("common:form.cancel")}
+        closeLabel={tCommon("form.cancel")}
       >
         <div className="flex flex-col gap-2 text-sm">
           <p>{t("book.clearText")}</p>
@@ -224,7 +234,7 @@ function ClearStatus({
             {t("book.clear")}
           </Button>
           <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
+            <Button variant="secondary">{tCommon("form.cancel")}</Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>
@@ -355,6 +365,11 @@ function StartDate({
   );
 }
 
+/** The reading texts of `reachedText`, from the reading namespace. */
+export function placeTranslate(t: TFunction<"reading">): ReachedTranslate {
+  return (key, values) => t(key, values);
+}
+
 export function Reached({
   page,
   time,
@@ -367,7 +382,9 @@ export function Reached({
   duration: number | null;
 }) {
   const { t } = useTranslation("reading");
-  if (page === null && time === null) {
+  const reached = { page, time, pageCount, duration };
+  const place = reachedText(reached, placeTranslate(t));
+  if (place === null) {
     return (
       <p className="text-[13px] text-ink-muted leading-5">
         {t("book.noProgress")}
@@ -375,16 +392,8 @@ export function Reached({
     );
   }
   const value = reachedPercent({ page, time }, { pageCount, duration });
-  const place =
-    time === null
-      ? t("pageOf", { page, total: pageCount })
-      : t("timeOf", { time: clock(time), total: duration && clock(duration) });
   if (value === null) {
-    return (
-      <p className="font-semibold text-[15px] leading-[22px]">
-        {time === null ? t("page", { page }) : clock(time)}
-      </p>
-    );
+    return <p className="font-semibold text-[15px] leading-[22px]">{place}</p>;
   }
   return (
     <div className="flex flex-col gap-2">
