@@ -15,9 +15,10 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
-import type { Paths } from "../../config.ts";
+import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { getMeta, setMeta } from "../../db/meta.ts";
+import type { Deps } from "../../deps.ts";
 import { isAudioFile } from "../audiobooks/read.ts";
 import {
   assertNotInLibrary,
@@ -37,8 +38,12 @@ import {
   maxFileBytes,
   type Upload,
 } from "../books/files.ts";
+import { createMatcher } from "../books/matches.ts";
 import { demoMaxFileBytes } from "../demo/limits.ts";
-import { type AnyFileFormat, safeName } from "../files/common.ts";
+import { safeName } from "../files/common.ts";
+import { withGuesses } from "../metadata/guesses.ts";
+import { lookupIsbn, merge } from "../metadata/service.ts";
+import type { Candidate } from "../metadata/source.ts";
 import { imageTypeOf } from "./image-type.ts";
 
 export const maxTrackBytes = 4 * 1024 ** 3;
@@ -474,6 +479,90 @@ export async function openUpload(
   return opened;
 }
 
+const coverUrlOf = (id: string) => `/api/v1/uploads/${id}/cover`;
+
+/** The file's own metadata, completed by a catalogue lookup of its ISBN. */
+async function candidateOf(
+  catalogues: Catalogues,
+  upload: Upload,
+): Promise<Candidate | null> {
+  const epub = upload.epub;
+  const fromFile: Candidate | null = epub?.title
+    ? {
+        isbn13: epub.isbns[0] ?? null,
+        title: epub.title,
+        subtitle: null,
+        authors: epub.authors,
+        description: epub.description,
+        pageCount: null,
+        publishedYear: epub.publishedYear,
+        language: epub.language,
+        coverUrl: null,
+        sources: ["epub"],
+        categories: [],
+        bindings: [],
+        series: null,
+      }
+    : null;
+  const isbn = epub?.isbns[0];
+  const found = isbn ? await lookupIsbn(catalogues, isbn) : null;
+  if (found === null || typeof found === "string") return fromFile;
+  return fromFile ? merge(fromFile, found) : found;
+}
+
+/**
+ * Returns the upload's files and, once every file is complete, what they hold
+ * together with catalogue metadata and library matches.
+ */
+export async function getUpload(
+  { db, paths, config }: Pick<Deps, "db" | "paths" | "config">,
+  userId: string,
+  id: string,
+) {
+  const { files } = await uploadState(paths, id);
+  if (files.length === 0 || files.some((file) => !file.complete)) {
+    return { id, files, contents: null };
+  }
+  const opened = await openUpload(db, paths, id);
+  const match = createMatcher(db, userId);
+  if (opened.kind === "ebook") {
+    const { upload, name } = opened;
+    const candidate = await candidateOf(config.catalogues, upload);
+    return {
+      id,
+      files,
+      contents: {
+        kind: "ebook" as const,
+        name,
+        format: upload.format,
+        size: upload.size,
+        isProtected: upload.epub?.isProtected ?? false,
+        candidate:
+          candidate && withGuesses(db, config.catalogues, match, candidate),
+        coverUrl: upload.epub?.cover ? coverUrlOf(id) : null,
+      },
+    };
+  }
+  const { staged } = opened;
+  return {
+    id,
+    files,
+    contents: {
+      kind: "audiobook" as const,
+      name: staged.name,
+      size: staged.layout.size,
+      duration: staged.layout.duration,
+      tracks: staged.layout.tracks.length,
+      chapters: staged.layout.chapters.length,
+      candidate: {
+        ...staged.candidate,
+        matches: match({ isbns: [], ...staged.candidate }),
+      },
+      coverUrl: staged.coverFile ? coverUrlOf(id) : null,
+    },
+  };
+}
+
 /**
  * The cover the upload brings, an EPUB's or an audiobook's picture, with its
  * media type told by its bytes. Its file name or tags may claim any type, such
@@ -507,9 +596,8 @@ export async function discardUpload(paths: Paths, id: string) {
 
 /** An upload to give to a book, read and checked once. */
 export type Pending = {
-  format: AnyFileFormat;
+  /** Attaches the upload's e-book or audiobook to the book, then discards the upload. */
   attach: (bookId: string, replace?: boolean) => Promise<void>;
-  discard: () => Promise<void>;
 };
 
 export async function pendingUpload(
@@ -520,35 +608,40 @@ export async function pendingUpload(
   id: string,
 ): Promise<Pending> {
   const opened = await openUpload(db, paths, id);
-  const key = pathsOf(paths, id).folder;
-  const discard = () => discardUpload(paths, id);
-  if (opened.kind === "ebook") {
-    const { upload } = opened;
-    return {
-      format: upload.format,
-      attach: async (bookId, replace) => {
-        await attachFile(db, paths, clock, userId, bookId, upload, replace);
-        openedCache.delete(key);
-      },
-      discard,
-    };
-  }
+  const store =
+    opened.kind === "ebook"
+      ? (bookId: string, replace?: boolean) =>
+          attachFile(db, paths, clock, userId, bookId, opened.upload, replace)
+      : (bookId: string, replace?: boolean) =>
+          storeAudiobook(
+            db,
+            paths,
+            clock,
+            userId,
+            bookId,
+            opened.staged,
+            replace,
+          );
   return {
-    format: "audio",
     attach: async (bookId, replace) => {
-      await storeAudiobook(
-        db,
-        paths,
-        clock,
-        userId,
-        bookId,
-        opened.staged,
-        replace,
-      );
-      openedCache.delete(key);
+      await store(bookId, replace);
+      await discardUpload(paths, id);
     },
-    discard,
   };
+}
+
+/** Attaches a complete upload to a book, then discards the upload. */
+export async function attachUpload(
+  db: Db,
+  paths: Paths,
+  clock: Clock,
+  userId: string,
+  uploadId: string,
+  bookId: string,
+  replace?: boolean,
+) {
+  const pending = await pendingUpload(db, paths, clock, userId, uploadId);
+  await pending.attach(bookId, replace);
 }
 
 const legacyUploadsRemovedKey = "legacy_uploads_removed";

@@ -1,13 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { ApiError } from "../../api/errors.ts";
-import type { Catalogues, Paths } from "../../config.ts";
+import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
-import { book, bookIdentifier } from "../../db/schema.ts";
-import { downloadCover, lookupIsbn } from "../metadata/service.ts";
+import { book } from "../../db/schema.ts";
 
 export type CoverSize = "full" | "thumb";
 
@@ -74,56 +73,6 @@ export async function saveCover(
   db.update(book).set({ coverPath }).where(eq(book.id, bookId)).run();
   if (row.coverPath) await deleteCoverFiles(paths, row.coverPath);
   return coverPath;
-}
-
-/**
- * Looks up the book's ISBNs in turn and stores the first cover the catalogues
- * have, as `saveCover` does. 404 `cover_not_found` when none has one, 502
- * `metadata_unavailable` when a lookup could not reach them.
- */
-export async function lookUpCover(
-  db: Db,
-  paths: Paths,
-  catalogues: Catalogues,
-  bookId: string,
-) {
-  const exists = db
-    .select({ id: book.id })
-    .from(book)
-    .where(eq(book.id, bookId))
-    .get();
-  if (!exists) throw new ApiError(404, "not_found", "Book not found");
-  const identifiers = db
-    .select({ isbn13: bookIdentifier.isbn13 })
-    .from(bookIdentifier)
-    .where(eq(bookIdentifier.bookId, bookId))
-    .orderBy(asc(bookIdentifier.isbn13))
-    .all();
-  let unreachable = false;
-  for (const { isbn13 } of identifiers) {
-    const found = await lookupIsbn(catalogues, isbn13);
-    if (found === "unavailable") unreachable = true;
-    if (typeof found === "string" || !found.coverUrl) continue;
-    try {
-      const { bytes } = await downloadCover(catalogues, found.coverUrl);
-      await saveCover(db, paths, bookId, bytes);
-      return;
-    } catch (error) {
-      console.warn(`Cover ${found.coverUrl} not stored: ${error}`);
-    }
-  }
-  if (unreachable) {
-    throw new ApiError(
-      502,
-      "metadata_unavailable",
-      "No metadata source could be reached",
-    );
-  }
-  throw new ApiError(
-    404,
-    "cover_not_found",
-    "No catalogue has a cover for this book",
-  );
 }
 
 export async function readCover(

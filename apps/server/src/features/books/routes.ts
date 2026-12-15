@@ -17,11 +17,11 @@ import { requireRoom } from "../demo/limits.ts";
 import { GenreRef } from "../genres/routes.ts";
 import { sourceNames } from "../metadata/source.ts";
 import { SeriesRef } from "../series/routes.ts";
-import { pendingUpload } from "../uploads/service.ts";
+import { attachUpload } from "../uploads/service.ts";
 import { addBook } from "./add.ts";
-import { lookUpCover, readCover, removeCover, saveCover } from "./covers.ts";
-import { syncFiles } from "./files.ts";
-import { refreshFromCatalogue } from "./refresh.ts";
+import { readCover, removeCover } from "./covers.ts";
+import { editBook, replaceCover } from "./edit.ts";
+import { lookUpCover, refreshFromCatalogue } from "./refresh.ts";
 import { removeBooks } from "./remove.ts";
 import {
   addCopy,
@@ -33,7 +33,6 @@ import {
   removeCopy,
   setGenre,
   suggestBooks,
-  updateBook,
   updateCopy,
 } from "./service.ts";
 
@@ -592,15 +591,13 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      const { titleOrAuthorsChanged } = updateBook(
+      await editBook(
         c.var.db,
+        c.var.paths,
         id,
         c.req.valid("json"),
         c.var.clock,
       );
-      await syncFiles(c.var.db, c.var.paths, id, {
-        metadata: titleOrAuthorsChanged,
-      });
       return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
   )
@@ -679,13 +676,12 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       const { id } = c.req.valid("param");
       const { file } = c.req.valid("form");
       if (file.size > maxCoverBytes) throw coverTooLarge();
-      await saveCover(
+      await replaceCover(
         c.var.db,
         c.var.paths,
         id,
         new Uint8Array(await file.arrayBuffer()),
       );
-      await syncFiles(c.var.db, c.var.paths, id, { cover: true });
       return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
   )
@@ -724,7 +720,6 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     async (c) => {
       const { id } = c.req.valid("param");
       await lookUpCover(c.var.db, c.var.paths, c.var.config.catalogues, id);
-      await syncFiles(c.var.db, c.var.paths, id, { cover: true });
       return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
   )
@@ -745,16 +740,12 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      const { titleOrAuthorsChanged, coverStored } = await refreshFromCatalogue(
+      await refreshFromCatalogue(
         c.var.db,
         c.var.paths,
         c.var.config.catalogues,
         id,
       );
-      await syncFiles(c.var.db, c.var.paths, id, {
-        metadata: titleOrAuthorsChanged,
-        cover: coverStored,
-      });
       return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
   )
@@ -849,15 +840,15 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     async (c) => {
       const { id } = c.req.valid("param");
       const { upload, replace } = c.req.valid("json");
-      const pending = await pendingUpload(
+      await attachUpload(
         c.var.db,
         c.var.paths,
         c.var.clock,
         c.var.user.id,
         upload,
+        id,
+        replace,
       );
-      await pending.attach(id, replace);
-      await pending.discard();
       return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 201);
     },
   );
