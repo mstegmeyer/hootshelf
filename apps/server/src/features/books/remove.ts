@@ -9,6 +9,8 @@ import { deleteBookIfUnreferenced } from "./service.ts";
 /**
  * Removes every copy and file of several books, then deletes each book that
  * nobody has read or borrowed; the others stay in the reading histories.
+ * A file that cannot be removed leaves its book and the file's row in place;
+ * the other books are still removed and the first error is thrown at the end.
  * A lent copy refuses the whole request before anything is removed. An id
  * that no longer exists counts as removed.
  */
@@ -50,12 +52,25 @@ export async function removeBooks(db: Db, paths: Paths, bookIds: string[]) {
       .where(inArray(bookFile.bookId, ids))
       .all();
   });
-  for (const file of files) {
-    await removeFile(db, paths, file.bookId, file.id);
-  }
+  // One failing delete must not leave the other books without copy and file,
+  // which no list shows but whose ISBN stays taken: carry on, prune each book
+  // whose files are gone, and report the first error at the end.
+  const failures: unknown[] = [];
   const kept: string[] = [];
   for (const id of ids) {
-    if ((await deleteBookIfUnreferenced(db, paths, id)).kept) kept.push(id);
+    for (const file of files.filter((f) => f.bookId === id)) {
+      try {
+        await removeFile(db, paths, file.bookId, file.id);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    try {
+      if ((await deleteBookIfUnreferenced(db, paths, id)).kept) kept.push(id);
+    } catch (error) {
+      failures.push(error);
+    }
   }
+  if (failures.length > 0) throw failures[0];
   return { removed: requested - kept.length, kept };
 }

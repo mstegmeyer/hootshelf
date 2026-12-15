@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -1044,6 +1044,41 @@ describe("removing books", () => {
 
     const unknown = await call("/books/remove", "POST", { bookIds: ["nope"] });
     expect(unknown).toEqual({ status: 200, body: { removed: 1, kept: [] } });
+  });
+
+  it("goes on with the next book when a file cannot be removed", async () => {
+    const { db, paths, call, addBook, titles } = await setup();
+    const first = await addBook({ title: "First", isbns: ["9780156001311"] });
+    const second = await addBook({ title: "Second", isbns: ["9780441172719"] });
+    for (const [b, name] of [
+      [first, "First.epub"],
+      [second, "Second.epub"],
+    ] as const) {
+      db.insert(bookFile)
+        .values({
+          bookId: b.id,
+          format: "epub",
+          path: name,
+          size: 1,
+          sha256: name,
+          uploadSha256: name,
+        })
+        .run();
+    }
+    // A folder where the file should be: removing it fails.
+    mkdirSync(join(paths.ebookDir, "First.epub", "inside"), {
+      recursive: true,
+    });
+    writeFileSync(join(paths.ebookDir, "Second.epub"), "x");
+
+    const res = await call("/books/remove", "POST", {
+      bookIds: [first.id, second.id],
+    });
+    expect(res.status).toBe(500);
+    expect((await call(`/books/${second.id}`)).status).toBe(404);
+    expect(existsSync(join(paths.ebookDir, "Second.epub"))).toBe(false);
+    expect((await call(`/books/${first.id}`)).body.files).toHaveLength(1);
+    expect(await titles()).toEqual(["First"]);
   });
 
   it("requires sign-in", async () => {
