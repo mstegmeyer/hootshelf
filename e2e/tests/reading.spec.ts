@@ -304,7 +304,7 @@ test("clearing asks first when progress would be lost", async ({ page }) => {
   const dialog = clearDialog(page);
   await expect(dialog).toContainText("Your status “Reading”");
   await expect(dialog).toContainText(`Started ${formatDate(new Date())}`);
-  await expect(dialog).toContainText("Your progress, up to page 60");
+  await expect(dialog).toContainText("Your progress: Page 60 of 300");
   await dialog.getByRole("button", { name: "Cancel" }).first().click();
   await expect(dialog).toBeHidden();
   await expect(card).toContainText("Page 60 of 300");
