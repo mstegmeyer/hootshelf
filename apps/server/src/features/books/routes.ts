@@ -766,7 +766,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     }),
     (c) => {
       const { id } = c.req.valid("param");
-      addCopy(c.var.db, c.var.user.id, id, c.req.valid("json"));
+      addCopy(c.var.db, c.var.clock, c.var.user.id, id, c.req.valid("json"));
       return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 201);
     },
   )
