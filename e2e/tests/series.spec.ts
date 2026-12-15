@@ -111,6 +111,7 @@ test("the Series field works from the keyboard and Escape closes its list first"
   await expect(dialog).toBeVisible();
   await series.press("Escape");
   await expect(dialog).toBeHidden();
+});
 
 async function seedMiddleEarth(page: Page) {
   await setupAdmin(page);
