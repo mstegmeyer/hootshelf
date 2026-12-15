@@ -883,7 +883,7 @@ describe("the download folder's decisions", () => {
 
   test("bytesInPlace counts the tracks that need no fetch", () => {
     const tracks = [{ size: 10 }, { size: 20 }, { size: 30 }];
-    expect(bytesInPlace(tracks, [tracks[1]!])).toBe(40);
+    expect(bytesInPlace(tracks, tracks.slice(1, 2))).toBe(40);
     expect(bytesInPlace(tracks, [])).toBe(60);
     expect(bytesInPlace(tracks, tracks)).toBe(0);
   });
