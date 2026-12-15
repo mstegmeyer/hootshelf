@@ -73,6 +73,11 @@ type ContactInput = { id: string } | { name: string };
 // loan its path names. The API makes everything a replay needs optional; the
 // queue always sends it. Intersecting with the API's types still checks every
 // body against them.
+//
+// A new kind also needs (not checked by the compiler): every synced table its
+// apply function writes to listed in `tables`, any `dependsOn` link from other
+// kinds' enqueuers, and its server error codes in `reason`
+// (`apps/mobile/src/features/sync/not-sent-screen.tsx`).
 type Intents = {
   status: {
     bookId: string;
@@ -352,6 +357,18 @@ function lastWaiting(
   );
 }
 
+const changesReading: Record<ChangeKind, boolean> = {
+  status: true,
+  progress: false,
+  finish: true,
+  reopen: true,
+  review: false,
+  lend: false,
+  return: false,
+  pageCount: false,
+  remove: false,
+};
+
 /**
  * The waiting change a change of the book's reading builds on: the newest
  * status, finish or reopen of that book, which made the read-through what the
@@ -361,9 +378,7 @@ const readingParent = (db: LocalDb, userId: string, bookId: string) =>
   lastWaiting(
     db,
     userId,
-    (c) =>
-      (c.kind === "status" || c.kind === "finish" || c.kind === "reopen") &&
-      c.refs.bookId === bookId,
+    (c) => changesReading[c.kind] && c.refs.bookId === bookId,
   );
 
 /** Stores a prepared change and applies it to the copy; returns its `seq`. */
@@ -441,6 +456,18 @@ export function setReadingStatus(
   }).refs.readingId;
 }
 
+const affectsProgress: Record<ChangeKind, boolean> = {
+  status: true,
+  progress: false,
+  finish: true,
+  reopen: true,
+  review: false,
+  lend: false,
+  return: false,
+  pageCount: true,
+  remove: false,
+};
+
 /**
  * The waiting change a progress entry builds on: the newest change of the
  * book's reading (`readingParent`) or of its page count, which a page beyond
@@ -450,12 +477,7 @@ const progressParent = (db: LocalDb, userId: string, bookId: string) =>
   lastWaiting(
     db,
     userId,
-    (c) =>
-      (c.kind === "status" ||
-        c.kind === "finish" ||
-        c.kind === "reopen" ||
-        c.kind === "pageCount") &&
-      c.refs.bookId === bookId,
+    (c) => affectsProgress[c.kind] && c.refs.bookId === bookId,
   );
 
 type ProgressInput = {
@@ -1665,12 +1687,29 @@ function applyChange(db: LocalDb, change: Change) {
       return applyPageCount(db, change);
     case "remove":
       return applyRemove(db, change);
+    default: {
+      const unhandled: never = change;
+      return unhandled;
+    }
   }
 }
 
 /** Whether a refusal drops the change instead of listing it under "Not sent": automatic progress. */
-const droppedWhenRefused = (change: Change) =>
-  change.kind === "progress" && change.refs.automatic === true;
+function droppedWhenRefused(change: Change): boolean {
+  switch (change.kind) {
+    case "progress":
+      return change.refs.automatic === true;
+    case "status":
+    case "finish":
+    case "reopen":
+    case "review":
+    case "lend":
+    case "return":
+    case "pageCount":
+    case "remove":
+      return false;
+  }
+}
 
 /** The code of a change refused because one it builds on was not accepted. */
 export const dependsOnRefused = "depends_on_refused";
@@ -1888,15 +1927,29 @@ export function waitingIds(db: LocalDb) {
         change.state === "waiting" ||
         change.tables.some((table) => !pulled.has(table)),
     );
-  for (const { kind, refs } of unconfirmed) {
-    if (kind === "pageCount" || kind === "remove") continue;
-    if (kind === "lend" || kind === "return") {
-      ids.loans.add(refs.loanId);
-      continue;
-    }
-    ids.readings.add(refs.readingId);
-    if (kind === "progress" || kind === "finish") {
-      ids.progress.add(refs.progressId);
+  for (const change of unconfirmed) {
+    switch (change.kind) {
+      case "pageCount":
+      case "remove":
+        break;
+      case "lend":
+      case "return":
+        ids.loans.add(change.refs.loanId);
+        break;
+      case "status":
+      case "reopen":
+      case "review":
+        ids.readings.add(change.refs.readingId);
+        break;
+      case "progress":
+      case "finish":
+        ids.readings.add(change.refs.readingId);
+        ids.progress.add(change.refs.progressId);
+        break;
+      default: {
+        const unhandled: never = change;
+        return unhandled;
+      }
     }
   }
   return ids;

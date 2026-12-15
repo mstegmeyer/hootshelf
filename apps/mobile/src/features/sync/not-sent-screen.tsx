@@ -146,7 +146,7 @@ function attempt(
   t: TFunction<["sync", "reading"]>,
   day: (value: string) => string,
   change: RefusedChange,
-) {
+): string {
   switch (change.kind) {
     case "status":
       return t(`notSent.attempts.${change.status}`, { date: day(change.date) });
