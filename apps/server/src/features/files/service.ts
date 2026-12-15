@@ -7,9 +7,7 @@ import { moveAudiobook, removeAudiobook } from "../audiobooks/store.ts";
 import { deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
 import { removeEbook, syncEbooks } from "../ebooks/store.ts";
-import { type FileFormat, fileUrl, findFile } from "./common.ts";
-
-export { fileUrl };
+import { type FileFormat, findFile } from "./common.ts";
 
 export const mediaTypes: Record<FileFormat, string> = {
   epub: "application/epub+zip",

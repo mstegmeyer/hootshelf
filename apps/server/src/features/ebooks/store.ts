@@ -11,11 +11,11 @@ import {
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { and, eq } from "drizzle-orm";
-import { ApiError } from "../../api/errors.ts";
+import { ApiError, throwConstraintConflict } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
-import { type Db, sqliteErrorCode } from "../../db/client.ts";
-import { book, bookFile } from "../../db/schema.ts";
+import type { Db } from "../../db/client.ts";
+import { bookFile } from "../../db/schema.ts";
 import { readCover, saveCover } from "../books/covers.ts";
 import {
   EpubError,
@@ -24,6 +24,7 @@ import {
   readEpub,
   writeEpub,
 } from "../books/epub.ts";
+import { findBook } from "../books/find.ts";
 import { estimatePageCount, fillPageCount } from "../books/page-count.ts";
 import {
   assertFormatFree,
@@ -144,22 +145,6 @@ function ebookSwapper(
   });
 }
 
-function findBook(db: Db, bookId: string) {
-  const found = db
-    .select({
-      title: book.title,
-      authors: book.authors,
-      sortAs: book.sortAs,
-      coverPath: book.coverPath,
-      pageCount: book.pageCount,
-    })
-    .from(book)
-    .where(eq(book.id, bookId))
-    .get();
-  if (!found) throw new ApiError(404, "not_found", "Book not found");
-  return found;
-}
-
 /** The EPUB with the book's title, authors and, if asked, cover written in. */
 async function withMetadata(
   db: Db,
@@ -278,19 +263,12 @@ export async function storeEbook(
         if (pageCount !== null) fillPageCount(tx, bookId, pageCount);
         clearPending(tx, pending);
       } catch (error) {
-        const code = sqliteErrorCode(error);
-        if (code === "SQLITE_CONSTRAINT_UNIQUE") {
-          assertFormatFree(tx, bookId, staged.format, replace);
-          throw new ApiError(
-            409,
-            "conflict",
-            "A conflicting file was added concurrently",
-          );
-        }
-        if (code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
-          throw new ApiError(409, "conflict", "The book changed concurrently");
-        }
-        throw error;
+        throwConstraintConflict(error, {
+          unique: "A conflicting file was added concurrently",
+          foreignKey: "The book changed concurrently",
+          afterUnique: () =>
+            assertFormatFree(tx, bookId, staged.format, replace),
+        });
       }
     });
   } catch (error) {
