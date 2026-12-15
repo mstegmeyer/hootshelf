@@ -5,7 +5,6 @@ import { listContacts } from "./contacts.ts";
 import { getBook, listLibrary } from "./library.ts";
 import { listLoans } from "./loans.ts";
 import {
-  asChange,
   finishBook,
   LocalRefusal,
   lendCopy,
@@ -24,6 +23,7 @@ import {
   waitingCount,
   waitingIds,
 } from "./queue.ts";
+import { asChange } from "./queue-types.ts";
 import {
   getMyReading,
   listAbandoned,

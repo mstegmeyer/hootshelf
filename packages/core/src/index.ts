@@ -31,6 +31,7 @@ export {
 export { generatePassword, passwordAlphabet } from "./password.ts";
 export { type PerDayDisplay, perDayDisplay } from "./per-day.ts";
 export { percent, reachedPercent } from "./percent.ts";
+export { startsNewReadThrough } from "./read-through.ts";
 export { averageRating, firstLine, maxReviewNote } from "./review.ts";
 export {
   latestOf,
