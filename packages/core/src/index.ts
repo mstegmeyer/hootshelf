@@ -32,4 +32,12 @@ export {
   sleepDue,
   sleepFor,
 } from "./sleep-timer.ts";
+export {
+  chapterAt,
+  opensAt,
+  type Timeline,
+  type Track,
+  timeOf,
+  trackAt,
+} from "./timeline.ts";
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";

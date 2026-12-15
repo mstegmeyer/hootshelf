@@ -1,10 +1,15 @@
 import {
+  type Timeline as CoreTimeline,
+  chapterAt,
+  opensAt,
   type SleepChoice,
   type SleepTimer,
   sleepAfterMove,
   sleepDue,
   sleepFor,
+  timeOf,
   todayIso,
+  trackAt,
 } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -21,7 +26,6 @@ import { api, unwrap } from "../../lib/api";
 import { bookQuery } from "../books/queries";
 import { myReadingQuery, refreshReading } from "../reading/queries";
 import { audiobookQuery, hasPlayableAudioFile, positionQuery } from "./queries";
-import { chapterAt, opensAt, type Timeline, timeOf, trackAt } from "./timeline";
 import {
   entryIdFor,
   ignoreUnlessUnauthorized,
@@ -46,6 +50,9 @@ const progressEveryMs = 60_000;
 const lasting = { init: { keepalive: true } };
 
 export type { PlayerBook };
+
+/** The book's line of time with each track's address. */
+type Timeline = CoreTimeline<CoreTimeline["tracks"][number] & { url: string }>;
 
 type Loaded = { book: PlayerBook; fileId: string; line: Timeline };
 

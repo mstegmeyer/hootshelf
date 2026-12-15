@@ -1,10 +1,14 @@
-import { clock, type SleepChoice, sleepChoices } from "@hootshelf/core";
+import {
+  chapterAt,
+  clock,
+  type SleepChoice,
+  sleepChoices,
+} from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { chapterAt } from "../../data/audio-timeline.ts";
 import { skipBack, skipForward } from "../../data/player-rules.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";

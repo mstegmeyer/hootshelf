@@ -1,13 +1,16 @@
-export type Timeline = {
+export type Track = { position: number; duration: number };
+
+/** An audiobook's line of time; the track type may carry more (a url). */
+export type Timeline<T extends Track = Track> = {
   duration: number;
-  tracks: { position: number; duration: number; url: string }[];
+  tracks: T[];
   chapters: { title: string; start: number }[];
 };
 
 const nearEnd = 3000;
 
 /** The track a time on the book's line falls in, and the offset inside it. */
-export function trackAt(line: Timeline, time: number) {
+export function trackAt(line: Timeline<Track>, time: number) {
   const clamped = Math.min(Math.max(time, 0), line.duration);
   let start = 0;
   for (const [index, track] of line.tracks.entries()) {
@@ -21,7 +24,7 @@ export function trackAt(line: Timeline, time: number) {
 }
 
 /** The time on the book's line of an offset into a track. */
-export function timeOf(line: Timeline, index: number, offset: number) {
+export function timeOf(line: Timeline<Track>, index: number, offset: number) {
   const before = line.tracks
     .slice(0, index)
     .reduce((sum, track) => sum + track.duration, 0);
@@ -29,7 +32,7 @@ export function timeOf(line: Timeline, index: number, offset: number) {
 }
 
 /** The chapter a time falls in; a book without chapters is one. */
-export function chapterAt(line: Timeline, time: number) {
+export function chapterAt(line: Timeline<Track>, time: number) {
   const { chapters } = line;
   let index = 0;
   for (const [i, chapter] of chapters.entries()) {

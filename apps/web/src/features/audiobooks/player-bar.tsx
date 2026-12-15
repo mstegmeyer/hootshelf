@@ -1,4 +1,5 @@
 import {
+  chapterAt,
   clock,
   type SleepChoice,
   sleepChoices,
@@ -41,7 +42,6 @@ import {
   usePlayer,
   usePlayerTime,
 } from "./player";
-import { chapterAt } from "./timeline";
 
 const iconButton =
   "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-sidebar md:size-10";

@@ -1,18 +1,16 @@
 import {
+  chapterAt,
+  opensAt,
   type SleepChoice,
   type SleepTimer,
   sleepAfterMove,
   sleepDue,
   sleepFor,
+  timeOf,
+  trackAt,
 } from "@hootshelf/core";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
-import {
-  chapterAt,
-  opensAt,
-  timeOf,
-  trackAt,
-} from "../../data/audio-timeline.ts";
 import { getAudiobook } from "../../data/audiobooks.ts";
 import { getBook } from "../../data/library.ts";
 import {

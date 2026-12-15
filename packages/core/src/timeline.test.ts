@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { chapterAt, opensAt, type Timeline, timeOf, trackAt } from "./timeline";
+import {
+  chapterAt,
+  opensAt,
+  type Timeline,
+  timeOf,
+  trackAt,
+} from "./timeline.ts";
 
 const line: Timeline = {
   duration: 5000,
   tracks: [
-    { position: 0, duration: 2000, url: "/a" },
-    { position: 1, duration: 3000, url: "/b" },
+    { position: 0, duration: 2000 },
+    { position: 1, duration: 3000 },
   ],
   chapters: [
     { title: "One", start: 0 },
@@ -69,7 +75,7 @@ describe("chapterAt", () => {
 describe("opensAt", () => {
   const long: Timeline = {
     duration: 60_000,
-    tracks: [{ position: 0, duration: 60_000, url: "/long" }],
+    tracks: [{ position: 0, duration: 60_000 }],
     chapters: [],
   };
 
