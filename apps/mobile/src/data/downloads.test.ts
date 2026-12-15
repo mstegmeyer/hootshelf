@@ -353,7 +353,7 @@ test("allows mobile data only when switched on", () => {
   expect(mobileDataAllowed(db)).toBe(false);
 });
 
-test("survives a new app dropping the copy, and goes with a wipe", () => {
+test("survives a new app changing the copy, and goes with a wipe", () => {
   const db = localCopy();
   recordDownload(db, { ...target("a.epub"), how: "hand" });
   allowMobileData(db, true);

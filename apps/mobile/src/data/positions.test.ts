@@ -363,7 +363,7 @@ test("writes nothing once the person signed out", async () => {
   expect(h.db.select().from(readingPosition).all()).toEqual([]);
 });
 
-test("survives a new app dropping the copy, and goes with a wipe", () => {
+test("survives a new app changing the copy, and goes with a wipe", () => {
   const db = localCopy();
   savePosition(db, "file-1", { locator: "a", fraction: 0.1 }, 1000);
   db.update(meta)

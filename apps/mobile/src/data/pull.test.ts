@@ -30,19 +30,29 @@ const changes = (db: LocalDb) =>
   db.get<{ n: number }>(sql`select total_changes() as n`).n;
 
 describe("pull", () => {
-  test("a copy has loaded once a pull filled it, until its tables are rebuilt", async () => {
+  test("a copy has loaded once a pull filled it, until one of its tables is rebuilt", async () => {
     const { admin, db } = await setup();
     expect(hasLoaded(db)).toBe(false);
     await pullInto(db, admin.api);
     expect(hasLoaded(db)).toBe(true);
 
-    db.insert(meta)
-      .values({ key: "sync", value: JSON.stringify({ syncedAt: 1234 }) })
-      .run();
-    db.update(meta)
-      .set({ value: "tables of format 1" })
-      .where(eq(meta.key, "schema"))
-      .run();
+    const olderApp = () =>
+      db
+        .update(meta)
+        .set({ value: "tables of an older app" })
+        .where(eq(meta.key, "schema"))
+        .run();
+    // A new column keeps the rows, so the copy still counts.
+    db.run(sql`drop index "book_series_id_idx"`);
+    db.run(sql`alter table "book" drop column "series_position"`);
+    olderApp();
+    prepareLocalDb(db);
+    expect(hasLoaded(db)).toBe(true);
+
+    // A changed column's type empties its table.
+    db.run(sql`drop table "contact"`);
+    db.run(sql`create table "contact" ("id" text primary key, "name" integer)`);
+    olderApp();
     prepareLocalDb(db);
     expect(hasLoaded(db)).toBe(false);
   });

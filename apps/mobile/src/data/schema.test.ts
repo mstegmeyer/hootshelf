@@ -5,11 +5,12 @@ import { describe, expect, test } from "vitest";
 import { listContacts } from "./contacts.ts";
 import { librarySummary } from "./library.ts";
 import { listLoans } from "./loans.ts";
-import { pullRequest, syncFormat } from "./pull.ts";
+import { hasLoaded, pullRequest, syncFormat } from "./pull.ts";
 import { reapplyWaiting, setReadingStatus, waitingCount } from "./queue.ts";
 import { getMyReading } from "./reading.ts";
 import {
   book,
+  contact,
   download,
   keptMigrations,
   keptTables,
@@ -22,6 +23,7 @@ import {
   readingProgress,
   series,
   setting,
+  syncHash,
   toAdd,
 } from "./schema.ts";
 import { sync, syncState } from "./sync.ts";
@@ -51,8 +53,51 @@ describe("local schema", () => {
     expect(librarySummary(db).books).toBe(1);
   });
 
-  test("empties the copy when the tables changed, so the next pull refills it", async () => {
+  test("changes the copy in place when the tables changed, so it stays readable", async () => {
     const { db, api } = await pulledCopy();
+    // The copy as an older app left it: no series table, no series column,
+    // one index missing and one it no longer has.
+    db.run(sql`drop table "series"`);
+    db.run(sql`drop index "book_series_id_idx"`);
+    db.run(sql`alter table "book" drop column "series_position"`);
+    db.run(sql`create index "book_title_idx" on "book" ("title")`);
+    db.update(meta)
+      .set({ value: "tables of an older app" })
+      .where(eq(meta.key, "schema"))
+      .run();
+
+    prepareLocalDb(db);
+    expect(librarySummary(db).books).toBe(1);
+    expect(db.select().from(book).get()).toMatchObject({
+      title: "Dune",
+      seriesPosition: null,
+    });
+    expect(db.select().from(series).all()).toEqual([]);
+    expect(
+      db
+        .all<{ name: string }>(sql`pragma index_list("book")`)
+        .map((i) => i.name)
+        .sort(),
+    ).toEqual([
+      "book_genre_id_idx",
+      "book_series_id_idx",
+      "sqlite_autoindex_book_1",
+    ]);
+    expect(db.select().from(syncHash).all()).toEqual([]);
+    expect(pullRequest(db)).toEqual({ format: syncFormat, have: {} });
+    expect(hasLoaded(db)).toBe(true);
+
+    await pullInto(db, api);
+    expect(librarySummary(db).books).toBe(1);
+  });
+
+  test("drops and creates again only a table that changed otherwise", async () => {
+    const { db, api } = await pulledCopy();
+    db.insert(contact).values({ id: "nina", name: "Nina" }).run();
+    // An older app kept the books' page count as text.
+    db.run(sql`alter table "book" rename column "page_count" to "old"`);
+    db.run(sql`alter table "book" add column "page_count" text`);
+    db.run(sql`alter table "book" drop column "old"`);
     db.update(meta)
       .set({ value: "tables of an older app" })
       .where(eq(meta.key, "schema"))
@@ -60,10 +105,19 @@ describe("local schema", () => {
 
     prepareLocalDb(db);
     expect(db.select().from(book).all()).toEqual([]);
+    expect(db.select().from(contact).all()).toHaveLength(1);
+    expect(
+      db
+        .all<{ name: string; type: string }>(sql`pragma table_info("book")`)
+        .find((c) => c.name === "page_count")
+        ?.type.toLowerCase(),
+    ).toBe("integer");
     expect(pullRequest(db)).toEqual({ format: syncFormat, have: {} });
+    expect(hasLoaded(db)).toBe(false);
 
     await pullInto(db, api);
     expect(librarySummary(db).books).toBe(1);
+    expect(hasLoaded(db)).toBe(true);
   });
 
   test("holds durations and time entries, which sync format 2 carries", async () => {
@@ -131,7 +185,7 @@ describe("local schema", () => {
     });
   });
 
-  test("rebuilds a copy of an older app and keeps what only the phone knows", async () => {
+  test("changes a copy of an older app and keeps what only the phone knows", async () => {
     // What the runs found and the positions' revision live in `meta`.
     const { db, api } = await pulledCopy();
     const bookId = db.select({ id: book.id }).from(book).get()?.id ?? "";
@@ -150,7 +204,7 @@ describe("local schema", () => {
       .run();
 
     prepareLocalDb(db);
-    expect(db.select().from(book).all()).toEqual([]);
+    expect(librarySummary(db).books).toBe(1);
     expect(waitingCount(db)).toBe(1);
     expect(db.select().from(setting).all()).toHaveLength(1);
     expect(syncState(db).syncedAt).toBe(1234);
@@ -350,7 +404,7 @@ describe("kept tables", () => {
     expect(keptVersion(db)).toBe(keptMigrations.length);
     expect(kept()).toEqual(before);
     expect(syncState(db).syncedAt).toBe(6);
-    expect(librarySummary(db).books).toBe(0);
+    expect(librarySummary(db).books).toBe(4);
     expect(
       db.select().from(queuedChange).orderBy(asc(queuedChange.seq)).all(),
     ).toEqual(

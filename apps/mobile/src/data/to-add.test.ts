@@ -60,7 +60,7 @@ describe("To add list", () => {
     expect(toAddCount(db)).toBe(1);
   });
 
-  test("survives the copy being emptied for new local tables", () => {
+  test("survives the copy being changed for new local tables", () => {
     const { db } = listWithTwo();
     db.update(meta)
       .set({ value: "tables of an older app" })
