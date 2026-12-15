@@ -751,7 +751,7 @@ describe("reading lists", () => {
 
   it("names the audiobook of each listed book", async () => {
     const { addBook, setStatus, call, db } = await setup();
-    const heard = await addBook({ title: "Heard", copy: {} });
+    const heard = await addBook({ title: "Heard" });
     const read = await addBook({ title: "Read", copy: {} });
     const audio = db
       .insert(bookFile)
@@ -770,8 +770,14 @@ describe("reading lists", () => {
 
     const items = (await call("/reading/current")).body.items;
     expect(items).toMatchObject([
-      { book: { title: "Read", audiobookFileId: null } },
-      { book: { title: "Heard", audiobookFileId: audio.id } },
+      { book: { title: "Read", audiobookFileId: null, audiobookOnly: false } },
+      {
+        book: {
+          title: "Heard",
+          audiobookFileId: audio.id,
+          audiobookOnly: true,
+        },
+      },
     ]);
     await setStatus(heard, "want");
     expect((await call("/reading/want?reach=within")).body.items).toMatchObject(

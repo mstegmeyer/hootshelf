@@ -1271,6 +1271,10 @@
                 "nullable": true,
                 "type": "string"
               },
+              "audiobookOnly": {
+                "description": "The audiobook is all the household has of the book: no copy and no e-book",
+                "type": "boolean"
+              },
               "authors": {
                 "items": {
                   "type": "string"
@@ -1308,7 +1312,8 @@
               "duration",
               "coverUrl",
               "thumbnailUrl",
-              "audiobookFileId"
+              "audiobookFileId",
+              "audiobookOnly"
             ],
             "type": "object"
           },

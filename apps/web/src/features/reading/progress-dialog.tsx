@@ -28,6 +28,7 @@ export function ProgressDialog({
   book,
   page,
   time,
+  timeOnly,
   trigger,
 }: {
   book: {
@@ -40,6 +41,8 @@ export function ProgressDialog({
   page: number | null;
   /** The time reached so far, in milliseconds. */
   time: number | null;
+  /** The book is only an audiobook: it has no pages to choose. */
+  timeOnly: boolean;
   trigger: ReactNode;
 }) {
   const { t } = useTranslation(["reading", "common"]);
@@ -83,7 +86,7 @@ export function ProgressDialog({
           : api.reading.books[":bookId"].progress.$post({
               param,
               json:
-                unit === "time" && newTime !== null
+                inTime && newTime !== null
                   ? { date, time: newTime }
                   : { date, page: Number(newPage), pageCount: added },
             }),
@@ -115,11 +118,10 @@ export function ProgressDialog({
   };
 
   const reached = Number(newPage);
+  const { duration } = book;
+  const inTime = duration !== null && (timeOnly || unit === "time");
   const beyondLastPage =
-    unit === "page" &&
-    !!book.pageCount &&
-    newPage !== "" &&
-    reached > book.pageCount;
+    !inTime && !!book.pageCount && newPage !== "" && reached > book.pageCount;
   const errorId = `${pageId}-error`;
 
   const submit = (event: FormEvent) => {
@@ -129,8 +131,6 @@ export function ProgressDialog({
   };
 
   const since = reached - (page ?? 0);
-  const { duration } = book;
-  const inTime = unit === "time" && duration !== null;
   const beyondEnd = inTime && newTime !== null && newTime > duration;
   const unfilled = inTime && newTime === null;
   const timeReached = newTime ?? 0;
@@ -145,7 +145,7 @@ export function ProgressDialog({
       >
         <p className="-mt-4 text-ink-muted text-sm leading-5">{book.title}</p>
         <form noValidate onSubmit={submit} className="flex flex-col gap-[18px]">
-          {duration !== null && (
+          {duration !== null && !timeOnly && (
             <Segmented
               kind="choice"
               name={`${pageId}-unit`}

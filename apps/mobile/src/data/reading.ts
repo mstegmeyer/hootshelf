@@ -58,6 +58,8 @@ const activeBorrow = and(
   eq(loan.direction, "borrowed"),
   isNull(loan.endedOn),
 );
+/** The server's `audiobookOnly`, for the read book. */
+const audiobookOnly = sql<number>`(exists (select 1 from ${bookFile} where ${bookFile.bookId} = ${reading.bookId}) and not exists (select 1 from ${bookFile} where ${bookFile.bookId} = ${reading.bookId} and ${bookFile.format} <> 'audio') and not exists (select 1 from ${copy} where ${copy.bookId} = ${reading.bookId}))`;
 const borrowed = sql`exists (select 1 from ${loan} where ${activeBorrow})`;
 const borrowedFrom = sql<
   string | null
@@ -84,6 +86,7 @@ const listColumns = {
   duration: book.duration,
   coverPath: book.coverPath,
   audiobookFileId,
+  audiobookOnly: audiobookOnly.mapWith(Boolean),
 };
 
 /** The user's read-throughs matching `where`, newest first by `sortBy`. */
@@ -112,6 +115,7 @@ function readingList(
         duration,
         coverPath,
         audiobookFileId,
+        audiobookOnly,
         ...rest
       }) => ({
         ...rest,
@@ -123,6 +127,7 @@ function readingList(
           duration,
           ...coverUrls(bookId, coverPath),
           audiobookFileId,
+          audiobookOnly,
         },
       }),
     );

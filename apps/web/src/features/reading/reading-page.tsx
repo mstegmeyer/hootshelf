@@ -243,6 +243,7 @@ function CurrentlyReading() {
                       book={item.book}
                       page={item.page}
                       time={item.time}
+                      timeOnly={item.book.audiobookOnly}
                       trigger={
                         <Button
                           variant={
