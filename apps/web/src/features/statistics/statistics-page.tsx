@@ -128,7 +128,7 @@ export function StatisticsPage() {
               className={cn(
                 "grid grid-cols-2 gap-2 md:gap-4",
                 fiveTiles
-                  ? "md:grid-cols-6 min-[1376px]:grid-cols-5"
+                  ? "md:grid-cols-6 min-[86rem]:grid-cols-5"
                   : "md:grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))]",
               )}
             >
@@ -141,7 +141,7 @@ export function StatisticsPage() {
                       ?.books ?? 0,
                   year: year - 1,
                 })}
-                className={fiveOnly("md:col-span-2 min-[1376px]:col-span-1")}
+                className={fiveOnly("md:col-span-2 min-[86rem]:col-span-1")}
               />
               <Tile
                 label={t("tiles.pagesRead")}
@@ -155,7 +155,7 @@ export function StatisticsPage() {
                         })
                       : undefined
                 }
-                className={fiveOnly("md:col-span-2 min-[1376px]:col-span-1")}
+                className={fiveOnly("md:col-span-2 min-[86rem]:col-span-1")}
               />
               <Tile
                 label={t("tiles.pagesPerDay")}
@@ -180,9 +180,7 @@ export function StatisticsPage() {
                             })
                           : undefined
                     }
-                    className={fiveOnly(
-                      "md:col-span-2 min-[1376px]:col-span-1",
-                    )}
+                    className={fiveOnly("md:col-span-2 min-[86rem]:col-span-1")}
                   />
                   <Tile
                     label={t("tiles.timePerDay")}
@@ -199,15 +197,17 @@ export function StatisticsPage() {
                 label={t("tiles.outside")}
                 value={format.number(stats.notInLibrary)}
                 note={t("tiles.ofBooks", { count: stats.booksFinished })}
-                className={fiveOnly("md:col-span-3 min-[1376px]:col-span-1")}
+                className={fiveOnly("md:col-span-3 min-[86rem]:col-span-1")}
               />
               {stats.averageRating !== null && (
                 <Tile
                   label={t("tiles.averageRating")}
                   value={format.number(stats.averageRating)}
                   note={t("tiles.outOfFive")}
-                  className={fiveOnly(
-                    "max-md:col-span-2 md:col-span-3 min-[1376px]:col-span-1",
+                  className={cn(
+                    // Last tile: the phone count is odd exactly when ratings show.
+                    "max-md:col-span-2",
+                    fiveOnly("md:col-span-3 min-[86rem]:col-span-1"),
                   )}
                 />
               )}
