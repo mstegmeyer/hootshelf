@@ -31,9 +31,10 @@ import {
 import { lendCopy } from "../loans.ts";
 import { addProgress, finishBook, setStatus, signIn } from "../reading.ts";
 
-// Retakes the README's screenshots: `pnpm screenshots`. It fills a fresh
-// server with the demo household and writes the pictures to docs/screenshots.
-// The covers come from Open Library, so it needs the network.
+// Retakes the web app's screenshots in the README and docs/features.md:
+// `pnpm screenshots`. It fills a fresh server with the demo household and
+// writes the pictures to docs/screenshots. The covers come from Open Library,
+// so it needs the network.
 
 /** The book looked up in the "Add a book" picture; not in the library. */
 const lookedUp = { isbn: "9780765326355", title: "The Way of Kings" };
@@ -207,14 +208,6 @@ test("the README's screenshots", async ({
   await signIn(phone.request, admin);
   await phone.clock.setFixedTime(today);
   const mobile = await phone.newPage();
-  await mobile.goto("/library");
-  await shoot(mobile, "phone-library", 660);
-  await mobile.goto(`/books/${id("dune")}`);
-  await shoot(mobile, "phone-book", 660);
-  await mobile.goto("/library");
-  await mobile.getByRole("button", { name: "Sort and filter" }).click();
-  await mobile.getByRole("dialog").waitFor();
-  await shoot(mobile, "phone-filter", 660);
   await mobile.goto("/library?add=true");
   const dialog = mobile.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("textbox", { name: "ISBN" }).fill(lookedUp.isbn);
