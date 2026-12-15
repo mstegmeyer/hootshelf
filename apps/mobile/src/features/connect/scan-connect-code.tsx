@@ -1,5 +1,5 @@
-import { CameraView, useCameraPermissions } from "expo-camera";
-import { useEffect, useRef, useState } from "react";
+import { CameraView } from "expo-camera";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import {
@@ -7,6 +7,7 @@ import {
   parseConnectLink,
 } from "../../data/connect-link.ts";
 import { colors } from "../../theme.ts";
+import { useCameraAccess } from "../camera/use-camera-access.ts";
 import { SecondaryButton, TextButton } from "./form-controls.tsx";
 
 /**
@@ -21,22 +22,15 @@ export function ScanConnectCode({
   onCancel: () => void;
 }) {
   const { t } = useTranslation("connect");
-  const [permission, requestPermission] = useCameraPermissions();
+  const { step, request } = useCameraAccess();
   const [invalid, setInvalid] = useState(false);
   const done = useRef(false);
 
-  useEffect(() => {
-    if (permission && !permission.granted && permission.canAskAgain) {
-      requestPermission();
-    }
-  }, [permission, requestPermission]);
-
-  const denied =
-    permission !== null && !permission.granted && !permission.canAskAgain;
+  const denied = step === "denied-retry" || step === "denied-settings";
 
   return (
     <View style={styles.box}>
-      {permission?.granted && (
+      {step === "granted" && (
         <View style={styles.camera}>
           <CameraView
             style={StyleSheet.absoluteFill}
@@ -58,12 +52,20 @@ export function ScanConnectCode({
       {denied ? (
         <>
           <Text style={styles.problem} accessibilityRole="alert">
-            {t("scanQrDenied")}
+            {t(
+              process.env.EXPO_OS === "android"
+                ? "scanQrDeniedAndroid"
+                : "scanQrDenied",
+            )}
           </Text>
-          <SecondaryButton
-            label={t("scanQrSettings")}
-            onPress={() => Linking.openSettings()}
-          />
+          {step === "denied-retry" ? (
+            <SecondaryButton label={t("scanQrAllow")} onPress={request} />
+          ) : (
+            <SecondaryButton
+              label={t("scanQrSettings")}
+              onPress={() => Linking.openSettings()}
+            />
+          )}
         </>
       ) : invalid ? (
         <Text style={styles.problem} accessibilityRole="alert">

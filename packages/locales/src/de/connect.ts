@@ -18,6 +18,9 @@ export default {
   scanQrCancel: "Abbrechen",
   scanQrDenied:
     "Die Kamera ist nicht erlaubt. Erlaube sie in den Einstellungen oder tippe die Adresse ein.",
+  scanQrDeniedAndroid:
+    "Die Kamera ist nicht erlaubt. Erlaube sie oder tippe die Adresse ein.",
+  scanQrAllow: "Kamera erlauben",
   scanQrSettings: "Einstellungen öffnen",
   invalidLink:
     "Das ist kein Hootshelf-Verbindungscode. Verwende den QR-Code auf der Konto-Seite deines Servers.",

@@ -1,10 +1,6 @@
 import { normalizeIsbn } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
-import {
-  type BarcodeScanningResult,
-  CameraView,
-  useCameraPermissions,
-} from "expo-camera";
+import { type BarcodeScanningResult, CameraView } from "expo-camera";
 import { ImpactFeedbackStyle, impactAsync } from "expo-haptics";
 import { Image } from "expo-image";
 import { router, useIsFocused } from "expo-router";
@@ -42,6 +38,7 @@ import {
   useAdded,
 } from "../books/added.ts";
 import { OwnershipFields } from "../books/ownership.tsx";
+import { useCameraAccess } from "../camera/use-camera-access.ts";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -98,7 +95,7 @@ export function ScanScreen() {
   const errorMessage = useErrorMessage();
   const { count, message } = useAdded();
   const waiting = useLocalData(toAddCount);
-  const [permission, requestPermission] = useCameraPermissions();
+  const { step, request } = useCameraAccess();
   const [unavailable, setUnavailable] = useState(false);
   const [ready, setReady] = useState(false);
   const [torch, setTorch] = useState(false);
@@ -145,33 +142,26 @@ export function ScanScreen() {
     refresh();
   }, []);
 
-  const camera: Camera = !permission
-    ? "asking"
-    : !permission.granted
-      ? permission.canAskAgain
-        ? "asking"
-        : "denied"
-      : unavailable
+  const camera: Camera =
+    step === "granted"
+      ? unavailable
         ? "unavailable"
         : ready
           ? "running"
-          : "asking";
-
-  useEffect(() => {
-    if (permission && !permission.granted && permission.canAskAgain) {
-      requestPermission();
-    }
-  }, [permission, requestPermission]);
+          : "asking"
+      : step === "denied-retry" || step === "denied-settings"
+        ? "denied"
+        : "asking";
 
   // A phone without a camera, such as the simulator, never gets the camera
   // ready; it lists no lenses either.
   useEffect(() => {
-    if (!permission?.granted) return;
+    if (step !== "granted") return;
     cameraView.current
       ?.getAvailableLensesAsync()
       .then((lenses) => setUnavailable(lenses.length === 0))
       .catch(() => {});
-  }, [permission?.granted]);
+  }, [step]);
 
   useEffect(() => {
     if (!notIsbn) return;
@@ -270,14 +260,19 @@ export function ScanScreen() {
     sheet = (
       <>
         <Text style={styles.text} accessibilityRole="alert">
-          {t(camera)}
+          {camera === "denied"
+            ? t(process.env.EXPO_OS === "android" ? "deniedAndroid" : "denied")
+            : t("unavailable")}
         </Text>
-        {camera === "denied" && (
-          <SecondaryButton
-            label={t("openSettings")}
-            onPress={() => Linking.openSettings()}
-          />
-        )}
+        {camera === "denied" &&
+          (step === "denied-retry" ? (
+            <SecondaryButton label={t("allowCamera")} onPress={request} />
+          ) : (
+            <SecondaryButton
+              label={t("openSettings")}
+              onPress={() => Linking.openSettings()}
+            />
+          ))}
         {waitingLine}
         {addWithoutScanningWithHint}
       </>
@@ -339,7 +334,7 @@ export function ScanScreen() {
       {process.env.EXPO_OS === "android" && (
         <StatusBar barStyle="light-content" />
       )}
-      {permission?.granted && !unavailable && (
+      {step === "granted" && !unavailable && (
         <CameraView
           ref={cameraView}
           style={StyleSheet.absoluteFill}

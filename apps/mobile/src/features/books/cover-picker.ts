@@ -32,10 +32,18 @@ export function useChooseCover() {
   const fromCamera = async () => {
     const { granted } = await requestCameraPermissionsAsync();
     if (granted) return chosen(await launchCameraAsync(options));
-    Alert.alert(t("form.cameraDenied"), undefined, [
-      { text: t("common:form.cancel"), style: "cancel" },
-      { text: t("scan:openSettings"), onPress: () => Linking.openSettings() },
-    ]);
+    Alert.alert(
+      t(
+        process.env.EXPO_OS === "android"
+          ? "form.cameraDeniedAndroid"
+          : "form.cameraDenied",
+      ),
+      undefined,
+      [
+        { text: t("common:form.cancel"), style: "cancel" },
+        { text: t("scan:openSettings"), onPress: () => Linking.openSettings() },
+      ],
+    );
     return null;
   };
 

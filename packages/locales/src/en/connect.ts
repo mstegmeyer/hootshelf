@@ -16,6 +16,9 @@ const connect = {
   scanQrCancel: "Cancel",
   scanQrDenied:
     "The camera is not allowed. Allow it in Settings, or type the address.",
+  scanQrDeniedAndroid:
+    "The camera is not allowed. Allow it, or type the address.",
+  scanQrAllow: "Allow camera",
   scanQrSettings: "Open Settings",
   invalidLink:
     "This is not a Hootshelf connect code. Use the QR code on the Account page of your server.",
