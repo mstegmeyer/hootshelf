@@ -102,7 +102,7 @@ export function YourReading({ book }: { book: BookDetail }) {
       </div>
       <fieldset
         aria-label={t("book.status")}
-        className="grid min-w-0 grid-cols-4 gap-0.5 rounded-[11px] bg-[#eceee9] p-[3px] md:grid-cols-2 md:rounded-[9px]"
+        className="grid min-w-0 grid-cols-4 gap-0.5 rounded-[11px] bg-segment p-[3px] md:grid-cols-2 md:rounded-[9px]"
       >
         {statuses.map((status) => (
           <button

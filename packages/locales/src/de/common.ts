@@ -15,6 +15,10 @@ export default {
   account: {
     menu: "Konto: {{name}}",
     language: "Sprache",
+    appearance: "Darstellung",
+    appearanceAuto: "Automatisch",
+    appearanceLight: "Hell",
+    appearanceDark: "Dunkel",
     users: "Benutzer",
     signOut: "Abmelden",
   },

@@ -3,7 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#FBFBF9" />
+    <meta name="theme-color" content="#fbfbf9" media="(prefers-color-scheme: light)" data-scheme="light" />
+    <meta name="theme-color" content="#121413" media="(prefers-color-scheme: dark)" data-scheme="dark" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Applies the stored appearance before the first paint (see src/lib/theme.ts).
+      try {
+        const choice = localStorage.getItem("appearance");
+        if (choice === "light" || choice === "dark") {
+          document.documentElement.setAttribute("data-theme", choice);
+          const color = choice === "dark" ? "#121413" : "#fbfbf9";
+          for (const tag of document.querySelectorAll('meta[name="theme-color"]')) {
+            tag.setAttribute("content", color);
+          }
+        }
+      } catch {}
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

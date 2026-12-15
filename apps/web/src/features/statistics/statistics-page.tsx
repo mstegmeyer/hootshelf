@@ -65,7 +65,7 @@ export function StatisticsPage() {
           <div className="flex w-full flex-wrap items-center gap-3 max-md:flex-col-reverse max-md:items-stretch md:w-auto">
             <fieldset
               aria-label={t("whose")}
-              className="flex min-w-0 gap-0.5 rounded-[11px] bg-[#eceee9] p-[3px] md:rounded-[9px]"
+              className="flex min-w-0 gap-0.5 rounded-[11px] bg-segment p-[3px] md:rounded-[9px]"
             >
               {choices.map((choice) => (
                 <button

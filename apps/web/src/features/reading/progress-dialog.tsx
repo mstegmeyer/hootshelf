@@ -148,7 +148,7 @@ export function ProgressDialog({
           {duration !== null && (
             <fieldset
               aria-label={t("progress.unit")}
-              className="grid min-w-0 grid-cols-2 gap-0.5 rounded-[11px] bg-[#eceee9] p-[3px] md:rounded-[9px]"
+              className="grid min-w-0 grid-cols-2 gap-0.5 rounded-[11px] bg-segment p-[3px] md:rounded-[9px]"
             >
               {(["page", "time"] as const).map((choice) => (
                 <label

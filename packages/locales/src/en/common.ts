@@ -13,6 +13,10 @@ const common = {
   account: {
     menu: "Account: {{name}}",
     language: "Language",
+    appearance: "Appearance",
+    appearanceAuto: "Automatic",
+    appearanceLight: "Light",
+    appearanceDark: "Dark",
     users: "Users",
     signOut: "Sign out",
   },

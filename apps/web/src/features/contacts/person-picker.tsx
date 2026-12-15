@@ -54,7 +54,7 @@ export function PersonPicker({
                 className={cn(
                   pill,
                   pressed
-                    ? "border-ink bg-ink text-white"
+                    ? "border-ink bg-ink text-on-ink"
                     : "border-control bg-surface text-ink hover:bg-ground",
                 )}
               >
@@ -70,7 +70,7 @@ export function PersonPicker({
               pill,
               "border-dashed pl-3",
               isNew
-                ? "border-ink bg-ink text-white"
+                ? "border-ink bg-ink text-on-ink"
                 : "border-control bg-surface text-ink hover:bg-ground",
             )}
           >

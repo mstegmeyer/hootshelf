@@ -101,7 +101,7 @@ export function ReadingPage() {
       />
       <fieldset
         aria-label={t("tabs.label")}
-        className="-mt-2 mb-4 grid min-w-0 grid-cols-4 gap-0.5 rounded-[11px] bg-[#eceee9] p-[3px] md:hidden"
+        className="-mt-2 mb-4 grid min-w-0 grid-cols-4 gap-0.5 rounded-[11px] bg-segment p-[3px] md:hidden"
       >
         {tabs.map((key) => (
           <button
@@ -300,7 +300,7 @@ function CurrentlyReading() {
 function OutsideBadge({ borrowedFrom }: { borrowedFrom: string | null }) {
   const { t } = useTranslation("reading");
   return (
-    <span className="mt-0.5 self-start rounded-full bg-[#e6e9e3] px-2 py-px font-medium text-ink-nav text-xs leading-[18px]">
+    <span className="mt-0.5 self-start rounded-full bg-chip px-2 py-px font-medium text-ink-nav text-xs leading-[18px]">
       {borrowedFrom
         ? t("borrowedFrom", { name: borrowedFrom })
         : t("notInLibrary")}
