@@ -1,3 +1,9 @@
+import {
+  extraIsbns,
+  hasReadingUnchanged,
+  isbnMatchOf,
+  matchesToChoose,
+} from "@hootshelf/core";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
@@ -10,12 +16,6 @@ import {
 } from "../books/add-book-flow.ts";
 import { MatchesChoice } from "../books/add-question.tsx";
 import { ScannedBook } from "../books/candidate.tsx";
-import {
-  extraIsbns,
-  hasReadingUnchanged,
-  isbnMatchOf,
-  matchesToChoose,
-} from "../books/match-plan.ts";
 import { OwnershipFields } from "../books/ownership.tsx";
 import { PrimaryButton } from "../connect/form-controls.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";

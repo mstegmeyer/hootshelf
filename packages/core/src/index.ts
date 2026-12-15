@@ -14,6 +14,20 @@ export {
 export { type LendNote, lendNote } from "./lend-note.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isLongLoan, longLoanDays } from "./loans.ts";
+export {
+  type AddToMatchPlan,
+  canCreateSeparate,
+  extraIsbns,
+  hasReadingUnchanged,
+  isbnMatchOf,
+  type MatchAction,
+  matchesToChoose,
+  type PlanFile,
+  type PlanMatch,
+  type PlanOwnership,
+  planAddToMatch,
+  replacesExistingFile,
+} from "./match-plan.ts";
 export { generatePassword, passwordAlphabet } from "./password.ts";
 export { type PerDayDisplay, perDayDisplay } from "./per-day.ts";
 export { averageRating, firstLine, maxReviewNote } from "./review.ts";

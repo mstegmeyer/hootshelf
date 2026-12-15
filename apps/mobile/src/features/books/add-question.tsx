@@ -1,3 +1,4 @@
+import { isbnMatchOf, matchesToChoose } from "@hootshelf/core";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -6,8 +7,8 @@ import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
+import type { BookMatch } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
-import { type BookMatch, isbnMatchOf, matchesToChoose } from "./match-plan.ts";
 
 /**
  * A book the system already has, from the phone's local copy; used by the

@@ -1,4 +1,11 @@
-import { fromIsoDate, todayIso } from "@hootshelf/core";
+import {
+  fromIsoDate,
+  isbnMatchOf,
+  matchesToChoose,
+  type PlanFile,
+  planAddToMatch,
+  todayIso,
+} from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
@@ -14,7 +21,7 @@ import type { Staged } from "../uploads/queries";
 import { forgetUpload } from "../uploads/upload";
 import { BookCover } from "./book-cover";
 import { type BookFormValues, useBookErrorMessage } from "./book-form";
-import { isbnMatchOf, matchesToChoose, planAddToMatch } from "./match-plan";
+import { copyFormat } from "./copy-dialogs";
 import { type Ownership, type OwnershipKind, ownershipJson } from "./ownership";
 import {
   attachUpload,
@@ -22,6 +29,12 @@ import {
   type Candidate,
   uploadCover,
 } from "./queries";
+
+/** The staged file as the plan reads it: an audiobook is the `audio` format. */
+export const planFileOf = (file: Staged): PlanFile => ({
+  id: file.id,
+  format: file.kind === "audiobook" ? "audio" : (file.format ?? "epub"),
+});
 
 const lastLocationKey = "books.lastLocation";
 
@@ -161,8 +174,12 @@ export function useAddBook({
       }
 
       const plan = planAddToMatch(request.match, {
-        file,
-        ownership: current,
+        file: file && planFileOf(file),
+        ownership: {
+          ...current,
+          locationId: current.locationId || null,
+          format: copyFormat(current.format),
+        },
         isbn13: request.isbn13,
         today: todayIso(),
       });
