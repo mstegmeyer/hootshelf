@@ -5,6 +5,8 @@ import type { InferRequestType, InferResponseType } from "hono/client";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listLocations } from "../../data/locations.ts";
+import { lastingContact } from "../../data/queue.ts";
+import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useChosenName } from "../contacts/person-picker.tsx";
 import {
@@ -159,12 +161,16 @@ export function useAddBook({
 
   const save = useMutation({
     mutationFn: async (request: Save) => {
+      // A person the server may not know by id yet goes by name.
+      const owned = current.person
+        ? { ...current, person: lastingContact(localDb, current.person) }
+        : current;
       if (request.kind === "create") {
         const book = await callServer((api) =>
           api.books.$post({
             json: {
               ...request.payload,
-              ...(ebook ? { upload: ebook.id } : ownershipJson(current)),
+              ...(ebook ? { upload: ebook.id } : ownershipJson(owned)),
             },
           }),
         );
@@ -173,7 +179,7 @@ export function useAddBook({
 
       const plan = planAddToMatch(request.match, {
         file: ebook ? { id: ebook.id, format: ebook.format } : undefined,
-        ownership: current,
+        ownership: owned,
         isbn13: request.isbn13,
         today: toIsoDate(new Date()),
       });
