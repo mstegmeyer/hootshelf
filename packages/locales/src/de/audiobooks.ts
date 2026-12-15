@@ -53,6 +53,7 @@ export default {
     chapter: "Kapitel {{number}}",
     position: "Stelle im Kapitel",
     close: "Den Player schließen",
+    stop: "Das Hörbuch beenden",
     openBook: "Das Buch öffnen",
     expand: "Die Player-Steuerung zeigen",
     region: "Hörbuch-Player",

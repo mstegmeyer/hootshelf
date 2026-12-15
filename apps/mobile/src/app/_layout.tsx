@@ -40,6 +40,16 @@ const modal = {
   contentStyle: { backgroundColor: colors.ground },
 } as const;
 
+// The full audiobook player: a sheet as high as its controls, swiped down to
+// hide; the mini player's stop button is what ends listening.
+const playerSheet = {
+  presentation: "formSheet",
+  headerShown: false,
+  sheetGrabberVisible: true,
+  sheetAllowedDetents: "fitToContents",
+  contentStyle: { backgroundColor: colors.surface },
+} as const;
+
 // Management screens pushed over the tabs, with a large title as the tabs have.
 const screen = {
   headerShown: true,
@@ -106,7 +116,7 @@ export default function RootLayout() {
               autoHideHomeIndicator: true,
             }}
           />
-          <Stack.Screen name="player" options={modal} />
+          <Stack.Screen name="player" options={playerSheet} />
           <Stack.Screen
             name="player-chapters"
             options={{
