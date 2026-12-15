@@ -18,11 +18,13 @@ import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { Select } from "../../components/ui/select";
+import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
+import { useErrorMessage } from "../../lib/use-error-message";
 import { ListenButton } from "../audiobooks/listen-button";
 import { BookCover } from "../books/book-cover";
 import { statisticsQuery } from "../statistics/queries";
@@ -188,6 +190,8 @@ function CurrentlyReading() {
   const format = useFormat();
   const current = useQuery(currentQuery);
   const finish = useFinish();
+  const toast = useToast();
+  const errorMessage = useErrorMessage();
   if (current.isError) {
     return (
       <Section id="current-title" title={t("current.title")}>
@@ -277,10 +281,16 @@ function CurrentlyReading() {
                       variant="secondary"
                       disabled={finish.isPending}
                       onClick={() =>
-                        finish.mutate({
-                          book: item.book,
-                          before: { status: "reading" },
-                        })
+                        finish.mutate(
+                          {
+                            book: item.book,
+                            before: { status: "reading" },
+                          },
+                          {
+                            onError: (error) =>
+                              toast({ message: errorMessage(error) }),
+                          },
+                        )
                       }
                       className="h-9 px-3 md:px-3.5"
                     >
@@ -627,6 +637,8 @@ function AbandonedSection() {
   const { t } = useTranslation("reading");
   const format = useFormat();
   const queryClient = useQueryClient();
+  const toast = useToast();
+  const errorMessage = useErrorMessage();
   const list = useInfiniteQuery(abandonedQuery);
   const pickUp = useMutation({
     mutationFn: (bookId: string) =>
@@ -637,6 +649,7 @@ function AbandonedSection() {
         }),
       ),
     onSuccess: () => refreshReading(queryClient),
+    onError: (error) => toast({ message: errorMessage(error) }),
   });
   const pages = list.data?.pages ?? [];
   const first = pages[0];
