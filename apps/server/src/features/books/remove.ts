@@ -9,19 +9,22 @@ import { deleteBookIfUnreferenced } from "./service.ts";
 /**
  * Removes every copy and file of several books, then deletes each book that
  * nobody has read or borrowed; the others stay in the reading histories.
- * A lent copy refuses the whole request before anything is removed.
+ * A lent copy refuses the whole request before anything is removed. An id
+ * that no longer exists counts as removed.
  */
 export async function removeBooks(db: Db, paths: Paths, bookIds: string[]) {
-  const ids = [...new Set(bookIds)];
+  const requested = new Set(bookIds).size;
+  let ids = [...new Set(bookIds)];
   const files = db.transaction((tx) => {
     const found = tx
       .select({ id: book.id })
       .from(book)
       .where(inArray(book.id, ids))
       .all();
-    if (found.length !== ids.length) {
-      throw new ApiError(404, "not_found", "Book not found");
-    }
+    // A book that is gone already counts as removed, so a request sent again
+    // after a lost answer succeeds.
+    ids = found.map((row) => row.id);
+    if (ids.length === 0) return [];
     const lent = tx
       .select({ bookId: loan.bookId, title: book.title })
       .from(loan)
@@ -54,5 +57,5 @@ export async function removeBooks(db: Db, paths: Paths, bookIds: string[]) {
   for (const id of ids) {
     if ((await deleteBookIfUnreferenced(db, paths, id)).kept) kept.push(id);
   }
-  return { removed: ids.length - kept.length, kept };
+  return { removed: requested - kept.length, kept };
 }
