@@ -4,7 +4,7 @@ import {
   type SleepChoice,
   sleepChoices,
 } from "@hootshelf/core";
-import { router, Stack } from "expo-router";
+import { router, Stack, useIsFocused } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -38,6 +38,7 @@ export function PlayerScreen() {
   const width = usePaneWidth();
   const insets = useSafeAreaInsets();
   const session = usePlayerSession();
+  const focused = useIsFocused();
   const userId = useSession().user?.id ?? "";
   const status = useLocalData(
     (db) => getMyReading(db, userId, session?.bookId ?? "")?.current?.status,
@@ -45,8 +46,8 @@ export function PlayerScreen() {
   const [scrub, setScrub] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!session) router.back();
-  }, [session]);
+    if (!session && focused) router.back();
+  }, [session, focused]);
   if (!session) return null;
 
   const chapter = chapterAt(session.line, session.time);

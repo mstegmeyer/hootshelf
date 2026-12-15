@@ -1,5 +1,6 @@
 import { chapterAt, clock } from "@hootshelf/core";
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fonts } from "../../theme.ts";
@@ -10,6 +11,10 @@ const rowHeight = 52;
 export function ChaptersSheet() {
   const { t } = useTranslation("audiobooks");
   const session = usePlayerSession();
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!session && focused) router.back();
+  }, [session, focused]);
   if (!session) return null;
   const { chapters } = session.line;
   const current = chapterAt(session.line, session.time).index;
