@@ -185,13 +185,20 @@ function MoveDialog({
     },
   });
 
+  const openChange = (next: boolean) => {
+    onOpenChange(next);
+    if (!next) return;
+    setTo("");
+    move.reset();
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     move.mutate();
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={openChange}>
       <DialogContent
         title={t("selection.moveTitle")}
         closeLabel={t("common:form.cancel")}
@@ -258,13 +265,20 @@ function GenreDialog({
     },
   });
 
+  const openChange = (next: boolean) => {
+    onOpenChange(next);
+    if (!next) return;
+    setGenreId("");
+    change.reset();
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     change.mutate();
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={openChange}>
       <DialogContent
         title={t("selection.genreTitle")}
         closeLabel={t("common:form.cancel")}

@@ -83,6 +83,34 @@ test("moving a copy to another location", async ({ page }) => {
   await expect(copies.getByText("Home › Shelf A")).toHaveCount(0);
 });
 
+test("a cancelled move starts again from the copy's location", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const home = await createLocation(page, "Home");
+  const shelf = await createLocation(page, "Shelf A", home.id);
+  await createLocation(page, "Lake house");
+  const book = await createBook(page, {
+    title: "Dune",
+    copy: { locationId: shelf.id },
+  });
+  await page.goto(`/books/${book.id}`);
+  const copies = page.getByRole("region", { name: "Copies" });
+  await copies.getByRole("button", { name: "Move", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Move this copy" });
+  await dialog.getByLabel("Location").selectOption({ label: "Lake house" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  await copies.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Move this copy" })
+      .getByLabel("Location")
+      .locator("option:checked"),
+  ).toHaveText("Home › Shelf A");
+});
+
 test("moving a copy to a new place inside a room", async ({ page }) => {
   await setupAdmin(page);
   await createLocation(page, "Room");
