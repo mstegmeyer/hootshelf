@@ -310,6 +310,133 @@ describe("adding an audiobook", () => {
     expect(body.duration).toBeNull();
   });
 
+  describe("with listening time logged", () => {
+    const logTime = async (
+      call: Awaited<ReturnType<typeof setup>>["call"],
+      bookId: string,
+      time: number,
+    ) => {
+      await call(`/reading/books/${bookId}`, "PUT", {
+        status: "reading",
+        date: "2026-11-01",
+      });
+      const res = await call(`/reading/books/${bookId}/progress`, "POST", {
+        date: "2026-11-02",
+        time,
+      });
+      expect(res.status).toBe(200);
+    };
+    const snapshot = (app: Awaited<ReturnType<typeof setup>>) => ({
+      files: app.db.select().from(bookFile).all(),
+      tracks: app.db.select().from(audioTrack).all(),
+    });
+
+    it("refuses attaching an audiobook shorter than the logged time", async () => {
+      const app = await setup();
+      const { call, twoFiles, imported, audioPath } = app;
+      const typed = await call("/books", "POST", {
+        title: "Two Files",
+        authors: ["Ada Author"],
+        duration: 100_000_000,
+        wantToRead: true,
+      });
+      await logTime(call, typed.body.id, 50_000_000);
+      twoFiles();
+      const upload = await imported("Two Files");
+      const before = snapshot(app);
+      const refused = await call(`/books/${typed.body.id}/files`, "POST", {
+        upload,
+      });
+      expect(refused.status).toBe(400);
+      expect(refused.body.error.code).toBe("beyond_end");
+      expect(snapshot(app)).toEqual(before);
+      expect(existsSync(audioPath("_import/Two Files/01 one.mp3"))).toBe(true);
+      expect(existsSync(audioPath("Author, Ada"))).toBe(false);
+      expect((await call(`/books/${typed.body.id}`)).body.duration).toBe(
+        100_000_000,
+      );
+    });
+
+    it("refuses replacing with a shorter audiobook and keeps the current one", async () => {
+      const app = await setup();
+      const { call, inImport, twoFiles, imported, audioPath } = app;
+      inImport("book.m4b", "Spike Book.m4b");
+      const added = await call("/books", "POST", {
+        title: "Two Files",
+        authors: ["Ada Author"],
+        upload: await imported("Spike Book.m4b"),
+      });
+      const length = added.body.duration ?? 0;
+      await logTime(call, added.body.id, length);
+      twoFiles();
+      const upload = await imported("Two Files");
+      const before = snapshot(app);
+      const refused = await call(`/books/${added.body.id}/files`, "POST", {
+        upload,
+        replace: true,
+      });
+      expect(refused.status).toBe(400);
+      expect(refused.body.error.code).toBe("beyond_end");
+      expect(snapshot(app)).toEqual(before);
+      const kept = added.body.files[0]?.path ?? "";
+      expect(existsSync(audioPath(kept, "Spike Book.m4b"))).toBe(true);
+      expect(existsSync(audioPath("_import/Two Files/01 one.mp3"))).toBe(true);
+      expect((await call(`/books/${added.body.id}`)).body.duration).toBe(
+        length,
+      );
+    });
+
+    it.each([
+      ["as long as", 0],
+      ["longer than", 1000],
+    ])("accepts an audiobook %s the logged time", async (_, below) => {
+      const app = await setup();
+      const { call, addTwoFiles, inImport, imported, audioPath } = app;
+      const added = await addTwoFiles();
+      const length = added.body.duration ?? 0;
+      await logTime(call, added.body.id, length - below);
+      // The same tracks with another last byte: the same length, new files.
+      for (const [fixture, name] of [
+        ["01 one.mp3", "01 one.mp3"],
+        ["02 two.mp3", "02 two.mp3"],
+      ] as const) {
+        const changed = audioPath("_import/Again", name);
+        inImport(fixture, `Again/${name}`);
+        const bytes = readFileSync(changed);
+        bytes[bytes.length - 1] = (bytes[bytes.length - 1] ?? 0) ^ 0xff;
+        writeFileSync(changed, bytes);
+      }
+      const replaced = await call(`/books/${added.body.id}/files`, "POST", {
+        upload: await imported("Again"),
+        replace: true,
+      });
+      expect(replaced.status).toBe(201);
+      expect(replaced.body.duration).toBe(length);
+    });
+
+    it("treats an audiobook without a readable length as no length", async () => {
+      const app = await setup();
+      const { call, imported, audioPath } = app;
+      const typed = await call("/books", "POST", {
+        title: "Silent",
+        wantToRead: true,
+        duration: 10_000,
+      });
+      const folder = audioPath("_import", "Silent");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, "01 silent.mp3"),
+        Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]),
+      );
+      await logTime(call, typed.body.id, 5_000);
+      const refused = await call(`/books/${typed.body.id}/files`, "POST", {
+        upload: await imported("Silent"),
+      });
+      expect(refused.status).toBe(400);
+      expect(refused.body.error.code).toBe("beyond_end");
+    });
+  });
+
   it("does not take the top-level names _import and _uploads", async () => {
     const { call, twoFiles, imported } = await setup();
     twoFiles();

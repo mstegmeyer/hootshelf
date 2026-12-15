@@ -71,7 +71,9 @@ export function AudiobookError({
           ? t("audiobooks:upload.tooLarge")
           : code === "upload_incomplete"
             ? t("audiobooks:upload.incomplete")
-            : errorMessage(error)}
+            : code === "beyond_end"
+              ? t("audiobooks:upload.beyondEnd")
+              : errorMessage(error)}
     </FormError>
   );
 }

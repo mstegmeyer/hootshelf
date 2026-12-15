@@ -826,7 +826,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       tags: ["Books"],
       summary: "Add a file to a book",
       description:
-        "Gives the book the e-book or audiobook of the upload `upload` (`POST /uploads`) and deletes the upload. An EPUB gets the book's title, authors and cover written into it; a book without a cover takes the one the upload brings, and an audiobook sets the book's length. A format the book already has is refused with 409 `format_exists` unless `replace` is true. A file already in the library is refused with 409 `duplicate_file` and that book's id as `error.bookId`; an upload that is not complete with 409 `upload_incomplete`.",
+        "Gives the book the e-book or audiobook of the upload `upload` (`POST /uploads`) and deletes the upload. An EPUB gets the book's title, authors and cover written into it; a book without a cover takes the one the upload brings, and an audiobook sets the book's length, and one shorter than listening time already logged (or without a readable length, when time is logged) is refused with 400 `beyond_end`. A format the book already has is refused with 409 `format_exists` unless `replace` is true. A file already in the library is refused with 409 `duplicate_file` and that book's id as `error.bookId`; an upload that is not complete with 409 `upload_incomplete`.",
       request: {
         params: BookParams,
         body: {

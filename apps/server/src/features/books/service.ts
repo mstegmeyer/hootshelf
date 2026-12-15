@@ -58,6 +58,7 @@ import { latestEntry } from "../reading/share.ts";
 import { assertSeriesExists, findOrCreateSeries } from "../series/service.ts";
 import { coverUrls, deleteCoverFiles } from "./covers.ts";
 import { withFolded } from "./fold.ts";
+import { assertNotBeyondEnd } from "./length-check.ts";
 import { guessSortKey } from "./sort-key.ts";
 
 export type BookFormat = (typeof bookFormats)[number];
@@ -841,22 +842,7 @@ export function updateBook(
           "The length comes from the audiobook",
         );
       }
-      const maxTime = tx
-        .select({ time: max(readingProgress.time) })
-        .from(readingProgress)
-        .innerJoin(reading, eq(reading.id, readingProgress.readingId))
-        .where(eq(reading.bookId, id))
-        .get()?.time;
-      if (
-        maxTime != null &&
-        (input.duration === null || input.duration < maxTime)
-      ) {
-        throw new ApiError(
-          400,
-          "beyond_end",
-          "Progress is already logged beyond that length",
-        );
-      }
+      assertNotBeyondEnd(tx, id, input.duration);
     }
     if (
       input.pageCount !== undefined &&

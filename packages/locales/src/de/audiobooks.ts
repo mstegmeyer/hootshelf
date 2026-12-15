@@ -43,6 +43,8 @@ export default {
     tooLarge: "Eine Datei ist zu groß.",
     duplicate: "Dieses Hörbuch ist schon in der Bibliothek.",
     incomplete: "Der Upload ist nicht vollständig.",
+    beyondEnd:
+      "Das Hörbuch ist kürzer als die schon erfasste Hörzeit. Entferne oder korrigiere diesen Fortschritt zuerst.",
   },
   downloads: {
     row: "Hörbuch · {{size}}",
