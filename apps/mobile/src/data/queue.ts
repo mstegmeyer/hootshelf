@@ -527,40 +527,37 @@ function queueAutomaticEntry(
   const { found, current, id, date, reached, added } = entry;
   const bookId = current.bookId;
   const waitingEntry = waitingAutomatic(tx, id).find((c) => !c.sending);
-  const row = waitingEntry
-    ? tx
-        .update(queuedChange)
-        .set({ intent: { ...waitingEntry.intent, ...reached } })
-        .where(eq(queuedChange.seq, waitingEntry.seq))
-        .returning()
-        .get()
-    : tx
-        .insert(queuedChange)
-        .values({
-          kind: "progress",
-          intent: {
-            bookId,
-            date,
-            ...reached,
-            id,
-            ...added,
-            readingId: current.id,
-            automatic: true,
-          },
-          tables: tablesWith(["readingProgress"], added),
-          refs: {
-            bookId,
-            title: found.title,
-            readingId: current.id,
-            progressId: id,
-            automatic: true,
-          },
-          dependsOn: progressParent(tx, actor.userId, bookId),
-          ...fresh(actor),
-        })
-        .returning()
-        .get();
-  applyChange(tx, asChange(row));
+  if (waitingEntry) {
+    const row = tx
+      .update(queuedChange)
+      .set({ intent: { ...waitingEntry.intent, ...reached } })
+      .where(eq(queuedChange.seq, waitingEntry.seq))
+      .returning()
+      .get();
+    applyChange(tx, asChange(row));
+    return id;
+  }
+  insertChange(tx, actor, {
+    kind: "progress",
+    intent: {
+      bookId,
+      date,
+      ...reached,
+      id,
+      ...added,
+      readingId: current.id,
+      automatic: true,
+    },
+    tables: tablesWith(["readingProgress"], added),
+    refs: {
+      bookId,
+      title: found.title,
+      readingId: current.id,
+      progressId: id,
+      automatic: true,
+    },
+    dependsOn: progressParent(tx, actor.userId, bookId),
+  });
   return id;
 }
 
@@ -748,23 +745,17 @@ export function undoFinishBook(
       return "discarded";
     }
     if (input.undo.kind === "clear") return "needs-server";
-    const row = tx
-      .insert(queuedChange)
-      .values({
-        kind: "reopen",
-        intent: {
-          bookId: found.id,
-          status: input.undo.status,
-          ifCurrent: { id: current.id, status: "read" },
-        },
-        tables: ["reading", "readingProgress"],
-        refs: { bookId: found.id, title: found.title, readingId: current.id },
-        dependsOn: readingParent(tx, actor.userId, found.id),
-        ...fresh(actor),
-      } satisfies NewChange & ReturnType<typeof fresh>)
-      .returning()
-      .get();
-    applyChange(tx, asChange(row));
+    insertChange(tx, actor, {
+      kind: "reopen",
+      intent: {
+        bookId: found.id,
+        status: input.undo.status,
+        ifCurrent: { id: current.id, status: "read" },
+      },
+      tables: ["reading", "readingProgress"],
+      refs: { bookId: found.id, title: found.title, readingId: current.id },
+      dependsOn: readingParent(tx, actor.userId, found.id),
+    });
     return "queued";
   });
   if (done !== "needs-server") dataChanged();
