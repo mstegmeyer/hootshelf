@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  canCreateSeparate,
   extraIsbns,
   hasReadingUnchanged,
   isbnMatchOf,
@@ -37,10 +36,9 @@ describe("match selection helpers", () => {
     });
     expect(isbnMatchOf([exact, edition])).toBe(exact);
     expect(matchesToChoose([exact, edition])).toEqual([exact]);
-    expect(canCreateSeparate([exact, edition])).toBe(false);
   });
 
-  it("keeps all title-and-author matches and allows a separate book", () => {
+  it("keeps all title-and-author matches", () => {
     const first = baseMatch({ reason: "title_author" });
     const second = baseMatch({
       book: { id: "b2", isbns: ["9783257229530"] },
@@ -48,8 +46,6 @@ describe("match selection helpers", () => {
     });
     expect(isbnMatchOf([first, second])).toBeNull();
     expect(matchesToChoose([first, second])).toEqual([first, second]);
-    expect(canCreateSeparate([first, second])).toBe(true);
-    expect(canCreateSeparate([])).toBe(true);
   });
 
   it("detects when attaching a file replaces an existing format", () => {

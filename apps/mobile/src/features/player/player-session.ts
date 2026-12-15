@@ -1,5 +1,4 @@
 import {
-  chapterAt,
   opensAt,
   type SleepChoice,
   type SleepTimer,
@@ -372,11 +371,6 @@ export function setRate(rate: number) {
 export function setSleep(choice: SleepChoice) {
   const s = session;
   if (s) update({ sleep: sleepFor(choice, Date.now(), s.line, s.time) });
-}
-
-/** The chapter the player is in. */
-export function chapterOf(s: PlayerSession) {
-  return chapterAt(s.line, s.time);
 }
 
 // No audio plays while the connect screen is shown; the player and its place

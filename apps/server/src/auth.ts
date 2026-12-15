@@ -16,32 +16,9 @@ export type Role = (typeof roles)[number];
 // a client sent.
 const clientAddressHeader = "x-hootshelf-client-address";
 
-/** Every endpoint of Better Auth's admin plugin. */
-const adminPaths = [
-  "create-user",
-  "list-users",
-  "get-user",
-  "set-role",
-  "set-user-password",
-  "update-user",
-  "ban-user",
-  "unban-user",
-  "list-user-sessions",
-  "revoke-user-session",
-  "revoke-user-sessions",
-  "impersonate-user",
-  "stop-impersonating",
-  "remove-user",
-  "has-permission",
-];
-
-const demoLockedPaths = [
-  "/change-password",
-  "/update-user",
-  "/revoke-session",
-  "/revoke-sessions",
-  "/revoke-other-sessions",
-];
+// The name change goes through auth.api.updateUser, so demo accounts are
+// locked here.
+const demoLockedPaths = ["/update-user"];
 
 export function createAuth(db: Db, config: Config) {
   const auth = betterAuth({
@@ -59,11 +36,6 @@ export function createAuth(db: Db, config: Config) {
     // A phone that is opened only now and then should not have to sign in
     // again; using the session extends it.
     session: { expiresIn: 60 * 60 * 24 * 90 },
-    // The users API replaces the admin plugin's HTTP endpoints: it guards the
-    // last admin and ends the sessions of a user whose password was reset.
-    // The server still calls some of them through auth.api, which this list
-    // does not affect.
-    disabledPaths: adminPaths.map((path) => `/admin/${path}`),
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (config.demo && demoLockedPaths.includes(ctx.path)) {
@@ -79,11 +51,6 @@ export function createAuth(db: Db, config: Config) {
               message: "Demo accounts cannot be changed",
             });
           }
-        }
-        if (ctx.path === "/change-password") {
-          return {
-            context: { body: { ...ctx.body, revokeOtherSessions: true } },
-          };
         }
       }),
     },

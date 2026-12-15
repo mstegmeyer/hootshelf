@@ -17,7 +17,6 @@ export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isLongLoan, longLoanDays } from "./loans.ts";
 export {
   type AddToMatchPlan,
-  canCreateSeparate,
   extraIsbns,
   hasReadingUnchanged,
   isbnMatchOf,
