@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from "expo-router";
 import {
   type Dispatch,
   type RefObject,
@@ -17,6 +18,10 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  type ConnectDetails,
+  connectDetails,
+} from "../../data/connect-link.ts";
 import { colors, fonts } from "../../theme.ts";
 import { DemoAccounts } from "../demo/demo-accounts.tsx";
 import {
@@ -33,6 +38,7 @@ import {
 } from "../session/session.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { Field, PrimaryButton, SecondaryButton } from "./form-controls.tsx";
+import { ScanConnectCode } from "./scan-connect-code.tsx";
 import {
   checkServer,
   checkTimeoutSeconds,
@@ -70,6 +76,27 @@ export function ConnectScreen() {
   const [address, setAddress] = useState(storedServer);
   const [check, setCheck] = useState<Check>();
   const firstField = useRef<TextInputInstance>(null);
+  const [scanning, setScanning] = useState(false);
+  const [email, setEmail] = useState("");
+
+  // A connect link opened from the phone's camera app arrives as parameters.
+  const params = useLocalSearchParams<{ server?: string; email?: string }>();
+  const link = connectDetails(params.server, params.email);
+  const linkServer = link?.server;
+  const linkEmail = link?.email;
+
+  const applyDetails = (details: ConnectDetails) => {
+    setScanning(false);
+    setEmail(details.email);
+    setAddress(details.server);
+    startCheck(details.server, setCheck, setAddress);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs for a new link only
+  useEffect(() => {
+    if (linkServer !== undefined) {
+      applyDetails({ server: linkServer, email: linkEmail ?? "" });
+    }
+  }, [linkServer, linkEmail]);
 
   // The address of the last session is checked right away, so signing in
   // again needs no extra step.
@@ -130,7 +157,12 @@ export function ConnectScreen() {
           />
           <Status check={current} />
         </View>
-        {found === undefined ? (
+        {scanning ? (
+          <ScanConnectCode
+            onFound={applyDetails}
+            onCancel={() => setScanning(false)}
+          />
+        ) : found === undefined ? (
           <PrimaryButton
             label={
               current !== undefined && current !== "checking"
@@ -147,7 +179,18 @@ export function ConnectScreen() {
             onCheckAgain={() => startCheck(address, setCheck, setAddress)}
           />
         ) : (
-          <SignInForm server={found} firstField={firstField} />
+          <SignInForm
+            server={found}
+            firstField={firstField}
+            email={email}
+            onEmailChange={setEmail}
+          />
+        )}
+        {!scanning && found === undefined && (
+          <SecondaryButton
+            label={t("scanQr")}
+            onPress={() => setScanning(true)}
+          />
         )}
       </ScrollView>
     </View>
@@ -222,15 +265,21 @@ function useStartSession(server: Found) {
 type FormProps = {
   server: Found;
   firstField: RefObject<TextInputInstance | null>;
+  email: string;
+  onEmailChange: (email: string) => void;
 };
 
-function SignInForm({ server, firstField }: FormProps) {
+function SignInForm({ server, firstField, email, onEmailChange }: FormProps) {
   const { t } = useTranslation(["auth", "common"]);
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const passwordField = useRef<TextInputInstance>(null);
   const { busy, error, start } = useStartSession(server);
   const complete = email.trim() !== "" && password !== "";
+  // An e-mail from a scanned code is filled in: only the password is left.
+  const prefilled = useRef(email !== "");
+  useEffect(() => {
+    if (prefilled.current) passwordField.current?.focus();
+  }, []);
   const submit = () => {
     if (complete) start(() => signIn(server.origin, email.trim(), password));
   };
@@ -241,7 +290,7 @@ function SignInForm({ server, firstField }: FormProps) {
         ref={firstField}
         label={t("common:form.email")}
         value={email}
-        onChangeText={setEmail}
+        onChangeText={onEmailChange}
         keyboardType="email-address"
         textContentType="username"
         autoComplete="username"

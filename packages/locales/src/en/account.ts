@@ -26,6 +26,9 @@ const account = {
   phoneLocalOnly:
     "This address only works on this computer. On your phone, use the address other devices reach this server at, for example http://192.168.1.20:3000.",
   phoneSignIn: "…and sign in with {{email}} and your password.",
+  phoneQr: "QR code to connect the phone app",
+  phoneQrHint:
+    "Or scan this code with the app's connect screen. It holds the address and your e-mail, not your password.",
   appStore: "App Store",
   playStore: "Google Play",
 };

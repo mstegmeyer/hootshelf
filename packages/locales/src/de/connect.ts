@@ -12,6 +12,15 @@ export default {
     "Dieser Server hat noch keinen Administrator. Lege das Administratorkonto im Webbrowser an und melde dich dann hier an.",
   openInBrowser: "Im Browser öffnen",
   checkAgain: "Erneut prüfen",
+  scanQr: "QR-Code scannen",
+  scanQrPrompt:
+    "Richte die Kamera auf den QR-Code auf der Konto-Seite deines Hootshelf im Webbrowser.",
+  scanQrCancel: "Abbrechen",
+  scanQrDenied:
+    "Die Kamera ist nicht erlaubt. Erlaube sie in den Einstellungen oder tippe die Adresse ein.",
+  scanQrSettings: "Einstellungen öffnen",
+  invalidLink:
+    "Das ist kein Hootshelf-Verbindungscode. Verwende den QR-Code auf der Konto-Seite deines Servers.",
   problems: {
     invalidAddress:
       "Gib die Adresse deines Servers ein, zum Beispiel books.example.net.",

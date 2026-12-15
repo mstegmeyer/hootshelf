@@ -10,6 +10,15 @@ const connect = {
     "This server has no administrator yet. Create the administrator account in a web browser, then sign in here.",
   openInBrowser: "Open in browser",
   checkAgain: "Check again",
+  scanQr: "Scan QR code",
+  scanQrPrompt:
+    "Point the camera at the QR code on your Hootshelf Account page in a web browser.",
+  scanQrCancel: "Cancel",
+  scanQrDenied:
+    "The camera is not allowed. Allow it in Settings, or type the address.",
+  scanQrSettings: "Open Settings",
+  invalidLink:
+    "This is not a Hootshelf connect code. Use the QR code on the Account page of your server.",
   problems: {
     invalidAddress:
       "Enter the address of your server, for example books.example.net.",
