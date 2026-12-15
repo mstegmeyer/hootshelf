@@ -138,13 +138,17 @@ export function SeriesField({
                   setOpen(true);
                   return;
                 }
+                const from =
+                  activeIndex < 0 && event.key === "ArrowUp" ? 0 : activeIndex;
                 const step = event.key === "ArrowDown" ? 1 : -1;
-                setActiveIndex(
-                  (optionCount + activeIndex + step) % optionCount,
-                );
-              } else if (event.key === "Enter" && listVisible) {
+                setActiveIndex((optionCount + from + step) % optionCount);
+              } else if (
+                event.key === "Enter" &&
+                listVisible &&
+                activeIndex >= 0
+              ) {
                 event.preventDefault();
-                if (activeIndex >= 0) chooseActive();
+                chooseActive();
               } else if (event.key === "Escape" && listVisible) {
                 event.stopPropagation();
                 setOpen(false);
