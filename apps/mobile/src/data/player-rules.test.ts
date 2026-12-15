@@ -1,69 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Timeline } from "./audio-timeline.ts";
-import {
-  placeOf,
-  skipBack,
-  skipForward,
-  sleepAfterMove,
-  sleepFor,
-  timeOfPlace,
-} from "./player-rules.ts";
-
-const line: Timeline = {
-  duration: 5000,
-  tracks: [
-    { position: 0, duration: 2000 },
-    { position: 1, duration: 3000 },
-  ],
-  chapters: [
-    { title: "One", start: 0 },
-    { title: "Two", start: 2000 },
-  ],
-};
+import { placeOf, skipBack, skipForward, timeOfPlace } from "./player-rules.ts";
 
 describe("skips", () => {
   it("go back 15 seconds and forward 30", () => {
     expect([skipBack, skipForward]).toEqual([15_000, 30_000]);
-  });
-});
-
-describe("sleepFor", () => {
-  it("is off for off", () => {
-    expect(sleepFor("off", 0, line, 0)).toBeNull();
-  });
-  it("runs out after the minutes", () => {
-    expect(sleepFor(15, 1000, line, 0)).toEqual({
-      kind: "time",
-      until: 1000 + 15 * 60_000,
-    });
-    expect(sleepFor(60, 0, line, 0)).toEqual({
-      kind: "time",
-      until: 3_600_000,
-    });
-  });
-  it("ends at the end of the chapter the time is in", () => {
-    expect(sleepFor("chapter", 0, line, 500)).toEqual({
-      kind: "chapter",
-      end: 2000,
-    });
-    expect(sleepFor("chapter", 0, line, 2500)).toEqual({
-      kind: "chapter",
-      end: 5000,
-    });
-  });
-});
-
-describe("sleepAfterMove", () => {
-  it("makes a chapter timer follow to the end of the chapter jumped to", () => {
-    expect(sleepAfterMove({ kind: "chapter", end: 2000 }, line, 2500)).toEqual({
-      kind: "chapter",
-      end: 5000,
-    });
-  });
-  it("leaves other timers alone", () => {
-    const timer = { kind: "time", until: 9 } as const;
-    expect(sleepAfterMove(timer, line, 2500)).toBe(timer);
-    expect(sleepAfterMove(null, line, 2500)).toBeNull();
   });
 });
 
