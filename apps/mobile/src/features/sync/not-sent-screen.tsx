@@ -205,7 +205,9 @@ function reason(
     case "not_finished":
       return t("reading:refused.notFinished");
     case "ends_before_start":
-      return t("notSent.reasons.badRequest.returnDate");
+      return change.kind === "return"
+        ? t("notSent.reasons.badRequest.returnDate")
+        : t("reading:refused.endsBeforeStart");
     case "copy_lent":
       return change.kind === "remove"
         ? t("notSent.reasons.removeLent", { count: change.count })

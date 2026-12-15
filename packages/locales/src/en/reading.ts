@@ -105,6 +105,7 @@ const reading = {
     beyondEnd: "The audiobook is only {{total}} long.",
     invalid: "Check the page numbers.",
     notFinished: "The book is no longer marked as read.",
+    endsBeforeStart: "The end date cannot be before the start date.",
   },
   tabs: {
     label: "Reading lists",

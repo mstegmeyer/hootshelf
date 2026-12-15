@@ -108,6 +108,7 @@ export default {
     beyondEnd: "Das Hörbuch ist nur {{total}} lang.",
     invalid: "Prüf die Seitenzahlen.",
     notFinished: "Das Buch ist nicht mehr als gelesen markiert.",
+    endsBeforeStart: "Das Enddatum kann nicht vor dem Beginn liegen.",
   },
   tabs: {
     label: "Leselisten",
