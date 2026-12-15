@@ -24,6 +24,11 @@
   --color-segment: #eceee9;
   --color-chip: #e6e9e3;
   --color-border-strong: #c9cdc7;
+  /*
+   * Dims the page behind a dialog. Not overridden in the dark set: a fill of
+   * the ink colour would lighten the dark page instead.
+   */
+  --color-scrim: #1b1e1c;
 
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-serif: "Literata Variable", Georgia, serif;

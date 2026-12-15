@@ -24,6 +24,34 @@ test("the device's dark appearance is followed and Light overrides it", async ({
   await expect.poll(() => background(page)).toBe("rgb(18, 20, 19)");
 });
 
+test("a dialog's backdrop darkens the page in dark appearance", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await setupAdmin(page);
+  await page.goto("/locations");
+  await page.getByRole("button", { name: "Add location" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Add a location" }),
+  ).toBeVisible();
+  // The browser may report the colour in any notation (oklab, for one), so a
+  // canvas turns it into the sRGB form every browser serialises the same way.
+  const backdrop = await page.evaluate(() => {
+    const overlay = document.querySelector<HTMLElement>(
+      "[data-state='open'].fixed.inset-0",
+    );
+    if (!overlay) return null;
+    const context = document.createElement("canvas").getContext("2d");
+    if (!context) return null;
+    context.fillStyle = getComputedStyle(overlay).backgroundColor;
+    return context.fillStyle;
+  });
+  // The scrim (#1b1e1c) at 40%: dark in dark appearance, not a light veil.
+  const [red, green, blue, alpha] = (backdrop ?? "").match(/[\d.]+/g) ?? [];
+  expect(Number(alpha)).toBeCloseTo(0.4);
+  expect(Math.max(Number(red), Number(green), Number(blue))).toBeLessThan(60);
+});
+
 test("Dark applies on a light device", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await setupAdmin(page);

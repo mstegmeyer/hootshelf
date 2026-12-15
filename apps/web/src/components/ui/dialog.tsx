@@ -44,7 +44,7 @@ export function DialogContent({
 }) {
   return (
     <Primitive.Portal>
-      <Primitive.Overlay className="fixed inset-0 z-50 bg-ink/40" />
+      <Primitive.Overlay className="fixed inset-0 z-50 bg-scrim/40" />
       <Primitive.Content
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
