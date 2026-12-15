@@ -101,9 +101,13 @@ async function run({
   /** Wait a little for the reading positions too; a save does not. */
   waitForPositions?: boolean;
 } = {}): Promise<void> {
-  const { server, token } = getSession();
-  if (server === null || token === null) return;
-  const result = await sync(localDb, { baseUrl: server, token });
+  const { server, token, user } = getSession();
+  if (server === null || token === null || user === null) return;
+  const result = await sync(localDb, {
+    baseUrl: server,
+    token,
+    userId: user.id,
+  });
   readState();
   // A run that outlived signing out or switching server address reports the
   // same; only expire when this session still points at that server and token.

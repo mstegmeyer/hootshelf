@@ -1,10 +1,13 @@
 import { expect, test, vi } from "vitest";
 import { positionToOpen, savePosition } from "./positions.ts";
-import { readingPosition } from "./schema.ts";
+import { meta, readingPosition } from "./schema.ts";
 import {
+  copyOwnerIn,
   createSessionStore,
   parseSession,
+  readCopyOwner,
   type Session,
+  writeCopyOwner,
 } from "./session-store.ts";
 import { wipe } from "./sync.ts";
 import { localCopy } from "./test/fixture.ts";
@@ -15,8 +18,7 @@ const anna = { id: "anna", name: "Anna" };
 const ben = { id: "ben", name: "Ben" };
 const server = "https://books.example";
 
-function setup(stored: Session<User>) {
-  const db = localCopy();
+function setup(stored: Session<User>, db = localCopy()) {
   const steps: string[] = [];
   const saved: Session<User>[] = [];
   const store = createSessionStore<User>({
@@ -26,6 +28,7 @@ function setup(stored: Session<User>) {
       steps.push("empty");
       wipe(db);
     },
+    owner: copyOwnerIn(db),
   });
   return { db, steps, saved, store };
 }
@@ -146,5 +149,67 @@ test("a stored session that cannot be read counts as none", () => {
     JSON.stringify({ server, token: "token", user: { name: "Anna" } }),
   ]) {
     expect(parseSession<User>(stored)).toEqual(none);
+  }
+});
+
+test("sign-in records the copy's owner in meta, changeServer updates it, and sign-out clears it", () => {
+  const h = setup({ server: null, token: null, user: null });
+  expect(readCopyOwner(h.db)).toBeNull();
+
+  h.store.signedIn(server, "token", anna);
+  expect(readCopyOwner(h.db)).toEqual({ server, userId: anna.id });
+
+  h.store.changeServer("https://new.example");
+  expect(readCopyOwner(h.db)).toEqual({
+    server: "https://new.example",
+    userId: anna.id,
+  });
+
+  h.store.signOut();
+  expect(readCopyOwner(h.db)).toBeNull();
+});
+
+test("signing in as someone else after a backup without the keychain empties the copy", () => {
+  const db = localCopy();
+  writeCopyOwner(db, { server, userId: anna.id });
+  savePosition(db, "file-1", { locator: "anna's page", fraction: 0.25 });
+
+  const h = setup({ server: null, token: null, user: null }, db);
+  expect(h.store.replacesCopy(server, ben)).toBe(true);
+  expect(h.store.replacesCopy(server, anna)).toBe(false);
+  expect(h.store.replacesCopy("https://other.example", anna)).toBe(true);
+
+  h.store.signedIn(server, "token-ben", ben);
+  expect(h.steps).toEqual(["empty"]);
+  expect(h.db.select().from(readingPosition).all()).toEqual([]);
+  expect(readCopyOwner(h.db)).toEqual({ server, userId: ben.id });
+});
+
+test("the same person signing in on the same server after a backup without the keychain keeps the copy", () => {
+  const db = localCopy();
+  writeCopyOwner(db, { server, userId: anna.id });
+  savePosition(db, "file-1", { locator: "anna's page", fraction: 0.25 });
+
+  const h = setup({ server: null, token: null, user: null }, db);
+  h.store.signedIn(server, "token-anna", anna);
+  expect(h.steps).toEqual([]);
+  expect(positionToOpen(h.db, "file-1")?.locator).toBe("anna's page");
+  expect(readCopyOwner(h.db)).toEqual({ server, userId: anna.id });
+});
+
+test("an unreadable owner in meta counts as none", () => {
+  const db = localCopy();
+  for (const value of [
+    "",
+    "{",
+    "null",
+    JSON.stringify({ server: 1, userId: anna.id }),
+    JSON.stringify({ server, userId: 1 }),
+  ]) {
+    db.insert(meta)
+      .values({ key: "owner", value })
+      .onConflictDoUpdate({ target: meta.key, set: { value } })
+      .run();
+    expect(readCopyOwner(db)).toBeNull();
   }
 });

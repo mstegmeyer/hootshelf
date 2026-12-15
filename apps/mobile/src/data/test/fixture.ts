@@ -201,6 +201,7 @@ export async function queueHousehold(server: TestApp) {
     server: {
       baseUrl: "http://server.test",
       token: admin.token,
+      userId: admin.id,
       fetch: net.fetch,
     },
     books: {

@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { createApi } from "../../data/api.ts";
 import {
+  copyOwnerIn,
   createSessionStore,
   parseSession,
   type Session as StoredSession,
@@ -28,6 +29,7 @@ const store = createSessionStore<User>({
     clearThumbnails();
     clearDownloads();
   },
+  owner: copyOwnerIn(localDb),
 });
 
 export const getSession = store.get;

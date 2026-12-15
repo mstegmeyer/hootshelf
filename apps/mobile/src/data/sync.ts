@@ -26,6 +26,12 @@ export type Server = {
   timeoutMs?: number;
 };
 
+/** The server and the signed-in user for a sync run. */
+export type SyncServer = Server & {
+  /** Who is signed in; waiting changes of anyone else are dropped unsent. */
+  userId: string;
+};
+
 const defaultTimeoutMs = 30_000;
 
 export type SyncResult =
@@ -99,7 +105,7 @@ type Slot = {
   /** The one further run that every call during `current` shares. */
   next?: Promise<SyncResult>;
   /** The latest server target requested for `next`. */
-  nextServer?: Server;
+  nextServer?: SyncServer;
 };
 
 const slots = new WeakMap<LocalDb, Slot>();
@@ -115,7 +121,7 @@ type CachedInstance = {
 export const instanceCacheTtlMs = 15 * 60_000;
 const instanceCache = new WeakMap<LocalDb, CachedInstance>();
 
-function startRun(db: LocalDb, server: Server): Slot {
+function startRun(db: LocalDb, server: SyncServer): Slot {
   const slot: Slot = { current: runOnce(db, server) };
   slots.set(db, slot);
   // The slot stays while a further run is queued, so that a call between the
@@ -134,7 +140,7 @@ function startRun(db: LocalDb, server: Server): Slot {
  * or pulling what the caller just changed; all calls during the same run
  * share that further run.
  */
-export function sync(db: LocalDb, server: Server): Promise<SyncResult> {
+export function sync(db: LocalDb, server: SyncServer): Promise<SyncResult> {
   const slot = slots.get(db);
   if (!slot) return startRun(db, server).current;
   slot.nextServer = server;
@@ -319,7 +325,7 @@ async function outcomeOf(res: {
   return { refusal: await errorOf(res) } as const;
 }
 
-async function runOnce(db: LocalDb, server: Server): Promise<SyncResult> {
+async function runOnce(db: LocalDb, server: SyncServer): Promise<SyncResult> {
   const wipesBefore = wipes.get(db) ?? 0;
   const wiped = () => (wipes.get(db) ?? 0) !== wipesBefore;
   // Subscribers hear once, after the run, instead of after every change
@@ -388,7 +394,7 @@ function hasFreshInstanceCheck(db: LocalDb, server: Server) {
 
 async function sendAndPull(
   db: LocalDb,
-  server: Server,
+  server: SyncServer,
   wiped: () => boolean,
   changed: () => void,
 ): Promise<SyncResult> {
@@ -419,6 +425,11 @@ async function sendAndPull(
     if (!row) break;
     const change = asChange(row);
     after = change.seq;
+    if (change.userId !== server.userId) {
+      settleChange(db, change.seq);
+      changed();
+      continue;
+    }
     const now = Date.now();
     if (
       change.failures > 0 &&

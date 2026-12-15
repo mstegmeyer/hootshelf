@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import { listContacts } from "./contacts.ts";
 import { getBook, librarySummary } from "./library.ts";
 import { listLoans } from "./loans.ts";
+import { savePosition } from "./positions.ts";
 import { hasLoaded, pullRequest, syncFormat } from "./pull.ts";
 import {
   dependsOnRefused,
@@ -26,7 +27,18 @@ import {
   waitingIds,
 } from "./queue.ts";
 import { getMyReading, householdReading } from "./reading.ts";
-import { book, meta, prepareLocalDb, queuedChange } from "./schema.ts";
+import {
+  book,
+  meta,
+  prepareLocalDb,
+  queuedChange,
+  readingPosition,
+} from "./schema.ts";
+import {
+  copyOwnerIn,
+  createSessionStore,
+  writeCopyOwner,
+} from "./session-store.ts";
 import {
   holdBackMs,
   instanceCacheTtlMs,
@@ -1551,5 +1563,81 @@ describe("overlapping runs", () => {
     await expect(first).rejects.toThrow();
     expect(await second).toEqual({ status: "synced" });
     expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+  });
+});
+
+describe("another person's copy", () => {
+  test("signing in as B on A's database without a session empties the copy and queue before the first run", async () => {
+    const h = await setup();
+    writeCopyOwner(h.db, { server: h.server.baseUrl, userId: h.admin.id });
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    savePosition(h.db, "file-1", { locator: "a-page", fraction: 0.4 });
+    expect(librarySummary(h.db).books).toBeGreaterThan(0);
+    expect(waitingCount(h.db)).toBe(1);
+
+    const store = createSessionStore<{ id: string }>({
+      stored: { server: null, token: null, user: null },
+      save: () => {},
+      emptyCopy: () => wipe(h.db),
+      owner: copyOwnerIn(h.db),
+    });
+    store.signedIn(h.server.baseUrl, h.member.token, { id: h.member.id });
+
+    expect(librarySummary(h.db).books).toBe(0);
+    expect(waitingCount(h.db)).toBe(0);
+    expect(h.db.select().from(readingPosition).all()).toEqual([]);
+
+    h.net.reached.length = 0;
+    expect(
+      await sync(h.db, {
+        ...h.server,
+        token: h.member.token,
+        userId: h.member.id,
+      }),
+    ).toEqual({ status: "synced" });
+    expect(queuedReached(h)).toEqual([]);
+    expect(getMyReading(h.db, h.member.id, h.books.momo)?.current).toBeNull();
+    expect(getMyReading(h.db, h.admin.id, h.books.momo)?.current).toBeNull();
+  });
+
+  test("a sync run skips and drops queued changes of another user without sending them", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    const memberActor = {
+      userId: h.member.id,
+      newId: () => crypto.randomUUID(),
+    };
+    setReadingStatus(h.db, memberActor, {
+      bookId: h.books.letters,
+      status: "want",
+      date: "2026-11-20",
+    });
+
+    h.net.reached.length = 0;
+    expect(
+      await sync(h.db, {
+        ...h.server,
+        token: h.member.token,
+        userId: h.member.id,
+      }),
+    ).toEqual({ status: "synced" });
+
+    expect(queuedReached(h)).toEqual([
+      `PUT /api/v1/reading/books/${h.books.letters}`,
+    ]);
+    expect(waitingCount(h.db)).toBe(0);
+    expect(listRefused(h.db)).toEqual([]);
+    expect(getMyReading(h.db, h.admin.id, h.books.momo)?.current).toBeNull();
+    expect(getMyReading(h.db, h.member.id, h.books.letters)?.current).toEqual(
+      expect.objectContaining({ status: "want" }),
+    );
   });
 });
