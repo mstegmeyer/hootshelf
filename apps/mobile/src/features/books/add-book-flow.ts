@@ -74,14 +74,14 @@ export const fromCandidate = (candidate: Candidate): BookPayload => ({
 
 /** Messages for the errors adding or editing a book can run into. */
 export function useBookErrorMessage() {
-  const { t } = useTranslation("books");
+  const { t } = useTranslation(["books", "uploads"]);
   const errorMessage = useErrorMessage();
   return (error: Error) => {
     if (error instanceof ApiError) {
       if (error.code === "validation_failed" && error.message.includes("isbns"))
         return t("form.isbnInvalid");
       if (error.code === "invalid_image") return t("form.imageInvalid");
-      if (error.code === "file_too_large") return t("upload.tooLarge");
+      if (error.code === "file_too_large") return t("uploads:ebook.tooLarge");
       if (error.code === "isbn_taken") return t("edit.isbnTaken");
     }
     return errorMessage(error);

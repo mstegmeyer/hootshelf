@@ -30,19 +30,6 @@ const audiobooks = {
     replaceText:
       "This book already has an audiobook. Replacing it deletes its files; your place is kept.",
   },
-  upload: {
-    progress: "{{percent}}% uploaded",
-    file: "File {{number}} of {{count}}",
-    cancel: "Cancel",
-    stopped: "The upload stopped. Choose the same files again to continue.",
-    continuing: "Continuing an earlier upload.",
-    unsupported: "Only MP3, M4A and M4B files can be added.",
-    tooLarge: "A file is too large.",
-    duplicate: "This audiobook is already in the library.",
-    incomplete: "The upload is not complete.",
-    beyondEnd:
-      "The audiobook is shorter than the listening time already logged. Remove or correct that progress first.",
-  },
   downloads: {
     row: "Audiobook · {{size}}",
   },

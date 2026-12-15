@@ -32,20 +32,6 @@ export default {
     replaceText:
       "Dieses Buch hat schon ein Hörbuch. Beim Ersetzen werden seine Dateien gelöscht; deine Stelle bleibt erhalten.",
   },
-  upload: {
-    progress: "{{percent}} % hochgeladen",
-    file: "Datei {{number}} von {{count}}",
-    cancel: "Abbrechen",
-    stopped:
-      "Der Upload wurde unterbrochen. Wähle dieselben Dateien noch einmal aus, um fortzufahren.",
-    continuing: "Ein früherer Upload wird fortgesetzt.",
-    unsupported: "Nur MP3-, M4A- und M4B-Dateien können hinzugefügt werden.",
-    tooLarge: "Eine Datei ist zu groß.",
-    duplicate: "Dieses Hörbuch ist schon in der Bibliothek.",
-    incomplete: "Der Upload ist nicht vollständig.",
-    beyondEnd:
-      "Das Hörbuch ist kürzer als die schon erfasste Hörzeit. Entferne oder korrigiere diesen Fortschritt zuerst.",
-  },
   downloads: {
     row: "Hörbuch · {{size}}",
   },

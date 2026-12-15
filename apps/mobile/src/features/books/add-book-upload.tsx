@@ -51,16 +51,16 @@ export function UploadError({
   error: Error | null;
   onOpenBook: (bookId: string) => void;
 }) {
-  const { t } = useTranslation("books");
+  const { t } = useTranslation("uploads");
   const errorMessage = useErrorMessage();
   if (!error) return null;
   const code = errorCode(error);
   if (code === "duplicate_file" && error instanceof ApiError) {
     return (
       <View style={styles.error}>
-        <RefusalText message={t("upload.duplicate")} />
+        <RefusalText message={t("ebook.duplicate")} />
         <TextButton
-          label={t("upload.openBook")}
+          label={t("openBook")}
           onPress={() => onOpenBook(String(error.details.bookId))}
         />
       </View>
@@ -70,9 +70,9 @@ export function UploadError({
     <RefusalText
       message={
         code === "unsupported_file"
-          ? t("upload.unsupported")
+          ? t("ebook.unsupported")
           : code === "file_too_large"
-            ? t("upload.tooLarge")
+            ? t("ebook.tooLarge")
             : errorMessage(error)
       }
     />

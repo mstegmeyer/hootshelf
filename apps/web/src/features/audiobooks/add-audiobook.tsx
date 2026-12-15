@@ -1,13 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Headphones } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
-import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "../books/book-cover";
 import {
   importQuery,
@@ -19,12 +16,11 @@ import {
 import {
   audiobookFingerprint,
   audioTypes,
-  cancelRememberedUpload,
-  type Progress,
-  UploadStopped,
   uploadAudiobook,
 } from "../uploads/upload";
-import { UploadProgress } from "./upload-progress";
+import { UploadError } from "../uploads/upload-error";
+import { UploadProgress } from "../uploads/upload-progress";
+import { useChunkedUpload } from "../uploads/use-chunked-upload";
 
 /** The audiobook an upload holds; audio files never make an e-book. */
 function audiobook(staged: Staged): StagedAudiobook {
@@ -32,50 +28,6 @@ function audiobook(staged: Staged): StagedAudiobook {
     throw new ApiError(400, "unsupported_file", "Not an audiobook");
   }
   return staged;
-}
-
-/** Why an audiobook was not taken, with a link to the book that has it. */
-export function AudiobookError({
-  error,
-  onOpenBook,
-}: {
-  error: Error | null;
-  onOpenBook?: () => void;
-}) {
-  const { t } = useTranslation(["audiobooks", "books"]);
-  const errorMessage = useErrorMessage();
-  if (!error) return null;
-  if (error instanceof UploadStopped) {
-    return <FormError>{t("audiobooks:upload.stopped")}</FormError>;
-  }
-  const code = error instanceof ApiError ? error.code : undefined;
-  if (code === "duplicate_file" && error instanceof ApiError) {
-    return (
-      <FormError>
-        {t("audiobooks:upload.duplicate")}{" "}
-        <Link
-          to="/books/$bookId"
-          params={{ bookId: String(error.details.bookId) }}
-          onClick={onOpenBook}
-        >
-          {t("books:upload.openBook")}
-        </Link>
-      </FormError>
-    );
-  }
-  return (
-    <FormError>
-      {code === "unsupported_file"
-        ? t("audiobooks:upload.unsupported")
-        : code === "file_too_large"
-          ? t("audiobooks:upload.tooLarge")
-          : code === "upload_incomplete"
-            ? t("audiobooks:upload.incomplete")
-            : code === "beyond_end"
-              ? t("audiobooks:upload.beyondEnd")
-              : errorMessage(error)}
-    </FormError>
-  );
 }
 
 /** The ways to bring an audiobook in; each ends in a staged audiobook. */
@@ -86,60 +38,21 @@ export function AddAudiobook({
   onStaged: (staged: StagedAudiobook) => void;
   onOpenBook?: () => void;
 }) {
-  const { t } = useTranslation("audiobooks");
+  const { t } = useTranslation(["audiobooks", "uploads"]);
   const format = useFormat();
   const { data: items } = useQuery(importQuery);
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
-  const abort = useRef<AbortController>(null);
-  const printRef = useRef<string | undefined>(undefined);
-  const [progress, setProgress] = useState<Progress>();
-  const [continued, setContinued] = useState(false);
   const stage = useMutation({
     mutationFn: async (name: string) => audiobook(await stageImport(name)),
     onSuccess: onStaged,
   });
-  const upload = useMutation({
-    mutationFn: async (files: File[]) => {
-      setContinued(false);
-      const controller = new AbortController();
-      abort.current = controller;
-      printRef.current = audiobookFingerprint(files);
-      try {
-        const id = await uploadAudiobook(files, {
-          signal: controller.signal,
-          onProgress: (found) => {
-            setProgress(found);
-            setContinued(found.resumed);
-          },
-        });
-        return audiobook(await readUpload(id));
-      } finally {
-        abort.current = null;
-        setProgress(undefined);
-      }
-    },
+  const upload = useChunkedUpload({
+    fingerprint: audiobookFingerprint,
+    upload: uploadAudiobook,
+    finish: async (id) => audiobook(await readUpload(id)),
     onSuccess: onStaged,
-    onError: async (error) => {
-      if (error instanceof ApiError) {
-        await cancelRememberedUpload(printRef.current);
-      }
-    },
   });
-
-  const cancel = () => {
-    abort.current?.abort();
-    void cancelRememberedUpload(printRef.current);
-  };
-  // Closing the dialog, or leaving the tab, cancels an upload that runs.
-  useEffect(
-    () => () => {
-      if (!abort.current) return;
-      abort.current.abort();
-      void cancelRememberedUpload(printRef.current);
-    },
-    [],
-  );
 
   const choose = (input: HTMLInputElement) => {
     const files = [...(input.files ?? [])];
@@ -147,9 +60,7 @@ export function AddAudiobook({
     if (files.length > 0) upload.mutate(files);
   };
   const busy = stage.isPending || upload.isPending;
-  const error = [upload.error, stage.error].find(
-    (found) => found && found.name !== "AbortError",
-  );
+  const error = upload.error ?? stage.error;
 
   return (
     <div className="flex flex-col gap-4">
@@ -192,18 +103,18 @@ export function AddAudiobook({
           onChange={(event) => choose(event.target)}
         />
       </div>
-      {continued && (
+      {upload.continued && (
         <p role="status" className="text-ink-muted text-sm">
-          {t("upload.continuing")}
+          {t("uploads:continuing")}
         </p>
       )}
-      {progress && (
+      {upload.progress && (
         <UploadProgress
-          file={progress.file}
-          count={progress.count}
-          sent={progress.sent}
-          total={progress.total}
-          onCancel={cancel}
+          file={upload.progress.file}
+          count={upload.progress.count}
+          sent={upload.progress.sent}
+          total={upload.progress.total}
+          onCancel={upload.cancel}
         />
       )}
       <div className="flex flex-col gap-2">
@@ -257,7 +168,11 @@ export function AddAudiobook({
           {t("add.reading")}
         </p>
       )}
-      <AudiobookError error={error ?? null} onOpenBook={onOpenBook} />
+      <UploadError
+        kind="audiobook"
+        error={error ?? null}
+        onOpenBook={onOpenBook}
+      />
     </div>
   );
 }

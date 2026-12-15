@@ -1,31 +1,26 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { Headphones } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
-import { FormError } from "../../components/ui/field";
-import { useToast } from "../../components/ui/toast";
 import { useFormat } from "../../lib/format";
-import { useErrorMessage } from "../../lib/use-error-message";
-import { removeButton } from "../books/ebook-section";
 import {
   attachUpload,
   type BookDetail,
   type FileDetail,
   refreshCatalogue,
-  removeFile,
 } from "../books/queries";
+import { RemoveFileDialog } from "../books/remove-file-dialog";
 import type { StagedAudiobook } from "../uploads/queries";
 import { discardUpload, forgetUpload } from "../uploads/upload";
-import { AddAudiobook, AudiobookError } from "./add-audiobook";
+import { UploadError } from "../uploads/upload-error";
+import { AddAudiobook } from "./add-audiobook";
 import { ListenButton } from "./listen-button";
 import { usePlayer } from "./player";
 import { audiobookOf } from "./queries";
@@ -129,7 +124,7 @@ export function AddAudiobookDialog({
           <>
             <h3 className="font-semibold text-base">{t("add.replaceTitle")}</h3>
             <p className="text-sm">{t("add.replaceText")}</p>
-            <AudiobookError error={attach.error} />
+            <UploadError kind="audiobook" error={attach.error} />
             <DialogFooter>
               <Button
                 disabled={attach.isPending}
@@ -151,7 +146,7 @@ export function AddAudiobookDialog({
               }}
               onOpenBook={() => close(false)}
             />
-            <AudiobookError error={attach.error} />
+            <UploadError kind="audiobook" error={attach.error} />
           </>
         )}
       </DialogContent>
@@ -162,6 +157,8 @@ export function AddAudiobookDialog({
 function AudiobookRow({ book, file }: { book: BookDetail; file: FileDetail }) {
   const { t } = useTranslation("audiobooks");
   const format = useFormat();
+  const player = usePlayer();
+  const last = book.copies.length === 0 && book.files.length === 1;
   const facts = [
     t("file.tracks", { count: file.tracks ?? 0 }),
     format.length(file.duration ?? 0),
@@ -192,70 +189,18 @@ function AudiobookRow({ book, file }: { book: BookDetail; file: FileDetail }) {
         {!file.missing && (
           <ListenButton book={book} fileId={file.id} className={rowButton} />
         )}
-        <RemoveAudiobookDialog book={book} file={file} />
+        <RemoveFileDialog
+          book={book}
+          file={file}
+          trigger={t("remove.submit")}
+          title={t("remove.title")}
+          text={last ? t("remove.last") : t("remove.text")}
+          submit={t("remove.submit")}
+          onRemoved={async () => {
+            if (player.playing?.fileId === file.id) await player.close();
+          }}
+        />
       </div>
     </li>
-  );
-}
-
-function RemoveAudiobookDialog({
-  book,
-  file,
-}: {
-  book: BookDetail;
-  file: FileDetail;
-}) {
-  const { t } = useTranslation(["audiobooks", "books", "common"]);
-  const errorMessage = useErrorMessage();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const toast = useToast();
-  const player = usePlayer();
-  const [open, setOpen] = useState(false);
-  const remove = useMutation({
-    mutationFn: () => removeFile(file.id),
-    onSuccess: async ({ bookKept }) => {
-      if (player.playing?.fileId === file.id) await player.close();
-      if (!bookKept) await navigate({ to: "/library", replace: true });
-      toast({
-        message: bookKept
-          ? t("books:ebook.removed")
-          : t("books:copies.removedBook", { title: book.title }),
-      });
-      await refreshCatalogue(queryClient);
-      setOpen(false);
-    },
-  });
-  const last = book.copies.length === 0 && book.files.length === 1;
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="danger" className={removeButton}>
-          {t("remove.submit")}
-        </Button>
-      </DialogTrigger>
-      <DialogContent
-        title={t("remove.title")}
-        closeLabel={t("common:form.cancel")}
-      >
-        <p className="text-sm">{last ? t("remove.last") : t("remove.text")}</p>
-        <FormError>
-          {remove.error ? errorMessage(remove.error) : undefined}
-        </FormError>
-        <DialogFooter>
-          <Button
-            variant="dangerSolid"
-            disabled={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            {t("remove.submit")}
-          </Button>
-          <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

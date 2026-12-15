@@ -14,6 +14,7 @@ import deReading from "./de/reading.ts";
 import deSeries from "./de/series.ts";
 import deStatistics from "./de/statistics.ts";
 import deSupport from "./de/support.ts";
+import deUploads from "./de/uploads.ts";
 import deUsers from "./de/users.ts";
 import account from "./en/account.ts";
 import audiobooks from "./en/audiobooks.ts";
@@ -31,6 +32,7 @@ import reading from "./en/reading.ts";
 import series from "./en/series.ts";
 import statistics from "./en/statistics.ts";
 import support from "./en/support.ts";
+import uploads from "./en/uploads.ts";
 import users from "./en/users.ts";
 
 export type { Namespaces, Translation } from "./types.ts";
@@ -56,6 +58,7 @@ export const resources = {
     series,
     statistics,
     support,
+    uploads,
     users,
   },
   de: {
@@ -75,6 +78,7 @@ export const resources = {
     series: deSeries,
     statistics: deStatistics,
     support: deSupport,
+    uploads: deUploads,
     users: deUsers,
   },
 };
