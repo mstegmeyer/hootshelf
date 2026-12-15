@@ -31,6 +31,7 @@ import { removeBooks } from "./remove.ts";
 import {
   addCopy,
   getBook,
+  libraryFacets,
   librarySummary,
   listLibrary,
   maxSuggestions,
@@ -301,10 +302,11 @@ const Book = z
   })
   .openapi("Book");
 
-const LibraryQuery = PaginationQuery.extend({
+const libraryFilters = {
   q: z.string().optional(),
   locationId: z.string().optional().openapi({
-    description: "Only books with a copy here or in a location inside",
+    description:
+      "Only books with a copy here or in a location inside, or `none` for books with a copy in no location",
   }),
   availability: z.enum(["shelf", "lent"]).optional().openapi({
     description:
@@ -327,8 +329,37 @@ const LibraryQuery = PaginationQuery.extend({
     description:
       "A series's id; books sort by their position in the series unless `sort` is given",
   }),
+};
+
+const LibraryQuery = PaginationQuery.extend({
+  ...libraryFilters,
   sort: z.enum(["added", "title", "author"]).optional(),
 });
+
+const Facet = z
+  .object({
+    any: z
+      .number()
+      .int()
+      .openapi({ description: "Books with this filter cleared" }),
+    options: z
+      .array(z.object({ value: z.string(), count: z.number().int() }))
+      .openapi({ description: "The values that have books, ordered by value" }),
+  })
+  .openapi("Facet");
+
+const LibraryFacets = z
+  .object({
+    location: Facet.openapi({
+      description:
+        "Values are `locationId`s; a location counts the books inside it too",
+    }),
+    genre: Facet,
+    format: Facet,
+    reading: Facet,
+    series: Facet,
+  })
+  .openapi("LibraryFacets");
 
 const BookIds = z.array(z.string()).min(1).max(maxBookBatch);
 
@@ -355,6 +386,23 @@ export const booksRoutes = createRouter()
     }),
     (c) =>
       c.json(listLibrary(c.var.db, c.var.user.id, c.req.valid("query")), 200),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/facets",
+      tags: ["Books"],
+      summary: "Count the library's filter values",
+      description:
+        "Takes the search and filters of `GET /books`. Each filter's counts apply the search and every other filter, but not the filter itself.",
+      request: { query: z.object(libraryFilters) },
+      responses: {
+        200: json(LibraryFacets, "Books per filter value"),
+        ...errors,
+      },
+    }),
+    (c) =>
+      c.json(libraryFacets(c.var.db, c.var.user.id, c.req.valid("query")), 200),
   )
   .openapi(
     createRoute({
