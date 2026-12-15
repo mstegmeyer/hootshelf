@@ -11,19 +11,12 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { and, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import { type Db, type DbOrTx, sqliteErrorCode } from "../../db/client.ts";
-import { getMeta, setMeta } from "../../db/meta.ts";
-import {
-  book,
-  bookFile,
-  type ebookFormats,
-  reading,
-  readingProgress,
-} from "../../db/schema.ts";
+import { book, bookFile, type ebookFormats } from "../../db/schema.ts";
 import { moveAudiobook, removeAudiobook } from "../audiobooks/store.ts";
 import {
   type AnyFileFormat,
@@ -48,6 +41,7 @@ import {
   readEpub,
   writeEpub,
 } from "./epub.ts";
+import { estimatePageCount, fillPageCount } from "./page-count.ts";
 import { deleteUnreferencedBook } from "./service.ts";
 
 export type FileFormat = (typeof ebookFormats)[number];
@@ -61,46 +55,10 @@ export {
 
 export const maxFileBytes = 300 * 1024 * 1024;
 
-export const charactersPerPage = 1500;
-export const fewestCharacters = 15_000;
-
-/** null below `fewestCharacters`: too little text to stand for the book's pages. */
-export function estimatePageCount(characters: number | null) {
-  if (characters === null || characters < fewestCharacters) return null;
-  return Math.round(characters / charactersPerPage);
-}
-
 export const mediaTypes: Record<FileFormat, string> = {
   epub: "application/epub+zip",
   pdf: "application/pdf",
 };
-
-/**
- * Sets the page count of a book that has none, unless a page beyond it is
- * already logged. One conditional update, so a count saved meanwhile stays.
- * Returns whether the book changed.
- */
-export function fillPageCount(
-  db: Pick<DbOrTx, "select" | "update">,
-  bookId: string,
-  pageCount: number,
-) {
-  const loggedBeyond = db
-    .select({ id: readingProgress.id })
-    .from(readingProgress)
-    .innerJoin(reading, eq(reading.id, readingProgress.readingId))
-    .where(and(eq(reading.bookId, bookId), gt(readingProgress.page, pageCount)))
-    .limit(1)
-    .get();
-  if (loggedBeyond) return false;
-  return (
-    db
-      .update(book)
-      .set({ pageCount })
-      .where(and(eq(book.id, bookId), isNull(book.pageCount)))
-      .run().changes > 0
-  );
-}
 
 /** An e-book file as it was uploaded, before it goes into the e-book folder. */
 export type Upload = {
@@ -468,53 +426,6 @@ export async function attachFile(
       console.warn(`Cover of the EPUB for book ${bookId} not stored: ${error}`);
     }
   }
-}
-
-/** Fills the page count of books that have an unprotected EPUB and none; returns how many. */
-export async function estimateMissingPageCounts(db: Db, ebookDir: string) {
-  const files = db
-    .select({ bookId: bookFile.bookId, path: bookFile.path })
-    .from(bookFile)
-    .innerJoin(book, eq(book.id, bookFile.bookId))
-    .where(
-      and(
-        eq(bookFile.format, "epub"),
-        eq(bookFile.isProtected, false),
-        isNull(book.pageCount),
-      ),
-    )
-    .all();
-  let filled = 0;
-  for (const file of files) {
-    const full = join(ebookDir, file.path);
-    if (!existsSync(full)) continue;
-    try {
-      const { characters } = readEpub(new Uint8Array(await readFile(full)));
-      const pageCount = estimatePageCount(characters);
-      if (pageCount === null) continue;
-      if (fillPageCount(db, file.bookId, pageCount)) filled++;
-    } catch (error) {
-      console.warn(`Page count of ${file.path} not estimated: ${error}`);
-    }
-  }
-  return filled;
-}
-
-// Old marker file from before `meta` existed; kept only to migrate it once.
-const estimatedMarker = "page-counts-estimated";
-const pageCountsEstimatedKey = "page_counts_estimated";
-
-/** `estimateMissingPageCounts` for the first start only; a failed pass leaves no record. */
-export async function estimateMissingPageCountsOnce(db: Db, paths: Paths) {
-  if (getMeta(db, pageCountsEstimatedKey)) return;
-  const marker = join(paths.dataDir, estimatedMarker);
-  if (existsSync(marker)) {
-    setMeta(db, pageCountsEstimatedKey, "1");
-    await rm(marker, { force: true });
-    return;
-  }
-  await estimateMissingPageCounts(db, paths.ebookDir);
-  setMeta(db, pageCountsEstimatedKey, "1");
 }
 
 /** Moves an e-book to `path`; a stop before the commit moves it back. */
