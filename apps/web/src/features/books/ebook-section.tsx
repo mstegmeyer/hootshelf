@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Smartphone } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { Button, buttonVariants, rowButton } from "../../components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -23,9 +23,6 @@ import {
   refreshCatalogue,
 } from "./queries";
 import { RemoveFileDialog } from "./remove-file-dialog";
-
-const rowButton =
-  "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
 /** The e-book files; an audiobook is the audiobook section's. */
 export const ebookFilesOf = (book: BookDetail) =>

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Headphones } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
+import { Button, rowButton } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -24,9 +24,6 @@ import { AddAudiobook } from "./add-audiobook";
 import { ListenButton } from "./listen-button";
 import { usePlayer } from "./player";
 import { audiobookOf } from "./queries";
-
-const rowButton =
-  "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
 /**
  * The book's audiobook, with its length and removal. Without one the page
