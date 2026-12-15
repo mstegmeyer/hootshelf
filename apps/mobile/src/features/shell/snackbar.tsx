@@ -8,7 +8,6 @@ import {
   View,
 } from "react-native";
 import { colors } from "../../theme.ts";
-import { useTabBarsHeight } from "../player/mini-player.tsx";
 import { readableColumn } from "./layout.ts";
 
 export type Snack = {
@@ -50,12 +49,14 @@ function useScreenReader() {
   return on;
 }
 
-/** Where `showSnackbar` draws: mounted once, in the tabs' layout. */
-export function SnackbarHost() {
+/**
+ * Where `showSnackbar` draws: mounted once, in the tabs' layout, which passes
+ * `bottom`, how far from the window's bottom the tab bars reach.
+ */
+export function SnackbarHost({ bottom }: { bottom: number }) {
   const { t } = useTranslation("common");
   const [shown, setShown] = useState<Snack & { id: number }>();
   const screenReader = useScreenReader();
-  const bottom = useTabBarsHeight();
 
   useEffect(() => {
     let id = 0;
