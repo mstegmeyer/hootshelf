@@ -13,11 +13,13 @@ import {
   lendCopy,
   listRefused,
   listStuck,
+  logPageReached,
   logProgress,
   logProgressInEdition,
   removeBooks,
   returnLoan,
   setReadingStatus,
+  setReview,
   stuckAfter,
   undoFinishBook,
   waitingCount,
@@ -83,8 +85,35 @@ describe("a lost answer", () => {
       page: 50,
       pageCount: 300,
     });
-    finishBook(db, actor, { bookId: books.momo, date: "2026-11-12" });
-    finishBook(db, actor, { bookId: books.letters, date: null });
+    const momoReadingId = finishBook(db, actor, {
+      bookId: books.momo,
+      date: "2026-11-12",
+    });
+    setReview(db, actor, {
+      bookId: books.momo,
+      readingId: momoReadingId,
+      rating: 4,
+      note: "Time thieves",
+    });
+    const lettersReadingId = finishBook(db, actor, {
+      bookId: books.letters,
+      date: null,
+    });
+    undoFinishBook(db, actor, {
+      bookId: books.letters,
+      readingId: lettersReadingId,
+      undo: { kind: "reopen", status: "reading" },
+    });
+    logPageReached(db, actor, {
+      bookId: books.dune,
+      date: "2026-11-12",
+      page: 150,
+    });
+    logProgressInEdition(db, actor, {
+      bookId: books.dune,
+      date: "2026-11-13",
+      page: 720,
+    });
     setReadingStatus(db, actor, {
       bookId: books.dune,
       status: "abandoned",
@@ -96,7 +125,9 @@ describe("a lost answer", () => {
       startedOn: "2026-11-10",
     });
     returnLoan(db, actor, { loanId, endedOn: "2026-11-12" });
+    removeBooks(db, actor, { bookIds: [books.letters] });
     const shown = tablesOf(db);
+    const total = waitingCount(db);
 
     const answered = new Set<string>();
     h.net.fault = async (request) => {
@@ -106,19 +137,27 @@ describe("a lost answer", () => {
       answered.add(key);
       return "drop";
     };
-    for (let run = 0; run < 7; run++) {
+    for (let run = 0; run < total; run++) {
       expect(await sync(db, h.server)).toEqual({ status: "offline" });
-      expect(waitingCount(db)).toBe(7 - run);
+      expect(waitingCount(db)).toBe(total - run);
     }
     expect(tablesOf(db)).toEqual(shown);
 
     await expectSynced(h);
-    expect(queuedReached(h)).toHaveLength(14);
+    expect(queuedReached(h)).toHaveLength(total * 2);
     const rows = tablesOf(db) as Record<string, Record<string, unknown>[]>;
     const of = (table: string, column: string, value: unknown) =>
       rows[table]?.filter((row) => row[column] === value) ?? [];
     expect(of("reading", "book_id", books.momo)).toHaveLength(1);
-    expect(of("reading", "book_id", books.letters)).toHaveLength(1);
+    // The removal went through twice without a refusal.
+    expect(getBook(db, books.letters)).toBeNull();
+    expect(listRefused(db)).toEqual([]);
+    expect(of("reading", "book_id", books.momo)).toEqual([
+      expect.objectContaining({ rating: 4, note: "Time thieves" }),
+    ]);
+    expect(of("book", "id", books.dune)).toEqual([
+      expect.objectContaining({ page_count: 720 }),
+    ]);
     expect(of("reading", "book_id", books.dune)).toEqual([
       expect.objectContaining({ status: "abandoned" }),
     ]);

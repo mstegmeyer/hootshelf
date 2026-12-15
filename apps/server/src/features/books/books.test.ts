@@ -1026,14 +1026,24 @@ describe("removing books", () => {
     expect(await titles("sort=title")).toEqual(["Free", "Lent"]);
   });
 
-  it("answers 404 for an unknown book and removes nothing", async () => {
+  it("counts a book that is gone as removed", async () => {
     const { call, addBook, titles } = await setup();
     const one = await addBook({ title: "One" });
-    const res = await call("/books/remove", "POST", {
-      bookIds: [one.id, "nope"],
+    const two = await addBook({ title: "Two" });
+
+    const first = await call("/books/remove", "POST", { bookIds: [one.id] });
+    expect(first).toEqual({ status: 200, body: { removed: 1, kept: [] } });
+    const again = await call("/books/remove", "POST", { bookIds: [one.id] });
+    expect(again).toEqual({ status: 200, body: { removed: 1, kept: [] } });
+
+    const mixed = await call("/books/remove", "POST", {
+      bookIds: [one.id, two.id, "nope"],
     });
-    expect(res.status).toBe(404);
-    expect(await titles()).toEqual(["One"]);
+    expect(mixed).toEqual({ status: 200, body: { removed: 3, kept: [] } });
+    expect(await titles()).toEqual([]);
+
+    const unknown = await call("/books/remove", "POST", { bookIds: ["nope"] });
+    expect(unknown).toEqual({ status: 200, body: { removed: 1, kept: [] } });
   });
 
   it("requires sign-in", async () => {
