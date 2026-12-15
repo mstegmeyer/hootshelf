@@ -44,8 +44,8 @@ import {
 
 export const maxFileBytes = 300 * 1024 * 1024;
 
-/** An e-book file as it was uploaded, before it goes into the e-book folder. */
-export type Upload = {
+/** An e-book file ready to go into the e-book folder. */
+export type Staged = {
   format: FileFormat;
   /** Where the file waits. */
   path: string;
@@ -77,10 +77,10 @@ const unsupported = () =>
  * anything but EPUB and PDF, and files that are already in the library (409
  * `duplicate_file` with that book's id).
  */
-export async function inspectFile(db: Db, path: string): Promise<Upload> {
-  let upload: Upload;
+export async function inspectFile(db: Db, path: string): Promise<Staged> {
+  let staged: Staged;
   if (await startsWithPdf(path)) {
-    upload = {
+    staged = {
       format: "pdf",
       path,
       ...(await hashFile(path)),
@@ -96,7 +96,7 @@ export async function inspectFile(db: Db, path: string): Promise<Upload> {
       if (error instanceof EpubError) throw unsupported();
       throw error;
     }
-    upload = {
+    staged = {
       format: "epub",
       path,
       size: bytes.length,
@@ -104,8 +104,8 @@ export async function inspectFile(db: Db, path: string): Promise<Upload> {
       epub,
     };
   }
-  assertNotInLibrary(db, "ebook", [upload.sha256]);
-  return upload;
+  assertNotInLibrary(db, "ebook", [staged.sha256]);
+  return staged;
 }
 
 /**
@@ -198,22 +198,22 @@ export async function storeEbook(
   clock: Clock,
   userId: string,
   bookId: string,
-  upload: Upload,
+  staged: Staged,
   replace = false,
 ) {
   const { ebookDir } = paths;
-  assertFormatFree(db, bookId, upload.format, replace);
+  assertFormatFree(db, bookId, staged.format, replace);
 
   const target = findBook(db, bookId);
-  const isProtected = upload.epub?.isProtected ?? false;
+  const isProtected = staged.epub?.isProtected ?? false;
   // The EPUB is read again here, so the cached upload holds no file bytes.
   const rewritten =
-    upload.format === "epub" && !isProtected
+    staged.format === "epub" && !isProtected
       ? await withMetadata(
           db,
           paths,
           bookId,
-          new Uint8Array(await readFile(upload.path)),
+          new Uint8Array(await readFile(staged.path)),
           target,
           Boolean(target.coverPath),
         )
@@ -222,14 +222,14 @@ export async function storeEbook(
   const existing = db
     .select()
     .from(bookFile)
-    .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, upload.format)))
+    .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, staged.format)))
     .get();
   const path = freePath(db, ebookDir, target, {
-    extension: `.${upload.format}`,
+    extension: `.${staged.format}`,
     current: existing,
   });
   const destination = join(ebookDir, path);
-  const temporary = await writeTempFile(destination, rewritten ?? upload.path);
+  const temporary = await writeTempFile(destination, rewritten ?? staged.path);
 
   // The current file steps aside, so the new one may take its name.
   const current =
@@ -250,20 +250,20 @@ export async function storeEbook(
 
     const fields = {
       path,
-      size: rewritten?.length ?? upload.size,
-      sha256: rewritten ? sha256(rewritten) : upload.sha256,
-      uploadSha256: upload.sha256,
+      size: rewritten?.length ?? staged.size,
+      sha256: rewritten ? sha256(rewritten) : staged.sha256,
+      uploadSha256: staged.sha256,
       isProtected,
       createdAt: clock.now(),
       createdBy: userId,
     };
     const pageCount =
       target.pageCount === null
-        ? estimatePageCount(upload.epub?.characters ?? null)
+        ? estimatePageCount(staged.epub?.characters ?? null)
         : null;
     db.transaction((tx) => {
-      assertFormatFree(tx, bookId, upload.format, replace);
-      assertNotInLibrary(tx, "ebook", [upload.sha256], existing?.id);
+      assertFormatFree(tx, bookId, staged.format, replace);
+      assertNotInLibrary(tx, "ebook", [staged.sha256], existing?.id);
       try {
         if (existing) {
           tx.update(bookFile)
@@ -272,7 +272,7 @@ export async function storeEbook(
             .run();
         } else {
           tx.insert(bookFile)
-            .values({ ...fields, bookId, format: upload.format })
+            .values({ ...fields, bookId, format: staged.format })
             .run();
         }
         if (pageCount !== null) fillPageCount(tx, bookId, pageCount);
@@ -280,7 +280,7 @@ export async function storeEbook(
       } catch (error) {
         const code = sqliteErrorCode(error);
         if (code === "SQLITE_CONSTRAINT_UNIQUE") {
-          assertFormatFree(tx, bookId, upload.format, replace);
+          assertFormatFree(tx, bookId, staged.format, replace);
           throw new ApiError(
             409,
             "conflict",
@@ -299,9 +299,9 @@ export async function storeEbook(
     throw error;
   }
   await swap.finish();
-  if (!target.coverPath && upload.epub?.cover) {
+  if (!target.coverPath && staged.epub?.cover) {
     try {
-      await saveCover(db, paths, bookId, upload.epub.cover);
+      await saveCover(db, paths, bookId, staged.epub.cover);
     } catch (error) {
       console.warn(`Cover of the EPUB for book ${bookId} not stored: ${error}`);
     }
