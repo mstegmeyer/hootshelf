@@ -47,7 +47,7 @@ import {
   user,
 } from "../../db/schema.ts";
 import { audiobookMissing } from "../audiobooks/store.ts";
-import { fileUrl } from "../files/service.ts";
+import { fileUrl } from "../files/common.ts";
 import { assertGenreExists } from "../genres/service.ts";
 import {
   countPlaces,

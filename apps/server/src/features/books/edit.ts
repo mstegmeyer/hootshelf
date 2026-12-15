@@ -1,8 +1,8 @@
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
+import { syncFiles } from "../files/service.ts";
 import { saveCover } from "./covers.ts";
-import { syncFiles } from "./files.ts";
 import { type BookInput, updateBook } from "./service.ts";
 
 /**

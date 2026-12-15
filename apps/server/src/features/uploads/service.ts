@@ -21,26 +21,24 @@ import { getMeta, setMeta } from "../../db/meta.ts";
 import type { Deps } from "../../deps.ts";
 import { isAudioFile } from "../audiobooks/read.ts";
 import {
-  assertNotInLibrary,
   audioOf,
   filesIn,
   importEntry,
   readStaged,
-  type Staged,
+  type Staged as StagedAudiobook,
   stagedCover,
   uploadEntry,
 } from "../audiobooks/staged.ts";
 import { storeAudiobook } from "../audiobooks/store.ts";
-import {
-  assertEbookNotInLibrary,
-  attachFile,
-  inspectFile,
-  maxFileBytes,
-  type Upload,
-} from "../books/files.ts";
 import { createMatcher } from "../books/matches.ts";
 import { demoMaxFileBytes } from "../demo/limits.ts";
-import { safeName } from "../files/common.ts";
+import {
+  inspectFile,
+  maxFileBytes,
+  type Staged as StagedEbook,
+  storeEbook,
+} from "../ebooks/store.ts";
+import { assertNotInLibrary, safeName } from "../files/common.ts";
 import { withGuesses } from "../metadata/guesses.ts";
 import { lookupIsbn, merge } from "../metadata/service.ts";
 import type { Candidate } from "../metadata/source.ts";
@@ -397,8 +395,8 @@ async function receivePiece(
 
 /** What a complete upload holds: one e-book, or the tracks of an audiobook. */
 export type Opened =
-  | { kind: "ebook"; name: string; upload: Upload }
-  | { kind: "audiobook"; staged: Staged };
+  | { kind: "ebook"; name: string; staged: StagedEbook }
+  | { kind: "audiobook"; staged: StagedAudiobook };
 
 const maxCachedUploads = 32;
 const openedCache = new Map<string, Opened>();
@@ -417,10 +415,11 @@ function cacheOpened(key: string, opened: Opened) {
 
 function assertOpenedNotInLibrary(db: Db, opened: Opened) {
   if (opened.kind === "ebook") {
-    assertEbookNotInLibrary(db, opened.upload.sha256);
+    assertNotInLibrary(db, "ebook", [opened.staged.sha256]);
   } else {
     assertNotInLibrary(
       db,
+      "audio",
       opened.staged.layout.tracks.map((track) => track.sha256),
     );
   }
@@ -466,7 +465,7 @@ export async function openUpload(
       opened = {
         kind: "ebook",
         name: basename(only),
-        upload: await inspectFile(db, join(found.folder, only)),
+        staged: await inspectFile(db, join(found.folder, only)),
       };
     } else {
       opened = {
@@ -484,9 +483,9 @@ const coverUrlOf = (id: string) => `/api/v1/uploads/${id}/cover`;
 /** The file's own metadata, completed by a catalogue lookup of its ISBN. */
 async function candidateOf(
   catalogues: Catalogues,
-  upload: Upload,
+  staged: StagedEbook,
 ): Promise<Candidate | null> {
-  const epub = upload.epub;
+  const epub = staged.epub;
   const fromFile: Candidate | null = epub?.title
     ? {
         isbn13: epub.isbns[0] ?? null,
@@ -526,20 +525,20 @@ export async function getUpload(
   const opened = await openUpload(db, paths, id);
   const match = createMatcher(db, userId);
   if (opened.kind === "ebook") {
-    const { upload, name } = opened;
-    const candidate = await candidateOf(config.catalogues, upload);
+    const { staged, name } = opened;
+    const candidate = await candidateOf(config.catalogues, staged);
     return {
       id,
       files,
       contents: {
         kind: "ebook" as const,
         name,
-        format: upload.format,
-        size: upload.size,
-        isProtected: upload.epub?.isProtected ?? false,
+        format: staged.format,
+        size: staged.size,
+        isProtected: staged.epub?.isProtected ?? false,
         candidate:
           candidate && withGuesses(db, config.catalogues, match, candidate),
-        coverUrl: upload.epub?.cover ? coverUrlOf(id) : null,
+        coverUrl: staged.epub?.cover ? coverUrlOf(id) : null,
       },
     };
   }
@@ -573,7 +572,7 @@ export async function uploadCover(db: Db, paths: Paths, id: string) {
   const opened = await openUpload(db, paths, id);
   const bytes =
     opened.kind === "ebook"
-      ? opened.upload.epub?.cover
+      ? opened.staged.epub?.cover
       : await stagedCover(opened.staged);
   if (!bytes) return null;
   const type = imageTypeOf(bytes);
@@ -594,40 +593,31 @@ export async function discardUpload(paths: Paths, id: string) {
   await rm(reference, { force: true });
 }
 
-/** An upload to give to a book, read and checked once. */
-export type Pending = {
-  /** Attaches the upload's e-book or audiobook to the book, then discards the upload. */
-  attach: (bookId: string, replace?: boolean) => Promise<void>;
-};
-
-export async function pendingUpload(
+/** Attaches an already-opened upload to a book, then discards the upload. */
+export async function attachOpened(
   db: Db,
   paths: Paths,
   clock: Clock,
   userId: string,
-  id: string,
-): Promise<Pending> {
-  const opened = await openUpload(db, paths, id);
-  const store =
-    opened.kind === "ebook"
-      ? (bookId: string, replace?: boolean) =>
-          attachFile(db, paths, clock, userId, bookId, opened.upload, replace)
-      : (bookId: string, replace?: boolean) =>
-          storeAudiobook(
-            db,
-            paths,
-            clock,
-            userId,
-            bookId,
-            opened.staged,
-            replace,
-          );
-  return {
-    attach: async (bookId, replace) => {
-      await store(bookId, replace);
-      await discardUpload(paths, id);
-    },
-  };
+  uploadId: string,
+  opened: Opened,
+  bookId: string,
+  replace?: boolean,
+) {
+  if (opened.kind === "ebook") {
+    await storeEbook(db, paths, clock, userId, bookId, opened.staged, replace);
+  } else {
+    await storeAudiobook(
+      db,
+      paths,
+      clock,
+      userId,
+      bookId,
+      opened.staged,
+      replace,
+    );
+  }
+  await discardUpload(paths, uploadId);
 }
 
 /** Attaches a complete upload to a book, then discards the upload. */
@@ -640,8 +630,17 @@ export async function attachUpload(
   bookId: string,
   replace?: boolean,
 ) {
-  const pending = await pendingUpload(db, paths, clock, userId, uploadId);
-  await pending.attach(bookId, replace);
+  const opened = await openUpload(db, paths, uploadId);
+  await attachOpened(
+    db,
+    paths,
+    clock,
+    userId,
+    uploadId,
+    opened,
+    bookId,
+    replace,
+  );
 }
 
 const legacyUploadsRemovedKey = "legacy_uploads_removed";

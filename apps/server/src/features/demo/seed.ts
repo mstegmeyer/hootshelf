@@ -154,7 +154,7 @@ export async function seedDemo(
     const bytes = new Uint8Array(await readFile(join(demoFolder, file)));
     const uploadId = await createUploadOf(paths, clock, file, bytes);
     const opened = await openUpload(db, paths, uploadId);
-    const epub = opened.kind === "ebook" ? opened.upload.epub : null;
+    const epub = opened.kind === "ebook" ? opened.staged.epub : null;
     await add(file, {
       title: title ?? epub?.title ?? file,
       authors: epub?.authors ?? [],

@@ -1,11 +1,24 @@
 import { and, asc, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
+import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { audioChapter, audioTrack, bookFile } from "../../db/schema.ts";
+import { moveAudiobook, removeAudiobook } from "../audiobooks/store.ts";
+import { deleteCoverFiles } from "../books/covers.ts";
+import { deleteUnreferencedBook } from "../books/service.ts";
+import { removeEbook, syncEbooks } from "../ebooks/store.ts";
+import { type FileFormat, fileUrl, findFile } from "./common.ts";
 
-/** Where an e-book's bytes are served; an audiobook has none, only tracks. */
-export const fileUrl = (file: { id: string; format: string }) =>
-  file.format === "audio" ? null : `/api/v1/files/${file.id}`;
+export { fileUrl };
+
+export const mediaTypes: Record<FileFormat, string> = {
+  epub: "application/epub+zip",
+  pdf: "application/pdf",
+};
+
+/** A download name like "The Name of the Rose.epub". */
+export const downloadName = (path: string) =>
+  path.slice(path.lastIndexOf("/") + 1);
 
 export const trackUrl = (fileId: string, position: number) =>
   `/api/v1/files/${fileId}/tracks/${position}`;
@@ -65,4 +78,42 @@ export function findTrack(db: Db, fileId: string, position: number) {
     .get();
   if (!found) throw new ApiError(404, "not_found", "The track does not exist");
   return found;
+}
+
+/**
+ * Brings the book's files in line with the catalogue: moves them when the
+ * title or "Sort as" changed, and writes title, authors and (with `cover`)
+ * the cover into EPUBs that are not copy-protected. Missing files are left
+ * alone.
+ */
+export async function syncFiles(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+  write: { metadata?: boolean; cover?: boolean } = {},
+) {
+  await syncEbooks(db, paths, bookId, write);
+  await moveAudiobook(db, paths.audiobookDir, bookId);
+}
+
+/**
+ * Deletes the file from disk (if it is still there) and from the catalogue.
+ * The book goes too when nothing else refers to it.
+ */
+export async function removeFile(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+  fileId: string,
+) {
+  const { ebookDir, audiobookDir } = paths;
+  const file = findFile(db, bookId, fileId);
+  if (file.format === "audio") {
+    await removeAudiobook(db, audiobookDir, bookId, fileId);
+  } else {
+    await removeEbook(db, ebookDir, bookId, fileId);
+  }
+  const { kept, coverPath } = deleteUnreferencedBook(db, bookId);
+  if (coverPath) await deleteCoverFiles(paths, coverPath);
+  return { bookKept: kept };
 }

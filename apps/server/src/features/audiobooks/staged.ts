@@ -1,12 +1,11 @@
 import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { and, eq, inArray, ne } from "drizzle-orm";
 import { parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
-import type { Db, DbOrTx } from "../../db/client.ts";
-import { audioTrack, bookFile } from "../../db/schema.ts";
+import type { Db } from "../../db/client.ts";
+import { assertNotInLibrary } from "../files/common.ts";
 import {
   coverOf,
   isAudioFile,
@@ -176,34 +175,6 @@ async function coverImageIn(folder: string) {
   return image ? join(folder, image) : null;
 }
 
-/** 409 `duplicate_file` for a track the library has, apart from `exceptFileId`'s own. */
-export function assertNotInLibrary(
-  db: Pick<DbOrTx, "select">,
-  hashes: string[],
-  exceptFileId?: string,
-) {
-  if (hashes.length === 0) return;
-  const existing = db
-    .select({ bookId: bookFile.bookId })
-    .from(audioTrack)
-    .innerJoin(bookFile, eq(bookFile.id, audioTrack.fileId))
-    .where(
-      and(
-        inArray(audioTrack.sha256, hashes),
-        exceptFileId ? ne(audioTrack.fileId, exceptFileId) : undefined,
-      ),
-    )
-    .get();
-  if (existing) {
-    throw new ApiError(
-      409,
-      "duplicate_file",
-      "This file is already in the library",
-      { bookId: existing.bookId },
-    );
-  }
-}
-
 /** Reads every track of the entry and refuses what the library has. */
 export async function readStaged(
   db: Db,
@@ -218,6 +189,7 @@ export async function readStaged(
   const layout = layoutOf(tracks);
   assertNotInLibrary(
     db,
+    "audio",
     layout.tracks.map((track) => track.sha256),
   );
 

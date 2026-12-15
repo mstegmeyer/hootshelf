@@ -4,7 +4,7 @@ import { createAuth } from "./auth.ts";
 import { systemClock } from "./clock.ts";
 import { demoRequested, loadConfig, loadPaths, version } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
-import { estimateMissingPageCountsOnce } from "./features/books/files.ts";
+import { estimateMissingPageCountsOnce } from "./features/books/page-count.ts";
 import { addDemoCovers } from "./features/demo/covers.ts";
 import { serverToday } from "./features/demo/dates.ts";
 import { forgetDemo, resetForDemo } from "./features/demo/reset.ts";

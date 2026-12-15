@@ -1,0 +1,428 @@
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import {
+  copyFile,
+  mkdir,
+  open,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { and, eq } from "drizzle-orm";
+import { ApiError } from "../../api/errors.ts";
+import type { Clock } from "../../clock.ts";
+import type { Paths } from "../../config.ts";
+import { type Db, sqliteErrorCode } from "../../db/client.ts";
+import { book, bookFile } from "../../db/schema.ts";
+import { readCover, saveCover } from "../books/covers.ts";
+import {
+  EpubError,
+  type EpubMetadata,
+  isEpub,
+  readEpub,
+  writeEpub,
+} from "../books/epub.ts";
+import { estimatePageCount, fillPageCount } from "../books/page-count.ts";
+import {
+  assertFormatFree,
+  assertNotInLibrary,
+  type FileFormat,
+  findFile,
+  freePath,
+  hashFile,
+  removeEmptyParent,
+} from "../files/common.ts";
+import {
+  clearPending,
+  createSwapper,
+  ebookAside,
+  recordPending,
+  temporaryPath,
+} from "../files/replacements.ts";
+
+export const maxFileBytes = 300 * 1024 * 1024;
+
+/** An e-book file ready to go into the e-book folder. */
+export type Staged = {
+  format: FileFormat;
+  /** Where the file waits. */
+  path: string;
+  size: number;
+  sha256: string;
+  /** What the file says about the book; EPUB only. */
+  epub: EpubMetadata | null;
+};
+
+const sha256 = (bytes: Uint8Array) =>
+  createHash("sha256").update(bytes).digest("hex");
+
+async function startsWithPdf(path: string) {
+  const file = await open(path);
+  try {
+    const head = Buffer.alloc(5);
+    await file.read(head, 0, 5, 0);
+    return head.toString("latin1") === "%PDF-";
+  } finally {
+    await file.close();
+  }
+}
+
+const unsupported = () =>
+  new ApiError(400, "unsupported_file", "Only EPUB and PDF files can be added");
+
+/**
+ * Reads an uploaded file: a PDF only as a stream, an EPUB whole. Refuses
+ * anything but EPUB and PDF, and files that are already in the library (409
+ * `duplicate_file` with that book's id).
+ */
+export async function inspectFile(db: Db, path: string): Promise<Staged> {
+  let staged: Staged;
+  if (await startsWithPdf(path)) {
+    staged = {
+      format: "pdf",
+      path,
+      ...(await hashFile(path)),
+      epub: null,
+    };
+  } else {
+    const bytes = new Uint8Array(await readFile(path));
+    if (!isEpub(bytes)) throw unsupported();
+    let epub: EpubMetadata;
+    try {
+      epub = readEpub(bytes);
+    } catch (error) {
+      if (error instanceof EpubError) throw unsupported();
+      throw error;
+    }
+    staged = {
+      format: "epub",
+      path,
+      size: bytes.length,
+      sha256: sha256(bytes),
+      epub,
+    };
+  }
+  assertNotInLibrary(db, "ebook", [staged.sha256]);
+  return staged;
+}
+
+/**
+ * Writes to a temporary file next to `path`, so a reader never sees half a
+ * book. A path is copied, so the upload stays whole until the book has its
+ * file.
+ */
+async function writeTempFile(path: string, from: Uint8Array | string) {
+  await mkdir(dirname(path), { recursive: true });
+  const temporary = temporaryPath(dirname(path));
+  try {
+    if (typeof from === "string") await copyFile(from, temporary);
+    else await writeFile(temporary, from);
+    return temporary;
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+function ebookSwapper(
+  ebookDir: string,
+  temporary: string,
+  path: string,
+  aside: { path: string; from: string } | null,
+) {
+  return createSwapper({
+    root: ebookDir,
+    path,
+    aside,
+    async place() {
+      await rename(temporary, join(ebookDir, path));
+      return () => rm(join(ebookDir, path), { force: true });
+    },
+    cleanupUnplaced: () => rm(temporary, { force: true }),
+  });
+}
+
+function findBook(db: Db, bookId: string) {
+  const found = db
+    .select({
+      title: book.title,
+      authors: book.authors,
+      sortAs: book.sortAs,
+      coverPath: book.coverPath,
+      pageCount: book.pageCount,
+    })
+    .from(book)
+    .where(eq(book.id, bookId))
+    .get();
+  if (!found) throw new ApiError(404, "not_found", "Book not found");
+  return found;
+}
+
+/** The EPUB with the book's title, authors and, if asked, cover written in. */
+async function withMetadata(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+  bytes: Uint8Array,
+  target: { title: string; authors: string[]; coverPath: string | null },
+  withCover: boolean,
+) {
+  try {
+    return writeEpub(bytes, {
+      title: target.title,
+      authors: target.authors,
+      cover:
+        withCover && target.coverPath
+          ? new Uint8Array((await readCover(db, paths, bookId, "full")).image)
+          : undefined,
+    });
+  } catch (error) {
+    if (!(error instanceof EpubError)) throw error;
+    console.warn(
+      `Metadata not written into the EPUB of book ${bookId}: ${error.message}`,
+    );
+    return bytes;
+  }
+}
+
+/**
+ * Puts an uploaded file into the e-book folder as the book's file of its
+ * format, replacing one of that format when `replace` is set. A book without
+ * a cover takes the EPUB's; otherwise the book's cover is written into it.
+ */
+export async function storeEbook(
+  db: Db,
+  paths: Paths,
+  clock: Clock,
+  userId: string,
+  bookId: string,
+  staged: Staged,
+  replace = false,
+) {
+  const { ebookDir } = paths;
+  assertFormatFree(db, bookId, staged.format, replace);
+
+  const target = findBook(db, bookId);
+  const isProtected = staged.epub?.isProtected ?? false;
+  // The EPUB is read again here, so the cached upload holds no file bytes.
+  const rewritten =
+    staged.format === "epub" && !isProtected
+      ? await withMetadata(
+          db,
+          paths,
+          bookId,
+          new Uint8Array(await readFile(staged.path)),
+          target,
+          Boolean(target.coverPath),
+        )
+      : null;
+
+  const existing = db
+    .select()
+    .from(bookFile)
+    .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, staged.format)))
+    .get();
+  const path = freePath(db, ebookDir, target, {
+    extension: `.${staged.format}`,
+    current: existing,
+  });
+  const destination = join(ebookDir, path);
+  const temporary = await writeTempFile(destination, rewritten ?? staged.path);
+
+  // The current file steps aside, so the new one may take its name.
+  const current =
+    existing && existsSync(join(ebookDir, existing.path))
+      ? existing.path
+      : null;
+  const aside = current ? { path: ebookAside(current), from: current } : null;
+  // Recorded first: a stop before the commit is undone at the next start.
+  const pending = recordPending(db, {
+    root: "ebook",
+    fileId: existing?.id ?? null,
+    target: path,
+    aside,
+  });
+  const swap = ebookSwapper(ebookDir, temporary, path, aside);
+  try {
+    await swap.run();
+
+    const fields = {
+      path,
+      size: rewritten?.length ?? staged.size,
+      sha256: rewritten ? sha256(rewritten) : staged.sha256,
+      uploadSha256: staged.sha256,
+      isProtected,
+      createdAt: clock.now(),
+      createdBy: userId,
+    };
+    const pageCount =
+      target.pageCount === null
+        ? estimatePageCount(staged.epub?.characters ?? null)
+        : null;
+    db.transaction((tx) => {
+      assertFormatFree(tx, bookId, staged.format, replace);
+      assertNotInLibrary(tx, "ebook", [staged.sha256], existing?.id);
+      try {
+        if (existing) {
+          tx.update(bookFile)
+            .set(fields)
+            .where(eq(bookFile.id, existing.id))
+            .run();
+        } else {
+          tx.insert(bookFile)
+            .values({ ...fields, bookId, format: staged.format })
+            .run();
+        }
+        if (pageCount !== null) fillPageCount(tx, bookId, pageCount);
+        clearPending(tx, pending);
+      } catch (error) {
+        const code = sqliteErrorCode(error);
+        if (code === "SQLITE_CONSTRAINT_UNIQUE") {
+          assertFormatFree(tx, bookId, staged.format, replace);
+          throw new ApiError(
+            409,
+            "conflict",
+            "A conflicting file was added concurrently",
+          );
+        }
+        if (code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
+          throw new ApiError(409, "conflict", "The book changed concurrently");
+        }
+        throw error;
+      }
+    });
+  } catch (error) {
+    // Kept when the files could not be put back, for the next start to.
+    if (await swap.undo()) clearPending(db, pending);
+    throw error;
+  }
+  await swap.finish();
+  if (!target.coverPath && staged.epub?.cover) {
+    try {
+      await saveCover(db, paths, bookId, staged.epub.cover);
+    } catch (error) {
+      console.warn(`Cover of the EPUB for book ${bookId} not stored: ${error}`);
+    }
+  }
+}
+
+/** Moves an e-book to `path`; a stop before the commit moves it back. */
+async function moveFile(
+  db: Db,
+  ebookDir: string,
+  file: { id: string; path: string },
+  path: string,
+) {
+  const pending = recordPending(db, {
+    root: "ebook",
+    fileId: file.id,
+    target: null,
+    aside: { path, from: file.path },
+  });
+  try {
+    await mkdir(dirname(join(ebookDir, path)), { recursive: true });
+    await rename(join(ebookDir, file.path), join(ebookDir, path));
+  } catch (error) {
+    clearPending(db, pending);
+    await removeEmptyParent(ebookDir, path);
+    throw error;
+  }
+  db.transaction((tx) => {
+    tx.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
+    clearPending(tx, pending);
+  });
+  await removeEmptyParent(ebookDir, file.path);
+}
+
+/**
+ * Replaces the e-book at `path` with `bytes` and records its new size and
+ * hash; a stop before the commit brings the old file back.
+ */
+async function rewriteFile(
+  db: Db,
+  ebookDir: string,
+  fileId: string,
+  path: string,
+  bytes: Uint8Array,
+) {
+  const temporary = await writeTempFile(join(ebookDir, path), bytes);
+  const aside = { path: ebookAside(path), from: path };
+  const pending = recordPending(db, {
+    root: "ebook",
+    fileId,
+    target: path,
+    aside,
+  });
+  const swap = ebookSwapper(ebookDir, temporary, path, aside);
+  try {
+    await swap.run();
+    db.transaction((tx) => {
+      tx.update(bookFile)
+        .set({ size: bytes.length, sha256: sha256(bytes) })
+        .where(eq(bookFile.id, fileId))
+        .run();
+      clearPending(tx, pending);
+    });
+  } catch (error) {
+    if (await swap.undo()) clearPending(db, pending);
+    throw error;
+  }
+  await swap.finish();
+}
+
+/**
+ * Brings the book's e-books in line with the catalogue: moves them when the
+ * title or "Sort as" changed, and writes title, authors and (with `cover`)
+ * the cover into EPUBs that are not copy-protected. Missing files are left
+ * alone.
+ */
+export async function syncEbooks(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+  write: { metadata?: boolean; cover?: boolean } = {},
+) {
+  const { ebookDir } = paths;
+  const target = findBook(db, bookId);
+  const files = db
+    .select()
+    .from(bookFile)
+    .where(eq(bookFile.bookId, bookId))
+    .all();
+  for (const file of files) {
+    if (file.format === "audio") continue;
+    if (!existsSync(join(ebookDir, file.path))) continue;
+    const path = freePath(db, ebookDir, target, {
+      extension: `.${file.format}`,
+      current: file,
+    });
+    if (path !== file.path) await moveFile(db, ebookDir, file, path);
+    if (file.format !== "epub" || file.isProtected) continue;
+    if (!write.metadata && !(write.cover && target.coverPath)) continue;
+    const full = join(ebookDir, path);
+    const bytes = await withMetadata(
+      db,
+      paths,
+      bookId,
+      new Uint8Array(await readFile(full)),
+      target,
+      write.cover ?? false,
+    );
+    await rewriteFile(db, ebookDir, file.id, path, bytes);
+  }
+}
+
+/** Deletes the e-book file from disk, then its row. */
+export async function removeEbook(
+  db: Db,
+  ebookDir: string,
+  bookId: string,
+  fileId: string,
+) {
+  const file = findFile(db, bookId, fileId);
+  await rm(join(ebookDir, file.path), { force: true });
+  await removeEmptyParent(ebookDir, file.path);
+  db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
+}

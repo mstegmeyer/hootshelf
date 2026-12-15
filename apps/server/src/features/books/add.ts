@@ -9,7 +9,7 @@ import { borrowBook } from "../loans/service.ts";
 import { downloadCover } from "../metadata/service.ts";
 import type { SourceName } from "../metadata/source.ts";
 import { setStatus } from "../reading/service.ts";
-import { pendingUpload } from "../uploads/service.ts";
+import { attachOpened, openUpload } from "../uploads/service.ts";
 import { saveCover } from "./covers.ts";
 import {
   type BookInput,
@@ -74,8 +74,8 @@ export async function addBook(
   userId: string,
   input: AddInput,
 ) {
-  const upload = input.upload
-    ? await pendingUpload(db, paths, clock, userId, input.upload)
+  const opened = input.upload
+    ? await openUpload(db, paths, input.upload)
     : undefined;
 
   const bookId = db.transaction(() => {
@@ -109,9 +109,17 @@ export async function addBook(
   if (input.coverUrl) {
     await storeCover(db, paths, config.catalogues, bookId, input.coverUrl);
   }
-  if (upload) {
+  if (opened && input.upload) {
     try {
-      await upload.attach(bookId);
+      await attachOpened(
+        db,
+        paths,
+        clock,
+        userId,
+        input.upload,
+        opened,
+        bookId,
+      );
     } catch (error) {
       // A book created only to hold the file must not stay behind without it.
       await deleteBookIfUnreferenced(db, paths, bookId);

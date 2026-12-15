@@ -4,9 +4,15 @@ import { ApiError } from "../../api/errors.ts";
 import { binary, errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { audioMediaType } from "../audiobooks/read.ts";
-import { downloadName, mediaTypes, removeFile } from "../books/files.ts";
 import { sendFile } from "./serve.ts";
-import { audiobookDetail, findFileById, findTrack } from "./service.ts";
+import {
+  audiobookDetail,
+  downloadName,
+  findFileById,
+  findTrack,
+  mediaTypes,
+  removeFile,
+} from "./service.ts";
 
 const AudiobookDetail = z
   .object({
