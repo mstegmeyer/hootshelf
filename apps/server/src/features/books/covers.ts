@@ -3,7 +3,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { ApiError } from "../../api/errors.ts";
+import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book } from "../../db/schema.ts";
@@ -95,12 +95,7 @@ export async function readCover(
       join(paths.coversDir, fileName(row.coverPath, size)),
     );
   } catch (error) {
-    if (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      (error as { code?: unknown }).code === "ENOENT"
-    ) {
+    if (fsErrorCode(error) === "ENOENT") {
       throw new ApiError(404, "not_found", "The cover file is missing");
     }
     throw error;

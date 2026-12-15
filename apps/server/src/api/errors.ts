@@ -96,3 +96,37 @@ export const errorBody = (
 ) => ({
   error: { ...details, code, message },
 });
+
+/** The code of a file-system error (`ENOENT`, `EXDEV`, …), if it has one. */
+export const fsErrorCode = (error: unknown) =>
+  error && typeof error === "object" && "code" in error
+    ? (error as { code?: unknown }).code
+    : undefined;
+
+/** SQLite error code from a `better-sqlite3` or Drizzle error, if any. */
+export function sqliteErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  if ("code" in error && typeof error.code === "string") return error.code;
+  if ("cause" in error) return sqliteErrorCode(error.cause);
+  return undefined;
+}
+
+/**
+ * Turns a unique or foreign-key violation of a write into 409 `conflict`
+ * (anything else is rethrown). `afterUnique` runs first on a unique violation,
+ * to throw a more specific error when it can tell which rule was broken.
+ */
+export function throwConstraintConflict(
+  error: unknown,
+  messages: { unique: string; foreignKey: string; afterUnique?: () => void },
+): never {
+  const code = sqliteErrorCode(error);
+  if (code === "SQLITE_CONSTRAINT_UNIQUE") {
+    messages.afterUnique?.();
+    throw new ApiError(409, "conflict", messages.unique);
+  }
+  if (code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
+    throw new ApiError(409, "conflict", messages.foreignKey);
+  }
+  throw error;
+}

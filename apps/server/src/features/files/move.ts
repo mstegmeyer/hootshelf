@@ -2,15 +2,11 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, lstat, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { fsErrorCode } from "../../api/errors.ts";
 
 /** A free name in `folder` for a copy that becomes `<folder>/…` when complete. */
 export const movingPath = (folder: string) =>
   join(folder, `.moving-${randomUUID()}`);
-
-const fsErrorCode = (error: unknown) =>
-  error && typeof error === "object" && "code" in error
-    ? (error as { code?: unknown }).code
-    : undefined;
 
 /** Verifies every entry in `from` was copied to `to` with matching type and size. */
 async function verifyCopy(from: string, to: string): Promise<void> {

@@ -43,11 +43,3 @@ export function countRows(
 ) {
   return db.select({ n: count() }).from(table).where(where).get()?.n ?? 0;
 }
-
-/** SQLite error code from a `better-sqlite3` or Drizzle error, if any. */
-export function sqliteErrorCode(error: unknown): string | undefined {
-  if (!error || typeof error !== "object") return undefined;
-  if ("code" in error && typeof error.code === "string") return error.code;
-  if ("cause" in error) return sqliteErrorCode(error.cause);
-  return undefined;
-}

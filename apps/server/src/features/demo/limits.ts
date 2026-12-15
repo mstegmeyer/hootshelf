@@ -1,17 +1,13 @@
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { createMiddleware } from "hono/factory";
-import { ApiError } from "../../api/errors.ts";
+import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { AppEnv } from "../../api/router.ts";
 
 export const demoMaxFileBytes = 20 * 1024 * 1024;
 export const demoMaxTotalBytes = 1024 ** 3;
 
-const isMissing = (error: unknown) =>
-  error &&
-  typeof error === "object" &&
-  "code" in error &&
-  (error as { code?: unknown }).code === "ENOENT";
+const isMissing = (error: unknown) => fsErrorCode(error) === "ENOENT";
 
 async function sizeOf(dir: string): Promise<number> {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);

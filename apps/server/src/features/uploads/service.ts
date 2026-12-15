@@ -13,7 +13,7 @@ import {
 import { basename, dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { ApiError } from "../../api/errors.ts";
+import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
@@ -53,13 +53,8 @@ const totalSuffix = ".total";
 // An upload of an import entry is a file that names the entry.
 const importSuffix = ".import";
 
-const fsCode = (error: unknown) =>
-  error && typeof error === "object" && "code" in error
-    ? (error as { code?: unknown }).code
-    : undefined;
-
 const isPathCollision = (error: unknown) => {
-  const code = fsCode(error);
+  const code = fsErrorCode(error);
   return code === "EEXIST" || code === "ENOTDIR" || code === "EISDIR";
 };
 
@@ -161,7 +156,7 @@ export async function uploadState(paths: Paths, id: string) {
     const { root, files: audio } = await audioOf(paths, entry);
     for (const path of audio.sort()) {
       const info = await stat(join(root, path)).catch((error) => {
-        if (fsCode(error) === "ENOENT") return null;
+        if (fsErrorCode(error) === "ENOENT") return null;
         throw error;
       });
       if (info) files.push({ name: path, size: info.size, complete: true });
@@ -172,7 +167,7 @@ export async function uploadState(paths: Paths, id: string) {
     if (path.endsWith(totalSuffix)) continue;
     const complete = !path.endsWith(partSuffix);
     const info = await stat(join(found.folder, path)).catch((error) => {
-      if (fsCode(error) === "ENOENT") return null;
+      if (fsErrorCode(error) === "ENOENT") return null;
       throw error;
     });
     if (!info) continue;

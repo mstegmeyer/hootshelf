@@ -2,7 +2,7 @@ import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { parseFile } from "music-metadata";
-import { ApiError } from "../../api/errors.ts";
+import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { assertNotInLibrary } from "../files/common.ts";
@@ -135,14 +135,7 @@ export async function listImport(paths: Pick<Paths, "importDir">) {
     let count = 0;
     for (const file of files) {
       const info = await stat(join(root, file)).catch((error) => {
-        if (
-          error &&
-          typeof error === "object" &&
-          "code" in error &&
-          (error as { code?: unknown }).code === "ENOENT"
-        ) {
-          return null;
-        }
+        if (fsErrorCode(error) === "ENOENT") return null;
         throw error;
       });
       if (!info) continue;
