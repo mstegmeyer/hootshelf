@@ -44,9 +44,16 @@ const sync = {
       lend: "Lent to {{name}} on {{date}}",
       return: "Marked returned on {{date}}, loan with {{name}}",
       pageCount: "Set the page count to {{count}}",
+      remove: "Removed from the library",
+      removeWith_one: "Removed from the library with {{count}} other book",
+      removeWith_other: "Removed from the library with {{count}} other books",
     },
     reasons: {
       copy_lent: "Someone else lent this copy out in the meantime.",
+      removeLent_one:
+        "A copy of this book is lent out. It can be removed once it is back.",
+      removeLent_other:
+        "A copy of one of these books is lent out. They can be removed once it is back.",
       demo_locked: "Demo accounts cannot be changed.",
       depends_on_refused: "It built on a change that was not sent.",
       reading_changed:

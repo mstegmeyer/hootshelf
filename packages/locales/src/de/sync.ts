@@ -47,9 +47,18 @@ export default {
       lend: "Am {{date}} an {{name}} verliehen",
       return: "Am {{date}} als zurückgegeben markiert, Ausleihe mit {{name}}",
       pageCount: "Seitenzahl auf {{count}} gesetzt",
+      remove: "Aus der Bibliothek entfernt",
+      removeWith_one:
+        "Zusammen mit {{count}} weiteren Buch aus der Bibliothek entfernt",
+      removeWith_other:
+        "Zusammen mit {{count}} weiteren Büchern aus der Bibliothek entfernt",
     },
     reasons: {
       copy_lent: "Jemand anderes hat dieses Exemplar inzwischen verliehen.",
+      removeLent_one:
+        "Ein Exemplar dieses Buchs ist verliehen. Sobald es zurück ist, lässt es sich entfernen.",
+      removeLent_other:
+        "Ein Exemplar eines dieser Bücher ist verliehen. Sobald es zurück ist, lassen sie sich entfernen.",
       demo_locked: "Demo-Konten können nicht geändert werden.",
       depends_on_refused:
         "Sie baute auf einer Änderung auf, die nicht gesendet wurde.",
