@@ -1,5 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { Smartphone } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,13 +8,9 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
-  DialogTrigger,
 } from "../../components/ui/dialog";
-import { FormError } from "../../components/ui/field";
-import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
-import { useErrorMessage } from "../../lib/use-error-message";
 import { ebookFingerprint, forgetUpload, uploadEbook } from "../uploads/upload";
 import { UploadError } from "../uploads/upload-error";
 import { UploadProgress } from "../uploads/upload-progress";
@@ -26,14 +21,11 @@ import {
   type BookDetail,
   type FileDetail,
   refreshCatalogue,
-  removeFile,
 } from "./queries";
+import { RemoveFileDialog } from "./remove-file-dialog";
 
 const rowButton =
   "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
-
-/** Removal stands apart from the row's main action, in the danger colour. */
-export const removeButton = "ml-3 h-11 text-[15px] md:h-9 md:text-sm";
 
 /** The e-book files; an audiobook is the audiobook section's. */
 export const ebookFilesOf = (book: BookDetail) =>
@@ -204,6 +196,7 @@ export function EbookSection({
 function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
   const { t } = useTranslation("books");
   const format = useFormat();
+  const last = book.copies.length === 0 && book.files.length === 1;
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-border border-t px-3.5 py-3 first:border-t-0 md:px-4 md:py-3.5">
       <Smartphone
@@ -243,74 +236,25 @@ function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
             {t("ebook.download")}
           </a>
         )}
-        <RemoveFileDialog book={book} file={file} />
+        <RemoveFileDialog
+          book={book}
+          file={file}
+          trigger={file.missing ? t("ebook.removeMissing") : t("ebook.remove")}
+          title={
+            file.missing ? t("ebook.missingTitle") : t("ebook.removeTitle")
+          }
+          text={
+            file.missing
+              ? t("ebook.missingText")
+              : last
+                ? t("ebook.removeLast")
+                : t("ebook.removeText")
+          }
+          submit={
+            file.missing ? t("ebook.removeMissing") : t("ebook.removeSubmit")
+          }
+        />
       </div>
     </li>
-  );
-}
-
-function RemoveFileDialog({
-  book,
-  file,
-}: {
-  book: BookDetail;
-  file: FileDetail;
-}) {
-  const { t } = useTranslation(["books", "common"]);
-  const errorMessage = useErrorMessage();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const remove = useMutation({
-    mutationFn: () => removeFile(file.id),
-    onSuccess: async ({ bookKept }) => {
-      if (!bookKept) await navigate({ to: "/library", replace: true });
-      toast({
-        message: bookKept
-          ? t("ebook.removed")
-          : t("copies.removedBook", { title: book.title }),
-      });
-      await refreshCatalogue(queryClient);
-      setOpen(false);
-    },
-  });
-  const last = book.copies.length === 0 && book.files.length === 1;
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="danger" className={removeButton}>
-          {file.missing ? t("ebook.removeMissing") : t("ebook.remove")}
-        </Button>
-      </DialogTrigger>
-      <DialogContent
-        title={file.missing ? t("ebook.missingTitle") : t("ebook.removeTitle")}
-        closeLabel={t("common:form.cancel")}
-      >
-        <p className="text-sm">
-          {file.missing
-            ? t("ebook.missingText")
-            : last
-              ? t("ebook.removeLast")
-              : t("ebook.removeText")}
-        </p>
-        <FormError>
-          {remove.error ? errorMessage(remove.error) : undefined}
-        </FormError>
-        <DialogFooter>
-          <Button
-            variant="dangerSolid"
-            disabled={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            {file.missing ? t("ebook.removeMissing") : t("ebook.removeSubmit")}
-          </Button>
-          <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
