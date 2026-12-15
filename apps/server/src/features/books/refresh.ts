@@ -15,6 +15,7 @@ import { guessGenre } from "../metadata/guess-genre.ts";
 import { downloadCover, lookupIsbn, merge } from "../metadata/service.ts";
 import type { Candidate } from "../metadata/source.ts";
 import { saveCover } from "./covers.ts";
+import { syncFiles } from "./files.ts";
 import { type BookInput, updateBook } from "./service.ts";
 
 const same = (a: unknown, b: unknown) =>
@@ -42,9 +43,65 @@ async function lookUp(catalogues: Catalogues, isbns: string[]) {
 }
 
 /**
+ * Looks up the book's ISBNs in turn and stores the first cover the catalogues
+ * have, also in its EPUB. 404 `cover_not_found` when none has one, 502
+ * `metadata_unavailable` when a lookup could not reach them.
+ */
+export async function lookUpCover(
+  db: Db,
+  paths: Paths,
+  catalogues: Catalogues,
+  bookId: string,
+) {
+  const exists = db
+    .select({ id: book.id })
+    .from(book)
+    .where(eq(book.id, bookId))
+    .get();
+  if (!exists) throw new ApiError(404, "not_found", "Book not found");
+  const identifiers = db
+    .select({ isbn13: bookIdentifier.isbn13 })
+    .from(bookIdentifier)
+    .where(eq(bookIdentifier.bookId, bookId))
+    .orderBy(asc(bookIdentifier.isbn13))
+    .all();
+  let unreachable = false;
+  let stored = false;
+  for (const { isbn13 } of identifiers) {
+    const found = await lookupIsbn(catalogues, isbn13);
+    if (found === "unavailable") unreachable = true;
+    if (typeof found === "string" || !found.coverUrl) continue;
+    try {
+      const { bytes } = await downloadCover(catalogues, found.coverUrl);
+      await saveCover(db, paths, bookId, bytes);
+      stored = true;
+      break;
+    } catch (error) {
+      console.warn(`Cover ${found.coverUrl} not stored: ${error}`);
+    }
+  }
+  if (stored) {
+    await syncFiles(db, paths, bookId, { cover: true });
+    return;
+  }
+  if (unreachable) {
+    throw new ApiError(
+      502,
+      "metadata_unavailable",
+      "No metadata source could be reached",
+    );
+  }
+  throw new ApiError(
+    404,
+    "cover_not_found",
+    "No catalogue has a cover for this book",
+  );
+}
+
+/**
  * Replaces the book's details with what the catalogues say about its ISBNs:
- * metadata, cover and genre, and with a single ISBN the copies' format. What
- * the catalogues lack keeps its value. Returns what changed for the files.
+ * metadata, cover and genre, and with a single ISBN the copies' format, then
+ * keeps the book's files in step. What the catalogues lack keeps its value.
  */
 export async function refreshFromCatalogue(
   db: Db,
@@ -126,5 +183,8 @@ export async function refreshFromCatalogue(
       console.warn(`Cover ${found.coverUrl} not stored: ${error}`);
     }
   }
-  return { titleOrAuthorsChanged, coverStored };
+  await syncFiles(db, paths, bookId, {
+    metadata: titleOrAuthorsChanged,
+    cover: coverStored,
+  });
 }
