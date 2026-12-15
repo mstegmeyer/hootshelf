@@ -1,4 +1,11 @@
-import { todayIso } from "@hootshelf/core";
+import {
+  type SleepChoice,
+  type SleepTimer,
+  sleepAfterMove,
+  sleepDue,
+  sleepFor,
+  todayIso,
+} from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -49,6 +56,8 @@ type Player = {
   isPlaying: boolean;
   rate: number;
   failed: boolean;
+  /** The sleep timer that will pause the audio, if one runs. */
+  sleep: SleepTimer;
   open(
     book: PlayerBook,
     fileId: string,
@@ -64,6 +73,7 @@ type Player = {
   skip(ms: number): void;
   jumpToChapter(index: number): void;
   setRate(rate: number): void;
+  setSleep(choice: SleepChoice): void;
 };
 
 type TimeStore = {
@@ -126,6 +136,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [isPlaying, setPlaying] = useState(false);
   const [rate, setRateState] = useState(storedRate);
   const [failed, setFailed] = useState(false);
+  const [sleep, setSleepState] = useState<SleepTimer>(null);
 
   const loadedRef = useRef<Loaded | null>(null);
   const trackRef = useRef(-1);
@@ -134,6 +145,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const playingRef = useRef(false);
   const rateRef = useRef(rate);
   const timeRef = useRef(0);
+  const sleepRef = useRef<SleepTimer>(null);
   const loggedRef = useRef<number | null>(null);
   const openSeqRef = useRef(0);
   /** Brought back after a reload and not played or moved since: nothing to save. */
@@ -167,6 +179,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     } else {
       setChapterIndex(undefined);
     }
+  };
+
+  const setSleepNow = (next: SleepTimer) => {
+    sleepRef.current = next;
+    setSleepState(next);
   };
 
   const setPlayingNow = (next: boolean) => {
@@ -266,6 +283,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       Math.min(Math.max(target, 0), current.line.duration),
     );
     const atEnd = place >= current.line.duration;
+    setSleepNow(sleepAfterMove(sleepRef.current, current.line, place));
     setTimeNow(place);
     const { index, offset } = trackAt(current.line, place);
     goTo(index, offset, playingRef.current && !atEnd);
@@ -314,6 +332,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     untouchedRef.current = false;
     localStorage.removeItem(openKey);
     stopAudio();
+    setSleepNow(null);
     loadedRef.current = null;
     setLoaded(null);
     setPlayingNow(false);
@@ -356,6 +375,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(openKey, JSON.stringify({ book, fileId }));
     loadedRef.current = next;
     loggedRef.current = null;
+    setSleepNow(null);
     untouchedRef.current = !autoplay;
     setLoaded(next);
     setFailed(false);
@@ -381,6 +401,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const setSleep = (choice: SleepChoice) => {
+    const current = loadedRef.current;
+    if (!current) return;
+    setSleepNow(sleepFor(choice, Date.now(), current.line, timeRef.current));
+  };
+
+  /** Pauses when the timer has run out; whether it did. */
+  const sleepIfDue = (time: number) => {
+    if (!sleepDue(sleepRef.current, Date.now(), time)) return false;
+    setSleepNow(null);
+    pause();
+    return true;
+  };
+
   const jumpToChapter = (index: number) => {
     const chapter = loadedRef.current?.line.chapters[index];
     seek(chapter?.start ?? 0);
@@ -397,6 +431,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       timeOf(current.line, trackRef.current, audio.currentTime * 1000),
     );
     setTimeNow(at);
+    sleepIfDue(at);
   };
 
   const onLoadedMetadata = () => {
@@ -416,9 +451,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const next = trackRef.current + 1;
       const at = timeOf(current.line, next, 0);
       setTimeNow(at);
+      if (sleepIfDue(at)) {
+        goTo(next, 0, false);
+        return;
+      }
       goTo(next, 0, true);
       return;
     }
+    setSleepNow(null);
     setTimeNow(current.line.duration);
     setPlayingNow(false);
   };
@@ -437,6 +477,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     seek,
     jumpToChapter,
     setRate,
+    setSleep,
+    sleepIfDue,
     flush,
     savePlace: () => savePlace(timeRef.current),
     logProgress: () => logProgress(timeRef.current),
@@ -449,6 +491,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     seek,
     jumpToChapter,
     setRate,
+    setSleep,
+    sleepIfDue,
     flush,
     savePlace: () => savePlace(timeRef.current),
     logProgress: () => logProgress(timeRef.current),
@@ -495,6 +539,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setPlayingNow(false);
     }
   };
+
+  // A timer in minutes pauses when its moment comes, even if no audio arrives.
+  const sleepUntil = sleep?.kind === "time" ? sleep.until : null;
+  useEffect(() => {
+    if (sleepUntil === null) return;
+    const timer = setTimeout(
+      () => latest.current.sleepIfDue(timeRef.current),
+      Math.max(0, sleepUntil - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [sleepUntil]);
 
   const wasPlaying = useRef(false);
   useEffect(() => {
@@ -566,6 +621,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       isPlaying,
       rate,
       failed,
+      sleep,
       open: (book, fileId, options) =>
         latest.current.open(book, fileId, options),
       close: () => latest.current.close(),
@@ -576,8 +632,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       skip: (ms) => latest.current.seek(timeRef.current + ms),
       jumpToChapter: (index) => latest.current.jumpToChapter(index),
       setRate: (next) => latest.current.setRate(next),
+      setSleep: (choice) => latest.current.setSleep(choice),
     }),
-    [loaded, isPlaying, rate, failed],
+    [loaded, isPlaying, rate, failed, sleep],
   );
 
   return (

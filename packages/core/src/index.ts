@@ -24,4 +24,12 @@ export {
   shareOf,
   type Totals,
 } from "./share.ts";
+export {
+  type SleepChoice,
+  type SleepTimer,
+  sleepAfterMove,
+  sleepChoices,
+  sleepDue,
+  sleepFor,
+} from "./sleep-timer.ts";
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";

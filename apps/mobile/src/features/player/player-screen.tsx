@@ -1,15 +1,11 @@
-import { clock } from "@hootshelf/core";
+import { clock, type SleepChoice, sleepChoices } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { chapterAt } from "../../data/audio-timeline.ts";
-import {
-  type SleepChoice,
-  skipBack,
-  skipForward,
-} from "../../data/player-rules.ts";
+import { skipBack, skipForward } from "../../data/player-rules.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
@@ -31,8 +27,6 @@ import {
   togglePlay,
   usePlayerSession,
 } from "./player-session.ts";
-
-const sleepChoices: SleepChoice[] = ["off", 15, 30, 60, "chapter"];
 
 export function PlayerScreen() {
   const { t } = useTranslation(["audiobooks", "common"]);

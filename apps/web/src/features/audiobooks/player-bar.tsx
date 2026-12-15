@@ -1,9 +1,22 @@
-import { clock, todayIso } from "@hootshelf/core";
+import {
+  clock,
+  type SleepChoice,
+  sleepChoices,
+  todayIso,
+} from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, Pause, Play, RotateCcw, RotateCw, X } from "lucide-react";
+import {
+  ChevronDown,
+  Moon,
+  Pause,
+  Play,
+  RotateCcw,
+  RotateCw,
+  X,
+} from "lucide-react";
 import { Slider } from "radix-ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
@@ -188,6 +201,72 @@ function SpeedMenu() {
   );
 }
 
+/** The time left of a timer in minutes, rounded up; follows the clock while one runs. */
+function useSleepLeft(until: number | null) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (until === null) return;
+    setNow(Date.now());
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, [until]);
+  return until === null
+    ? 0
+    : Math.ceil(Math.max(0, until - now) / 60_000) * 60_000;
+}
+
+function SleepMenu() {
+  const { t } = useTranslation("audiobooks");
+  const format = useFormat();
+  const { sleep, setSleep } = usePlayer();
+  const left = useSleepLeft(sleep?.kind === "time" ? sleep.until : null);
+  const label = (choice: SleepChoice) =>
+    choice === "off"
+      ? t("player.sleepOff")
+      : choice === "chapter"
+        ? t("player.sleepChapter")
+        : t("player.sleepMinutes", { count: choice });
+  const status = !sleep
+    ? null
+    : sleep.kind === "chapter"
+      ? t("player.sleepOnChapter")
+      : t("player.sleepOn", { time: format.length(left) });
+  const value = !sleep ? "off" : sleep.kind === "chapter" ? "chapter" : "time";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          aria-label={status ?? t("player.sleep")}
+          title={t("player.sleep")}
+          className="gap-1.5 px-2.5 tabular-nums"
+        >
+          <Moon aria-hidden size={18} fill={sleep ? "currentColor" : "none"} />
+          {sleep?.kind === "time" && (
+            <span className="text-xs">{format.length(left)}</span>
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(next) =>
+            setSleep(
+              sleepChoices.find((choice) => String(choice) === next) ?? "off",
+            )
+          }
+        >
+          {sleepChoices.map((choice) => (
+            <DropdownMenuRadioItem key={choice} value={String(choice)}>
+              {label(choice)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function CloseButton({ withText = false }: { withText?: boolean }) {
   const { t } = useTranslation("audiobooks");
   const { close } = usePlayer();
@@ -275,6 +354,7 @@ function DesktopBar() {
         <Status className="justify-center" />
       </div>
       <SpeedMenu />
+      <SleepMenu />
       <ChapterList />
       <CloseButton />
     </div>
@@ -319,6 +399,7 @@ function CompactBar() {
             </div>
             <div className="flex items-center gap-2">
               <SpeedMenu />
+              <SleepMenu />
               <ChapterList />
               <CloseButton withText />
             </div>

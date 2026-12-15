@@ -53,14 +53,3 @@ export function opensAt(
   const place = stored ?? latestTime ?? 0;
   return place > line.duration - nearEnd ? 0 : place;
 }
-
-export type SleepTimer =
-  | { kind: "time"; until: number }
-  | { kind: "chapter"; end: number }
-  | null;
-
-/** Whether the sleep timer has run out: `now` is the clock, `time` the place on the book's line. */
-export function sleepDue(timer: SleepTimer, now: number, time: number) {
-  if (!timer) return false;
-  return timer.kind === "time" ? now >= timer.until : time >= timer.end;
-}

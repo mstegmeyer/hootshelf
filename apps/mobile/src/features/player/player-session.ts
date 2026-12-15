@@ -1,10 +1,15 @@
+import {
+  type SleepChoice,
+  type SleepTimer,
+  sleepAfterMove,
+  sleepDue,
+  sleepFor,
+} from "@hootshelf/core";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import {
   chapterAt,
   opensAt,
-  type SleepTimer,
-  sleepDue,
   timeOf,
   trackAt,
 } from "../../data/audio-timeline.ts";
@@ -16,12 +21,7 @@ import {
   rememberOpenPlayer,
   stillPlayable,
 } from "../../data/open-player.ts";
-import {
-  type SleepChoice,
-  sleepAfterMove,
-  sleepFor,
-  timeOfPlace,
-} from "../../data/player-rules.ts";
+import { timeOfPlace } from "../../data/player-rules.ts";
 import {
   playerSettings,
   savePlayerSettings,

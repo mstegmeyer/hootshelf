@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   chapterAt,
   opensAt,
-  type SleepTimer,
-  sleepDue,
   type Timeline,
   timeOf,
   trackAt,
@@ -100,23 +98,5 @@ describe("opensAt", () => {
 
   it("starts over beyond the end", () => {
     expect(opensAt(long, 90_000, null)).toBe(0);
-  });
-});
-
-describe("sleepDue", () => {
-  it("is due when a time timer's moment has come", () => {
-    const timer: SleepTimer = { kind: "time", until: 1000 };
-    expect(sleepDue(timer, 999, 0)).toBe(false);
-    expect(sleepDue(timer, 1000, 0)).toBe(true);
-  });
-
-  it("is due when a chapter timer's end is reached", () => {
-    const timer: SleepTimer = { kind: "chapter", end: 2000 };
-    expect(sleepDue(timer, 99_999, 1999)).toBe(false);
-    expect(sleepDue(timer, 0, 2000)).toBe(true);
-  });
-
-  it("is never due without a timer", () => {
-    expect(sleepDue(null, 99_999, 99_999)).toBe(false);
   });
 });

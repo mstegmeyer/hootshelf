@@ -135,6 +135,26 @@ test("the speed is remembered", async ({ page, audiobookDir }) => {
   );
 });
 
+test("the sleep timer pauses the audio", async ({ page, audiobookDir }) => {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  await page.clock.install();
+  const player = await controls(page);
+  await player.getByRole("button", { name: "Sleep timer" }).click();
+  await page.getByRole("menuitemradio", { name: "15 minutes" }).click();
+  await expect(player.getByRole("button", { name: /^Stops in/ })).toBeVisible();
+  await expect(player.getByRole("button", { name: "Pause" })).toBeVisible();
+
+  await page.clock.fastForward("15:30");
+  await expect(
+    player.getByRole("button", { name: "Play", exact: true }),
+  ).toBeVisible();
+  await expect(
+    player.getByRole("button", { name: "Sleep timer" }),
+  ).toBeVisible();
+  await savedPlace(page);
+});
+
 test("closing removes the bar", async ({ page, audiobookDir }) => {
   await setUp(page, audiobookDir);
   await listen(page);
