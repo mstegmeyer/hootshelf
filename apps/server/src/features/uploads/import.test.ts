@@ -75,6 +75,28 @@ describe("the import folder", () => {
     });
   });
 
+  it("stores an import entry as it is on disk after a file was added", async () => {
+    const { get, putIn, startImport, request, token } = await setup();
+    putIn("01 one.mp3", "Growing/01 one.mp3");
+    const id = await startImport("Growing");
+    const before = await (await get(`/uploads/${id}`)).json();
+    expect(before.contents.tracks).toBe(1);
+    putIn("02 two.mp3", "Growing/02 two.mp3");
+    const after = await (await get(`/uploads/${id}`)).json();
+    expect(after.contents.tracks).toBe(2);
+    const res = await request("/api/v1/books", {
+      method: "POST",
+      token,
+      body: { title: "Growing", upload: id },
+    });
+    expect(res.status).toBe(201);
+    const book = await res.json();
+    const audio = book.files.find(
+      (f: { format: string }) => f.format === "audio",
+    );
+    expect(audio.tracks).toBe(2);
+  });
+
   it("serves the embedded cover", async () => {
     const { get, putIn, startImport } = await setup();
     putIn("cover.m4b", "cover.m4b");
