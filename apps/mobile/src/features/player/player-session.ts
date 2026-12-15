@@ -64,6 +64,8 @@ export type PlayerSession = {
 
 const saveEvery = 10_000;
 const logEvery = 60_000;
+/** After a seek, the engine may still report the place from before it for this long. */
+const seekSettleMs = 1000;
 
 let session: PlayerSession | null = null;
 let engine: Engine | null = null;
@@ -71,6 +73,7 @@ let trackIndex = 0;
 let generation = 0;
 let lastSaved = 0;
 let lastLogged = 0;
+let lastSeek = 0;
 let stopWatching: (() => void) | null = null;
 let opening: string | null = null;
 /** Opened paused after a restart and not yet played or moved: nothing is saved or logged. */
@@ -134,7 +137,11 @@ function pauseNow() {
 function onStatus(status: EngineStatus) {
   const s = session;
   if (!s) return;
-  const time = Math.round(timeOf(s.line, trackIndex, status.offset));
+  // A status sent before a seek finished must not put the old place back.
+  const time =
+    Date.now() - lastSeek < seekSettleMs
+      ? s.time
+      : Math.round(timeOf(s.line, trackIndex, status.offset));
   const playing = status.playing || (status.buffering && s.playing);
   if (playerActionOnSession(getSession(), { playing }) === "pause") {
     pauseNow();
@@ -349,8 +356,10 @@ export function seekTo(time: number) {
     loadTrack(target, s.playing);
   }
   update({ sleep: sleepAfterMove(s.sleep, s.line, target) });
-  savePlace(s.line, target);
-  lastSaved = Date.now();
+  lastSeek = Date.now();
+  // Moved on purpose: log it now, since closing the player sheet or pausing may
+  // never come, and the next timed log may be a minute away or never (paused).
+  flush(s, target);
 }
 
 export function skip(by: number) {
