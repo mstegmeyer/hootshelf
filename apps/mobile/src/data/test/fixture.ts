@@ -302,7 +302,7 @@ const png = () =>
 
 /**
  * A household library with two users, nested places, built-in and custom
- * genres, loans in both directions, readings in every status, and titles,
+ * genres, series, loans in both directions, readings in every status, and titles,
  * authors and people's names that exercise the search and sort rules, with
  * accents, umlauts and every case.
  */
@@ -452,6 +452,32 @@ export async function buildLibrary(server: TestApp) {
     member.api,
   );
 
+  const newSeries = async (name: string) =>
+    (await ok(api.series.$post({ json: { name } }))).id;
+  const duneSeries = await newSeries("Dune");
+  const emileSeries = await newSeries("Émile");
+  const emptySeries = await newSeries("Empty");
+  const inSeries = (
+    id: string,
+    seriesId: string,
+    seriesPosition: number | null,
+  ) =>
+    ok(
+      api.books[":id"].$patch({
+        param: { id },
+        json: { seriesId, seriesPosition },
+      }),
+    );
+  // Positions with a decimal, a zero, none and a tie, and books outside the
+  // Library, which a series lists but the Library does not.
+  await inSeries(wanted.id, duneSeries, 0);
+  await inSeries(dune.id, duneSeries, 1);
+  await inSeries(borrowed.id, duneSeries, 1.5);
+  await inSeries(messiah.id, duneSeries, 2);
+  await inSeries(quiz.id, duneSeries, null);
+  await inSeries(apples.id, emileSeries, 2);
+  await inSeries(apfel.id, emileSeries, 2);
+
   const lent = await ok(
     api.loans.lent.$post({
       json: {
@@ -545,6 +571,7 @@ export async function buildLibrary(server: TestApp) {
     member,
     locations: { home, shelf, topBoard, study, attic },
     genres: { scienceFiction, fantasy, boardGames },
+    series: { dune: duneSeries, emile: emileSeries, empty: emptySeries },
     books: {
       dune: dune.id,
       messiah: messiah.id,
@@ -594,8 +621,8 @@ const tableOf = (records: Row[]) => ({
 
 /**
  * A pull bringing a household of `size` books, for measuring queries at the
- * size of a real library: nested places, one or two copies per book, some
- * e-books and loans, and readings with progress for both members.
+ * size of a real library: nested places, series, one or two copies per book,
+ * some e-books and loans, and readings with progress for both members.
  */
 export function largeLibrary(size: number): PullResponse {
   const users = ["user-1", "user-2"];
@@ -613,6 +640,12 @@ export function largeLibrary(size: number): PullResponse {
   const contacts = Array.from({ length: 20 }, (_, i) => ({
     id: `contact-${i}`,
     name: `Friend ${i}`,
+  }));
+  const series = Array.from({ length: 10 }, (_, i) => ({
+    id: `series-${i}`,
+    name: `Series ${i}`,
+    foldedName: `series ${i}`,
+    createdAt: 1_700_000_000_000,
   }));
   const books: Row[] = [];
   const identifiers: Row[] = [];
@@ -641,6 +674,8 @@ export function largeLibrary(size: number): PullResponse {
       coverPath: i % 2 ? `${id}.jpg` : null,
       sources: [],
       genreId: i % 5 === 0 ? null : `genre-${i % 12}`,
+      seriesId: `series-${i % 10}`,
+      seriesPosition: i % 7 === 0 ? null : Math.floor(i / 10),
       createdAt: 1_700_000_000_000 + i * 1000,
       createdBy: users[i % 2] ?? null,
     });
@@ -714,6 +749,7 @@ export function largeLibrary(size: number): PullResponse {
     tables: {
       member: tableOf(users.map((id, i) => ({ id, name: `Member ${i}` }))),
       genre: tableOf(genres),
+      series: tableOf(series),
       book: tableOf(books),
       bookIdentifier: tableOf(identifiers),
       location: tableOf(locations),

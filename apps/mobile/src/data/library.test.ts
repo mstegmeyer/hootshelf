@@ -36,7 +36,7 @@ const fetchLibrary = (api: Api, query: LibraryQuery) =>
     ok(api.books.$get({ query: { ...query, cursor, limit: "4" } })),
   );
 
-function queries({ locations, genres }: Library): LibraryQuery[] {
+function queries({ locations, genres, series }: Library): LibraryQuery[] {
   const filters: LibraryQuery[] = [
     {},
     ...[
@@ -86,6 +86,8 @@ function queries({ locations, genres }: Library): LibraryQuery[] {
     ),
     ...[...Object.values(genres), "none"].map((genre) => ({ genre })),
     { q: "herbert", availability: "shelf", genre: genres.scienceFiction },
+    ...[...Object.values(series), "unknown"].map((series) => ({ series })),
+    { series: series.dune, availability: "lent" },
   ];
   return filters.flatMap((filter) =>
     ([undefined, "added", "title", "author"] as const).map((sort) => ({
@@ -114,6 +116,27 @@ describe("library parity", () => {
     const all = listLibrary(db, admin.id);
     expect(all.total).toBe(16);
     expect(all.items.map((b) => b.reading?.progress ?? null)).toContain(28);
+  });
+
+  test("a series lists its books in the Library by number, those without one last", async () => {
+    const { db, admin, series, books } = await setup();
+    const ids = (query: LibraryQuery) =>
+      listLibrary(db, admin.id, query).items.map((b) => b.id);
+    expect(ids({ series: series.dune })).toEqual([
+      books.dune,
+      books.messiah,
+      books.quiz,
+    ]);
+    expect(ids({ series: series.emile })).toEqual([books.apfel, books.apples]);
+    expect(ids({ series: series.empty })).toEqual([]);
+    expect(ids({ series: series.dune, sort: "title" })).toEqual([
+      books.quiz,
+      books.dune,
+      books.messiah,
+    ]);
+    expect(
+      listLibrary(db, admin.id, { series: series.dune }).items[0]?.series,
+    ).toEqual({ id: series.dune, name: "Dune", position: 1 });
   });
 
   test("the availability filter agrees with each book's availability", async () => {
@@ -216,15 +239,28 @@ describe("library parity", () => {
   });
 
   test("a book equals GET /books/{id}, apart from whether files are missing", async () => {
-    const { db, admin, books } = await setup();
-    for (const id of Object.values(books)) {
-      const remote = await ok(admin.api.books[":id"].$get({ param: { id } }));
-      const local = getBook(db, id);
-      if (!local) throw new Error(`${id} is not in the copy`);
-      expect(withoutMissing(local), remote.title).toEqual(
-        withoutMissing(remote),
-      );
+    const { db, admin, member, books } = await setup();
+    for (const user of [admin, member]) {
+      for (const id of Object.values(books)) {
+        const remote = await ok(user.api.books[":id"].$get({ param: { id } }));
+        const local = getBook(db, id, user.id);
+        if (!local) throw new Error(`${id} is not in the copy`);
+        expect(withoutMissing(local), remote.title).toEqual(
+          withoutMissing(remote),
+        );
+      }
     }
+    expect(getBook(db, books.messiah, member.id)?.series).toMatchObject({
+      name: "Dune",
+      position: 2,
+      books: [
+        { id: books.wanted, position: 0, inLibrary: false, myStatus: "want" },
+        { id: books.dune, position: 1, inLibrary: true, myStatus: "want" },
+        { id: books.borrowed, position: 1.5, inLibrary: false },
+        { id: books.messiah, position: 2, inLibrary: true, myStatus: null },
+        { id: books.quiz, position: null, inLibrary: true },
+      ],
+    });
     expect(getBook(db, books.momo)?.coverUrl).toMatch(/cover\?v=/);
     expect(getBook(db, books.ebook)?.files).toHaveLength(1);
 
@@ -320,9 +356,10 @@ describe("library at the size of a real household", () => {
       (db: LocalDb) =>
         listLibrary(db, "user-2", { q: "story 1", sort: "author" }),
       (db: LocalDb) => listLibrary(db, "user-1", { reading: "none" }),
+      (db: LocalDb) => listLibrary(db, "user-1", { series: "series-3" }),
       (db: LocalDb) => suggestBooks(db, "user-1", "stry"),
       (db: LocalDb) => librarySummary(db),
-      (db: LocalDb) => getBook(db, "book-3"),
+      (db: LocalDb) => getBook(db, "book-3", "user-1"),
     ];
     for (const query of queries) {
       const many = large(query);
