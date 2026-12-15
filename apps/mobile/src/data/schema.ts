@@ -27,7 +27,7 @@ type Reading = InferResponseType<
   200
 >["items"][number];
 
-// One table per table of sync format 4, with exactly its columns. The types
+// One table per table of sync format 5, with exactly its columns. The types
 // follow the server's columns, but the created tables accept null everywhere:
 // a column missing from a pull is stored as null rather than refused.
 
@@ -40,6 +40,13 @@ export const genre = sqliteTable("genre", {
   id: text("id").primaryKey(),
   key: text("key"),
   name: text("name"),
+});
+
+export const series = sqliteTable("series", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  foldedName: text("folded_name").notNull(),
+  createdAt: integer("created_at").notNull(),
 });
 
 export const book = sqliteTable(
@@ -62,10 +69,15 @@ export const book = sqliteTable(
     coverPath: text("cover_path"),
     sources: text("sources", { mode: "json" }).$type<string[]>().notNull(),
     genreId: text("genre_id"),
+    seriesId: text("series_id"),
+    seriesPosition: real("series_position"),
     createdAt: integer("created_at").notNull(),
     createdBy: text("created_by"),
   },
-  (t) => [index("book_genre_id_idx").on(t.genreId)],
+  (t) => [
+    index("book_genre_id_idx").on(t.genreId),
+    index("book_series_id_idx").on(t.seriesId, t.seriesPosition),
+  ],
 );
 
 export const bookIdentifier = sqliteTable(
@@ -200,10 +212,11 @@ export const readingProgress = sqliteTable(
   (t) => [index("reading_progress_reading_id_idx").on(t.readingId, t.date)],
 );
 
-/** The local table for each table of sync format 4, by its name in a pull. */
+/** The local table for each table of sync format 5, by its name in a pull. */
 export const syncedTables = {
   member,
   genre,
+  series,
   book,
   bookIdentifier,
   location,

@@ -20,6 +20,7 @@ import {
   queuedChange,
   readingPosition,
   readingProgress,
+  series,
   setting,
   toAdd,
 } from "./schema.ts";
@@ -97,6 +98,36 @@ describe("local schema", () => {
     expect(db.select().from(readingProgress).get()).toMatchObject({
       page: null,
       time: 21_600_000,
+    });
+  });
+
+  test("holds series and each book's place in one, which sync format 5 carries", async () => {
+    const { admin } = await signInAdmin(createTestApp());
+    const dune = await ok(admin.api.series.$post({ json: { name: "Dune" } }));
+    await ok(
+      admin.api.books.$post({
+        json: {
+          title: "Dune Messiah",
+          authors: [],
+          seriesId: dune.id,
+          seriesPosition: 1.5,
+          copy: {},
+        },
+      }),
+    );
+    const db = localCopy();
+    await pullInto(db, admin.api);
+    expect(db.select().from(series).all()).toEqual([
+      {
+        id: dune.id,
+        name: "Dune",
+        foldedName: "dune",
+        createdAt: dune.createdAt,
+      },
+    ]);
+    expect(db.select().from(book).get()).toMatchObject({
+      seriesId: dune.id,
+      seriesPosition: 1.5,
     });
   });
 
