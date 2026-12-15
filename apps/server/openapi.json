@@ -5022,11 +5022,6 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "buyLink": {
-                      "deprecated": true,
-                      "description": "Deprecated: read `capabilities.buyLink` instead. Still answered for apps from before `capabilities`.",
-                      "type": "boolean"
-                    },
                     "capabilities": {
                       "description": "Features this server supports and has enabled",
                       "properties": {
@@ -5090,7 +5085,6 @@
                     "version",
                     "serverTime",
                     "syncFormats",
-                    "buyLink",
                     "capabilities"
                   ],
                   "type": "object"
