@@ -99,9 +99,9 @@ describe("multi-statement write transactions", () => {
       begin select raise(abort, 'boom'); end;
     `);
 
-    await expect(removeUser(db, paths, admin.id, member.id)).rejects.toThrow(
-      /boom/,
-    );
+    await expect(
+      removeUser(db, paths, admin.id, member.id, false),
+    ).rejects.toThrow(/boom/);
     expect(countRows(db, user, eq(user.id, member.id))).toBe(1);
     expect(countRows(db, reading, eq(reading.userId, member.id))).toBe(1);
     expect(countRows(db, book, eq(book.id, bookId))).toBe(1);

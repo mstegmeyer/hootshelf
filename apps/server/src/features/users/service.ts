@@ -9,6 +9,7 @@ import { countRows, type Db } from "../../db/client.ts";
 import { reading, user } from "../../db/schema.ts";
 import { deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
+import { assertChangeable } from "../demo/locks.ts";
 
 export type NewUser = { name: string; email: string; password: string };
 
@@ -95,8 +96,10 @@ export async function setPassword(
   headers: Headers,
   userId: string,
   password: string,
+  demo: boolean,
 ) {
-  findUser(db, userId);
+  const target = findUser(db, userId);
+  assertChangeable(demo, target.email);
   await auth.api.setUserPassword({
     body: { userId, newPassword: password },
     headers,
@@ -122,8 +125,15 @@ function assertNotLastAdmin(
   }
 }
 
-export function setRole(db: Db, clock: Clock, userId: string, role: Role) {
+export function setRole(
+  db: Db,
+  clock: Clock,
+  userId: string,
+  role: Role,
+  demo: boolean,
+) {
   const target = findUser(db, userId);
+  assertChangeable(demo, target.email);
   if (role === "member") assertNotLastAdmin(db, target);
   const updated = db
     .update(user)
@@ -143,16 +153,19 @@ export async function removeUser(
   paths: Paths,
   actorId: string,
   userId: string,
+  demo: boolean,
 ) {
-  if (userId === actorId) {
-    throw new ApiError(
-      409,
-      "own_account",
-      "You cannot remove your own account",
-    );
-  }
   const coverPaths = db.transaction((tx) => {
-    assertNotLastAdmin(tx, findUser(tx, userId));
+    const target = findUser(tx, userId);
+    assertChangeable(demo, target.email);
+    if (userId === actorId) {
+      throw new ApiError(
+        409,
+        "own_account",
+        "You cannot remove your own account",
+      );
+    }
+    assertNotLastAdmin(tx, target);
     const readings = tx
       .delete(reading)
       .where(eq(reading.userId, userId))

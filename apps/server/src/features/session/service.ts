@@ -2,7 +2,7 @@ import { APIError } from "better-auth/api";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ApiError } from "../../api/errors.ts";
 import { type Auth, handleAuthRequest, type Role } from "../../auth.ts";
-import { isDemoAccount } from "../demo/accounts.ts";
+import { assertChangeable } from "../demo/locks.ts";
 
 export type SessionUser = {
   id: string;
@@ -52,12 +52,6 @@ export function mapAuthError(
         400,
         "password_too_short",
         message || "Password is too short",
-      );
-    case "demo_locked":
-      return new ApiError(
-        403,
-        "demo_locked",
-        message || "Demo accounts cannot be changed",
       );
     default: {
       const codeForStatus: Record<number, ApiError["code"]> = {
@@ -164,8 +158,10 @@ export async function updateAccountName(
   auth: Auth,
   headers: Headers,
   user: SessionUser,
+  demo: boolean,
   name: string,
 ): Promise<SessionUser> {
+  assertChangeable(demo, user.email);
   try {
     await auth.api.updateUser({ body: { name }, headers });
     return { ...user, name };
@@ -181,9 +177,7 @@ export async function changeAccountPassword(
   demo: boolean,
   input: { currentPassword: string; newPassword: string; token?: boolean },
 ): Promise<{ token?: string; cookies: string[] }> {
-  if (demo && isDemoAccount(user.email)) {
-    throw new ApiError(403, "demo_locked", "Demo accounts cannot be changed");
-  }
+  assertChangeable(demo, user.email);
   try {
     const { response, headers: outHeaders } = await auth.api.changePassword({
       body: {
