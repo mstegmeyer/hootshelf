@@ -1,3 +1,5 @@
+import { router, useIsFocused } from "expo-router";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { nearestRate, rateRange } from "../../data/player-settings.ts";
@@ -17,6 +19,10 @@ export function SpeedSheet() {
   const { t } = useTranslation("audiobooks");
   const format = useFormat();
   const session = usePlayerSession();
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!session && focused) router.back();
+  }, [session, focused]);
   if (!session) return null;
   const { rate } = session;
   const label = (value: number) => `${format.number(value)}×`;
