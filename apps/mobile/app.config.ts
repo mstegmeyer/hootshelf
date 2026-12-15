@@ -348,7 +348,7 @@ const config: ExpoConfig = {
   name: "Hootshelf",
   slug: "hootshelf",
   scheme: "hootshelf",
-  version: "0.4.1",
+  version: "0.5.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
   icon: "./assets/icon.png",
