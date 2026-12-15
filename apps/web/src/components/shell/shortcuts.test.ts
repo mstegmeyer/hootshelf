@@ -13,7 +13,7 @@ function press(key: string, changes: Partial<KeyPress> = {}): KeyPress {
     repeat: false,
     defaultPrevented: false,
     target: body,
-    dialogOpen: false,
+    overlayOpen: false,
     ...changes,
   };
 }
@@ -54,10 +54,11 @@ describe("shortcutFor", () => {
     expect(shortcutFor(press("j", { target: editable }), open)).toBeNull();
   });
 
-  it("never fires inside an open dialog", () => {
-    const dialogOpen = true;
-    expect(shortcutFor(press("/", { dialogOpen }), open)).toBeNull();
-    expect(shortcutFor(press(" ", { dialogOpen }), open)).toBeNull();
+  it("never fires inside an open dialog, menu or listbox", () => {
+    const overlayOpen = true;
+    for (const key of ["/", " ", "k", "j", "l", "ArrowLeft", "ArrowRight"]) {
+      expect(shortcutFor(press(key, { overlayOpen }), open)).toBeNull();
+    }
   });
 
   it("never fires with a modifier held", () => {

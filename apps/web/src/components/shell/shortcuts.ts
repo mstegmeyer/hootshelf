@@ -14,8 +14,8 @@ export type KeyPress = {
   defaultPrevented: boolean;
   /** The element that has the focus (the event's target). */
   target: { tagName: string; isContentEditable: boolean } | null;
-  /** Whether a dialog is open anywhere on the page. */
-  dialogOpen: boolean;
+  /** Whether a dialog, menu or listbox is open anywhere on the page. */
+  overlayOpen: boolean;
 };
 
 export type ShortcutContext = {
@@ -37,7 +37,7 @@ export function shortcutFor(
   if (target) {
     if (typing.has(target.tagName) || target.isContentEditable) return null;
   }
-  if (press.dialogOpen) return null;
+  if (press.overlayOpen) return null;
   const key = press.key.length === 1 ? press.key.toLowerCase() : press.key;
   // Some layouts need Shift for `/` (and then Shift+/ is `?`), so `/` counts
   // whatever Shift does; `?` keeps its meaning.
@@ -66,6 +66,9 @@ export function keyPressOf(event: KeyboardEvent): KeyPress {
     repeat: event.repeat,
     defaultPrevented: event.defaultPrevented,
     target,
-    dialogOpen: document.querySelector('[role="dialog"]') !== null,
+    overlayOpen:
+      document.querySelector(
+        '[role="dialog"], [role="menu"], [role="listbox"]',
+      ) !== null,
   };
 }
