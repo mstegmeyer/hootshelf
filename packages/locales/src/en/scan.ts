@@ -17,6 +17,9 @@ const scan = {
   done: "Done",
   denied:
     "Hootshelf may not use the camera. To scan, allow camera access for Hootshelf in the iOS Settings app.",
+  deniedAndroid:
+    "Hootshelf may not use the camera. To scan, allow camera access for Hootshelf.",
+  allowCamera: "Allow camera",
   unavailable: "This device has no camera to scan with.",
   openSettings: "Open Settings",
   offline: {

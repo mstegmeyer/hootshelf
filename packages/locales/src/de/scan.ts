@@ -19,6 +19,9 @@ export default {
   done: "Fertig",
   denied:
     "Hootshelf darf die Kamera nicht verwenden. Um zu scannen, erlaube Hootshelf den Kamerazugriff in der Einstellungen-App von iOS.",
+  deniedAndroid:
+    "Hootshelf darf die Kamera nicht verwenden. Um zu scannen, erlaube Hootshelf den Kamerazugriff.",
+  allowCamera: "Kamera erlauben",
   unavailable: "Dieses Gerät hat keine Kamera zum Scannen.",
   openSettings: "Einstellungen öffnen",
   offline: {

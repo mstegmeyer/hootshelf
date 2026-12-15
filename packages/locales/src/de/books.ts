@@ -25,6 +25,8 @@ export default {
     coverFromCamera: "Foto aufnehmen",
     cameraDenied:
       "Hootshelf darf die Kamera nicht verwenden. Erlaube Hootshelf den Kamerazugriff in der Einstellungen-App von iOS.",
+    cameraDeniedAndroid:
+      "Hootshelf darf die Kamera nicht verwenden. Erlaube Hootshelf den Kamerazugriff.",
     isbnInvalid: "Eine der ISBNs ist ungültig. Bitte prüfe die Ziffern.",
     imageInvalid: "Diese Datei ist kein lesbares Bild.",
     sortAs: "Sortieren als",
