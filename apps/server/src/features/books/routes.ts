@@ -1,5 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { maxDuration, normalizeIsbn } from "@hootshelf/core";
+import {
+  maxBookBatch,
+  maxDuration,
+  maxPages,
+  normalizeIsbn,
+} from "@hootshelf/core";
 import { limitBody } from "../../api/body-limit.ts";
 import { ApiError } from "../../api/errors.ts";
 import {
@@ -76,7 +81,7 @@ const BookFields = z.object({
   subtitle: Text(500),
   authors: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
   description: Text(10_000),
-  pageCount: z.number().int().min(1).max(100_000).nullable().optional(),
+  pageCount: z.number().int().min(1).max(maxPages).nullable().optional(),
   duration: z
     .number()
     .int()
@@ -325,7 +330,7 @@ const LibraryQuery = PaginationQuery.extend({
   sort: z.enum(["added", "title", "author"]).optional(),
 });
 
-const BookIds = z.array(z.string()).min(1).max(500);
+const BookIds = z.array(z.string()).min(1).max(maxBookBatch);
 
 const BookParams = z.object({ id: z.string() });
 const CopyParams = z.object({ id: z.string(), copyId: z.string() });

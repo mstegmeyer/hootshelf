@@ -8,7 +8,11 @@
 
 import {
   dayEntry,
+  maxBookBatch,
+  maxContactName,
   maxDuration,
+  maxLoanNote,
+  maxPages,
   maxReviewNote,
   raisesProgress,
   startsNewReadThrough,
@@ -100,7 +104,7 @@ const isDay = (value: string) => {
 };
 
 const isPage = (value: number, min: number) =>
-  Number.isInteger(value) && value >= min && value <= 100_000;
+  Number.isInteger(value) && value >= min && value <= maxPages;
 
 const isTime = (value: number) =>
   Number.isInteger(value) && value >= 0 && value <= maxDuration;
@@ -889,8 +893,8 @@ export function lendCopy(
   const name = "name" in input.contact ? input.contact.name.trim() : null;
   check(
     isDay(input.startedOn) &&
-      (note?.length ?? 0) <= 500 &&
-      (name === null || (name.length > 0 && name.length <= 100)),
+      (note?.length ?? 0) <= maxLoanNote &&
+      (name === null || (name.length > 0 && name.length <= maxContactName)),
   );
   return enqueue(db, actor, (tx) => {
     const found = tx
@@ -1014,7 +1018,7 @@ export function removeBooks(
   input: { bookIds: string[] },
 ) {
   const ids = [...new Set(input.bookIds)];
-  check(ids.length >= 1 && ids.length <= 500);
+  check(ids.length >= 1 && ids.length <= maxBookBatch);
   enqueue(db, actor, (tx) => {
     const found = ids.map((id) => requireBook(tx, id));
     if (lentAmong(tx, ids)) throw new LocalRefusal("copy_lent");

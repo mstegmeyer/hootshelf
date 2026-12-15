@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { maxLoanNote } from "@hootshelf/core";
 import { errors, json } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
@@ -19,7 +20,7 @@ const Day = z.iso.date().openapi({ description: "YYYY-MM-DD" });
 const Note = z
   .string()
   .trim()
-  .max(500)
+  .max(maxLoanNote)
   .transform((value) => value || null)
   .nullable()
   .optional();

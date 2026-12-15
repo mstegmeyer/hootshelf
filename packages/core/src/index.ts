@@ -13,6 +13,12 @@ export {
   languageOptions,
 } from "./languages.ts";
 export { type LendNote, lendNote } from "./lend-note.ts";
+export {
+  maxBookBatch,
+  maxContactName,
+  maxLoanNote,
+  maxPages,
+} from "./limits.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isLongLoan, longLoanDays } from "./loans.ts";
 export {

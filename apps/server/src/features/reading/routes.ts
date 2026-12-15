@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { maxDuration, maxReviewNote } from "@hootshelf/core";
+import { maxDuration, maxPages, maxReviewNote } from "@hootshelf/core";
 import { errors, json } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
@@ -22,7 +22,7 @@ import {
 } from "./service.ts";
 
 const IsoDate = z.iso.date().openapi({ description: "`YYYY-MM-DD`" });
-const PageCount = z.number().int().min(1).max(100_000).optional().openapi({
+const PageCount = z.number().int().min(1).max(maxPages).optional().openapi({
   description: "Saved on the book when it has no page count yet",
 });
 
@@ -329,7 +329,7 @@ export const readingRoutes = createRouter()
           z
             .object({
               date: IsoDate,
-              page: z.number().int().min(0).max(100_000).optional(),
+              page: z.number().int().min(0).max(maxPages).optional(),
               time: z.number().int().min(0).max(maxDuration).optional(),
               pageCount: PageCount,
               duration: Duration,
