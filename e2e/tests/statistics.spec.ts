@@ -190,3 +190,75 @@ test("a month's bar opens the books finished in it", async ({
     page.getByRole("heading", { name: "Stoner", level: 1 }),
   ).toBeVisible();
 });
+
+const box = async (page: Page, name: string) => {
+  const found = await page
+    .getByRole("region", { name, exact: true })
+    .boundingBox();
+  if (!found) throw new Error(`no box for ${name}`);
+  return found;
+};
+
+async function finishRatedBook(page: Page, title: string) {
+  const book = await createBook(page, { title, pageCount: 100, copy: {} });
+  await finishBook(page.request, book.id, today());
+  await rateBook(page.request, book.id, 4);
+}
+
+test("five tiles share a row on a wide window", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the wide layout is the desktop's");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setupAdmin(page);
+  await finishRatedBook(page, "Stoner");
+  const audio = await createBook(page, {
+    title: "Dune",
+    pageCount: 100,
+    duration: 36_000_000,
+    copy: {},
+  });
+  await setStatus(page.request, audio.id, "reading");
+  await addTimeProgress(page.request, audio.id, today(), 1_800_000);
+
+  await page.goto("/statistics");
+  await expect(tile(page, "Time listened", "30 min")).toBeVisible();
+  await expect(tile(page, "Average rating", "4")).toBeVisible();
+  const tops = await Promise.all(
+    [
+      "Books finished",
+      "Pages read",
+      "Time listened",
+      "From outside the library",
+      "Average rating",
+    ].map(async (name) => (await box(page, name)).y),
+  );
+  expect(new Set(tops.map(Math.round)).size).toBe(1);
+});
+
+test("an odd last tile spans the phone's grid", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "two columns are the phone's");
+  await setupAdmin(page);
+  await finishRatedBook(page, "Stoner");
+
+  // Five tiles: ratings but no listening.
+  await page.goto("/statistics");
+  await expect(tile(page, "Average rating", "4")).toBeVisible();
+  const books = await box(page, "Books finished");
+  const pages = await box(page, "Pages read");
+  const rating = await box(page, "Average rating");
+  expect(rating.x).toBeCloseTo(books.x, 0);
+  expect(rating.x + rating.width).toBeCloseTo(pages.x + pages.width, 0);
+
+  // Seven tiles: listening adds two.
+  const audio = await createBook(page, {
+    title: "Dune",
+    pageCount: 100,
+    duration: 36_000_000,
+    copy: {},
+  });
+  await setStatus(page.request, audio.id, "reading");
+  await addTimeProgress(page.request, audio.id, today(), 1_800_000);
+  await page.reload();
+  await expect(tile(page, "Time listened", "30 min")).toBeVisible();
+  const seven = await box(page, "Average rating");
+  expect(seven.width).toBeCloseTo(rating.width, 0);
+});
