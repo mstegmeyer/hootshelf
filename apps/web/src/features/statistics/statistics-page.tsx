@@ -42,6 +42,13 @@ export function StatisticsPage() {
     stats && perDayDisplay(stats.pagesRead, stats.pagesPerDay, 1);
   const timeDisplay =
     stats && perDayDisplay(stats.timeListened, stats.timePerDay, minuteMs);
+  // Listening and ratings add a tile each: five tiles get their own layout,
+  // four and fewer keep the auto-fit grid.
+  const fiveTiles =
+    stats !== undefined &&
+    stats.timeListened > 0 &&
+    stats.averageRating !== null;
+  const fiveOnly = (classes: string) => (fiveTiles ? classes : undefined);
 
   const me = members.find((m) => m.id === session?.user.id);
   const choices = [
@@ -117,7 +124,14 @@ export function StatisticsPage() {
       ) : (
         stats && (
           <div className="flex flex-col gap-3 md:gap-6">
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] md:gap-4">
+            <div
+              className={cn(
+                "grid grid-cols-2 gap-2 md:gap-4",
+                fiveTiles
+                  ? "md:grid-cols-6 min-[1376px]:grid-cols-5"
+                  : "md:grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))]",
+              )}
+            >
               <Tile
                 label={t("tiles.booksFinished")}
                 value={format.number(stats.booksFinished)}
@@ -127,6 +141,7 @@ export function StatisticsPage() {
                       ?.books ?? 0,
                   year: year - 1,
                 })}
+                className={fiveOnly("md:col-span-2 min-[1376px]:col-span-1")}
               />
               <Tile
                 label={t("tiles.pagesRead")}
@@ -140,6 +155,7 @@ export function StatisticsPage() {
                         })
                       : undefined
                 }
+                className={fiveOnly("md:col-span-2 min-[1376px]:col-span-1")}
               />
               <Tile
                 label={t("tiles.pagesPerDay")}
@@ -164,6 +180,9 @@ export function StatisticsPage() {
                             })
                           : undefined
                     }
+                    className={fiveOnly(
+                      "md:col-span-2 min-[1376px]:col-span-1",
+                    )}
                   />
                   <Tile
                     label={t("tiles.timePerDay")}
@@ -180,12 +199,16 @@ export function StatisticsPage() {
                 label={t("tiles.outside")}
                 value={format.number(stats.notInLibrary)}
                 note={t("tiles.ofBooks", { count: stats.booksFinished })}
+                className={fiveOnly("md:col-span-3 min-[1376px]:col-span-1")}
               />
               {stats.averageRating !== null && (
                 <Tile
                   label={t("tiles.averageRating")}
                   value={format.number(stats.averageRating)}
                   note={t("tiles.outOfFive")}
+                  className={fiveOnly(
+                    "max-md:col-span-2 md:col-span-3 min-[1376px]:col-span-1",
+                  )}
                 />
               )}
             </div>
