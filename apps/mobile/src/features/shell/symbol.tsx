@@ -5,6 +5,7 @@ import { colors } from "../../theme.ts";
 const androidSymbols = {
   "chevron.backward": "arrow_back",
   xmark: "close",
+  "arrow.clockwise": "refresh",
   "list.bullet": "toc",
   magnifyingglass: "search",
   checkmark: "check",

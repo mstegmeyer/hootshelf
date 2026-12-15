@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { RefreshCw } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -17,6 +19,7 @@ import {
   useBookErrorMessage,
 } from "./book-form";
 import { type BookDetail, refreshCatalogue, uploadCover } from "./queries";
+import { UpdateFromCatalogueDialog } from "./update-dialog";
 
 export function EditBookDialog({
   book,
@@ -30,6 +33,7 @@ export function EditBookDialog({
   const { t } = useTranslation(["books", "common"]);
   const queryClient = useQueryClient();
   const bookErrorMessage = useBookErrorMessage();
+  const [confirmingReload, setConfirmingReload] = useState(false);
 
   const save = useMutation({
     mutationFn: async (input: {
@@ -118,8 +122,27 @@ export function EditBookDialog({
             <Button type="submit" disabled={save.isPending}>
               {t("common:form.save")}
             </Button>
+            {/* The catalogues are asked by the saved ISBNs. */}
+            {book.isbns.length > 0 && (
+              <Button
+                variant="ghost"
+                disabled={save.isPending}
+                onClick={() => setConfirmingReload(true)}
+                className="text-accent hover:text-accent-hover md:mr-auto md:px-2"
+              >
+                <RefreshCw aria-hidden size={16} />
+                {t("update.action")}
+              </Button>
+            )}
           </DialogFooter>
         </BookForm>
+        <UpdateFromCatalogueDialog
+          bookId={book.id}
+          open={confirmingReload}
+          onOpenChange={setConfirmingReload}
+          // The form still shows the old details; saving would bring them back.
+          onUpdated={() => onOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   );

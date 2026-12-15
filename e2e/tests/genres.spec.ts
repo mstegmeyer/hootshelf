@@ -228,7 +228,7 @@ test("the statistics break the year's books down by genre", async ({
   await expect(card.getByRole("definition")).toHaveText(["2", "1"]);
 });
 
-test("updating a book from the catalogue", async ({ page }) => {
+test("loading a book's details from the catalogue", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, {
     title: "Kochen",
@@ -239,18 +239,24 @@ test("updating a book from the catalogue", async ({ page }) => {
 
   await page.goto(`/books/${noIsbn.id}`);
   await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Update from the catalogue" }),
-  ).toHaveCount(0);
+  const details = page.getByRole("dialog", { name: "Edit details" });
+  const load = details.getByRole("button", {
+    name: "Load details from the catalogue",
+  });
+  await openBookAction(page, "Edit details");
+  await expect(details).toBeVisible();
+  await expect(load).toHaveCount(0);
 
   await page.goto(`/books/${book.id}`);
-  await openBookAction(page, "Update from the catalogue");
+  await openBookAction(page, "Edit details");
+  await load.click();
   const dialog = page.getByRole("dialog", {
-    name: "Update from the catalogue?",
+    name: "Load details from the catalogue?",
   });
   await expect(dialog).toContainText("will be replaced");
-  await dialog.getByRole("button", { name: "Update" }).click();
+  await dialog.getByRole("button", { name: "Replace" }).click();
   await expect(dialog).toBeHidden();
+  await expect(details).toBeHidden();
 
   await expect(
     page.getByRole("heading", { name: "Kochen mit Bibi Blocksberg" }),

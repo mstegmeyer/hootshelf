@@ -59,10 +59,9 @@ import {
 } from "./queries";
 import { removableBook } from "./removal";
 import { RemoveBooksDialog } from "./remove-books-dialog";
-import { UpdateFromCatalogueDialog } from "./update-dialog";
 
 /** The dialog the book page shows, opened from its header or its "Edit" menu. */
-type BookDialog = "edit" | "update" | "remove";
+type BookDialog = "edit" | "remove";
 
 export function BookPage() {
   const { t } = useTranslation("books");
@@ -108,11 +107,6 @@ export function BookPage() {
             <DropdownMenuItem onSelect={() => setDialog("edit")}>
               {t("page.editDetails")}
             </DropdownMenuItem>
-            {book.isbns.length > 0 && (
-              <DropdownMenuItem onSelect={() => setDialog("update")}>
-                {t("update.action")}
-              </DropdownMenuItem>
-            )}
             <DropdownMenuItem
               onSelect={() => setDialog("remove")}
               className="text-danger data-[highlighted]:text-danger"
@@ -145,13 +139,6 @@ export function BookPage() {
         open={dialog === "edit"}
         onOpenChange={dialogOpenChange("edit")}
       />
-      {book.isbns.length > 0 && (
-        <UpdateFromCatalogueDialog
-          bookId={book.id}
-          open={dialog === "update"}
-          onOpenChange={dialogOpenChange("update")}
-        />
-      )}
       <RemoveBooksDialog
         books={[removableBook(book)]}
         open={dialog === "remove"}
@@ -312,15 +299,6 @@ function BookActions({
       >
         {t("page.editDetails")}
       </Button>
-      {book.isbns.length > 0 && (
-        <Button
-          variant="secondary"
-          onClick={() => onOpen("update")}
-          className={cn(headerButton, "max-md:hidden")}
-        >
-          {t("update.action")}
-        </Button>
-      )}
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={t("remove.more")}

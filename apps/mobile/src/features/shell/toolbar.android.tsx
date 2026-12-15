@@ -15,7 +15,6 @@ import { type MenuItem, presentMenu } from "./action-menu-host.android.tsx";
 const symbols: Record<string, AndroidSymbol> = {
   plus: "add",
   "line.3.horizontal.decrease": "filter_list",
-  "arrow.clockwise": "refresh",
   "person.crop.circle": "account_circle",
   "wifi.slash": "wifi_off",
   "clock.arrow.circlepath": "schedule",

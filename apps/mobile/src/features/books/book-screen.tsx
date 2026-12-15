@@ -130,92 +130,42 @@ export function BookPage({
   );
 }
 
-/** What the book page's top bar does, wherever its buttons are. */
-function useBookActions(book: BookDetail) {
-  const { t } = useTranslation(["books", "common"]);
+/** "Edit", the book page's button in the navigation bar or in a pane. */
+function useEditBook(book: BookDetail) {
   const pathname = usePathname();
   const reachable = useServerReachable();
-  const errorMessage = useErrorMessage();
-  const update = useMutation({
-    mutationFn: async () => {
-      await callServer((api) =>
-        api.books[":id"].lookup.$post({ param: { id: book.id } }),
-      );
-      await refresh();
-    },
-    onError: (error) => {
-      const code = errorCode(error);
-      Alert.alert(
-        code === "metadata_not_found"
-          ? t("update.notFound")
-          : code === "metadata_unavailable"
-            ? t("lookup.unavailable")
-            : errorMessage(error),
-      );
-    },
-  });
-  // It replaces what people may have corrected by hand.
-  const confirmUpdate = () =>
-    Alert.alert(t("update.title"), t("update.text"), [
-      { text: t("common:form.cancel"), style: "cancel" },
-      { text: t("update.submit"), onPress: () => update.mutate() },
-    ]);
-
-  const edit = () =>
-    router.push({
-      pathname: "/edit-book",
-      params: { bookId: book.id, from: pathname },
-    });
-
   return {
-    canUpdate: book.isbns.length > 0,
-    updateDisabled: !reachable || update.isPending,
-    confirmUpdate,
-    editDisabled: !reachable,
-    edit,
+    disabled: !reachable,
+    edit: () =>
+      router.push({
+        pathname: "/edit-book",
+        params: { bookId: book.id, from: pathname },
+      }),
   };
 }
 
-/** "Update from the catalogue" and "Edit" in the navigation bar, as the web's top bar at phone width. */
+/** "Edit" in the navigation bar, as the web's top bar at phone width. */
 function BookToolbar({ book }: { book: BookDetail }) {
   const { t } = useTranslation("books");
-  const actions = useBookActions(book);
+  const { disabled, edit } = useEditBook(book);
 
   return (
     <Toolbar placement="right">
-      <Toolbar.Button
-        icon="arrow.clockwise"
-        accessibilityLabel={t("update.action")}
-        hidden={!actions.canUpdate}
-        disabled={actions.updateDisabled}
-        onPress={actions.confirmUpdate}
-      />
-      <Toolbar.Button disabled={actions.editDisabled} onPress={actions.edit}>
+      <Toolbar.Button disabled={disabled} onPress={edit}>
         {t("page.edit")}
       </Toolbar.Button>
     </Toolbar>
   );
 }
 
-/** The same two buttons in a pane, which has no navigation bar of its own. */
+/** The same button in a pane, which has no navigation bar of its own. */
 function PaneButtons({ book }: { book: BookDetail }) {
   const { t } = useTranslation("books");
-  const actions = useBookActions(book);
+  const { disabled, edit } = useEditBook(book);
 
   return (
     <View style={styles.paneButtons}>
-      {actions.canUpdate && (
-        <TextButton
-          label={t("update.action")}
-          disabled={actions.updateDisabled}
-          onPress={actions.confirmUpdate}
-        />
-      )}
-      <TextButton
-        label={t("page.edit")}
-        disabled={actions.editDisabled}
-        onPress={actions.edit}
-      />
+      <TextButton label={t("page.edit")} disabled={disabled} onPress={edit} />
     </View>
   );
 }
@@ -547,11 +497,7 @@ const styles = StyleSheet.create({
   columns: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
   column: { flex: 1, gap: 24 },
   remove: { alignItems: "flex-start" },
-  paneButtons: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    columnGap: 16,
-  },
+  paneButtons: { flexDirection: "row", justifyContent: "flex-end" },
   headerBlock: { gap: 16 },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
   coverColumn: { width: 108, alignItems: "center", gap: 2 },

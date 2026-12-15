@@ -14,18 +14,19 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { updateFromCatalogue } from "./queries";
 
 /**
- * "Update from the catalogue", after a confirmation: it replaces what people
- * may have corrected by hand. The book page opens it from its header button
- * or, at phone width, from the "Edit" menu.
+ * "Load details from the catalogue" in "Edit details", after a confirmation:
+ * it replaces what people may have corrected by hand, at once.
  */
 export function UpdateFromCatalogueDialog({
   bookId,
   open,
   onOpenChange,
+  onUpdated,
 }: {
   bookId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onUpdated: () => void;
 }) {
   const { t } = useTranslation(["books", "common"]);
   const queryClient = useQueryClient();
@@ -35,6 +36,7 @@ export function UpdateFromCatalogueDialog({
     onSuccess: async () => {
       await invalidate(queryClient, "bookMetadata");
       onOpenChange(false);
+      onUpdated();
     },
   });
   const code = update.error instanceof ApiError ? update.error.code : null;
