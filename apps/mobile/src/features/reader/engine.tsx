@@ -32,6 +32,10 @@ function parseLocator(json: string): Locator | null {
   }
 }
 
+// Readium's own line height is 1.2 and its margins 1, within 1–2 and 0–4.
+const lineHeights = { wider: 1.5, widest: 1.8 } as const;
+const pageMargins = { narrow: 0.5, wide: 2 } as const;
+
 function preferencesFor(look: Look) {
   return {
     scroll: false,
@@ -42,6 +46,12 @@ function preferencesFor(look: Look) {
     textColor: look.ink,
     ...(look.typeface === "literata" && { fontFamily: "Literata" }),
     ...(look.typeface === "system" && { fontFamily: "system-ui" }),
+    // Readium applies a line height only with the publisher's styles off.
+    ...(look.lineSpacing !== "book" && {
+      publisherStyles: false,
+      lineHeight: lineHeights[look.lineSpacing],
+    }),
+    ...(look.margins !== "book" && { pageMargins: pageMargins[look.margins] }),
   };
 }
 

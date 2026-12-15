@@ -32,6 +32,10 @@ export default {
   themes: { light: "Hell", sepia: "Sepia", dark: "Dunkel", auto: "Auto" },
   typeface: "Schrift",
   typefaces: { book: "Wie im Buch", literata: "Literata", system: "System" },
+  lineSpacing: "Zeilenabstand",
+  lineSpacings: { book: "Wie im Buch", wider: "Größer", widest: "Am größten" },
+  margins: "Ränder",
+  marginOptions: { narrow: "Schmal", book: "Wie im Buch", wide: "Breit" },
   position: "Stelle im Buch",
   question: {
     start: "Liest du dieses Buch?",

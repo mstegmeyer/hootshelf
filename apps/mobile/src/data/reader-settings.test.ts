@@ -14,16 +14,22 @@ test("starts with the defaults", () => {
     textSize: 1,
     theme: "light",
     typeface: "book",
+    lineSpacing: "book",
+    margins: "book",
   });
 });
 test("keeps what was chosen", () => {
   const db = localCopy();
   saveReaderSettings(db, { theme: "sepia" });
   saveReaderSettings(db, { textSize: 1.3 });
+  saveReaderSettings(db, { lineSpacing: "widest" });
+  saveReaderSettings(db, { margins: "narrow" });
   expect(readerSettings(db)).toEqual({
     textSize: 1.3,
     theme: "sepia",
     typeface: "book",
+    lineSpacing: "widest",
+    margins: "narrow",
   });
 });
 test("rounds and limits the text size", () => {
@@ -41,13 +47,16 @@ test("falls back per field on stored values it does not know", () => {
   db.insert(setting)
     .values({
       key: "reader",
-      value: '{"textSize":"big","theme":"neon","typeface":"literata"}',
+      value:
+        '{"textSize":"big","theme":"neon","typeface":"literata","lineSpacing":"double","margins":"wide"}',
     })
     .run();
   expect(readerSettings(db)).toEqual({
     textSize: 1,
     theme: "light",
     typeface: "literata",
+    lineSpacing: "book",
+    margins: "wide",
   });
   db.update(setting).set({ value: "not json" }).run();
   expect(readerSettings(db)).toEqual(defaultReaderSettings);

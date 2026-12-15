@@ -30,6 +30,10 @@ const reader = {
   themes: { light: "Light", sepia: "Sepia", dark: "Dark", auto: "Auto" },
   typeface: "Typeface",
   typefaces: { book: "Book's own", literata: "Literata", system: "System" },
+  lineSpacing: "Line spacing",
+  lineSpacings: { book: "As in the book", wider: "Wider", widest: "Widest" },
+  margins: "Margins",
+  marginOptions: { narrow: "Narrow", book: "As in the book", wide: "Wide" },
   position: "Position in the book",
   question: {
     start: "Are you reading this book?",

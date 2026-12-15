@@ -73,12 +73,21 @@ export function ReaderScreen() {
 
   const { palette, theme, settings } = useReaderLook();
   const columns = readerColumns(usePaneWidth());
-  const { textSize, typeface } = settings;
+  const { textSize, typeface, lineSpacing, margins } = settings;
   const { page, ink } = palette;
   // The engine sends its preferences to the native view whenever this changes.
   const look = useMemo<Look>(
-    () => ({ textSize, theme, page, ink, typeface, columns }),
-    [textSize, theme, page, ink, typeface, columns],
+    () => ({
+      textSize,
+      theme,
+      page,
+      ink,
+      typeface,
+      lineSpacing,
+      margins,
+      columns,
+    }),
+    [textSize, theme, page, ink, typeface, lineSpacing, margins, columns],
   );
   const [firstColumns] = useState<1 | 2>(columns);
   const session = useReaderSession();
@@ -115,13 +124,13 @@ export function ReaderScreen() {
     return () => listener.remove();
   }, []);
   useEffect(() => updateReaderSession({ columns }), [columns]);
-  // A relayout (text size, typeface or the room on screen) makes the engine
+  // A relayout (text size, typeface, line spacing, margins or the room on screen) makes the engine
   // report a place that is not a page turn.
   const [size, setSize] = useState<{ width: number; height: number } | null>(
     null,
   );
   const reflowKey = size
-    ? `${textSize}|${typeface}|${columns}|${size.width}|${size.height}`
+    ? `${textSize}|${typeface}|${lineSpacing}|${margins}|${columns}|${size.width}|${size.height}`
     : null;
   const shownReflow = useRef<string | null>(null);
   useEffect(() => {
