@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import {
   allowMobileData,
+  bytesInPlace,
   classifyDownloadError,
   type DownloadPlan,
   type DownloadTarget,
@@ -17,11 +18,14 @@ import {
   keptAudiobookPartNames,
   listDownloads,
   mobileDataAllowed,
+  namesOnDisk,
   opensHere,
   planAutomaticDownloads,
   pruneMissingDownloads,
   recordDownload,
+  sweepDeletions,
   tracksToFetch,
+  transferProgress,
   withoutHeld,
 } from "./downloads.ts";
 import { savePosition } from "./positions.ts";
@@ -833,5 +837,54 @@ describe("classifying download transfer errors", () => {
       ),
     ).toBe("unreachable");
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});
+
+describe("the download folder's decisions", () => {
+  test("namesOnDisk tells files from folders", () => {
+    const { files, folders } = namesOnDisk([
+      { name: "a.epub", isFolder: false },
+      { name: "b", isFolder: true },
+      { name: "c.part", isFolder: false },
+    ]);
+    expect([...files]).toEqual(["a.epub", "c.part"]);
+    expect([...folders]).toEqual(["b"]);
+  });
+
+  test("sweepDeletions keeps downloads, wanted part folders and running parts only", () => {
+    expect(
+      sweepDeletions(
+        ["a.epub", "b", "b.part", "c.part", "d.epub.1.part", "stray.tmp"],
+        {
+          downloaded: new Set(["a.epub", "b"]),
+          audiobookParts: new Set(["b.part"]),
+          transferParts: ["d.epub.1.part"],
+        },
+      ),
+    ).toEqual(["c.part", "stray.tmp"]);
+  });
+
+  test("sweepDeletions deletes everything when nothing is wanted", () => {
+    expect(
+      sweepDeletions(["x", "y"], {
+        downloaded: new Set(),
+        audiobookParts: new Set(),
+        transferParts: [],
+      }),
+    ).toEqual(["x", "y"]);
+  });
+
+  test("transferProgress rounds to hundredths, caps at 1 and is 0 without a total", () => {
+    expect(transferProgress(1, 3)).toBe(0.33);
+    expect(transferProgress(5, 4)).toBe(1);
+    expect(transferProgress(5, 0)).toBe(0);
+    expect(transferProgress(0, 10)).toBe(0);
+  });
+
+  test("bytesInPlace counts the tracks that need no fetch", () => {
+    const tracks = [{ size: 10 }, { size: 20 }, { size: 30 }];
+    expect(bytesInPlace(tracks, [tracks[1]!])).toBe(40);
+    expect(bytesInPlace(tracks, [])).toBe(60);
+    expect(bytesInPlace(tracks, tracks)).toBe(0);
   });
 });

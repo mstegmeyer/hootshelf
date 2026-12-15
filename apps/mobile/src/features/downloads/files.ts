@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { createApi } from "../../data/api.ts";
 import { getAudiobook } from "../../data/audiobooks.ts";
 import {
+  bytesInPlace,
   classifyDownloadError,
   type DiskTrackEntry,
   type DownloadTarget,
@@ -15,9 +16,12 @@ import {
   findDownload,
   forgetDownload,
   keptAudiobookPartNames,
+  namesOnDisk,
   pruneMissingDownloads,
   recordDownload,
+  sweepDeletions,
   tracksToFetch,
+  transferProgress,
 } from "../../data/downloads.ts";
 import { localDb } from "../../local-db.ts";
 import { excludeFromBackup } from "./backup";
@@ -105,29 +109,30 @@ function sweepFolder(userId: string) {
   swept = true;
   try {
     const entries = folder.list();
-    const files = new Set(
-      entries
-        .filter((entry): entry is File => entry instanceof File)
-        .map((entry) => entry.name),
-    );
-    const dirs = new Set(
-      entries
-        .filter((entry): entry is Directory => entry instanceof Directory)
-        .map((entry) => entry.name),
+    const { files, folders } = namesOnDisk(
+      entries.map((entry) => ({
+        name: entry.name,
+        isFolder: entry instanceof Directory,
+      })),
     );
     pruneMissingDownloads(localDb, {
       hasFile: (name) => files.has(name),
-      hasFolder: (name) => dirs.has(name),
+      hasFolder: (name) => folders.has(name),
     });
-    const keep = downloadedFileNames(localDb);
-    for (const name of keptAudiobookPartNames(localDb, userId, {
-      opensPdf: process.env.EXPO_OS === "ios",
-    })) {
-      if (dirs.has(name)) keep.add(name);
-    }
-    for (const { part } of transfers.values()) keep.add(part);
+    const doomed = new Set(
+      sweepDeletions(
+        entries.map((entry) => entry.name),
+        {
+          downloaded: downloadedFileNames(localDb),
+          audiobookParts: keptAudiobookPartNames(localDb, userId, {
+            opensPdf: process.env.EXPO_OS === "ios",
+          }),
+          transferParts: [...transfers.values()].map(({ part }) => part),
+        },
+      ),
+    );
     for (const entry of entries) {
-      if (!keep.has(entry.name)) deleteIfThere(entry);
+      if (doomed.has(entry.name)) deleteIfThere(entry);
     }
   } catch {
     // Left for the next launch.
@@ -298,10 +303,7 @@ async function transferFile(
         signal: transfer.controller.signal,
         onProgress: ({ bytesWritten, totalBytes }) => {
           const total = totalBytes > 0 ? totalBytes : file.size;
-          const progress =
-            total > 0
-              ? Math.min(1, Math.round((bytesWritten / total) * 100) / 100)
-              : 0;
+          const progress = transferProgress(bytesWritten, total);
           if (progress === transfer.progress) return;
           transfer.progress = progress;
           notify();
@@ -367,12 +369,9 @@ async function transferAudiobook(
       await entriesWithHashes(partFolder.list()),
     );
     const total = audiobook.size > 0 ? audiobook.size : file.size;
-    let received =
-      audiobook.tracks.reduce((sum, { size }) => sum + size, 0) -
-      missing.reduce((sum, { size }) => sum + size, 0);
+    let received = bytesInPlace(audiobook.tracks, missing);
     const report = (bytes: number) => {
-      const progress =
-        total > 0 ? Math.min(1, Math.round((bytes / total) * 100) / 100) : 0;
+      const progress = transferProgress(bytes, total);
       if (progress === transfer.progress) return;
       transfer.progress = progress;
       notify();

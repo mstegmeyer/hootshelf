@@ -371,6 +371,52 @@ export function extraTrackFiles(
   return entryNames.filter((name) => !expected.has(name));
 }
 
+/** What is in the downloads folder, by name: files and folders apart. */
+export function namesOnDisk(
+  entries: readonly { name: string; isFolder: boolean }[],
+) {
+  return {
+    files: new Set(entries.filter((e) => !e.isFolder).map((e) => e.name)),
+    folders: new Set(entries.filter((e) => e.isFolder).map((e) => e.name)),
+  };
+}
+
+/**
+ * The entries of the downloads folder the launch sweep deletes: everything
+ * that is not a downloaded file, a wanted audiobook's part folder or the part
+ * of a running transfer.
+ */
+export function sweepDeletions(
+  entryNames: readonly string[],
+  keep: {
+    downloaded: ReadonlySet<string>;
+    audiobookParts: ReadonlySet<string>;
+    transferParts: readonly string[];
+  },
+): string[] {
+  const kept = new Set([
+    ...keep.downloaded,
+    ...keep.audiobookParts,
+    ...keep.transferParts,
+  ]);
+  return entryNames.filter((name) => !kept.has(name));
+}
+
+/** How far a transfer is, 0 to 1 in hundredths; 0 while the total is unknown. */
+export function transferProgress(bytes: number, total: number) {
+  return total > 0 ? Math.min(1, Math.round((bytes / total) * 100) / 100) : 0;
+}
+
+/** The bytes of the tracks already in place, that is those not still to fetch. */
+export function bytesInPlace(
+  tracks: readonly Pick<TrackFile, "size">[],
+  missing: readonly Pick<TrackFile, "size">[],
+) {
+  const sum = (list: readonly Pick<TrackFile, "size">[]) =>
+    list.reduce((total, { size }) => total + size, 0);
+  return sum(tracks) - sum(missing);
+}
+
 /**
  * Reconciles the `download` table against what is on disk: deletes any
  * non-declined row whose expected file or audiobook folder is missing, and
