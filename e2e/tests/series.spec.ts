@@ -199,3 +199,110 @@ test("the sheet names the series order and Recently added can be chosen", async 
     .click();
   await expect(books).toContainText(["The Fellowship", "The Hobbit"]);
 });
+
+test("a series is renamed from the library and the book page shows the new name", async ({
+  page,
+}) => {
+  const id = await seedMiddleEarth(page);
+  await page.goto(`/library?series=${id}`);
+
+  await page.getByRole("button", { name: "More for Middle-earth" }).click();
+  await page.getByRole("menuitem", { name: "Rename…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename Middle-earth" });
+  await dialog.getByLabel("Name").fill("Lord of the Rings");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Lord of the Rings" }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: /The Hobbit/ }).click();
+  await expect(page.getByText("Book 1 of Lord of the Rings")).toBeVisible();
+});
+
+test("renaming a series to another series's name shows the error and keeps the dialog", async ({
+  page,
+}) => {
+  const id = await seedMiddleEarth(page);
+  const other = await page.request.post("/api/v1/series", {
+    data: { name: "Discworld" },
+  });
+  expect(other.status()).toBe(201);
+  await page.goto(`/library?series=${id}`);
+
+  await page.getByRole("button", { name: "More for Middle-earth" }).click();
+  await page.getByRole("menuitem", { name: "Rename…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename Middle-earth" });
+  await dialog.getByLabel("Name").fill("discworld");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(
+    dialog.getByText("There is already a series with this name."),
+  ).toBeVisible();
+  await expect(dialog).toBeVisible();
+});
+
+test("a series with books cannot be deleted from the menu", async ({
+  page,
+}) => {
+  const id = await seedMiddleEarth(page);
+  await page.goto(`/library?series=${id}`);
+
+  await page.getByRole("button", { name: "More for Middle-earth" }).click();
+  await expect(page.getByRole("menuitem", { name: "Rename…" })).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Delete series" }),
+  ).toHaveCount(0);
+});
+
+test("an empty series is chosen in the filter, deleted and gone from the Series field", async ({
+  page,
+  isMobile,
+}) => {
+  await seedMiddleEarth(page);
+  const created = await page.request.post("/api/v1/series", {
+    data: { name: "Hobbits" },
+  });
+  expect(created.status()).toBe(201);
+  await page.goto("/library");
+
+  if (isMobile) {
+    await page.getByRole("button", { name: "Sort and filter" }).click();
+    await page
+      .getByRole("dialog", { name: "Sort and filter" })
+      .getByRole("radio", { name: "Hobbits (no books)" })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Sort and filter" })
+      .getByRole("button", { name: "Done" })
+      .click();
+  } else {
+    await page.getByRole("button", { name: "Series" }).click();
+    await page
+      .getByRole("menuitemradio", { name: "Hobbits (no books)" })
+      .click();
+  }
+  await expect(page.getByRole("heading", { name: "Hobbits" })).toBeVisible();
+  await expect(page.getByText("No books match your search")).toBeVisible();
+
+  await page.getByRole("button", { name: "More for Hobbits" }).click();
+  await page.getByRole("menuitem", { name: "Delete series" }).click();
+  await page
+    .getByRole("dialog", { name: "Delete Hobbits?" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(page).not.toHaveURL(/series=/);
+  await expect(page.getByRole("heading", { name: "Hobbits" })).toBeHidden();
+
+  await page.getByRole("link", { name: /Dune/ }).click();
+  await openBookAction(page, "Edit details");
+  const field = page
+    .getByRole("dialog", { name: "Edit details" })
+    .getByRole("combobox", { name: "Series" });
+  await field.fill("Hobbits");
+  await expect(
+    page.getByRole("option", { name: 'Create "Hobbits"' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: "Hobbits", exact: true }),
+  ).toHaveCount(0);
+});
