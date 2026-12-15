@@ -139,7 +139,7 @@ export function ProgressSheet() {
         />
       )}
       {inTime ? (
-        <View style={styles.pageLine}>
+        <View style={styles.timeLine}>
           <TimeFields
             label={t("progress.time")}
             value={newTime}
@@ -223,6 +223,14 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   pageLine: { flexDirection: "row", alignItems: "baseline", gap: 12 },
+  // The length moves below the fields on a narrow phone.
+  timeLine: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: 12,
+    rowGap: 8,
+  },
   pageInput: {
     width: 132,
     height: 64,

@@ -18,9 +18,10 @@ const partsOf = (value: number | null): Parts => {
 
 /**
  * Hours, minutes and optionally seconds as one time in milliseconds, as the
- * web's time field. `large` is the size of the page field of the progress
- * sheet. `autoFocus` puts the cursor in the hours field; `onSubmit` is what
- * the keyboard's return key does in any of the fields.
+ * web's time field. `large` is for the progress sheet: bigger than a form's
+ * field, and narrow enough for all three to share a line. `autoFocus` puts the
+ * cursor in the hours field; `onSubmit` is what the keyboard's return key does
+ * in any of the fields.
  */
 export function TimeFields({
   label,
@@ -69,9 +70,9 @@ export function TimeFields({
   return (
     <View style={styles.group}>
       <Text style={styles.label}>{label}</Text>
-      <View style={styles.line}>
+      <View style={[styles.line, large && styles.lineLarge]}>
         {units.map(({ key, name, unit }, index) => (
-          <View key={key} style={styles.unit}>
+          <View key={key} style={[styles.unit, large && styles.unitLarge]}>
             <TextInput
               accessibilityLabel={`${label}, ${name}`}
               value={parts[key]}
@@ -112,6 +113,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   unit: { flexDirection: "row", alignItems: "baseline", gap: 6 },
+  lineLarge: { gap: 8 },
+  unitLarge: { gap: 4 },
   input: {
     width: 64,
     height: 44,
@@ -125,13 +128,13 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   large: {
-    width: 84,
-    height: 64,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    width: 56,
+    height: 48,
+    paddingHorizontal: 6,
+    textAlign: "center",
     fontFamily: fonts.title,
-    fontSize: 36,
+    fontSize: 26,
   },
   unitName: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  unitNameLarge: { fontSize: 18, lineHeight: 24 },
+  unitNameLarge: { fontSize: 16, lineHeight: 22 },
 });
