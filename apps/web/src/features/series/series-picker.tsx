@@ -1,7 +1,7 @@
 import { fold } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
 import { cn } from "../../lib/cn";
@@ -36,10 +36,13 @@ export function SeriesField({
 
   const [text, setText] = useState(selectedName);
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const emitted = useRef<SeriesChoice | null>(null);
 
-  // Sync displayed name when series list loads or initial choice changes.
+  // Sync displayed name when series list loads or initial choice changes. A
+  // choice this field emitted itself is skipped: its text is what was typed.
   useEffect(() => {
-    if (value && "id" in value) {
+    if (value && value !== emitted.current && "id" in value) {
       const found = allSeries.find((s) => s.id === value.id);
       if (found) setText(found.name);
     }
@@ -54,12 +57,35 @@ export function SeriesField({
     ? allSeries.find((s) => fold(s.name) === foldedQuery)
     : undefined;
   const canCreate = Boolean(trimmed) && !exactMatch;
+  const listVisible = open && (matches.length > 0 || canCreate);
+  const optionCount = matches.length + (canCreate ? 1 : 0);
+  const optionId = (index: number) => `${listboxId}-${index}`;
+
+  useEffect(() => {
+    if (activeIndex >= 0) {
+      document
+        .getElementById(`${listboxId}-${activeIndex}`)
+        ?.scrollIntoView({ block: "nearest" });
+    }
+  }, [activeIndex, listboxId]);
+
+  const emit = (next: SeriesChoice | null) => {
+    emitted.current = next;
+    onChange(next);
+  };
 
   const choose = (next: SeriesChoice | null, label: string) => {
     setText(label);
-    onChange(next);
+    emit(next);
     if (!next) onPositionChange(null);
     setOpen(false);
+    setActiveIndex(-1);
+  };
+
+  const chooseActive = () => {
+    const item = matches[activeIndex];
+    if (item) choose({ id: item.id }, item.name);
+    else choose({ name: trimmed }, trimmed);
   };
 
   return (
@@ -75,8 +101,13 @@ export function SeriesField({
           <input
             id={inputId}
             role="combobox"
-            aria-expanded={open && (matches.length > 0 || canCreate)}
+            aria-expanded={listVisible}
             aria-controls={listboxId}
+            aria-activedescendant={
+              listVisible && activeIndex >= 0
+                ? optionId(activeIndex)
+                : undefined
+            }
             aria-autocomplete="list"
             autoComplete="off"
             placeholder={t("placeholder")}
@@ -88,20 +119,36 @@ export function SeriesField({
               const nextText = event.target.value;
               setText(nextText);
               setOpen(true);
+              setActiveIndex(-1);
               const nextTrimmed = nextText.trim();
               if (!nextTrimmed) {
-                onChange(null);
+                emit(null);
                 onPositionChange(null);
               } else {
                 const match = allSeries.find(
                   (s) => fold(s.name) === fold(nextTrimmed),
                 );
-                onChange(match ? { id: match.id } : { name: nextTrimmed });
+                emit(match ? { id: match.id } : { name: nextTrimmed });
               }
             }}
             onKeyDown={(event) => {
-              if (event.key === "Escape") {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                if (!listVisible) {
+                  setOpen(true);
+                  return;
+                }
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                setActiveIndex(
+                  (optionCount + activeIndex + step) % optionCount,
+                );
+              } else if (event.key === "Enter" && listVisible) {
+                event.preventDefault();
+                if (activeIndex >= 0) chooseActive();
+              } else if (event.key === "Escape" && listVisible) {
+                event.stopPropagation();
                 setOpen(false);
+                setActiveIndex(-1);
               }
             }}
             className="h-10 w-full min-w-0 rounded-lg border border-control bg-surface pr-8 pl-3 text-ink text-sm placeholder:text-ink-muted"
@@ -117,25 +164,27 @@ export function SeriesField({
             </button>
           )}
         </div>
-        {open && (matches.length > 0 || canCreate) && (
+        {listVisible && (
           <div
             id={listboxId}
             role="listbox"
             className="absolute top-full right-0 left-0 z-30 mt-1 max-h-52 overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg"
           >
-            {matches.map((item) => {
+            {matches.map((item, index) => {
               const selected =
                 value !== null && "id" in value && value.id === item.id;
               return (
                 <button
                   key={item.id}
+                  id={optionId(index)}
                   type="button"
                   role="option"
-                  aria-selected={selected}
+                  aria-selected={index === activeIndex}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => choose({ id: item.id }, item.name)}
                   className={cn(
                     "flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-left text-sm hover:bg-ground",
+                    index === activeIndex && "bg-ground",
                     selected && "font-semibold text-accent",
                   )}
                 >
@@ -145,12 +194,16 @@ export function SeriesField({
             })}
             {canCreate && (
               <button
+                id={optionId(matches.length)}
                 type="button"
                 role="option"
-                aria-selected={false}
+                aria-selected={activeIndex === matches.length}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose({ name: trimmed }, trimmed)}
-                className="flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-2 text-left font-medium text-accent text-sm hover:bg-ground"
+                className={cn(
+                  "flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-2 text-left font-medium text-accent text-sm hover:bg-ground",
+                  activeIndex === matches.length && "bg-ground",
+                )}
               >
                 <Plus aria-hidden size={14} />
                 <span className="truncate">

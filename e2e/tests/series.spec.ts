@@ -51,3 +51,63 @@ test("creating a series from Edit details and viewing it in order with gaps", as
   await expect(items.nth(2)).toContainText("Book 3");
   await expect(items.nth(2)).toContainText("Prisoner of Azkaban");
 });
+
+test("the Series field keeps what is typed when it starts with an existing series", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const res = await page.request.post("/api/v1/series", {
+    data: { name: "Dune" },
+  });
+  expect(res.status()).toBe(201);
+  const book = await createBook(page, { title: "Heretics", copy: {} });
+
+  await page.goto(`/books/${book.id}`);
+  await openBookAction(page, "Edit details");
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  const series = dialog.getByRole("combobox", { name: "Series" });
+  await series.pressSequentially("Dune Chronicles");
+
+  await expect(series).toHaveValue("Dune Chronicles");
+  await expect(
+    dialog.getByRole("option", { name: 'Create "Dune Chronicles"' }),
+  ).toBeVisible();
+});
+
+test("the Series field works from the keyboard and Escape closes its list first", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const res = await page.request.post("/api/v1/series", {
+    data: { name: "Dune" },
+  });
+  expect(res.status()).toBe(201);
+  const book = await createBook(page, { title: "Heretics", copy: {} });
+
+  await page.goto(`/books/${book.id}`);
+  await openBookAction(page, "Edit details");
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  const series = dialog.getByRole("combobox", { name: "Series" });
+
+  // Arrow Down moves to the first option and Enter chooses it without
+  // submitting the form.
+  await series.fill("Du");
+  await series.press("ArrowDown");
+  await expect(dialog.getByRole("option", { name: "Dune" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await series.press("Enter");
+  await expect(series).toHaveValue("Dune");
+  await expect(dialog.getByRole("option")).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+
+  // The first Escape closes the open list, the second the dialog.
+  await series.fill("Du");
+  await expect(dialog.getByRole("option", { name: "Dune" })).toBeVisible();
+  await series.press("Escape");
+  await expect(dialog.getByRole("option")).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await series.press("Escape");
+  await expect(dialog).toBeHidden();
+});

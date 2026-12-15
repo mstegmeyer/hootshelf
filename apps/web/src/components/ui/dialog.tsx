@@ -47,6 +47,18 @@ export function DialogContent({
       <Primitive.Overlay className="fixed inset-0 z-50 bg-scrim/40" />
       <Primitive.Content
         aria-describedby={undefined}
+        onEscapeKeyDown={(event) => {
+          // Radix hears Escape before the field does: an open list (a
+          // combobox) closes first, and a second Escape closes the dialog.
+          const target = event.target;
+          if (
+            target instanceof HTMLElement &&
+            target.getAttribute("role") === "combobox" &&
+            target.getAttribute("aria-expanded") === "true"
+          ) {
+            event.preventDefault();
+          }
+        }}
         onOpenAutoFocus={(event) => {
           if (!initialFocus?.current) return;
           event.preventDefault();
