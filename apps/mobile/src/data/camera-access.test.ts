@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cameraStep } from "./camera-access.ts";
+import { cameraStep, systemAsked } from "./camera-access.ts";
 
 describe("cameraStep", () => {
   it("waits while the permission is not read yet", () => {
@@ -30,6 +30,24 @@ describe("cameraStep", () => {
     );
     expect(cameraStep({ status: "granted", canAskAgain: true })).toBe(
       "granted",
+    );
+  });
+});
+
+describe("systemAsked", () => {
+  const denied = { status: "denied", canAskAgain: false };
+
+  it("counts a denial that took a while as an answer to the dialog", () => {
+    expect(systemAsked(denied, 2000)).toBe(true);
+  });
+
+  it("sees that the system did not ask when the request came back at once", () => {
+    expect(systemAsked(denied, 20)).toBe(false);
+  });
+
+  it("counts a grant as asked however fast it came", () => {
+    expect(systemAsked({ status: "granted", canAskAgain: true }, 20)).toBe(
+      true,
     );
   });
 });

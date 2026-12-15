@@ -1,7 +1,7 @@
 import { CameraView } from "expo-camera";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   type ConnectDetails,
   parseConnectLink,
@@ -22,7 +22,7 @@ export function ScanConnectCode({
   onCancel: () => void;
 }) {
   const { t } = useTranslation("connect");
-  const { step, request } = useCameraAccess();
+  const { step, request, openSettings } = useCameraAccess();
   const [invalid, setInvalid] = useState(false);
   const done = useRef(false);
 
@@ -63,7 +63,7 @@ export function ScanConnectCode({
           ) : (
             <SecondaryButton
               label={t("scanQrSettings")}
-              onPress={() => Linking.openSettings()}
+              onPress={openSettings}
             />
           )}
         </>

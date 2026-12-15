@@ -9,7 +9,6 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
-  Linking,
   Pressable,
   ScrollView,
   StatusBar,
@@ -95,7 +94,7 @@ export function ScanScreen() {
   const errorMessage = useErrorMessage();
   const { count, message } = useAdded();
   const waiting = useLocalData(toAddCount);
-  const { step, request } = useCameraAccess();
+  const { step, request, openSettings } = useCameraAccess();
   const [unavailable, setUnavailable] = useState(false);
   const [ready, setReady] = useState(false);
   const [torch, setTorch] = useState(false);
@@ -268,10 +267,7 @@ export function ScanScreen() {
           (step === "denied-retry" ? (
             <SecondaryButton label={t("allowCamera")} onPress={request} />
           ) : (
-            <SecondaryButton
-              label={t("openSettings")}
-              onPress={() => Linking.openSettings()}
-            />
+            <SecondaryButton label={t("openSettings")} onPress={openSettings} />
           ))}
         {waitingLine}
         {addWithoutScanningWithHint}
