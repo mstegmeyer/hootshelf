@@ -14,10 +14,11 @@ import { audioChapter, audioTrack, bookFile, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
 import { stopBeforeCommit } from "../../test/stop.ts";
+import { movePath } from "../files/move.ts";
 import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
-import { createUpload } from "../uploads/service.ts";
-import { importEntry, readStaged } from "./staged.ts";
-import { movePath, storeAudiobook } from "./store.ts";
+import { createUpload, openUpload } from "../uploads/service.ts";
+import { importEntry, readStaged, type Staged } from "./staged.ts";
+import { storeAudiobook } from "./store.ts";
 
 type File = {
   id: string;
@@ -716,6 +717,98 @@ describe("recovering at startup", () => {
         readFileSync(audioPath("Author, Ada/First", name)),
       );
     }
+  });
+
+  /** Stores `staged` as a new book's audiobook, stopped before the commit, then recovers. */
+  async function stoppedAdd(
+    app: Awaited<ReturnType<typeof setup>>,
+    staged: Staged,
+  ) {
+    const { db, paths, clock, call } = app;
+    const created = await call("/books", "POST", {
+      title: "Stopped",
+      authors: ["Ada Author"],
+      copy: {},
+    });
+    const userId = db.select({ id: user.id }).from(user).get()?.id ?? "";
+    const stop = stopBeforeCommit(db, [paths.audiobookDir]);
+    await expect(
+      storeAudiobook(db, paths, clock, userId, created.body.id, staged),
+    ).rejects.toThrow("Stopped");
+    stop.restore();
+    expect(pendingEntries(db)).toHaveLength(1);
+    expect(existsSync(app.audioPath("Author, Ada/Stopped"))).toBe(true);
+
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await recoverReplacements(db, paths);
+
+    expect(pendingEntries(db)).toEqual([]);
+    expect(existsSync(app.audioPath("Author, Ada"))).toBe(false);
+    expect(db.select().from(bookFile).all()).toEqual([]);
+  }
+
+  it("puts an uploaded audiobook back that stopped before the commit", async () => {
+    const app = await setup();
+    const { db, paths, clock, audioPath } = app;
+    const id = await createUpload(paths, clock);
+    const folder = audioPath("_uploads", id);
+    copyFixture("01 one.mp3", join(folder, "01 one.mp3"));
+    copyFixture("02 two.mp3", join(folder, "02 two.mp3"));
+    const opened = await openUpload(db, paths, id);
+    if (opened.kind !== "audiobook") throw new Error("Not an audiobook");
+    const before = ["01 one.mp3", "02 two.mp3"].map((name) =>
+      readFileSync(join(folder, name)),
+    );
+
+    await stoppedAdd(app, opened.staged);
+
+    expect(readdirSync(folder).sort()).toEqual(["01 one.mp3", "02 two.mp3"]);
+    expect(
+      ["01 one.mp3", "02 two.mp3"].map((name) =>
+        readFileSync(join(folder, name)),
+      ),
+    ).toEqual(before);
+  });
+
+  it("puts an import entry back that stopped before the commit", async () => {
+    const app = await setup();
+    const { db, paths, twoFiles, audioPath } = app;
+    twoFiles("Entry");
+    const entry = audioPath("_import", "Entry");
+    const before = readdirSync(entry)
+      .sort()
+      .map((name) => [name, readFileSync(join(entry, name))] as const);
+    const staged = await readStaged(
+      db,
+      paths,
+      await importEntry(paths, "Entry"),
+    );
+
+    await stoppedAdd(app, staged);
+
+    expect(
+      readdirSync(entry)
+        .sort()
+        .map((name) => [name, readFileSync(join(entry, name))]),
+    ).toEqual(before);
+  });
+
+  it("puts a single-file audiobook back that stopped before the commit", async () => {
+    const app = await setup();
+    const { db, paths, inImport, audioPath } = app;
+    inImport("book.m4b", "Spike Book.m4b");
+    const file = audioPath("_import", "Spike Book.m4b");
+    const before = readFileSync(file);
+    const staged = await readStaged(
+      db,
+      paths,
+      await importEntry(paths, "Spike Book.m4b"),
+    );
+
+    await stoppedAdd(app, staged);
+
+    expect(readFileSync(file)).toEqual(before);
+    expect(readdirSync(audioPath("_import"))).toEqual(["Spike Book.m4b"]);
   });
 
   it("moves an audiobook back whose move stopped before the commit", async () => {

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { deleteMeta, metaWithPrefix, setMeta } from "../../db/meta.ts";
+import { movePath } from "./move.ts";
 
 /**
  * A change of stored files that is not committed yet. Paths are relative to
@@ -19,6 +20,13 @@ export type PendingReplace = {
   fileId: string | null;
   /** Where the new file or folder goes; removed when the change is undone. */
   target: string | null;
+  /**
+   * Set when the target was moved in, not copied, so it may be the only copy:
+   * where it came from, relative to the same root, and the file's name when
+   * only that one file of a folder (the import folder) went to the target.
+   * Undoing moves a complete target back there instead of deleting it.
+   */
+  origin?: { path: string; file?: string };
   /** Where the current file or folder was moved, and where it came from. */
   aside: { path: string; from: string } | null;
 };
@@ -36,10 +44,6 @@ export const audiobookAside = () => `.replaced-${randomUUID()}`;
 /** A free name beside the e-book at `path` for it to step aside to. */
 export const ebookAside = (path: string) =>
   join(dirname(path), `.replaced-${randomUUID()}.tmp`);
-
-/** A free name in `folder` for a copy that becomes `<folder>/…` when complete. */
-export const movingPath = (folder: string) =>
-  join(folder, `.moving-${randomUUID()}`);
 
 /** A free name in `folder` for a temporary e-book file. */
 export const temporaryPath = (folder: string) =>
@@ -78,14 +82,36 @@ async function removeEmptyParent(root: string, path: string) {
 }
 
 /**
+ * Removes what went to `target`, but a moved target that is complete goes
+ * back to its origin: a folder or file shows under its real name only when
+ * whole, so one that exists is the only copy and the origin holds at most
+ * what a cross-device move had not deleted yet. A target that does not exist
+ * leaves the origin untouched.
+ */
+async function removeTarget(
+  root: string,
+  target: string,
+  origin: PendingReplace["origin"],
+) {
+  const moved = origin?.file ? join(target, origin.file) : target;
+  if (origin && existsSync(join(root, moved))) {
+    const back = origin.file ? join(origin.path, origin.file) : origin.path;
+    await rm(join(root, back), { recursive: true, force: true });
+    await mkdir(dirname(join(root, back)), { recursive: true });
+    await movePath(join(root, moved), join(root, back));
+  }
+  await rm(join(root, target), { recursive: true, force: true });
+}
+
+/**
  * Undoes an uncommitted change: what went to the target goes, and the aside
  * returns to where it came from. A target that is the aside's origin while
  * the aside is not there yet still holds the current file and stays.
  */
-async function undo(root: string, { target, aside }: PendingReplace) {
+async function undo(root: string, { target, origin, aside }: PendingReplace) {
   const asideThere = aside !== null && existsSync(join(root, aside.path));
   if (target !== null && (asideThere || target !== aside?.from)) {
-    await rm(join(root, target), { recursive: true, force: true });
+    await removeTarget(root, target, origin);
   }
   if (aside && asideThere) {
     await mkdir(dirname(join(root, aside.from)), { recursive: true });
@@ -146,7 +172,8 @@ export async function recoverReplacements(
     clearPending(db, key);
   }
 
-  // What is left belongs to changes that committed, or holds no only copy.
+  // What is left belongs to changes that committed, or is a copy made to be deleted (a moved audiobook
+  // was put back by its entry's origin above).
   await removeMatching(paths.audiobookDir, audiobookAsideName);
   for (const folder of await foldersIn(paths.ebookDir, 1)) {
     if (folder === paths.ebookDir) continue;
