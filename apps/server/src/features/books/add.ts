@@ -117,7 +117,6 @@ export async function addBook(
       await deleteBookIfUnreferenced(db, paths, bookId);
       throw error;
     }
-    await upload.discard();
   }
   return bookId;
 }

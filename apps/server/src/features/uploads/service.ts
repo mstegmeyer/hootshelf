@@ -38,7 +38,7 @@ import {
   type Upload,
 } from "../books/files.ts";
 import { demoMaxFileBytes } from "../demo/limits.ts";
-import { type AnyFileFormat, safeName } from "../files/common.ts";
+import { safeName } from "../files/common.ts";
 import { imageTypeOf } from "./image-type.ts";
 
 export const maxTrackBytes = 4 * 1024 ** 3;
@@ -507,9 +507,8 @@ export async function discardUpload(paths: Paths, id: string) {
 
 /** An upload to give to a book, read and checked once. */
 export type Pending = {
-  format: AnyFileFormat;
+  /** Attaches the upload's e-book or audiobook to the book, then discards the upload. */
   attach: (bookId: string, replace?: boolean) => Promise<void>;
-  discard: () => Promise<void>;
 };
 
 export async function pendingUpload(
@@ -520,35 +519,40 @@ export async function pendingUpload(
   id: string,
 ): Promise<Pending> {
   const opened = await openUpload(db, paths, id);
-  const key = pathsOf(paths, id).folder;
-  const discard = () => discardUpload(paths, id);
-  if (opened.kind === "ebook") {
-    const { upload } = opened;
-    return {
-      format: upload.format,
-      attach: async (bookId, replace) => {
-        await attachFile(db, paths, clock, userId, bookId, upload, replace);
-        openedCache.delete(key);
-      },
-      discard,
-    };
-  }
+  const store =
+    opened.kind === "ebook"
+      ? (bookId: string, replace?: boolean) =>
+          attachFile(db, paths, clock, userId, bookId, opened.upload, replace)
+      : (bookId: string, replace?: boolean) =>
+          storeAudiobook(
+            db,
+            paths,
+            clock,
+            userId,
+            bookId,
+            opened.staged,
+            replace,
+          );
   return {
-    format: "audio",
     attach: async (bookId, replace) => {
-      await storeAudiobook(
-        db,
-        paths,
-        clock,
-        userId,
-        bookId,
-        opened.staged,
-        replace,
-      );
-      openedCache.delete(key);
+      await store(bookId, replace);
+      await discardUpload(paths, id);
     },
-    discard,
   };
+}
+
+/** Attaches a complete upload to a book, then discards the upload. */
+export async function attachUpload(
+  db: Db,
+  paths: Paths,
+  clock: Clock,
+  userId: string,
+  uploadId: string,
+  bookId: string,
+  replace?: boolean,
+) {
+  const pending = await pendingUpload(db, paths, clock, userId, uploadId);
+  await pending.attach(bookId, replace);
 }
 
 const legacyUploadsRemovedKey = "legacy_uploads_removed";
