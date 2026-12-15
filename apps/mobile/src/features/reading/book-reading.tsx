@@ -1,4 +1,4 @@
-import { clock, firstLine, toIsoDate } from "@hootshelf/core";
+import { clock, firstLine, reachedPercent, toIsoDate } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -35,23 +35,6 @@ import { StarPicker, Stars } from "./stars.tsx";
 import { useFinish } from "./use-finish.ts";
 
 type CurrentReading = NonNullable<MyReading["current"]>;
-
-export const percent = (page: number, pageCount: number) =>
-  Math.min(100, Math.round((page / pageCount) * 100));
-
-/** The share of the book reached, by page or by time; null without its total. */
-function reachedPercent(
-  reached: { page: number | null; time: number | null },
-  totals: { pageCount: number | null; duration: number | null },
-) {
-  if (reached.page !== null && totals.pageCount) {
-    return percent(reached.page, totals.pageCount);
-  }
-  if (reached.time !== null && totals.duration) {
-    return percent(reached.time, totals.duration);
-  }
-  return null;
-}
 
 export function ProgressBar({ value }: { value: number }) {
   return (

@@ -1,5 +1,6 @@
 export { dayEntry, type LoggedEntry, raisesProgress } from "./auto-progress.ts";
 export { closeMatches } from "./close-match.ts";
+export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
 export { daysBetween, fromIsoDate, todayIso, toIsoDate } from "./dates.ts";
 export { clock, fromParts, toParts } from "./duration.ts";
@@ -30,6 +31,7 @@ export {
 } from "./match-plan.ts";
 export { generatePassword, passwordAlphabet } from "./password.ts";
 export { type PerDayDisplay, perDayDisplay } from "./per-day.ts";
+export { percent, reachedPercent } from "./percent.ts";
 export { averageRating, firstLine, maxReviewNote } from "./review.ts";
 export {
   latestOf,
@@ -46,4 +48,12 @@ export {
   sleepDue,
   sleepFor,
 } from "./sleep-timer.ts";
+export {
+  chapterAt,
+  opensAt,
+  type Timeline,
+  type Track,
+  timeOf,
+  trackAt,
+} from "./timeline.ts";
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";

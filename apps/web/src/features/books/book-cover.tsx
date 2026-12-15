@@ -1,4 +1,4 @@
-import { coverFit } from "@hootshelf/core";
+import { coverColorIndex, coverFit } from "@hootshelf/core";
 import { type ReactNode, useState } from "react";
 import { cn } from "../../lib/cn";
 
@@ -52,9 +52,7 @@ export const coverColors = [
 ];
 
 export function coverColor(seed: string) {
-  let hash = 0;
-  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) | 0;
-  return coverColors[Math.abs(hash) % coverColors.length];
+  return coverColors[coverColorIndex(seed, coverColors.length)];
 }
 
 const sizes = {

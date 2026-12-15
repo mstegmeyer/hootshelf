@@ -1,4 +1,4 @@
-import { clock } from "@hootshelf/core";
+import { chapterAt, clock } from "@hootshelf/core";
 import { List } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +10,6 @@ import {
 } from "../../components/ui/dialog";
 import { cn } from "../../lib/cn";
 import { usePlayer, usePlayerTime } from "./player";
-import { chapterAt } from "./timeline";
 
 /** The name of a chapter; chapters without one are numbered. */
 export function useChapterName() {

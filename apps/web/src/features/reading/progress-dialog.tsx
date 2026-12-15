@@ -1,4 +1,4 @@
-import { clock, todayIso } from "@hootshelf/core";
+import { clock, percent, todayIso } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,7 +17,7 @@ import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { refreshCatalogue } from "../books/queries";
 import { ProgressBar } from "./progress-bar";
-import { percent, refreshReading } from "./queries";
+import { refreshReading } from "./queries";
 import { useConfirmFinished } from "./use-finish";
 
 /**

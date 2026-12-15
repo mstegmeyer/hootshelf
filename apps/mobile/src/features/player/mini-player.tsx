@@ -1,10 +1,10 @@
+import { chapterAt } from "@hootshelf/core";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { chapterAt } from "../../data/audio-timeline.ts";
 import { colors } from "../../theme.ts";
 import { coverColor } from "../books/book-cover.tsx";
 import { IconButton } from "./controls.tsx";

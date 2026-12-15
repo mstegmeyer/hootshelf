@@ -1,4 +1,9 @@
-import { firstLine, fromIsoDate, todayIso } from "@hootshelf/core";
+import {
+  firstLine,
+  fromIsoDate,
+  reachedPercent,
+  todayIso,
+} from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
@@ -28,7 +33,6 @@ import {
   householdQuery,
   type MyReading,
   myReadingQuery,
-  reachedPercent,
   refreshReading,
   useMonthYear,
 } from "./queries";

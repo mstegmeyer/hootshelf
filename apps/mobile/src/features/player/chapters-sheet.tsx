@@ -1,8 +1,7 @@
-import { clock } from "@hootshelf/core";
+import { chapterAt, clock } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { chapterAt } from "../../data/audio-timeline.ts";
 import { colors, fonts } from "../../theme.ts";
 import { seekTo, usePlayerSession } from "./player-session.ts";
 
