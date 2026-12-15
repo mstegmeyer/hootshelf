@@ -57,6 +57,8 @@ export default {
     submitNext: "Hinzufügen und nächstes",
     added: "„{{title}}“ wurde hinzugefügt.",
     toast: "„{{title}}“ hinzugefügt",
+    coverFailed:
+      "„{{title}}“ wurde hinzugefügt, aber das Cover konnte nicht gespeichert werden. {{reason}}",
     open: "Öffnen",
     statusKept:
       "„{{title}}“ hat bereits einen Lesestatus von dir. Der bleibt, wie er ist.",

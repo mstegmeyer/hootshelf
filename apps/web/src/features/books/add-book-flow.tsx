@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
+import { useErrorMessage } from "../../lib/use-error-message";
 import { useChosenName } from "../contacts/person-picker";
 import { formatPath, locationsQuery } from "../locations/queries";
 import { resolveSeriesId } from "../series/queries";
@@ -67,6 +68,8 @@ export type Added = {
   title: string;
   /** The book was on the user's list already and kept its reading status. */
   statusKept: boolean;
+  /** The book was created but its cover was refused; `message` says so. */
+  coverFailed?: boolean;
   message: string;
 };
 
@@ -88,6 +91,7 @@ export function useAddBook({
 }) {
   const { t } = useTranslation("books");
   const queryClient = useQueryClient();
+  const errorMessage = useErrorMessage();
   const { data: locations } = useQuery(locationsQuery);
   const [ownership, setOwnership] = useState<Ownership>(() => ({
     kind: own ?? "library",
@@ -135,8 +139,23 @@ export function useAddBook({
             },
           }),
         );
-        if (request.cover) await uploadCover(book.id, request.cover);
-        return { bookId: book.id, title: book.title, statusKept: false };
+        // The book exists now, so a refused cover is no failed add.
+        let coverError: string | undefined;
+        if (request.cover) {
+          try {
+            await uploadCover(book.id, request.cover);
+          } catch (error) {
+            coverError = errorMessage(
+              error instanceof Error ? error : new Error(String(error)),
+            );
+          }
+        }
+        return {
+          bookId: book.id,
+          title: book.title,
+          statusKept: false,
+          coverError,
+        };
       }
 
       const plan = planAddToMatch(request.match, {
@@ -229,15 +248,21 @@ export function useAddBook({
         statusKept: true,
       };
     },
-    onSuccess: ({ bookId, title, statusKept }) =>
-      finish({
+    onSuccess: (result) => {
+      const { bookId, title, statusKept } = result;
+      const coverError = "coverError" in result ? result.coverError : undefined;
+      return finish({
         bookId,
         title,
         statusKept,
-        message: statusKept
-          ? t("add.statusKept", { title })
-          : t("add.added", { title }),
-      }),
+        coverFailed: coverError !== undefined,
+        message: coverError
+          ? t("add.coverFailed", { title, reason: coverError })
+          : statusKept
+            ? t("add.statusKept", { title })
+            : t("add.added", { title }),
+      });
+    },
   });
 
   return {
