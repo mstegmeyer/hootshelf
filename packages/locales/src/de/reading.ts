@@ -37,7 +37,7 @@ export default {
     visible: "Deine Bewertung und Notiz sind für alle im Haushalt sichtbar.",
   },
   book: {
-    title: "Dein Lesen",
+    title: "Lesefortschritt",
     status: "Lesestatus",
     clear: "Status entfernen",
     clearTitle: "Lesestatus entfernen?",

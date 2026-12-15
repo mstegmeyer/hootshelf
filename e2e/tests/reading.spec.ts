@@ -16,7 +16,7 @@ const formatDate = (date: Date) =>
   new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
 
 const yourReading = (page: Page) =>
-  page.getByRole("region", { name: "Your reading" });
+  page.getByRole("region", { name: "Reading progress" });
 const statusButton = (page: Page, name: string) =>
   page
     .getByRole("group", { name: "Reading status" })
