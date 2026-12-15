@@ -20,8 +20,7 @@ const partsOf = (value: number | null): Parts => {
  * Hours, minutes and optionally seconds as one time in milliseconds, as the
  * web's time field. `large` is the size of the page field of the progress
  * sheet. `autoFocus` puts the cursor in the hours field; `onSubmit` is what
- * the keyboard's return key does in any of the fields. `accessoryId` names an
- * iOS InputAccessoryView shown above the number pad of each field.
+ * the keyboard's return key does in any of the fields.
  */
 export function TimeFields({
   label,
@@ -31,7 +30,6 @@ export function TimeFields({
   large = false,
   autoFocus = false,
   onSubmit,
-  accessoryId,
 }: {
   label: string;
   value: number | null;
@@ -40,7 +38,6 @@ export function TimeFields({
   large?: boolean;
   autoFocus?: boolean;
   onSubmit?: () => void;
-  accessoryId?: string;
 }) {
   const { t } = useTranslation("common");
   const [parts, setParts] = useState(() => partsOf(value));
@@ -85,7 +82,6 @@ export function TimeFields({
               autoFocus={autoFocus && index === 0}
               returnKeyType={onSubmit ? "done" : undefined}
               onSubmitEditing={onSubmit}
-              inputAccessoryViewID={accessoryId}
               style={[styles.input, large && styles.large]}
             />
             <Text
