@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../lib/api";
 import {
   entryIdFor,
   entryKey,
+  ignoreUnlessUnauthorized,
   lookingKey,
   lookingState,
   parseOpenPlayer,
@@ -241,6 +243,28 @@ describe("parseOpenPlayer", () => {
       JSON.stringify({ book: { ...book, coverUrl: 3 }, fileId: "f1" }),
     ]) {
       expect(parseOpenPlayer(stored)).toBeNull();
+    }
+  });
+});
+
+describe("ignoreUnlessUnauthorized", () => {
+  it("rethrows 401 unauthorized ApiErrors", () => {
+    const error = new ApiError(401, "unauthorized", "Not signed in");
+    expect(() => ignoreUnlessUnauthorized(error)).toThrow(error);
+  });
+
+  it("ignores other API errors and network failures", () => {
+    for (const error of [
+      new ApiError(401, "invalid_credentials", "Wrong password"),
+      new ApiError(403, "forbidden", "Forbidden"),
+      new ApiError(404, "not_found", "Missing"),
+      new ApiError(409, "conflict", "Changed"),
+      new ApiError(500, "internal", "Boom"),
+      new TypeError("Failed to fetch"),
+      "offline",
+      null,
+    ]) {
+      expect(() => ignoreUnlessUnauthorized(error)).not.toThrow();
     }
   });
 });

@@ -1,3 +1,5 @@
+import { isUnauthorizedError } from "../../lib/query-client";
+
 type StorageReadWrite = Pick<
   Storage,
   "length" | "key" | "getItem" | "setItem" | "removeItem"
@@ -147,6 +149,11 @@ export function positionStateOf(
     playbackRate,
     position: Math.min(Math.max(position, 0), duration),
   };
+}
+
+/** Re-throws an expired-session error so global 401 handling runs; ignores every other failure. */
+export function ignoreUnlessUnauthorized(error: unknown): void {
+  if (isUnauthorizedError(error)) throw error;
 }
 
 /** Updates `navigator.mediaSession` position state when supported and values are valid. */
