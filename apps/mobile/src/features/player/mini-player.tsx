@@ -7,8 +7,9 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../../theme.ts";
 import { coverColor } from "../books/book-cover.tsx";
+import { PlatformSymbol } from "../shell/symbol.tsx";
 import { IconButton } from "./controls.tsx";
-import { togglePlay, usePlayerSession } from "./player-session.ts";
+import { closePlayer, togglePlay, usePlayerSession } from "./player-session.ts";
 
 const miniHeight = 60;
 const cover = 40;
@@ -41,7 +42,11 @@ export function useTabBarsHeight() {
   return bottom + tabBarHeight + miniInset + (accessory ? accessoryHeight : 0);
 }
 
-/** Cover, title, chapter and play/pause of the open audiobook; a tap opens the full player. */
+/**
+ * Cover, title, chapter, play/pause and stop of the open audiobook; a tap
+ * opens the full player, which is swiped away to come back here. Stop ends
+ * listening, keeps the place and removes the mini player.
+ */
 export function MiniPlayerRow(): ReactNode {
   const { t } = useTranslation("audiobooks");
   const session = usePlayerSession();
@@ -91,6 +96,15 @@ export function MiniPlayerRow(): ReactNode {
         label={session.playing ? t("player.pause") : t("player.play")}
         onPress={togglePlay}
       />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("player.stop")}
+        hitSlop={8}
+        onPress={closePlayer}
+        style={({ pressed }) => [styles.stop, pressed && styles.pressed]}
+      >
+        <PlatformSymbol name="xmark" size={12} color={colors.inkMuted} />
+      </Pressable>
     </View>
   );
 }
@@ -125,9 +139,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingLeft: 14,
-    paddingRight: 6,
+    paddingRight: 12,
     gap: 8,
   },
+  stop: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.chip,
+  },
+  pressed: { opacity: 0.6 },
   main: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
   cover: { width: cover, height: cover, borderRadius: 4 },
   text: { flex: 1, gap: 1 },

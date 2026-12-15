@@ -4,7 +4,7 @@ import {
   type SleepChoice,
   sleepChoices,
 } from "@hootshelf/core";
-import { router, Stack, useIsFocused } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -20,11 +20,9 @@ import { showActionMenu } from "../shell/action-menu";
 import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { palettes } from "../shell/palette.ts";
-import { usePaneWidth } from "../shell/pane-width.tsx";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { IconButton, PillButton, skipBackBadge } from "./controls.tsx";
 import {
-  closePlayer,
   type PlayerSession,
   seekTo,
   setSleep,
@@ -37,7 +35,6 @@ import { useSmoothTime } from "./smooth-time.ts";
 export function PlayerScreen() {
   const { t } = useTranslation(["audiobooks", "common"]);
   const format = useFormat();
-  const width = usePaneWidth();
   const insets = useSafeAreaInsets();
   const session = usePlayerSession();
   const focused = useIsFocused();
@@ -59,7 +56,6 @@ export function PlayerScreen() {
     (session.line.chapters.length > 0
       ? t("player.chapter", { number: chapter.index + 1 })
       : "");
-  const coverWidth = Math.min(width - 64, 180);
 
   const sleepLabel = (choice: SleepChoice) =>
     choice === "off"
@@ -102,33 +98,42 @@ export function PlayerScreen() {
 
   return (
     <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
+      style={styles.scroll}
       contentContainerStyle={[
         styles.content,
         { paddingBottom: insets.bottom + 16 },
       ]}
     >
-      <Stack.Screen options={{ title: "" }} />
+      {/* iOS draws the sheet's grabber itself; Android's bottom sheet has none. */}
+      {process.env.EXPO_OS === "android" && <View style={styles.handle} />}
       <View
         accessibilityLabel={t("player.region")}
         style={[styles.column, readableColumn]}
       >
-        <BookCover
-          id={session.bookId}
-          title={session.title}
-          authors={session.authors}
-          thumbnailUrl={session.thumbnailUrl}
-          size="page"
-          width={coverWidth}
-        />
-        <View style={styles.titles}>
-          <Text style={styles.title}>{session.title}</Text>
-          {session.authors.length > 0 && (
-            <Text style={styles.author}>{session.authors.join(", ")}</Text>
-          )}
-          {chapterTitle !== "" && (
-            <Text style={styles.chapter}>{chapterTitle}</Text>
-          )}
+        <View style={styles.heading}>
+          <BookCover
+            id={session.bookId}
+            title={session.title}
+            authors={session.authors}
+            thumbnailUrl={session.thumbnailUrl}
+            size="small"
+            width={coverWidth}
+          />
+          <View style={styles.titles}>
+            <Text style={styles.title} numberOfLines={3}>
+              {session.title}
+            </Text>
+            {session.authors.length > 0 && (
+              <Text style={styles.author} numberOfLines={2}>
+                {session.authors.join(", ")}
+              </Text>
+            )}
+            {chapterTitle !== "" && (
+              <Text style={styles.chapter} numberOfLines={2}>
+                {chapterTitle}
+              </Text>
+            )}
+          </View>
         </View>
 
         {session.failed && (
@@ -195,22 +200,39 @@ export function PlayerScreen() {
             />
           )}
         </View>
-
-        <RowButton label={t("player.close")} onPress={closePlayer} />
       </View>
     </ScrollView>
   );
 }
 
+const coverWidth = 64;
+
 const styles = StyleSheet.create({
-  content: { padding: 16 },
-  column: { alignItems: "center", gap: 24 },
-  titles: { alignItems: "center", gap: 4 },
+  // The sheet is as high as its content (`fitToContents`).
+  scroll: { flexGrow: 0 },
+  content: { paddingTop: 28, paddingHorizontal: 20 },
+  handle: {
+    position: "absolute",
+    top: 10,
+    alignSelf: "center",
+    width: 32,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.control,
+    opacity: 0.4,
+  },
+  column: { alignItems: "center", gap: 16 },
+  heading: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "stretch",
+    gap: 14,
+  },
+  titles: { flex: 1, gap: 2 },
   title: {
     fontFamily: fonts.title,
-    fontSize: 22,
-    lineHeight: 28,
-    textAlign: "center",
+    fontSize: 20,
+    lineHeight: 25,
     color: colors.ink,
   },
   author: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
@@ -218,7 +240,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
     fontWeight: "600",
-    textAlign: "center",
     color: colors.accent,
   },
   scrubber: { width: "100%", gap: 2 },
