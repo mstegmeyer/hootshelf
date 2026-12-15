@@ -191,3 +191,31 @@ test("the Finished list shows the rating", async ({ page, isMobile }) => {
       .getByRole("img", { name: "3 of 5 stars" }),
   ).toBeVisible();
 });
+
+test("a failed finish says so", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Middlemarch",
+    pageCount: 800,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading");
+  await addProgress(page.request, book.id, today(), 160);
+  await page.route("**/api/v1/reading/books/*/finish", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: { code: "internal_error", message: "Something broke" },
+      }),
+    }),
+  );
+  await page.goto("/reading");
+  const reading = page.getByRole("region", { name: "Currently reading" });
+
+  await reading.getByRole("button", { name: "Finished", exact: true }).click();
+  await expect(toasts(page)).toContainText(
+    "Something went wrong. Please try again.",
+  );
+  await expect(reading).toContainText("Middlemarch");
+});

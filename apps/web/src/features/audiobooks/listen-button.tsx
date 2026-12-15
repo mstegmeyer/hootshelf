@@ -69,13 +69,17 @@ export function ListenButton({
     return isAudioFileMissing(detail.files, fileId);
   };
 
-  const run = async (task: () => Promise<void>) => {
+  const run = async (task: () => Promise<void>, inQuestion = false) => {
     setPending(true);
     setError(undefined);
     try {
       await task();
     } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error(String(caught)));
+      const failure =
+        caught instanceof Error ? caught : new Error(String(caught));
+      setError(failure);
+      // An answer shows its error in the question; starting has none open.
+      if (!inQuestion) toast({ message: errorMessage(failure) });
     } finally {
       setPending(false);
     }
@@ -136,7 +140,7 @@ export function ListenButton({
         fromStart: choice === "start" && question === "again",
       });
       setQuestion(null);
-    });
+    }, true);
 
   const open = player.playing?.fileId === fileId && !player.failed;
   const playingNow = open && player.isPlaying;
