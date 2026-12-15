@@ -14,17 +14,18 @@ import { getToAdd, removeToAdd } from "../../data/to-add.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { colors } from "../../theme.ts";
+import { GenreRow } from "../genres/genre-row.tsx";
+import { toOwnership } from "../scan/destination.ts";
+import { errorCode, useErrorMessage } from "../server/call.ts";
 import {
   Field,
   PrimaryButton,
   RowButton,
   SecondaryButton,
   TextButton,
-} from "../connect/form-controls.tsx";
-import { GenreRow } from "../genres/genre-row.tsx";
-import { toOwnership } from "../scan/destination.ts";
-import { errorCode, useErrorMessage } from "../server/call.ts";
+} from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { Problem } from "../shell/problem.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { Toolbar } from "../shell/toolbar";
@@ -694,24 +695,6 @@ function TitleSearch({
   );
 }
 
-/** A lookup that found nothing, with what to do instead. */
-export function Problem({
-  text,
-  children,
-}: {
-  text: string;
-  children: ReactNode;
-}) {
-  return (
-    <View style={styles.problem}>
-      <Text style={styles.text} accessibilityRole="alert">
-        {text}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 20 },
   tab: { gap: 20 },
@@ -736,7 +719,6 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   noticeText: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
-  problem: { gap: 12 },
   result: {
     flexDirection: "row",
     alignItems: "center",

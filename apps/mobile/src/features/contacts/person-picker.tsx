@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { listContacts } from "../../data/contacts.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { Field } from "../connect/form-controls.tsx";
+import { Field } from "../shell/form-controls.tsx";
 
 /** A known person, or the name of a new one, as the queue takes it. */
 export type PersonChoice = { id: string } | { name: string };

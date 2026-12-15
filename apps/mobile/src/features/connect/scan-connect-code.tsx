@@ -8,7 +8,7 @@ import {
 } from "../../data/connect-link.ts";
 import { colors } from "../../theme.ts";
 import { useCameraAccess } from "../camera/use-camera-access.ts";
-import { SecondaryButton, TextButton } from "./form-controls.tsx";
+import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 
 /**
  * A camera that reads the QR code of the web app's Account page. A code that

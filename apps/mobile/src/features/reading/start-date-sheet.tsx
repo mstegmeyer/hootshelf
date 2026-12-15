@@ -7,10 +7,10 @@ import { StyleSheet, Switch, Text, View } from "react-native";
 import { getMyReading } from "../../data/reading.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { PrimaryButton } from "../connect/form-controls.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
+import { PrimaryButton } from "../shell/form-controls.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 

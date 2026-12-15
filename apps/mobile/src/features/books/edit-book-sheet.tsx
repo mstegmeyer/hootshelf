@@ -18,9 +18,9 @@ import {
 import { type BookDetail, getBook } from "../../data/library.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { RowButton } from "../connect/form-controls.tsx";
 import { ApiError, callServer, sendFile } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";

@@ -5,12 +5,12 @@ import { useTranslation } from "react-i18next";
 import { getBook } from "../../data/library.ts";
 import { lendCopy, type RefusalCode } from "../../data/queue.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { Field, PrimaryButton, TextButton } from "../connect/form-controls.tsx";
 import {
   type PersonChoice,
   PersonPicker,
   useChosenName,
 } from "../contacts/person-picker.tsx";
+import { Field, PrimaryButton, TextButton } from "../shell/form-controls.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { HouseholdNote } from "./household-note.tsx";

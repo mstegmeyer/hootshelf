@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { isDownloaded } from "../../data/downloads.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { RowButton } from "../connect/form-controls.tsx";
+import { RowButton } from "../shell/form-controls.tsx";
 import { cancelDownload, useDownloadProgress } from "./files.ts";
 
 export type FileDownload = {

@@ -13,8 +13,8 @@ import {
   View,
 } from "react-native";
 import { colors } from "../../theme.ts";
-import { PrimaryButton, SecondaryButton } from "../connect/form-controls.tsx";
 import { useSession } from "../session/session.ts";
+import { PrimaryButton, SecondaryButton } from "../shell/form-controls.tsx";
 import { SheetContent } from "../shell/sheet.tsx";
 
 /**

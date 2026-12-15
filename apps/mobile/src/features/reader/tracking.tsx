@@ -17,9 +17,9 @@ import {
 } from "../reading/tracking.ts";
 import { getSession, useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
+import type { Palette } from "../shell/palette.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { ReaderButton } from "./controls.tsx";
-import type { Palette } from "./palette.ts";
 import { jumpInReader, useReaderSession } from "./reader-session.ts";
 
 /** Logs the page a turn reached while the person is reading the book; `filePages` (a PDF's) stands in for a missing page count. */

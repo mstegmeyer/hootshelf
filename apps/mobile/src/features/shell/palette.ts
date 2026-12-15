@@ -6,7 +6,7 @@ import {
 } from "../../data/reader-settings.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { deviceAppearance } from "./reader-support";
+import { deviceAppearance } from "../reader/reader-support";
 
 export type Palette = {
   page: string;

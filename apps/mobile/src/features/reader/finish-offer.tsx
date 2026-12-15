@@ -5,8 +5,8 @@ import { getMyReading } from "../../data/reading.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useSession } from "../session/session.ts";
+import type { Palette } from "../shell/palette.ts";
 import { Capsule } from "./controls.tsx";
-import type { Palette } from "./palette.ts";
 import { useReaderSession } from "./reader-session.ts";
 
 /** "Finish book" on the last page of a book being read; closes the reader once the book is finished. */

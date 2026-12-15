@@ -6,7 +6,6 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { serverOrigin } from "../../data/server-address.ts";
 import { colors } from "../../theme.ts";
 import { sectionTitle } from "../books/section.tsx";
-import { Field, PrimaryButton } from "../connect/form-controls.tsx";
 import {
   checkTimeoutSeconds,
   type VerifySameServerResult,
@@ -15,6 +14,7 @@ import {
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { changeServer, getSession, useSession } from "../session/session.ts";
+import { Field, PrimaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";

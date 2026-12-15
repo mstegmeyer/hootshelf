@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { colors } from "../../theme.ts";
-import { SecondaryButton, TextButton } from "../connect/form-controls.tsx";
 import {
   ApiError,
   callServer,
@@ -12,6 +11,7 @@ import {
   sendUpload,
   useErrorMessage,
 } from "../server/call.ts";
+import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import type { Candidate, Staged } from "./add-book-flow.ts";
 import { CandidateCard } from "./candidate.tsx";

@@ -6,8 +6,8 @@ import { listGenres } from "../../data/genres.ts";
 import { listSeries } from "../../data/series.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { PrimaryButton, SecondaryButton } from "../connect/form-controls.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
+import { PrimaryButton, SecondaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import {
   availabilities,

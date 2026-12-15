@@ -16,6 +16,7 @@ import { localDb } from "../../local-db.ts";
 import { downloadedFileUri, holdFile } from "../downloads/files.ts";
 import { sendPositions } from "../reading/tracking.ts";
 import { readerColumns } from "../shell/layout.ts";
+import { useReaderLook } from "../shell/palette.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import {
   BackTo,
@@ -28,7 +29,6 @@ import { ReaderEngine } from "./engine.tsx";
 import type { EngineHandle, Look } from "./engine-types.ts";
 import { FinishOffer } from "./finish-offer.tsx";
 import { ReaderFooter } from "./footer.tsx";
-import { useReaderLook } from "./palette.ts";
 import { PdfEngine } from "./pdf-engine";
 import {
   closeReaderSession,
