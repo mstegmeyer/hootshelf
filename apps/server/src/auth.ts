@@ -1,12 +1,10 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin, bearer } from "better-auth/plugins";
 import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import type { Config } from "./config.ts";
 import type { Db } from "./db/client.ts";
 import * as schema from "./db/schema.ts";
-import { isDemoAccount } from "./features/demo/accounts.ts";
 
 export const roles = ["admin", "member"] as const;
 export type Role = (typeof roles)[number];
@@ -16,12 +14,8 @@ export type Role = (typeof roles)[number];
 // a client sent.
 const clientAddressHeader = "x-hootshelf-client-address";
 
-// The name change goes through auth.api.updateUser, so demo accounts are
-// locked here.
-const demoLockedPaths = ["/update-user"];
-
 export function createAuth(db: Db, config: Config) {
-  const auth = betterAuth({
+  return betterAuth({
     secret: config.authSecret,
     // Without BASE_URL the base URL is inferred from each request, so the
     // instance works under whatever address the household uses. Secure cookies
@@ -36,24 +30,6 @@ export function createAuth(db: Db, config: Config) {
     // A phone that is opened only now and then should not have to sign in
     // again; using the session extends it.
     session: { expiresIn: 60 * 60 * 24 * 90 },
-    hooks: {
-      before: createAuthMiddleware(async (ctx) => {
-        if (config.demo && demoLockedPaths.includes(ctx.path)) {
-          // Not getSessionFromCtx: hooks all see the original request, before
-          // the bearer plugin has turned the Authorization header into the
-          // session cookie. auth.api.getSession runs that conversion itself.
-          const session = await auth.api.getSession({
-            headers: ctx.headers ?? new Headers(),
-          });
-          if (session && isDemoAccount(session.user.email)) {
-            throw new APIError("FORBIDDEN", {
-              code: "demo_locked",
-              message: "Demo accounts cannot be changed",
-            });
-          }
-        }
-      }),
-    },
     plugins: [
       admin({
         roles: { admin: adminAc, member: userAc },
@@ -68,7 +44,6 @@ export function createAuth(db: Db, config: Config) {
       ...(config.baseUrl ? {} : { useSecureCookies: false }),
     },
   });
-  return auth;
 }
 
 export type Auth = ReturnType<typeof createAuth>;

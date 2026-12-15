@@ -140,6 +140,7 @@ export const accountRoutes = createRouter()
         c.var.auth,
         c.req.raw.headers,
         toSessionUser(c.var.user),
+        c.var.config.demo,
         name,
       );
       return c.json({ user }, 200);

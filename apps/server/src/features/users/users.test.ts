@@ -321,7 +321,7 @@ describe("users", () => {
     // The route only lets admins remove others, so with one admin this case
     // cannot be reached over HTTP; the service guards it all the same.
     await expect(
-      removeUser(db, paths, id, adminId ?? ""),
+      removeUser(db, paths, id, adminId ?? "", false),
     ).rejects.toMatchObject({
       status: 409,
     });
