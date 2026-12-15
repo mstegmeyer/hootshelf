@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#e6e9e3",
+    backgroundColor: colors.chip,
     alignItems: "center",
     justifyContent: "center",
   },

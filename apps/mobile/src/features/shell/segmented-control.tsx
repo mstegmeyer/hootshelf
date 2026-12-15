@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     gap: 2,
     padding: 3,
     borderRadius: 11,
-    backgroundColor: "#eceee9",
+    backgroundColor: colors.segmentTrack,
   },
   segment: {
     flex: 1,

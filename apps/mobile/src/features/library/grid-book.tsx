@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   formatBadge: {
     paddingHorizontal: 8,
     borderRadius: 9,
-    backgroundColor: "#e6e9e3",
+    backgroundColor: colors.chip,
   },
   formatText: {
     fontSize: 12,

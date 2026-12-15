@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
     paddingHorizontal: 8,
     borderRadius: 10,
-    backgroundColor: "#e6e9e3",
+    backgroundColor: colors.chip,
   },
   badgeText: {
     fontSize: 12,

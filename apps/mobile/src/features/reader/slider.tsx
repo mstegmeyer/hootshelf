@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { PanResponder, StyleSheet, View } from "react-native";
+import { colors } from "../../theme.ts";
 import type { Palette } from "./palette.ts";
 import { valueAt as sliderValueAt, thumbGrip } from "./slider-math.ts";
 
@@ -135,8 +136,8 @@ const styles = StyleSheet.create({
     height: thumb,
     marginLeft: -thumb / 2,
     borderRadius: thumb / 2,
-    backgroundColor: "#fff",
-    shadowColor: "#000",
+    backgroundColor: colors.white,
+    shadowColor: colors.shadow,
     shadowOpacity: 0.25,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
