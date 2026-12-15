@@ -11,7 +11,6 @@ const fetchPage = (filters: LibraryFilters, cursor?: string) =>
       query: {
         q: filters.q,
         locationId: filters.location,
-        availability: filters.availability,
         format: filters.format,
         reading: filters.reading,
         genre: filters.genre,
@@ -45,4 +44,23 @@ export const suggestionsQuery = (q: string) =>
   queryOptions({
     queryKey: queryKeys.library.suggestions(q),
     queryFn: () => unwrap(api.books.suggestions.$get({ query: { q } })),
+  });
+
+/** The counts of the filters' values; the sort does not change them. */
+export const facetsQuery = ({ sort: _sort, ...filters }: LibraryFilters) =>
+  queryOptions({
+    queryKey: queryKeys.library.facets(filters),
+    queryFn: () =>
+      unwrap(
+        api.books.facets.$get({
+          query: {
+            q: filters.q,
+            locationId: filters.location,
+            format: filters.format,
+            reading: filters.reading,
+            genre: filters.genre,
+            series: filters.series,
+          },
+        }),
+      ),
   });

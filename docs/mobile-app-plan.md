@@ -103,7 +103,9 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 59. On Android a swipe from the screen's left or right edge is the system's back gesture: it closes the reader instead of turning.
 60. "System" in "Aa" is the device's own typeface: San Francisco on iOS, Roboto on Android.
 61. Android offers no margins in "Aa" and keeps the book's own: Readium's Kotlin navigator loses the reading place when a book opens with other page margins.
-62. A book's series line replaces the Library's search, filters and sort with that series, as the web's link does, and leads to the Library tab from the other tabs. The chosen series shows as the first pill, which clears it; the filter sheet lists only series with books.
+62. A book's series line replaces the Library's search, filters and sort with that series, as the web's link does, and leads to the Library tab from the other tabs. The chosen series shows as a chip, which clears it; the filter sheet lists only series with books.
+
+Above the books is a chip for each of place, genre, status and format: it opens that filter's list, and once set it shows the value and clears it. Every list shows only values that have books, with their number under the other filters, and a filter that could not narrow the list has no chip. The sort-and-filter sheet has a row for each filter, series among them.
 63. A file row's button says what it does with the file ("Listen", "Read" or "Continue") and downloads it first when needed, in one tap, as the Reading tab's "Continue" does; there are no separate shortcuts on the book page. The "…" menu downloads it without opening it. Where the file stands shows as a badge on the row's icon instead of a line of text; only the percentage while it downloads stays in words.
 
 ## Stack

@@ -4,6 +4,7 @@ import {
   type BookDetail,
   getBook,
   type LibraryQuery,
+  libraryFacets,
   librarySummary,
   listLibrary,
   suggestBooks,
@@ -88,6 +89,7 @@ function queries({ locations, genres, series }: Library): LibraryQuery[] {
     ...[...Object.values(locations), "unknown"].map((locationId) => ({
       locationId,
     })),
+    { locationId: "none" },
     { availability: "shelf" },
     { availability: "lent" },
     { format: "print" },
@@ -127,7 +129,21 @@ describe("library parity", () => {
     const all = listLibrary(db, admin.id);
     expect(all.total).toBe(16);
     expect(all.items.map((b) => b.reading?.progress ?? null)).toContain(28);
-  });
+  }, 20_000);
+
+  test("the filter counts equal GET /books/facets for every filter and user", async () => {
+    const library = await setup();
+    const { db, admin, member } = library;
+    for (const user of [admin, member]) {
+      for (const { sort, ...query } of queries(library)) {
+        if (sort) continue;
+        expect(
+          libraryFacets(db, user.id, query),
+          JSON.stringify(query),
+        ).toEqual(await ok(user.api.books.facets.$get({ query })));
+      }
+    }
+  }, 20_000);
 
   test("a series lists its books in the Library by number, those without one last", async () => {
     const { db, admin, series, books } = await setup();

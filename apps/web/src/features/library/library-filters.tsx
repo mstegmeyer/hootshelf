@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { type Facet, fold, listedOptions, offersChoice } from "@hootshelf/core";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,11 +18,12 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
+import { useFormat } from "../../lib/format";
 import { useSortedGenres } from "../genres/queries";
-import { formatPath, type LocationNode } from "../locations/queries";
-import { type Series, seriesQuery } from "../series/queries";
+import { locationsQuery } from "../locations/queries";
+import { seriesQuery } from "../series/queries";
+import { facetsQuery } from "./queries";
 import {
-  availabilities,
   formats,
   type LibraryFilters,
   type LibrarySearch,
@@ -31,315 +33,371 @@ import {
   sorts,
 } from "./search";
 
-type FilterDefinition = {
-  key: keyof LibraryFilters;
+type FilterKey = "location" | "genre" | "reading" | "format" | "series";
+
+type Option = {
+  value: string;
+  label: string;
+  count: number;
+  /** How far inside other places a place is. */
+  depth?: number;
+};
+
+type Filter = {
+  key: FilterKey;
   label: string;
   anyLabel: string;
-  options: { value: string; label: string }[];
-  read: (filters: LibraryFilters) => string | undefined;
+  anyCount: number;
+  value: string | undefined;
+  /** The chosen value's name. */
+  chosen: string | undefined;
+  options: Option[];
+  visible: boolean;
   write: (value: string | undefined) => Partial<LibrarySearch>;
 };
 
-function defineFilter<T extends string>(def: {
-  key: keyof LibraryFilters;
-  label: string;
-  anyLabel: string;
-  options: { value: T; label: string }[];
-  read: (filters: LibraryFilters) => T | undefined;
-  write: (value: T | undefined) => Partial<LibrarySearch>;
-}): FilterDefinition {
-  return {
-    key: def.key,
-    label: def.label,
-    anyLabel: def.anyLabel,
-    options: def.options,
-    read: def.read,
-    write: (value) =>
-      def.write(def.options.find((option) => option.value === value)?.value),
-  };
-}
+/** From how many series their list can be searched. */
+const searchFrom = 8;
 
-/** "No genre", then the genres alphabetically. */
-function useGenreOptions() {
-  const { t } = useTranslation("genres");
-  return [
-    { value: "none", label: t("none") },
-    ...useSortedGenres().map((genre) => ({
-      value: genre.id,
-      label: genre.label,
-    })),
-  ];
-}
-
-/** An empty series stays listed, marked, so that it can be reached to delete it. */
-function useSeriesOptions() {
-  const { t } = useTranslation("series");
-  const { data: allSeries = [] } = useQuery(seriesQuery);
-  return allSeries.map((s) => ({
-    value: s.id,
-    label: s.bookCount === 0 ? t("noBooks", { name: s.name }) : s.name,
-  }));
-}
-
-function useFilterDefinitions(): FilterDefinition[] {
+/**
+ * The Library's filters with what each offers now: only values that have
+ * books, with their counts, and only filters that would narrow the list.
+ */
+function useFilters(filters: LibraryFilters): Filter[] {
   const { t } = useTranslation(["library", "genres", "series"]);
-  const genreOptions = useGenreOptions();
-  const seriesOptions = useSeriesOptions();
+  const { data: facets } = useQuery({
+    ...facetsQuery(filters),
+    placeholderData: keepPreviousData,
+  });
+  const { data: locations = [] } = useQuery(locationsQuery);
+  const { data: allSeries = [] } = useQuery(seriesQuery);
+  const genres = useSortedGenres();
+
+  const filter = <K extends FilterKey>(
+    key: K,
+    label: string,
+    anyLabel: string,
+    values: { value: string; label: string; depth?: number }[],
+    write: (value: string | undefined) => Partial<LibrarySearch>,
+  ): Filter => {
+    const facet: Facet | undefined = facets?.[key];
+    const value = filters[key];
+    return {
+      key,
+      label,
+      anyLabel,
+      anyCount: facet?.any ?? 0,
+      value,
+      chosen: values.find((option) => option.value === value)?.label,
+      options: listedOptions(values, facet, value),
+      visible: offersChoice(facet, value),
+      write,
+    };
+  };
+
+  const series = filter(
+    "series",
+    t("series:series"),
+    t("series:any"),
+    allSeries.map((s) => ({ value: s.id, label: s.name })),
+    (value) => ({ series: value }),
+  );
+  // An empty series stays listed, marked, so that it can be reached to delete
+  // it.
+  const empty = allSeries
+    .filter((s) => s.bookCount === 0)
+    .map((s) => ({
+      value: s.id,
+      label: t("series:noBooks", { name: s.name }),
+      count: 0,
+    }));
+  series.options = [
+    ...series.options.filter((o) => !empty.some((e) => e.value === o.value)),
+    ...empty,
+  ];
+  series.visible = series.value !== undefined || series.options.length > 0;
+
   return [
-    defineFilter({
-      key: "format",
-      label: t("format.label"),
-      anyLabel: t("format.any"),
-      options: formats.map((value) => ({ value, label: t(`format.${value}`) })),
-      read: (filters) => filters.format,
-      write: (format) => ({ format }),
-    }),
-    defineFilter({
-      key: "availability",
-      label: t("availability.label"),
-      anyLabel: t("availability.any"),
-      options: availabilities.map((value) => ({
-        value,
-        label: t(`availability.${value}`),
-      })),
-      read: (filters) => filters.availability,
-      write: (availability) => ({ availability }),
-    }),
-    defineFilter({
-      key: "reading",
-      label: t("reading.label"),
-      anyLabel: t("reading.any"),
-      options: readingFilters.map((value) => ({
-        value,
-        label: t(`reading.${value}`),
-      })),
-      read: (filters) => filters.reading,
-      write: (reading) => ({ reading }),
-    }),
-    defineFilter({
-      key: "genre",
-      label: t("genres:genre"),
-      anyLabel: t("anyGenre"),
-      options: genreOptions,
-      read: (filters) => filters.genre,
-      write: (genre) => ({ genre }),
-    }),
-    defineFilter({
-      key: "series",
-      label: t("series:series"),
-      anyLabel: t("series:any"),
-      options: seriesOptions,
-      read: (filters) => filters.series,
-      write: (series) => ({ series }),
-    }),
+    filter(
+      "location",
+      t("location.label"),
+      t("location.any"),
+      [
+        ...locations.map((node) => ({
+          value: node.id,
+          label: node.name,
+          depth: node.path.length - 1,
+        })),
+        { value: "none", label: t("location.none") },
+      ],
+      (location) => ({ location }),
+    ),
+    filter(
+      "genre",
+      t("genres:genre"),
+      t("anyGenre"),
+      [
+        ...genres.map((genre) => ({ value: genre.id, label: genre.label })),
+        { value: "none", label: t("genres:none") },
+      ],
+      (genre) => ({ genre }),
+    ),
+    filter(
+      "reading",
+      t("reading.label"),
+      t("reading.any"),
+      readingFilters.map((value) => ({ value, label: t(`reading.${value}`) })),
+      (value) => ({ reading: readingFilters.find((v) => v === value) }),
+    ),
+    filter(
+      "format",
+      t("format.label"),
+      t("format.any"),
+      formats.map((value) => ({ value, label: t(`format.${value}`) })),
+      (value) => ({ format: formats.find((v) => v === value) }),
+    ),
+    series,
   ];
 }
 
 export function LibraryFilterBar({
   filters,
-  places,
-  selectedLocation,
-  selectedSeries,
-  totalBooks,
   onChange,
 }: {
   filters: LibraryFilters;
-  places: LocationNode[];
-  selectedLocation?: LocationNode;
-  selectedSeries?: Series;
-  totalBooks?: number;
   onChange: (changes: Partial<LibrarySearch>) => void;
 }) {
-  const { t } = useTranslation("library");
-  const filterDefs = useFilterDefinitions();
+  const all = useFilters(filters);
+  const visible = all.filter((filter) => filter.visible);
 
   return (
-    <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:mb-6 md:flex-wrap md:items-center md:overflow-visible md:px-0">
-      <Pill
-        pressed={!filters.location}
-        count={totalBooks}
-        onClick={() => onChange({ location: undefined })}
-      >
-        <span className="md:hidden">{t("all")}</span>
-        <span className="hidden md:inline">{t("allPlaces")}</span>
-      </Pill>
-      {places.map((place) => (
-        <Pill
-          key={place.id}
-          pressed={filters.location === place.id}
-          count={place.bookCount}
-          countOnPhone={false}
-          onClick={() => onChange({ location: place.id })}
-        >
-          {place.name}
-        </Pill>
-      ))}
-      {selectedLocation?.parentId && (
-        <Pill pressed onClick={() => onChange({ location: undefined })}>
-          {formatPath(selectedLocation.path)}
-        </Pill>
-      )}
-      {selectedSeries && (
-        <span className="md:hidden">
-          <Pill pressed onClick={() => onChange({ series: undefined })}>
-            {selectedSeries.name}
-          </Pill>
-        </span>
-      )}
-      <span className="md:hidden">
-        <Pill
-          pressed={filters.availability === "lent"}
-          onClick={() =>
-            onChange({
-              availability:
-                filters.availability === "lent" ? undefined : "lent",
-            })
-          }
-        >
-          {t("lentOutFilter")}
-        </Pill>
-      </span>
-      <span className="md:hidden">
-        <Pill
-          pressed={filters.format === "ebook"}
-          onClick={() =>
-            onChange({
-              format: filters.format === "ebook" ? undefined : "ebook",
-            })
-          }
-        >
-          {t("ebooksFilter")}
-        </Pill>
-      </span>
-      <span className="md:hidden">
-        <Pill
-          pressed={filters.format === "audiobook"}
-          onClick={() =>
-            onChange({
-              format: filters.format === "audiobook" ? undefined : "audiobook",
-            })
-          }
-        >
-          {t("audiobooksFilter")}
-        </Pill>
-      </span>
-      <span
-        aria-hidden
-        className="mx-2 hidden h-5 w-px bg-border-strong md:block"
-      />
-      <div className="hidden gap-2 md:flex">
-        {filterDefs.map((filter) => {
-          const value = filter.read(filters);
-          if (filter.options.length === 0 && !value) return null;
-          return (
-            <FilterMenu
+    <>
+      <div className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] empty:hidden md:hidden">
+        {visible.map((filter) => {
+          // Series has no chip of its own at phone width: its list is long.
+          if (filter.key === "series" && !filter.value) return null;
+          return filter.value ? (
+            <ClearChip
               key={filter.key}
-              label={filter.label}
-              value={value}
-              options={filter.options}
-              anyLabel={filter.anyLabel}
-              onChange={(next) => onChange(filter.write(next))}
+              filter={filter}
+              onClear={() => onChange(filter.write(undefined))}
+            />
+          ) : (
+            <PickerChip
+              key={filter.key}
+              filter={filter}
+              onChange={(value) => onChange(filter.write(value))}
             />
           );
         })}
       </div>
-      <div className="ml-auto hidden md:block">
-        <SortMenu
-          value={filters.sort ?? (filters.series ? "series" : "added")}
-          inSeries={Boolean(filters.series)}
-          onChange={(sort) => onChange({ sort: sortParam(sort, filters) })}
-        />
+      <div className="mb-6 hidden flex-wrap items-center gap-2 md:flex">
+        {visible.map((filter) => (
+          <FilterMenu
+            key={filter.key}
+            filter={filter}
+            onChange={(value) => onChange(filter.write(value))}
+          />
+        ))}
+        <div className="ml-auto">
+          <SortMenu
+            value={filters.sort ?? (filters.series ? "series" : "added")}
+            inSeries={Boolean(filters.series)}
+            onChange={(sort) => onChange({ sort: sortParam(sort, filters) })}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
 const pillClass =
-  "flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 font-medium text-sm md:text-[13px]";
+  "flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full border px-3 font-medium text-sm md:text-[13px]";
 const pillState = (active: boolean) =>
   active
     ? "border-ink bg-ink text-on-ink"
     : "border-control bg-surface text-ink hover:bg-ground";
 
-function Pill({
-  pressed,
-  count,
-  countOnPhone = true,
-  onClick,
-  children,
+const chipTarget = "flex h-11 shrink-0 cursor-pointer items-center";
+
+/** A chosen filter at phone width: pressing it clears it. */
+function ClearChip({
+  filter,
+  onClear,
 }: {
-  pressed: boolean;
-  count?: number;
-  countOnPhone?: boolean;
-  onClick: () => void;
-  children: ReactNode;
+  filter: Filter;
+  onClear: () => void;
 }) {
+  const { t } = useTranslation("library");
   return (
     <button
       type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className="flex h-11 shrink-0 cursor-pointer items-center md:h-auto"
+      aria-label={t("clearFilter", {
+        filter: filter.label,
+        value: filter.chosen ?? "",
+      })}
+      onClick={onClear}
+      className={chipTarget}
     >
-      <span className={cn(pillClass, pillState(pressed))}>
-        {children}
-        {count !== undefined && (
-          <span
-            className={cn(
-              pressed ? "text-on-ink/80" : "text-ink-muted",
-              !countOnPhone && "hidden md:inline",
-            )}
-          >
-            {count}
-          </span>
-        )}
+      <span className={cn(pillClass, pillState(true))}>
+        {filter.chosen ?? filter.label}
+        <X aria-hidden size={14} />
       </span>
     </button>
   );
 }
 
-function FilterMenu<T extends string>({
-  label,
-  value,
-  options,
-  anyLabel,
+/** A filter not set, at phone width: its list opens in a sheet. */
+function PickerChip({
+  filter,
   onChange,
 }: {
-  label: string;
-  value: T | undefined;
-  options: { value: T; label: string }[];
-  anyLabel: string;
-  onChange: (value: T | undefined) => void;
+  filter: Filter;
+  onChange: (value: string | undefined) => void;
 }) {
-  const current = options.find((option) => option.value === value);
+  const { t } = useTranslation("library");
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className={chipTarget}>
+        <span className={cn(pillClass, pillState(false))}>
+          {filter.label}
+          <ChevronDown aria-hidden size={14} />
+        </span>
+      </DialogTrigger>
+      <DialogContent
+        title={filter.label}
+        closeLabel={t("sheet.close")}
+        layout="sheet"
+      >
+        <OptionList
+          label={filter.label}
+          value={filter.value}
+          anyLabel={filter.anyLabel}
+          anyCount={filter.anyCount}
+          options={filter.options}
+          onChange={(value) => {
+            onChange(value);
+            setOpen(false);
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FilterMenu({
+  filter,
+  onChange,
+}: {
+  filter: Filter;
+  onChange: (value: string | undefined) => void;
+}) {
+  const format = useFormat();
+  const id = useId();
+  const item = (
+    value: string,
+    label: string,
+    count: number,
+    depth: number = 0,
+  ) => (
+    <DropdownMenuRadioItem
+      key={value}
+      value={value}
+      aria-labelledby={`${id}-${value}`}
+      aria-describedby={`${id}-${value}-count`}
+    >
+      <span className="flex min-w-0 flex-1 items-center justify-between gap-6">
+        <span id={`${id}-${value}`} style={{ paddingLeft: depth * 14 }}>
+          {label}
+        </span>
+        <span id={`${id}-${value}-count`} className="text-ink-muted">
+          {format.number(count)}
+        </span>
+      </span>
+    </DropdownMenuRadioItem>
+  );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
           pillClass,
-          pillState(Boolean(current)),
+          pillState(filter.value !== undefined),
           "cursor-pointer pr-2.5",
         )}
       >
-        {current ? `${label}: ${current.label}` : label}
+        {filter.chosen ? `${filter.label}: ${filter.chosen}` : filter.label}
         <ChevronDown aria-hidden size={14} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuRadioGroup
-          value={value ?? ""}
-          onValueChange={(next) =>
-            onChange(options.find((o) => o.value === next)?.value)
-          }
+          value={filter.value ?? ""}
+          onValueChange={(next) => onChange(next || undefined)}
         >
-          <DropdownMenuRadioItem value="">{anyLabel}</DropdownMenuRadioItem>
-          {options.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value}>
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
+          {item("", filter.anyLabel, filter.anyCount)}
+          {filter.options.map((o) => item(o.value, o.label, o.count, o.depth))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** A filter's values as rows with their counts, for the sheets. */
+function OptionList({
+  label,
+  value,
+  anyLabel,
+  anyCount,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string | undefined;
+  anyLabel: string;
+  anyCount?: number;
+  options: (Omit<Option, "count"> & { count?: number })[];
+  onChange: (value: string | undefined) => void;
+}) {
+  const format = useFormat();
+  const id = useId();
+  return (
+    <RadioGroup.Root
+      aria-label={label}
+      value={value ?? ""}
+      // Arrow keys move through the rows, but only a press chooses.
+      className="flex flex-col"
+    >
+      {[{ value: "", label: anyLabel, count: anyCount }, ...options].map(
+        (option: Omit<Option, "count"> & { count?: number }) => (
+          <RadioGroup.Item
+            key={option.value}
+            value={option.value}
+            aria-labelledby={`${id}-${option.value}`}
+            aria-describedby={`${id}-${option.value}-count`}
+            onClick={() => onChange(option.value || undefined)}
+            className={cn(
+              "flex min-h-11 cursor-pointer items-center justify-between gap-4 border-border border-b text-left text-base last:border-b-0",
+              option.value === (value ?? "") && "font-semibold text-accent",
+            )}
+          >
+            <span
+              id={`${id}-${option.value}`}
+              style={{ paddingLeft: (option.depth ?? 0) * 18 }}
+            >
+              {option.label}
+            </span>
+            {option.count !== undefined && (
+              <span
+                id={`${id}-${option.value}-count`}
+                className="text-ink-muted"
+              >
+                {format.number(option.count)}
+              </span>
+            )}
+          </RadioGroup.Item>
+        ),
+      )}
+    </RadioGroup.Root>
   );
 }
 
@@ -384,7 +442,10 @@ function SortMenu({
   );
 }
 
-/** The phone's way to the sort and the filters of the desktop row. */
+/**
+ * The phone's way to the sort and every filter: a row for each, which opens
+ * its list in the same sheet.
+ */
 export function SortFilterSheet({
   filters,
   onChange,
@@ -393,22 +454,33 @@ export function SortFilterSheet({
   onChange: (changes: Partial<LibrarySearch>) => void;
 }) {
   const { t } = useTranslation("library");
-  const filterDefs = useFilterDefinitions();
+  const all = useFilters(filters);
   const activeId = useId();
   const [open, setOpen] = useState(false);
-  const active = Boolean(
-    filters.sort || filterDefs.some((filter) => filter.read(filters)),
-  );
+  const [page, setPage] = useState<FilterKey | "sort">();
+  const active = Boolean(filters.sort || all.some((filter) => filter.value));
+  const sort: LibrarySort =
+    filters.sort ?? (filters.series ? "series" : "added");
 
   const reset = () => {
     const changes: Partial<LibrarySearch> = { sort: undefined };
-    for (const filter of filterDefs)
-      Object.assign(changes, filter.write(undefined));
+    for (const filter of all) Object.assign(changes, filter.write(undefined));
     onChange(changes);
   };
+  const shown = all.find((filter) => filter.key === page);
+  const title =
+    shown?.label ??
+    (page === "sort" ? t("sheet.sortBy") : undefined) ??
+    t("sheet.title");
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setPage(undefined);
+      }}
+    >
       <DialogTrigger
         aria-label={t("sheet.title")}
         aria-describedby={active ? activeId : undefined}
@@ -425,96 +497,150 @@ export function SortFilterSheet({
       <span id={activeId} hidden>
         {t("sheet.active")}
       </span>
-      <DialogContent
-        title={t("sheet.title")}
-        closeLabel={t("sheet.close")}
-        layout="sheet"
-      >
-        <Choices
-          label={t("sheet.sortBy")}
-          value={filters.sort}
-          options={(filters.series
-            ? (["series", ...sorts] as const)
-            : sorts
-          ).map((value) => ({
-            value: sortParam(value, filters),
-            label: t(`sort.${value}`),
-          }))}
-          onChange={(sort) => onChange({ sort })}
-        />
-        {filterDefs.map((filter) => {
-          const value = filter.read(filters);
-          if (filter.options.length === 0 && !value) return null;
-          return (
-            <Choices
-              key={filter.key}
-              label={filter.label}
-              value={value}
-              options={[
-                { value: undefined, label: filter.anyLabel },
-                ...filter.options,
-              ]}
-              onChange={(next) => onChange(filter.write(next))}
-            />
-          );
-        })}
-        <div className="mt-1 grid grid-cols-2 gap-2">
+      <DialogContent title={title} closeLabel={t("sheet.close")} layout="sheet">
+        {page !== undefined && (
           <Button
             variant="secondary"
-            onClick={reset}
-            className="h-12 rounded-xl text-base"
+            onClick={() => setPage(undefined)}
+            className="h-11 shrink-0 self-start rounded-xl"
           >
-            {t("sheet.reset")}
+            {t("sheet.back")}
           </Button>
-          <Button
-            onClick={() => setOpen(false)}
-            className="h-12 rounded-xl text-base"
+        )}
+        {shown ? (
+          <SheetList
+            key={shown.key}
+            filter={shown}
+            onChange={(value) => {
+              onChange(shown.write(value));
+              setPage(undefined);
+            }}
+          />
+        ) : page === "sort" ? (
+          <RadioGroup.Root
+            aria-label={t("sheet.sortBy")}
+            value={sort}
+            className="flex flex-col"
           >
-            {t("sheet.done")}
-          </Button>
-        </div>
+            {(filters.series ? (["series", ...sorts] as const) : sorts).map(
+              (value) => (
+                <RadioGroup.Item
+                  key={value}
+                  value={value}
+                  onClick={() => {
+                    onChange({ sort: sortParam(value, filters) });
+                    setPage(undefined);
+                  }}
+                  className={cn(
+                    "flex min-h-11 cursor-pointer items-center border-border border-b text-left text-base last:border-b-0",
+                    value === sort && "font-semibold text-accent",
+                  )}
+                >
+                  {t(`sort.${value}`)}
+                </RadioGroup.Item>
+              ),
+            )}
+          </RadioGroup.Root>
+        ) : (
+          <>
+            <div className="flex flex-col">
+              {all
+                .filter((filter) => filter.visible)
+                .map((filter) => (
+                  <SheetRow
+                    key={filter.key}
+                    label={filter.label}
+                    onClick={() => setPage(filter.key)}
+                  >
+                    {filter.chosen ?? filter.anyLabel}
+                  </SheetRow>
+                ))}
+              <SheetRow
+                label={t("sheet.sortBy")}
+                onClick={() => setPage("sort")}
+              >
+                {t(`sort.${sort}`)}
+              </SheetRow>
+            </div>
+            <div className="mt-1 grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                onClick={reset}
+                className="h-12 rounded-xl text-base"
+              >
+                {t("sheet.reset")}
+              </Button>
+              <Button
+                onClick={() => setOpen(false)}
+                className="h-12 rounded-xl text-base"
+              >
+                {t("sheet.done")}
+              </Button>
+            </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Choices<T extends string>({
+function SheetRow({
   label,
-  value,
-  options,
-  onChange,
+  onClick,
+  children,
 }: {
   label: string;
-  value: T | undefined;
-  options: { value: T | undefined; label: string }[];
-  onChange: (value: T | undefined) => void;
+  onClick: () => void;
+  children: ReactNode;
 }) {
-  const labelId = useId();
   return (
-    <div className="flex flex-col gap-1">
-      <span id={labelId} className="font-semibold text-[13px] leading-[18px]">
-        {label}
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-12 cursor-pointer items-center justify-between gap-4 border-border border-b text-left text-base last:border-b-0"
+    >
+      <span>{label}</span>
+      <span className="flex min-w-0 items-center gap-1 text-ink-muted">
+        <span className="truncate">{children}</span>
+        <ChevronRight aria-hidden size={16} className="shrink-0" />
       </span>
-      <RadioGroup.Root
-        aria-labelledby={labelId}
-        value={value ?? ""}
-        onValueChange={(next) =>
-          onChange(options.find((o) => (o.value ?? "") === next)?.value)
-        }
-        className="flex flex-wrap gap-x-2"
-      >
-        {options.map((option) => (
-          <RadioGroup.Item
-            key={option.label}
-            value={option.value ?? ""}
-            className="flex h-11 cursor-pointer items-center"
-          >
-            <span className={cn(pillClass, pillState(option.value === value))}>
-              {option.label}
-            </span>
-          </RadioGroup.Item>
-        ))}
-      </RadioGroup.Root>
-    </div>
+    </button>
+  );
+}
+
+/** A filter's list in the sheet; a long list of series can be searched. */
+function SheetList({
+  filter,
+  onChange,
+}: {
+  filter: Filter;
+  onChange: (value: string | undefined) => void;
+}) {
+  const { t } = useTranslation("library");
+  const [text, setText] = useState("");
+  const searchable =
+    filter.key === "series" && filter.options.length >= searchFrom;
+  const wanted = fold(text.trim());
+  return (
+    <>
+      {searchable && (
+        <input
+          type="search"
+          aria-label={t("sheet.findSeries")}
+          placeholder={t("sheet.findSeries")}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          className="h-11 shrink-0 rounded-[10px] bg-segment px-3 text-base outline-none"
+        />
+      )}
+      <OptionList
+        label={filter.label}
+        value={filter.value}
+        anyLabel={filter.anyLabel}
+        anyCount={filter.anyCount}
+        options={filter.options.filter((o) => fold(o.label).includes(wanted))}
+        onChange={onChange}
+      />
+    </>
   );
 }

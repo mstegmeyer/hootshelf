@@ -1,7 +1,6 @@
 import { normalizeIsbn } from "@hootshelf/core";
 import type { TFunction } from "i18next";
 
-export const availabilities = ["shelf", "lent"] as const;
 export const formats = ["print", "ebook", "audiobook"] as const;
 export const readingFilters = [
   "want",
@@ -31,7 +30,6 @@ export type AddBookSearch = {
 export type LibrarySearch = {
   q?: string;
   location?: string;
-  availability?: (typeof availabilities)[number];
   format?: (typeof formats)[number];
   reading?: (typeof readingFilters)[number];
   /** A genre's id, or "none". */
@@ -67,7 +65,6 @@ export function parseLibrarySearch(
   return {
     q: text(search.q),
     location: text(search.location),
-    availability: oneOf(availabilities, search.availability),
     format: oneOf(formats, search.format),
     reading: oneOf(readingFilters, search.reading),
     genre: text(search.genre),
@@ -120,13 +117,11 @@ export function showSeriesGaps(
 
 export function summaryText(
   t: TFunction<"library">,
-  summary: { books: number; locations: number; lentOut: number },
+  summary: { books: number; locations: number },
 ) {
   let text = t("books", { count: summary.books });
   if (summary.locations > 0)
     text += ` ${t("inPlaces", { count: summary.locations })}`;
-  if (summary.lentOut > 0)
-    text += ` · ${t("lentOut", { count: summary.lentOut })}`;
   return text;
 }
 

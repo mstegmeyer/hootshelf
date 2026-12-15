@@ -11,11 +11,13 @@ const library = {
   bookList: "Books",
   gridView: "Grid view",
   listView: "List view",
-  allPlaces: "All places",
-  all: "All",
   lentOutFilter: "Lent out",
-  ebooksFilter: "E-books",
-  audiobooksFilter: "Audiobooks",
+  clearFilter: "Remove filter {{filter}}: {{value}}",
+  location: {
+    label: "Place",
+    any: "All places",
+    none: "Not placed",
+  },
   format: {
     label: "Format",
     any: "Any",
@@ -23,14 +25,8 @@ const library = {
     ebook: "E-book",
     audiobook: "Audiobook",
   },
-  availability: {
-    label: "Availability",
-    any: "Any",
-    shelf: "On the shelf",
-    lent: "Lent out",
-  },
   reading: {
-    label: "My reading",
+    label: "Status",
     any: "Any",
     want: "Want to read",
     reading: "Reading",
@@ -52,6 +48,8 @@ const library = {
     sortBy: "Sort by",
     reset: "Reset",
     done: "Done",
+    back: "Back",
+    findSeries: "Find a series",
     close: "Close",
   },
   columns: {

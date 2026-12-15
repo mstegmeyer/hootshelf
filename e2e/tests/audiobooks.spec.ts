@@ -92,7 +92,8 @@ test("the library filters by audiobook", async ({ page, audiobookDir }) => {
     await expect(page).toHaveURL(/format=audiobook/);
   } else {
     await page.goto("/library");
-    await page.getByRole("button", { name: "Audiobooks" }).click();
+    await page.getByRole("button", { name: "Format", exact: true }).click();
+    await page.getByRole("radio", { name: "Audiobook" }).click();
     await expect(page).toHaveURL(/format=audiobook/);
   }
   await expect(page.getByRole("link", { name: /Two Files/ })).toBeVisible();
