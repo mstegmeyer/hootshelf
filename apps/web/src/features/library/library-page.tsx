@@ -324,10 +324,9 @@ export function LibraryPage() {
           </div>
           <div className="ml-auto hidden md:block">
             <SortMenu
-              value={filters.sort ?? "added"}
-              onChange={(sort) =>
-                setSearch({ sort: sort === "added" ? undefined : sort })
-              }
+              value={filters.sort ?? (filters.series ? "series" : "added")}
+              inSeries={Boolean(filters.series)}
+              onChange={(sort) => setSearch({ sort: sortParam(sort, filters) })}
             />
           </div>
         </div>
@@ -613,12 +612,26 @@ function FilterMenu<T extends string>({
   );
 }
 
+/**
+ * Under a series, no sort means the order by number, so "Recently added" has
+ * to be sent; elsewhere it is the absent value.
+ */
+function sortParam(
+  sort: (typeof sorts)[number] | "series",
+  filters: LibraryFilters,
+): LibrarySearch["sort"] {
+  if (sort === "series") return undefined;
+  return sort === "added" && !filters.series ? undefined : sort;
+}
+
 function SortMenu({
   value,
+  inSeries,
   onChange,
 }: {
-  value: (typeof sorts)[number];
-  onChange: (value: (typeof sorts)[number]) => void;
+  value: (typeof sorts)[number] | "series";
+  inSeries: boolean;
+  onChange: (value: (typeof sorts)[number] | "series") => void;
 }) {
   const { t } = useTranslation("library");
   return (
@@ -634,10 +647,14 @@ function SortMenu({
         <DropdownMenuRadioGroup
           value={value}
           onValueChange={(next) =>
-            onChange(sorts.find((sort) => sort === next) ?? "added")
+            onChange(
+              next === "series"
+                ? "series"
+                : (sorts.find((sort) => sort === next) ?? "added"),
+            )
           }
         >
-          {sorts.map((sort) => (
+          {(inSeries ? (["series", ...sorts] as const) : sorts).map((sort) => (
             <DropdownMenuRadioItem key={sort} value={sort}>
               {t(`sort.${sort}`)}
             </DropdownMenuRadioItem>
@@ -697,8 +714,11 @@ function SortFilterSheet({
         <Choices
           label={t("sheet.sortBy")}
           value={filters.sort}
-          options={sorts.map((value) => ({
-            value: value === "added" ? undefined : value,
+          options={(filters.series
+            ? (["series", ...sorts] as const)
+            : sorts
+          ).map((value) => ({
+            value: sortParam(value, filters),
             label: t(`sort.${value}`),
           }))}
           onChange={(sort) => onChange({ sort })}

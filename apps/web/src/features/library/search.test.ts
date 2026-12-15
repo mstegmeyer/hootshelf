@@ -53,6 +53,14 @@ it("drops values from a hand-edited or outdated address", () => {
   );
 });
 
+it("keeps the sort by date added only under a series", () => {
+  expect(parseLibrarySearch({ sort: "added", series: "s1" })).toMatchObject({
+    sort: "added",
+    series: "s1",
+  });
+  expect(parseLibrarySearch({ sort: "added" }).sort).toBeUndefined();
+});
+
 it("counts only the filters as filters, not the add dialog's state", () => {
   const search = parseLibrarySearch({ add: true, own: "borrowed", isbn: "1" });
 
