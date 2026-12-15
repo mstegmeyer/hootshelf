@@ -120,6 +120,25 @@ export function downloadedFileNames(db: LocalDb) {
   );
 }
 
+/**
+ * The `<fileId>.part` folder names the launch sweep keeps: audiobooks that are
+ * still in the local copy and wanted on the device (either a fresh automatic
+ * download or an update to a downloaded copy), so that the next pass continues
+ * from the tracks already on disk.
+ */
+export function keptAudiobookPartNames(
+  db: LocalDb,
+  userId: string,
+  device: { opensPdf: boolean },
+): Set<string> {
+  const { fetch } = planAutomaticDownloads(db, userId, device);
+  return new Set(
+    fetch
+      .filter((file) => file.format === "audio")
+      .map((file) => `${file.fileId}.part`),
+  );
+}
+
 /** The files on the device by book title, and their bytes together. */
 export function listDownloads(db: LocalDb) {
   const items = db
