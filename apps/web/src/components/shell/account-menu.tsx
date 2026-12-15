@@ -9,12 +9,20 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePlayer } from "../../features/audiobooks/player";
 import { type Language, languages } from "../../i18n";
 import { api } from "../../lib/api";
 import { sessionQuery } from "../../lib/session";
 import { clearUserStorage } from "../../lib/storage";
+import {
+  parseTheme,
+  saveTheme,
+  storedTheme,
+  type ThemeChoice,
+  themeChoices,
+} from "../../lib/theme";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,8 +40,8 @@ function Avatar({ name, size }: { name: string; size: "sm" | "md" }) {
       aria-hidden
       className={
         size === "sm"
-          ? "flex size-7 items-center justify-center rounded-full bg-ink font-semibold text-[13px] text-white"
-          : "flex size-[34px] items-center justify-center rounded-full bg-ink font-semibold text-sm text-white"
+          ? "flex size-7 items-center justify-center rounded-full bg-ink font-semibold text-[13px] text-on-ink"
+          : "flex size-[34px] items-center justify-center rounded-full bg-ink font-semibold text-sm text-on-ink"
       }
     >
       {name.charAt(0).toUpperCase()}
@@ -55,6 +63,7 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
   const router = useRouter();
   const player = usePlayer();
   const name = session?.user.name ?? "";
+  const [theme, setTheme] = useState<ThemeChoice>(storedTheme);
 
   const signOut = async () => {
     // Flush the last listening position before the session is invalidated.
@@ -105,6 +114,28 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
               lang={code as Language}
             >
               {label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>{t("account.appearance")}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={(value) => {
+            const choice = parseTheme(value);
+            setTheme(choice);
+            saveTheme(choice);
+          }}
+        >
+          {themeChoices.map((choice) => (
+            <DropdownMenuRadioItem key={choice} value={choice}>
+              {t(
+                choice === "auto"
+                  ? "account.appearanceAuto"
+                  : choice === "light"
+                    ? "account.appearanceLight"
+                    : "account.appearanceDark",
+              )}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

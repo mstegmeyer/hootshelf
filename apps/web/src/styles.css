@@ -3,6 +3,8 @@
 @theme {
   --color-*: initial;
   --color-white: #ffffff;
+  --color-on-accent: #ffffff;
+  --color-on-ink: #ffffff;
   --color-ground: #fbfbf9;
   --color-surface: #ffffff;
   --color-sidebar: #f2f3ef;
@@ -19,6 +21,9 @@
   --color-lent: #8a4b08;
   --color-lent-tint: #fbebd3;
   --color-danger: #9b2c2c;
+  --color-segment: #eceee9;
+  --color-chip: #e6e9e3;
+  --color-border-strong: #c9cdc7;
 
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-serif: "Literata Variable", Georgia, serif;
@@ -60,6 +65,72 @@
   textarea {
     font-size: 16px;
   }
+}
+
+/*
+ * The dark set keeps the light hues with the lightness turned around. Text on
+ * the accent and danger fills (on-accent) and on the ink fills (on-ink) turns
+ * dark with them. A choice made in the account menu is the data-theme
+ * attribute on <html>; without one the device's appearance decides.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-ground: #121413;
+    --color-surface: #1b1e1c;
+    --color-sidebar: #181b19;
+    --color-sidebar-line: #2e3430;
+    --color-ink: #ecefec;
+    --color-ink-nav: #cfd5d0;
+    --color-ink-muted: #a3aba5;
+    --color-border: #2b302d;
+    --color-control: #7d847f;
+    --color-accent: #5fbf9b;
+    --color-accent-hover: #86d4b6;
+    --color-accent-tint: #1f3a30;
+    --color-accent-tint-light: #213d33;
+    --color-lent: #f0b46a;
+    --color-lent-tint: #3a2a12;
+    --color-danger: #f08080;
+    --color-segment: #232724;
+    --color-chip: #2a2f2c;
+    --color-border-strong: #454c47;
+    --color-on-accent: #0b1f17;
+    --color-on-ink: #121413;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ground: #121413;
+  --color-surface: #1b1e1c;
+  --color-sidebar: #181b19;
+  --color-sidebar-line: #2e3430;
+  --color-ink: #ecefec;
+  --color-ink-nav: #cfd5d0;
+  --color-ink-muted: #a3aba5;
+  --color-border: #2b302d;
+  --color-control: #7d847f;
+  --color-accent: #5fbf9b;
+  --color-accent-hover: #86d4b6;
+  --color-accent-tint: #1f3a30;
+  --color-accent-tint-light: #213d33;
+  --color-lent: #f0b46a;
+  --color-lent-tint: #3a2a12;
+  --color-danger: #f08080;
+  --color-segment: #232724;
+  --color-chip: #2a2f2c;
+  --color-border-strong: #454c47;
+  --color-on-accent: #0b1f17;
+  --color-on-ink: #121413;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 @layer base {

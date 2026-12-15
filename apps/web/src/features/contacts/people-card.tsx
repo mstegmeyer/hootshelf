@@ -90,7 +90,7 @@ function Person({ contact }: { contact: Contact }) {
     <li className="flex items-center gap-3">
       <span
         aria-hidden
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#e6e9e3] font-semibold text-sm"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-chip font-semibold text-sm"
       >
         {contact.name.charAt(0).toUpperCase()}
       </span>

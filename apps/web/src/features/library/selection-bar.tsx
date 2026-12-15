@@ -73,7 +73,7 @@ export function SelectionBar({
             : "bottom-[calc(59px+max(env(safe-area-inset-bottom),8px))] md:bottom-6",
         )}
       >
-        <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-white shadow-lg">
+        <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-on-ink shadow-lg">
           <p
             aria-live="polite"
             className="order-1 mr-auto font-semibold text-sm leading-5"
@@ -107,14 +107,14 @@ export function SelectionBar({
             <Button
               variant="ghost"
               onClick={onSelectAll}
-              className="px-3 text-white hover:bg-white/10 hover:text-white"
+              className="px-3 text-on-ink hover:bg-on-ink/10 hover:text-on-ink"
             >
               {t("selection.selectAll")}
             </Button>
             <Button
               variant="ghost"
               onClick={onDone}
-              className="px-3 text-white hover:bg-white/10 hover:text-white"
+              className="px-3 text-on-ink hover:bg-on-ink/10 hover:text-on-ink"
             >
               {t("selection.cancel")}
             </Button>

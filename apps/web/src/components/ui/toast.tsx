@@ -68,7 +68,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }}
             className={cn(
               // The buttons go under the message when they leave it too little room.
-              "pointer-events-auto flex min-h-12 w-full flex-wrap items-center gap-x-2 rounded-xl bg-ink py-1.5 pr-1.5 pl-4 text-sm text-white leading-5 shadow-lg",
+              "pointer-events-auto flex min-h-12 w-full flex-wrap items-center gap-x-2 rounded-xl bg-ink py-1.5 pr-1.5 pl-4 text-sm text-on-ink leading-5 shadow-lg",
               "data-[swipe=move]:translate-y-[var(--radix-toast-swipe-move-y)] data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform",
               "motion-safe:data-[state=open]:animate-toast-in motion-safe:data-[state=closed]:animate-toast-out motion-safe:data-[swipe=end]:animate-toast-swipe-out",
             )}
@@ -82,14 +82,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   key={action.label}
                   altText={action.label}
                   onClick={action.onClick}
-                  className="h-9 shrink-0 cursor-pointer rounded-lg px-3 font-semibold text-accent-tint hover:bg-white/10"
+                  className="h-9 shrink-0 cursor-pointer rounded-lg px-3 font-semibold text-accent-tint hover:bg-on-ink/10"
                 >
                   {action.label}
                 </Primitive.Action>
               ))}
               <Primitive.Close
                 aria-label={t("toast.close")}
-                className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white"
+                className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-on-ink/80 hover:bg-on-ink/10 hover:text-on-ink"
               >
                 <X aria-hidden size={18} />
               </Primitive.Close>

@@ -70,7 +70,7 @@ function PlayPause({ className }: { className?: string }) {
       title={isPlaying ? t("player.pauseShortcut") : t("player.playShortcut")}
       onClick={toggle}
       className={cn(
-        "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover",
+        "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent hover:bg-accent-hover",
         className,
       )}
     >

@@ -8,13 +8,13 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-accent font-semibold text-white hover:bg-accent-hover hover:text-white",
+          "bg-accent font-semibold text-on-accent hover:bg-accent-hover hover:text-on-accent",
         secondary:
           "border border-control bg-surface font-medium text-ink hover:bg-ground hover:text-ink",
         ghost: "font-medium text-ink hover:bg-sidebar hover:text-ink",
         danger: "px-0 font-semibold text-danger hover:underline",
         dangerSolid:
-          "bg-danger font-semibold text-white hover:bg-danger/90 hover:text-white",
+          "bg-danger font-semibold text-on-accent hover:bg-danger/90 hover:text-on-accent",
       },
     },
     defaultVariants: { variant: "primary" },

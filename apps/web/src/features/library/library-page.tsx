@@ -171,7 +171,7 @@ export function LibraryPage() {
                 variant="secondary"
                 aria-pressed={selecting.active}
                 onClick={selecting.toggleActive}
-                className="h-11 shrink-0 rounded-[10px] border-0 bg-[#eceee9] aria-pressed:bg-ink aria-pressed:text-white md:h-10 md:rounded-lg md:border md:bg-surface"
+                className="h-11 shrink-0 rounded-[10px] border-0 bg-segment aria-pressed:bg-ink aria-pressed:text-on-ink md:h-10 md:rounded-lg md:border md:bg-surface"
               >
                 {t("selection.start")}
               </Button>
@@ -248,7 +248,7 @@ export function LibraryPage() {
           </span>
           <span
             aria-hidden
-            className="mx-2 hidden h-5 w-px bg-[#c9cdc7] md:block"
+            className="mx-2 hidden h-5 w-px bg-border-strong md:block"
           />
           <div className="hidden gap-2 md:flex">
             <FilterMenu
@@ -438,7 +438,7 @@ function SearchBox({
   }, [text, value]);
 
   return (
-    <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-[#eceee9] px-3 text-ink-muted md:h-10 md:w-80 md:flex-none md:rounded-lg md:border md:border-control md:bg-surface">
+    <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-segment px-3 text-ink-muted md:h-10 md:w-80 md:flex-none md:rounded-lg md:border md:border-control md:bg-surface">
       <Search aria-hidden size={16} />
       <input
         id={searchFieldId}
@@ -473,7 +473,7 @@ function ViewButton({
       onClick={onClick}
       className={cn(
         "flex h-[38px] w-10 cursor-pointer items-center justify-center",
-        pressed ? "bg-ink text-white" : "bg-surface text-ink hover:bg-ground",
+        pressed ? "bg-ink text-on-ink" : "bg-surface text-ink hover:bg-ground",
       )}
     >
       {children}
@@ -485,7 +485,7 @@ const pillClass =
   "flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 font-medium text-sm md:text-[13px]";
 const pillState = (active: boolean) =>
   active
-    ? "border-ink bg-ink text-white"
+    ? "border-ink bg-ink text-on-ink"
     : "border-control bg-surface text-ink hover:bg-ground";
 
 function Pill({
@@ -513,7 +513,7 @@ function Pill({
         {count !== undefined && (
           <span
             className={cn(
-              pressed ? "text-[#d5d9d4]" : "text-ink-muted",
+              pressed ? "text-on-ink/80" : "text-ink-muted",
               !countOnPhone && "hidden md:inline",
             )}
           >
@@ -630,13 +630,13 @@ function SortFilterSheet({
       <DialogTrigger
         aria-label={t("sheet.title")}
         aria-describedby={active ? activeId : undefined}
-        className="relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-[#eceee9] text-ink md:hidden"
+        className="relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-segment text-ink md:hidden"
       >
         <SlidersHorizontal aria-hidden size={18} />
         {active && (
           <span
             aria-hidden
-            className="absolute top-2 right-2 size-2.5 rounded-full border-2 border-[#eceee9] bg-accent"
+            className="absolute top-2 right-2 size-2.5 rounded-full border-2 border-segment bg-accent"
           />
         )}
       </DialogTrigger>

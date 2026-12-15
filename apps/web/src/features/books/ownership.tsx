@@ -79,7 +79,7 @@ export function OwnershipFieldset({
         {t("add.thisBookIs")}
       </legend>
       <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center sm:gap-x-3 sm:gap-y-2">
-        <div className="grid grid-cols-3 gap-0.5 rounded-[11px] bg-[#eceee9] p-[3px] sm:contents">
+        <div className="grid grid-cols-3 gap-0.5 rounded-[11px] bg-segment p-[3px] sm:contents">
           {choice("library", t("add.inLibrary"), t("add.inLibrary"))}
           {choice("borrowed", t("add.borrowedShort"), t("add.borrowedFrom"))}
           {choice(

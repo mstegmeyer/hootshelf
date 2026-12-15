@@ -86,7 +86,7 @@ function BookTarget({
 const lentBadge =
   "rounded-full bg-lent-tint px-2 font-medium text-lent text-xs leading-[18px]";
 const formatBadge =
-  "rounded-full bg-[#e6e9e3] px-2 font-medium text-[#3c423e] text-xs leading-[18px]";
+  "rounded-full bg-chip px-2 font-medium text-ink-nav text-xs leading-[18px]";
 
 export function BookGrid({
   items,
@@ -121,7 +121,7 @@ export function BookGrid({
               size="grid"
             >
               {item.reading?.status === "read" && (
-                <span className="absolute top-1.5 right-1.5 flex size-[18px] items-center justify-center rounded-full bg-white text-accent md:top-2 md:right-2 md:size-[22px]">
+                <span className="absolute top-1.5 right-1.5 flex size-[18px] items-center justify-center rounded-full bg-accent text-on-accent md:top-2 md:right-2 md:size-[22px]">
                   <Check
                     role="img"
                     aria-label={t("youReadThis")}
