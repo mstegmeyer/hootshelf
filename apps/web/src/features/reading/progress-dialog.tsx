@@ -10,9 +10,9 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
+import { Segmented } from "../../components/ui/segmented";
 import { TimeField } from "../../components/ui/time-field";
 import { api, unwrap } from "../../lib/api";
-import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { refreshCatalogue } from "../books/queries";
@@ -146,38 +146,22 @@ export function ProgressDialog({
         <p className="-mt-4 text-ink-muted text-sm leading-5">{book.title}</p>
         <form noValidate onSubmit={submit} className="flex flex-col gap-[18px]">
           {duration !== null && (
-            <fieldset
-              aria-label={t("progress.unit")}
-              className="grid min-w-0 grid-cols-2 gap-0.5 rounded-[11px] bg-segment p-[3px] md:rounded-[9px]"
-            >
-              {(["page", "time"] as const).map((choice) => (
-                <label
-                  key={choice}
-                  className={cn(
-                    "relative flex h-11 cursor-pointer items-center justify-center rounded-lg text-[13px] leading-4 has-[:focus-visible]:outline-2 md:h-8 md:rounded-md",
-                    unit === choice
-                      ? "bg-surface font-semibold text-ink"
-                      : "font-medium text-ink-nav",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name={`${pageId}-unit`}
-                    checked={unit === choice}
-                    onChange={() => {
-                      setUnit(choice);
-                      setUnitChanged(true);
-                    }}
-                    className="absolute inset-0 size-full cursor-pointer opacity-0"
-                  />
-                  {t(
-                    choice === "page"
-                      ? "progress.unitPage"
-                      : "progress.unitTime",
-                  )}
-                </label>
-              ))}
-            </fieldset>
+            <Segmented
+              kind="choice"
+              name={`${pageId}-unit`}
+              label={t("progress.unit")}
+              className="grid grid-cols-2 md:rounded-[9px]"
+              itemClassName="flex h-11 items-center justify-center text-[13px] leading-4 md:h-8 md:rounded-md"
+              items={[
+                { value: "page", label: t("progress.unitPage") },
+                { value: "time", label: t("progress.unitTime") },
+              ]}
+              value={unit}
+              onChange={(choice) => {
+                setUnit(choice);
+                setUnitChanged(true);
+              }}
+            />
           )}
           {inTime ? (
             <div className="flex flex-col gap-2">

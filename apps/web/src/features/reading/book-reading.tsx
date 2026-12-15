@@ -18,6 +18,7 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
+import { Segmented } from "../../components/ui/segmented";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
@@ -106,30 +107,20 @@ export function YourReading({ book }: { book: BookDetail }) {
           />
         )}
       </div>
-      <fieldset
-        aria-label={t("book.status")}
-        className="grid min-w-0 grid-cols-4 gap-0.5 rounded-[11px] bg-segment p-[3px] md:grid-cols-2 md:rounded-[9px]"
-      >
-        {statuses.map((status) => (
-          <button
-            key={status}
-            type="button"
-            aria-pressed={current?.status === status}
-            disabled={
-              pending || (status === "abandoned" && current?.status === "read")
-            }
-            onClick={() => choose(status)}
-            className={cn(
-              "h-11 cursor-pointer rounded-lg px-1 text-[13px] leading-4 disabled:cursor-default md:h-8 md:rounded-md",
-              current?.status === status
-                ? "bg-surface font-semibold text-ink"
-                : "font-medium text-ink-nav disabled:text-control",
-            )}
-          >
-            {t(`statuses.${status}`)}
-          </button>
-        ))}
-      </fieldset>
+      <Segmented
+        kind="switch"
+        label={t("book.status")}
+        className="grid grid-cols-4 md:grid-cols-2 md:rounded-[9px]"
+        itemClassName="h-11 px-1 text-[13px] leading-4 md:h-8 md:rounded-md"
+        items={statuses.map((status) => ({
+          value: status,
+          label: t(`statuses.${status}`),
+          disabled:
+            pending || (status === "abandoned" && current?.status === "read"),
+        }))}
+        value={current?.status}
+        onChange={choose}
+      />
       <FormError>
         {change.error
           ? errorMessage(change.error)
