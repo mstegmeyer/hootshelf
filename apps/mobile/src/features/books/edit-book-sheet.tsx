@@ -20,6 +20,7 @@ import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { ApiError, callServer, sendFile } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { openBook } from "../shell/chosen-book.ts";
 import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
@@ -27,7 +28,6 @@ import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useBookErrorMessage } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
 import { BookFormFields, useBookForm } from "./book-form.tsx";
-import { bookHref } from "./book-href.ts";
 import { useChooseCover } from "./cover-picker.ts";
 
 /**
@@ -121,7 +121,7 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
             text: t("edit.openOther"),
             onPress: () => {
               router.back();
-              router.push(bookHref(from, otherBookId));
+              openBook(from, otherBookId);
             },
           },
         ]);

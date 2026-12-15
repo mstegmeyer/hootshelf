@@ -17,6 +17,7 @@ import { colors } from "../../theme.ts";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { toOwnership } from "../scan/destination.ts";
 import { errorCode, useErrorMessage } from "../server/call.ts";
+import { openBook } from "../shell/chosen-book.ts";
 import {
   Field,
   PrimaryButton,
@@ -270,7 +271,7 @@ export function AddBookSheet() {
             onNotRight={(candidate) => openManual(fromEbook(candidate))}
             onOpenBook={(bookId) => {
               router.dismissAll();
-              router.push({ pathname: "/books/[id]", params: { id: bookId } });
+              openBook("/", bookId);
             }}
           >
             {(candidate) => renderCandidateActions(candidate, fromEbook)}
