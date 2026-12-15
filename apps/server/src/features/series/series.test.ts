@@ -281,4 +281,32 @@ describe("books in a series", () => {
       "Dune Interlude",
     ]);
   });
+
+  it("finds a series's books by its name, ignoring case and accents", async () => {
+    const { call } = await setup();
+    const s = (await call("/series", "POST", { name: "Ärger im Paradies" }))
+      .body as Series;
+    await call("/books", "POST", {
+      title: "Atlas",
+      seriesId: s.id,
+      copy: {},
+    });
+    await call("/books", "POST", { title: "Unrelated", copy: {} });
+
+    const titles = async (q: string) =>
+      (
+        (await call(`/books?q=${encodeURIComponent(q)}`)).body.items as {
+          title: string;
+        }[]
+      ).map((b) => b.title);
+    expect(await titles("arger im")).toEqual(["Atlas"]);
+    expect(await titles("ÄRGER IM PARADIES")).toEqual(["Atlas"]);
+    expect(await titles("atlas")).toEqual(["Atlas"]);
+    // The title and the series name are matched one at a time, not together.
+    expect(await titles("atlas arger")).toEqual([]);
+
+    await call(`/series/${s.id}`, "PATCH", { name: "Dune" });
+    expect(await titles("arger")).toEqual([]);
+    expect(await titles("dune")).toEqual(["Atlas"]);
+  });
 });
