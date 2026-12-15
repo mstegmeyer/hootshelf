@@ -1,0 +1,143 @@
+// The types of a queued change, shared by queue.ts (which makes changes) and
+// apply.ts (which applies them to the local copy).
+
+import type { UndoFinish } from "@hootshelf/core";
+import type { InferRequestType } from "hono/client";
+import type { createApi } from "./api.ts";
+import type { ChangeKind, queuedChange, reading } from "./schema.ts";
+
+export type Api = ReturnType<typeof createApi>;
+export type ReadingBook = Api["reading"]["books"][":bookId"];
+export type ApiBodies = {
+  status: InferRequestType<ReadingBook["$put"]>["json"];
+  progress: InferRequestType<ReadingBook["progress"]["$post"]>["json"];
+  finish: InferRequestType<ReadingBook["finish"]["$post"]>["json"];
+  reopen: InferRequestType<ReadingBook["reopen"]["$post"]>["json"];
+  review: InferRequestType<ReadingBook["review"]["$put"]>["json"];
+  lend: InferRequestType<Api["loans"]["lent"]["$post"]>["json"];
+  return: InferRequestType<Api["loans"][":id"]["return"]["$post"]>["json"];
+  pageCount: InferRequestType<Api["books"][":id"]["$patch"]>["json"];
+  remove: InferRequestType<Api["books"]["remove"]["$post"]>["json"];
+};
+
+export type ReadingStatus = (typeof reading.$inferSelect)["status"];
+export type ActiveStatus = Exclude<ReadingStatus, "read">;
+export type Seen = { id: string; status: ReadingStatus } | null;
+/** The statuses undoing a finish gives back. */
+export type Reopened = Extract<UndoFinish, { kind: "reopen" }>["status"];
+export type ContactInput = { id: string } | { name: string };
+
+// What each change asks of the server: the request's body, and the book or
+// loan its path names. The API makes everything a replay needs optional; the
+// queue always sends it. Intersecting with the API's types still checks every
+// body against them.
+//
+// A new kind also needs (not checked by the compiler): every synced table its
+// apply function writes to listed in `tables`, any `dependsOn` link from other
+// kinds' enqueuers, and its server error codes in `reason`
+// (`apps/mobile/src/features/sync/not-sent-screen.tsx`).
+export type Intents = {
+  status: {
+    bookId: string;
+    status: ActiveStatus;
+    date: string;
+    id: string;
+    ifCurrent: Seen;
+  } & ApiBodies["status"];
+  progress: {
+    bookId: string;
+    date: string;
+    page?: number;
+    time?: number;
+    pageCount?: number;
+    duration?: number;
+    id: string;
+    readingId: string;
+    automatic?: true;
+  } & ApiBodies["progress"];
+  finish: {
+    bookId: string;
+    date: string | null;
+    pageCount?: number;
+    id: string;
+    ifCurrent: Seen;
+  } & ApiBodies["finish"];
+  reopen: {
+    bookId: string;
+    status: Reopened;
+    ifCurrent: { id: string; status: "read" };
+  } & ApiBodies["reopen"];
+  /** A field left out stays as it is, as on the server. */
+  review: {
+    bookId: string;
+    rating?: number | null;
+    note?: string | null;
+    readingId: string;
+  } & ApiBodies["review"];
+  lend: {
+    copyId: string;
+    contact: ContactInput;
+    startedOn: string;
+    note: string | null;
+    id: string;
+  } & ApiBodies["lend"];
+  return: { loanId: string; endedOn: string } & ApiBodies["return"];
+  pageCount: { bookId: string; pageCount: number } & ApiBodies["pageCount"];
+  remove: { bookIds: string[] } & ApiBodies["remove"];
+};
+
+export type About = { bookId: string; title: string };
+export type Refs = {
+  /** `readingId`: the read-through the change creates or changes. */
+  status: About & { readingId: string };
+  /** `automatic`: the day's entry the reader raises; a refusal drops it. */
+  progress: About & {
+    readingId: string;
+    progressId: string;
+    automatic?: true;
+  };
+  /**
+   * `progressId` names the final entry on the phone only: the server makes
+   * its own id for it.
+   */
+  finish: About & { readingId: string; progressId: string };
+  /** `readingId`: the read-through that gets its status from before back. */
+  reopen: About & { readingId: string };
+  /** `readingId`: the finished or abandoned read-through that is reviewed. */
+  review: About & { readingId: string };
+  /**
+   * `contactId` names a person the server finds or makes by name, on the
+   * phone only, until the next pull brings the server's.
+   */
+  lend: About & { loanId: string; contactName: string; contactId?: string };
+  return: About & { loanId: string; contactName: string };
+  pageCount: About;
+  /** The first of the books, and how many there are. */
+  remove: About & { count: number };
+};
+
+export type NewChange = {
+  [K in ChangeKind]: {
+    kind: K;
+    intent: Intents[K];
+    tables: (typeof queuedChange.$inferSelect)["tables"];
+    refs: Refs[K];
+    dependsOn: number | null;
+  };
+}[ChangeKind];
+
+/** A queued change with its intent and refs typed by its kind. */
+export type QueuedChange = Omit<
+  typeof queuedChange.$inferSelect,
+  "kind" | "intent" | "refs"
+> &
+  NewChange;
+
+/** Types a row of the queue by its kind. */
+export const asChange = (row: typeof queuedChange.$inferSelect) =>
+  row as QueuedChange;
+
+export type Change = QueuedChange;
+
+/** The queued change of one kind. */
+export type Of<K extends ChangeKind> = Extract<Change, { kind: K }>;

@@ -8,32 +8,42 @@
 
 import {
   dayEntry,
-  fold,
   maxDuration,
   maxReviewNote,
   raisesProgress,
+  startsNewReadThrough,
   type UndoFinish,
 } from "@hootshelf/core";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { applyChange } from "./apply.ts";
 import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  or,
-} from "drizzle-orm";
-import type { InferRequestType } from "hono/client";
-import type { createApi } from "./api.ts";
+  activeLoan,
+  type Current,
+  currentReading,
+  endsBeforeStart,
+  findBook,
+  highestPage,
+  isBeyondEnd,
+  isReviewable,
+  lentAmong,
+  noReview,
+  progressOf,
+  readingOwner,
+  totalsFor,
+} from "./queue-lookups.ts";
 import {
-  audioChapter,
-  audioTrack,
+  type ActiveStatus,
+  asChange,
+  type Change,
+  type ContactInput,
+  type NewChange,
+  type Of,
+  type Refs,
+  type Reopened,
+  type Seen,
+} from "./queue-types.ts";
+import {
   book,
-  bookFile,
-  bookIdentifier,
   type ChangeKind,
   contact,
   copy,
@@ -44,142 +54,7 @@ import {
   readingProgress,
   syncHash,
 } from "./schema.ts";
-import { latestEntry } from "./share.ts";
 import { dataChanged } from "./version.ts";
-
-type Api = ReturnType<typeof createApi>;
-type ReadingBook = Api["reading"]["books"][":bookId"];
-type ApiBodies = {
-  status: InferRequestType<ReadingBook["$put"]>["json"];
-  progress: InferRequestType<ReadingBook["progress"]["$post"]>["json"];
-  finish: InferRequestType<ReadingBook["finish"]["$post"]>["json"];
-  reopen: InferRequestType<ReadingBook["reopen"]["$post"]>["json"];
-  review: InferRequestType<ReadingBook["review"]["$put"]>["json"];
-  lend: InferRequestType<Api["loans"]["lent"]["$post"]>["json"];
-  return: InferRequestType<Api["loans"][":id"]["return"]["$post"]>["json"];
-  pageCount: InferRequestType<Api["books"][":id"]["$patch"]>["json"];
-  remove: InferRequestType<Api["books"]["remove"]["$post"]>["json"];
-};
-
-type ReadingStatus = (typeof reading.$inferSelect)["status"];
-export type ActiveStatus = Exclude<ReadingStatus, "read">;
-type Seen = { id: string; status: ReadingStatus } | null;
-/** The statuses undoing a finish gives back. */
-type Reopened = Extract<UndoFinish, { kind: "reopen" }>["status"];
-const noReview = { rating: null, note: null };
-type ContactInput = { id: string } | { name: string };
-
-// What each change asks of the server: the request's body, and the book or
-// loan its path names. The API makes everything a replay needs optional; the
-// queue always sends it. Intersecting with the API's types still checks every
-// body against them.
-//
-// A new kind also needs (not checked by the compiler): every synced table its
-// apply function writes to listed in `tables`, any `dependsOn` link from other
-// kinds' enqueuers, and its server error codes in `reason`
-// (`apps/mobile/src/features/sync/not-sent-screen.tsx`).
-type Intents = {
-  status: {
-    bookId: string;
-    status: ActiveStatus;
-    date: string;
-    id: string;
-    ifCurrent: Seen;
-  } & ApiBodies["status"];
-  progress: {
-    bookId: string;
-    date: string;
-    page?: number;
-    time?: number;
-    pageCount?: number;
-    duration?: number;
-    id: string;
-    readingId: string;
-    automatic?: true;
-  } & ApiBodies["progress"];
-  finish: {
-    bookId: string;
-    date: string | null;
-    pageCount?: number;
-    id: string;
-    ifCurrent: Seen;
-  } & ApiBodies["finish"];
-  reopen: {
-    bookId: string;
-    status: Reopened;
-    ifCurrent: { id: string; status: "read" };
-  } & ApiBodies["reopen"];
-  /** A field left out stays as it is, as on the server. */
-  review: {
-    bookId: string;
-    rating?: number | null;
-    note?: string | null;
-    readingId: string;
-  } & ApiBodies["review"];
-  lend: {
-    copyId: string;
-    contact: ContactInput;
-    startedOn: string;
-    note: string | null;
-    id: string;
-  } & ApiBodies["lend"];
-  return: { loanId: string; endedOn: string } & ApiBodies["return"];
-  pageCount: { bookId: string; pageCount: number } & ApiBodies["pageCount"];
-  remove: { bookIds: string[] } & ApiBodies["remove"];
-};
-
-type About = { bookId: string; title: string };
-type Refs = {
-  /** `readingId`: the read-through the change creates or changes. */
-  status: About & { readingId: string };
-  /** `automatic`: the day's entry the reader raises; a refusal drops it. */
-  progress: About & {
-    readingId: string;
-    progressId: string;
-    automatic?: true;
-  };
-  /**
-   * `progressId` names the final entry on the phone only: the server makes
-   * its own id for it.
-   */
-  finish: About & { readingId: string; progressId: string };
-  /** `readingId`: the read-through that gets its status from before back. */
-  reopen: About & { readingId: string };
-  /** `readingId`: the finished or abandoned read-through that is reviewed. */
-  review: About & { readingId: string };
-  /**
-   * `contactId` names a person the server finds or makes by name, on the
-   * phone only, until the next pull brings the server's.
-   */
-  lend: About & { loanId: string; contactName: string; contactId?: string };
-  return: About & { loanId: string; contactName: string };
-  pageCount: About;
-  /** The first of the books, and how many there are. */
-  remove: About & { count: number };
-};
-
-type NewChange = {
-  [K in ChangeKind]: {
-    kind: K;
-    intent: Intents[K];
-    tables: (typeof queuedChange.$inferSelect)["tables"];
-    refs: Refs[K];
-    dependsOn: number | null;
-  };
-}[ChangeKind];
-
-/** A queued change with its intent and refs typed by its kind. */
-export type QueuedChange = Omit<
-  typeof queuedChange.$inferSelect,
-  "kind" | "intent" | "refs"
-> &
-  NewChange;
-
-/** Types a row of the queue by its kind. */
-export const asChange = (row: typeof queuedChange.$inferSelect) =>
-  row as QueuedChange;
-
-type Change = QueuedChange;
 
 /** Who makes changes on this phone, and how ids are made for them. */
 export type Actor = { userId: string; newId: () => string };
@@ -233,99 +108,18 @@ const isTime = (value: number) =>
 const isLength = (value: number) =>
   Number.isInteger(value) && value >= 1 && value <= maxDuration;
 
-const endsBeforeStart = (startedOn: string | null, endedOn: string | null) =>
-  startedOn !== null && endedOn !== null && endedOn < startedOn;
-
-const findBook = (db: LocalDb, bookId: string) =>
-  db
-    .select({
-      id: book.id,
-      title: book.title,
-      pageCount: book.pageCount,
-      duration: book.duration,
-    })
-    .from(book)
-    .where(eq(book.id, bookId))
-    .get();
-
 function requireBook(db: LocalDb, bookId: string) {
   const found = findBook(db, bookId);
   if (!found) throw new LocalRefusal("not_found");
   return found;
 }
 
-/** The user's newest read-through of a book: their current status. */
-const currentReading = (db: LocalDb, userId: string, bookId: string) =>
-  db
-    .select()
-    .from(reading)
-    .where(and(eq(reading.userId, userId), eq(reading.bookId, bookId)))
-    .orderBy(desc(reading.createdAt), desc(reading.id))
-    .limit(1)
-    .get();
-
-type Current = ReturnType<typeof currentReading>;
-
 const seenOf = (current: Current): Seen =>
   current ? { id: current.id, status: current.status } : null;
-
-const isSeen = (current: Current, seen: Seen) =>
-  current?.id === seen?.id && current?.status === seen?.status;
-
-const readingOwner = (db: LocalDb, id: string) =>
-  db
-    .select({ userId: reading.userId, bookId: reading.bookId })
-    .from(reading)
-    .where(eq(reading.id, id))
-    .get();
 
 const loanCopy = (db: LocalDb, loanId: string) =>
   db.select({ copyId: loan.copyId }).from(loan).where(eq(loan.id, loanId)).get()
     ?.copyId;
-
-const activeLoan = (db: LocalDb, copyId: string) =>
-  db
-    .select({ id: loan.id })
-    .from(loan)
-    .where(and(eq(loan.copyId, copyId), isNull(loan.endedOn)))
-    .get();
-
-function completePageCount(
-  db: LocalDb,
-  found: { id: string; pageCount: number | null },
-  pageCount: number | undefined,
-) {
-  if (found.pageCount !== null || !pageCount) return found.pageCount;
-  db.update(book).set({ pageCount }).where(eq(book.id, found.id)).run();
-  return pageCount;
-}
-
-function completeDuration(
-  db: LocalDb,
-  found: { id: string; duration: number | null },
-  duration: number | undefined,
-) {
-  if (found.duration !== null || !duration) return found.duration;
-  db.update(book).set({ duration }).where(eq(book.id, found.id)).run();
-  return duration;
-}
-
-/** The book's totals, filled from what the change sent where the book has none. */
-const totalsFor = (
-  found: { pageCount: number | null; duration: number | null },
-  input: { pageCount?: number; duration?: number },
-) => ({
-  pageCount: found.pageCount ?? input.pageCount ?? null,
-  duration: found.duration ?? input.duration ?? null,
-});
-
-/** Whether the server would refuse the entry as beyond the end of the book. */
-const isBeyondEnd = (
-  { page, time }: { page?: number; time?: number },
-  totals: { pageCount: number | null; duration: number | null },
-) =>
-  (page !== undefined && !!totals.pageCount && page > totals.pageCount) ||
-  (time !== undefined && !!totals.duration && time > totals.duration);
 
 /** The columns of a change that has not been sent yet. */
 const fresh = (actor: Actor) => ({
@@ -424,12 +218,10 @@ export function setReadingStatus(
       throw new LocalRefusal("finished");
     }
     const id = actor.newId();
-    const creates =
-      !current ||
-      current.status === "read" ||
-      (current.status === "abandoned" && input.status === "want");
+    const creates = startsNewReadThrough(current, input.status);
     if (
       !creates &&
+      current &&
       current.status !== input.status &&
       input.status === "abandoned" &&
       endsBeforeStart(current.startedOn, input.date)
@@ -449,7 +241,7 @@ export function setReadingStatus(
       refs: {
         bookId: found.id,
         title: found.title,
-        readingId: creates ? id : current.id,
+        readingId: creates || !current ? id : current.id,
       },
       dependsOn: readingParent(tx, actor.userId, found.id),
     };
@@ -584,17 +376,6 @@ export function logProgressInEdition(
   return id;
 }
 
-/** The highest page logged for the book, by anyone. */
-const highestPage = (db: LocalDb, bookId: string) =>
-  db
-    .select({ page: readingProgress.page })
-    .from(readingProgress)
-    .innerJoin(reading, eq(reading.id, readingProgress.readingId))
-    .where(eq(reading.bookId, bookId))
-    .orderBy(desc(readingProgress.page))
-    .limit(1)
-    .get()?.page ?? null;
-
 /**
  * A change of the book's page count, as the book's edit on the server makes
  * it: refused below a page already logged.
@@ -624,18 +405,6 @@ const tablesWith = (
   added: { pageCount?: number; duration?: number },
 ): (typeof queuedChange.$inferSelect)["tables"] =>
   Object.keys(added).length > 0 ? [...tables, "book"] : tables;
-
-const progressOf = (db: LocalDb, readingId: string) =>
-  db
-    .select({
-      id: readingProgress.id,
-      date: readingProgress.date,
-      page: readingProgress.page,
-      time: readingProgress.time,
-    })
-    .from(readingProgress)
-    .where(eq(readingProgress.readingId, readingId))
-    .all();
 
 /**
  * Logs a page reached by turning pages in the reader: raises the day's entry
@@ -1214,21 +983,6 @@ const removedTables: (typeof queuedChange.$inferSelect)["tables"] = [
   "audioChapter",
 ];
 
-/** A loan of one of the household's copies of the books that is not returned. */
-const lentAmong = (db: LocalDb, bookIds: string[]) =>
-  db
-    .select({ bookId: loan.bookId })
-    .from(loan)
-    .where(
-      and(
-        inArray(loan.bookId, bookIds),
-        isNull(loan.endedOn),
-        // A lent copy; a borrowed book has no copy of ours.
-        isNotNull(loan.copyId),
-      ),
-    )
-    .get();
-
 /**
  * Removes every copy and file of the books, as the server's `removeBooks`:
  * a book that nobody has read or borrowed is deleted, the others stay in the
@@ -1259,439 +1013,6 @@ export function removeBooks(
       ),
     };
   });
-}
-
-// The apply functions follow the server's rules step by step. Where the
-// server would refuse, or the change is already in the data, they change
-// nothing: running them again is always safe, and a change that no longer
-// fits stays queued for the server to judge.
-
-type Of<K extends ChangeKind> = Extract<Change, { kind: K }>;
-
-function applyStatus(
-  db: LocalDb,
-  { intent, refs, userId, queuedAt }: Of<"status">,
-) {
-  if (!findBook(db, refs.bookId) || readingOwner(db, intent.id)) return;
-  const current = currentReading(db, userId, refs.bookId);
-  if (
-    intent.ifCurrent &&
-    current?.id === intent.ifCurrent.id &&
-    current.status === intent.status
-  ) {
-    return;
-  }
-  if (!isSeen(current, intent.ifCurrent)) return;
-  if (
-    !current ||
-    current.status === "read" ||
-    (current.status === "abandoned" && intent.status === "want")
-  ) {
-    if (current?.status === "read" && intent.status === "abandoned") return;
-    db.insert(reading)
-      .values({
-        id: intent.id,
-        userId,
-        bookId: refs.bookId,
-        status: intent.status,
-        startedOn: intent.status === "reading" ? intent.date : null,
-        endedOn: intent.status === "abandoned" ? intent.date : null,
-        createdAt: Math.max(queuedAt, (current?.createdAt ?? 0) + 1),
-      })
-      .run();
-  } else if (current.status !== intent.status) {
-    const startedOn =
-      intent.status === "reading"
-        ? (current.startedOn ?? intent.date)
-        : current.startedOn;
-    const endedOn = intent.status === "abandoned" ? intent.date : null;
-    if (endsBeforeStart(startedOn, endedOn)) return;
-    db.update(reading)
-      .set({
-        status: intent.status,
-        startedOn,
-        endedOn,
-        ...(intent.status === "abandoned" ? {} : noReview),
-      })
-      .where(eq(reading.id, current.id))
-      .run();
-  }
-}
-
-function applyProgress(db: LocalDb, change: Of<"progress">) {
-  const { intent, refs, userId } = change;
-  const found = findBook(db, refs.bookId);
-  if (!found) return;
-  const recorded = db
-    .select({
-      readingId: readingProgress.readingId,
-      date: readingProgress.date,
-      page: readingProgress.page,
-    })
-    .from(readingProgress)
-    .where(eq(readingProgress.id, intent.id))
-    .get();
-  if (intent.automatic)
-    return applyAutomaticProgress(db, found, recorded, change);
-  if (recorded) return;
-  const owner = readingOwner(db, intent.readingId);
-  if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
-  if (isInvalidEntry(intent, totalsFor(found, intent))) return;
-  completePageCount(db, found, intent.pageCount);
-  completeDuration(db, found, intent.duration);
-  db.insert(readingProgress)
-    .values({
-      id: intent.id,
-      readingId: intent.readingId,
-      date: intent.date,
-      page: intent.page ?? null,
-      time: intent.time ?? null,
-    })
-    .run();
-}
-
-/** Whether the server would refuse the entry: beyond the end, or a time on a book with no length. */
-const isInvalidEntry = (
-  entry: { page?: number; time?: number },
-  totals: { pageCount: number | null; duration: number | null },
-) =>
-  isBeyondEnd(entry, totals) || (entry.time !== undefined && !totals.duration);
-
-/** The server's rule for `automatic`: the entry is raised, never lowered, never behind a later day. */
-function applyAutomaticProgress(
-  db: LocalDb,
-  found: {
-    id: string;
-    pageCount: number | null;
-    duration: number | null;
-  },
-  recorded:
-    | { readingId: string; date: string; page: number | null }
-    | undefined,
-  { intent, refs, userId }: Of<"progress">,
-) {
-  const readingId = recorded?.readingId ?? intent.readingId;
-  const owner = readingOwner(db, readingId);
-  if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
-  const totals = totalsFor(found, intent);
-  if (isInvalidEntry(intent, totals)) return;
-  if (recorded && (recorded.page !== null) !== (intent.page !== undefined)) {
-    return;
-  }
-  const date = recorded?.date ?? intent.date;
-  const entry = { page: intent.page ?? null, time: intent.time ?? null };
-  if (!raisesProgress(progressOf(db, readingId), { date, ...entry }, totals)) {
-    return;
-  }
-  completePageCount(db, found, intent.pageCount);
-  completeDuration(db, found, intent.duration);
-  if (recorded) {
-    db.update(readingProgress)
-      .set(entry)
-      .where(eq(readingProgress.id, intent.id))
-      .run();
-  } else {
-    db.insert(readingProgress)
-      .values({ id: intent.id, readingId, date, ...entry })
-      .run();
-  }
-}
-
-/** Whether the book's only form is an audiobook: no copy, no EPUB, no PDF. */
-function isAudiobookOnly(db: LocalDb, bookId: string) {
-  const hasCopy = db
-    .select({ id: copy.id })
-    .from(copy)
-    .where(eq(copy.bookId, bookId))
-    .get();
-  const formats = db
-    .select({ format: bookFile.format })
-    .from(bookFile)
-    .where(eq(bookFile.bookId, bookId))
-    .all();
-  return (
-    !hasCopy &&
-    formats.some((f) => f.format === "audio") &&
-    formats.every((f) => f.format === "audio")
-  );
-}
-
-/**
- * Deletes the entry finishing added to a read-through, as the server's
- * `deleteFinalEntry`: dated its finish date, at or beyond the last page or
- * the end of the audio. Earlier entries stay.
- */
-function deleteFinalEntry(
-  db: LocalDb,
-  readThrough: { id: string; endedOn: string | null },
-  {
-    pageCount,
-    duration,
-  }: { pageCount: number | null; duration: number | null },
-) {
-  if (!readThrough.endedOn || !(pageCount || duration)) return;
-  db.delete(readingProgress)
-    .where(
-      and(
-        eq(readingProgress.readingId, readThrough.id),
-        eq(readingProgress.date, readThrough.endedOn),
-        or(
-          pageCount ? gte(readingProgress.page, pageCount) : undefined,
-          duration ? gte(readingProgress.time, duration) : undefined,
-        ),
-      ),
-    )
-    .run();
-}
-
-function applyFinish(
-  db: LocalDb,
-  { intent, refs, userId, queuedAt }: Of<"finish">,
-) {
-  const found = findBook(db, refs.bookId);
-  if (!found || readingOwner(db, intent.id)) return;
-  const current = currentReading(db, userId, refs.bookId);
-  const seen = intent.ifCurrent;
-  if (
-    seen &&
-    current?.id === seen.id &&
-    current.status === "read" &&
-    current.endedOn === intent.date
-  ) {
-    return;
-  }
-  if (!isSeen(current, seen)) return;
-  if (current && endsBeforeStart(current.startedOn, intent.date)) return;
-  const pageCount = completePageCount(db, found, intent.pageCount);
-  const { duration } = found;
-  const readingId = current?.id ?? intent.id;
-  if (!current) {
-    db.insert(reading)
-      .values({
-        id: intent.id,
-        userId,
-        bookId: refs.bookId,
-        status: "read",
-        startedOn: null,
-        endedOn: intent.date,
-        createdAt: queuedAt,
-      })
-      .run();
-  } else {
-    // The final entry follows the finish date when that changes.
-    if (current.status === "read") {
-      deleteFinalEntry(db, current, { pageCount, duration });
-    }
-    db.update(reading)
-      .set({ status: "read", endedOn: intent.date })
-      .where(eq(reading.id, readingId))
-      .run();
-  }
-  if (!intent.date) return;
-  const latest = db
-    .select(latestEntry)
-    .from(reading)
-    .where(eq(reading.id, readingId))
-    .get();
-  const unit =
-    latest?.time != null ||
-    (latest?.page == null && (!pageCount || isAudiobookOnly(db, refs.bookId)))
-      ? "time"
-      : "page";
-  const total = unit === "time" ? duration : pageCount;
-  if (!total) return;
-  const reached = unit === "time" ? latest?.time : latest?.page;
-  if (reached == null || reached < total) {
-    db.insert(readingProgress)
-      .values({
-        id: refs.progressId,
-        readingId,
-        date: intent.date,
-        [unit === "time" ? "time" : "page"]: total,
-      })
-      .run();
-  }
-}
-
-/** Whether the read-through is finished or abandoned, so may have a review. */
-const isReviewable = (db: LocalDb, readingId: string) => {
-  const status = db
-    .select({ status: reading.status })
-    .from(reading)
-    .where(eq(reading.id, readingId))
-    .get()?.status;
-  return status === "read" || status === "abandoned";
-};
-
-function applyReview(db: LocalDb, { intent, refs, userId }: Of<"review">) {
-  const owner = readingOwner(db, intent.readingId);
-  if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
-  if (!isReviewable(db, intent.readingId)) return;
-  const changes = {
-    ...(intent.rating !== undefined && { rating: intent.rating }),
-    ...(intent.note !== undefined && { note: intent.note?.trim() || null }),
-  };
-  if (Object.keys(changes).length === 0) return;
-  db.update(reading).set(changes).where(eq(reading.id, intent.readingId)).run();
-}
-
-function applyReopen(db: LocalDb, { intent, refs, userId }: Of<"reopen">) {
-  const found = findBook(db, refs.bookId);
-  if (!found) return;
-  const current = currentReading(db, userId, refs.bookId);
-  // Already applied, as the server sees a change sent again.
-  if (current?.id === intent.ifCurrent.id && current.status === intent.status) {
-    return;
-  }
-  if (!isSeen(current, intent.ifCurrent) || current?.status !== "read") return;
-  deleteFinalEntry(db, current, found);
-  db.update(reading)
-    .set({ status: intent.status, endedOn: null, ...noReview })
-    .where(eq(reading.id, current.id))
-    .run();
-}
-
-/** The person a lend goes to, found or made as the server does. */
-function lendContact(db: LocalDb, person: ContactInput, madeUpId?: string) {
-  if ("id" in person) {
-    return db
-      .select({ id: contact.id })
-      .from(contact)
-      .where(eq(contact.id, person.id))
-      .get()?.id;
-  }
-  const folded = fold(person.name);
-  const known = db
-    .select({ id: contact.id, name: contact.name })
-    .from(contact)
-    .all()
-    .find((c) => fold(c.name) === folded);
-  if (known || !madeUpId) return known?.id;
-  db.insert(contact).values({ id: madeUpId, name: person.name }).run();
-  return madeUpId;
-}
-
-function applyLend(db: LocalDb, { intent, refs }: Of<"lend">) {
-  const existing = db
-    .select({ id: loan.id })
-    .from(loan)
-    .where(eq(loan.id, intent.id))
-    .get();
-  if (existing) return;
-  const found = db
-    .select({ bookId: copy.bookId })
-    .from(copy)
-    .where(eq(copy.id, intent.copyId))
-    .get();
-  if (!found || activeLoan(db, intent.copyId)) return;
-  const contactId = lendContact(db, intent.contact, refs.contactId);
-  if (!contactId) return;
-  db.insert(loan)
-    .values({
-      id: intent.id,
-      direction: "lent",
-      bookId: found.bookId,
-      copyId: intent.copyId,
-      contactId,
-      startedOn: intent.startedOn,
-      endedOn: null,
-      note: intent.note,
-    })
-    .run();
-}
-
-function applyReturn(db: LocalDb, { intent, refs }: Of<"return">) {
-  const found = db
-    .select({ startedOn: loan.startedOn, endedOn: loan.endedOn })
-    .from(loan)
-    .where(eq(loan.id, refs.loanId))
-    .get();
-  if (!found || found.endedOn !== null || intent.endedOn < found.startedOn) {
-    return;
-  }
-  db.update(loan)
-    .set({ endedOn: intent.endedOn })
-    .where(eq(loan.id, refs.loanId))
-    .run();
-}
-
-/** The server's rule for a book's page count: never below a logged page. */
-function applyPageCount(db: LocalDb, { intent }: Of<"pageCount">) {
-  if (!findBook(db, intent.bookId)) return;
-  const highest = highestPage(db, intent.bookId);
-  if (highest !== null && intent.pageCount < highest) return;
-  db.update(book)
-    .set({ pageCount: intent.pageCount })
-    .where(eq(book.id, intent.bookId))
-    .run();
-}
-
-/** Whether a read-through or a loan, returned or not, names the book. */
-const isInHistories = (db: LocalDb, bookId: string) =>
-  !!db
-    .select({ id: reading.id })
-    .from(reading)
-    .where(eq(reading.bookId, bookId))
-    .get() ||
-  !!db.select({ id: loan.id }).from(loan).where(eq(loan.bookId, bookId)).get();
-
-/**
- * The server's rule for removing books: nothing when one is unknown or has a
- * copy lent out; otherwise their copies and files go, and each book nobody
- * has read or borrowed goes with its ISBNs.
- */
-function applyRemove(db: LocalDb, { intent }: Of<"remove">) {
-  const ids = intent.bookIds;
-  const known = db
-    .select({ id: book.id })
-    .from(book)
-    .where(inArray(book.id, ids))
-    .all();
-  if (known.length !== new Set(ids).size || lentAmong(db, ids)) return;
-  const files = db
-    .select({ id: bookFile.id })
-    .from(bookFile)
-    .where(inArray(bookFile.bookId, ids))
-    .all()
-    .map((file) => file.id);
-  if (files.length > 0) {
-    db.delete(audioTrack).where(inArray(audioTrack.fileId, files)).run();
-    db.delete(audioChapter).where(inArray(audioChapter.fileId, files)).run();
-    db.delete(bookFile).where(inArray(bookFile.id, files)).run();
-  }
-  db.delete(copy).where(inArray(copy.bookId, ids)).run();
-  for (const id of ids) {
-    if (isInHistories(db, id)) continue;
-    db.delete(bookIdentifier).where(eq(bookIdentifier.bookId, id)).run();
-    db.delete(book).where(eq(book.id, id)).run();
-  }
-}
-
-function applyChange(db: LocalDb, change: Change) {
-  switch (change.kind) {
-    case "status":
-      return applyStatus(db, change);
-    case "progress":
-      return applyProgress(db, change);
-    case "finish":
-      return applyFinish(db, change);
-    case "reopen":
-      return applyReopen(db, change);
-    case "review":
-      return applyReview(db, change);
-    case "lend":
-      return applyLend(db, change);
-    case "return":
-      return applyReturn(db, change);
-    case "pageCount":
-      return applyPageCount(db, change);
-    case "remove":
-      return applyRemove(db, change);
-    default: {
-      const unhandled: never = change;
-      return unhandled;
-    }
-  }
 }
 
 /** Whether a refusal drops the change instead of listing it under "Not sent": automatic progress. */

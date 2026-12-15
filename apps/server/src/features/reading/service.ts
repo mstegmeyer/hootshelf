@@ -1,4 +1,4 @@
-import { raisesProgress } from "@hootshelf/core";
+import { raisesProgress, startsNewReadThrough } from "@hootshelf/core";
 import {
   and,
   asc,
@@ -211,11 +211,7 @@ export function setStatus(
       return;
     }
     assertSeen(current, ifCurrent);
-    if (
-      !current ||
-      current.status === "read" ||
-      (current.status === "abandoned" && status === "want")
-    ) {
+    if (startsNewReadThrough(current, status)) {
       if (current?.status === "read" && status === "abandoned") {
         throw new ApiError(
           409,
@@ -234,7 +230,7 @@ export function setStatus(
           createdAt: nextCreatedAt(clock, current),
         })
         .run();
-    } else if (current.status !== status) {
+    } else if (current && current.status !== status) {
       const startedOn =
         status === "reading" ? (current.startedOn ?? date) : current.startedOn;
       const endedOn = status === "abandoned" ? date : null;

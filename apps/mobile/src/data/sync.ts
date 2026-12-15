@@ -6,14 +6,13 @@ import { and, asc, eq, gt } from "drizzle-orm";
 import { createApi } from "./api.ts";
 import { applyPull, pullRequest, syncFormat } from "./pull.ts";
 import {
-  asChange,
-  type QueuedChange,
   reapplyWaiting,
   releaseAll,
   releaseChange,
   settleChange,
   takeForSending,
 } from "./queue.ts";
+import { asChange, type QueuedChange } from "./queue-types.ts";
 import { emptyLocalDb, type LocalDb, meta, queuedChange } from "./schema.ts";
 import { dataChanged } from "./version.ts";
 
