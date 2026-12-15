@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, rename, rm, rmdir } from "node:fs/promises";
+import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { deleteMeta, metaWithPrefix, setMeta } from "../../db/meta.ts";
+import { removeEmptyParent } from "./common.ts";
 import { movePath } from "./move.ts";
 
 /**
@@ -74,11 +75,52 @@ export const pendingEntries = (db: Pick<Db, "select">) =>
     }
   });
 
-/** Removes the folder that held `path` when nothing else is left in it. */
-async function removeEmptyParent(root: string, path: string) {
-  const folder = dirname(join(root, path));
-  if (folder === root) return;
-  await rmdir(folder).catch(() => {});
+/**
+ * Puts a new file or folder at `path`, with the current one moved aside first
+ * when there is one. `undo` puts both back and says whether it could; `finish`,
+ * after the commit, deletes the aside.
+ */
+export function createSwapper(options: {
+  root: string;
+  path: string;
+  aside: PendingReplace["aside"];
+  place: () => Promise<() => Promise<void>>;
+  cleanupUnplaced?: () => Promise<void>;
+}) {
+  const { root, path, aside, place, cleanupUnplaced } = options;
+  let asideMoved = false;
+  let undoPlace: (() => Promise<void>) | undefined;
+  return {
+    async run() {
+      if (aside) {
+        await movePath(join(root, aside.from), join(root, aside.path));
+        asideMoved = true;
+      }
+      undoPlace = await place();
+    },
+    async undo() {
+      let restored = true;
+      const failed = () => {
+        restored = false;
+      };
+      if (undoPlace) await undoPlace().catch(failed);
+      else await cleanupUnplaced?.().catch(() => {});
+      if (aside && asideMoved) {
+        await movePath(join(root, aside.path), join(root, aside.from)).catch(
+          failed,
+        );
+      }
+      await removeEmptyParent(root, path);
+      return restored;
+    },
+    async finish() {
+      if (!aside) return;
+      await rm(join(root, aside.path), { recursive: true, force: true }).catch(
+        () => {},
+      );
+      if (aside.from !== path) await removeEmptyParent(root, aside.from);
+    },
+  };
 }
 
 /**

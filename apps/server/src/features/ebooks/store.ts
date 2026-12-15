@@ -7,15 +7,14 @@ import {
   readFile,
   rename,
   rm,
-  rmdir,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { and, eq, ne, or, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
-import { type Db, type DbOrTx, sqliteErrorCode } from "../../db/client.ts";
+import { type Db, sqliteErrorCode } from "../../db/client.ts";
 import { book, bookFile } from "../../db/schema.ts";
 import { readCover, saveCover } from "../books/covers.ts";
 import {
@@ -28,16 +27,17 @@ import {
 import { estimatePageCount, fillPageCount } from "../books/page-count.ts";
 import {
   assertFormatFree,
+  assertNotInLibrary,
   type FileFormat,
   findFile,
+  freePath,
   hashFile,
-  safeName,
-  unknownAuthorFolder,
+  removeEmptyParent,
 } from "../files/common.ts";
 import {
   clearPending,
+  createSwapper,
   ebookAside,
-  type PendingReplace,
   recordPending,
   temporaryPath,
 } from "../files/replacements.ts";
@@ -57,28 +57,6 @@ export type Upload = {
 
 const sha256 = (bytes: Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
-
-/** 409 `duplicate_file` when an e-book with this hash is already in the library. */
-export function assertEbookNotInLibrary(
-  db: Pick<DbOrTx, "select">,
-  hash: string,
-) {
-  const existing = db
-    .select({ bookId: bookFile.bookId })
-    .from(bookFile)
-    .where(or(eq(bookFile.sha256, hash), eq(bookFile.uploadSha256, hash)))
-    .get();
-  if (existing) {
-    throw new ApiError(
-      409,
-      "duplicate_file",
-      "This file is already in the library",
-      {
-        bookId: existing.bookId,
-      },
-    );
-  }
-}
 
 async function startsWithPdf(path: string) {
   const file = await open(path);
@@ -126,38 +104,8 @@ export async function inspectFile(db: Db, path: string): Promise<Upload> {
       epub,
     };
   }
-  assertEbookNotInLibrary(db, upload.sha256);
+  assertNotInLibrary(db, "ebook", [upload.sha256]);
   return upload;
-}
-
-/**
- * `<Sort as>/<title>.<ext>`, with " (2)", " (3)" … when another file has the
- * name already, compared without case for case-insensitive file systems.
- */
-function freePath(
-  db: Db,
-  ebookDir: string,
-  target: { title: string; sortAs: string },
-  format: FileFormat,
-  file?: { id: string; path: string },
-) {
-  const folder = target.sortAs ? safeName(target.sortAs) : unknownAuthorFolder;
-  const base = safeName(target.title);
-  for (let n = 1; ; n++) {
-    const path = `${folder}/${base}${n > 1 ? ` (${n})` : ""}.${format}`;
-    if (file && path.toLowerCase() === file.path.toLowerCase()) return path;
-    const takenByRow = db
-      .select({ id: bookFile.id })
-      .from(bookFile)
-      .where(
-        and(
-          sql`${bookFile.path} = ${path} collate nocase`,
-          file ? ne(bookFile.id, file.id) : undefined,
-        ),
-      )
-      .get();
-    if (!takenByRow && !existsSync(join(ebookDir, path))) return path;
-  }
 }
 
 /**
@@ -178,57 +126,22 @@ async function writeTempFile(path: string, from: Uint8Array | string) {
   }
 }
 
-/**
- * Puts the temporary file at `path`, with the current file moved aside
- * first when there is one. `undo` puts both back and says whether it
- * could; `finish`, after the commit, deletes the aside.
- */
-function swapper(
+function ebookSwapper(
   ebookDir: string,
   temporary: string,
   path: string,
-  aside: PendingReplace["aside"],
+  aside: { path: string; from: string } | null,
 ) {
-  let asideMoved = false;
-  let moved = false;
-  return {
-    async run() {
-      if (aside) {
-        await rename(join(ebookDir, aside.from), join(ebookDir, aside.path));
-        asideMoved = true;
-      }
+  return createSwapper({
+    root: ebookDir,
+    path,
+    aside,
+    async place() {
       await rename(temporary, join(ebookDir, path));
-      moved = true;
+      return () => rm(join(ebookDir, path), { force: true });
     },
-    async undo() {
-      let restored = true;
-      const failed = () => {
-        restored = false;
-      };
-      if (moved) await rm(join(ebookDir, path), { force: true }).catch(failed);
-      else await rm(temporary, { force: true }).catch(() => {});
-      if (aside && asideMoved) {
-        await rename(
-          join(ebookDir, aside.path),
-          join(ebookDir, aside.from),
-        ).catch(failed);
-      }
-      await removeEmptyFolder(ebookDir, path);
-      return restored;
-    },
-    async finish() {
-      if (!aside) return;
-      await rm(join(ebookDir, aside.path), { force: true }).catch(() => {});
-      if (aside.from !== path) await removeEmptyFolder(ebookDir, aside.from);
-    },
-  };
-}
-
-/** Keeps the folder tidy: an author folder goes with its last file. */
-async function removeEmptyFolder(ebookDir: string, path: string) {
-  const folder = dirname(join(ebookDir, path));
-  if (folder === ebookDir) return;
-  await rmdir(folder).catch(() => {});
+    cleanupUnplaced: () => rm(temporary, { force: true }),
+  });
 }
 
 function findBook(db: Db, bookId: string) {
@@ -311,7 +224,10 @@ export async function storeEbook(
     .from(bookFile)
     .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, upload.format)))
     .get();
-  const path = freePath(db, ebookDir, target, upload.format, existing);
+  const path = freePath(db, ebookDir, target, {
+    extension: `.${upload.format}`,
+    current: existing,
+  });
   const destination = join(ebookDir, path);
   const temporary = await writeTempFile(destination, rewritten ?? upload.path);
 
@@ -328,7 +244,7 @@ export async function storeEbook(
     target: path,
     aside,
   });
-  const swap = swapper(ebookDir, temporary, path, aside);
+  const swap = ebookSwapper(ebookDir, temporary, path, aside);
   try {
     await swap.run();
 
@@ -347,27 +263,7 @@ export async function storeEbook(
         : null;
     db.transaction((tx) => {
       assertFormatFree(tx, bookId, upload.format, replace);
-      const duplicate = tx
-        .select({ bookId: bookFile.bookId })
-        .from(bookFile)
-        .where(
-          and(
-            or(
-              eq(bookFile.sha256, upload.sha256),
-              eq(bookFile.uploadSha256, upload.sha256),
-            ),
-            existing ? ne(bookFile.id, existing.id) : undefined,
-          ),
-        )
-        .get();
-      if (duplicate) {
-        throw new ApiError(
-          409,
-          "duplicate_file",
-          "This file is already in the library",
-          { bookId: duplicate.bookId },
-        );
-      }
+      assertNotInLibrary(tx, "ebook", [upload.sha256], existing?.id);
       try {
         if (existing) {
           tx.update(bookFile)
@@ -430,14 +326,14 @@ async function moveFile(
     await rename(join(ebookDir, file.path), join(ebookDir, path));
   } catch (error) {
     clearPending(db, pending);
-    await removeEmptyFolder(ebookDir, path);
+    await removeEmptyParent(ebookDir, path);
     throw error;
   }
   db.transaction((tx) => {
     tx.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
     clearPending(tx, pending);
   });
-  await removeEmptyFolder(ebookDir, file.path);
+  await removeEmptyParent(ebookDir, file.path);
 }
 
 /**
@@ -459,7 +355,7 @@ async function rewriteFile(
     target: path,
     aside,
   });
-  const swap = swapper(ebookDir, temporary, path, aside);
+  const swap = ebookSwapper(ebookDir, temporary, path, aside);
   try {
     await swap.run();
     db.transaction((tx) => {
@@ -498,7 +394,10 @@ export async function syncEbooks(
   for (const file of files) {
     if (file.format === "audio") continue;
     if (!existsSync(join(ebookDir, file.path))) continue;
-    const path = freePath(db, ebookDir, target, file.format, file);
+    const path = freePath(db, ebookDir, target, {
+      extension: `.${file.format}`,
+      current: file,
+    });
     if (path !== file.path) await moveFile(db, ebookDir, file, path);
     if (file.format !== "epub" || file.isProtected) continue;
     if (!write.metadata && !(write.cover && target.coverPath)) continue;
@@ -524,6 +423,6 @@ export async function removeEbook(
 ) {
   const file = findFile(db, bookId, fileId);
   await rm(join(ebookDir, file.path), { force: true });
-  await removeEmptyFolder(ebookDir, file.path);
+  await removeEmptyParent(ebookDir, file.path);
   db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
 }

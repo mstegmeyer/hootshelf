@@ -21,7 +21,6 @@ import { getMeta, setMeta } from "../../db/meta.ts";
 import type { Deps } from "../../deps.ts";
 import { isAudioFile } from "../audiobooks/read.ts";
 import {
-  assertNotInLibrary,
   audioOf,
   filesIn,
   importEntry,
@@ -34,13 +33,12 @@ import { storeAudiobook } from "../audiobooks/store.ts";
 import { createMatcher } from "../books/matches.ts";
 import { demoMaxFileBytes } from "../demo/limits.ts";
 import {
-  assertEbookNotInLibrary,
   inspectFile,
   maxFileBytes,
   storeEbook,
   type Upload,
 } from "../ebooks/store.ts";
-import { safeName } from "../files/common.ts";
+import { assertNotInLibrary, safeName } from "../files/common.ts";
 import { withGuesses } from "../metadata/guesses.ts";
 import { lookupIsbn, merge } from "../metadata/service.ts";
 import type { Candidate } from "../metadata/source.ts";
@@ -417,10 +415,11 @@ function cacheOpened(key: string, opened: Opened) {
 
 function assertOpenedNotInLibrary(db: Db, opened: Opened) {
   if (opened.kind === "ebook") {
-    assertEbookNotInLibrary(db, opened.upload.sha256);
+    assertNotInLibrary(db, "ebook", [opened.upload.sha256]);
   } else {
     assertNotInLibrary(
       db,
+      "audio",
       opened.staged.layout.tracks.map((track) => track.sha256),
     );
   }

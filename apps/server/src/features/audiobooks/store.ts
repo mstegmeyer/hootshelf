@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, rm, rmdir } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import { importFolder, type Paths, uploadsFolder } from "../../config.ts";
@@ -11,57 +11,21 @@ import { saveCover } from "../books/covers.ts";
 import { assertNotBeyondEnd } from "../books/length-check.ts";
 import {
   assertFormatFree,
+  assertNotInLibrary,
   findFile,
-  safeName,
-  unknownAuthorFolder,
+  freePath,
+  removeEmptyParent,
 } from "../files/common.ts";
 import { movePath } from "../files/move.ts";
 import {
   audiobookAside,
   clearPending,
+  createSwapper,
   recordPending,
 } from "../files/replacements.ts";
-import { assertNotInLibrary, type Staged, stagedCover } from "./staged.ts";
+import { type Staged, stagedCover } from "./staged.ts";
 
 const reservedTopLevel = [importFolder, uploadsFolder];
-
-/**
- * `<Sort as>/<title>`, with " (2)", " (3)" … when another audiobook has the
- * name already, compared without case. The server's own folders are never
- * free as an author folder.
- */
-function freeFolder(
-  db: Db,
-  audiobookDir: string,
-  target: { title: string; sortAs: string },
-  file?: { id: string; path: string },
-) {
-  let author = target.sortAs ? safeName(target.sortAs) : unknownAuthorFolder;
-  if (reservedTopLevel.includes(author.toLowerCase())) author += " (2)";
-  const base = safeName(target.title);
-  for (let n = 1; ; n++) {
-    const path = `${author}/${base}${n > 1 ? ` (${n})` : ""}`;
-    if (file && path.toLowerCase() === file.path.toLowerCase()) return path;
-    const takenByRow = db
-      .select({ id: bookFile.id })
-      .from(bookFile)
-      .where(
-        and(
-          sql`${bookFile.path} = ${path} collate nocase`,
-          file ? ne(bookFile.id, file.id) : undefined,
-        ),
-      )
-      .get();
-    if (!takenByRow && !existsSync(join(audiobookDir, path))) return path;
-  }
-}
-
-/** Keeps the folder tidy: an author folder goes with its last audiobook. */
-async function removeEmptyAuthorFolder(audiobookDir: string, path: string) {
-  const folder = dirname(join(audiobookDir, path));
-  if (folder === audiobookDir) return;
-  await rmdir(folder).catch(() => {});
-}
 
 function findBook(db: Db, bookId: string) {
   const found = db
@@ -123,13 +87,16 @@ export async function storeAudiobook(
     ? null
     : await stagedCover(staged).catch(() => null);
 
-  const path = freeFolder(db, audiobookDir, target, existing);
+  const path = freePath(db, audiobookDir, target, {
+    reservedFolders: reservedTopLevel,
+    current: existing,
+  });
   // The replaced folder steps aside first, so a new one may take its name.
   const current =
     existing && existsSync(join(audiobookDir, existing.path))
       ? existing.path
       : null;
-  const aside = current ? audiobookAside() : null;
+  const aside = current ? { path: audiobookAside(), from: current } : null;
   // Recorded first: a stop before the commit is undone at the next start.
   const pending = recordPending(db, {
     root: "audiobook",
@@ -139,22 +106,23 @@ export async function storeAudiobook(
       path: relative(audiobookDir, staged.root),
       ...(staged.single ? { file: staged.name } : {}),
     },
-    aside: aside && current ? { path: aside, from: current } : null,
+    aside,
   });
 
-  let asideMoved = false;
-  let moveBack: (() => Promise<void>) | undefined;
+  const swap = createSwapper({
+    root: audiobookDir,
+    path,
+    aside,
+    place: () => moveIn(audiobookDir, staged, path),
+  });
   try {
-    if (aside && current) {
-      await movePath(join(audiobookDir, current), join(audiobookDir, aside));
-      asideMoved = true;
-    }
-    moveBack = await moveIn(audiobookDir, staged, path);
+    await swap.run();
     const { layout } = staged;
     db.transaction((tx) => {
       assertFormatFree(tx, bookId, "audio", replace);
       assertNotInLibrary(
         tx,
+        "audio",
         layout.tracks.map((track) => track.sha256),
         existing?.id,
       );
@@ -214,26 +182,11 @@ export async function storeAudiobook(
     });
   } catch (error) {
     // Kept when the files could not be put back, for the next start to.
-    let restored = true;
-    const failed = () => {
-      restored = false;
-    };
-    await moveBack?.().catch(failed);
-    if (aside && current && asideMoved) {
-      await movePath(
-        join(audiobookDir, aside),
-        join(audiobookDir, current),
-      ).catch(failed);
-    }
-    if (restored) clearPending(db, pending);
-    await removeEmptyAuthorFolder(audiobookDir, path);
+    if (await swap.undo()) clearPending(db, pending);
     throw error;
   }
 
-  if (aside && current) {
-    await rm(join(audiobookDir, aside), { recursive: true, force: true });
-    if (current !== path) await removeEmptyAuthorFolder(audiobookDir, current);
-  }
+  await swap.finish();
   if (cover) {
     try {
       await saveCover(db, paths, bookId, cover);
@@ -253,7 +206,10 @@ export async function moveAudiobook(
 ) {
   const file = audioFileOf(db, bookId);
   if (!file || !existsSync(join(audiobookDir, file.path))) return;
-  const path = freeFolder(db, audiobookDir, findBook(db, bookId), file);
+  const path = freePath(db, audiobookDir, findBook(db, bookId), {
+    reservedFolders: reservedTopLevel,
+    current: file,
+  });
   if (path === file.path) return;
   // The moved folder is the aside: a stop before the commit moves it back.
   const pending = recordPending(db, {
@@ -267,14 +223,14 @@ export async function moveAudiobook(
     await movePath(join(audiobookDir, file.path), join(audiobookDir, path));
   } catch (error) {
     clearPending(db, pending);
-    await removeEmptyAuthorFolder(audiobookDir, path);
+    await removeEmptyParent(audiobookDir, path);
     throw error;
   }
   db.transaction((tx) => {
     tx.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
     clearPending(tx, pending);
   });
-  await removeEmptyAuthorFolder(audiobookDir, file.path);
+  await removeEmptyParent(audiobookDir, file.path);
 }
 
 /** Deletes the folder with everything in it, then the rows. */
@@ -286,7 +242,7 @@ export async function removeAudiobook(
 ) {
   const file = findFile(db, bookId, fileId);
   await rm(join(audiobookDir, file.path), { recursive: true, force: true });
-  await removeEmptyAuthorFolder(audiobookDir, file.path);
+  await removeEmptyParent(audiobookDir, file.path);
   db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
 }
 
