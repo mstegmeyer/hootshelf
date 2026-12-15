@@ -238,7 +238,8 @@ export type ChangeKind =
   | "review"
   | "lend"
   | "return"
-  | "pageCount";
+  | "pageCount"
+  | "remove";
 
 /**
  * Changes made on the phone that the server has not accepted yet, sent in

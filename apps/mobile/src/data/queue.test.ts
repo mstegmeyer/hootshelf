@@ -2,7 +2,7 @@ import { createTestApp } from "@hootshelf/server/test";
 import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import { listContacts } from "./contacts.ts";
-import { getBook } from "./library.ts";
+import { getBook, listLibrary } from "./library.ts";
 import { listLoans } from "./loans.ts";
 import {
   asChange,
@@ -15,6 +15,7 @@ import {
   logProgressInEdition,
   logTimeReached,
   reapplyWaiting,
+  removeBooks,
   returnLoan,
   setReadingStatus,
   setReview,
@@ -748,6 +749,127 @@ describe("a page beyond the book's page count, in a longer edition", () => {
     ).toThrow(LocalRefusal);
     expect(tablesOf(h.db)).toEqual(before);
     expect(waitingCount(h.db)).toBe(0);
+  });
+});
+
+describe("removing books", () => {
+  const libraryIds = (h: Household) =>
+    listLibrary(h.db, h.admin.id).items.map((item) => item.id);
+  const queued = (h: Household) =>
+    h.db
+      .select({
+        seq: queuedChange.seq,
+        kind: queuedChange.kind,
+        dependsOn: queuedChange.dependsOn,
+      })
+      .from(queuedChange)
+      .all();
+
+  test("several in one step: a book nobody read is deleted, one in a reading history stays there", async () => {
+    const h = await setup();
+    removeBooks(h.db, h.actor, {
+      bookIds: [h.books.letters, h.books.dune, h.books.letters],
+    });
+    await offline(h);
+    // Letters had nothing but its copy; Dune is being read.
+    expect(getBook(h.db, h.books.letters)).toBeNull();
+    expect(getBook(h.db, h.books.dune)?.copies).toEqual([]);
+    expect(libraryIds(h)).not.toContain(h.books.dune);
+    expect(libraryIds(h)).not.toContain(h.books.letters);
+    expect(bookIds(listCurrent(h.db, h.admin.id))).toEqual([h.books.dune]);
+    expect(queued(h)).toEqual([
+      { seq: expect.any(Number), kind: "remove", dependsOn: null },
+    ]);
+    // Nothing of the change counts as waiting on screens' rows.
+    expect(waitingIds(h.db)).toEqual({
+      readings: new Set(),
+      progress: new Set(),
+      loans: new Set(),
+    });
+
+    await expectSynced(h);
+    expect(h.net.reached).toContain("POST /api/v1/books/remove");
+    expect(getBook(h.db, h.books.letters)).toBeNull();
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current?.page).toBe(
+      100,
+    );
+  });
+
+  test("a book with an audiobook and a PDF goes with its files", async () => {
+    const server = createTestApp();
+    const h = await queueHousehold(server);
+    const added = await addAudiobooks(server, h);
+    await pullInto(h.db, h.admin.api);
+    removeBooks(h.db, h.actor, { bookIds: Object.values(added) });
+    await offline(h);
+    for (const bookId of Object.values(added)) {
+      expect(getBook(h.db, bookId)).toBeNull();
+    }
+    const rows = tablesOf(h.db);
+    expect(rows.book_file).toEqual([]);
+    expect(rows.audio_track).toEqual([]);
+    expect(rows.audio_chapter).toEqual([]);
+    await expectSynced(h);
+  });
+
+  test("a lent copy refuses the whole removal on the phone; a waiting return frees it", async () => {
+    const h = await setup();
+    const before = tablesOf(h.db);
+    expect(() =>
+      removeBooks(h.db, h.actor, {
+        bookIds: [h.books.letters, h.books.hobbit],
+      }),
+    ).toThrow(expect.objectContaining({ code: "copy_lent" }));
+    expect(() =>
+      removeBooks(h.db, h.actor, { bookIds: ["no-such-book"] }),
+    ).toThrow(expect.objectContaining({ code: "not_found" }));
+    expect(() => removeBooks(h.db, h.actor, { bookIds: [] })).toThrow(
+      LocalRefusal,
+    );
+    expect(tablesOf(h.db)).toEqual(before);
+    expect(waitingCount(h.db)).toBe(0);
+
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
+    removeBooks(h.db, h.actor, { bookIds: [h.books.hobbit] });
+    const [returned, removed] = queued(h);
+    expect(removed).toEqual({
+      seq: expect.any(Number),
+      kind: "remove",
+      dependsOn: returned?.seq,
+    });
+    await offline(h);
+    // Lent to Lena, so it stays in the loan history.
+    expect(getBook(h.db, h.books.hobbit)?.copies).toEqual([]);
+    expect(listLoans(h.db, "returned").items).toEqual([
+      expect.objectContaining({ id: h.hobbitLoan }),
+    ]);
+    await expectSynced(h);
+  });
+
+  test("a later change of a book kept in the histories still reaches the server", async () => {
+    const h = await setup();
+    removeBooks(h.db, h.actor, { bookIds: [h.books.dune] });
+    logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 300,
+    });
+    // Letters is gone, so nothing more can be done with it.
+    removeBooks(h.db, h.actor, { bookIds: [h.books.letters] });
+    expect(() =>
+      setReadingStatus(h.db, h.actor, {
+        bookId: h.books.letters,
+        status: "want",
+        date: "2026-11-20",
+      }),
+    ).toThrow(expect.objectContaining({ code: "not_found" }));
+    await offline(h);
+    reapplyWaiting(h.db);
+    expect(getBook(h.db, h.books.letters)).toBeNull();
+    await expectSynced(h);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current?.page).toBe(
+      300,
+    );
   });
 });
 

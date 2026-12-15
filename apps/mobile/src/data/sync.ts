@@ -262,6 +262,8 @@ function send(api: ReturnType<typeof createApi>, change: QueuedChange) {
       const { bookId, ...json } = change.intent;
       return api.books[":id"].$patch({ param: { id: bookId }, json });
     }
+    case "remove":
+      return api.books.remove.$post({ json: change.intent });
   }
 }
 

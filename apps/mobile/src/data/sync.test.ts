@@ -2,7 +2,7 @@ import { createTestApp } from "@hootshelf/server/test";
 import { asc, eq, sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import { listContacts } from "./contacts.ts";
-import { librarySummary } from "./library.ts";
+import { getBook, librarySummary } from "./library.ts";
 import { listLoans } from "./loans.ts";
 import { pullRequest, syncFormat } from "./pull.ts";
 import {
@@ -15,6 +15,7 @@ import {
   listStuck,
   logProgress,
   logProgressInEdition,
+  removeBooks,
   returnLoan,
   setReadingStatus,
   stuckAfter,
@@ -296,6 +297,39 @@ describe("undoing a finish that was sent", () => {
         error: expect.objectContaining({ code: "reading_changed" }),
       }),
     ]);
+  });
+});
+
+describe("a refused removal", () => {
+  test("of a book whose copy someone lent out meanwhile shows under Not sent, and the book comes back", async () => {
+    const h = await setup();
+    removeBooks(h.db, h.actor, { bookIds: [h.books.letters, h.books.momo] });
+    expect(getBook(h.db, h.books.letters)).toBeNull();
+    await ok(
+      h.member.api.loans.lent.$post({
+        json: {
+          copyId: h.copies.momo,
+          contact: { name: "Tom" },
+          startedOn: "2026-11-19",
+        },
+      }),
+    );
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([
+      {
+        id: expect.any(Number),
+        kind: "remove",
+        count: 2,
+        book: { id: h.books.letters, title: "Letters" },
+        queuedAt: expect.any(Number),
+        error: { code: "copy_lent", message: '"Momo" is lent out' },
+      },
+    ]);
+    // Nothing was removed on the server, and the pull brought it back.
+    expect(getBook(h.db, h.books.letters)?.copies).toHaveLength(1);
+    expect(getBook(h.db, h.books.momo)?.copies).toHaveLength(1);
+    expect(queue(h)).toEqual([{ kind: "remove", state: "refused" }]);
   });
 });
 
