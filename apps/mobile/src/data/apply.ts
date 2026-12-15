@@ -1,7 +1,12 @@
 // Applies a queued change to the local copy as the server would; queue.ts
 // calls it when a change is made and again after a pull.
 
-import { fold, raisesProgress, startsNewReadThrough } from "@hootshelf/core";
+import {
+  audiobookOnly,
+  fold,
+  raisesProgress,
+  startsNewReadThrough,
+} from "@hootshelf/core";
 import { and, eq, gte, inArray, or } from "drizzle-orm";
 import {
   activeLoan,
@@ -166,23 +171,18 @@ function applyAutomaticProgress(
   }
 }
 
-/** Whether the book's only form is an audiobook: no copy, no EPUB, no PDF. */
 function isAudiobookOnly(db: LocalDb, bookId: string) {
-  const hasCopy = db
+  const copies = db
     .select({ id: copy.id })
     .from(copy)
     .where(eq(copy.bookId, bookId))
-    .get();
-  const formats = db
+    .all();
+  const files = db
     .select({ format: bookFile.format })
     .from(bookFile)
     .where(eq(bookFile.bookId, bookId))
     .all();
-  return (
-    !hasCopy &&
-    formats.some((f) => f.format === "audio") &&
-    formats.every((f) => f.format === "audio")
-  );
+  return audiobookOnly({ copies, files });
 }
 
 /**

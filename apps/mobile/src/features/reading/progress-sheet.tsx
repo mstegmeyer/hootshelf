@@ -1,4 +1,4 @@
-import { clock, percent, toIsoDate } from "@hootshelf/core";
+import { audiobookOnly, clock, percent, toIsoDate } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -59,7 +59,9 @@ export function ProgressSheet() {
   const reached = Number(newPage);
   const since = reached - (lastPage ?? 0);
   const { duration } = book;
-  const inTime = unit === "time" && duration !== null;
+  // With nothing but the audiobook there are no pages to choose.
+  const timeOnly = audiobookOnly(book);
+  const inTime = duration !== null && (timeOnly || unit === "time");
   const beyondEnd = inTime && pastEnd(newTime, duration);
   const beyondLastPage =
     !inTime && !!book.pageCount && newPage !== "" && reached > book.pageCount;
@@ -127,7 +129,7 @@ export function ProgressSheet() {
         </>
       }
     >
-      {duration !== null && (
+      {duration !== null && !timeOnly && (
         <SegmentedControl
           label={t("progress.unit")}
           value={unit}

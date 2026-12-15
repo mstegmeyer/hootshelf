@@ -709,6 +709,7 @@ const listColumns = {
   duration: book.duration,
   coverPath: book.coverPath,
   audiobookFileId,
+  audiobookOnly: audiobookOnly(sql.raw('"reading"."book_id"')).mapWith(Boolean),
 };
 
 const readingList = (db: Db) =>
@@ -727,6 +728,7 @@ const toItem = ({
   duration,
   coverPath,
   audiobookFileId,
+  audiobookOnly,
   createdAt: _,
   ...rest
 }: ListRow) => ({
@@ -739,6 +741,7 @@ const toItem = ({
     duration,
     ...coverUrls(bookId, coverPath),
     audiobookFileId,
+    audiobookOnly,
   },
 });
 

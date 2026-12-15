@@ -1,4 +1,5 @@
 import {
+  audiobookOnly,
   firstLine,
   fromIsoDate,
   reachedPercent,
@@ -272,6 +273,7 @@ function StatusBody({
               book={book}
               page={current.page}
               time={current.time}
+              timeOnly={audiobookOnly(book)}
               trigger={
                 <Button className="h-[38px] flex-[1_1_140px]">
                   {t("book.updateProgress")}

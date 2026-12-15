@@ -1,3 +1,4 @@
+export { audiobookOnly } from "./audiobook-only.ts";
 export { dayEntry, type LoggedEntry, raisesProgress } from "./auto-progress.ts";
 export { closeMatches } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
