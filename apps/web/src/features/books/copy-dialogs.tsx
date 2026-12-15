@@ -110,13 +110,21 @@ export function AddCopyDialog({
     onSuccess: dialog.done,
   });
 
+  const openChange = (next: boolean) => {
+    dialog.setOpen(next);
+    if (!next) return;
+    setLocationId("");
+    setFormat("");
+    add.reset();
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     add.mutate();
   };
 
   return (
-    <Dialog open={dialog.open} onOpenChange={dialog.setOpen}>
+    <Dialog open={dialog.open} onOpenChange={openChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent
         title={t("copies.addTitle")}
@@ -166,13 +174,20 @@ export function MoveCopyDialog({
     onSuccess: dialog.done,
   });
 
+  const openChange = (next: boolean) => {
+    dialog.setOpen(next);
+    if (!next) return;
+    setLocationId(copy.location?.id ?? "");
+    move.reset();
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     move.mutate();
   };
 
   return (
-    <Dialog open={dialog.open} onOpenChange={dialog.setOpen}>
+    <Dialog open={dialog.open} onOpenChange={openChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent
         title={t("copies.moveTitle")}
@@ -226,8 +241,14 @@ export function RemoveCopyDialog({
     },
   });
 
+  const openChange = (next: boolean) => {
+    dialog.setOpen(next);
+    if (!next) return;
+    remove.reset();
+  };
+
   return (
-    <Dialog open={dialog.open} onOpenChange={dialog.setOpen}>
+    <Dialog open={dialog.open} onOpenChange={openChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent
         title={t("copies.removeTitle")}
