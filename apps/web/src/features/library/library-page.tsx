@@ -77,7 +77,6 @@ export function LibraryPage() {
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  const places = locations.filter((node) => node.parentId === null);
   // Filters, sort and view only help once the household has a book: a search
   // with no matches keeps them.
   const hasBooks = summary.data?.books !== 0;
@@ -92,7 +91,21 @@ export function LibraryPage() {
     <>
       <PageHeader
         title={t("title")}
-        subtitle={summary.data && summaryText(t, summary.data)}
+        subtitle={
+          summary.data && (
+            <>
+              {summaryText(t, summary.data)}
+              {summary.data.lentOut > 0 && (
+                <>
+                  {" · "}
+                  <Link to="/loans" className="underline underline-offset-2">
+                    {t("lentOut", { count: summary.data.lentOut })}
+                  </Link>
+                </>
+              )}
+            </>
+          )
+        }
         actions={
           <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
             <SearchBox
@@ -146,16 +159,7 @@ export function LibraryPage() {
         />
       )}
 
-      {hasBooks && (
-        <LibraryFilterBar
-          filters={filters}
-          places={places}
-          selectedLocation={selectedLocation}
-          selectedSeries={selectedSeries}
-          totalBooks={summary.data?.books}
-          onChange={setSearch}
-        />
-      )}
+      {hasBooks && <LibraryFilterBar filters={filters} onChange={setSearch} />}
 
       {books.isError && (
         <QueryError error={books.error} onRetry={() => void books.refetch()} />

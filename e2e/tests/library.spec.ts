@@ -271,7 +271,7 @@ test("a search for an ISBN that finds nothing looks the ISBN up", async ({
   ).toBeVisible();
 });
 
-test("filtering by location", async ({ page }) => {
+test("filtering by location", async ({ page, isMobile }) => {
   await setupAdmin(page);
   const home = await createLocation(page, "Home");
   const shelf = await createLocation(page, "Shelf", home.id);
@@ -280,15 +280,37 @@ test("filtering by location", async ({ page }) => {
   await createBook(page, { title: "Momo", copy: { locationId: lake.id } });
   await page.goto("/library");
 
-  await page.getByRole("button", { name: /^Lake house/ }).click();
+  const choose = async (place: string) => {
+    if (isMobile) {
+      await page.getByRole("button", { name: "Place", exact: true }).click();
+      await page.getByRole("radio", { name: place, exact: true }).click();
+    } else {
+      await page.getByRole("button", { name: /^Place/ }).click();
+      await page
+        .getByRole("menuitemradio", { name: place, exact: true })
+        .click();
+    }
+  };
+  // At phone width a chosen place's chip clears it; the desktop's menu has
+  // "All places".
+  const clear = async (place: string) => {
+    if (isMobile)
+      await page
+        .getByRole("button", { name: `Remove filter Place: ${place}` })
+        .click();
+    else await choose("All places");
+  };
+
+  await choose("Lake house");
   await expect(page.getByRole("link", { name: /Momo/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Dune/ })).toHaveCount(0);
 
-  await page.getByRole("button", { name: /^Home/ }).click();
+  await clear("Lake house");
+  await choose("Home");
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Momo/ })).toHaveCount(0);
 
-  await page.getByRole("button", { name: /^All/ }).click();
+  await clear("Home");
   await expect(page.getByRole("link", { name: /Momo/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
 });
@@ -370,7 +392,15 @@ test("several books move to another place and take a genre in one go", async ({
   await expect(toasts(page)).toContainText("Moved 2 books.");
   await expect(bar).toHaveCount(0);
 
-  await page.getByRole("button", { name: /^Study/ }).click();
+  if (isMobile) {
+    await page.getByRole("button", { name: "Place", exact: true }).click();
+    await page.getByRole("radio", { name: "Study", exact: true }).click();
+  } else {
+    await page.getByRole("button", { name: /^Place/ }).click();
+    await page
+      .getByRole("menuitemradio", { name: "Study", exact: true })
+      .click();
+  }
   await expect(books).toHaveCount(2);
   await expect(books).toContainText(["Emma", "Dune"]);
 
@@ -386,14 +416,14 @@ test("several books move to another place and take a genre in one go", async ({
   await page.goto("/library?genre=none");
   await expect(books).toHaveCount(1);
   await expect(books).toContainText(["Ulysses"]);
+  // Without a genre chosen at phone width, its chip opens the list; with one,
+  // the sheet changes it.
   if (isMobile) {
     await page.getByRole("button", { name: "Sort and filter" }).click();
     const sheet = page.getByRole("dialog", { name: "Sort and filter" });
-    await sheet
-      .getByRole("radiogroup", { name: "Genre" })
-      .getByRole("radio", { name: "Crime", exact: true })
-      .click();
-    await sheet.getByRole("button", { name: "Done" }).click();
+    await sheet.getByRole("button", { name: /^Genre/ }).click();
+    await page.getByRole("radio", { name: "Crime", exact: true }).click();
+    await page.getByRole("button", { name: "Done" }).click();
   } else {
     await page.getByRole("button", { name: /^Genre/ }).click();
     await page

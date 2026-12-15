@@ -5,6 +5,7 @@
 
 import {
   closeMatches,
+  facetOf,
   fold,
   latestOf,
   normalizeIsbn,
@@ -49,6 +50,10 @@ import {
 type Api = ReturnType<typeof createApi>;
 type LibraryPage = InferResponseType<Api["books"]["$get"], 200>;
 export type LibraryItem = LibraryPage["items"][number];
+export type LibraryFacets = InferResponseType<
+  Api["books"]["facets"]["$get"],
+  200
+>;
 export type BookSuggestions = InferResponseType<
   Api["books"]["suggestions"]["$get"],
   200
@@ -154,28 +159,40 @@ const libraryColumns = {
   seriesPosition: book.seriesPosition,
 };
 
-/**
- * The books the household owns, filtered and sorted for the Library, all at
- * once. `userId` is whose reading status `reading` filters on and items show.
- */
-export function listLibrary(
+/** `locationId` of the books with a copy that is in no location. */
+const unplaced = "none";
+
+const hasFormat = {
+  print: hasCopy,
+  ebook: hasEbook,
+  audiobook: hasAudiobook,
+};
+
+/** What a book of the Library matching `query` fulfils. */
+function libraryConditions(
   db: LocalDb,
   userId: string,
-  query: LibraryQuery = {},
-): Omit<LibraryPage, "nextCursor"> {
-  const locations = loadLocations(db);
+  query: LibraryQuery,
+  locations: ReturnType<typeof loadLocations>,
+) {
   const conditions: (SQL | undefined)[] = [ownedBook];
 
   const q = query.q?.trim();
   if (q) conditions.push(searchCondition(q));
   if (query.locationId) {
-    const ids = withDescendants(locations, query.locationId);
+    const here =
+      query.locationId === unplaced
+        ? isNull(copy.locationId)
+        : inArray(
+            copy.locationId,
+            withDescendants(locations, query.locationId),
+          );
     conditions.push(
       exists(
         db
           .select({ id: copy.id })
           .from(copy)
-          .where(and(eq(copy.bookId, book.id), inArray(copy.locationId, ids))),
+          .where(and(eq(copy.bookId, book.id), here)),
       ),
     );
   }
@@ -204,9 +221,7 @@ export function listLibrary(
   } else if (query.availability === "shelf") {
     conditions.push(or(hasUnlentCopy, not(hasCopy)));
   }
-  if (query.format === "print") conditions.push(hasCopy);
-  if (query.format === "ebook") conditions.push(hasEbook);
-  if (query.format === "audiobook") conditions.push(hasAudiobook);
+  if (query.format) conditions.push(hasFormat[query.format]);
   if (query.reading === "none") {
     conditions.push(sql`${currentReadingStatus(userId)} is null`);
   } else if (query.reading) {
@@ -215,6 +230,108 @@ export function listLibrary(
   if (query.genre === "none") conditions.push(isNull(book.genreId));
   else if (query.genre) conditions.push(eq(book.genreId, query.genre));
   if (query.series) conditions.push(eq(book.seriesId, query.series));
+  return conditions;
+}
+
+/** As `GET /books/facets`: the books each value of each filter would show. */
+export function libraryFacets(
+  db: LocalDb,
+  userId: string,
+  query: LibraryQuery = {},
+): LibraryFacets {
+  const locations = loadLocations(db);
+  const without = (key: keyof LibraryQuery) =>
+    and(
+      ...libraryConditions(
+        db,
+        userId,
+        { ...query, [key]: undefined },
+        locations,
+      ),
+    );
+  const countOf = (where: SQL | undefined) =>
+    db.select({ n: count() }).from(book).where(where).get()?.n ?? 0;
+  const facet = (
+    key: "genre" | "reading" | "series",
+    value: SQL<string | null>,
+  ) => {
+    const where = without(key);
+    const rows = db
+      .select({ value, count: count() })
+      .from(book)
+      // The join makes Drizzle name `value`'s columns with their table.
+      .leftJoin(series, eq(series.id, book.seriesId))
+      .where(where)
+      .groupBy(value)
+      .all();
+    return facetOf(
+      countOf(where),
+      rows.flatMap((row) =>
+        row.value === null ? [] : [[row.value, row.count] as const],
+      ),
+    );
+  };
+
+  const anywhere = without("locationId");
+  const anyFormat = without("format");
+  return {
+    location: facetOf(
+      countOf(anywhere),
+      locationCounts(db, anywhere, locations),
+    ),
+    genre: facet("genre", sql<string>`coalesce(${book.genreId}, 'none')`),
+    format: facetOf(
+      countOf(anyFormat),
+      (["print", "ebook", "audiobook"] as const).map(
+        (format) =>
+          [format, countOf(and(anyFormat, hasFormat[format]))] as const,
+      ),
+    ),
+    reading: facet(
+      "reading",
+      sql<string>`coalesce(${currentReadingStatus(userId)}, 'none')`,
+    ),
+    series: facet("series", sql<string | null>`${book.seriesId}`),
+  };
+}
+
+/** Books per location, those inside it included, and `unplaced` ones. */
+function locationCounts(
+  db: LocalDb,
+  where: SQL | undefined,
+  locations: ReturnType<typeof loadLocations>,
+) {
+  const placed = db
+    .selectDistinct({ locationId: copy.locationId, bookId: copy.bookId })
+    .from(copy)
+    .innerJoin(book, eq(book.id, copy.bookId))
+    .where(where)
+    .all();
+  const parents = new Map(locations.map((row) => [row.id, row.parentId]));
+  const books = new Map<string, Set<string>>();
+  for (const { locationId, bookId } of placed) {
+    for (
+      let id: string | null | undefined = locationId ?? unplaced;
+      id;
+      id = parents.get(id)
+    ) {
+      books.set(id, (books.get(id) ?? new Set()).add(bookId));
+    }
+  }
+  return [...books].map(([id, ids]) => [id, ids.size] as const);
+}
+
+/**
+ * The books the household owns, filtered and sorted for the Library, all at
+ * once. `userId` is whose reading status `reading` filters on and items show.
+ */
+export function listLibrary(
+  db: LocalDb,
+  userId: string,
+  query: LibraryQuery = {},
+): Omit<LibraryPage, "nextCursor"> {
+  const locations = loadLocations(db);
+  const conditions = libraryConditions(db, userId, query, locations);
 
   const rows = db
     .select(libraryColumns)

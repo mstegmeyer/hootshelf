@@ -200,7 +200,9 @@ test("the genres page and the genre and format selects fit in German", async ({
 
   await page.getByRole("button", { name: "Sortieren und filtern" }).click();
   const sheet = page.getByRole("dialog", { name: "Sortieren und filtern" });
-  await expect(sheet.getByRole("radiogroup", { name: "Genre" })).toBeVisible();
+  await expect(
+    sheet.getByRole("button", { name: /^Sortieren nach/ }),
+  ).toBeVisible();
   await expectInside(sheet);
 });
 

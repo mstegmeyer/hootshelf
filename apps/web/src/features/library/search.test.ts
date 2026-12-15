@@ -17,7 +17,6 @@ it("keeps the values the Library understands", () => {
     parseLibrarySearch({
       q: "dune",
       location: "l1",
-      availability: "lent",
       format: "ebook",
       reading: "want",
       genre: "none",
@@ -29,7 +28,6 @@ it("keeps the values the Library understands", () => {
   ).toEqual({
     q: "dune",
     location: "l1",
-    availability: "lent",
     format: "ebook",
     reading: "want",
     genre: "none",
@@ -44,7 +42,6 @@ it("drops values from a hand-edited or outdated address", () => {
   const search = parseLibrarySearch({
     q: "",
     location: 4,
-    availability: "stolen",
     format: "audio",
     reading: "skimmed",
     sort: "added",
@@ -139,9 +136,6 @@ describe("showSeriesGaps", () => {
     expect(showSeriesGaps({ series: "s1", sort: "title" }, false)).toBe(false);
     expect(showSeriesGaps({ series: "s1", q: "dune" }, false)).toBe(false);
     expect(showSeriesGaps({ series: "s1", location: "l1" }, false)).toBe(false);
-    expect(showSeriesGaps({ series: "s1", availability: "lent" }, false)).toBe(
-      false,
-    );
     expect(showSeriesGaps({ series: "s1", format: "ebook" }, false)).toBe(
       false,
     );
@@ -164,23 +158,13 @@ describe("summaryText", () => {
   const t = () => i18n.getFixedT("en", "library");
 
   it("formats book count alone when there are no places or loans", () => {
-    expect(summaryText(t(), { books: 0, locations: 0, lentOut: 0 })).toBe(
-      "0 books",
-    );
-    expect(summaryText(t(), { books: 1, locations: 0, lentOut: 0 })).toBe(
-      "1 book",
-    );
+    expect(summaryText(t(), { books: 0, locations: 0 })).toBe("0 books");
+    expect(summaryText(t(), { books: 1, locations: 0 })).toBe("1 book");
   });
 
-  it("includes places and lent-out counts when positive", () => {
-    expect(summaryText(t(), { books: 1, locations: 1, lentOut: 0 })).toBe(
+  it("includes places when there are some", () => {
+    expect(summaryText(t(), { books: 1, locations: 1 })).toBe(
       "1 book in 1 place",
-    );
-    expect(summaryText(t(), { books: 5, locations: 0, lentOut: 2 })).toBe(
-      "5 books · 2 lent out",
-    );
-    expect(summaryText(t(), { books: 12, locations: 3, lentOut: 1 })).toBe(
-      "12 books in 3 places · 1 lent out",
     );
   });
 });

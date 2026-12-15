@@ -179,11 +179,9 @@ test("filtering the library by genre and by no genre", async ({
     if (isMobile) {
       await page.getByRole("button", { name: "Sort and filter" }).click();
       const sheet = page.getByRole("dialog", { name: "Sort and filter" });
-      await sheet
-        .getByRole("radiogroup", { name: "Genre" })
-        .getByRole("radio", { name: label, exact: true })
-        .click();
-      await sheet.getByRole("button", { name: "Done" }).click();
+      await sheet.getByRole("button", { name: /^Genre/ }).click();
+      await page.getByRole("radio", { name: label, exact: true }).click();
+      await page.getByRole("button", { name: "Done" }).click();
     } else {
       await page.getByRole("button", { name: /^Genre/ }).click();
       await page

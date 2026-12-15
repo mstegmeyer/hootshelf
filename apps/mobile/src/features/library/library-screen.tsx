@@ -7,17 +7,13 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
 import {
-  type LibraryQuery,
   type LibrarySummary,
   librarySummary,
   listLibrary,
   suggestBooks,
 } from "../../data/library.ts";
-import { listLocations } from "../../data/locations.ts";
-import { listSeries } from "../../data/series.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { formatPath } from "../locations/path.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
@@ -33,6 +29,7 @@ import {
   usePullToRefresh,
   useServerReachable,
 } from "../sync/refresh.ts";
+import { FilterChip } from "./filter-chip.tsx";
 import { GridBook } from "./grid-book.tsx";
 import {
   changeLibraryQuery,
@@ -40,7 +37,7 @@ import {
   hasSortOrFilters,
   useLibraryQuery,
 } from "./library-query.ts";
-import { Pill } from "./pill.tsx";
+import { useFilters } from "./use-filters.ts";
 
 // The grid's outer margin and the space between its columns, as on the web.
 const margin = 16;
@@ -89,7 +86,6 @@ function LibraryGrid() {
     changeLibraryQuery({
       q: undefined,
       locationId: undefined,
-      availability: undefined,
       format: undefined,
       reading: undefined,
       genre: undefined,
@@ -146,8 +142,22 @@ function LibraryGrid() {
         )}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.summary}>{summaryText(t, summary)}</Text>
-            <Pills query={query} total={summary.books} />
+            <Text style={styles.summary}>
+              {summaryText(t, summary)}
+              {summary.lentOut > 0 && (
+                <>
+                  {" · "}
+                  <Text
+                    accessibilityRole="link"
+                    onPress={() => router.navigate("/loans")}
+                    style={styles.summaryLink}
+                  >
+                    {t("lentOut", { count: summary.lentOut })}
+                  </Text>
+                </>
+              )}
+            </Text>
+            <Chips />
           </View>
         }
         ListEmptyComponent={
@@ -248,18 +258,15 @@ function Suggestions({ q, userId }: { q: string; userId: string }) {
 }
 
 /**
- * The series chosen, first so that it shows without scrolling, "All", the
- * top-level places, the nested place chosen, "Lent out", "E-books".
+ * A chip for each filter that would narrow the list: unset it opens the list,
+ * set it clears. Series, with its long list, only shows once chosen.
  */
-function Pills({ query, total }: { query: LibraryQuery; total: number }) {
+function Chips() {
   const { t } = useTranslation("library");
-  const locations = useLocalData(listLocations);
-  const selected = locations.find((node) => node.id === query.locationId);
-  const series = useLocalData(listSeries).find((s) => s.id === query.series);
-  const toggle = <K extends "availability" | "format">(
-    key: K,
-    value: NonNullable<LibraryQuery[K]>,
-  ) => changeLibraryQuery({ [key]: query[key] === value ? undefined : value });
+  const filters = useFilters().filter(
+    (filter) => filter.visible && (filter.key !== "series" || filter.value),
+  );
+  if (filters.length === 0) return null;
 
   return (
     <ScrollView
@@ -267,51 +274,32 @@ function Pills({ query, total }: { query: LibraryQuery; total: number }) {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.pills}
     >
-      {series && (
-        <Pill
-          label={series.name}
-          pressed
-          onPress={() => changeLibraryQuery({ series: undefined })}
-        />
-      )}
-      <Pill
-        label={t("all")}
-        count={total}
-        pressed={!query.locationId}
-        onPress={() => changeLibraryQuery({ locationId: undefined })}
-      />
-      {locations
-        .filter((node) => node.parentId === null)
-        .map((place) => (
-          <Pill
-            key={place.id}
-            label={place.name}
-            pressed={query.locationId === place.id}
-            onPress={() => changeLibraryQuery({ locationId: place.id })}
+      {filters.map((filter) =>
+        filter.value ? (
+          <FilterChip
+            key={filter.key}
+            label={filter.chosen ?? filter.label}
+            accessibilityLabel={t("clearFilter", {
+              filter: filter.label,
+              value: filter.chosen ?? "",
+            })}
+            chosen
+            onPress={() => filter.choose(undefined)}
           />
-        ))}
-      {selected?.parentId && (
-        <Pill
-          label={formatPath(selected.path)}
-          pressed
-          onPress={() => changeLibraryQuery({ locationId: undefined })}
-        />
+        ) : (
+          <FilterChip
+            key={filter.key}
+            label={filter.label}
+            chosen={false}
+            onPress={() =>
+              router.push({
+                pathname: "/sort-and-filter",
+                params: { filter: filter.key },
+              })
+            }
+          />
+        ),
       )}
-      <Pill
-        label={t("lentOutFilter")}
-        pressed={query.availability === "lent"}
-        onPress={() => toggle("availability", "lent")}
-      />
-      <Pill
-        label={t("ebooksFilter")}
-        pressed={query.format === "ebook"}
-        onPress={() => toggle("format", "ebook")}
-      />
-      <Pill
-        label={t("audiobooksFilter")}
-        pressed={query.format === "audiobook"}
-        onPress={() => toggle("format", "audiobook")}
-      />
     </ScrollView>
   );
 }
@@ -321,8 +309,6 @@ function summaryText(t: TFunction<"library">, summary: LibrarySummary) {
   let text = t("books", { count: summary.books });
   if (summary.locations > 0)
     text += ` ${t("inPlaces", { count: summary.locations })}`;
-  if (summary.lentOut > 0)
-    text += ` · ${t("lentOut", { count: summary.lentOut })}`;
   return text;
 }
 
@@ -336,7 +322,8 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: colors.inkMuted,
   },
-  pills: { paddingHorizontal: margin, gap: 8 },
+  pills: { paddingHorizontal: margin, gap: 6 },
+  summaryLink: { textDecorationLine: "underline" },
   dot: { backgroundColor: colors.accent },
   empty: {
     marginTop: 8,

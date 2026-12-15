@@ -296,6 +296,60 @@ describe("books", () => {
     ).toMatchObject({ availability: "shelf", lentTo: null, copyCount: 2 });
   });
 
+  it("counts each filter's values with the other filters applied", async () => {
+    const { call, addBook, read } = await setup();
+    const home = (await call("/locations", "POST", { name: "Home" })).body;
+    const shelf = (
+      await call("/locations", "POST", { name: "Shelf", parentId: home.id })
+    ).body;
+    const genres = (await call("/genres")).body.items;
+    const [first, second] = [genres[0].id, genres[1].id];
+    const a = await addBook({
+      title: "A",
+      genreId: first,
+      copy: { locationId: shelf.id },
+    });
+    await addBook({
+      title: "B",
+      genreId: second,
+      copy: { locationId: home.id },
+    });
+    await addBook({ title: "C" });
+    read(a.id, "read");
+
+    const facets = async (query = "") =>
+      (await call(`/books/facets?${query}`)).body;
+    const counts = (facet: { options: { value: string; count: number }[] }) =>
+      Object.fromEntries(facet.options.map((o) => [o.value, o.count]));
+
+    const all = await facets();
+    expect(all.location.any).toBe(3);
+    expect(counts(all.location)).toEqual({
+      [home.id]: 2,
+      [shelf.id]: 1,
+      none: 1,
+    });
+    expect(counts(all.genre)).toEqual({ [first]: 1, [second]: 1, none: 1 });
+    expect(counts(all.format)).toEqual({ print: 3 });
+    expect(counts(all.reading)).toEqual({ read: 1, none: 2 });
+    expect(counts(all.series)).toEqual({});
+
+    const onShelf = await facets(`locationId=${shelf.id}`);
+    // A filter's own counts ignore it; the others' do not.
+    expect(counts(onShelf.location)).toEqual(counts(all.location));
+    expect(onShelf.genre).toEqual({
+      any: 1,
+      options: [{ value: first, count: 1 }],
+    });
+
+    const unplaced = (await call("/books?locationId=none")).body.items;
+    expect(unplaced.map((b: { title: string }) => b.title)).toEqual(["C"]);
+    expect(counts((await facets("q=a&reading=read")).location)).toEqual({
+      [home.id]: 1,
+      [shelf.id]: 1,
+    });
+  });
+
   it("filters by the current user's reading status and shows progress", async () => {
     const { db, addBook, titles, read, call } = await setup();
     const want = await addBook({ title: "Want" });

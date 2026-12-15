@@ -658,6 +658,33 @@
         "required": ["error"],
         "type": "object"
       },
+      "Facet": {
+        "description": "Values are `locationId`s; a location counts the books inside it too",
+        "properties": {
+          "any": {
+            "description": "Books with this filter cleared",
+            "type": "integer"
+          },
+          "options": {
+            "description": "The values that have books, ordered by value",
+            "items": {
+              "properties": {
+                "count": {
+                  "type": "integer"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": ["value", "count"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["any", "options"],
+        "type": "object"
+      },
       "FinishedRead": {
         "properties": {
           "book": {
@@ -806,6 +833,27 @@
           }
         },
         "required": ["name", "files", "size", "duration"],
+        "type": "object"
+      },
+      "LibraryFacets": {
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/Facet"
+          },
+          "genre": {
+            "$ref": "#/components/schemas/Facet"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Facet"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/Facet"
+          },
+          "series": {
+            "$ref": "#/components/schemas/Facet"
+          }
+        },
+        "required": ["location", "genre", "format", "reading", "series"],
         "type": "object"
       },
       "LibraryItem": {
@@ -1959,12 +2007,12 @@
             }
           },
           {
-            "description": "Only books with a copy here or in a location inside",
+            "description": "Only books with a copy here or in a location inside, or `none` for books with a copy in no location",
             "in": "query",
             "name": "locationId",
             "required": false,
             "schema": {
-              "description": "Only books with a copy here or in a location inside",
+              "description": "Only books with a copy here or in a location inside, or `none` for books with a copy in no location",
               "type": "string"
             }
           },
@@ -2317,6 +2365,148 @@
           }
         },
         "summary": "Add a book",
+        "tags": ["Books"]
+      }
+    },
+    "/api/v1/books/facets": {
+      "get": {
+        "description": "Takes the search and filters of `GET /books`. Each filter's counts apply the search and every other filter, but not the filter itself.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only books with a copy here or in a location inside, or `none` for books with a copy in no location",
+            "in": "query",
+            "name": "locationId",
+            "required": false,
+            "schema": {
+              "description": "Only books with a copy here or in a location inside, or `none` for books with a copy in no location",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As the items' `availability`: `lent` when the book has copies and every one is lent out, `shelf` otherwise, also for a book owned only as a file",
+            "in": "query",
+            "name": "availability",
+            "required": false,
+            "schema": {
+              "description": "As the items' `availability`: `lent` when the book has copies and every one is lent out, `shelf` otherwise, also for a book owned only as a file",
+              "enum": ["shelf", "lent"],
+              "type": "string"
+            }
+          },
+          {
+            "description": "`print`: with a copy; `ebook`: with an EPUB or PDF; `audiobook`: with an audiobook",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "description": "`print`: with a copy; `ebook`: with an EPUB or PDF; `audiobook`: with an audiobook",
+              "enum": ["print", "ebook", "audiobook"],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The signed-in user's current reading status",
+            "in": "query",
+            "name": "reading",
+            "required": false,
+            "schema": {
+              "description": "The signed-in user's current reading status",
+              "enum": ["want", "reading", "read", "abandoned", "none"],
+              "type": "string"
+            }
+          },
+          {
+            "description": "A genre's id, or `none` for books without a genre",
+            "in": "query",
+            "name": "genre",
+            "required": false,
+            "schema": {
+              "description": "A genre's id, or `none` for books without a genre",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A series's id; books sort by their position in the series unless `sort` is given",
+            "in": "query",
+            "name": "series",
+            "required": false,
+            "schema": {
+              "description": "A series's id; books sort by their position in the series unless `sort` is given",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFacets"
+                }
+              }
+            },
+            "description": "Books per filter value"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Count the library's filter values",
         "tags": ["Books"]
       }
     },

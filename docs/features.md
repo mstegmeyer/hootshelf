@@ -7,12 +7,13 @@ the book covers belong to their publishers.
 ## The library
 
 Every book the household owns, as a grid of covers or a list. Filter by
-place, format, availability, reading status, genre and series, or search.
+place, genre, reading status, format and series, or search. The filters offer
+only what you have, with the number of books for each.
 Places can be nested as deep as you like (room, shelf, box), and a book can have several
 copies in different places and formats.
 
 <p align="center">
-  <img src="screenshots/library.webp" width="100%" alt="The library as a grid of book covers, with filters for place, format, availability, reading status and genre">
+  <img src="screenshots/library.webp" width="100%" alt="The library as a grid of book covers, with filters for place, genre, reading status, format and series">
 </p>
 
 On an iPad, an Android tablet or an unfolded foldable, the app shows the chosen

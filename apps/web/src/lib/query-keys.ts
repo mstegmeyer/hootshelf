@@ -14,6 +14,8 @@ export const queryKeys = {
   library: {
     all: ["library"] as const,
     books: (filters: LibraryFilters) => ["library", "books", filters] as const,
+    facets: (filters: LibraryFilters) =>
+      ["library", "facets", filters] as const,
     summary: () => ["library", "summary"] as const,
     lendable: (query: string) => ["library", "lendable", query] as const,
     suggestions: (query: string) => ["library", "suggestions", query] as const,

@@ -47,7 +47,7 @@ test("the first steps guide a new household and check themselves off", async ({
     await expect(card.getByRole("link", { name: title })).toBeVisible();
   }
   // Nothing to filter, sort or view differently without a book.
-  await expect(page.getByRole("button", { name: /^All/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Sort/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "List view" })).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Sort and filter" }),
@@ -74,7 +74,7 @@ test("the first steps guide a new household and check themselves off", async ({
   await expect(
     card.getByRole("link", { name: steps.phone }),
   ).not.toHaveAccessibleName(/Done/);
-  await expect(page.getByRole("button", { name: /^All/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Sort/ })).toBeVisible();
 
   await card.getByRole("link", { name: steps.phone }).click();
   await expect(page).toHaveURL(/\/account#phone-app$/);
@@ -110,7 +110,7 @@ test("a household set up before the first visit sees no first steps", async ({
   await page.goto("/library");
 
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^All/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Sort/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Get started" })).toHaveCount(
     0,
   );

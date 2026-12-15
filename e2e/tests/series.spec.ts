@@ -185,13 +185,10 @@ test("the sheet names the series order and Recently added can be chosen", async 
   await expect(books).toContainText(["The Hobbit", "The Fellowship"]);
 
   await page.getByRole("button", { name: "Sort and filter" }).click();
-  const sortBy = page
-    .getByRole("dialog", { name: "Sort and filter" })
-    .getByRole("radiogroup", { name: "Sort by" });
-  await expect(
-    sortBy.getByRole("radio", { name: "Number in the series" }),
-  ).toBeChecked();
-  await sortBy.getByRole("radio", { name: "Recently added" }).click();
+  const sortRow = page.getByRole("button", { name: /^Sort by/ });
+  await expect(sortRow).toContainText("Number in the series");
+  await sortRow.click();
+  await page.getByRole("radio", { name: "Recently added" }).click();
   await expect(page).toHaveURL(/sort=added/);
   await page
     .getByRole("dialog", { name: "Sort and filter" })
@@ -267,14 +264,9 @@ test("an empty series is chosen in the filter, deleted and gone from the Series 
 
   if (isMobile) {
     await page.getByRole("button", { name: "Sort and filter" }).click();
-    await page
-      .getByRole("dialog", { name: "Sort and filter" })
-      .getByRole("radio", { name: "Hobbits (no books)" })
-      .click();
-    await page
-      .getByRole("dialog", { name: "Sort and filter" })
-      .getByRole("button", { name: "Done" })
-      .click();
+    await page.getByRole("button", { name: /^Series/ }).click();
+    await page.getByRole("radio", { name: "Hobbits (no books)" }).click();
+    await page.getByRole("button", { name: "Done" }).click();
   } else {
     await page.getByRole("button", { name: "Series" }).click();
     await page

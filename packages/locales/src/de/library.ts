@@ -13,11 +13,13 @@ export default {
   bookList: "Bücher",
   gridView: "Rasteransicht",
   listView: "Listenansicht",
-  allPlaces: "Alle Orte",
-  all: "Alle",
   lentOutFilter: "Verliehen",
-  ebooksFilter: "E-Books",
-  audiobooksFilter: "Hörbücher",
+  clearFilter: "Filter {{filter}} entfernen: {{value}}",
+  location: {
+    label: "Ort",
+    any: "Alle Orte",
+    none: "Nicht eingeordnet",
+  },
   format: {
     label: "Format",
     any: "Alle",
@@ -25,14 +27,8 @@ export default {
     ebook: "E-Book",
     audiobook: "Hörbuch",
   },
-  availability: {
-    label: "Verfügbarkeit",
-    any: "Alle",
-    shelf: "Im Regal",
-    lent: "Verliehen",
-  },
   reading: {
-    label: "Mein Lesen",
+    label: "Status",
     any: "Alle",
     want: "Will ich lesen",
     reading: "Lese ich",
@@ -54,6 +50,8 @@ export default {
     sortBy: "Sortieren nach",
     reset: "Zurücksetzen",
     done: "Fertig",
+    back: "Zurück",
+    findSeries: "Reihe suchen",
     close: "Schließen",
   },
   columns: {

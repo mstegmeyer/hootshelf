@@ -48,15 +48,14 @@ export function showSeriesInLibrary(seriesId: string) {
 /** Anything the sheet sets; the filter button shows a dot for it. */
 export const hasSortOrFilters = (q: LibraryQuery) =>
   Boolean(
-    q.sort || q.format || q.availability || q.reading || q.genre || q.series,
+    q.sort || q.locationId || q.format || q.reading || q.genre || q.series,
   );
 
 export const hasSearchOrFilters = (q: LibraryQuery) =>
-  Boolean(q.q?.trim() || q.locationId || hasSortOrFilters(q));
+  Boolean(q.q?.trim() || hasSortOrFilters(q));
 
 export const sorts = ["added", "title", "author"] as const;
 export const formats = ["print", "ebook", "audiobook"] as const;
-export const availabilities = ["shelf", "lent"] as const;
 export const readingFilters = [
   "want",
   "reading",
