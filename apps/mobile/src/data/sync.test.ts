@@ -1234,6 +1234,25 @@ describe("what the runs found", () => {
     expect(syncState(h.db).buyLink).toBe(false);
 
     await expectSynced(h);
+    // Servers from before capabilities report only the top-level field.
+    await sync(
+      h.db,
+      answering(({ capabilities: _c, ...info }: { capabilities?: object }) => ({
+        ...info,
+        buyLink: false,
+      })),
+    );
+    expect(syncState(h.db).buyLink).toBe(false);
+    await sync(
+      h.db,
+      answering(({ capabilities: _c, ...info }: { capabilities?: object }) => ({
+        ...info,
+        buyLink: true,
+      })),
+    );
+    expect(syncState(h.db).buyLink).toBe(true);
+
+    await expectSynced(h);
     // Servers from before the buy link and capabilities do not report either.
     await sync(
       h.db,

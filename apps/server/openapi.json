@@ -5023,26 +5023,19 @@
                 "schema": {
                   "properties": {
                     "buyLink": {
-                      "description": "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
+                      "deprecated": true,
+                      "description": "Deprecated: read `capabilities.buyLink` instead. Still answered for apps from before `capabilities`.",
                       "type": "boolean"
                     },
                     "capabilities": {
                       "description": "Features this server supports and has enabled",
                       "properties": {
-                        "audiobooks": {
-                          "description": "Whether the server supports audiobook files and tracks",
-                          "type": "boolean"
-                        },
                         "buyLink": {
                           "description": "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
                           "type": "boolean"
-                        },
-                        "fileHashes": {
-                          "description": "Whether `POST /sync/pull` includes content SHA-256 hashes for files and tracks",
-                          "type": "boolean"
                         }
                       },
-                      "required": ["buyLink", "audiobooks", "fileHashes"],
+                      "required": ["buyLink"],
                       "type": "object"
                     },
                     "demo": {
