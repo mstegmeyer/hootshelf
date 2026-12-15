@@ -7,16 +7,12 @@ import {
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import {
-  type ReactNode,
-  useCallback,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
+import { Segmented } from "../../components/ui/segmented";
 import { Select } from "../../components/ui/select";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
@@ -24,6 +20,7 @@ import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
+import { useDesktop } from "../../lib/use-desktop";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { ListenButton } from "../audiobooks/listen-button";
 import { BookCover } from "../books/book-cover";
@@ -50,15 +47,6 @@ const addOutside = {
 
 const tabs = ["reading", "want", "finished", "abandoned"] as const;
 type Tab = (typeof tabs)[number];
-
-const desktop = "(min-width: 48rem)";
-const subscribeDesktop = (onChange: () => void) => {
-  const query = window.matchMedia(desktop);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-};
-const useDesktop = () =>
-  useSyncExternalStore(subscribeDesktop, () => matchMedia(desktop).matches);
 
 const sectionTitle =
   "font-semibold font-serif text-xl leading-[26px] max-md:font-sans max-md:text-ink-muted max-md:text-xs max-md:uppercase max-md:leading-[18px] max-md:tracking-[0.06em]";
@@ -102,27 +90,15 @@ export function ReadingPage() {
           </Link>
         }
       />
-      <fieldset
-        aria-label={t("tabs.label")}
-        className="-mt-2 mb-4 grid min-w-0 grid-cols-4 gap-0.5 rounded-[11px] bg-segment p-[3px] md:hidden"
-      >
-        {tabs.map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={tab === key}
-            onClick={() => setTab(key)}
-            className={cn(
-              "h-11 cursor-pointer rounded-lg px-1 text-[13px] leading-4",
-              tab === key
-                ? "bg-surface font-semibold text-ink"
-                : "font-medium text-ink-nav",
-            )}
-          >
-            {t(`tabs.${key}`)}
-          </button>
-        ))}
-      </fieldset>
+      <Segmented
+        kind="switch"
+        label={t("tabs.label")}
+        className="-mt-2 mb-4 grid grid-cols-4 md:hidden"
+        itemClassName="h-11 px-1 text-[13px] leading-4"
+        items={tabs.map((key) => ({ value: key, label: t(`tabs.${key}`) }))}
+        value={tab}
+        onChange={setTab}
+      />
       <div className="flex flex-col gap-7">
         {shows("reading") && <CurrentlyReading />}
         {!isDesktop && tab === "reading" && (

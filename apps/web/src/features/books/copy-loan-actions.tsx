@@ -1,12 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
+import { Button, rowButton } from "../../components/ui/button";
 import { LendCopyDialog } from "../loans/lend-dialog";
 import { ReturnDialog } from "../loans/loan-dialogs";
 import { fetchCopyLoan } from "../loans/queries";
 import type { BookDetail, CopyDetail } from "./queries";
-
-const rowButton =
-  "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
 /** Loan buttons in a copy's row: "Lend", or "Mark returned" while it is lent. */
 export function CopyLoanActions({

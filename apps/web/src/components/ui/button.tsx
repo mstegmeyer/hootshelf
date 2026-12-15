@@ -21,6 +21,10 @@ export const buttonVariants = cva(
   },
 );
 
+/** The smaller buttons in a row of the book page's lists. */
+export const rowButton =
+  "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
+
 export function Button({
   className,
   variant,

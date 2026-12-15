@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
+import { Segmented } from "../../components/ui/segmented";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
@@ -70,27 +71,18 @@ export function StatisticsPage() {
         }
         actions={
           <div className="flex w-full flex-wrap items-center gap-3 max-md:flex-col-reverse max-md:items-stretch md:w-auto">
-            <fieldset
-              aria-label={t("whose")}
-              className="flex min-w-0 gap-0.5 rounded-[11px] bg-segment p-[3px] md:rounded-[9px]"
-            >
-              {choices.map((choice) => (
-                <button
-                  key={choice.id}
-                  type="button"
-                  aria-pressed={who === choice.id}
-                  onClick={() => setChosen(choice.id)}
-                  className={cn(
-                    "h-11 flex-1 cursor-pointer rounded-lg px-3.5 text-sm md:h-[34px] md:flex-none md:rounded-md md:text-[13px]",
-                    who === choice.id
-                      ? "bg-surface font-semibold text-ink"
-                      : "font-medium text-ink-nav",
-                  )}
-                >
-                  {choice.name}
-                </button>
-              ))}
-            </fieldset>
+            <Segmented
+              kind="switch"
+              label={t("whose")}
+              className="flex md:rounded-[9px]"
+              itemClassName="h-11 flex-1 px-3.5 text-sm md:h-[34px] md:flex-none md:rounded-md md:text-[13px]"
+              items={choices.map((choice) => ({
+                value: choice.id,
+                label: choice.name,
+              }))}
+              value={who}
+              onChange={setChosen}
+            />
             <div className="flex items-center justify-center gap-1 rounded-lg md:h-10 md:border md:border-control md:bg-surface md:px-1">
               <StepButton
                 label={t("previousYear")}

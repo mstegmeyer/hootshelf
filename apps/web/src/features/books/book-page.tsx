@@ -11,7 +11,7 @@ import { Fragment, type ReactNode, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState } from "../../components/shell/page-header";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { Button, buttonVariants, rowButton } from "../../components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,9 +60,6 @@ import {
 import { removableBook } from "./removal";
 import { RemoveBooksDialog } from "./remove-books-dialog";
 import { UpdateFromCatalogueDialog } from "./update-dialog";
-
-const rowButton =
-  "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
 /** The dialog the book page shows, opened from its header or its "Edit" menu. */
 type BookDialog = "edit" | "update" | "remove";

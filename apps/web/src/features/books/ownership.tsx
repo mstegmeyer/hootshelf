@@ -1,5 +1,6 @@
 import { todayIso } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
+import { Segmented } from "../../components/ui/segmented";
 import { cn } from "../../lib/cn";
 import { PersonPicker } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
@@ -41,7 +42,12 @@ export function ownershipJson(ownership: Ownership) {
 // rows with the picker beside each choice from `sm` up (as on the add board),
 // where the segments' wrapper dissolves into the rows' grid.
 const segment =
-  "relative flex cursor-pointer items-center gap-2.5 text-sm leading-5 max-sm:h-11 max-sm:justify-center max-sm:rounded-lg max-sm:px-1 max-sm:text-center max-sm:font-medium max-sm:text-[13px] max-sm:text-ink-nav max-sm:leading-4 max-sm:has-[:checked]:bg-surface max-sm:has-[:checked]:font-semibold max-sm:has-[:checked]:text-ink max-sm:has-[:focus-visible]:outline-2 max-sm:has-[:focus-visible]:outline-accent sm:min-h-10";
+  "flex items-center gap-2.5 text-sm leading-5 max-sm:h-11 max-sm:justify-center max-sm:px-1 max-sm:text-center max-sm:text-[13px] max-sm:leading-4 sm:min-h-10 sm:cursor-pointer";
+const rowPlacement = {
+  library: "sm:row-start-1",
+  borrowed: "sm:row-start-2",
+  "reading-list": "sm:col-span-2 sm:row-start-3",
+};
 
 /** "This book is": in our library, borrowed from someone, or only wanted. */
 export function OwnershipFieldset({
@@ -52,26 +58,16 @@ export function OwnershipFieldset({
   onChange: (value: Ownership) => void;
 }) {
   const { t } = useTranslation("books");
-  const choice = (kind: OwnershipKind, short: string, long: string) => (
-    <label
-      className={cn(
-        segment,
-        kind === "library" && "sm:row-start-1",
-        kind === "borrowed" && "sm:row-start-2",
-        kind === "reading-list" && "sm:col-span-2 sm:row-start-3",
-      )}
-    >
-      <input
-        type="radio"
-        name="ownership"
-        checked={value.kind === kind}
-        onChange={() => onChange({ ...value, kind })}
-        className="size-[18px] shrink-0 accent-accent max-sm:absolute max-sm:inset-0 max-sm:size-full max-sm:cursor-pointer max-sm:opacity-0"
-      />
-      <span className="sm:hidden">{short}</span>
-      <span className="max-sm:hidden">{long}</span>
-    </label>
-  );
+  const choice = (kind: OwnershipKind, short: string, long: string) => ({
+    value: kind,
+    className: rowPlacement[kind],
+    label: (
+      <>
+        <span className="sm:hidden">{short}</span>
+        <span className="max-sm:hidden">{long}</span>
+      </>
+    ),
+  });
 
   return (
     <fieldset className="min-w-0">
@@ -79,15 +75,26 @@ export function OwnershipFieldset({
         {t("add.thisBookIs")}
       </legend>
       <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center sm:gap-x-3 sm:gap-y-2">
-        <div className="grid grid-cols-3 gap-0.5 rounded-[11px] bg-segment p-[3px] sm:contents">
-          {choice("library", t("add.inLibrary"), t("add.inLibrary"))}
-          {choice("borrowed", t("add.borrowedShort"), t("add.borrowedFrom"))}
-          {choice(
-            "reading-list",
-            t("add.readingListShort"),
-            t("add.readingList"),
-          )}
-        </div>
+        <Segmented
+          kind="choice"
+          name="ownership"
+          className="grid grid-cols-3 max-sm:rounded-[11px] sm:contents"
+          itemClassName={segment}
+          selectedClassName="max-sm:bg-surface max-sm:font-semibold max-sm:text-ink"
+          idleClassName="max-sm:font-medium max-sm:text-ink-nav"
+          inputClassName="size-[18px] shrink-0 accent-accent max-sm:absolute max-sm:inset-0 max-sm:size-full max-sm:cursor-pointer max-sm:opacity-0"
+          items={[
+            choice("library", t("add.inLibrary"), t("add.inLibrary")),
+            choice("borrowed", t("add.borrowedShort"), t("add.borrowedFrom")),
+            choice(
+              "reading-list",
+              t("add.readingListShort"),
+              t("add.readingList"),
+            ),
+          ]}
+          value={value.kind}
+          onChange={(kind) => onChange({ ...value, kind })}
+        />
         <div
           className={cn(
             "flex min-w-0 gap-2 sm:col-start-2 sm:row-start-1",
