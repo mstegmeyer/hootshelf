@@ -15,9 +15,9 @@ export function UploadProgress({
   total: number;
   onCancel: () => void;
 }) {
-  const { t } = useTranslation("audiobooks");
+  const { t } = useTranslation("uploads");
   const percent = total === 0 ? 0 : Math.floor((sent / total) * 100);
-  const label = t("upload.progress", { percent });
+  const label = t("progress", { percent });
 
   return (
     <div className="flex flex-col gap-2">
@@ -37,11 +37,11 @@ export function UploadProgress({
       <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-ink-muted leading-[18px]">
         <span>
           {count > 1
-            ? `${label} · ${t("upload.file", { number: file, count })}`
+            ? `${label} · ${t("file", { number: file, count })}`
             : label}
         </span>
         <Button variant="secondary" onClick={onCancel}>
-          {t("upload.cancel")}
+          {t("cancel")}
         </Button>
       </div>
     </div>

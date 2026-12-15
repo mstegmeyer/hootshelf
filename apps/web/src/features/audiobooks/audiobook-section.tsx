@@ -25,7 +25,8 @@ import {
 } from "../books/queries";
 import type { StagedAudiobook } from "../uploads/queries";
 import { discardUpload, forgetUpload } from "../uploads/upload";
-import { AddAudiobook, AudiobookError } from "./add-audiobook";
+import { UploadError } from "../uploads/upload-error";
+import { AddAudiobook } from "./add-audiobook";
 import { ListenButton } from "./listen-button";
 import { usePlayer } from "./player";
 import { audiobookOf } from "./queries";
@@ -129,7 +130,7 @@ export function AddAudiobookDialog({
           <>
             <h3 className="font-semibold text-base">{t("add.replaceTitle")}</h3>
             <p className="text-sm">{t("add.replaceText")}</p>
-            <AudiobookError error={attach.error} />
+            <UploadError kind="audiobook" error={attach.error} />
             <DialogFooter>
               <Button
                 disabled={attach.isPending}
@@ -151,7 +152,7 @@ export function AddAudiobookDialog({
               }}
               onOpenBook={() => close(false)}
             />
-            <AudiobookError error={attach.error} />
+            <UploadError kind="audiobook" error={attach.error} />
           </>
         )}
       </DialogContent>

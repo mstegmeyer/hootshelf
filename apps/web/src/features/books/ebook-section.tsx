@@ -17,7 +17,6 @@ import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { UploadProgress } from "../audiobooks/upload-progress";
 import {
   cancelRememberedUpload,
   ebookFingerprint,
@@ -25,7 +24,9 @@ import {
   type Progress,
   uploadEbook,
 } from "../uploads/upload";
-import { ebookTypes, UploadError } from "./add-book-upload";
+import { UploadError } from "../uploads/upload-error";
+import { UploadProgress } from "../uploads/upload-progress";
+import { ebookTypes } from "./add-book-upload";
 import {
   attachUpload,
   type BookDetail,
@@ -143,7 +144,7 @@ export function useEbookUpload(book: BookDetail) {
           onCancel={cancel}
         />
       )}
-      {!replacing && <UploadError error={error} />}
+      {!replacing && <UploadError kind="ebook" error={error} />}
       <Dialog
         open={replacing !== undefined}
         onOpenChange={(open) => {
@@ -169,7 +170,7 @@ export function useEbookUpload(book: BookDetail) {
               onCancel={cancel}
             />
           )}
-          <UploadError error={error} />
+          <UploadError kind="ebook" error={error} />
           <DialogFooter>
             <Button
               disabled={upload.isPending}

@@ -1,63 +1,21 @@
 import { useMutation } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Field, FormError } from "../../components/ui/field";
+import { Field } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
-import { useErrorMessage } from "../../lib/use-error-message";
-import { UploadProgress } from "../audiobooks/upload-progress";
 import { type StagedEbook, stage } from "../uploads/queries";
 import {
   cancelRememberedUpload,
   ebookFingerprint,
   type Progress,
-  UploadStopped,
   uploadEbook,
 } from "../uploads/upload";
+import { UploadError } from "../uploads/upload-error";
+import { UploadProgress } from "../uploads/upload-progress";
 import { CandidateCard } from "./add-book-lookup";
 import type { Candidate } from "./queries";
 
 export const ebookTypes = ".epub,.pdf,application/epub+zip,application/pdf";
-
-/** Why an e-book file was not taken, with a link to the book that has it. */
-export function UploadError({
-  error,
-  onOpenBook,
-}: {
-  error: Error | null;
-  onOpenBook?: () => void;
-}) {
-  const { t } = useTranslation("books");
-  const errorMessage = useErrorMessage();
-  if (!error) return null;
-  if (error instanceof UploadStopped) {
-    return <FormError>{t("upload.stopped")}</FormError>;
-  }
-  const code = error instanceof ApiError ? error.code : undefined;
-  if (code === "duplicate_file" && error instanceof ApiError) {
-    return (
-      <FormError>
-        {t("upload.duplicate")}{" "}
-        <Link
-          to="/books/$bookId"
-          params={{ bookId: String(error.details.bookId) }}
-          onClick={onOpenBook}
-        >
-          {t("upload.openBook")}
-        </Link>
-      </FormError>
-    );
-  }
-  return (
-    <FormError>
-      {code === "unsupported_file"
-        ? t("upload.unsupported")
-        : code === "file_too_large"
-          ? t("upload.tooLarge")
-          : errorMessage(error)}
-    </FormError>
-  );
-}
 
 /**
  * "Upload e-book": reads an EPUB and shows what it says about the book; for
@@ -156,7 +114,7 @@ export function EbookUpload({
           {t("upload.reading")}
         </p>
       )}
-      <UploadError error={error} onOpenBook={onOpenBook} />
+      <UploadError kind="ebook" error={error} onOpenBook={onOpenBook} />
       {staged && !upload.isPending && (
         <>
           {staged.isProtected && (
