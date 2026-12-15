@@ -12,3 +12,18 @@ export function timeOfPlace(position: { locator: string } | null) {
   if (!position || !/^\d+$/.test(position.locator)) return null;
   return Number(position.locator);
 }
+
+export type PlayerSessionAction = "pause" | "none";
+
+/**
+ * What the audiobook player does when the session changes: pause while the
+ * phone has no token so no audio plays on the connect screen, keeping the
+ * player and its place for the same person to sign in again. Signing out or
+ * switching person resets the player separately before the copy is emptied.
+ */
+export function playerActionOnSession(
+  session: { token: string | null },
+  player: { playing: boolean } | null,
+): PlayerSessionAction {
+  return session.token === null && player?.playing ? "pause" : "none";
+}

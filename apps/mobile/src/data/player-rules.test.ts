@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { placeOf, skipBack, skipForward, timeOfPlace } from "./player-rules.ts";
+import {
+  placeOf,
+  playerActionOnSession,
+  skipBack,
+  skipForward,
+  timeOfPlace,
+} from "./player-rules.ts";
+import { createSessionStore } from "./session-store.ts";
 
 describe("skips", () => {
   it("go back 15 seconds and forward 30", () => {
@@ -39,5 +46,76 @@ describe("timeOfPlace", () => {
     expect(
       timeOfPlace({ locator: '{"href":"c1.xhtml","progression":0.4}' }),
     ).toBeNull();
+  });
+});
+
+describe("playerActionOnSession", () => {
+  it("pauses a playing audiobook when the token is cleared", () => {
+    expect(playerActionOnSession({ token: null }, { playing: true })).toBe(
+      "pause",
+    );
+  });
+
+  it("does nothing when already paused or closed", () => {
+    expect(playerActionOnSession({ token: null }, { playing: false })).toBe(
+      "none",
+    );
+    expect(playerActionOnSession({ token: null }, null)).toBe("none");
+  });
+
+  it("does nothing while signed in", () => {
+    expect(playerActionOnSession({ token: "tok" }, { playing: true })).toBe(
+      "none",
+    );
+    expect(playerActionOnSession({ token: "tok" }, { playing: false })).toBe(
+      "none",
+    );
+    expect(playerActionOnSession({ token: "tok" }, null)).toBe("none");
+  });
+
+  it("pauses on session expiry and keeps the player until a reset", () => {
+    const anna = { id: "anna" };
+    const ben = { id: "ben" };
+    const server = "https://books.example";
+    const store = createSessionStore({
+      stored: { server, token: "tok-1", user: anna },
+      save: () => {},
+      emptyCopy: () => {},
+    });
+
+    const events: string[] = [];
+    let player: { playing: boolean } | null = { playing: true };
+
+    store.onReset(() => {
+      events.push("reset");
+      player = null;
+    });
+    store.subscribe(() => {
+      if (playerActionOnSession(store.get(), player) === "pause") {
+        events.push("pause");
+        player = { playing: false };
+      }
+    });
+
+    // Changing server address keeps playback going.
+    store.changeServer("https://books-new.example");
+    expect(events).toEqual([]);
+    expect(player).toEqual({ playing: true });
+
+    // Session expiry pauses without resetting.
+    store.expired();
+    expect(events).toEqual(["pause"]);
+    expect(player).toEqual({ playing: false });
+
+    // Same person signing in again keeps the paused player.
+    store.signedIn("https://books-new.example", "tok-2", anna);
+    expect(events).toEqual(["pause"]);
+    expect(player).toEqual({ playing: false });
+
+    // Signing in as someone else resets the player without a duplicate pause.
+    store.expired();
+    store.signedIn("https://books-new.example", "tok-3", ben);
+    expect(events).toEqual(["pause", "reset"]);
+    expect(player).toBeNull();
   });
 });
