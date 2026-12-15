@@ -1,4 +1,4 @@
-import { toIsoDate } from "@hootshelf/core";
+import { planAddToMatch, toIsoDate } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import Storage from "expo-sqlite/kv-store";
 import type { InferRequestType, InferResponseType } from "hono/client";
@@ -14,19 +14,19 @@ import {
   useErrorMessage,
 } from "../server/call.ts";
 import { refresh } from "../sync/refresh.ts";
-import { type BookMatch, planAddToMatch } from "./match-plan.ts";
 import { type Ownership, ownershipJson } from "./ownership.tsx";
 
 // Adding a book, shared by the scanner, the Add sheet and the To add list,
 // as the web's add-book-flow.
-
-export type { BookMatch };
 
 /** A book found in the catalogues. */
 export type Candidate = InferResponseType<
   Api["metadata"]["isbn"][":isbn"]["$get"],
   200
 >;
+
+/** A book of the library that a lookup or upload may belong to. */
+export type BookMatch = Candidate["matches"][number];
 
 type AddRequest = InferRequestType<Api["books"]["$post"]>["json"];
 

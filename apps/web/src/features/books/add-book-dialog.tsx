@@ -1,3 +1,10 @@
+import {
+  extraIsbns,
+  hasReadingUnchanged,
+  isbnMatchOf,
+  matchesToChoose,
+  replacesExistingFile,
+} from "@hootshelf/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Tabs } from "radix-ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -23,19 +30,13 @@ import {
   type BookPayload,
   fromCandidate,
   MatchesChoice,
+  planFileOf,
   useAddBook,
 } from "./add-book-flow";
 import { IsbnLookup, TitleSearch } from "./add-book-lookup";
 import { EbookUpload } from "./add-book-upload";
 import { BookForm, useBookErrorMessage } from "./book-form";
 import { CopyFormatSelect } from "./copy-dialogs";
-import {
-  extraIsbns,
-  hasReadingUnchanged,
-  isbnMatchOf,
-  matchesToChoose,
-  replacesExistingFile,
-} from "./match-plan";
 import { OwnershipFieldset, type OwnershipKind } from "./ownership";
 import type { BookMatch, Candidate } from "./queries";
 
@@ -444,7 +445,7 @@ function CandidateActions({
   const replacesFile =
     selectedMatch !== null &&
     file !== undefined &&
-    replacesExistingFile(selectedMatch, file);
+    replacesExistingFile(selectedMatch, planFileOf(file));
   const readingKept = hasReadingUnchanged(selectedMatch, flow.ownership, file);
   const nothingToAdd =
     selectedMatch !== null &&

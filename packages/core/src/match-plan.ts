@@ -1,25 +1,27 @@
-import type { InferResponseType } from "hono/client";
-import type { createApi } from "../../data/api.ts";
+// The plan for adding to a book that is already in the library, shared by the
+// web and the phone. Inputs are plain types: the fields the rule reads.
 
-type Api = ReturnType<typeof createApi>;
+export type MatchFormat = "paperback" | "hardcover" | "other";
+export type MatchFileFormat = "epub" | "pdf" | "audio";
 
-/** A book of the library that a lookup or upload may belong to. */
-export type BookMatch = InferResponseType<
-  Api["metadata"]["isbn"][":isbn"]["$get"],
-  200
->["matches"][number];
-
-export type MatchOwnership = {
-  kind: "library" | "borrowed" | "reading-list";
-  locationId: string | null;
-  format: "paperback" | "hardcover" | "other" | null;
-  person: { id: string } | { name: string } | null;
-  borrowedOn?: string;
+/** A book of the library that a lookup or upload may belong to, as far as the rule reads it. */
+export type PlanMatch = {
+  book: { id: string; isbns: readonly string[] };
+  reason: string;
+  files: readonly { format: string }[];
+  reading: unknown;
 };
 
-export type MatchFile = {
-  id: string;
-  format: "epub" | "pdf" | "audio";
+/** The file to attach: its upload id and format (an audiobook is `audio`). */
+export type PlanFile = { id: string; format: MatchFileFormat };
+
+export type PlanOwnership = {
+  kind: "library" | "borrowed" | "reading-list";
+  locationId: string | null;
+  format: MatchFormat | null;
+  person: { id: string } | { name: string } | null;
+  /** The day a loan began, when it was recorded earlier than now (an offline scan). */
+  borrowedOn?: string;
 };
 
 export type MatchAction =
@@ -28,7 +30,7 @@ export type MatchAction =
       kind: "copy";
       bookId: string;
       locationId: string | null;
-      format: "paperback" | "hardcover" | "other" | null;
+      format: MatchFormat | null;
     }
   | {
       kind: "borrowed";
@@ -46,35 +48,46 @@ export type AddToMatchPlan = {
 };
 
 /** The match that already carries the lookup's ISBN, if there is one. */
-export const isbnMatchOf = (matches: readonly BookMatch[]) =>
-  matches.find((match) => match.reason === "isbn") ?? null;
+export const isbnMatchOf = <M extends Pick<PlanMatch, "reason">>(
+  matches: readonly M[],
+) => matches.find((match) => match.reason === "isbn") ?? null;
 
 /**
  * The matches a user chooses between. When one book already has the ISBN, it
  * is the only book that can take it; otherwise every title-and-author match is
  * offered alongside creating a new book.
  */
-export const matchesToChoose = (matches: readonly BookMatch[]) => {
+export const matchesToChoose = <M extends Pick<PlanMatch, "reason">>(
+  matches: readonly M[],
+) => {
   const exact = isbnMatchOf(matches);
   return exact ? [exact] : [...matches];
 };
 
+/** Whether the user can still create a separate book instead of adding to a match. */
+export const canCreateSeparate = (
+  matches: readonly Pick<PlanMatch, "reason">[],
+) => isbnMatchOf(matches) === null;
+
 /** Whether attaching `file` to `match` will replace an existing file of the same format. */
 export const replacesExistingFile = (
-  match: BookMatch,
-  file: Pick<MatchFile, "format">,
+  match: Pick<PlanMatch, "files">,
+  file: Pick<PlanFile, "format">,
 ) => match.files.some((existing) => existing.format === file.format);
 
 /** The book's ISBNs with `isbn13` added, or null when it already has it (or there is none). */
-export const extraIsbns = (match: BookMatch, isbn13: string | null) =>
+export const extraIsbns = (
+  match: Pick<PlanMatch, "book">,
+  isbn13: string | null,
+) =>
   isbn13 && !match.book.isbns.includes(isbn13)
     ? [...match.book.isbns, isbn13]
     : null;
 
 /** Whether choosing "reading list" on `match` would leave an existing status as it is. */
 export const hasReadingUnchanged = (
-  match: BookMatch | null,
-  ownership: MatchOwnership,
+  match: Pick<PlanMatch, "reading"> | null,
+  ownership: Pick<PlanOwnership, "kind">,
   file: unknown,
 ) =>
   !file &&
@@ -85,18 +98,19 @@ export const hasReadingUnchanged = (
 /**
  * Decides the exact requests to add to a known book: optionally adding a new
  * ISBN, then adding a file, a copy, a borrowed loan or "want to read" (without
- * overwriting an existing reading status).
+ * overwriting an existing reading status). A loan starts on `ownership.borrowedOn`
+ * when it has one, otherwise on `today`.
  */
 export function planAddToMatch(
-  match: BookMatch,
+  match: PlanMatch,
   {
     file,
     ownership,
     isbn13,
     today,
   }: {
-    file?: MatchFile;
-    ownership: MatchOwnership;
+    file?: PlanFile;
+    ownership: PlanOwnership;
     isbn13: string | null;
     today: string;
   },

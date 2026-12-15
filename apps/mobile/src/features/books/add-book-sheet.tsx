@@ -1,3 +1,10 @@
+import {
+  extraIsbns,
+  hasReadingUnchanged,
+  isbnMatchOf,
+  matchesToChoose,
+  replacesExistingFile,
+} from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -39,13 +46,6 @@ import { reportAdded } from "./added.ts";
 import { BookCover } from "./book-cover.tsx";
 import { BookFormFields, useBookForm } from "./book-form.tsx";
 import { CandidateCard } from "./candidate.tsx";
-import {
-  extraIsbns,
-  hasReadingUnchanged,
-  isbnMatchOf,
-  matchesToChoose,
-  replacesExistingFile,
-} from "./match-plan.ts";
 import { type Ownership, OwnershipFields } from "./ownership.tsx";
 
 type Tab = "isbn" | "search" | "manual" | "upload";
