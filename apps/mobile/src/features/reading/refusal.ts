@@ -25,6 +25,8 @@ export function useReadingRefusal() {
         return t("refused.finished");
       case "not_finished":
         return t("refused.notFinished");
+      case "ends_before_start":
+        return t("refused.endsBeforeStart");
       case "invalid":
         return t("refused.invalid");
       default:
