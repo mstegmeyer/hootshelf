@@ -1,9 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
-import { Rows, Section } from "../books/section.tsx";
 import { downloadOrExplain, useRemoveFile } from "../downloads/actions.ts";
 import { removeDownload } from "../downloads/files.ts";
 import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
@@ -12,6 +10,7 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
 import { useServerReachable } from "../sync/refresh.ts";
+import { Rows, rowStyles, Section } from "./section.tsx";
 
 type BookFile = BookDetail["files"][number];
 
@@ -112,22 +111,24 @@ function AudiobookRow({
     });
 
   return (
-    <View style={[styles.row, !first && styles.rowLine]}>
-      <View style={styles.text}>
-        <Text style={styles.title}>{title}</Text>
+    <View style={[rowStyles.row, !first && rowStyles.rowLine]}>
+      <View style={rowStyles.rowText}>
+        <Text style={rowStyles.rowTitle}>{title}</Text>
         {file.duration ? (
-          <Text style={styles.detail}>{format.length(file.duration)}</Text>
+          <Text style={rowStyles.rowDetail}>
+            {format.length(file.duration)}
+          </Text>
         ) : null}
         {downloaded && (
-          <Text style={styles.detail}>{t("downloads:downloaded")}</Text>
+          <Text style={rowStyles.rowDetail}>{t("downloads:downloaded")}</Text>
         )}
         {progress !== null && (
-          <Text style={styles.detail}>
+          <Text style={rowStyles.rowDetail}>
             {t("downloads:progress", { percent: Math.round(progress * 100) })}
           </Text>
         )}
       </View>
-      <View style={styles.actions}>
+      <View style={rowStyles.actions}>
         <OpenButtons
           fileId={file.id}
           download={fileDownload}
@@ -147,25 +148,3 @@ function AudiobookRow({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: 16,
-    rowGap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
-  text: { flexGrow: 1, flexBasis: 220, minWidth: 220, gap: 2 },
-  title: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  detail: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  actions: { flexDirection: "row", gap: 8 },
-});
