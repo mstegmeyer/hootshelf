@@ -1,0 +1,70 @@
+import { useTranslation } from "react-i18next";
+import { StyleSheet, Text, View } from "react-native";
+import type { BookDetail } from "../../data/library.ts";
+import { colors } from "../../theme.ts";
+import { useServerReachable } from "../sync/refresh.ts";
+import { AudiobookRow } from "./audiobook-section.tsx";
+import { EbookRow, type EbookUpload } from "./ebook-section.tsx";
+import { Rows } from "./section.tsx";
+
+/**
+ * The book's audiobook and e-book files in one card, right under its header,
+ * as they are what a book is most likely opened for; nothing when it has none.
+ * The line of what is missing offers the first e-book.
+ */
+export function Files({
+  book,
+  upload,
+  onLeave,
+}: {
+  book: BookDetail;
+  upload: EbookUpload;
+  /** The book is gone from the library. */
+  onLeave: () => void;
+}) {
+  const { t } = useTranslation("books");
+  const reachable = useServerReachable();
+  if (book.files.length === 0) return null;
+  const audio = book.files.filter((file) => file.format === "audio");
+  const ebooks = book.files.filter((file) => file.format !== "audio");
+
+  return (
+    <View style={styles.files}>
+      {/* With no e-book, the line of what is missing shows these. */}
+      {ebooks.length > 0 && upload.error}
+      <Rows>
+        {audio.map((file, index) => (
+          <AudiobookRow
+            key={file.id}
+            book={book}
+            file={file}
+            first={index === 0}
+            reachable={reachable}
+            onLeave={onLeave}
+          />
+        ))}
+        {ebooks.map((file, index) => (
+          <EbookRow
+            key={file.id}
+            book={book}
+            file={file}
+            upload={upload}
+            first={audio.length + index === 0}
+            reachable={reachable}
+            onLeave={onLeave}
+          />
+        ))}
+      </Rows>
+      {ebooks.length > 0 && upload.pending && (
+        <Text style={styles.uploading} accessibilityLiveRegion="polite">
+          {t("ebook.uploading")}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  files: { gap: 8 },
+  uploading: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+});

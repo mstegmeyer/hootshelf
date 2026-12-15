@@ -159,6 +159,8 @@ const books = {
     choose: "Choose a book to see it here.",
     lookUpCover: "Look for a cover",
     coverNotFound: "No cover found.",
+    seeMore: "See more",
+    seeLess: "See less",
   },
   copies: {
     title: "Copies",

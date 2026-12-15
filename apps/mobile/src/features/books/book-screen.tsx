@@ -11,19 +11,15 @@ import {
   Text,
   View,
 } from "react-native";
-import { headerActions, missingItems } from "../../data/book-actions.ts";
+import { missingItems } from "../../data/book-actions.ts";
 import { type BookDetail, getBook } from "../../data/library.ts";
-import { positionToOpen } from "../../data/positions.ts";
 import { removeBooks } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
 import { showSeriesInLibrary } from "../library/library-query.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
-import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
-import { readerDevice, useOpenFile } from "../reader/open-file.ts";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -34,20 +30,19 @@ import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
-import { Audiobook } from "./audiobook-section.tsx";
 import { BookCover } from "./book-cover.tsx";
 import { Copies } from "./copies-section.tsx";
-import { Ebooks, type EbookUpload, useEbookUpload } from "./ebook-section.tsx";
-import { useReadUnderway } from "./read-underway.ts";
+import { useDescription } from "./description.tsx";
+import { type EbookUpload, useEbookUpload } from "./ebook-section.tsx";
+import { Files } from "./files-section.tsx";
 import { Section } from "./section.tsx";
 
-type BookFile = BookDetail["files"][number];
 type Source = keyof typeof resources.en.books.sources;
 
 /**
- * A book of the Library, read from the phone's copy, in the order of the
- * web's book page at phone width: what you can do with it under its title,
- * then your and the household's reading, then its copies and files. Reading
+ * A book of the Library, read from the phone's copy: its header with the
+ * description's first lines, its files to read or listen to, then your and
+ * the household's reading, then its copies. Reading
  * status and progress, lending, returning and removing the book from the
  * library work offline; editing, covers,
  * copies, e-book files, the start date and clearing the status need the
@@ -77,6 +72,7 @@ export function BookPage({
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, id, userId));
   const miniInset = useMiniPlayerInset();
+  const ebookUpload = useEbookUpload(id, book?.files ?? []);
 
   if (!book) {
     return (
@@ -93,10 +89,14 @@ export function BookPage({
     );
   }
 
-  const header = <BookHeader book={book} />;
+  // Keyed, so that another book in the pane starts with its own header.
+  const header = <BookHeader key={book.id} book={book} />;
+  const files = <Files book={book} upload={ebookUpload} onLeave={onLeave} />;
   const yourReading = <YourReading book={book} onLeave={onLeave} />;
   const household = <HouseholdReading book={book} />;
-  const contents = <BookContents book={book} onLeave={onLeave} />;
+  const contents = (
+    <BookContents book={book} ebookUpload={ebookUpload} onLeave={onLeave} />
+  );
 
   return (
     <>
@@ -110,6 +110,7 @@ export function BookPage({
           <View style={styles.columns}>
             <View style={styles.column}>
               {header}
+              {files}
               {yourReading}
               {household}
             </View>
@@ -118,6 +119,7 @@ export function BookPage({
         ) : (
           <View style={styles.singleColumn}>
             {header}
+            {files}
             {yourReading}
             {household}
             {contents}
@@ -228,6 +230,7 @@ function BookHeader({ book }: { book: BookDetail }) {
     book.duration && t("page.length", { length: format.length(book.duration) }),
     book.language && format.language(book.language),
   ].filter(Boolean);
+  const description = useDescription(book.description);
 
   return (
     <View style={styles.headerBlock}>
@@ -259,12 +262,10 @@ function BookHeader({ book }: { book: BookDetail }) {
           {facts.length > 0 && (
             <Text style={styles.facts}>{facts.join(" · ")}</Text>
           )}
+          {description.beside}
         </View>
       </View>
-      <MainActions book={book} />
-      {book.description && (
-        <Text style={styles.description}>{book.description}</Text>
-      )}
+      {description.below}
     </View>
   );
 }
@@ -307,78 +308,6 @@ function SeriesLine({ series }: { series: NonNullable<BookDetail["series"]> }) {
         )}
       </Text>
     </Pressable>
-  );
-}
-
-/**
- * "Listen" (or "Continue listening") and "Read" under the title, so that a
- * book's main action shows when its page opens; before the description, which
- * may be long. A shortcut to the file rows, which keep their own buttons; the
- * header's hint says when the server is out of reach.
- */
-function MainActions({ book }: { book: BookDetail }) {
-  const { t } = useTranslation(["audiobooks", "reader", "downloads"]);
-  const reachable = useServerReachable();
-  const openAudiobook = useOpenAudiobook();
-  const openFile = useOpenFile();
-  const { listen, read } = headerActions(book.files, readerDevice);
-  const listenDownload = useFileDownload(listen?.id ?? "", reachable);
-  const listening = useIsListening(listen?.id ?? "");
-  const readDownload = useFileDownload(read?.id ?? "", reachable);
-  const resume = useLocalData((db) =>
-    listen ? positionToOpen(db, listen.id) !== null : false,
-  );
-  const readUnderway = useReadUnderway(book.id, read?.id ?? "");
-  if (!listen && !read) return null;
-
-  const target = (file: BookFile) => ({
-    fileId: file.id,
-    bookId: book.id,
-    format: file.format,
-    size: file.size,
-  });
-  const progress = [listenDownload.progress, readDownload.progress].find(
-    (value) => value !== null,
-  );
-
-  return (
-    <View style={styles.mainActions}>
-      <View style={styles.mainButtons}>
-        {listen && (
-          <OpenButtons
-            fileId={listen.id}
-            download={listenDownload}
-            open={{
-              label: listening
-                ? t("audiobooks:player.pause")
-                : resume
-                  ? t("continue")
-                  : t("listen"),
-              onPress: () => openAudiobook(target(listen)),
-            }}
-          />
-        )}
-        {read && (
-          <OpenButtons
-            fileId={read.id}
-            download={readDownload}
-            open={{
-              label: readUnderway ? t("reader:continue") : t("reader:read"),
-              accessibilityLabel: t("reader:readLabel", {
-                format: read.format.toUpperCase(),
-              }),
-              primary: !listen,
-              onPress: () => openFile(target(read)),
-            }}
-          />
-        )}
-      </View>
-      {progress !== undefined && (
-        <Text style={styles.progress} accessibilityLiveRegion="polite">
-          {t("downloads:progress", { percent: Math.round(progress * 100) })}
-        </Text>
-      )}
-    </View>
   );
 }
 
@@ -433,22 +362,20 @@ function CoverLookup({
 }
 
 /**
- * The copies and files the book has, each in its section, one line offering
- * what it has not, and its details; as the web's.
+ * The copies the book has, one line offering what it lacks, and its details.
  */
 function BookContents({
   book,
+  ebookUpload,
   onLeave,
 }: {
   book: BookDetail;
+  ebookUpload: EbookUpload;
   onLeave: () => void;
 }) {
-  const ebookUpload = useEbookUpload(book);
   return (
     <>
       <Copies book={book} onLeave={onLeave} />
-      <Ebooks book={book} upload={ebookUpload} onLeave={onLeave} />
-      <Audiobook book={book} onLeave={onLeave} />
       <MissingLine book={book} ebookUpload={ebookUpload} />
       <Details book={book} />
       <RemoveBook book={book} onLeave={onLeave} />
@@ -640,9 +567,6 @@ const styles = StyleSheet.create({
   series: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   seriesName: { fontWeight: "500", color: colors.accent },
   facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  mainActions: { gap: 6 },
-  mainButtons: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  progress: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
   missing: { gap: 8 },
   missingLine: {
     flexDirection: "row",
@@ -651,11 +575,6 @@ const styles = StyleSheet.create({
     columnGap: 8,
   },
   missingDot: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  description: {
-    fontSize: 15,
-    lineHeight: 24,
-    color: colors.ink,
-  },
   lookUp: { minHeight: 44, justifyContent: "center" },
   pressed: { opacity: 0.5 },
   lookUpLabel: {

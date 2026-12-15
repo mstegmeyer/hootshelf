@@ -40,6 +40,37 @@ export function Rows({ children }: { children: ReactNode }) {
   return <View style={styles.rows}>{children}</View>;
 }
 
+/**
+ * A file in `Rows`: its icon, what it is, and its buttons on the same line
+ * where they fit.
+ */
+export function FileLine({
+  icon,
+  title,
+  first,
+  details,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  first: boolean;
+  /** Lines under the title. */
+  details?: ReactNode;
+  /** The file's buttons. */
+  children: ReactNode;
+}) {
+  return (
+    <View style={[rowStyles.row, styles.file, !first && rowStyles.rowLine]}>
+      {icon}
+      <View style={styles.fileText}>
+        <Text style={rowStyles.rowTitle}>{title}</Text>
+        {details}
+      </View>
+      <View style={styles.fileButtons}>{children}</View>
+    </View>
+  );
+}
+
 /** What a section shows when it has nothing to list. */
 export function NoneBox({ text }: { text: string }) {
   return (
@@ -49,10 +80,7 @@ export function NoneBox({ text }: { text: string }) {
   );
 }
 
-// As wide as the web's, so the buttons go below where they do not fit beside.
-const rowContent = { flexGrow: 1, flexBasis: 220, minWidth: 220 } as const;
-
-/** Shared styles for a row in `Rows` (copies, e-books, audiobooks). */
+/** Shared styles for a row in `Rows` (copies, files). */
 export const rowStyles = StyleSheet.create({
   row: {
     flexDirection: "row",
@@ -64,13 +92,8 @@ export const rowStyles = StyleSheet.create({
     paddingVertical: 12,
   },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
-  rowMain: {
-    ...rowContent,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-  },
-  rowText: { ...rowContent, gap: 2 },
+  // As wide as the web's, so the buttons go below where they do not fit beside.
+  rowText: { flexGrow: 1, flexBasis: 220, minWidth: 220, gap: 2 },
   rowTitle: {
     fontSize: 15,
     lineHeight: 20,
@@ -82,6 +105,14 @@ export const rowStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  file: { columnGap: 12, paddingVertical: 8 },
+  fileText: { flexGrow: 1, flexBasis: 90, gap: 2 },
+  fileButtons: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginLeft: "auto",
+  },
   section: { gap: 8 },
   heading: {
     flexDirection: "row",
