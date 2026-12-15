@@ -606,7 +606,7 @@ describe("pruning missing downloads from SQLite", () => {
     try {
       const pruned = pruneMissingDownloads(db, {
         hasFile: (name) => name === "Present.epub.epub",
-        audiobookTracks: () => null,
+        hasFolder: () => false,
       });
       expect(pruned).toEqual(["Restored.epub"]);
       expect(listener).toHaveBeenCalledTimes(1);
@@ -620,30 +620,54 @@ describe("pruning missing downloads from SQLite", () => {
     }
   });
 
-  test("prunes an audiobook whose folder or any expected track is missing on disk", () => {
+  test("keeps a replaced audiobook whose folder exists for an update, and prunes a missing folder", () => {
     const db = localCopy();
-    for (const title of ["NoFolder", "Partial", "Complete"]) {
-      addBook(db, title);
-      addFile(db, title, "audio");
-      addTracks(db, `${title}.audio`, [
-        { position: 0, path: "01.mp3" },
-        { position: 1, path: "02.m4a" },
-      ]);
-      recordDownload(db, { ...target(`${title}.audio`), how: "hand" });
-    }
+    addBook(db, "NoFolder");
+    addFile(db, "NoFolder", "audio", { size: 1000, sha256: "v1" });
+    addTracks(db, "NoFolder.audio", [{ position: 0, path: "01.mp3" }]);
+    recordDownload(db, {
+      ...target("NoFolder.audio", 1000, "v1"),
+      how: "hand",
+    });
+
+    addBook(db, "Replaced");
+    addFile(db, "Replaced", "audio", { size: 1200, sha256: "v2" });
+    // New split into tracks in the local copy after a pull.
+    addTracks(db, "Replaced.audio", [
+      { position: 0, path: "01.m4a" },
+      { position: 1, path: "02.m4a" },
+      { position: 2, path: "03.m4a" },
+    ]);
+    recordDownload(db, {
+      ...target("Replaced.audio", 1000, "v1"),
+      how: "hand",
+    });
+
+    addBook(db, "Present");
+    addFile(db, "Present", "audio", { size: 1000, sha256: "v1" });
+    addTracks(db, "Present.audio", [{ position: 0, path: "01.mp3" }]);
+    recordDownload(db, {
+      ...target("Present.audio", 1000, "v1"),
+      how: "hand",
+    });
 
     const pruned = pruneMissingDownloads(db, {
       hasFile: () => false,
-      audiobookTracks: (fileId) => {
-        if (fileId === "Partial.audio") return new Set(["0.mp3"]);
-        if (fileId === "Complete.audio") return new Set(["0.mp3", "1.m4a"]);
-        return null;
-      },
+      hasFolder: (name) =>
+        name === "Replaced.audio" || name === "Present.audio",
     });
-    expect(pruned.sort()).toEqual(["NoFolder.audio", "Partial.audio"]);
+    expect(pruned).toEqual(["NoFolder.audio"]);
     expect(isDownloaded(db, "NoFolder.audio")).toBe(false);
-    expect(isDownloaded(db, "Partial.audio")).toBe(false);
-    expect(isDownloaded(db, "Complete.audio")).toBe(true);
+    expect(isDownloaded(db, "Replaced.audio")).toBe(true);
+    expect(isDownloaded(db, "Present.audio")).toBe(true);
+    expect([...downloadedFileNames(db)].sort()).toEqual([
+      "Present.audio",
+      "Replaced.audio",
+    ]);
+    expect(plan(db)).toEqual({
+      fetch: [{ ...target("Replaced.audio", 1200, "v2"), how: "hand" }],
+      remove: [],
+    });
   });
 
   test("does not notify subscribers when every downloaded file is present on disk", () => {
@@ -658,7 +682,7 @@ describe("pruning missing downloads from SQLite", () => {
       expect(
         pruneMissingDownloads(db, {
           hasFile: (name) => name === "Present.epub.epub",
-          audiobookTracks: () => null,
+          hasFolder: () => false,
         }),
       ).toEqual([]);
       expect(listener).not.toHaveBeenCalled();

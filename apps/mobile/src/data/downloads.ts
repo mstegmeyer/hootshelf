@@ -1,5 +1,4 @@
 import { asc, eq, inArray } from "drizzle-orm";
-import { getAudiobook } from "./audiobooks.ts";
 import { listCurrent } from "./reading.ts";
 import {
   book,
@@ -374,15 +373,15 @@ export function extraTrackFiles(
 
 /**
  * Reconciles the `download` table against what is on disk: deletes any
- * non-declined row whose expected file (or audiobook folder and all of its
- * tracks) is missing, and notifies subscribers when at least one row was
- * removed. Returns the removed file ids.
+ * non-declined row whose expected file or audiobook folder is missing, and
+ * notifies subscribers when at least one row was removed. Returns the removed
+ * file ids.
  */
 export function pruneMissingDownloads(
   db: LocalDb,
   disk: {
     hasFile: (name: string) => boolean;
-    audiobookTracks: (fileId: string) => ReadonlySet<string> | null;
+    hasFolder: (name: string) => boolean;
   },
 ): string[] {
   const rows = db
@@ -392,21 +391,11 @@ export function pruneMissingDownloads(
     .filter((row) => row.how !== "declined");
   const missing: string[] = [];
   for (const row of rows) {
-    if (row.format === "audio") {
-      const present = disk.audiobookTracks(row.fileId);
-      if (present === null) {
-        missing.push(row.fileId);
-        continue;
-      }
-      const audiobook = getAudiobook(db, row.fileId);
-      if (
-        audiobook?.tracks.some((t) => !present.has(`${t.position}.${t.ext}`))
-      ) {
-        missing.push(row.fileId);
-      }
-    } else if (!disk.hasFile(`${row.fileId}.${row.format}`)) {
-      missing.push(row.fileId);
-    }
+    const present =
+      row.format === "audio"
+        ? disk.hasFolder(row.fileId)
+        : disk.hasFile(`${row.fileId}.${row.format}`);
+    if (!present) missing.push(row.fileId);
   }
   if (missing.length > 0) {
     db.delete(download).where(inArray(download.fileId, missing)).run();
