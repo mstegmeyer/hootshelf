@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseRecords } from "./dnb.ts";
 import { parseVolumes } from "./google-books.ts";
-import { parseBook, parseSearch } from "./open-library.ts";
+import { parseBook, parseSearch, parseSeries } from "./open-library.ts";
 
 const fixture = (name: string) =>
   readFileSync(join(import.meta.dirname, "fixtures", name), "utf8");
@@ -26,6 +26,7 @@ describe("Open Library", () => {
       sources: ["openlibrary"],
       categories: [],
       bindings: [],
+      series: null,
     });
   });
 
@@ -62,6 +63,39 @@ describe("Open Library", () => {
     expect(book?.bindings).toEqual(["Taschenbuch"]);
   });
 
+  it("extracts series name and optional position from the edition", () => {
+    const withSeries = (series: string[]) =>
+      parseBook(
+        {
+          records: {
+            "/books/OL1M": {
+              data: { title: "Chamber of Secrets" },
+              details: { details: { series } },
+            },
+          },
+        },
+        "9780747538493",
+      )?.series;
+
+    expect(withSeries(["Harry Potter #2"])).toEqual({
+      name: "Harry Potter",
+      position: 2,
+    });
+    expect(withSeries(["The Witcher, Book 1.5"])).toEqual({
+      name: "The Witcher",
+      position: 1.5,
+    });
+    expect(withSeries(["Discworld ; 4"])).toEqual({
+      name: "Discworld",
+      position: 4,
+    });
+    expect(withSeries(["Dune Chronicles"])).toEqual({
+      name: "Dune Chronicles",
+      position: null,
+    });
+    expect(parseSeries([])).toBeNull();
+  });
+
   it("returns null for an unknown ISBN", () => {
     expect(parseBook([], "9780000000002")).toBeNull();
   });
@@ -82,6 +116,7 @@ describe("Open Library", () => {
       sources: ["openlibrary"],
       categories: [],
       bindings: [],
+      series: null,
     });
   });
 });
@@ -103,6 +138,7 @@ describe("Google Books", () => {
         sources: ["googlebooks"],
         categories: [],
         bindings: [],
+        series: null,
       },
     ]);
   });
@@ -137,6 +173,7 @@ describe("DNB", () => {
         sources: ["dnb"],
         categories: [],
         bindings: ["kart.", "kart."],
+        series: null,
       },
     ]);
   });

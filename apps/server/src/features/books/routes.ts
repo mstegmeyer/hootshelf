@@ -16,6 +16,7 @@ import { ContactInput } from "../contacts/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
 import { GenreRef } from "../genres/routes.ts";
 import { sourceNames } from "../metadata/source.ts";
+import { SeriesRef } from "../series/routes.ts";
 import { pendingUpload } from "../uploads/service.ts";
 import { addBook } from "./add.ts";
 import { lookUpCover, readCover, removeCover, saveCover } from "./covers.ts";
@@ -88,6 +89,11 @@ const BookFields = z.object({
   publishedYear: z.number().int().min(0).max(9999).nullable().optional(),
   language: Text(50),
   genreId: z.string().nullable().optional(),
+  seriesId: z.string().nullable().optional(),
+  seriesPosition: z.number().min(0).max(10_000).nullable().optional().openapi({
+    description:
+      "Position in the series (decimals such as `1.5` allowed); cleared when `seriesId` is null",
+  }),
   isbns: z.array(Isbn).max(20).optional(),
 });
 
@@ -126,6 +132,7 @@ const LibraryItem = z
       .boolean()
       .openapi({ description: "The book has an audiobook" }),
     genre: GenreRef.nullable(),
+    series: SeriesRef.nullable(),
     availability: z.enum(["shelf", "lent"]).openapi({
       description:
         "`lent` when the household has copies and every one is lent out",
@@ -228,6 +235,20 @@ const BookFile = z
   })
   .openapi("BookFile");
 
+const SeriesBook = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    position: z.number().nullable(),
+    inLibrary: z.boolean(),
+    myStatus: z.enum(readingStatuses).nullable(),
+  })
+  .openapi("SeriesBook");
+
+const BookSeries = SeriesRef.extend({
+  books: z.array(SeriesBook),
+}).openapi("BookSeries");
+
 const Book = z
   .object({
     id: z.string(),
@@ -247,6 +268,7 @@ const Book = z
     publishedYear: z.number().int().nullable(),
     language: z.string().nullable(),
     genre: GenreRef.nullable(),
+    series: BookSeries.nullable(),
     isbns: z.array(z.string()),
     coverUrl: z.string().nullable(),
     thumbnailUrl: z.string().nullable(),
@@ -283,7 +305,11 @@ const LibraryQuery = PaginationQuery.extend({
   genre: z.string().optional().openapi({
     description: "A genre's id, or `none` for books without a genre",
   }),
-  sort: z.enum(["added", "title", "author"]).default("added"),
+  series: z.string().optional().openapi({
+    description:
+      "A series's id; books sort by their position in the series unless `sort` is given",
+  }),
+  sort: z.enum(["added", "title", "author"]).optional(),
 });
 
 const BookIds = z.array(z.string()).min(1).max(500);
@@ -409,7 +435,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     }),
     async (c) => {
       const bookId = await addBook(c.var, c.var.user.id, c.req.valid("json"));
-      return c.json(getBook(c.var.db, c.var.paths, bookId), 201);
+      return c.json(getBook(c.var.db, c.var.paths, bookId, c.var.user.id), 201);
     },
   )
   // Several books at once; registered before the routes of one book.
@@ -520,7 +546,11 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       request: { params: BookParams },
       responses: { 200: json(Book, "The book"), ...errors },
     }),
-    (c) => c.json(getBook(c.var.db, c.var.paths, c.req.valid("param").id), 200),
+    (c) =>
+      c.json(
+        getBook(c.var.db, c.var.paths, c.req.valid("param").id, c.var.user.id),
+        200,
+      ),
   )
   .openapi(
     createRoute({
@@ -553,7 +583,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       await syncFiles(c.var.db, c.var.paths, id, {
         metadata: titleOrAuthorsChanged,
       });
-      return c.json(getBook(c.var.db, c.var.paths, id), 200);
+      return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
   )
   .openapi(
@@ -638,7 +668,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
         new Uint8Array(await file.arrayBuffer()),
       );
       await syncFiles(c.var.db, c.var.paths, id, { cover: true });
-      return c.json(getBook(c.var.db, c.var.paths, id), 200);
+      return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
   )
   .openapi(
@@ -655,7 +685,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     async (c) => {
       const { id } = c.req.valid("param");
       await removeCover(c.var.db, c.var.paths, id);
-      return c.json(getBook(c.var.db, c.var.paths, id), 200);
+      return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
   )
   .openapi(
@@ -677,7 +707,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       const { id } = c.req.valid("param");
       await lookUpCover(c.var.db, c.var.paths, c.var.config.catalogues, id);
       await syncFiles(c.var.db, c.var.paths, id, { cover: true });
-      return c.json(getBook(c.var.db, c.var.paths, id), 200);
+      return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
   )
   .openapi(
@@ -707,7 +737,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
         metadata: titleOrAuthorsChanged,
         cover: coverStored,
       });
-      return c.json(getBook(c.var.db, c.var.paths, id), 200);
+      return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
   )
   .openapi(
@@ -728,7 +758,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     (c) => {
       const { id } = c.req.valid("param");
       addCopy(c.var.db, c.var.user.id, id, c.req.valid("json"));
-      return c.json(getBook(c.var.db, c.var.paths, id), 201);
+      return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 201);
     },
   )
   .openapi(
@@ -749,7 +779,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     (c) => {
       const { id, copyId } = c.req.valid("param");
       updateCopy(c.var.db, id, copyId, c.req.valid("json"));
-      return c.json(getBook(c.var.db, c.var.paths, id), 200);
+      return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
   )
   .openapi(
@@ -810,6 +840,6 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       );
       await pending.attach(id, replace);
       await pending.discard();
-      return c.json(getBook(c.var.db, c.var.paths, id), 201);
+      return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 201);
     },
   );

@@ -42,6 +42,7 @@ import {
   reading,
   readingProgress,
   type readingStatuses,
+  series,
   user,
 } from "../../db/schema.ts";
 import { audiobookMissing } from "../audiobooks/store.ts";
@@ -53,6 +54,7 @@ import {
   locationWithDescendants,
 } from "../locations/service.ts";
 import { latestEntry } from "../reading/share.ts";
+import { assertSeriesExists } from "../series/service.ts";
 import { coverUrls, deleteCoverFiles } from "./covers.ts";
 import { withFolded } from "./fold.ts";
 import { guessSortKey } from "./sort-key.ts";
@@ -69,6 +71,8 @@ export type LibraryQuery = {
   reading?: ReadingStatus | "none";
   /** A genre's id, or "none" for books without one. */
   genre?: string;
+  /** A series's id. */
+  series?: string;
   sort?: LibrarySort;
   cursor?: string;
   limit: number;
@@ -84,6 +88,8 @@ export type BookInput = {
   publishedYear?: number | null;
   language?: string | null;
   genreId?: string | null;
+  seriesId?: string | null;
+  seriesPosition?: number | null;
   /** ISBN-13s as returned by `normalizeIsbn`. */
   isbns?: string[];
 };
@@ -154,10 +160,31 @@ type SortRow = {
   foldedTitle: string;
   foldedSortKey: string;
   createdAt: number;
+  seriesPosition: number | null;
 };
 
 // Parenthesised because `after` appends comparisons to it.
 const withoutAuthor = sql`(${book.sortAs} = '')`;
+const withoutSeriesPosition = sql`(${book.seriesPosition} is null)`;
+const seriesPositionKey = sql`coalesce(${book.seriesPosition}, 0)`;
+
+const seriesSort: { dir: "asc" | "desc"; keys: SortKey[] } = {
+  dir: "asc",
+  keys: [
+    {
+      expr: withoutSeriesPosition,
+      type: "number",
+      of: (r) => Number(r.seriesPosition === null),
+    },
+    {
+      expr: seriesPositionKey,
+      type: "number",
+      of: (r) => r.seriesPosition ?? 0,
+    },
+    { expr: book.foldedTitle, type: "string", of: (r) => r.foldedTitle },
+    { expr: book.id, type: "string", of: (r) => r.id },
+  ],
+};
 
 const sorts: Record<LibrarySort, { dir: "asc" | "desc"; keys: SortKey[] }> = {
   added: {
@@ -219,6 +246,9 @@ const libraryColumns = {
   ebook: sql`${hasEbook}`.mapWith(Boolean),
   audiobook: sql`${hasAudiobook}`.mapWith(Boolean),
   genre: genreRef,
+  seriesId: book.seriesId,
+  seriesName: series.name,
+  seriesPosition: book.seriesPosition,
 };
 
 /**
@@ -226,7 +256,8 @@ const libraryColumns = {
  * counts every match, not just this page.
  */
 export function listLibrary(db: Db, userId: string, query: LibraryQuery) {
-  const sort = sorts[query.sort ?? "added"];
+  const sort =
+    query.series && !query.sort ? seriesSort : sorts[query.sort ?? "added"];
   const conditions: (SQL | undefined)[] = [ownedBook];
 
   const q = query.q?.trim();
@@ -277,6 +308,7 @@ export function listLibrary(db: Db, userId: string, query: LibraryQuery) {
   }
   if (query.genre === "none") conditions.push(isNull(book.genreId));
   else if (query.genre) conditions.push(eq(book.genreId, query.genre));
+  if (query.series) conditions.push(eq(book.seriesId, query.series));
   const total = countRows(db, book, and(...conditions));
   if (query.cursor) {
     const values = decodeCursor(
@@ -291,6 +323,7 @@ export function listLibrary(db: Db, userId: string, query: LibraryQuery) {
     .select(libraryColumns)
     .from(book)
     .leftJoin(genre, eq(genre.id, book.genreId))
+    .leftJoin(series, eq(series.id, book.seriesId))
     .where(and(...conditions))
     .orderBy(...sort.keys.map((key) => order(key.expr)))
     .limit(query.limit + 1)
@@ -330,6 +363,7 @@ export function suggestBooks(db: Db, userId: string, q: string) {
     .select(libraryColumns)
     .from(book)
     .leftJoin(genre, eq(genre.id, book.genreId))
+    .leftJoin(series, eq(series.id, book.seriesId))
     .where(inArray(book.id, ids))
     .all();
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -350,6 +384,9 @@ function toLibraryItems(
     ebook: boolean;
     audiobook: boolean;
     genre: GenreRef | null;
+    seriesId: string | null;
+    seriesName: string | null;
+    seriesPosition: number | null;
   }[],
 ) {
   const ids = rows.map((row) => row.id);
@@ -373,6 +410,14 @@ function toLibraryItems(
       ebook: row.ebook,
       audiobook: row.audiobook,
       genre: row.genre,
+      series:
+        row.seriesId && row.seriesName
+          ? {
+              id: row.seriesId,
+              name: row.seriesName,
+              position: row.seriesPosition,
+            }
+          : null,
       availability:
         own.length > 0 && !available ? ("lent" as const) : ("shelf" as const),
       locationPath: available?.locationId
@@ -495,12 +540,23 @@ export function librarySummary(db: Db) {
   };
 }
 
-export function getBook(db: Db, { ebookDir, audiobookDir }: Paths, id: string) {
+export function getBook(
+  db: Db,
+  { ebookDir, audiobookDir }: Paths,
+  id: string,
+  userId: string,
+) {
   const row = db
-    .select({ book, createdByName: user.name, genre: genreRef })
+    .select({
+      book,
+      createdByName: user.name,
+      genre: genreRef,
+      seriesName: series.name,
+    })
     .from(book)
     .leftJoin(user, eq(user.id, book.createdBy))
     .leftJoin(genre, eq(genre.id, book.genreId))
+    .leftJoin(series, eq(series.id, book.seriesId))
     .where(eq(book.id, id))
     .get();
   if (!row) throw bookNotFound();
@@ -528,6 +584,31 @@ export function getBook(db: Db, { ebookDir, audiobookDir }: Paths, id: string) {
     .where(eq(bookFile.bookId, id))
     .all();
   const b = row.book;
+  const seriesDetail =
+    b.seriesId && row.seriesName
+      ? {
+          id: b.seriesId,
+          name: row.seriesName,
+          position: b.seriesPosition,
+          books: db
+            .select({
+              id: book.id,
+              title: book.title,
+              position: book.seriesPosition,
+              inLibrary: sql`${ownedBook}`.mapWith(Boolean),
+              myStatus: sql<ReadingStatus | null>`${currentReadingStatus(userId)}`,
+            })
+            .from(book)
+            .where(eq(book.seriesId, b.seriesId))
+            .orderBy(
+              asc(withoutSeriesPosition),
+              asc(seriesPositionKey),
+              asc(book.foldedTitle),
+              asc(book.id),
+            )
+            .all(),
+        }
+      : null;
   return {
     id: b.id,
     title: b.title,
@@ -540,6 +621,7 @@ export function getBook(db: Db, { ebookDir, audiobookDir }: Paths, id: string) {
     publishedYear: b.publishedYear,
     language: b.language,
     genre: row.genre,
+    series: seriesDetail,
     isbns: identifiers.map((i) => i.isbn13),
     ...coverUrls(b.id, b.coverPath),
     sources: b.sources,
@@ -620,6 +702,8 @@ const bookFields = (input: Partial<BookInput>) => ({
   publishedYear: input.publishedYear,
   language: input.language,
   genreId: input.genreId,
+  seriesId: input.seriesId,
+  seriesPosition: input.seriesPosition,
 });
 
 export const unique = (values: string[]) => [...new Set(values)];
@@ -642,11 +726,15 @@ export function createBook(
     assertIsbnsFree(tx, isbns);
     assertLocationExists(tx, input.copy?.locationId);
     assertGenreExists(tx, input.genreId);
+    assertSeriesExists(tx, input.seriesId);
     try {
       const created = tx
         .insert(book)
         .values({
           ...bookFields(input),
+          seriesPosition: input.seriesId
+            ? (input.seriesPosition ?? null)
+            : null,
           ...withFolded({
             title: input.title,
             authors: input.authors ?? [],
@@ -704,6 +792,7 @@ export function updateBook(
         sortAs: book.sortAs,
         pageCount: book.pageCount,
         duration: book.duration,
+        seriesId: book.seriesId,
       })
       .from(book)
       .where(eq(book.id, id))
@@ -766,6 +855,9 @@ export function updateBook(
         input.authors.join("\n") !== current.authors.join("\n"));
     if (isbns) assertIsbnsFree(tx, isbns, id);
     assertGenreExists(tx, input.genreId);
+    assertSeriesExists(tx, input.seriesId);
+    const nextSeriesId =
+      input.seriesId !== undefined ? input.seriesId : current.seriesId;
     const sortAs =
       input.sortAs === undefined && input.authors === undefined
         ? current.sortAs
@@ -776,6 +868,10 @@ export function updateBook(
       input.sortAs !== undefined;
     const fields = {
       ...bookFields(input),
+      ...(nextSeriesId === null &&
+      (input.seriesId !== undefined || input.seriesPosition !== undefined)
+        ? { seriesPosition: null }
+        : {}),
       ...(textSent
         ? withFolded({
             title: input.title ?? current.title,

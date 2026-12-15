@@ -7,6 +7,7 @@ import { loansRoutes } from "./loans/routes.ts";
 import { locationsRoutes } from "./locations/routes.ts";
 import { metadataRoutes } from "./metadata/routes.ts";
 import { readingRoutes } from "./reading/routes.ts";
+import { seriesRoutes } from "./series/routes.ts";
 import { accountRoutes, sessionRoutes } from "./session/routes.ts";
 import { statisticsRoutes } from "./statistics/routes.ts";
 import { syncRoutes } from "./sync/routes.ts";
@@ -20,6 +21,7 @@ export const features = createRouter()
   .route("/users", usersRoutes)
   .route("/locations", locationsRoutes)
   .route("/genres", genresRoutes)
+  .route("/series", seriesRoutes)
   .route("/books", booksRoutes)
   .route("/uploads", uploadsRoutes)
   .route("/files", filesRoutes)

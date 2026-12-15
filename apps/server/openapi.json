@@ -209,6 +209,9 @@
             "nullable": true,
             "type": "integer"
           },
+          "series": {
+            "$ref": "#/components/schemas/BookSeries"
+          },
           "sortAs": {
             "description": "How the book sorts by author, e.g. `Eco, Umberto`",
             "type": "string"
@@ -243,6 +246,7 @@
           "publishedYear",
           "language",
           "genre",
+          "series",
           "isbns",
           "coverUrl",
           "thumbnailUrl",
@@ -421,6 +425,26 @@
         ],
         "type": "object"
       },
+      "BookSeries": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SeriesRef"
+          },
+          {
+            "nullable": true,
+            "properties": {
+              "books": {
+                "items": {
+                  "$ref": "#/components/schemas/SeriesBook"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["books"],
+            "type": "object"
+          }
+        ]
+      },
       "Contact": {
         "properties": {
           "borrowed": {
@@ -591,6 +615,8 @@
                   "location_not_empty",
                   "location_cycle",
                   "genre_exists",
+                  "series_exists",
+                  "series_not_empty",
                   "invalid_isbn",
                   "invalid_image",
                   "metadata_not_found",
@@ -860,6 +886,9 @@
             "required": ["status", "progress"],
             "type": "object"
           },
+          "series": {
+            "$ref": "#/components/schemas/SeriesRef"
+          },
           "thumbnailUrl": {
             "nullable": true,
             "type": "string"
@@ -880,6 +909,7 @@
           "ebook",
           "audiobook",
           "genre",
+          "series",
           "availability",
           "locationPath",
           "lentTo",
@@ -1065,6 +1095,26 @@
             "nullable": true,
             "type": "integer"
           },
+          "series": {
+            "description": "The series the sources state, if any",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "description": "The matching existing series's id (same folded name), or null to offer creating one",
+                "nullable": true,
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "position": {
+                "nullable": true,
+                "type": "number"
+              }
+            },
+            "required": ["id", "name", "position"],
+            "type": "object"
+          },
           "sources": {
             "items": {
               "enum": ["openlibrary", "googlebooks", "dnb", "epub"],
@@ -1094,7 +1144,8 @@
           "sources",
           "matches",
           "genreId",
-          "format"
+          "format",
+          "series"
         ],
         "type": "object"
       },
@@ -1356,6 +1407,65 @@
           "reachedAt",
           "revision"
         ],
+        "type": "object"
+      },
+      "Series": {
+        "properties": {
+          "bookCount": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "name", "bookCount", "createdAt"],
+        "type": "object"
+      },
+      "SeriesBook": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "inLibrary": {
+            "type": "boolean"
+          },
+          "myStatus": {
+            "enum": ["want", "reading", "read", "abandoned", null],
+            "nullable": true,
+            "type": "string"
+          },
+          "position": {
+            "nullable": true,
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "title", "position", "inLibrary", "myStatus"],
+        "type": "object"
+      },
+      "SeriesRef": {
+        "nullable": true,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": ["id", "name", "position"],
         "type": "object"
       },
       "Statistics": {
@@ -1897,11 +2007,20 @@
             }
           },
           {
+            "description": "A series's id; books sort by their position in the series unless `sort` is given",
+            "in": "query",
+            "name": "series",
+            "required": false,
+            "schema": {
+              "description": "A series's id; books sort by their position in the series unless `sort` is given",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
-              "default": "added",
               "enum": ["added", "title", "author"],
               "type": "string"
             }
@@ -2076,6 +2195,17 @@
                     "minimum": 0,
                     "nullable": true,
                     "type": "integer"
+                  },
+                  "seriesId": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "seriesPosition": {
+                    "description": "Position in the series (decimals such as `1.5` allowed); cleared when `seriesId` is null",
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "nullable": true,
+                    "type": "number"
                   },
                   "sortAs": {
                     "description": "How the book sorts by author, e.g. `Eco, Umberto`; guessed from the first author when empty",
@@ -2803,6 +2933,17 @@
                     "minimum": 0,
                     "nullable": true,
                     "type": "integer"
+                  },
+                  "seriesId": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "seriesPosition": {
+                    "description": "Position in the series (decimals such as `1.5` allowed); cleared when `seriesId` is null",
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "nullable": true,
+                    "type": "number"
                   },
                   "sortAs": {
                     "description": "How the book sorts by author, e.g. `Eco, Umberto`; guessed from the first author when empty",
@@ -8138,6 +8279,336 @@
         },
         "summary": "Books the signed-in user wants to read",
         "tags": ["Reading"]
+      }
+    },
+    "/api/v1/series": {
+      "get": {
+        "description": "`bookCount` counts every book in the series.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/Series"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "All series"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "List all series",
+        "tags": ["Series"]
+      },
+      "post": {
+        "description": "A name another series has, ignoring case and accents, gives 409 `series_exists`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": ["name"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Series"
+                }
+              }
+            },
+            "description": "The new series"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Create a series",
+        "tags": ["Series"]
+      }
+    },
+    "/api/v1/series/{id}": {
+      "delete": {
+        "description": "Only when no book belongs to the series; otherwise 409 `series_not_empty`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Delete a series",
+        "tags": ["Series"]
+      },
+      "patch": {
+        "description": "A name another series has, ignoring case and accents, gives 409 `series_exists`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": ["name"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Series"
+                }
+              }
+            },
+            "description": "The renamed series"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Rename a series",
+        "tags": ["Series"]
       }
     },
     "/api/v1/session": {

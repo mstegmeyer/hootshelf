@@ -67,6 +67,7 @@ export function merge(base: Candidate, extra: Candidate): Candidate {
     publishedYear: base.publishedYear ?? extra.publishedYear,
     language: base.language ?? extra.language,
     coverUrl: base.coverUrl ?? extra.coverUrl,
+    series: base.series ?? extra.series,
     sources: base.sources,
   };
   const contributed = (Object.keys(merged) as (keyof typeof merged)[]).some(

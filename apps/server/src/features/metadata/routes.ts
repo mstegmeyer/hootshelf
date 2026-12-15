@@ -44,6 +44,19 @@ export const Candidate = z
       description:
         "The binding the sources state, for a copy; null when they say nothing or disagree",
     }),
+    series: z
+      .object({
+        id: z.string().nullable().openapi({
+          description:
+            "The matching existing series's id (same folded name), or null to offer creating one",
+        }),
+        name: z.string(),
+        position: z.number().nullable(),
+      })
+      .nullable()
+      .openapi({
+        description: "The series the sources state, if any",
+      }),
   })
   .openapi("MetadataCandidate");
 

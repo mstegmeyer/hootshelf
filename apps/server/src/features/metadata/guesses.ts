@@ -1,7 +1,8 @@
+import { fold } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import type { Catalogues } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
-import { genre } from "../../db/schema.ts";
+import { genre, series } from "../../db/schema.ts";
 import type { createMatcher } from "../books/matches.ts";
 import { guessBinding } from "./guess-binding.ts";
 import { guessGenre } from "./guess-genre.ts";
@@ -28,18 +29,35 @@ export function withGuesses(
     title: found.title,
     authors: found.authors,
   });
-  const key = matches.some((m) => m.reason === "isbn")
+  const hasIsbnMatch = matches.some((m) => m.reason === "isbn");
+  const key = hasIsbnMatch
     ? null
     : guessGenre(categories, found.subtitle).genre;
   const genreId = key
     ? (db.select({ id: genre.id }).from(genre).where(eq(genre.key, key)).get()
         ?.id ?? null)
     : null;
+  const matchedSeries =
+    !hasIsbnMatch && found.series
+      ? db
+          .select({ id: series.id, name: series.name })
+          .from(series)
+          .where(eq(series.foldedName, fold(found.series.name)))
+          .get()
+      : undefined;
   return {
     ...candidate,
     coverPreviewUrl: previewOf(catalogues, found.coverUrl),
     matches,
     genreId,
     format: guessBinding(bindings),
+    series:
+      !hasIsbnMatch && found.series
+        ? {
+            id: matchedSeries?.id ?? null,
+            name: matchedSeries?.name ?? found.series.name,
+            position: found.series.position,
+          }
+        : null,
   };
 }

@@ -281,6 +281,7 @@ function toLibraryItems(
       ebook: row.ebook,
       audiobook: row.audiobook,
       genre: row.genre,
+      series: null,
       availability:
         own.length > 0 && !available ? ("lent" as const) : ("shelf" as const),
       locationPath: available?.locationId
@@ -354,6 +355,7 @@ export function getBook(db: LocalDb, id: string): BookDetail | null {
     publishedYear: b.publishedYear,
     language: b.language,
     genre: row.genre,
+    series: null,
     isbns: identifiers.map((i) => i.isbn13),
     ...coverUrls(b.id, b.coverPath),
     sources: b.sources,

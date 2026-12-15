@@ -80,8 +80,58 @@ describe("ISBN lookup", () => {
       matches: [],
       genreId: expect.any(String),
       format: "paperback",
+      series: null,
     });
     expect(asked).toEqual(["dnb", "openlibrary", "googlebooks"]);
+  });
+
+  it("matches a series from Open Library by folded name or offers creating one", async () => {
+    const { request, setupAdmin } = createTestApp(env);
+    const token = await setupAdmin();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL) => {
+        const url = new URL(String(input));
+        if (url.hostname.includes("openlibrary")) {
+          return Response.json({
+            records: {
+              "/books/OL1M": {
+                data: { title: "Chamber of Secrets" },
+                details: { details: { series: ["harry potter #2"] } },
+              },
+            },
+          });
+        }
+        return Response.json({});
+      }),
+    );
+
+    const first = await request("/api/v1/metadata/isbn/9780747538493", {
+      token,
+    });
+    expect(first.status).toBe(200);
+    expect((await first.json()).series).toEqual({
+      id: null,
+      name: "harry potter",
+      position: 2,
+    });
+
+    const created = await request("/api/v1/series", {
+      method: "POST",
+      token,
+      body: { name: "Harry Potter" },
+    });
+    const seriesId = (await created.json()).id as string;
+
+    const second = await request("/api/v1/metadata/isbn/9780747538493", {
+      token,
+    });
+    expect(second.status).toBe(200);
+    expect((await second.json()).series).toEqual({
+      id: seriesId,
+      name: "Harry Potter",
+      position: 2,
+    });
   });
 
   it("checks the DNB cover together with the catalogue request", async () => {

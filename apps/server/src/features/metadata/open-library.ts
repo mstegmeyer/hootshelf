@@ -45,10 +45,39 @@ export type ReadApiResponse =
   | {
       records?: Record<
         string,
-        { data?: Book; details?: { details?: { physical_format?: string } } }
+        {
+          data?: Book;
+          details?: {
+            details?: { physical_format?: string; series?: string[] };
+          };
+        }
       >;
     }
   | [];
+
+const seriesPatterns = [
+  /^(.+?)(?:\s*[,;]\s*|\s+)(?:#|no\.?\s*|book\s+|vol(?:ume)?\.?\s*|band\s+|bd\.?\s*)(\d+(?:\.\d+)?)\s*$/i,
+  /^(.+?)\s*\(\s*(?:#|no\.?\s*|book\s+|vol(?:ume)?\.?\s*|band\s+|bd\.?\s*)?(\d+(?:\.\d+)?)\s*\)\s*$/i,
+  /^(.+?)\s*;\s*(\d+(?:\.\d+)?)\s*$/,
+];
+
+/** Extracts a series name and optional position from Open Library's `series` array. */
+export function parseSeries(
+  entries: string[] | undefined,
+): { name: string; position: number | null } | null {
+  const first = entries?.map((entry) => entry.trim()).find(Boolean);
+  if (!first) return null;
+  for (const pattern of seriesPatterns) {
+    const match = pattern.exec(first);
+    if (!match) continue;
+    const name = match[1]?.replace(/[,;:\-–—\s]+$/, "").trim();
+    const position = Number(match[2]);
+    if (name && Number.isFinite(position)) {
+      return { name, position };
+    }
+  }
+  return { name: first, position: null };
+}
 
 // Open Library records "no cover" as the id -1 and still builds a URL from it.
 const hasCover = (id: number | undefined): id is number => !!id && id > 0;
@@ -74,6 +103,7 @@ export function parseBook(
     coverUrl: hasCover(coverIdOf(book.cover?.large)) ? book.cover?.large : null,
     categories: book.subjects?.map((subject) => subject.name),
     bindings: binding ? [binding] : [],
+    series: parseSeries(record?.details?.details?.series),
   });
 }
 

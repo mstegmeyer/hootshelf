@@ -24,6 +24,8 @@ export type Candidate = {
   categories: string[];
   /** What the sources state about the edition's binding. */
   bindings: string[];
+  /** The series the edition belongs to, if a source states one. */
+  series: { name: string; position: number | null } | null;
 };
 
 export type Source = {
@@ -65,6 +67,7 @@ export function candidate(
     sources: [source],
     categories: fields.categories ?? [],
     bindings: fields.bindings ?? [],
+    series: fields.series ?? null,
   };
 }
 
