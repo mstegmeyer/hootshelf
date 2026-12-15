@@ -388,6 +388,74 @@ describe("undoing a finish", () => {
     );
   });
 
+  test("after a finish was tried and its answer was lost queues a reopen on it", async () => {
+    const h = await setup();
+    const readingId = finishBook(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-21",
+    });
+    h.net.fault = (req) =>
+      req.url.endsWith(`/reading/books/${h.books.dune}/finish`)
+        ? "drop"
+        : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    const [finish] = h.db.select().from(queuedChange).all().map(asChange);
+    expect(finish).toMatchObject({
+      kind: "finish",
+      attempts: 1,
+      sending: false,
+    });
+
+    expect(
+      undoFinishBook(h.db, h.actor, {
+        bookId: h.books.dune,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      }),
+    ).toBe("queued");
+    expect(queued(h).map((c) => [c.kind, c.dependsOn])).toEqual([
+      ["finish", null],
+      ["reopen", finish?.seq],
+    ]);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ status: "reading", endedOn: null, page: 100 }),
+    );
+
+    await expectSynced(h);
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ status: "reading", endedOn: null, page: 100 }),
+    );
+  });
+
+  test("of a read-through a tried finish made needs the server", async () => {
+    const h = await setup();
+    const readingId = finishBook(h.db, h.actor, {
+      bookId: h.books.momo,
+      date: "2026-11-21",
+    });
+    h.net.fault = (req) =>
+      req.url.endsWith(`/reading/books/${h.books.momo}/finish`)
+        ? "drop"
+        : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    const [finish] = h.db.select().from(queuedChange).all().map(asChange);
+    expect(finish).toMatchObject({
+      kind: "finish",
+      attempts: 1,
+      sending: false,
+    });
+
+    expect(
+      undoFinishBook(h.db, h.actor, {
+        bookId: h.books.momo,
+        readingId,
+        undo: { kind: "clear" },
+      }),
+    ).toBe("needs-server");
+    expect(waitingCount(h.db)).toBe(1);
+    expect(queued(h).map((c) => c.kind)).toEqual(["finish"]);
+  });
+
   test("of a read-through the sent finish made needs the server", async () => {
     const h = await setup();
     const readingId = finishBook(h.db, h.actor, {

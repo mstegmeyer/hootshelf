@@ -807,8 +807,8 @@ export type FinishUndone =
   /** A reopen is queued and shown. */
   | "queued"
   /**
-   * Nothing changed: the finish made the read-through and was sent, or is
-   * being sent, and only the server can clear it (`DELETE` of the status).
+   * Nothing changed: the finish made the read-through and was sent or tried,
+   * and only the server can clear it (`DELETE` of the status).
    */
   | "needs-server";
 
@@ -859,12 +859,14 @@ function takenBackWith(db: LocalDb, change: Of<"finish">) {
 
 /**
  * Whether forgetting the waiting finish can give the copy back as it was:
- * no run is sending it, nothing but reviews of its read-through builds on it
- * (they go with it), and the read-through had no end before, so finishing
- * lost nothing.
+ * no run is sending it, it has never been tried (so it cannot have reached
+ * the server with a lost answer), nothing but reviews of its read-through
+ * builds on it (they go with it), and the read-through had no end before, so
+ * finishing lost nothing.
  */
 const isTakeBack = (db: LocalDb, change: Of<"finish">) =>
   !change.sending &&
+  change.attempts === 0 &&
   takenBackWith(db, change) !== null &&
   (change.intent.ifCurrent === null ||
     change.intent.ifCurrent.status === "want" ||
@@ -903,9 +905,9 @@ function revertFinish(db: LocalDb, { intent, refs }: Of<"finish">) {
 
 /**
  * Undoes marking a book as read, as `undoFinish` in core planned it from the
- * status before. While the finish still waits and nothing but reviews of the
- * read-through builds on it, it is forgotten with them: nothing is sent and
- * the copy is as before. Otherwise a
+ * status before. While the finish still waits untried and nothing but reviews
+ * of the read-through builds on it, it is forgotten with them: nothing is
+ * sent and the copy is as before. Otherwise a
  * `reopen` is queued, building on the finish when that still waits. A
  * read-through the finish made can then only be cleared by the server, which
  * the answer `needs-server` leaves to the caller.
