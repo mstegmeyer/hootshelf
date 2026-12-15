@@ -17,16 +17,15 @@ import {
   type SQLWrapper,
   sql,
 } from "drizzle-orm";
-import { ApiError } from "../../api/errors.ts";
+import {
+  ApiError,
+  sqliteErrorCode,
+  throwConstraintConflict,
+} from "../../api/errors.ts";
 import { type CursorPart, decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
-import {
-  countRows,
-  type Db,
-  type DbOrTx,
-  sqliteErrorCode,
-} from "../../db/client.ts";
+import { countRows, type Db, type DbOrTx } from "../../db/client.ts";
 import {
   audioTrack,
   book,
@@ -57,6 +56,7 @@ import {
 import { latestEntry } from "../reading/share.ts";
 import { assertSeriesExists, findOrCreateSeries } from "../series/service.ts";
 import { coverUrls, deleteCoverFiles } from "./covers.ts";
+import { bookNotFound } from "./find.ts";
 import { withFolded } from "./fold.ts";
 import { assertNotBeyondEnd } from "./length-check.ts";
 import { guessSortKey } from "./sort-key.ts";
@@ -107,7 +107,6 @@ export type GenreRef = { id: string; key: string | null; name: string | null };
 
 const genreRef = { id: genre.id, key: genre.key, name: genre.name };
 
-const bookNotFound = () => new ApiError(404, "not_found", "Book not found");
 const copyNotFound = () => new ApiError(404, "not_found", "Copy not found");
 
 const isActiveLend = and(eq(loan.direction, "lent"), isNull(loan.endedOn));
@@ -115,17 +114,19 @@ const isActiveLend = and(eq(loan.direction, "lent"), isNull(loan.endedOn));
 const hasCopy = exists(
   sql`(select 1 from ${copy} where ${copy.bookId} = ${book.id})`,
 );
-const hasFile = exists(
-  sql`(select 1 from ${bookFile} where ${bookFile.bookId} = ${book.id})`,
-);
 const hasFileOf = (formats: (typeof fileFormats)[number][]) =>
   exists(
     sql`(select 1 from ${bookFile} where ${bookFile.bookId} = ${book.id} and ${inArray(bookFile.format, formats)})`,
   );
 const hasEbook = hasFileOf([...ebookFormats]);
 const hasAudiobook = hasFileOf(["audio"]);
-/** A copy or a file: either puts the book in the Library. */
-const ownedBook = or(hasCopy, hasFile);
+/**
+ * Whether the household owns the book that `bookId` (a qualified column,
+ * written out) names: a copy or a file puts it in the Library.
+ */
+export const isOwned = (bookId: SQL) =>
+  sql`(exists (select 1 from "copy" where "copy"."book_id" = ${bookId}) or exists (select 1 from "book_file" where "book_file"."book_id" = ${bookId}))`;
+const ownedBook = isOwned(sql.raw('"book"."id"'));
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 const contains = (column: SQLWrapper, value: string) =>
@@ -793,19 +794,11 @@ export function createBook(
       }
       return created.id;
     } catch (error) {
-      const code = sqliteErrorCode(error);
-      if (code === "SQLITE_CONSTRAINT_UNIQUE") {
-        assertIsbnsFree(tx, isbns);
-        throw new ApiError(
-          409,
-          "conflict",
-          "A conflicting book already exists",
-        );
-      }
-      if (code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
-        throw new ApiError(409, "conflict", "A referenced record was removed");
-      }
-      throw error;
+      throwConstraintConflict(error, {
+        unique: "A conflicting book already exists",
+        foreignKey: "A referenced record was removed",
+        afterUnique: () => assertIsbnsFree(tx, isbns),
+      });
     }
   });
 }
@@ -915,19 +908,13 @@ export function updateBook(
         }
       }
     } catch (error) {
-      const code = sqliteErrorCode(error);
-      if (code === "SQLITE_CONSTRAINT_UNIQUE") {
-        if (isbns) assertIsbnsFree(tx, isbns, id);
-        throw new ApiError(
-          409,
-          "conflict",
-          "A conflicting book already exists",
-        );
-      }
-      if (code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
-        throw new ApiError(409, "conflict", "A referenced record was removed");
-      }
-      throw error;
+      throwConstraintConflict(error, {
+        unique: "A conflicting book already exists",
+        foreignKey: "A referenced record was removed",
+        afterUnique: () => {
+          if (isbns) assertIsbnsFree(tx, isbns, id);
+        },
+      });
     }
     return { titleOrAuthorsChanged };
   });

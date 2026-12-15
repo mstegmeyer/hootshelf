@@ -22,15 +22,18 @@ import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book, reading, readingProgress, user } from "../../db/schema.ts";
 import { coverUrls, deleteCoverFiles } from "../books/covers.ts";
-import { deleteUnreferencedBook, updateBook } from "../books/service.ts";
+import { findBook } from "../books/find.ts";
+import {
+  deleteUnreferencedBook,
+  isOwned,
+  updateBook,
+} from "../books/service.ts";
 import { latestEntry } from "./share.ts";
 
 /** The statuses a user picks directly; "read" is set by finishing. */
 export type ActiveStatus = "want" | "reading" | "abandoned";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-
-const bookNotFound = () => new ApiError(404, "not_found", "Book not found");
 
 /** A review belongs to a finished or abandoned read-through only. */
 const noReview = { rating: null, note: null };
@@ -52,16 +55,6 @@ type SeenReading = {
 type Replay = { id?: string; ifCurrent?: SeenReading };
 
 type Owner = { userId: string; bookId: string };
-
-function findBook(db: Db | Tx, bookId: string) {
-  const found = db
-    .select({ id: book.id, pageCount: book.pageCount, duration: book.duration })
-    .from(book)
-    .where(eq(book.id, bookId))
-    .get();
-  if (!found) throw bookNotFound();
-  return found;
-}
 
 /** The user's read-throughs of a book, newest (the current status) first. */
 function readThroughs(db: Db | Tx, userId: string, bookId: string) {
@@ -114,7 +107,7 @@ function assertSeen(
 }
 
 /** Whether the household owns the read book as a copy or an e-book file. */
-export const owned = sql`(exists (select 1 from "copy" where "copy"."book_id" = "reading"."book_id") or exists (select 1 from "book_file" where "book_file"."book_id" = "reading"."book_id"))`;
+export const owned = isOwned(sql.raw('"reading"."book_id"'));
 /** Whether a book's only form is an audiobook: no copy, no EPUB, no PDF. */
 export const audiobookOnly = (bookId: SQL | string | Column) =>
   sql`(exists (select 1 from "book_file" where "book_file"."book_id" = ${bookId} and "book_file"."format" = 'audio') and not exists (select 1 from "copy" where "copy"."book_id" = ${bookId}) and not exists (select 1 from "book_file" where "book_file"."book_id" = ${bookId} and "book_file"."format" <> 'audio'))`;

@@ -2,12 +2,13 @@ import { existsSync } from "node:fs";
 import { mkdir, rm, rmdir } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { and, eq } from "drizzle-orm";
-import { ApiError } from "../../api/errors.ts";
+import { throwConstraintConflict } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import { importFolder, type Paths, uploadsFolder } from "../../config.ts";
-import { type Db, sqliteErrorCode } from "../../db/client.ts";
+import type { Db } from "../../db/client.ts";
 import { audioChapter, audioTrack, book, bookFile } from "../../db/schema.ts";
 import { saveCover } from "../books/covers.ts";
+import { findBook } from "../books/find.ts";
 import { assertNotBeyondEnd } from "../books/length-check.ts";
 import {
   assertFormatFree,
@@ -26,20 +27,6 @@ import {
 import { type Staged, stagedCover } from "./staged.ts";
 
 const reservedTopLevel = [importFolder, uploadsFolder];
-
-function findBook(db: Db, bookId: string) {
-  const found = db
-    .select({
-      title: book.title,
-      sortAs: book.sortAs,
-      coverPath: book.coverPath,
-    })
-    .from(book)
-    .where(eq(book.id, bookId))
-    .get();
-  if (!found) throw new ApiError(404, "not_found", "Book not found");
-  return found;
-}
 
 const audioFileOf = (db: Db, bookId: string) =>
   db
@@ -165,19 +152,11 @@ export async function storeAudiobook(
         tx.update(book).set({ duration }).where(eq(book.id, bookId)).run();
         clearPending(tx, pending);
       } catch (error) {
-        const code = sqliteErrorCode(error);
-        if (code === "SQLITE_CONSTRAINT_UNIQUE") {
-          assertFormatFree(tx, bookId, "audio", replace);
-          throw new ApiError(
-            409,
-            "conflict",
-            "A conflicting file was added concurrently",
-          );
-        }
-        if (code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
-          throw new ApiError(409, "conflict", "The book changed concurrently");
-        }
-        throw error;
+        throwConstraintConflict(error, {
+          unique: "A conflicting file was added concurrently",
+          foreignKey: "The book changed concurrently",
+          afterUnique: () => assertFormatFree(tx, bookId, "audio", replace),
+        });
       }
     });
   } catch (error) {
