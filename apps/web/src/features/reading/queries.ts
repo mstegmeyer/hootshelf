@@ -1,11 +1,9 @@
-import { fromIsoDate } from "@hootshelf/core";
 import {
   infiniteQueryOptions,
   type QueryClient,
   type QueryKey,
   queryOptions,
 } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../../lib/api";
 import { invalidate, queryKeys } from "../../lib/query-keys";
 
@@ -80,13 +78,3 @@ export const abandonedQuery = pages(queryKeys.reading.abandoned(), (cursor) =>
 /** Refreshes everything that shows reading status, progress or figures. */
 export const refreshReading = (queryClient: QueryClient) =>
   invalidate(queryClient, "reading");
-
-/** Formats a `YYYY-MM-DD` date as a month and year ("March 2019"). */
-export function useMonthYear() {
-  const { i18n } = useTranslation();
-  const format = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-    month: "long",
-    year: "numeric",
-  });
-  return (date: string) => format.format(fromIsoDate(date));
-}
