@@ -1,0 +1,31 @@
+import { beforeEach, expect, test, vi } from "vitest";
+
+// The session module reads the keychain, so the test takes the reset
+// listeners it registers and calls them itself.
+const resets = vi.hoisted(() => [] as (() => void)[]);
+vi.mock("../session/session.ts", () => ({
+  onSessionReset: (listener: () => void) => {
+    resets.push(listener);
+  },
+}));
+
+const { changeLibraryQuery, getLibraryQuery, subscribeLibraryQuery } =
+  await import("./library-query.ts");
+
+beforeEach(() => {
+  changeLibraryQuery({ q: "harry", genre: "fantasy", sort: "title" });
+});
+
+test("a session reset empties the search, filters and sort", () => {
+  expect(getLibraryQuery()).toMatchObject({ q: "harry", genre: "fantasy" });
+  for (const reset of resets) reset();
+  expect(getLibraryQuery()).toEqual({});
+});
+
+test("a session reset tells the listeners", () => {
+  let heard = 0;
+  const unsubscribe = subscribeLibraryQuery(() => heard++);
+  for (const reset of resets) reset();
+  unsubscribe();
+  expect(heard).toBe(1);
+});

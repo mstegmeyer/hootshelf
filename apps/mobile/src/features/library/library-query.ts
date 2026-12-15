@@ -1,21 +1,30 @@
 import { useSyncExternalStore } from "react";
 import type { LibraryQuery } from "../../data/library.ts";
+import { onSessionReset } from "../session/session.ts";
 
 // The Library's search, filters and sort, shared with its sort-and-filter
 // sheet, which is a screen of its own. They last until the app is closed.
 let query: LibraryQuery = {};
 const listeners = new Set<() => void>();
 
-function subscribe(listener: () => void) {
+export function subscribeLibraryQuery(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
 }
 
+export const getLibraryQuery = () => query;
+
 export function useLibraryQuery() {
-  return useSyncExternalStore(subscribe, () => query);
+  return useSyncExternalStore(subscribeLibraryQuery, getLibraryQuery);
 }
+
+// The search and filters name books of the copy that is about to be emptied.
+onSessionReset(() => {
+  query = {};
+  for (const listener of listeners) listener();
+});
 
 export function changeLibraryQuery(changes: Partial<LibraryQuery>) {
   query = { ...query, ...changes };
