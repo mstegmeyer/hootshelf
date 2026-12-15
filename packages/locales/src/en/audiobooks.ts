@@ -40,6 +40,8 @@ const audiobooks = {
     tooLarge: "A file is too large.",
     duplicate: "This audiobook is already in the library.",
     incomplete: "The upload is not complete.",
+    beyondEnd:
+      "The audiobook is shorter than the listening time already logged. Remove or correct that progress first.",
   },
   downloads: {
     row: "Audiobook · {{size}}",

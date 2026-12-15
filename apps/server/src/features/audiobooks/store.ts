@@ -8,6 +8,7 @@ import { importFolder, type Paths, uploadsFolder } from "../../config.ts";
 import { type Db, sqliteErrorCode } from "../../db/client.ts";
 import { audioChapter, audioTrack, book, bookFile } from "../../db/schema.ts";
 import { saveCover } from "../books/covers.ts";
+import { assertNotBeyondEnd } from "../books/length-check.ts";
 import {
   assertFormatFree,
   findFile,
@@ -157,6 +158,9 @@ export async function storeAudiobook(
         layout.tracks.map((track) => track.sha256),
         existing?.id,
       );
+      // Tracks whose length cannot be read add up to none, not to zero.
+      const duration = layout.duration || null;
+      assertNotBeyondEnd(tx, bookId, duration);
       const fields = {
         path,
         size: layout.size,
@@ -190,11 +194,7 @@ export async function storeAudiobook(
             .values({ ...chapter, fileId, position })
             .run();
         });
-        // Tracks whose length cannot be read add up to none, not to zero.
-        tx.update(book)
-          .set({ duration: layout.duration || null })
-          .where(eq(book.id, bookId))
-          .run();
+        tx.update(book).set({ duration }).where(eq(book.id, bookId)).run();
         clearPending(tx, pending);
       } catch (error) {
         const code = sqliteErrorCode(error);
