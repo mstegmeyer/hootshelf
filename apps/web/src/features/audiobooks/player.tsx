@@ -64,7 +64,8 @@ type Player = {
     /** `autoplay: false` opens it paused, as when it comes back after a reload. */
     options?: { fromStart?: boolean; autoplay?: boolean },
   ): Promise<void>;
-  close(): Promise<void>;
+  /** `save: false` drops the unsaved place, for a book that is gone. */
+  close(options?: { save?: boolean }): Promise<void>;
   toggle(): void;
   /** Moves to a time; `save: false` while a scrubber is still being dragged. */
   seek(time: number, options?: { save?: boolean }): void;
@@ -326,9 +327,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     pendingRef.current = null;
   };
 
-  const close: Player["close"] = () => {
+  const close: Player["close"] = (options) => {
     openSeqRef.current++;
-    const flushed = flush();
+    const flushed = options?.save === false ? Promise.resolve() : flush();
     untouchedRef.current = false;
     localStorage.removeItem(openKey);
     stopAudio();
@@ -624,7 +625,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       sleep,
       open: (book, fileId, options) =>
         latest.current.open(book, fileId, options),
-      close: () => latest.current.close(),
+      close: (options) => latest.current.close(options),
       toggle: () =>
         playingRef.current ? latest.current.pause() : latest.current.play(),
       seek: (target, options) => latest.current.seek(target, options),
