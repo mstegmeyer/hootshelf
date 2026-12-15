@@ -44,6 +44,7 @@ export default {
     clearText: "Damit wird entfernt:",
     clearStatus: "Dein Status „{{status}}“",
     clearProgress: "Dein Fortschritt bis Seite {{page}}",
+    clearReached: "Dein Fortschritt: {{place}}",
     wantSince: "Auf deiner Liste seit {{date}}",
     updateProgress: "Fortschritt eintragen",
     finished: "Fertig",
