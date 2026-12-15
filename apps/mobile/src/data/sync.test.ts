@@ -625,6 +625,68 @@ describe("changes overtaken elsewhere", () => {
   });
 });
 
+describe("a person made up before a failed pull", () => {
+  async function lentToNinaUnpulled(h: Household) {
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.dune,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-20",
+    });
+    h.net.fault = (request) =>
+      pathOf(request) === "/api/v1/sync/pull" ? "fail" : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    expect(waitingCount(h.db)).toBe(0);
+    const nina = listContacts(h.db).find((c) => c.name === "Nina");
+    if (!nina) throw new Error("Nina is not on the phone");
+    return nina.id;
+  }
+
+  async function expectBothLoansToNina(h: Household) {
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([]);
+    const ninas = listLoans(h.db, "lent")
+      .items.filter((l) => l.contact.name === "Nina")
+      .map((l) => ({ book: l.book.id, contact: l.contact.id }));
+    expect(ninas).toHaveLength(2);
+    expect(ninas.map((l) => l.book).sort()).toEqual(
+      [h.books.dune, h.books.letters].sort(),
+    );
+    expect(ninas[0]?.contact).toBe(ninas[1]?.contact);
+    expect(listContacts(h.db).filter((c) => c.name === "Nina")).toHaveLength(1);
+  }
+
+  test("is lent to again by name", async () => {
+    const h = await setup();
+    const nina = await lentToNinaUnpulled(h);
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.letters,
+      contact: { id: nina },
+      startedOn: "2026-11-21",
+    });
+    await expectBothLoansToNina(h);
+  });
+
+  test("is sent by name when a lend was queued by the phone's id", async () => {
+    const h = await setup();
+    const nina = await lentToNinaUnpulled(h);
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.letters,
+      contact: { id: nina },
+      startedOn: "2026-11-21",
+    });
+    // As an app that decided only when queuing kept it.
+    const row = h.db.select().from(queuedChange).get();
+    h.db
+      .update(queuedChange)
+      .set({
+        intent: { ...(row?.intent as object), contact: { id: nina } },
+        tables: ["loan"],
+      })
+      .run();
+    await expectBothLoansToNina(h);
+  });
+});
+
 describe("a pull while changes wait", () => {
   test("keeps showing them on top of what it brought", async () => {
     const h = await setup();

@@ -826,25 +826,43 @@ export function setReview(
   });
 }
 
-/** Whether a person exists only because a queued lend made them up. */
-const isMadeUp = (db: LocalDb, contactId: string) =>
-  db
-    .select({ refs: queuedChange.refs })
-    .from(queuedChange)
-    .where(eq(queuedChange.kind, "lend"))
-    .all()
-    .some(({ refs }) => (refs as Refs["lend"]).contactId === contactId);
+/**
+ * Whether the server may not know the person's id: a queued lend made them up,
+ * or no pull has brought the `contact` table since a change touched it. The
+ * second sign is the cheap reliable one for a lend the server accepted while
+ * the pull after it failed: the accepted change is gone from the queue, but
+ * settling it took the table's hash away (`takeOut`), and only a pull that
+ * brings the server's rows puts it back. It also holds for people the server
+ * does know, who are then found by name, as the server finds them: no two
+ * people share a folded name there.
+ */
+export function isUnconfirmedContact(db: LocalDb, contactId: string) {
+  const pulled = db
+    .select({ name: syncHash.tableName })
+    .from(syncHash)
+    .where(eq(syncHash.tableName, "contact"))
+    .get();
+  return (
+    !pulled ||
+    db
+      .select({ refs: queuedChange.refs })
+      .from(queuedChange)
+      .where(eq(queuedChange.kind, "lend"))
+      .all()
+      .some(({ refs }) => (refs as Refs["lend"]).contactId === contactId)
+  );
+}
 
 /**
- * A person as the server can find them later: by name when a queued lend
- * made them up, since the server never saw that id and the next pull replaces
- * it with its own.
+ * A person as the server can find them later: by name while the server may
+ * not know their id (`isUnconfirmedContact`), since a made-up id is never seen
+ * there and the next pull replaces it with the server's own.
  */
 export function lastingContact(
   db: LocalDb,
   person: ContactInput,
 ): ContactInput {
-  if (!("id" in person) || !isMadeUp(db, person.id)) return person;
+  if (!("id" in person) || !isUnconfirmedContact(db, person.id)) return person;
   const known = db
     .select({ name: contact.name })
     .from(contact)
@@ -892,8 +910,10 @@ export function lendCopy(
         .where(eq(contact.id, input.contact.id))
         .get();
       if (!known) throw new LocalRefusal("not_found");
-      // The server never saw that id; it finds the person by name instead.
-      person = isMadeUp(tx, known.id) ? { name: known.name } : { id: known.id };
+      // The server may never have seen that id; it finds the person by name.
+      person = isUnconfirmedContact(tx, known.id)
+        ? { name: known.name }
+        : { id: known.id };
       contactName = known.name;
     } else {
       contactName = name ?? "";
