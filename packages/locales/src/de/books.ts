@@ -163,6 +163,8 @@ export default {
     choose: "Wähle ein Buch, um es hier zu sehen.",
     lookUpCover: "Cover suchen",
     coverNotFound: "Kein Cover gefunden.",
+    seeMore: "Mehr anzeigen",
+    seeLess: "Weniger anzeigen",
   },
   copies: {
     title: "Exemplare",

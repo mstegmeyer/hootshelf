@@ -1,54 +1,22 @@
 import { useTranslation } from "react-i18next";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, Text } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
+import { positionToOpen } from "../../data/positions.ts";
 import { useFormat } from "../../format.ts";
+import { useLocalData } from "../../use-local-data.ts";
 import { downloadOrExplain, useRemoveFile } from "../downloads/actions.ts";
 import { FileStatusIcon } from "../downloads/file-status-icon.tsx";
 import { removeDownload } from "../downloads/files.ts";
-import { FileRowButtons, useFileDownload } from "../downloads/open-buttons.tsx";
+import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
-import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
-import { useServerReachable } from "../sync/refresh.ts";
-import { Rows, rowStyles, Section } from "./section.tsx";
+import { FileLine, rowStyles } from "./section.tsx";
 
 type BookFile = BookDetail["files"][number];
 
-/** The book's audiobook: its length and size, with "Listen", download and removal. */
-export function Audiobook({
-  book,
-  onLeave,
-}: {
-  book: BookDetail;
-  /** The book is gone from the library. */
-  onLeave: () => void;
-}) {
-  const { t } = useTranslation("books");
-  const reachable = useServerReachable();
-  const files = book.files.filter((file) => file.format === "audio");
-  if (files.length === 0) return null;
-
-  return (
-    <Section title={t("audiobook.title")}>
-      <Rows>
-        {files.map((file, index) => (
-          <AudiobookRow
-            key={file.id}
-            book={book}
-            file={file}
-            first={index === 0}
-            reachable={reachable}
-            onLeave={onLeave}
-          />
-        ))}
-      </Rows>
-      {!reachable && <NeedsServerHint />}
-    </Section>
-  );
-}
-
-function AudiobookRow({
+/** An audiobook of the book: its length, "Listen", download and removal. */
+export function AudiobookRow({
   book,
   file,
   first,
@@ -61,10 +29,18 @@ function AudiobookRow({
   reachable: boolean;
   onLeave: () => void;
 }) {
-  const { t } = useTranslation(["audiobooks", "common", "downloads", "sync"]);
+  const { t } = useTranslation([
+    "audiobooks",
+    "books",
+    "common",
+    "downloads",
+    "reader",
+    "sync",
+  ]);
   const format = useFormat();
   const fileDownload = useFileDownload(file.id, reachable);
   const { downloaded, progress } = fileDownload;
+  const resume = useLocalData((db) => positionToOpen(db, file.id) !== null);
   const listen = useOpenAudiobook();
   const listening = useIsListening(file.id);
   const target = {
@@ -92,15 +68,17 @@ function AudiobookRow({
       message: reachable ? undefined : t("sync:needsServer"),
       cancel: t("common:form.cancel"),
       actions: [
-        // It downloads from the row's button.
-        ...(downloaded
-          ? [
-              {
-                label: t("downloads:remove"),
-                onPress: () => removeDownload(file.id),
-              },
-            ]
-          : []),
+        // Without opening it, to have it for later.
+        downloaded
+          ? {
+              label: t("downloads:remove"),
+              onPress: () => removeDownload(file.id),
+            }
+          : {
+              label: t("downloads:download"),
+              disabled: !reachable || progress !== null,
+              onPress: () => void download(),
+            },
         {
           label: t("remove.submit"),
           destructive: true,
@@ -111,11 +89,12 @@ function AudiobookRow({
     });
 
   return (
-    <View style={[rowStyles.row, !first && rowStyles.rowLine]}>
-      <View style={rowStyles.rowMain}>
-        <FileStatusIcon kind="audio" download={fileDownload} />
-        <View style={styles.rowText}>
-          <Text style={rowStyles.rowTitle}>{title}</Text>
+    <FileLine
+      first={first}
+      icon={<FileStatusIcon kind="audio" download={fileDownload} />}
+      title={t("books:audiobook.title")}
+      details={
+        <>
           {file.duration ? (
             <Text style={rowStyles.rowDetail}>
               {format.length(file.duration)}
@@ -128,31 +107,28 @@ function AudiobookRow({
               })}
             </Text>
           )}
-        </View>
-      </View>
-      <View style={rowStyles.actions}>
-        <FileRowButtons
-          fileId={file.id}
-          download={fileDownload}
-          reachable={reachable}
-          onDownload={() => void download()}
-          open={{
-            label: listening ? t("player.pause") : t("listen"),
-            onPress: () => listen(target),
-          }}
-        >
-          <MoreButton
-            label={t("downloads:fileMenu", {
-              format: file.format.toUpperCase(),
-            })}
-            onPress={openMenu}
-          />
-        </FileRowButtons>
-      </View>
-    </View>
+        </>
+      }
+    >
+      <OpenButtons
+        fileId={file.id}
+        download={fileDownload}
+        open={{
+          label: listening
+            ? t("player.pause")
+            : resume
+              ? t("reader:continue")
+              : t("listen"),
+          onPress: () => listen(target),
+        }}
+      >
+        <MoreButton
+          label={t("downloads:fileMenu", {
+            format: file.format.toUpperCase(),
+          })}
+          onPress={openMenu}
+        />
+      </OpenButtons>
+    </FileLine>
   );
 }
-
-const styles = StyleSheet.create({
-  rowText: { flex: 1, gap: 2 },
-});
