@@ -1,4 +1,4 @@
-import { getTableColumns } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
@@ -30,12 +30,19 @@ export function pullRequest(db: LocalDb): PullRequest {
 
 /**
  * Whether a pull has filled this copy since it was made or last emptied.
- * An empty library is only known to be empty after that: `meta` outlives a
- * rebuilt copy, so what the runs found is no proof, but the hashes of the
- * pulled tables go with the tables.
+ * An empty library is only known to be empty after that. Every pull notes its
+ * format in `meta`; signing out, and an app update that drops a table of the
+ * copy, take the note away. The hashes are no proof: an app update forgets
+ * them while the copy stays readable.
  */
 export function hasLoaded(db: LocalDb) {
-  return db.select().from(syncHash).limit(1).get() !== undefined;
+  return (
+    db
+      .select({ key: meta.key })
+      .from(meta)
+      .where(eq(meta.key, "format"))
+      .get() !== undefined
+  );
 }
 
 /**

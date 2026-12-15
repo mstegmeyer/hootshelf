@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import { listContacts } from "./contacts.ts";
 import { getBook, librarySummary } from "./library.ts";
 import { listLoans } from "./loans.ts";
-import { pullRequest, syncFormat } from "./pull.ts";
+import { hasLoaded, pullRequest, syncFormat } from "./pull.ts";
 import {
   dependsOnRefused,
   discardRefused,
@@ -24,7 +24,7 @@ import {
   waitingIds,
 } from "./queue.ts";
 import { getMyReading, householdReading } from "./reading.ts";
-import { meta, prepareLocalDb, queuedChange } from "./schema.ts";
+import { book, meta, prepareLocalDb, queuedChange } from "./schema.ts";
 import {
   holdBackMs,
   instanceCacheTtlMs,
@@ -952,10 +952,57 @@ describe("sync formats", () => {
     );
     await expectSynced(h);
   });
+  test("keeps the library readable after an app update the server does not speak yet", async () => {
+    const h = await setup();
+    const titles = () =>
+      h.db
+        .select({ title: book.title })
+        .from(book)
+        .orderBy(asc(book.title))
+        .all()
+        .map((row) => row.title);
+    const before = titles();
+    // The update adds a column, and its server offers only the older format.
+    h.db.run(sql`drop index "book_series_id_idx"`);
+    h.db.run(sql`alter table "book" drop column "series_position"`);
+    h.db
+      .update(meta)
+      .set({ value: "tables of an older app" })
+      .where(eq(meta.key, "schema"))
+      .run();
+    prepareLocalDb(h.db);
+    const older = {
+      ...h.server,
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        return pathOf(request) === "/api/v1/instance"
+          ? Response.json({
+              setupRequired: false,
+              version: "1.0.0",
+              syncFormats: [syncFormat - 1],
+            })
+          : h.net.fetch(request);
+      },
+    };
+
+    expect(await sync(h.db, older)).toEqual({
+      status: "unsupported",
+      update: "server",
+    });
+    expect(hasLoaded(h.db)).toBe(true);
+    expect(titles()).toEqual(before);
+    expect(librarySummary(h.db).books).toBe(4);
+    expect(getBook(h.db, h.books.dune)?.title).toBe("Dune");
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current?.page).toBe(
+      100,
+    );
+
+    await expectSynced(h);
+  });
 });
 
 describe("the queue and the copy", () => {
-  test("the queue survives when a new app drops the copy", async () => {
+  test("the queue survives when a new app changes the copy", async () => {
     const h = await setup();
     setReadingStatus(h.db, h.actor, {
       bookId: h.books.momo,
@@ -974,7 +1021,7 @@ describe("the queue and the copy", () => {
       .run();
 
     prepareLocalDb(h.db);
-    expect(librarySummary(h.db).books).toBe(0);
+    expect(librarySummary(h.db).books).toBe(4);
     expect(waitingCount(h.db)).toBe(2);
 
     await expectSynced(h);
@@ -1364,7 +1411,7 @@ describe("overlapping runs", () => {
     const h = await setup();
     const pull = holdFirstPull(h);
     const first = sync(h.db, h.server);
-    // As a new app version would: the copy is rebuilt when its schema changed.
+    // As a new app version would: the copy is changed when its schema did.
     first.catch(() => {
       h.db.delete(meta).where(eq(meta.key, "schema")).run();
       prepareLocalDb(h.db);

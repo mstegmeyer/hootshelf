@@ -361,9 +361,9 @@ export const setting = sqliteTable("setting", {
 });
 
 /**
- * Everything that is dropped when the local schema changes. It is all a cache
- * of the server, refilled by the next pull; anything that must survive an app
- * update, such as unsent changes, does not belong here.
+ * The copy of the server: refilled by the next pull, so an app update may
+ * change these tables. Anything that must survive an app update, such as
+ * unsent changes, does not belong here.
  */
 const copyTables: SQLiteTable[] = [...Object.values(syncedTables), syncHash];
 
@@ -442,29 +442,96 @@ export const keptMigrations: ((tx: LocalDb) => void)[] = [
   },
 ];
 
+type ColumnShape = { name: string; type: string; primary: boolean };
+
 function definitionOf(table: SQLiteTable) {
   const { name, columns, indexes } = getTableConfig(table);
-  const columnList = columns
-    .map(
-      (c) => `"${c.name}" ${c.getSQLType()}${c.primary ? " primary key" : ""}`,
-    )
+  const shape: ColumnShape[] = columns.map((c) => ({
+    name: c.name,
+    type: c.getSQLType(),
+    primary: c.primary,
+  }));
+  const columnList = shape
+    .map((c) => `"${c.name}" ${c.type}${c.primary ? " primary key" : ""}`)
     .join(", ");
-  return [
-    `create table if not exists "${name}" (${columnList})`,
-    ...indexes.map(({ config }) => {
-      const indexed = (config.columns as SQLiteColumn[])
-        .map((c) => `"${c.name}"`)
-        .join(", ");
-      return `create index if not exists "${config.name}" on "${name}" (${indexed})`;
-    }),
-  ];
+  return {
+    name,
+    columns: shape,
+    create: `create table "${name}" (${columnList})`,
+    indexes: indexes.map(({ config }) => ({
+      name: config.name,
+      columns: (config.columns as SQLiteColumn[]).map((c) => c.name),
+    })),
+  };
 }
 
-const statements = copyTables.flatMap(definitionOf);
+const definitions = copyTables.map(definitionOf);
 
-// The definition itself is the version, so any change to the tables empties
-// the copy without anyone having to remember to bump a number.
-const schemaVersion = statements.join(";\n");
+// The definition itself is the version, so any change to the tables is
+// noticed without anyone having to remember to bump a number.
+const schemaVersion = JSON.stringify(definitions);
+
+/**
+ * Brings one table of the copy to its definition. A missing table is created
+ * and a missing column added; a table that differs in any other way (a
+ * column's type or primary key changed, a column gone) is dropped and created
+ * again, empty. Indexes are made to match. Returns whether rows were lost.
+ */
+function alignTable(
+  tx: LocalDb,
+  { name, columns, create, indexes }: ReturnType<typeof definitionOf>,
+) {
+  const built = tx
+    .all<{ name: string; type: string; pk: number }>(
+      sql.raw(`pragma table_info("${name}")`),
+    )
+    .map((c) => ({
+      name: c.name,
+      type: c.type.toLowerCase(),
+      primary: c.pk > 0,
+    }));
+  const wanted = new Map(columns.map((c) => [c.name, c]));
+  const fits = built.every((c) => {
+    const want = wanted.get(c.name);
+    return want?.type === c.type && want.primary === c.primary;
+  });
+  const missing = columns.filter((c) => !built.some((b) => b.name === c.name));
+  const rebuilt = built.length > 0 && !fits;
+  if (rebuilt) tx.run(sql.raw(`drop table "${name}"`));
+  if (built.length === 0 || rebuilt) {
+    tx.run(sql.raw(create));
+  } else {
+    for (const c of missing) {
+      // The copy's columns carry no constraints besides the primary key, so
+      // any of them can be added to a table that holds rows.
+      tx.run(sql.raw(`alter table "${name}" add column "${c.name}" ${c.type}`));
+    }
+  }
+
+  const existing = tx
+    .all<{ name: string; origin: string }>(
+      sql.raw(`pragma index_list("${name}")`),
+    )
+    .filter((i) => i.origin === "c");
+  for (const { name: indexName } of existing) {
+    const want = indexes.find((i) => i.name === indexName);
+    const on = tx
+      .all<{ name: string }>(sql.raw(`pragma index_info("${indexName}")`))
+      .map((c) => c.name);
+    if (want?.columns.join() !== on.join()) {
+      tx.run(sql.raw(`drop index "${indexName}"`));
+    }
+  }
+  for (const index of indexes) {
+    const indexed = index.columns.map((c) => `"${c}"`).join(", ");
+    tx.run(
+      sql.raw(
+        `create index if not exists "${index.name}" on "${name}" (${indexed})`,
+      ),
+    );
+  }
+  return rebuilt;
+}
 
 /**
  * How many of `keptMigrations` the database has run. Read with `all`, never
@@ -478,8 +545,17 @@ export const keptVersion = (db: LocalDb) =>
 
 /**
  * Runs the steps of `keptMigrations` the database has not run yet, then
- * creates the tables of the copy when missing, after dropping them all when
- * they were made by a different version of this file. All or nothing.
+ * brings the tables of the copy to what this file describes when they were
+ * made by a different version of it. All or nothing.
+ *
+ * The copy is changed in place, so that the library stays readable until the
+ * next pull, which may be far off: away from home, or with a server that does
+ * not speak this app's sync format yet. New tables and columns are created
+ * empty; only a table that changed in another way loses its rows. The hashes
+ * of the last pull are then forgotten, so the next pull sends every table
+ * again and fills what is new. Read queries must therefore cope with a column
+ * added by an update being null, and a table added by one being empty, until
+ * that pull.
  */
 export function prepareLocalDb(db: LocalDb) {
   db.transaction((tx) => {
@@ -496,10 +572,14 @@ export function prepareLocalDb(db: LocalDb) {
       .where(eq(meta.key, "schema"))
       .get();
     if (stored?.value === schemaVersion) return;
-    for (const table of copyTables) {
-      tx.run(sql.raw(`drop table if exists "${getTableConfig(table).name}"`));
+    let lost = false;
+    for (const definition of definitions) {
+      if (alignTable(tx, definition)) lost = true;
     }
-    for (const statement of statements) tx.run(sql.raw(statement));
+    tx.delete(syncHash).run();
+    // A table that lost its rows leaves the library incomplete: it counts as
+    // not loaded until a pull fills it again.
+    if (lost) tx.delete(meta).where(eq(meta.key, "format")).run();
     tx.insert(meta)
       .values({ key: "schema", value: schemaVersion })
       .onConflictDoUpdate({ target: meta.key, set: { value: schemaVersion } })
