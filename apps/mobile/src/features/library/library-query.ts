@@ -22,9 +22,20 @@ export function changeLibraryQuery(changes: Partial<LibraryQuery>) {
   for (const listener of listeners) listener();
 }
 
+/**
+ * Only the series's books, by number, as a book's series line on the web
+ * opens the Library: without the search, filters and sort set before.
+ */
+export function showSeriesInLibrary(seriesId: string) {
+  query = {};
+  changeLibraryQuery({ series: seriesId });
+}
+
 /** Anything the sheet sets; the filter button shows a dot for it. */
 export const hasSortOrFilters = (q: LibraryQuery) =>
-  Boolean(q.sort || q.format || q.availability || q.reading || q.genre);
+  Boolean(
+    q.sort || q.format || q.availability || q.reading || q.genre || q.series,
+  );
 
 export const hasSearchOrFilters = (q: LibraryQuery) =>
   Boolean(q.q?.trim() || q.locationId || hasSortOrFilters(q));

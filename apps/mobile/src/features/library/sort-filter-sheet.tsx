@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listGenres } from "../../data/genres.ts";
+import { listSeries } from "../../data/series.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { PrimaryButton, SecondaryButton } from "../connect/form-controls.tsx";
@@ -20,7 +21,7 @@ import { Pill } from "./pill.tsx";
 
 /** The Library's sort and filters, as the web's sheet at phone width. */
 export function SortFilterSheet() {
-  const { t, i18n } = useTranslation(["library", "genres"]);
+  const { t, i18n } = useTranslation(["library", "genres", "series"]);
   const query = useLibraryQuery();
   const insets = useSafeAreaInsets();
   const genreName = useGenreName();
@@ -28,6 +29,9 @@ export function SortFilterSheet() {
   const genres = useLocalData(listGenres)
     .map((genre) => ({ value: genre.id, label: genreName(genre) }))
     .sort((a, b) => collator.compare(a.label, b.label));
+  const seriesOptions = useLocalData(listSeries)
+    .filter((s) => s.bookCount > 0 || s.id === query.series)
+    .map((s) => ({ value: s.id, label: s.name }));
 
   return (
     <ScrollView
@@ -91,6 +95,17 @@ export function SortFilterSheet() {
         ]}
         onChange={(genre) => changeLibraryQuery({ genre })}
       />
+      {seriesOptions.length > 0 && (
+        <Choices
+          label={t("series:series")}
+          value={query.series}
+          options={[
+            { value: undefined, label: t("series:any") },
+            ...seriesOptions,
+          ]}
+          onChange={(series) => changeLibraryQuery({ series })}
+        />
+      )}
       <View style={styles.buttons}>
         <View style={styles.button}>
           <SecondaryButton
@@ -102,6 +117,7 @@ export function SortFilterSheet() {
                 availability: undefined,
                 reading: undefined,
                 genre: undefined,
+                series: undefined,
               })
             }
           />

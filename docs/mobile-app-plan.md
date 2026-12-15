@@ -38,6 +38,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - Opening an e-book you are not reading asks once: "Start reading" or "Just looking"; after a finished read-through "Read again" (a new read-through, from the beginning), after an abandoned one "Pick up again", each beside "Just looking". "Just looking" keeps the position, logs nothing and is remembered on that device for the book until its reading status changes; the reader's "…" keeps "Start reading" (or "Read again", "Pick up again").
 - While you are reading a book, turning pages in the reader logs your progress by itself: one entry per day, raised to the furthest page reached that day, only above the highest page already logged for that read-through; going back logs nothing. The page is the place in the book times the library's page count; a PDF gives the book its own page count, an EPUB without one logs nothing. A move of more than three screens that was not a page turn (a link to an endnote) logs nothing and offers "Back to page N".
 - On the last page of a book you are reading, the reader offers "Finish book", which opens the finish sheet; finishing closes the reader.
+- A book in a series shows "Book 2 of Harry Potter" (or "Part of Harry Potter" without a number) under its authors, as on the web; tapping it opens the Library with that series's books by number. The Library's filter sheet has "Series" when at least one series has books. Setting a book's series stays on the web.
 
 ## Behaviour I assumed (say if any should differ)
 
@@ -102,6 +103,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 59. On Android a swipe from the screen's left or right edge is the system's back gesture: it closes the reader instead of turning.
 60. "System" in "Aa" is the device's own typeface: San Francisco on iOS, Roboto on Android.
 61. Android offers no margins in "Aa" and keeps the book's own: Readium's Kotlin navigator loses the reading place when a book opens with other page margins.
+62. A book's series line replaces the Library's search, filters and sort with that series, as the web's link does, and leads to the Library tab from the other tabs. The chosen series shows as a pill after the places, which clears it; the filter sheet lists only series with books.
 
 ## Stack
 
