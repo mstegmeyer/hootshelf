@@ -48,7 +48,7 @@ const statuses = ["want", "reading", "read", "abandoned"] as const;
 type Status = (typeof statuses)[number];
 
 /**
- * The "Your reading" card of the book page, as the web's at phone width.
+ * The "Reading progress" card of the book page, as the web's at phone width.
  * `onLeave` is called when clearing the status took the book out of the
  * library.
  */
