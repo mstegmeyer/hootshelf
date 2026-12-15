@@ -1,6 +1,16 @@
 import { toParts } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 
+/**
+ * A day and its month, such as "March 3" or "3. März", in the given locale.
+ */
+export function formatDayMonth(locale: string | undefined, value: Date) {
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "long",
+  }).format(value);
+}
+
 /** Formatters for the active language. */
 export function useFormat() {
   const { i18n, t } = useTranslation("common");
@@ -17,6 +27,8 @@ export function useFormat() {
         month: "long",
         year: "numeric",
       }).format(value),
+    /** A day and its month, such as "March 3". */
+    dayMonth: (value: Date) => formatDayMonth(locale, value),
     number: (value: number) => new Intl.NumberFormat(locale).format(value),
     /** Items joined as "a, b and c". */
     list: (items: string[]) =>

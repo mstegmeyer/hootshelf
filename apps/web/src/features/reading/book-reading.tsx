@@ -34,7 +34,6 @@ import {
   type MyReading,
   myReadingQuery,
   refreshReading,
-  useMonthYear,
 } from "./queries";
 import { type ReachedTranslate, reachedText } from "./reached-text";
 import { Stars, YourReview } from "./review";
@@ -416,13 +415,16 @@ export function Reached({
 
 function History({ earlier }: { earlier: MyReading["earlier"] }) {
   const { t } = useTranslation("reading");
-  const monthYear = useMonthYear();
+  const format = useFormat();
   const last = earlier.find((r) => r.endedOn)?.endedOn;
   if (earlier.length === 0) return null;
   return (
     <p className="text-[13px] text-ink-muted leading-5">
       {t("book.history", { count: earlier.length })}
-      {last && t("book.historyFinished", { month: monthYear(last) })}
+      {last &&
+        t("book.historyFinished", {
+          month: format.monthYear(fromIsoDate(last)),
+        })}
     </p>
   );
 }
@@ -437,14 +439,15 @@ export function HouseholdReading({
 }) {
   const { t } = useTranslation("reading");
   const format = useFormat();
-  const monthYear = useMonthYear();
   const { data: members = [] } = useQuery(householdQuery(book.id));
   if (members.length === 0) return null;
 
   const describe = (member: (typeof members)[number]) => {
     if (member.status === "read") {
       return member.endedOn
-        ? t("household.readOn", { month: monthYear(member.endedOn) })
+        ? t("household.readOn", {
+            month: format.monthYear(fromIsoDate(member.endedOn)),
+          })
         : t("statuses.read");
     }
     if (member.status === "reading" && member.startedOn) {

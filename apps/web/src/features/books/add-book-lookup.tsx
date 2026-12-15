@@ -284,9 +284,8 @@ export function CandidateCard({
   imageUrl?: string | null;
   onNotRight: (candidate: Candidate) => void;
 }) {
-  const { t, i18n } = useTranslation("books");
+  const { t } = useTranslation("books");
   const format = useFormat();
-  const locale = i18n.resolvedLanguage;
   const language = candidate.language && format.language(candidate.language);
   const facts = [
     candidate.series &&
@@ -297,7 +296,7 @@ export function CandidateCard({
     candidate.pageCount && t("page.pages", { count: candidate.pageCount }),
     language,
   ].filter(Boolean);
-  const sources = new Intl.ListFormat(locale).format(
+  const sources = format.list(
     candidate.sources.map((source) => t(`sources.${source}`)),
   );
 
