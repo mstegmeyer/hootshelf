@@ -5,6 +5,8 @@ const downloads = {
   openWith: "Open with…",
   fileMenu: "More for the {{format}} file",
   downloaded: "Downloaded",
+  notDownloaded: "Not on this device",
+  downloadLabel: "Download the {{format}} file",
   progress: "Downloading… {{percent}}%",
   title: "Downloads",
   intro:

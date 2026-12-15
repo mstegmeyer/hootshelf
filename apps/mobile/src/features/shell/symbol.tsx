@@ -19,6 +19,9 @@ const androidSymbols = {
   plus: "add",
   bolt: "flash_off",
   "bolt.fill": "flash_on",
+  headphones: "headphones",
+  icloud: "cloud",
+  "checkmark.circle.fill": "check_circle",
 } as const satisfies Record<string, AndroidSymbol>;
 
 export type SymbolName = keyof typeof androidSymbols;
