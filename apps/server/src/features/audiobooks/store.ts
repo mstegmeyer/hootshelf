@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { cp, lstat, mkdir, readdir, rename, rm, rmdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
@@ -204,6 +204,10 @@ export async function storeAudiobook(
     root: "audiobook",
     fileId: existing?.id ?? null,
     target: path,
+    origin: {
+      path: relative(audiobookDir, staged.root),
+      ...(staged.single ? { file: staged.name } : {}),
+    },
     aside: aside && current ? { path: aside, from: current } : null,
   });
 
