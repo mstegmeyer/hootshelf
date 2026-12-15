@@ -10,12 +10,12 @@ import {
   reading,
   readingProgress,
 } from "../../db/schema.ts";
+import { syncFiles } from "../files/service.ts";
 import { guessBinding } from "../metadata/guess-binding.ts";
 import { guessGenre } from "../metadata/guess-genre.ts";
 import { downloadCover, lookupIsbn, merge } from "../metadata/service.ts";
 import type { Candidate } from "../metadata/source.ts";
 import { saveCover } from "./covers.ts";
-import { syncFiles } from "./files.ts";
 import { type BookInput, updateBook } from "./service.ts";
 
 const same = (a: unknown, b: unknown) =>

@@ -17,9 +17,16 @@ import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import { type Db, type DbOrTx, sqliteErrorCode } from "../../db/client.ts";
 import { book, bookFile } from "../../db/schema.ts";
-import { moveAudiobook } from "../audiobooks/store.ts";
+import { readCover, saveCover } from "../books/covers.ts";
 import {
-  type AnyFileFormat,
+  EpubError,
+  type EpubMetadata,
+  isEpub,
+  readEpub,
+  writeEpub,
+} from "../books/epub.ts";
+import { estimatePageCount, fillPageCount } from "../books/page-count.ts";
+import {
   assertFormatFree,
   type FileFormat,
   findFile,
@@ -34,24 +41,6 @@ import {
   recordPending,
   temporaryPath,
 } from "../files/replacements.ts";
-import { readCover, saveCover } from "./covers.ts";
-import {
-  EpubError,
-  type EpubMetadata,
-  isEpub,
-  readEpub,
-  writeEpub,
-} from "./epub.ts";
-import { estimatePageCount, fillPageCount } from "./page-count.ts";
-
-export {
-  type AnyFileFormat,
-  assertFormatFree,
-  type FileFormat,
-  findFile,
-  safeName,
-  unknownAuthorFolder,
-};
 
 export const maxFileBytes = 300 * 1024 * 1024;
 
@@ -290,7 +279,7 @@ async function withMetadata(
  * format, replacing one of that format when `replace` is set. A book without
  * a cover takes the EPUB's; otherwise the book's cover is written into it.
  */
-export async function attachFile(
+export async function storeEbook(
   db: Db,
   paths: Paths,
   clock: Clock,
@@ -488,18 +477,18 @@ async function rewriteFile(
 }
 
 /**
- * Brings the book's files in line with the catalogue: moves them when the
+ * Brings the book's e-books in line with the catalogue: moves them when the
  * title or "Sort as" changed, and writes title, authors and (with `cover`)
  * the cover into EPUBs that are not copy-protected. Missing files are left
  * alone.
  */
-export async function syncFiles(
+export async function syncEbooks(
   db: Db,
   paths: Paths,
   bookId: string,
   write: { metadata?: boolean; cover?: boolean } = {},
 ) {
-  const { ebookDir, audiobookDir } = paths;
+  const { ebookDir } = paths;
   const target = findBook(db, bookId);
   const files = db
     .select()
@@ -524,5 +513,17 @@ export async function syncFiles(
     );
     await rewriteFile(db, ebookDir, file.id, path, bytes);
   }
-  await moveAudiobook(db, audiobookDir, bookId);
+}
+
+/** Deletes the e-book file from disk, then its row. */
+export async function removeEbook(
+  db: Db,
+  ebookDir: string,
+  bookId: string,
+  fileId: string,
+) {
+  const file = findFile(db, bookId, fileId);
+  await rm(join(ebookDir, file.path), { force: true });
+  await removeEmptyFolder(ebookDir, file.path);
+  db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
 }

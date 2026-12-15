@@ -14,10 +14,10 @@ import { book, bookFile } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import { stopBeforeCommit } from "../../test/stop.ts";
+import { readEpub } from "../books/epub.ts";
+import { safeName } from "../files/common.ts";
 import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
-import { readEpub } from "./epub.ts";
-import { safeName } from "./files.ts";
 
 type BookFile = {
   id: string;
@@ -643,7 +643,7 @@ describe("borrowing from the add dialog", () => {
 describe("replacing a file", () => {
   it("preserves the old file and skips cover save when replacing fails", async () => {
     const { app, addFile, onDisk } = await setup();
-    const { attachFile } = await import("./files.ts");
+    const { storeEbook } = await import("./store.ts");
     const first = await addFile(buildEpub({ title: "Keep Me" }), {
       title: "Keep Me",
     });
@@ -652,7 +652,7 @@ describe("replacing a file", () => {
     const oldBytes = readFileSync(onDisk(oldPath));
 
     await expect(
-      attachFile(
+      storeEbook(
         app.db,
         app.paths,
         app.clock,

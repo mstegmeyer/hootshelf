@@ -1,13 +1,12 @@
-import { rm, rmdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
 import { and, asc, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { audioChapter, audioTrack, bookFile } from "../../db/schema.ts";
-import { removeAudiobook } from "../audiobooks/store.ts";
+import { moveAudiobook, removeAudiobook } from "../audiobooks/store.ts";
 import { deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
+import { removeEbook, syncEbooks } from "../ebooks/store.ts";
 import { type FileFormat, fileUrl, findFile } from "./common.ts";
 
 export { fileUrl };
@@ -81,10 +80,20 @@ export function findTrack(db: Db, fileId: string, position: number) {
   return found;
 }
 
-async function removeEmptyFolder(ebookDir: string, path: string) {
-  const folder = dirname(join(ebookDir, path));
-  if (folder === ebookDir) return;
-  await rmdir(folder).catch(() => {});
+/**
+ * Brings the book's files in line with the catalogue: moves them when the
+ * title or "Sort as" changed, and writes title, authors and (with `cover`)
+ * the cover into EPUBs that are not copy-protected. Missing files are left
+ * alone.
+ */
+export async function syncFiles(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+  write: { metadata?: boolean; cover?: boolean } = {},
+) {
+  await syncEbooks(db, paths, bookId, write);
+  await moveAudiobook(db, paths.audiobookDir, bookId);
 }
 
 /**
@@ -99,19 +108,12 @@ export async function removeFile(
 ) {
   const { ebookDir, audiobookDir } = paths;
   const file = findFile(db, bookId, fileId);
-  let kept: boolean;
-  let coverPath: string | null;
   if (file.format === "audio") {
     await removeAudiobook(db, audiobookDir, bookId, fileId);
-    ({ kept, coverPath } = deleteUnreferencedBook(db, bookId));
   } else {
-    await rm(join(ebookDir, file.path), { force: true });
-    await removeEmptyFolder(ebookDir, file.path);
-    ({ kept, coverPath } = db.transaction((tx) => {
-      tx.delete(bookFile).where(eq(bookFile.id, file.id)).run();
-      return deleteUnreferencedBook(tx, bookId);
-    }));
+    await removeEbook(db, ebookDir, bookId, fileId);
   }
+  const { kept, coverPath } = deleteUnreferencedBook(db, bookId);
   if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { bookKept: kept };
 }

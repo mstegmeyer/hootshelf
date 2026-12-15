@@ -31,15 +31,15 @@ import {
   uploadEntry,
 } from "../audiobooks/staged.ts";
 import { storeAudiobook } from "../audiobooks/store.ts";
-import {
-  assertEbookNotInLibrary,
-  attachFile,
-  inspectFile,
-  maxFileBytes,
-  type Upload,
-} from "../books/files.ts";
 import { createMatcher } from "../books/matches.ts";
 import { demoMaxFileBytes } from "../demo/limits.ts";
+import {
+  assertEbookNotInLibrary,
+  inspectFile,
+  maxFileBytes,
+  storeEbook,
+  type Upload,
+} from "../ebooks/store.ts";
 import { safeName } from "../files/common.ts";
 import { withGuesses } from "../metadata/guesses.ts";
 import { lookupIsbn, merge } from "../metadata/service.ts";
@@ -611,7 +611,7 @@ export async function pendingUpload(
   const store =
     opened.kind === "ebook"
       ? (bookId: string, replace?: boolean) =>
-          attachFile(db, paths, clock, userId, bookId, opened.upload, replace)
+          storeEbook(db, paths, clock, userId, bookId, opened.upload, replace)
       : (bookId: string, replace?: boolean) =>
           storeAudiobook(
             db,
