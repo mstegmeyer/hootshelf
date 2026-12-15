@@ -45,7 +45,13 @@ export function useOpenAudiobook() {
   );
 
   const play = async (file: DownloadTarget, from?: number) => {
-    await openPlayer({ ...file, from });
+    try {
+      await openPlayer({ ...file, from });
+    } catch {
+      // The system refused the audio engine, for example during a call.
+      Alert.alert(t("common:errors.generic"));
+      return;
+    }
     if (playerIsOpen()) router.push("/player");
   };
 
