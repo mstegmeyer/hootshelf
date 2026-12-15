@@ -1,29 +1,29 @@
 import { useMutation } from "@tanstack/react-query";
-import { Directory, File, Paths } from "expo-file-system";
+import type { File } from "expo-file-system";
 import { usePathname } from "expo-router";
 import { type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Share, StyleSheet, Text, View } from "react-native";
-import { createApi } from "../../data/api.ts";
+import { Alert, StyleSheet, Text, View } from "react-native";
 import { opensHere } from "../../data/downloads.ts";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { TextButton } from "../connect/form-controls.tsx";
-import { startDownload } from "../downloads/downloads.ts";
-import { downloadedFileUri, removeDownload } from "../downloads/files.ts";
+import {
+  downloadOrExplain,
+  shareFile,
+  useRemoveFile,
+} from "../downloads/actions.ts";
+import { removeDownload } from "../downloads/files.ts";
 import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { readerDevice, useOpenFile } from "../reader/open-file.ts";
 import {
-  ApiError,
   callServer,
   errorCode,
   sendUpload,
-  Unreachable,
   useErrorMessage,
 } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
-import { getSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { openBook } from "../shell/chosen-book.ts";
 import { MoreButton } from "../shell/more-button.tsx";
@@ -37,58 +37,9 @@ import {
 } from "./add-book-upload.tsx";
 import { useReadUnderway } from "./read-underway.ts";
 import { Rows, Section } from "./section.tsx";
-import { canShareFile, resolveShareUri } from "./share-file.ts";
+import { canShareFile } from "./share-file.ts";
 
 type BookFile = BookDetail["files"][number];
-
-// Only the last download is kept: by the next one, the share sheet has
-// handed it on.
-const downloads = new Directory(Paths.cache, "downloads");
-
-/**
- * Downloads an e-book file under the name the server gives it, as the web's
- * download link, for sharing when it is not already downloaded on disk.
- */
-async function downloadForShare(fileId: string): Promise<string> {
-  const { server, token } = getSession();
-  if (server === null || token === null) throw new Unreachable();
-  if (downloads.exists) downloads.delete();
-  downloads.create();
-  try {
-    const file = await File.downloadFileAsync(
-      createApi(server, token)
-        .files[":fileId"].$url({ param: { fileId } })
-        .toString(),
-      downloads,
-      { headers: { Authorization: `Bearer ${token}` } },
-    );
-    return file.uri;
-  } catch (error) {
-    // expo-file-system says only this much about an answer it refused.
-    const status = /status (\d+)/.exec(String(error))?.[1];
-    if (status) {
-      if (Number(status) === 401) refresh();
-      throw new ApiError(Number(status), "internal", status, {});
-    }
-    refresh();
-    throw new Unreachable();
-  }
-}
-
-/**
- * Hands an e-book file to the system's share sheet (on Android, to an app that
- * opens it), sharing directly from disk when already downloaded.
- */
-async function shareFile(fileId: string) {
-  const uri = await resolveShareUri(fileId, {
-    localUri: downloadedFileUri,
-    download: downloadForShare,
-  });
-  // Android's share sheet takes no files from React Native; its "open with"
-  // lists the readers that can take this one.
-  if (process.env.EXPO_OS === "android") await new File(uri).preview();
-  else await Share.share({ url: uri });
-}
 
 /** Uploading an e-book file to the book, from its section or the line of what is missing. */
 export type EbookUpload = {
@@ -256,31 +207,14 @@ function FileRow({
     mutationFn: () => shareFile(file.id),
     onError: showError,
   });
-  const remove = useMutation({
-    mutationFn: () =>
-      callServer((api) =>
-        api.files[":fileId"].$delete({ param: { fileId: file.id } }),
-      ),
-    onSuccess: ({ bookKept }) => {
-      if (!bookKept) onLeave();
-      refresh();
-    },
-    onError: showError,
-  });
-  const download = async () => {
-    const result = await startDownload({
+  const remove = useRemoveFile(file.id, onLeave);
+  const download = () =>
+    downloadOrExplain({
       fileId: file.id,
       bookId: book.id,
       format: file.format,
       size: file.size,
     });
-    if (result === "unreachable") {
-      refresh();
-      Alert.alert(t("common:errors.network"));
-    } else if (result === "refused") {
-      Alert.alert(t("common:errors.generic"));
-    }
-  };
   const last = book.copies.length === 0 && book.files.length === 1;
   const confirmRemove = () =>
     Alert.alert(

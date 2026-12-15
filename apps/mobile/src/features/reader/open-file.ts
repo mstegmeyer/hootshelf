@@ -1,11 +1,8 @@
 import { router, useIsFocused } from "expo-router";
 import { useEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
-import { Alert } from "react-native";
 import type { DownloadTarget } from "../../data/downloads.ts";
-import { startDownload } from "../downloads/downloads.ts";
+import { downloadOrExplain } from "../downloads/actions.ts";
 import { downloadedFileUri } from "../downloads/files.ts";
-import { refresh } from "../sync/refresh.ts";
 import { readerBusy, readerRequested } from "./reader-session.ts";
 
 export const readerDevice: { opensPdf: boolean } = {
@@ -14,7 +11,6 @@ export const readerDevice: { opensPdf: boolean } = {
 
 /** Opens a file in the reader, downloading it first when needed; opens only if the calling screen is still in front. */
 export function useOpenFile() {
-  const { t } = useTranslation("common");
   const focused = useRef(false);
   focused.current = useIsFocused();
   // A popped native-stack screen unmounts without rendering unfocused first.
@@ -34,14 +30,7 @@ export function useOpenFile() {
   return async (file: DownloadTarget) => {
     if (file.format === "audio") return;
     if (downloadedFileUri(file.fileId) !== null) return open(file);
-    const result = await startDownload(file);
-    if (result === "downloaded") {
-      if (focused.current) open(file);
-    } else if (result === "unreachable") {
-      refresh();
-      Alert.alert(t("errors.network"));
-    } else if (result === "refused") {
-      Alert.alert(t("errors.generic"));
-    }
+    const result = await downloadOrExplain(file);
+    if (result === "downloaded" && focused.current) open(file);
   };
 }

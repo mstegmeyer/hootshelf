@@ -10,11 +10,10 @@ import {
   readerQuestion,
 } from "../../data/reader-question.ts";
 import { localDb } from "../../local-db.ts";
-import { startDownload } from "../downloads/downloads.ts";
+import { downloadOrExplain } from "../downloads/actions.ts";
 import { downloadedFileUri } from "../downloads/files.ts";
 import { useReadingRefusal } from "../reading/refusal.ts";
 import { getSession } from "../session/session.ts";
-import { refresh } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import {
   openPlayer,
@@ -111,14 +110,7 @@ export function useOpenAudiobook() {
     if (downloadedFileUri(file.fileId) !== null) {
       return ask(file);
     }
-    const result = await startDownload(file);
-    if (result === "downloaded") {
-      if (focused.current) ask(file);
-    } else if (result === "unreachable") {
-      refresh();
-      Alert.alert(t("common:errors.network"));
-    } else if (result === "refused") {
-      Alert.alert(t("common:errors.generic"));
-    }
+    const result = await downloadOrExplain(file);
+    if (result === "downloaded" && focused.current) ask(file);
   };
 }

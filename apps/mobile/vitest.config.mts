@@ -7,6 +7,7 @@ export default defineConfig({
       "src/features/books/share-file.test.ts",
       "src/features/connect/server.test.ts",
       "src/features/demo/demo.test.ts",
+      "src/features/downloads/outcome.test.ts",
       "src/features/library/grid-book-text.test.ts",
       "src/features/library/library-query.test.ts",
       "src/features/locations/location-handover.test.ts",
