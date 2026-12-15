@@ -1280,6 +1280,23 @@ describe("what the runs found", () => {
     wipe(h.db);
     expect(syncState(h.db)).toEqual(unknown);
   });
+  test("reads the buy link from capabilities of a server without the top-level field", async () => {
+    const h = await setup();
+    const withoutTopLevel = {
+      ...h.server,
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const res = await h.net.fetch(request);
+        if (pathOf(request) !== "/api/v1/instance") return res;
+        const { buyLink: _top, ...info } = (await res.json()) as {
+          buyLink?: boolean;
+        };
+        return Response.json(info);
+      },
+    };
+    await sync(h.db, withoutTopLevel);
+    expect(syncState(h.db).buyLink).toBe(true);
+  });
   test("leaves the buy link off when the server does not offer it", async () => {
     const h = await setup();
     const answering = (change: (info: object) => object) => ({
