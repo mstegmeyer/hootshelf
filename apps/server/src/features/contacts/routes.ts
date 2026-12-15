@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { maxContactName } from "@hootshelf/core";
 import { errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import {
@@ -8,7 +9,7 @@ import {
   renameContact,
 } from "./service.ts";
 
-export const ContactName = z.string().trim().min(1).max(100);
+export const ContactName = z.string().trim().min(1).max(maxContactName);
 
 /** An existing person by `id`, or a new person created from `name`. */
 export const ContactInput = z
