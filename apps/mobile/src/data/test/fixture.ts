@@ -455,8 +455,11 @@ export async function buildLibrary(server: TestApp) {
   const newSeries = async (name: string) =>
     (await ok(api.series.$post({ json: { name } }))).id;
   const duneSeries = await newSeries("Dune");
-  const emileSeries = await newSeries("Émile");
+  const paradiseSeries = await newSeries("Ärger im Paradies");
   const emptySeries = await newSeries("Empty");
+  // Close to its book's title: a search for it finds the book, so the book
+  // must not be suggested as a near match.
+  const zebrasSeries = await newSeries("Zebras");
   const inSeries = (
     id: string,
     seriesId: string,
@@ -475,8 +478,9 @@ export async function buildLibrary(server: TestApp) {
   await inSeries(borrowed.id, duneSeries, 1.5);
   await inSeries(messiah.id, duneSeries, 2);
   await inSeries(quiz.id, duneSeries, null);
-  await inSeries(apples.id, emileSeries, 2);
-  await inSeries(apfel.id, emileSeries, 2);
+  await inSeries(apples.id, paradiseSeries, 2);
+  await inSeries(apfel.id, paradiseSeries, 2);
+  await inSeries(zebra.id, zebrasSeries, 1);
 
   const lent = await ok(
     api.loans.lent.$post({
@@ -571,7 +575,12 @@ export async function buildLibrary(server: TestApp) {
     member,
     locations: { home, shelf, topBoard, study, attic },
     genres: { scienceFiction, fantasy, boardGames },
-    series: { dune: duneSeries, emile: emileSeries, empty: emptySeries },
+    series: {
+      dune: duneSeries,
+      paradise: paradiseSeries,
+      empty: emptySeries,
+      zebras: zebrasSeries,
+    },
     books: {
       dune: dune.id,
       messiah: messiah.id,

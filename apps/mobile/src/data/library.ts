@@ -94,6 +94,14 @@ function searchCondition(q: string) {
   const conditions = [
     folded ? contains(book.foldedSearchText, folded) : sql`0`,
   ];
+  // A subquery rather than a join, so the suggestions need none.
+  if (folded) {
+    conditions.push(
+      exists(
+        sql`(select 1 from ${series} where ${series.id} = ${book.seriesId} and ${contains(series.foldedName, folded)})`,
+      ),
+    );
+  }
   const compact = q.replace(/[\s-]/g, "").toUpperCase();
   if (/^\d+X?$/.test(compact)) {
     const isbn = normalizeIsbn(compact) ?? compact;

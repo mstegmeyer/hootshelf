@@ -73,6 +73,17 @@ function queries({ locations, genres, series }: Library): LibraryQuery[] {
       '"',
       "  ",
       "nothing like this",
+      // Series names: "Ärger im Paradies", "Dune" and "Zebras".
+      "arger im",
+      "ÄRGER IM PARADIES",
+      "a\u0308rger",
+      "paradies",
+      "empty",
+      "zébras",
+      // A title and a series name together match neither.
+      "apfel paradies",
+      "paradies apfel",
+      "dune messiah dune",
     ].map((q) => ({ q })),
     ...[...Object.values(locations), "unknown"].map((locationId) => ({
       locationId,
@@ -127,7 +138,10 @@ describe("library parity", () => {
       books.messiah,
       books.quiz,
     ]);
-    expect(ids({ series: series.emile })).toEqual([books.apfel, books.apples]);
+    expect(ids({ series: series.paradise })).toEqual([
+      books.apfel,
+      books.apples,
+    ]);
     expect(ids({ series: series.empty })).toEqual([]);
     expect(ids({ series: series.dune, sort: "title" })).toEqual([
       books.quiz,
@@ -184,6 +198,11 @@ describe("library parity", () => {
     expect(titles({ q: "strauss" })).toEqual(["Zebra"]);
     expect(titles({ q: "mueller" })).toEqual([]);
     expect(titles({ q: "\u0301" })).toEqual([]);
+    expect(titles({ q: "ARGER im paradies" }).sort()).toEqual([
+      "Apfel",
+      "Äpfel und Birnen",
+    ]);
+    expect(titles({ q: "apfel paradies" })).toEqual([]);
     const byTitle = titles({ sort: "title" });
     expect(byTitle.indexOf("Äpfel und Birnen")).toBe(
       byTitle.indexOf("Apfel") + 1,
@@ -205,6 +224,11 @@ describe("library parity", () => {
       "cryptonomicon",
       "dune",
       "frank",
+      "paradies",
+      "paradeis",
+      "apfel paradies",
+      "ZEBRAS",
+      "zébras",
       "",
       "   ",
     ];

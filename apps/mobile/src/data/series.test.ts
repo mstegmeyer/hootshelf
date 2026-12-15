@@ -12,8 +12,9 @@ test("the series equal GET /series, with and without books", async () => {
   const remote = await ok(api.series.$get());
   expect(listSeries(db)).toEqual(remote.items);
   expect(listSeries(db).map((s) => [s.name, s.bookCount])).toEqual([
+    ["Ärger im Paradies", 2],
     ["Dune", 5],
-    ["Émile", 2],
     ["Empty", 0],
+    ["Zebras", 1],
   ]);
 });
