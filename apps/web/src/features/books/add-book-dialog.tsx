@@ -157,12 +157,13 @@ function AddBook({
   const flow = useAddBook({
     own,
     file,
-    onAdded: ({ bookId, title, statusKept, message }) => {
+    onAdded: ({ bookId, title, statusKept, coverFailed, message }) => {
       onAdded?.(message);
       replaceFile(undefined);
       if (intent === "add") {
         toast({
-          message: statusKept ? message : t("add.toast", { title }),
+          message:
+            statusKept || coverFailed ? message : t("add.toast", { title }),
           actions: [
             {
               label: t("add.open"),

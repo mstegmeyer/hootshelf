@@ -55,6 +55,8 @@ const books = {
     submitNext: "Add and enter next",
     added: "“{{title}}” was added.",
     toast: "Added “{{title}}”",
+    coverFailed:
+      "“{{title}}” was added, but its cover could not be saved. {{reason}}",
     open: "Open",
     statusKept:
       "“{{title}}” already has a reading status of yours, so that was left as it is.",

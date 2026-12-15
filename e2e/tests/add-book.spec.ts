@@ -481,3 +481,23 @@ test("a series the library has is filled in", async ({ page }) => {
   await expect(dialog.getByLabel("Number")).toHaveValue("1");
   await expect(dialog.getByText("Suggested:")).toBeHidden();
 });
+
+test("a refused cover leaves the added book and says so", async ({ page }) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+  await dialog.getByLabel("Title", { exact: true }).fill("Cover Trouble");
+  await dialog.getByLabel(/cover/i).setInputFiles({
+    name: "cover.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("not an image"),
+  });
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(toasts(page)).toContainText(
+    "“Cover Trouble” was added, but its cover could not be saved. This file is not an image we can read.",
+  );
+  const res = await page.request.get("/api/v1/books?q=Cover Trouble");
+  expect((await res.json()).items).toHaveLength(1);
+});
