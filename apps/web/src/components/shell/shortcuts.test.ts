@@ -13,7 +13,7 @@ function press(key: string, changes: Partial<KeyPress> = {}): KeyPress {
     repeat: false,
     defaultPrevented: false,
     target: body,
-    dialogOpen: false,
+    overlayOpen: false,
     ...changes,
   };
 }
@@ -32,6 +32,12 @@ describe("shortcutFor", () => {
     expect(shortcutFor(press("l"), open)).toBe("forward");
   });
 
+  it("takes / with Shift too, as on German keyboards, but not ?", () => {
+    expect(shortcutFor(press("/", { shiftKey: true }), closed)).toBe("search");
+    expect(shortcutFor(press("?", { shiftKey: true }), open)).toBeNull();
+    expect(shortcutFor(press("?"), closed)).toBeNull();
+  });
+
   it("leaves the player keys alone without an open book", () => {
     for (const key of [" ", "k", "j", "l", "ArrowLeft", "ArrowRight"]) {
       expect(shortcutFor(press(key), closed)).toBeNull();
@@ -48,10 +54,11 @@ describe("shortcutFor", () => {
     expect(shortcutFor(press("j", { target: editable }), open)).toBeNull();
   });
 
-  it("never fires inside an open dialog", () => {
-    const dialogOpen = true;
-    expect(shortcutFor(press("/", { dialogOpen }), open)).toBeNull();
-    expect(shortcutFor(press(" ", { dialogOpen }), open)).toBeNull();
+  it("never fires inside an open dialog, menu or listbox", () => {
+    const overlayOpen = true;
+    for (const key of ["/", " ", "k", "j", "l", "ArrowLeft", "ArrowRight"]) {
+      expect(shortcutFor(press(key, { overlayOpen }), open)).toBeNull();
+    }
   });
 
   it("never fires with a modifier held", () => {
