@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Headphones } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { ApiError } from "../../lib/api";
@@ -16,12 +16,11 @@ import {
 import {
   audiobookFingerprint,
   audioTypes,
-  cancelRememberedUpload,
-  type Progress,
   uploadAudiobook,
 } from "../uploads/upload";
 import { UploadError } from "../uploads/upload-error";
 import { UploadProgress } from "../uploads/upload-progress";
+import { useChunkedUpload } from "../uploads/use-chunked-upload";
 
 /** The audiobook an upload holds; audio files never make an e-book. */
 function audiobook(staged: Staged): StagedAudiobook {
@@ -44,55 +43,16 @@ export function AddAudiobook({
   const { data: items } = useQuery(importQuery);
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
-  const abort = useRef<AbortController>(null);
-  const printRef = useRef<string | undefined>(undefined);
-  const [progress, setProgress] = useState<Progress>();
-  const [continued, setContinued] = useState(false);
   const stage = useMutation({
     mutationFn: async (name: string) => audiobook(await stageImport(name)),
     onSuccess: onStaged,
   });
-  const upload = useMutation({
-    mutationFn: async (files: File[]) => {
-      setContinued(false);
-      const controller = new AbortController();
-      abort.current = controller;
-      printRef.current = audiobookFingerprint(files);
-      try {
-        const id = await uploadAudiobook(files, {
-          signal: controller.signal,
-          onProgress: (found) => {
-            setProgress(found);
-            setContinued(found.resumed);
-          },
-        });
-        return audiobook(await readUpload(id));
-      } finally {
-        abort.current = null;
-        setProgress(undefined);
-      }
-    },
+  const upload = useChunkedUpload({
+    fingerprint: audiobookFingerprint,
+    upload: uploadAudiobook,
+    finish: async (id) => audiobook(await readUpload(id)),
     onSuccess: onStaged,
-    onError: async (error) => {
-      if (error instanceof ApiError) {
-        await cancelRememberedUpload(printRef.current);
-      }
-    },
   });
-
-  const cancel = () => {
-    abort.current?.abort();
-    void cancelRememberedUpload(printRef.current);
-  };
-  // Closing the dialog, or leaving the tab, cancels an upload that runs.
-  useEffect(
-    () => () => {
-      if (!abort.current) return;
-      abort.current.abort();
-      void cancelRememberedUpload(printRef.current);
-    },
-    [],
-  );
 
   const choose = (input: HTMLInputElement) => {
     const files = [...(input.files ?? [])];
@@ -100,9 +60,7 @@ export function AddAudiobook({
     if (files.length > 0) upload.mutate(files);
   };
   const busy = stage.isPending || upload.isPending;
-  const error = [upload.error, stage.error].find(
-    (found) => found && found.name !== "AbortError",
-  );
+  const error = upload.error ?? stage.error;
 
   return (
     <div className="flex flex-col gap-4">
@@ -145,18 +103,18 @@ export function AddAudiobook({
           onChange={(event) => choose(event.target)}
         />
       </div>
-      {continued && (
+      {upload.continued && (
         <p role="status" className="text-ink-muted text-sm">
           {t("uploads:continuing")}
         </p>
       )}
-      {progress && (
+      {upload.progress && (
         <UploadProgress
-          file={progress.file}
-          count={progress.count}
-          sent={progress.sent}
-          total={progress.total}
-          onCancel={cancel}
+          file={upload.progress.file}
+          count={upload.progress.count}
+          sent={upload.progress.sent}
+          total={upload.progress.total}
+          onCancel={upload.cancel}
         />
       )}
       <div className="flex flex-col gap-2">
