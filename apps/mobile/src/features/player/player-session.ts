@@ -21,7 +21,7 @@ import {
   rememberOpenPlayer,
   stillPlayable,
 } from "../../data/open-player.ts";
-import { timeOfPlace } from "../../data/player-rules.ts";
+import { playerActionOnSession, timeOfPlace } from "../../data/player-rules.ts";
 import {
   playerSettings,
   savePlayerSettings,
@@ -32,7 +32,11 @@ import { subscribe } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { thumbnailFile } from "../books/thumbnails.ts";
 import { holdFile, trackUri } from "../downloads/files.ts";
-import { getSession, onSessionReset } from "../session/session.ts";
+import {
+  getSession,
+  onSessionChange,
+  onSessionReset,
+} from "../session/session.ts";
 import {
   createEngine,
   type Engine,
@@ -140,6 +144,10 @@ function onStatus(status: EngineStatus) {
   if (!s) return;
   const time = Math.round(timeOf(s.line, trackIndex, status.offset));
   const playing = status.playing || (status.buffering && s.playing);
+  if (playerActionOnSession(getSession(), { playing }) === "pause") {
+    pauseNow();
+    return;
+  }
   // Played from outside, such as from the lock screen.
   if (playing) untouched = false;
   update({ time, playing });
@@ -216,6 +224,9 @@ export async function openPlayer(file: {
     );
   const rate = playerSettings(localDb).rate;
   const coverUri = book.thumbnailUrl ? thumbnailFile(book.thumbnailUrl) : null;
+  const mayPlay = () =>
+    autoplay &&
+    playerActionOnSession(getSession(), { playing: true }) === "none";
   const opened = await createEngine(
     { onStatus, onFinished },
     {
@@ -224,7 +235,7 @@ export async function openPlayer(file: {
       ...(coverUri && { artworkUrl: coverUri }),
     },
     rate,
-    autoplay,
+    mayPlay(),
   ).catch((error: unknown) => {
     if (generation === own) opening = null;
     throw error;
@@ -233,9 +244,10 @@ export async function openPlayer(file: {
     opened.release();
     return;
   }
+  const play = mayPlay();
   opening = null;
   engine = opened;
-  untouched = !autoplay;
+  untouched = !play;
   lastSaved = lastLogged = Date.now();
   publish({
     bookId: file.bookId,
@@ -274,7 +286,7 @@ export async function openPlayer(file: {
     },
     fileId: file.fileId,
   });
-  loadTrack(start, autoplay);
+  loadTrack(start, play);
 }
 
 /**
@@ -368,6 +380,12 @@ export function setSleep(choice: SleepChoice) {
 export function chapterOf(s: PlayerSession) {
   return chapterAt(s.line, s.time);
 }
+
+// No audio plays while the connect screen is shown; the player and its place
+// stay so signing in again as the same person can go on listening.
+onSessionChange(() => {
+  if (playerActionOnSession(getSession(), session) === "pause") pauseNow();
+});
 
 // The phone's copy is about to be emptied, maybe for someone else: the place
 // and the progress belong to the person leaving and stay out of it.

@@ -58,6 +58,11 @@ export const changeServer = store.changeServer;
 export const sessionExpired = store.expired;
 
 /**
+ * Calls `listener` whenever the session changes; returns the unsubscribe.
+ */
+export const onSessionChange = store.subscribe;
+
+/**
  * Calls `listener` whenever the phone's copy is about to be emptied: when the
  * person signs out, and when someone else (or the same person on another
  * server) signs in. Everything that holds the person's state lets go here,
