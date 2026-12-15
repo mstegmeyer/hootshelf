@@ -1,10 +1,15 @@
-import { expect, it } from "vitest";
+import { resources } from "@hootshelf/locales/web";
+import i18next from "i18next";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   catalogueLookupOf,
   filtersOf,
   hasFilters,
   parseAddBookSearch,
   parseLibrarySearch,
+  showSeriesGaps,
+  sortParam,
+  summaryText,
 } from "./search";
 
 it("keeps the values the Library understands", () => {
@@ -103,5 +108,79 @@ it("looks an ISBN up by its ISBN and anything else by title", () => {
   expect(catalogueLookupOf("9780140328722")).toEqual({
     add: true,
     title: "9780140328722",
+  });
+});
+
+describe("sortParam", () => {
+  it("omits the default sort and keeps explicit sorts", () => {
+    expect(sortParam("added", {})).toBeUndefined();
+    expect(sortParam("title", {})).toBe("title");
+    expect(sortParam("author", {})).toBe("author");
+    expect(sortParam("series", {})).toBeUndefined();
+  });
+
+  it("omits series order under a series and sends added explicitly", () => {
+    const inSeries = { series: "s1" };
+    expect(sortParam("series", inSeries)).toBeUndefined();
+    expect(sortParam("added", inSeries)).toBe("added");
+    expect(sortParam("title", inSeries)).toBe("title");
+    expect(sortParam("author", inSeries)).toBe("author");
+  });
+});
+
+describe("showSeriesGaps", () => {
+  it("shows gaps only for an unfiltered, complete series list", () => {
+    expect(showSeriesGaps({ series: "s1" }, false)).toBe(true);
+    expect(showSeriesGaps({}, false)).toBe(false);
+    expect(showSeriesGaps({ series: "s1" }, true)).toBe(false);
+  });
+
+  it("hides gaps whenever any other filter or sort is active", () => {
+    expect(showSeriesGaps({ series: "s1", sort: "title" }, false)).toBe(false);
+    expect(showSeriesGaps({ series: "s1", q: "dune" }, false)).toBe(false);
+    expect(showSeriesGaps({ series: "s1", location: "l1" }, false)).toBe(false);
+    expect(showSeriesGaps({ series: "s1", availability: "lent" }, false)).toBe(
+      false,
+    );
+    expect(showSeriesGaps({ series: "s1", format: "ebook" }, false)).toBe(
+      false,
+    );
+    expect(showSeriesGaps({ series: "s1", reading: "read" }, false)).toBe(
+      false,
+    );
+    expect(showSeriesGaps({ series: "s1", genre: "g1" }, false)).toBe(false);
+  });
+});
+
+describe("summaryText", () => {
+  const i18n = i18next.createInstance();
+  beforeAll(async () => {
+    await i18n.init({
+      lng: "en",
+      resources,
+      defaultNS: "library",
+    });
+  });
+  const t = () => i18n.getFixedT("en", "library");
+
+  it("formats book count alone when there are no places or loans", () => {
+    expect(summaryText(t(), { books: 0, locations: 0, lentOut: 0 })).toBe(
+      "0 books",
+    );
+    expect(summaryText(t(), { books: 1, locations: 0, lentOut: 0 })).toBe(
+      "1 book",
+    );
+  });
+
+  it("includes places and lent-out counts when positive", () => {
+    expect(summaryText(t(), { books: 1, locations: 1, lentOut: 0 })).toBe(
+      "1 book in 1 place",
+    );
+    expect(summaryText(t(), { books: 5, locations: 0, lentOut: 2 })).toBe(
+      "5 books · 2 lent out",
+    );
+    expect(summaryText(t(), { books: 12, locations: 3, lentOut: 1 })).toBe(
+      "12 books in 3 places · 1 lent out",
+    );
   });
 });

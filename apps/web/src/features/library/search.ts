@@ -1,4 +1,5 @@
 import { normalizeIsbn } from "@hootshelf/core";
+import type { TFunction } from "i18next";
 
 export const availabilities = ["shelf", "lent"] as const;
 export const formats = ["print", "ebook", "audiobook"] as const;
@@ -89,6 +90,45 @@ export const filtersOf = ({
 
 export const hasFilters = (filters: LibraryFilters) =>
   Object.values(filters).some((value) => value !== undefined);
+
+export type LibrarySort = (typeof sorts)[number] | "series";
+
+/**
+ * Under a series, no sort means the order by number, so "Recently added" has
+ * to be sent; elsewhere it is the absent value.
+ */
+export function sortParam(
+  sort: LibrarySort,
+  filters: LibraryFilters,
+): LibrarySearch["sort"] {
+  if (sort === "series") return undefined;
+  return sort === "added" && !filters.series ? undefined : sort;
+}
+
+/**
+ * Series gaps only make sense on an unfiltered, complete series list in its
+ * natural order.
+ */
+export function showSeriesGaps(
+  filters: LibraryFilters,
+  hasNextPage: boolean,
+): boolean {
+  if (!filters.series || hasNextPage) return false;
+  const { series: _series, ...rest } = filters;
+  return !hasFilters(rest);
+}
+
+export function summaryText(
+  t: TFunction<"library">,
+  summary: { books: number; locations: number; lentOut: number },
+) {
+  let text = t("books", { count: summary.books });
+  if (summary.locations > 0)
+    text += ` ${t("inPlaces", { count: summary.locations })}`;
+  if (summary.lentOut > 0)
+    text += ` · ${t("lentOut", { count: summary.lentOut })}`;
+  return text;
+}
 
 /**
  * Opens the "Add a book" dialog on a catalogue lookup of a library search:

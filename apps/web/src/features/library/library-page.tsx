@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import type { TFunction } from "i18next";
 import {
   ChevronDown,
   LayoutGrid,
@@ -53,8 +52,12 @@ import {
   hasFilters,
   type LibraryFilters,
   type LibrarySearch,
+  type LibrarySort,
   readingFilters,
+  showSeriesGaps,
+  sortParam,
   sorts,
+  summaryText,
 } from "./search";
 import { SelectionBar } from "./selection-bar";
 import { withSeriesGaps } from "./series-gaps";
@@ -146,18 +149,9 @@ export function LibraryPage() {
   const selectedLocation = locations.find((n) => n.id === filters.location);
   const selectedSeries = allSeries.find((s) => s.id === filters.series);
   const selecting = useLibrarySelection(items);
-  const showSeriesGaps = Boolean(
-    filters.series &&
-      !filters.sort &&
-      !filters.q &&
-      !filters.location &&
-      !filters.availability &&
-      !filters.format &&
-      !filters.reading &&
-      !filters.genre &&
-      !hasNextPage,
-  );
-  const seriesEntries = showSeriesGaps ? withSeriesGaps(items) : undefined;
+  const seriesEntries = showSeriesGaps(filters, hasNextPage)
+    ? withSeriesGaps(items)
+    : undefined;
 
   return (
     <>
@@ -466,18 +460,6 @@ function Suggestions({ q }: { q: string }) {
   );
 }
 
-function summaryText(
-  t: TFunction<"library">,
-  summary: { books: number; locations: number; lentOut: number },
-) {
-  let text = t("books", { count: summary.books });
-  if (summary.locations > 0)
-    text += ` ${t("inPlaces", { count: summary.locations })}`;
-  if (summary.lentOut > 0)
-    text += ` · ${t("lentOut", { count: summary.lentOut })}`;
-  return text;
-}
-
 function SearchBox({
   value,
   onChange,
@@ -630,26 +612,14 @@ function FilterMenu<T extends string>({
   );
 }
 
-/**
- * Under a series, no sort means the order by number, so "Recently added" has
- * to be sent; elsewhere it is the absent value.
- */
-function sortParam(
-  sort: (typeof sorts)[number] | "series",
-  filters: LibraryFilters,
-): LibrarySearch["sort"] {
-  if (sort === "series") return undefined;
-  return sort === "added" && !filters.series ? undefined : sort;
-}
-
 function SortMenu({
   value,
   inSeries,
   onChange,
 }: {
-  value: (typeof sorts)[number] | "series";
+  value: LibrarySort;
   inSeries: boolean;
-  onChange: (value: (typeof sorts)[number] | "series") => void;
+  onChange: (value: LibrarySort) => void;
 }) {
   const { t } = useTranslation("library");
   return (
