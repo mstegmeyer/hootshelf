@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { deleteMeta, metaWithPrefix, setMeta } from "../../db/meta.ts";
-import { movePath } from "../audiobooks/store.ts";
+import { movePath } from "./move.ts";
 
 /**
  * A change of stored files that is not committed yet. Paths are relative to
@@ -44,10 +44,6 @@ export const audiobookAside = () => `.replaced-${randomUUID()}`;
 /** A free name beside the e-book at `path` for it to step aside to. */
 export const ebookAside = (path: string) =>
   join(dirname(path), `.replaced-${randomUUID()}.tmp`);
-
-/** A free name in `folder` for a copy that becomes `<folder>/…` when complete. */
-export const movingPath = (folder: string) =>
-  join(folder, `.moving-${randomUUID()}`);
 
 /** A free name in `folder` for a temporary e-book file. */
 export const temporaryPath = (folder: string) =>

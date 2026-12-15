@@ -14,10 +14,11 @@ import { audioChapter, audioTrack, bookFile, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
 import { stopBeforeCommit } from "../../test/stop.ts";
+import { movePath } from "../files/move.ts";
 import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
 import { createUpload, openUpload } from "../uploads/service.ts";
 import { importEntry, readStaged, type Staged } from "./staged.ts";
-import { movePath, storeAudiobook } from "./store.ts";
+import { storeAudiobook } from "./store.ts";
 
 type File = {
   id: string;
