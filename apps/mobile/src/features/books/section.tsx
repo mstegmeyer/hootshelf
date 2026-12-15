@@ -49,6 +49,38 @@ export function NoneBox({ text }: { text: string }) {
   );
 }
 
+// As wide as the web's, so the buttons go below where they do not fit beside.
+const rowContent = { flexGrow: 1, flexBasis: 220, minWidth: 220 } as const;
+
+/** Shared styles for a row in `Rows` (copies, e-books, audiobooks). */
+export const rowStyles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 16,
+    rowGap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
+  rowMain: {
+    ...rowContent,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+  },
+  rowText: { ...rowContent, gap: 2 },
+  rowTitle: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+  rowDetail: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  actions: { flexDirection: "row", gap: 8 },
+});
+
 const styles = StyleSheet.create({
   section: { gap: 8 },
   heading: {

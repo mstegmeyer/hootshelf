@@ -36,7 +36,7 @@ import {
   UploadError,
 } from "./add-book-upload.tsx";
 import { useReadUnderway } from "./read-underway.ts";
-import { Rows, Section } from "./section.tsx";
+import { Rows, rowStyles, Section } from "./section.tsx";
 import { canShareFile } from "./share-file.ts";
 
 type BookFile = BookDetail["files"][number];
@@ -271,39 +271,39 @@ function FileRow({
     });
 
   return (
-    <View style={[styles.row, !first && styles.rowLine]}>
-      <View style={styles.rowMain}>
+    <View style={[rowStyles.row, !first && rowStyles.rowLine]}>
+      <View style={rowStyles.rowMain}>
         <View style={styles.phone}>
           <View style={styles.phoneButton} />
         </View>
         <View style={styles.rowText}>
-          <Text style={styles.rowTitle}>
+          <Text style={rowStyles.rowTitle}>
             {t("ebook.file", {
               format: file.format.toUpperCase(),
               size: format.fileSize(file.size),
             })}
           </Text>
-          <Text style={styles.rowDetail}>{file.path}</Text>
+          <Text style={rowStyles.rowDetail}>{file.path}</Text>
           {file.isProtected && (
-            <Text style={styles.rowDetail}>{t("ebook.protected")}</Text>
+            <Text style={rowStyles.rowDetail}>{t("ebook.protected")}</Text>
           )}
           {file.isProtected && (
-            <Text style={styles.rowDetail}>{t("reader:protected")}</Text>
+            <Text style={rowStyles.rowDetail}>{t("reader:protected")}</Text>
           )}
           {file.format === "pdf" && !readerDevice.opensPdf && (
-            <Text style={styles.rowDetail}>{t("reader:pdfNotHere")}</Text>
+            <Text style={rowStyles.rowDetail}>{t("reader:pdfNotHere")}</Text>
           )}
           {downloaded && (
-            <Text style={styles.rowDetail}>{t("downloads:downloaded")}</Text>
+            <Text style={rowStyles.rowDetail}>{t("downloads:downloaded")}</Text>
           )}
           {progress !== null && (
-            <Text style={styles.rowDetail}>
+            <Text style={rowStyles.rowDetail}>
               {t("downloads:progress", { percent: Math.round(progress * 100) })}
             </Text>
           )}
         </View>
       </View>
-      <View style={styles.actions}>
+      <View style={rowStyles.actions}>
         <OpenButtons
           fileId={file.id}
           download={fileDownload}
@@ -338,34 +338,7 @@ function FileRow({
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: 16,
-    rowGap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
-  // As wide as the web's, so the buttons go below where they do not fit beside.
-  rowMain: {
-    flexGrow: 1,
-    flexBasis: 220,
-    minWidth: 220,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-  },
   rowText: { flex: 1, gap: 2 },
-  rowTitle: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  rowDetail: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  actions: { flexDirection: "row", gap: 8 },
   // The outline of a phone, as the web's e-book icon.
   phone: {
     width: 14,
