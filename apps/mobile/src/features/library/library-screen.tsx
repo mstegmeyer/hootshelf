@@ -248,8 +248,8 @@ function Suggestions({ q, userId }: { q: string; userId: string }) {
 }
 
 /**
- * "All", the top-level places, the nested place chosen, the series chosen,
- * "Lent out", "E-books".
+ * The series chosen, first so that it shows without scrolling, "All", the
+ * top-level places, the nested place chosen, "Lent out", "E-books".
  */
 function Pills({ query, total }: { query: LibraryQuery; total: number }) {
   const { t } = useTranslation("library");
@@ -267,6 +267,13 @@ function Pills({ query, total }: { query: LibraryQuery; total: number }) {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.pills}
     >
+      {series && (
+        <Pill
+          label={series.name}
+          pressed
+          onPress={() => changeLibraryQuery({ series: undefined })}
+        />
+      )}
       <Pill
         label={t("all")}
         count={total}
@@ -288,13 +295,6 @@ function Pills({ query, total }: { query: LibraryQuery; total: number }) {
           label={formatPath(selected.path)}
           pressed
           onPress={() => changeLibraryQuery({ locationId: undefined })}
-        />
-      )}
-      {series && (
-        <Pill
-          label={series.name}
-          pressed
-          onPress={() => changeLibraryQuery({ series: undefined })}
         />
       )}
       <Pill

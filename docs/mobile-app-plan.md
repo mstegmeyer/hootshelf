@@ -103,7 +103,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 59. On Android a swipe from the screen's left or right edge is the system's back gesture: it closes the reader instead of turning.
 60. "System" in "Aa" is the device's own typeface: San Francisco on iOS, Roboto on Android.
 61. Android offers no margins in "Aa" and keeps the book's own: Readium's Kotlin navigator loses the reading place when a book opens with other page margins.
-62. A book's series line replaces the Library's search, filters and sort with that series, as the web's link does, and leads to the Library tab from the other tabs. The chosen series shows as a pill after the places, which clears it; the filter sheet lists only series with books.
+62. A book's series line replaces the Library's search, filters and sort with that series, as the web's link does, and leads to the Library tab from the other tabs. The chosen series shows as the first pill, which clears it; the filter sheet lists only series with books.
 
 ## Stack
 
