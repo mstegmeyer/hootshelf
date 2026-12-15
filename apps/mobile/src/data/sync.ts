@@ -6,6 +6,7 @@ import { and, asc, eq, gt } from "drizzle-orm";
 import { createApi } from "./api.ts";
 import { applyPull, pullRequest, syncFormat } from "./pull.ts";
 import {
+  isUnconfirmedContact,
   reapplyWaiting,
   releaseAll,
   releaseChange,
@@ -217,7 +218,11 @@ export const holdBackMs = (failures: number) =>
   Math.min(30_000 * 2 ** (failures - 1), 30 * 60_000);
 
 /** The API call that makes the change on the server. */
-function send(api: ReturnType<typeof createApi>, change: QueuedChange) {
+function send(
+  db: LocalDb,
+  api: ReturnType<typeof createApi>,
+  change: QueuedChange,
+) {
   switch (change.kind) {
     case "status": {
       const { bookId, ...json } = change.intent;
@@ -251,8 +256,16 @@ function send(api: ReturnType<typeof createApi>, change: QueuedChange) {
         json,
       });
     }
-    case "lend":
-      return api.loans.lent.$post({ json: change.intent });
+    case "lend": {
+      // Checked again when sending: a lend queued before the queue checked for
+      // it may name a person by an id the server never saw.
+      const { contact } = change.intent;
+      const json =
+        "id" in contact && isUnconfirmedContact(db, contact.id)
+          ? { ...change.intent, contact: { name: change.refs.contactName } }
+          : change.intent;
+      return api.loans.lent.$post({ json });
+    }
     case "return": {
       const { loanId, ...json } = change.intent;
       return api.loans[":id"].return.$post({ param: { id: loanId }, json });
@@ -416,7 +429,7 @@ async function sendAndPull(
     }
     takeForSending(db, change, now);
     const sent = await reach(server, async (fetchLimited) => {
-      const res = await send(apiOver(fetchLimited), change);
+      const res = await send(db, apiOver(fetchLimited), change);
       return { status: res.status as number, outcome: await outcomeOf(res) };
     });
     if (wiped()) return signedOut;
