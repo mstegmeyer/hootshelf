@@ -1,0 +1,200 @@
+import { useMutation } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { Alert, StyleSheet, Text, View } from "react-native";
+import type { BookDetail } from "../../data/library.ts";
+import { listLoans } from "../../data/loans.ts";
+import { useFormat } from "../../format.ts";
+import { colors } from "../../theme.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { RowButton, TextButton } from "../connect/form-controls.tsx";
+import { formatPath } from "../locations/path.ts";
+import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
+import { NeedsServerHint } from "../server/needs-server.tsx";
+import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
+import { Rows, rowStyles, Section } from "./section.tsx";
+
+type Copy = BookDetail["copies"][number];
+
+/** The book's copies; nothing when it has none, which the line of what is missing offers instead. */
+export function Copies({
+  book,
+  onLeave,
+}: {
+  book: BookDetail;
+  onLeave: () => void;
+}) {
+  const { t } = useTranslation("books");
+  const reachable = useServerReachable();
+  if (book.copies.length === 0) return null;
+  return (
+    <Section
+      title={t("copies.title")}
+      aside={
+        <TextButton
+          label={t("copies.add")}
+          disabled={!reachable}
+          onPress={() =>
+            router.push({ pathname: "/add-copy", params: { bookId: book.id } })
+          }
+        />
+      }
+    >
+      <Rows>
+        {book.copies.map((copy, index) => (
+          <CopyRow
+            key={copy.id}
+            book={book}
+            copy={copy}
+            first={index === 0}
+            reachable={reachable}
+            onLeave={onLeave}
+          />
+        ))}
+      </Rows>
+      {!reachable && <NeedsServerHint />}
+    </Section>
+  );
+}
+
+function CopyRow({
+  book,
+  copy,
+  first,
+  reachable,
+  onLeave,
+}: {
+  book: BookDetail;
+  copy: Copy;
+  first: boolean;
+  reachable: boolean;
+  onLeave: () => void;
+}) {
+  const { t } = useTranslation(["books", "loans", "common"]);
+  const format = useFormat();
+  const errorMessage = useErrorMessage();
+  const waiting = useWaitingIds();
+  const lentLoan = useLocalData(
+    (db) => listLoans(db, "lent", { copyId: copy.id }).items[0],
+  );
+  const returned = useLocalData(
+    (db) => listLoans(db, "returned", { copyId: copy.id }).items,
+  );
+  const pending = [lentLoan, ...returned].some(
+    (loan) => loan && waiting.loans.has(loan.id),
+  );
+  const remove = useMutation({
+    mutationFn: () =>
+      callServer((api) =>
+        api.books[":id"].copies[":copyId"].$delete({
+          param: { id: book.id, copyId: copy.id },
+        }),
+      ),
+    onSuccess: ({ bookKept }) => {
+      if (!bookKept) onLeave();
+      refresh();
+    },
+    onError: (error) => {
+      // Lent out on another device since the last refresh, which shows it.
+      if (errorCode(error) === "copy_lent") {
+        refresh();
+        Alert.alert(t("copies.removeLent"));
+      } else {
+        Alert.alert(errorMessage(error));
+      }
+    },
+  });
+  const confirmRemove = () =>
+    Alert.alert(
+      t("copies.removeTitle"),
+      book.copies.length === 1 && book.files.length === 0
+        ? t("copies.removeLast")
+        : t("copies.removeOne"),
+      [
+        { text: t("common:form.cancel"), style: "cancel" },
+        {
+          text: t("copies.removeSubmit"),
+          style: "destructive",
+          onPress: () => remove.mutate(),
+        },
+      ],
+    );
+
+  return (
+    <View style={[rowStyles.row, !first && rowStyles.rowLine]}>
+      <View style={rowStyles.rowText}>
+        <Text style={rowStyles.rowTitle}>
+          {copy.format ? t(`copies.formats.${copy.format}`) : t("copies.copy")}
+        </Text>
+        {copy.loan ? (
+          <Text style={styles.lent}>
+            {t("copies.lentTo", {
+              name: copy.loan.contactName,
+              date: format.day(copy.loan.startedOn),
+            })}
+          </Text>
+        ) : (
+          <Text style={rowStyles.rowDetail}>
+            {copy.location
+              ? formatPath(copy.location.path)
+              : t("copies.noLocation")}
+          </Text>
+        )}
+        {pending && <WaitingMark />}
+      </View>
+      <View style={rowStyles.actions}>
+        {lentLoan ? (
+          <RowButton
+            label={t("loans:returnedShort")}
+            accessibilityLabel={t("loans:markReturned")}
+            onPress={() =>
+              router.push({
+                pathname: "/return",
+                params: { loanId: lentLoan.id },
+              })
+            }
+          />
+        ) : (
+          <RowButton
+            label={t("loans:lend.submit")}
+            onPress={() =>
+              router.push({
+                pathname: "/lend",
+                params: { bookId: book.id, copyId: copy.id },
+              })
+            }
+          />
+        )}
+        {!copy.loan && (
+          <>
+            <RowButton
+              label={t("copies.move")}
+              disabled={!reachable}
+              onPress={() =>
+                router.push({
+                  pathname: "/move-copy",
+                  params: { bookId: book.id, copyId: copy.id },
+                })
+              }
+            />
+            <RowButton
+              label={t("copies.remove")}
+              disabled={!reachable || remove.isPending}
+              onPress={confirmRemove}
+            />
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  lent: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "500",
+    color: colors.lent,
+  },
+});

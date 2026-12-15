@@ -13,17 +13,15 @@ import {
 } from "react-native";
 import { headerActions, missingItems } from "../../data/book-actions.ts";
 import { type BookDetail, getBook } from "../../data/library.ts";
-import { listLoans } from "../../data/loans.ts";
 import { positionToOpen } from "../../data/positions.ts";
 import { removeBooks } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { RowButton, TextButton } from "../connect/form-controls.tsx";
+import { TextButton } from "../connect/form-controls.tsx";
 import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
 import { showSeriesInLibrary } from "../library/library-query.ts";
-import { formatPath } from "../locations/path.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
 import { readerDevice, useOpenFile } from "../reader/open-file.ts";
@@ -36,14 +34,13 @@ import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
-import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { Audiobook } from "./audiobook-section.tsx";
 import { BookCover } from "./book-cover.tsx";
+import { Copies } from "./copies-section.tsx";
 import { Ebooks, type EbookUpload, useEbookUpload } from "./ebook-section.tsx";
 import { useReadUnderway } from "./read-underway.ts";
-import { Rows, Section } from "./section.tsx";
+import { Section } from "./section.tsx";
 
-type Copy = BookDetail["copies"][number];
 type BookFile = BookDetail["files"][number];
 type Source = keyof typeof resources.en.books.sources;
 
@@ -517,173 +514,6 @@ function MissingLine({
   );
 }
 
-/** The book's copies; nothing when it has none, which the line of what is missing offers instead. */
-function Copies({ book, onLeave }: { book: BookDetail; onLeave: () => void }) {
-  const { t } = useTranslation("books");
-  const reachable = useServerReachable();
-  if (book.copies.length === 0) return null;
-  return (
-    <Section
-      title={t("copies.title")}
-      aside={
-        <TextButton
-          label={t("copies.add")}
-          disabled={!reachable}
-          onPress={() =>
-            router.push({ pathname: "/add-copy", params: { bookId: book.id } })
-          }
-        />
-      }
-    >
-      <Rows>
-        {book.copies.map((copy, index) => (
-          <CopyRow
-            key={copy.id}
-            book={book}
-            copy={copy}
-            first={index === 0}
-            reachable={reachable}
-            onLeave={onLeave}
-          />
-        ))}
-      </Rows>
-      {!reachable && <NeedsServerHint />}
-    </Section>
-  );
-}
-
-function CopyRow({
-  book,
-  copy,
-  first,
-  reachable,
-  onLeave,
-}: {
-  book: BookDetail;
-  copy: Copy;
-  first: boolean;
-  reachable: boolean;
-  onLeave: () => void;
-}) {
-  const { t } = useTranslation(["books", "loans", "common"]);
-  const format = useFormat();
-  const errorMessage = useErrorMessage();
-  const waiting = useWaitingIds();
-  const lentLoan = useLocalData(
-    (db) => listLoans(db, "lent", { copyId: copy.id }).items[0],
-  );
-  const returned = useLocalData(
-    (db) => listLoans(db, "returned", { copyId: copy.id }).items,
-  );
-  const pending = [lentLoan, ...returned].some(
-    (loan) => loan && waiting.loans.has(loan.id),
-  );
-  const remove = useMutation({
-    mutationFn: () =>
-      callServer((api) =>
-        api.books[":id"].copies[":copyId"].$delete({
-          param: { id: book.id, copyId: copy.id },
-        }),
-      ),
-    onSuccess: ({ bookKept }) => {
-      if (!bookKept) onLeave();
-      refresh();
-    },
-    onError: (error) => {
-      // Lent out on another device since the last refresh, which shows it.
-      if (errorCode(error) === "copy_lent") {
-        refresh();
-        Alert.alert(t("copies.removeLent"));
-      } else {
-        Alert.alert(errorMessage(error));
-      }
-    },
-  });
-  const confirmRemove = () =>
-    Alert.alert(
-      t("copies.removeTitle"),
-      book.copies.length === 1 && book.files.length === 0
-        ? t("copies.removeLast")
-        : t("copies.removeOne"),
-      [
-        { text: t("common:form.cancel"), style: "cancel" },
-        {
-          text: t("copies.removeSubmit"),
-          style: "destructive",
-          onPress: () => remove.mutate(),
-        },
-      ],
-    );
-
-  return (
-    <View style={[styles.row, !first && styles.rowLine]}>
-      <View style={styles.rowText}>
-        <Text style={styles.rowTitle}>
-          {copy.format ? t(`copies.formats.${copy.format}`) : t("copies.copy")}
-        </Text>
-        {copy.loan ? (
-          <Text style={styles.lent}>
-            {t("copies.lentTo", {
-              name: copy.loan.contactName,
-              date: format.day(copy.loan.startedOn),
-            })}
-          </Text>
-        ) : (
-          <Text style={styles.rowDetail}>
-            {copy.location
-              ? formatPath(copy.location.path)
-              : t("copies.noLocation")}
-          </Text>
-        )}
-        {pending && <WaitingMark />}
-      </View>
-      <View style={styles.actions}>
-        {lentLoan ? (
-          <RowButton
-            label={t("loans:returnedShort")}
-            accessibilityLabel={t("loans:markReturned")}
-            onPress={() =>
-              router.push({
-                pathname: "/return",
-                params: { loanId: lentLoan.id },
-              })
-            }
-          />
-        ) : (
-          <RowButton
-            label={t("loans:lend.submit")}
-            onPress={() =>
-              router.push({
-                pathname: "/lend",
-                params: { bookId: book.id, copyId: copy.id },
-              })
-            }
-          />
-        )}
-        {!copy.loan && (
-          <>
-            <RowButton
-              label={t("copies.move")}
-              disabled={!reachable}
-              onPress={() =>
-                router.push({
-                  pathname: "/move-copy",
-                  params: { bookId: book.id, copyId: copy.id },
-                })
-              }
-            />
-            <RowButton
-              label={t("copies.remove")}
-              disabled={!reachable || remove.isPending}
-              onPress={confirmRemove}
-            />
-          </>
-        )}
-      </View>
-    </View>
-  );
-}
-
 function Details({ book }: { book: BookDetail }) {
   const { t } = useTranslation(["books", "genres"]);
   const format = useFormat();
@@ -841,32 +671,6 @@ const styles = StyleSheet.create({
     color: colors.inkMuted,
     textAlign: "center",
   },
-  row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: 16,
-    rowGap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
-  // As wide as the web's, so the buttons go below where they do not fit beside.
-  rowText: { flexGrow: 1, flexBasis: 220, minWidth: 220, gap: 2 },
-  rowTitle: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  rowDetail: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  lent: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "500",
-    color: colors.lent,
-  },
-  actions: { flexDirection: "row", gap: 8 },
   details: { gap: 8 },
   detail: { flexDirection: "row", gap: 16 },
   detailLabel: {
