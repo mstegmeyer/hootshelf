@@ -122,12 +122,7 @@ export function YourReading({
       <RefusalText message={clear.error && errorMessage(clear.error)} />
       {current && (
         <View style={styles.card}>
-          <StatusBody
-            book={book}
-            current={current}
-            reachable={reachable}
-            onFinish={() => choose("read")}
-          />
+          <StatusBody book={book} current={current} reachable={reachable} />
           {data.onWishlist && <BuyLink book={book} />}
           {waiting.readings.has(current.id) && <WaitingMark />}
           <History earlier={data.earlier} />
@@ -197,12 +192,10 @@ function StatusBody({
   book,
   current,
   reachable,
-  onFinish,
 }: {
   book: BookDetail;
   current: CurrentReading;
   reachable: boolean;
-  onFinish: () => void;
 }) {
   const { t } = useTranslation("reading");
   const format = useFormat();
@@ -218,23 +211,16 @@ function StatusBody({
       return (
         <>
           <PageReached page={current.page} time={current.time} book={book} />
-          <View style={styles.actions}>
-            <View style={styles.mainAction}>
-              <RowButton
-                primary
-                label={t("book.updateProgress")}
-                onPress={() =>
-                  router.push({
-                    pathname: "/progress",
-                    params: { bookId: book.id },
-                  })
-                }
-              />
-            </View>
-            <View style={styles.otherAction}>
-              <RowButton label={t("book.finished")} onPress={onFinish} />
-            </View>
-          </View>
+          <RowButton
+            primary
+            label={t("book.updateProgress")}
+            onPress={() =>
+              router.push({
+                pathname: "/progress",
+                params: { bookId: book.id },
+              })
+            }
+          />
           <StartDate
             bookId={book.id}
             startedOn={current.startedOn}
@@ -479,9 +465,6 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   info: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  mainAction: { flexGrow: 1, flexBasis: 140 },
-  otherAction: { flexGrow: 1, flexBasis: 100 },
   dateLine: {
     flexDirection: "row",
     flexWrap: "wrap",
