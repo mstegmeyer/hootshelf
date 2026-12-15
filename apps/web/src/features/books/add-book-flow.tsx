@@ -9,6 +9,7 @@ import { invalidate } from "../../lib/query-keys";
 import { useChosenName } from "../contacts/person-picker";
 import { formatPath, locationsQuery } from "../locations/queries";
 import { resolveSeriesId } from "../series/queries";
+import type { SeriesSuggestion } from "../series/series-picker";
 import type { Staged } from "../uploads/queries";
 import { forgetUpload } from "../uploads/upload";
 import { BookCover } from "./book-cover";
@@ -28,6 +29,8 @@ const lastLocationKey = "books.lastLocation";
 export type BookPayload = Omit<BookFormValues, "sortAs"> & {
   coverUrl?: string;
   sources?: Candidate["sources"];
+  /** A series the lookup found that the library lacks: offered, not filled in. */
+  seriesSuggestion?: SeriesSuggestion;
 };
 
 type Save =
@@ -43,12 +46,14 @@ export const fromCandidate = (candidate: Candidate): BookPayload => ({
   publishedYear: candidate.publishedYear,
   language: candidate.language,
   genreId: candidate.genreId,
-  series: candidate.series
-    ? candidate.series.id
-      ? { id: candidate.series.id }
-      : { name: candidate.series.name }
-    : null,
-  seriesPosition: candidate.series?.position ?? null,
+  // Taking over a series the library lacks would create it, so only a series
+  // it already has is filled in.
+  series: candidate.series?.id ? { id: candidate.series.id } : null,
+  seriesPosition: candidate.series?.id ? candidate.series.position : null,
+  seriesSuggestion:
+    candidate.series && !candidate.series.id
+      ? { name: candidate.series.name, position: candidate.series.position }
+      : undefined,
   isbns: candidate.isbn13 ? [candidate.isbn13] : [],
   coverUrl: candidate.coverUrl ?? undefined,
   sources: candidate.sources,

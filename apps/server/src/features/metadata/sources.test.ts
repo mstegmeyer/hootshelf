@@ -93,6 +93,18 @@ describe("Open Library", () => {
       name: "Dune Chronicles",
       position: null,
     });
+    expect(withSeries(["Reclams  Universal Bibliothek  1"])).toEqual({
+      name: "Reclams Universal Bibliothek",
+      position: 1,
+    });
+    expect(withSeries(["Discworld 4.5"])).toEqual({
+      name: "Discworld",
+      position: 4.5,
+    });
+    expect(withSeries(["  Dune \t Chronicles "])).toEqual({
+      name: "Dune Chronicles",
+      position: null,
+    });
     expect(parseSeries([])).toBeNull();
   });
 

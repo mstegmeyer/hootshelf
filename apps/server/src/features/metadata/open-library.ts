@@ -59,13 +59,16 @@ const seriesPatterns = [
   /^(.+?)(?:\s*[,;]\s*|\s+)(?:#|no\.?\s*|book\s+|vol(?:ume)?\.?\s*|band\s+|bd\.?\s*)(\d+(?:\.\d+)?)\s*$/i,
   /^(.+?)\s*\(\s*(?:#|no\.?\s*|book\s+|vol(?:ume)?\.?\s*|band\s+|bd\.?\s*)?(\d+(?:\.\d+)?)\s*\)\s*$/i,
   /^(.+?)\s*;\s*(\d+(?:\.\d+)?)\s*$/,
+  /^(.+?)\s+(\d+(?:\.\d+)?)$/,
 ];
 
 /** Extracts a series name and optional position from Open Library's `series` array. */
 export function parseSeries(
   entries: string[] | undefined,
 ): { name: string; position: number | null } | null {
-  const first = entries?.map((entry) => entry.trim()).find(Boolean);
+  const first = entries
+    ?.map((entry) => entry.replace(/\s+/g, " ").trim())
+    .find(Boolean);
   if (!first) return null;
   for (const pattern of seriesPatterns) {
     const match = pattern.exec(first);

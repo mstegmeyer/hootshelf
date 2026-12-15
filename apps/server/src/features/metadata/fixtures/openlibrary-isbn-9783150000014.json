@@ -1,0 +1,30 @@
+{
+  "records": {
+    "/books/OL1M": {
+      "isbns": ["9783150000014"],
+      "data": {
+        "url": "http://openlibrary.org/books/OL1M/Werther",
+        "key": "/books/OL1M",
+        "title": "Die Leiden des jungen Werther",
+        "authors": [
+          {
+            "url": "http://openlibrary.org/authors/OL1A/Johann_Wolfgang_von_Goethe",
+            "name": "Johann Wolfgang von Goethe"
+          }
+        ],
+        "number_of_pages": 160,
+        "identifiers": {
+          "isbn_13": ["9783150000014"]
+        },
+        "publish_date": "2001"
+      },
+      "details": {
+        "bib_key": "isbn:9783150000014",
+        "details": {
+          "series": ["Reclams Universal  Bibliothek  1"]
+        }
+      }
+    }
+  },
+  "items": []
+}

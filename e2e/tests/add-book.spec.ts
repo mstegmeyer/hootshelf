@@ -440,3 +440,44 @@ test("adding a book by ISBN in German", async ({ page }) => {
     "„Der Vorleser“ wurde hinzugefügt.",
   );
 });
+
+// 9783150000014 is a recorded-style entry of Open Library alone, stating the
+// series "Reclams Universal Bibliothek", number 1.
+test("a series the library lacks is suggested, not filled in", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await lookUp(dialog, "9783150000014");
+  await expect(dialog).toContainText("Die Leiden des jungen Werther");
+
+  const series = dialog.getByRole("combobox", { name: "Series" });
+  await expect(series).toHaveValue("");
+  await expect(dialog.getByLabel("Number")).toBeDisabled();
+  await dialog
+    .getByRole("button", { name: "Reclams Universal Bibliothek" })
+    .click();
+
+  await expect(series).toHaveValue("Reclams Universal Bibliothek");
+  await expect(dialog.getByLabel("Number")).toHaveValue("1");
+  await expect(
+    dialog.getByRole("button", { name: "Reclams Universal Bibliothek" }),
+  ).toBeHidden();
+});
+
+test("a series the library has is filled in", async ({ page }) => {
+  await setupAdmin(page);
+  const created = await page.request.post("/api/v1/series", {
+    data: { name: "Reclams Universal Bibliothek" },
+  });
+  expect(created.status()).toBe(201);
+  const dialog = await openDialog(page);
+  await lookUp(dialog, "9783150000014");
+  await expect(dialog).toContainText("Die Leiden des jungen Werther");
+
+  await expect(dialog.getByRole("combobox", { name: "Series" })).toHaveValue(
+    "Reclams Universal Bibliothek",
+  );
+  await expect(dialog.getByLabel("Number")).toHaveValue("1");
+  await expect(dialog.getByText("Suggested:")).toBeHidden();
+});

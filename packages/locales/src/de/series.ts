@@ -14,4 +14,5 @@ export default {
   missingVolume: "Band {{position}} · nicht in der Bibliothek",
   exists: "Es gibt schon eine Reihe mit diesem Namen.",
   notEmpty: "Entferne zuerst alle Bücher aus dieser Reihe.",
+  suggested: "Vorschlag:",
 } satisfies Translation<"series">;

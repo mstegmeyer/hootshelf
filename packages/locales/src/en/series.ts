@@ -12,6 +12,7 @@ const series = {
   missingVolume: "Book {{position}} · not in the library",
   exists: "There is already a series with this name.",
   notEmpty: "Remove all books from this series first.",
+  suggested: "Suggested:",
 };
 
 export default series;
