@@ -10,6 +10,7 @@ import {
 import { FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { audiobookOf } from "../audiobooks/queries";
+import { resolveSeriesId } from "../series/queries";
 import {
   BookForm,
   type BookFormValues,
@@ -35,8 +36,17 @@ export function EditBookDialog({
       values: BookFormValues;
       cover: File | null;
     }) => {
+      const { series, seriesPosition, ...rest } = input.values;
+      const seriesId = await resolveSeriesId(queryClient, series);
       await unwrap(
-        api.books[":id"].$patch({ param: { id: book.id }, json: input.values }),
+        api.books[":id"].$patch({
+          param: { id: book.id },
+          json: {
+            ...rest,
+            seriesId,
+            seriesPosition: seriesId ? seriesPosition : null,
+          },
+        }),
       );
       if (input.cover) await uploadCover(book.id, input.cover);
     },
@@ -66,7 +76,12 @@ export function EditBookDialog({
       >
         <BookForm
           id={book.id}
-          initialValues={{ ...book, genreId: book.genre?.id ?? null }}
+          initialValues={{
+            ...book,
+            genreId: book.genre?.id ?? null,
+            series: book.series ? { id: book.series.id } : null,
+            seriesPosition: book.series?.position ?? null,
+          }}
           coverUrl={book.thumbnailUrl}
           withSortAs
           audiobookLength={audiobookOf(book)?.duration ?? undefined}

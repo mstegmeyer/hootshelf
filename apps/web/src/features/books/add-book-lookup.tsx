@@ -289,6 +289,10 @@ export function CandidateCard({
   const locale = i18n.resolvedLanguage;
   const language = candidate.language && format.language(candidate.language);
   const facts = [
+    candidate.series &&
+      (candidate.series.position !== null
+        ? `${candidate.series.name} #${candidate.series.position}`
+        : candidate.series.name),
     candidate.publishedYear,
     candidate.pageCount && t("page.pages", { count: candidate.pageCount }),
     language,

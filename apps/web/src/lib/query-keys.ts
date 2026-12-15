@@ -58,6 +58,10 @@ export const queryKeys = {
     all: ["genres"] as const,
   },
 
+  series: {
+    all: ["series"] as const,
+  },
+
   statistics: {
     all: ["statistics"] as const,
     members: () => ["statistics", "members"] as const,
@@ -88,6 +92,7 @@ export const invalidations = {
     queryKeys.books.all,
     queryKeys.locations.all,
     queryKeys.genres.all,
+    queryKeys.series.all,
     queryKeys.reading.all,
   ],
   /** A book was added, possibly with a borrowed loan, new contact or reading status. */
@@ -96,6 +101,7 @@ export const invalidations = {
     queryKeys.books.all,
     queryKeys.locations.all,
     queryKeys.genres.all,
+    queryKeys.series.all,
     queryKeys.reading.all,
     queryKeys.loans.all,
     queryKeys.contacts.all,
@@ -108,6 +114,7 @@ export const invalidations = {
     queryKeys.audiobooks.all,
     queryKeys.locations.all,
     queryKeys.genres.all,
+    queryKeys.series.all,
     queryKeys.reading.all,
     queryKeys.loans.all,
     queryKeys.statistics.all,
@@ -118,6 +125,7 @@ export const invalidations = {
     queryKeys.books.all,
     queryKeys.locations.all,
     queryKeys.genres.all,
+    queryKeys.series.all,
     queryKeys.reading.all,
     queryKeys.statistics.all,
   ],
@@ -145,6 +153,8 @@ export const invalidations = {
     queryKeys.books.all,
     queryKeys.statistics.all,
   ],
+  /** A series was added, renamed or deleted. */
+  series: [queryKeys.series.all, queryKeys.library.all, queryKeys.books.all],
   /** A location was renamed, moved or deleted. */
   locations: [
     queryKeys.locations.all,

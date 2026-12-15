@@ -14,6 +14,8 @@ import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { AddAudiobook, StagedAudiobookCard } from "../audiobooks/add-audiobook";
 import { GenreSelect } from "../genres/genre-select";
+import type { SeriesChoice } from "../series/queries";
+import { SeriesField } from "../series/series-picker";
 import type { Staged, StagedAudiobook } from "../uploads/queries";
 import { discardUpload, forgetUpload } from "../uploads/upload";
 import {
@@ -217,6 +219,8 @@ function AddBook({
     publishedYear: candidate.publishedYear,
     language: null,
     genreId: null,
+    series: null,
+    seriesPosition: null,
     isbns: [],
   });
 
@@ -428,6 +432,10 @@ function CandidateActions({
   const [selectedId, setSelectedId] = useState<string | null>(
     () => choices[0]?.book.id ?? null,
   );
+  const [series, setSeries] = useState<SeriesChoice | null>(payload.series);
+  const [seriesPosition, setSeriesPosition] = useState<number | null>(
+    payload.seriesPosition,
+  );
   const selectedMatch =
     choices.find((match) => match.book.id === selectedId) ?? null;
   const isExactIsbn = isbnMatchOf(matches) !== null;
@@ -464,7 +472,14 @@ function CandidateActions({
         if (selectedMatch) {
           onAddToMatch(selectedMatch, isbn13, nextIntent);
         } else {
-          onCreate(withGenre(payload, event.currentTarget), nextIntent);
+          onCreate(
+            {
+              ...withGenre(payload, event.currentTarget),
+              series,
+              seriesPosition: series ? seriesPosition : null,
+            },
+            nextIntent,
+          );
         }
       }}
       className="flex flex-col gap-5"
@@ -479,7 +494,15 @@ function CandidateActions({
         />
       )}
       {!selectedMatch && (
-        <GenreSelect name="genreId" defaultValue={defaultGenreId ?? ""} />
+        <>
+          <GenreSelect name="genreId" defaultValue={defaultGenreId ?? ""} />
+          <SeriesField
+            value={series}
+            position={seriesPosition}
+            onChange={setSeries}
+            onPositionChange={setSeriesPosition}
+          />
+        </>
       )}
       {replacesFile && file && (
         <div className="rounded-xl bg-sidebar px-3.5 py-3 text-ink-nav text-sm leading-5">

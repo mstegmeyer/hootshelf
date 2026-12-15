@@ -15,6 +15,7 @@ const fetchPage = (filters: LibraryFilters, cursor?: string) =>
         format: filters.format,
         reading: filters.reading,
         genre: filters.genre,
+        series: filters.series,
         sort: filters.sort,
         cursor,
         limit: String(pageSize),
