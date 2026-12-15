@@ -16,6 +16,7 @@ export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isLongLoan, longLoanDays } from "./loans.ts";
 export { generatePassword, passwordAlphabet } from "./password.ts";
 export { type PerDayDisplay, perDayDisplay } from "./per-day.ts";
+export { percent, reachedPercent } from "./percent.ts";
 export { averageRating, firstLine, maxReviewNote } from "./review.ts";
 export {
   latestOf,

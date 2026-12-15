@@ -1,4 +1,4 @@
-import { clock, toIsoDate } from "@hootshelf/core";
+import { clock, percent, toIsoDate } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,7 +30,7 @@ import { useSession } from "../session/session.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
-import { ProgressBar, percent } from "./book-reading.tsx";
+import { ProgressBar } from "./book-reading.tsx";
 import { canSaveProgress, beyondEnd as pastEnd } from "./progress-form.ts";
 import { useReadingRefusal } from "./refusal.ts";
 import { TimeFields } from "./time-fields.tsx";
