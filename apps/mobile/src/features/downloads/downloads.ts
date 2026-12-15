@@ -49,7 +49,7 @@ export async function downloadAutomatically(
   const started = downloadsGeneration();
   const tried = new Set<string>();
   try {
-    prepareDownloads();
+    prepareDownloads(userId);
     // Planned again before each file, so that a removal, a status change or
     // signing out during the pass counts.
     while (
