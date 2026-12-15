@@ -37,7 +37,8 @@ export type LibrarySearch = {
   genre?: string;
   /** A series's id. */
   series?: string;
-  sort?: Exclude<(typeof sorts)[number], "added">;
+  /** "added" is only kept under a series, where leaving it out means the series order. */
+  sort?: (typeof sorts)[number];
 } & AddBookSearch;
 
 const oneOf = <T extends string>(values: readonly T[], value: unknown) =>
@@ -61,6 +62,7 @@ export function parseAddBookSearch(
 export function parseLibrarySearch(
   search: Record<string, unknown>,
 ): LibrarySearch {
+  const series = text(search.series);
   return {
     q: text(search.q),
     location: text(search.location),
@@ -68,8 +70,8 @@ export function parseLibrarySearch(
     format: oneOf(formats, search.format),
     reading: oneOf(readingFilters, search.reading),
     genre: text(search.genre),
-    series: text(search.series),
-    sort: oneOf(["title", "author"] as const, search.sort),
+    series,
+    sort: oneOf(series ? sorts : (["title", "author"] as const), search.sort),
     ...parseAddBookSearch(search),
   };
 }

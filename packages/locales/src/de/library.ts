@@ -43,6 +43,7 @@ export default {
   anyGenre: "Alle Genres",
   sort: {
     label: "Sortierung",
+    series: "Nummer in der Reihe",
     added: "Zuletzt hinzugefügt",
     title: "Titel",
     author: "Autor",

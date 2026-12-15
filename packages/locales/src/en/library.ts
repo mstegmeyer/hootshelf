@@ -41,6 +41,7 @@ const library = {
   anyGenre: "Any genre",
   sort: {
     label: "Sort",
+    series: "Number in the series",
     added: "Recently added",
     title: "Title",
     author: "Author",

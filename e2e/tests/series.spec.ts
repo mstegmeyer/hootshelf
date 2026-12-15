@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
 
@@ -110,4 +111,86 @@ test("the Series field works from the keyboard and Escape closes its list first"
   await expect(dialog).toBeVisible();
   await series.press("Escape");
   await expect(dialog).toBeHidden();
+
+async function seedMiddleEarth(page: Page) {
+  await setupAdmin(page);
+  const created = await page.request.post("/api/v1/series", {
+    data: { name: "Middle-earth" },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  for (const [title, seriesPosition] of [
+    ["The Hobbit", 1],
+    ["The Fellowship of the Ring", 2],
+  ] as const) {
+    const res = await page.request.post("/api/v1/books", {
+      data: { title, seriesId: id, seriesPosition, copy: {} },
+    });
+    expect(res.status()).toBe(201);
+  }
+  await createBook(page, { title: "Dune", copy: {} });
+  return id;
+}
+
+test("searching for a series's name finds its books", async ({ page }) => {
+  await seedMiddleEarth(page);
+  await page.goto("/library");
+
+  await page.getByRole("searchbox").fill("MIDDLE-EARTH");
+  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
+  await expect(books).toHaveCount(2);
+  await expect(books).toContainText([
+    "The Fellowship of the Ring",
+    "The Hobbit",
+  ]);
+});
+
+test("the sort menu names the series order and Recently added can be chosen", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the menu is the desktop's, the phone has the sheet");
+  const id = await seedMiddleEarth(page);
+  await page.goto(`/library?series=${id}`);
+  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
+  await expect(books).toContainText(["The Hobbit", "The Fellowship"]);
+
+  await page
+    .getByRole("button", { name: "Sort: Number in the series" })
+    .click();
+  await expect(
+    page.getByRole("menuitemradio", { name: "Number in the series" }),
+  ).toBeChecked();
+  await page.getByRole("menuitemradio", { name: "Recently added" }).click();
+  await expect(page).toHaveURL(/sort=added/);
+  await expect(books).toContainText(["The Fellowship", "The Hobbit"]);
+
+  await page.getByRole("button", { name: "Sort: Recently added" }).click();
+  await page
+    .getByRole("menuitemradio", { name: "Number in the series" })
+    .click();
+  await expect(page).not.toHaveURL(/sort=/);
+  await expect(books).toContainText(["The Hobbit", "The Fellowship"]);
+});
+
+test("the sheet names the series order and Recently added can be chosen", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "the sheet is the phone's");
+  const id = await seedMiddleEarth(page);
+  await page.goto(`/library?series=${id}`);
+  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
+  await expect(books).toContainText(["The Hobbit", "The Fellowship"]);
+
+  await page.getByRole("button", { name: "Sort and filter" }).click();
+  const sortBy = page
+    .getByRole("dialog", { name: "Sort and filter" })
+    .getByRole("radiogroup", { name: "Sort by" });
+  await expect(
+    sortBy.getByRole("radio", { name: "Number in the series" }),
+  ).toBeChecked();
+  await sortBy.getByRole("radio", { name: "Recently added" }).click();
+  await expect(page).toHaveURL(/sort=added/);
+  await expect(books).toContainText(["The Fellowship", "The Hobbit"]);
 });
