@@ -232,6 +232,7 @@ export function setStatus(
           startedOn: status === "reading" ? date : null,
           endedOn: status === "abandoned" ? date : null,
           createdAt: nextCreatedAt(clock, current),
+          updatedAt: clock.now(),
         })
         .run();
     } else if (current.status !== status) {
@@ -356,6 +357,7 @@ function deleteFinalEntry(
  */
 export function finish(
   db: Db,
+  clock: Clock,
   userId: string,
   bookId: string,
   input: {
@@ -394,6 +396,8 @@ export function finish(
           bookId,
           status: "read",
           endedOn: input.date,
+          createdAt: clock.now(),
+          updatedAt: clock.now(),
         })
         .returning({ id: reading.id })
         .get().id;

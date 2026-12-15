@@ -379,7 +379,7 @@ export const readingRoutes = createRouter()
     (c) => {
       const { bookId } = c.req.valid("param");
       const { id } = c.var.user;
-      finish(c.var.db, id, bookId, c.req.valid("json"));
+      finish(c.var.db, c.var.clock, id, bookId, c.req.valid("json"));
       return c.json(getMyReading(c.var.db, id, bookId), 200);
     },
   )

@@ -91,7 +91,7 @@ describe("multi-statement write transactions", () => {
       password: "password123",
       role: "member",
     });
-    const bookId = createBook(db, member.id, { title: "Wishlist Only" });
+    const bookId = createBook(db, member.id, { title: "Wishlist Only" }, clock);
     setStatus(db, clock, member.id, bookId, "want", null);
 
     db.$client.exec(`
@@ -108,17 +108,22 @@ describe("multi-statement write transactions", () => {
   });
 
   it("rolls back copy deletion if removeCopy fails deleting an unreferenced book", async () => {
-    const { db, paths, auth } = createTestApp();
+    const { db, paths, clock, auth } = createTestApp();
     const admin = await createUser(auth, {
       name: "Admin",
       email: "admin@example.net",
       password: "password123",
       role: "admin",
     });
-    const bookId = createBook(db, admin.id, {
-      title: "Single Copy",
-      copy: { format: "paperback" },
-    });
+    const bookId = createBook(
+      db,
+      admin.id,
+      {
+        title: "Single Copy",
+        copy: { format: "paperback" },
+      },
+      clock,
+    );
     const copyRow = db
       .select({ id: copy.id })
       .from(copy)
@@ -139,14 +144,14 @@ describe("multi-statement write transactions", () => {
   });
 
   it("rolls back loan deletion if deleteLoan fails deleting an unreferenced book", async () => {
-    const { db, paths, auth } = createTestApp();
+    const { db, paths, clock, auth } = createTestApp();
     const admin = await createUser(auth, {
       name: "Admin",
       email: "admin@example.net",
       password: "password123",
       role: "admin",
     });
-    const bookId = createBook(db, admin.id, { title: "Borrowed Only" });
+    const bookId = createBook(db, admin.id, { title: "Borrowed Only" }, clock);
     const loanId = borrowBook(db, bookId, {
       contact: { name: "Lena" },
       startedOn: "2026-01-10",
@@ -170,7 +175,7 @@ describe("multi-statement write transactions", () => {
       password: "password123",
       role: "admin",
     });
-    const bookId = createBook(db, admin.id, { title: "Reading Only" });
+    const bookId = createBook(db, admin.id, { title: "Reading Only" }, clock);
     setStatus(db, clock, admin.id, bookId, "want", null);
 
     db.$client.exec(`

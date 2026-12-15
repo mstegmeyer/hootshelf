@@ -117,11 +117,18 @@ export async function seedDemo(
     description: "description" in b ? b.description : undefined,
   });
 
-  // Books are added one millisecond apart so the Library keeps this order.
+  // Each book is added one millisecond after the last so the Library keeps
+  // this order.
+  const start = clock.now();
+  let added = 0;
   const add = async (key: string, input: Parameters<typeof addBook>[2]) => {
-    const bookId = await addBook(deps, mara, input);
+    const at = start + added++;
+    const bookId = await addBook(
+      { ...deps, clock: { now: () => at } },
+      mara,
+      input,
+    );
     bookIds.set(key, bookId);
-    await new Promise((resolve) => setTimeout(resolve, 2));
     return bookId;
   };
   const idOf = (key: string) => {
@@ -198,7 +205,7 @@ export async function seedDemo(
 
   for (const member of Object.keys(finished) as Member[]) {
     for (const [key, day] of finished[member]) {
-      finish(db, people[member], idOf(key), { date: date(day) });
+      finish(db, clock, people[member], idOf(key), { date: date(day) });
       const review = reviews[member][key];
       if (review) {
         setReview(db, people[member], idOf(key), {

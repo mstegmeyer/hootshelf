@@ -750,9 +750,10 @@ export function createBook(
     copy?: CopyInput;
     sources?: string[];
   },
-  clock?: Clock,
+  clock: Clock,
 ) {
   const isbns = unique(input.isbns ?? []);
+  const at = clock.now();
   return db.transaction((tx) => {
     assertIsbnsFree(tx, isbns);
     assertLocationExists(tx, input.copy?.locationId);
@@ -772,6 +773,8 @@ export function createBook(
           }),
           sources: input.sources ?? [],
           createdBy: userId,
+          createdAt: at,
+          updatedAt: at,
         })
         .returning({ id: book.id })
         .get();
@@ -780,7 +783,12 @@ export function createBook(
       }
       if (input.copy) {
         tx.insert(copy)
-          .values({ ...input.copy, bookId: created.id, createdBy: userId })
+          .values({
+            ...input.copy,
+            bookId: created.id,
+            createdBy: userId,
+            createdAt: at,
+          })
           .run();
       }
       return created.id;
@@ -927,6 +935,7 @@ export function updateBook(
 
 export function addCopy(
   db: Db,
+  clock: Clock,
   userId: string,
   bookId: string,
   input: CopyInput,
@@ -939,7 +948,12 @@ export function addCopy(
   if (!found) throw bookNotFound();
   assertLocationExists(db, input.locationId);
   db.insert(copy)
-    .values({ ...input, bookId, createdBy: userId })
+    .values({
+      ...input,
+      bookId,
+      createdBy: userId,
+      createdAt: clock.now(),
+    })
     .run();
 }
 
