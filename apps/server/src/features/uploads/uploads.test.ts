@@ -16,6 +16,7 @@ import { testClock } from "../../test/clock.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import {
   appendPiece,
+  cachedOpened,
   createUpload,
   deleteStaleUploads,
   discardUpload,
@@ -587,5 +588,27 @@ describe("openUpload cache", () => {
       status: 404,
       code: "not_found",
     });
+  });
+});
+
+describe("the inspection cache", () => {
+  it("holds no file bytes", async () => {
+    const app = createTestApp();
+    const token = await app.setupAdmin();
+    const epub = buildEpub({ title: "Cached" });
+    const id = await app.upload(token, [{ name: "book.epub", bytes: epub }]);
+    const opened = await openUpload(app.db, app.paths, id);
+    expect(opened.kind).toBe("ebook");
+    const seen = new Set<unknown>();
+    const holdsBytes = (value: unknown): boolean => {
+      if (value instanceof Uint8Array) return value.length >= epub.length;
+      if (typeof value !== "object" || value === null || seen.has(value)) {
+        return false;
+      }
+      seen.add(value);
+      return Object.values(value).some(holdsBytes);
+    };
+    expect(cachedOpened().length).toBeGreaterThan(0);
+    expect(cachedOpened().some(holdsBytes)).toBe(false);
   });
 });

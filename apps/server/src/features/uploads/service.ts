@@ -398,6 +398,9 @@ export type Opened =
 const maxCachedUploads = 32;
 const openedCache = new Map<string, Opened>();
 
+/** What the cache holds, for tests. */
+export const cachedOpened = () => [...openedCache.values()];
+
 function cacheOpened(key: string, opened: Opened) {
   openedCache.delete(key);
   openedCache.set(key, opened);
@@ -421,7 +424,9 @@ function assertOpenedNotInLibrary(db: Db, opened: Opened) {
 /**
  * Reads what the upload holds. Refuses an upload that is not complete (409
  * `upload_incomplete`) and files the library has (409 `duplicate_file`).
- * Caches the inspected result per upload until mutated, discarded or consumed.
+ * Caches the inspected result per upload until mutated, discarded or consumed;
+ * it holds no file bytes. An import entry is the user's own folder and may
+ * change at any time, so it is read again each time.
  */
 export async function openUpload(
   db: Db,
@@ -440,7 +445,7 @@ export async function openUpload(
   let opened: Opened;
   if (found.kind === "import") {
     const entry = await importEntry(paths, found.name);
-    opened = {
+    return {
       kind: "audiobook",
       staged: await readStaged(db, paths, entry),
     };

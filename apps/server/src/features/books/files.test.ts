@@ -806,7 +806,6 @@ describe("estimating page counts", () => {
           path: join(app.paths.uploadsDir, "does-not-exist.epub"),
           size: 100,
           sha256: "deadbeef",
-          bytes: null,
           epub: {
             title: "Broken",
             authors: [],

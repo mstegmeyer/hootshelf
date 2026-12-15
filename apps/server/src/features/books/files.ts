@@ -109,8 +109,6 @@ export type Upload = {
   path: string;
   size: number;
   sha256: string;
-  /** The bytes of an EPUB, which is read to be rewritten; a PDF is copied as it is. */
-  bytes: Uint8Array | null;
   /** What the file says about the book; EPUB only. */
   epub: EpubMetadata | null;
 };
@@ -166,7 +164,6 @@ export async function inspectFile(db: Db, path: string): Promise<Upload> {
       format: "pdf",
       path,
       ...(await hashFile(path)),
-      bytes: null,
       epub: null,
     };
   } else {
@@ -184,7 +181,6 @@ export async function inspectFile(db: Db, path: string): Promise<Upload> {
       path,
       size: bytes.length,
       sha256: sha256(bytes),
-      bytes,
       epub,
     };
   }
@@ -355,13 +351,14 @@ export async function attachFile(
 
   const target = findBook(db, bookId);
   const isProtected = upload.epub?.isProtected ?? false;
+  // The EPUB is read again here, so the cached upload holds no file bytes.
   const rewritten =
-    upload.bytes && upload.format === "epub" && !isProtected
+    upload.format === "epub" && !isProtected
       ? await withMetadata(
           db,
           paths,
           bookId,
-          upload.bytes,
+          new Uint8Array(await readFile(upload.path)),
           target,
           Boolean(target.coverPath),
         )
