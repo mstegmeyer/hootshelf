@@ -21,6 +21,7 @@ import {
   startTarget,
 } from "../../data/pages.ts";
 import { reopensAtPlace } from "../../data/restore.ts";
+import { arrivedAt, relaidOut, startAnchor } from "./anchor.ts";
 import type { EngineProps, HitPage, Look, Target } from "./engine-types.ts";
 import { onCenterTap, onVisibleRange } from "./reader-support";
 
@@ -112,6 +113,19 @@ export function ReaderEngine(props: EngineProps) {
   const [mounts, setMounts] = useState(0);
   const reopened = useRef(false);
   const preferences = useMemo(() => preferencesFor(props.look), [props.look]);
+  const anchor = useRef(startAnchor<Locator>());
+  const { textSize, typeface, lineSpacing, margins, columns } = props.look;
+  const layout = `${textSize}|${typeface}|${lineSpacing}|${margins}|${columns}`;
+  const shownLayout = useRef(layout);
+
+  useEffect(() => {
+    if (shownLayout.current === layout) return;
+    shownLayout.current = layout;
+    // Readium Swift keeps its scroll offset through a relayout, which is other
+    // text; Readium Kotlin goes back to its place itself.
+    if (process.env.EXPO_OS !== "ios") return;
+    anchor.current = relaidOut(anchor.current, Date.now());
+  }, [layout]);
 
   useEffect(() => {
     const taps = onCenterTap(() => latest.current.onCenterTap());
@@ -221,6 +235,13 @@ export function ReaderEngine(props: EngineProps) {
         });
       }}
       onLocationChange={(locator) => {
+        const arrival = arrivedAt(anchor.current, locator, Date.now());
+        anchor.current = arrival.anchor;
+        if (arrival.returnTo) {
+          latest.current.onReturning();
+          view.current?.goTo(arrival.returnTo);
+          return;
+        }
         const fraction = locator.locations?.totalProgression;
         if (fraction === undefined) return;
         latest.current.onMove({
