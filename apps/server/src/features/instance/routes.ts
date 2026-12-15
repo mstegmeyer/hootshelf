@@ -61,22 +61,15 @@ export function createInstanceRoutes() {
                 description: "The formats `POST /sync/pull` supports",
               }),
               buyLink: z.boolean().openapi({
+                deprecated: true,
                 description:
-                  "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
+                  "Deprecated: read `capabilities.buyLink` instead. Still answered for apps from before `capabilities`.",
               }),
               capabilities: z
                 .object({
                   buyLink: z.boolean().openapi({
                     description:
                       "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
-                  }),
-                  audiobooks: z.boolean().openapi({
-                    description:
-                      "Whether the server supports audiobook files and tracks",
-                  }),
-                  fileHashes: z.boolean().openapi({
-                    description:
-                      "Whether `POST /sync/pull` includes content SHA-256 hashes for files and tracks",
                   }),
                 })
                 .openapi({
@@ -113,8 +106,6 @@ export function createInstanceRoutes() {
             buyLink: c.var.config.buyLink,
             capabilities: {
               buyLink: c.var.config.buyLink,
-              audiobooks: true,
-              fileHashes: true,
             },
             ...(c.var.config.demo && {
               demo: {

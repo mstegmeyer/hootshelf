@@ -8,7 +8,7 @@ export function BuyLink({ book }: { book: BookDetail }) {
   const { t } = useTranslation("reading");
   const { data: instance } = useQuery(instanceQuery);
   const isbn = book.isbns[0];
-  if (!instance?.buyLink || !isbn) return null;
+  if (!instance?.capabilities.buyLink || !isbn) return null;
   return (
     <div className="flex flex-col gap-0.5">
       <a

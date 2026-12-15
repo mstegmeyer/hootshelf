@@ -49,8 +49,6 @@ describe("instance", () => {
       buyLink: false,
       capabilities: {
         buyLink: false,
-        audiobooks: true,
-        fileHashes: true,
       },
     });
   });
@@ -62,10 +60,14 @@ describe("instance", () => {
       serverTime: at,
       capabilities: {
         buyLink: true,
-        audiobooks: true,
-        fileHashes: true,
       },
     });
+  });
+
+  it("reports only buyLink under capabilities", async () => {
+    const { request } = createTestApp();
+    const body = await (await request("/api/v1/instance")).json();
+    expect(body.capabilities).toEqual({ buyLink: true });
   });
 
   it("describes the demo accounts with DEMO=on", async () => {
