@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const read = (language: string): Record<string, string> =>
+const file = (language: string): Record<string, unknown> =>
   JSON.parse(
     readFileSync(
       new URL(`../../locales/${language}.json`, import.meta.url),
@@ -9,9 +9,18 @@ const read = (language: string): Record<string, string> =>
     ),
   );
 
+const read = (language: string) => file(language).ios as Record<string, string>;
+
 describe("iOS permission texts (locales/)", () => {
   const en = read("en");
   const de = read("de");
+
+  it("are for iOS only", () => {
+    // Top-level entries also become Android strings, and Android's release
+    // lint refuses a German string that has no default.
+    expect(Object.keys(file("en"))).toEqual(["ios"]);
+    expect(Object.keys(file("de"))).toEqual(["ios"]);
+  });
 
   it("name only Info.plist usage descriptions", () => {
     for (const key of Object.keys(en)) {
