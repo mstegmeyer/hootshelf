@@ -1,19 +1,17 @@
-import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { Rows, Section } from "../books/section.tsx";
-import { startDownload } from "../downloads/downloads.ts";
+import { downloadOrExplain, useRemoveFile } from "../downloads/actions.ts";
 import { removeDownload } from "../downloads/files.ts";
 import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
-import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
-import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { useServerReachable } from "../sync/refresh.ts";
 
 type BookFile = BookDetail["files"][number];
 
@@ -65,7 +63,6 @@ function AudiobookRow({
 }) {
   const { t } = useTranslation(["audiobooks", "common", "downloads", "sync"]);
   const format = useFormat();
-  const errorMessage = useErrorMessage();
   const fileDownload = useFileDownload(file.id, reachable);
   const { downloaded, progress } = fileDownload;
   const listen = useOpenAudiobook();
@@ -76,26 +73,8 @@ function AudiobookRow({
     format: file.format,
     size: file.size,
   };
-  const remove = useMutation({
-    mutationFn: () =>
-      callServer((api) =>
-        api.files[":fileId"].$delete({ param: { fileId: file.id } }),
-      ),
-    onSuccess: ({ bookKept }) => {
-      if (!bookKept) onLeave();
-      refresh();
-    },
-    onError: (error) => Alert.alert(errorMessage(error)),
-  });
-  const download = async () => {
-    const result = await startDownload(target);
-    if (result === "unreachable") {
-      refresh();
-      Alert.alert(t("common:errors.network"));
-    } else if (result === "refused") {
-      Alert.alert(t("common:errors.generic"));
-    }
-  };
+  const remove = useRemoveFile(file.id, onLeave);
+  const download = () => downloadOrExplain(target);
   const last = book.copies.length === 0 && book.files.length === 1;
   const confirmRemove = () =>
     Alert.alert(t("remove.title"), last ? t("remove.last") : t("remove.text"), [
