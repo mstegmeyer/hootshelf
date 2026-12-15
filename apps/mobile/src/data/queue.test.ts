@@ -748,7 +748,7 @@ describe("a page beyond the book's page count, in a longer edition", () => {
     const db = localCopy();
     await pullInto(db, h.member.api);
     const actor = { userId: h.member.id, newId: () => crypto.randomUUID() };
-    const server = { ...h.server, token: h.member.token };
+    const server = { ...h.server, token: h.member.token, userId: h.member.id };
     setReadingStatus(db, actor, {
       bookId: h.books.hobbit,
       status: "reading",
