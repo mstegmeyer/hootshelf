@@ -7,9 +7,9 @@ import {
   useId,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { useDesktop } from "../../lib/use-desktop";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
 import { searchFieldId } from "../../components/shell/shortcuts";
@@ -39,15 +39,6 @@ import { useLibrarySelection } from "./use-library-selection";
 
 const viewKey = "library.view";
 type View = "grid" | "list";
-
-const desktop = "(min-width: 48rem)";
-const subscribeDesktop = (onChange: () => void) => {
-  const query = window.matchMedia(desktop);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-};
-const useDesktop = () =>
-  useSyncExternalStore(subscribeDesktop, () => matchMedia(desktop).matches);
 
 export function LibraryPage() {
   const { t } = useTranslation("library");
