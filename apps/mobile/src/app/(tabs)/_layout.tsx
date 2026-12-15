@@ -6,6 +6,7 @@ import {
   hasTabBarAccessory,
   MiniPlayerBar,
   MiniPlayerRow,
+  useTabBarsHeight,
 } from "../../features/player/mini-player.tsx";
 import {
   restorePlayer,
@@ -23,6 +24,7 @@ export default function TabsLayout() {
     void restorePlayer();
   }, []);
   const playing = usePlayerSession() !== null;
+  const tabBarsHeight = useTabBarsHeight();
 
   return (
     <View style={{ flex: 1 }}>
@@ -75,7 +77,7 @@ export default function TabsLayout() {
         </NativeTabs.Trigger>
       </NativeTabs>
       {!hasTabBarAccessory && <MiniPlayerBar />}
-      <SnackbarHost />
+      <SnackbarHost bottom={tabBarsHeight} />
     </View>
   );
 }
