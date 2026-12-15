@@ -1,11 +1,25 @@
+import { rm, rmdir } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { and, asc, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
+import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { audioChapter, audioTrack, bookFile } from "../../db/schema.ts";
+import { removeAudiobook } from "../audiobooks/store.ts";
+import { deleteCoverFiles } from "../books/covers.ts";
+import { deleteUnreferencedBook } from "../books/service.ts";
+import { type FileFormat, fileUrl, findFile } from "./common.ts";
 
-/** Where an e-book's bytes are served; an audiobook has none, only tracks. */
-export const fileUrl = (file: { id: string; format: string }) =>
-  file.format === "audio" ? null : `/api/v1/files/${file.id}`;
+export { fileUrl };
+
+export const mediaTypes: Record<FileFormat, string> = {
+  epub: "application/epub+zip",
+  pdf: "application/pdf",
+};
+
+/** A download name like "The Name of the Rose.epub". */
+export const downloadName = (path: string) =>
+  path.slice(path.lastIndexOf("/") + 1);
 
 export const trackUrl = (fileId: string, position: number) =>
   `/api/v1/files/${fileId}/tracks/${position}`;
@@ -65,4 +79,39 @@ export function findTrack(db: Db, fileId: string, position: number) {
     .get();
   if (!found) throw new ApiError(404, "not_found", "The track does not exist");
   return found;
+}
+
+async function removeEmptyFolder(ebookDir: string, path: string) {
+  const folder = dirname(join(ebookDir, path));
+  if (folder === ebookDir) return;
+  await rmdir(folder).catch(() => {});
+}
+
+/**
+ * Deletes the file from disk (if it is still there) and from the catalogue.
+ * The book goes too when nothing else refers to it.
+ */
+export async function removeFile(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+  fileId: string,
+) {
+  const { ebookDir, audiobookDir } = paths;
+  const file = findFile(db, bookId, fileId);
+  let kept: boolean;
+  let coverPath: string | null;
+  if (file.format === "audio") {
+    await removeAudiobook(db, audiobookDir, bookId, fileId);
+    ({ kept, coverPath } = deleteUnreferencedBook(db, bookId));
+  } else {
+    await rm(join(ebookDir, file.path), { force: true });
+    await removeEmptyFolder(ebookDir, file.path);
+    ({ kept, coverPath } = db.transaction((tx) => {
+      tx.delete(bookFile).where(eq(bookFile.id, file.id)).run();
+      return deleteUnreferencedBook(tx, bookId);
+    }));
+  }
+  if (coverPath) await deleteCoverFiles(paths, coverPath);
+  return { bookKept: kept };
 }

@@ -16,11 +16,12 @@ import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import { type Db, type DbOrTx, sqliteErrorCode } from "../../db/client.ts";
-import { book, bookFile, type ebookFormats } from "../../db/schema.ts";
-import { moveAudiobook, removeAudiobook } from "../audiobooks/store.ts";
+import { book, bookFile } from "../../db/schema.ts";
+import { moveAudiobook } from "../audiobooks/store.ts";
 import {
   type AnyFileFormat,
   assertFormatFree,
+  type FileFormat,
   findFile,
   hashFile,
   safeName,
@@ -33,7 +34,7 @@ import {
   recordPending,
   temporaryPath,
 } from "../files/replacements.ts";
-import { deleteCoverFiles, readCover, saveCover } from "./covers.ts";
+import { readCover, saveCover } from "./covers.ts";
 import {
   EpubError,
   type EpubMetadata,
@@ -42,23 +43,17 @@ import {
   writeEpub,
 } from "./epub.ts";
 import { estimatePageCount, fillPageCount } from "./page-count.ts";
-import { deleteUnreferencedBook } from "./service.ts";
 
-export type FileFormat = (typeof ebookFormats)[number];
 export {
   type AnyFileFormat,
   assertFormatFree,
+  type FileFormat,
   findFile,
   safeName,
   unknownAuthorFolder,
 };
 
 export const maxFileBytes = 300 * 1024 * 1024;
-
-export const mediaTypes: Record<FileFormat, string> = {
-  epub: "application/epub+zip",
-  pdf: "application/pdf",
-};
 
 /** An e-book file as it was uploaded, before it goes into the e-book folder. */
 export type Upload = {
@@ -531,36 +526,3 @@ export async function syncFiles(
   }
   await moveAudiobook(db, audiobookDir, bookId);
 }
-
-/**
- * Deletes the file from disk (if it is still there) and from the catalogue.
- * The book goes too when nothing else refers to it.
- */
-export async function removeFile(
-  db: Db,
-  paths: Paths,
-  bookId: string,
-  fileId: string,
-) {
-  const { ebookDir, audiobookDir } = paths;
-  const file = findFile(db, bookId, fileId);
-  let kept: boolean;
-  let coverPath: string | null;
-  if (file.format === "audio") {
-    await removeAudiobook(db, audiobookDir, bookId, fileId);
-    ({ kept, coverPath } = deleteUnreferencedBook(db, bookId));
-  } else {
-    await rm(join(ebookDir, file.path), { force: true });
-    await removeEmptyFolder(ebookDir, file.path);
-    ({ kept, coverPath } = db.transaction((tx) => {
-      tx.delete(bookFile).where(eq(bookFile.id, file.id)).run();
-      return deleteUnreferencedBook(tx, bookId);
-    }));
-  }
-  if (coverPath) await deleteCoverFiles(paths, coverPath);
-  return { bookKept: kept };
-}
-
-/** A download name like "The Name of the Rose.epub". */
-export const downloadName = (path: string) =>
-  path.slice(path.lastIndexOf("/") + 1);

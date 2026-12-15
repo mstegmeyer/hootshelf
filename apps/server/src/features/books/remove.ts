@@ -3,7 +3,7 @@ import { ApiError } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book, bookFile, copy, loan } from "../../db/schema.ts";
-import { removeFile } from "./files.ts";
+import { removeFile } from "../files/service.ts";
 import { deleteBookIfUnreferenced } from "./service.ts";
 
 /**
