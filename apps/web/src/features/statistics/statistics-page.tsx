@@ -21,7 +21,7 @@ const household = "household";
 const minuteMs = 60_000;
 
 export function StatisticsPage() {
-  const { t, i18n } = useTranslation("statistics");
+  const { t } = useTranslation("statistics");
   useDocumentTitle(t("title"));
   const format = useFormat();
   const thisYear = new Date().getFullYear();
@@ -261,10 +261,7 @@ export function StatisticsPage() {
                   {stats.booksPerYear.some((y) => y.year === thisYear) &&
                     ` ${t("perYear.untilToday", {
                       year: thisYear,
-                      date: new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-                        day: "numeric",
-                        month: "long",
-                      }).format(new Date()),
+                      date: format.dayMonth(new Date()),
                     })}`}
                 </p>
               </Card>
