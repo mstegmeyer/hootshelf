@@ -65,7 +65,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 21. Phones stay upright; iPads, Android tablets and unfolded foldables (a smallest width of 600dp or more) rotate.
 22. Folding, unfolding or resizing the window with a book open keeps that book open: the book beside the list becomes a page of its own and back.
 23. With no book chosen, the right side says so. Each tab remembers its chosen book until the app closes.
-24. Beside a list, the book's "Update from the catalogue" and "Edit" sit in a row above the book and scroll with it. "Household reading" follows "Reading progress", on the left in two columns, with the copies, files and details on the right.
+24. Beside a list, the book's "Edit" sits in a row above the book and scrolls with it. "Household reading" follows "Reading progress", on the left in two columns, with the copies, files and details on the right.
 25. Every other screen and every sheet keeps its content in a centred column of at most 640 points.
 26. The tab bar stays where the system puts it: at the top on iPad, at the bottom on Android tablets.
 27. A book's automatic file is the one read last among those that open on the device, else its EPUB if not copy-protected, else its PDF. PDFs count as openable on iOS only.

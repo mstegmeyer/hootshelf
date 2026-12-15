@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Alert,
   Keyboard,
+  Pressable,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -18,11 +19,18 @@ import {
 import { type BookDetail, getBook } from "../../data/library.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { ApiError, callServer, sendFile } from "../server/call.ts";
+import {
+  ApiError,
+  callServer,
+  errorCode,
+  sendFile,
+  useErrorMessage,
+} from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { openBook } from "../shell/chosen-book.ts";
 import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useBookErrorMessage } from "./add-book-flow.ts";
@@ -31,8 +39,8 @@ import { BookFormFields, useBookForm } from "./book-form.tsx";
 import { useChooseCover } from "./cover-picker.ts";
 
 /**
- * "Edit details", as the web's edit dialog: the book's details, "Sort as"
- * and the cover image. `from` is the pathname of the Book page it was
+ * "Edit details", as the web's edit dialog: the book's details, "Sort as",
+ * the cover image and "Load details from the catalogue". `from` is the pathname of the Book page it was
  * opened from.
  */
 export function EditBookSheet() {
@@ -50,6 +58,7 @@ export function EditBookSheet() {
 function EditBook({ book, from }: { book: BookDetail; from: string }) {
   const { t } = useTranslation(["books", "common"]);
   const bookErrorMessage = useBookErrorMessage();
+  const errorMessage = useErrorMessage();
   const reachable = useServerReachable();
   const form = useBookForm({
     title: book.title,
@@ -131,6 +140,39 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
     },
   });
 
+  const reload = useMutation({
+    mutationFn: async () => {
+      await callServer((api) =>
+        api.books[":id"].lookup.$post({ param: { id: book.id } }),
+      );
+      await refresh();
+    },
+    onError: (error) => {
+      const code = errorCode(error);
+      Alert.alert(
+        code === "metadata_not_found"
+          ? t("update.notFound")
+          : code === "metadata_unavailable"
+            ? t("lookup.unavailable")
+            : errorMessage(error),
+      );
+    },
+  });
+  // It replaces what people may have corrected by hand. The sheet closes, as
+  // saving the form would bring the old details back; a sheet closed
+  // meanwhile must not take the book's page with it, hence the callback here.
+  const confirmReload = () =>
+    Alert.alert(t("update.title"), t("update.text"), [
+      { text: t("common:form.cancel"), style: "cancel" },
+      {
+        text: t("update.submit"),
+        onPress: () =>
+          reload.mutate(undefined, { onSuccess: () => router.back() }),
+      },
+    ]);
+  const busy = save.isPending || reload.isPending;
+  const reloadDisabled = !reachable || busy;
+
   return (
     <>
       {/* The form's heading is the title; without one the bar shows the route's name. */}
@@ -141,12 +183,12 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
         </Toolbar.Button>
       </Toolbar>
       <Toolbar placement="right">
-        <Toolbar.View hidden={!save.isPending}>
+        <Toolbar.View hidden={!busy}>
           <ActivityIndicator color={colors.inkMuted} />
         </Toolbar.View>
         <Toolbar.Button
           variant="done"
-          hidden={save.isPending}
+          hidden={busy}
           disabled={!form.complete || !reachable}
           onPress={() => save.mutate()}
         >
@@ -192,6 +234,31 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
             />
           </View>
         </View>
+        {/* The catalogues are asked by the saved ISBNs. */}
+        {book.isbns.length > 0 && (
+          <View style={styles.catalogue}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("update.action")}
+              accessibilityHint={t("update.hint")}
+              accessibilityState={{ disabled: reloadDisabled }}
+              disabled={reloadDisabled}
+              onPress={confirmReload}
+              style={({ pressed }) => [
+                styles.reload,
+                (pressed || reloadDisabled) && styles.dimmed,
+              ]}
+            >
+              <PlatformSymbol
+                name="arrow.clockwise"
+                size={18}
+                color={colors.accent}
+              />
+              <Text style={styles.reloadLabel}>{t("update.action")}</Text>
+            </Pressable>
+            <Text style={styles.hint}>{t("update.hint")}</Text>
+          </View>
+        )}
       </ScrollView>
     </>
   );
@@ -213,4 +280,18 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.ink,
   },
+  catalogue: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    paddingTop: 8,
+  },
+  reload: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },
+  reloadLabel: {
+    flexShrink: 1,
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.accent,
+  },
+  dimmed: { opacity: 0.5 },
+  hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
 });
