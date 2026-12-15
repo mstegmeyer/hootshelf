@@ -3,7 +3,7 @@ import type { BookDetail } from "./queries";
 
 /**
  * The right-hand column of the book page. Below the widest layout the
- * column dissolves, and "Your reading" and "Household" follow the header,
+ * column dissolves, and "Reading progress" and "Household" follow the header,
  * above the copies and files.
  */
 export function BookAside({ book }: { book: BookDetail }) {

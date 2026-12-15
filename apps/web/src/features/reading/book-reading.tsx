@@ -46,7 +46,7 @@ type Status = (typeof statuses)[number];
 const cardTitle =
   "font-semibold text-ink-muted text-xs uppercase leading-[18px] tracking-[0.06em] md:leading-4";
 
-/** The "Your reading" card of the book page. */
+/** The "Reading progress" card of the book page. */
 export function YourReading({ book }: { book: BookDetail }) {
   const { t } = useTranslation("reading");
   const errorMessage = useErrorMessage();
