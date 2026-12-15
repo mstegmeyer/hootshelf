@@ -2,7 +2,7 @@ import type { resources } from "@hootshelf/locales";
 import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams, usePathname } from "expo-router";
 import { Fragment } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import {
   Alert,
   Pressable,
@@ -23,6 +23,7 @@ import { Audiobook } from "../audiobooks/audiobook-section.tsx";
 import { RowButton, TextButton } from "../connect/form-controls.tsx";
 import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
+import { showSeriesInLibrary } from "../library/library-query.ts";
 import { formatPath } from "../locations/path.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
@@ -30,6 +31,7 @@ import { readerDevice, useOpenFile } from "../reader/open-file.ts";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { useSession } from "../session/session.ts";
 import { readableColumn, twoColumnMinWidth } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
@@ -75,7 +77,8 @@ export function BookPage({
 }) {
   const { t } = useTranslation("books");
   const twoColumns = usePaneWidth() >= twoColumnMinWidth;
-  const book = useLocalData((db) => getBook(db, id));
+  const userId = useSession().user?.id ?? "";
+  const book = useLocalData((db) => getBook(db, id, userId));
   const miniInset = useMiniPlayerInset();
 
   if (!book) {
@@ -255,6 +258,7 @@ function BookHeader({ book }: { book: BookDetail }) {
             <Text style={styles.subtitle}>{book.subtitle}</Text>
           )}
           <Text style={styles.authors}>{book.authors.join(", ")}</Text>
+          {book.series && <SeriesLine series={book.series} />}
           {facts.length > 0 && (
             <Text style={styles.facts}>{facts.join(" · ")}</Text>
           )}
@@ -265,6 +269,47 @@ function BookHeader({ book }: { book: BookDetail }) {
         <Text style={styles.description}>{book.description}</Text>
       )}
     </View>
+  );
+}
+
+/**
+ * "Book 2 of Harry Potter", as the web's, which opens the Library with that
+ * series's books by number. The whole line is the target, reaching beyond
+ * it, as the name alone would be too small to tap.
+ */
+function SeriesLine({ series }: { series: NonNullable<BookDetail["series"]> }) {
+  const { t } = useTranslation("series");
+  const name = <Text style={styles.seriesName} />;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      hitSlop={{ top: 12, bottom: 12 }}
+      onPress={() => {
+        showSeriesInLibrary(series.id);
+        // Back to the Library's list, also from another tab; beside that
+        // list, where the book may be shown, this stays where it is.
+        router.dismissTo("/");
+      }}
+      style={({ pressed }) => pressed && styles.pressed}
+    >
+      <Text style={styles.series}>
+        {series.position !== null ? (
+          <Trans
+            t={t}
+            i18nKey="bookOf"
+            values={{ position: series.position, name: series.name }}
+            components={{ 1: name }}
+          />
+        ) : (
+          <Trans
+            t={t}
+            i18nKey="partOf"
+            values={{ name: series.name }}
+            components={{ 1: name }}
+          />
+        )}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -762,6 +807,8 @@ const styles = StyleSheet.create({
   },
   subtitle: { fontSize: 16, lineHeight: 24, color: colors.inkMuted },
   authors: { fontSize: 16, lineHeight: 22, color: colors.ink },
+  series: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  seriesName: { fontWeight: "500", color: colors.accent },
   facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   mainActions: { gap: 6 },
   mainButtons: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

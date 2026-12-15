@@ -2,7 +2,7 @@ import { normalizeIsbn } from "@hootshelf/core";
 import { FlashList } from "@shopify/flash-list";
 import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
@@ -14,6 +14,7 @@ import {
   suggestBooks,
 } from "../../data/library.ts";
 import { listLocations } from "../../data/locations.ts";
+import { listSeries } from "../../data/series.ts";
 import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
@@ -77,6 +78,12 @@ function LibraryGrid() {
   const reachable = useServerReachable();
   const trimmedQuery = query.q?.trim() ?? "";
 
+  // A book's series line ends the search from outside this screen. Typing
+  // the field empty leaves "", which must not reach back into the field.
+  useEffect(() => {
+    if (query.q === undefined) searchBar.current?.clearText();
+  }, [query.q]);
+
   const clearSearchAndFilters = () => {
     searchBar.current?.clearText();
     changeLibraryQuery({
@@ -86,6 +93,7 @@ function LibraryGrid() {
       format: undefined,
       reading: undefined,
       genre: undefined,
+      series: undefined,
       sort: undefined,
     });
   };
@@ -239,11 +247,15 @@ function Suggestions({ q, userId }: { q: string; userId: string }) {
   );
 }
 
-/** "All", the top-level places, the nested place chosen, "Lent out", "E-books". */
+/**
+ * The series chosen, first so that it shows without scrolling, "All", the
+ * top-level places, the nested place chosen, "Lent out", "E-books".
+ */
 function Pills({ query, total }: { query: LibraryQuery; total: number }) {
   const { t } = useTranslation("library");
   const locations = useLocalData(listLocations);
   const selected = locations.find((node) => node.id === query.locationId);
+  const series = useLocalData(listSeries).find((s) => s.id === query.series);
   const toggle = <K extends "availability" | "format">(
     key: K,
     value: NonNullable<LibraryQuery[K]>,
@@ -255,6 +267,13 @@ function Pills({ query, total }: { query: LibraryQuery; total: number }) {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.pills}
     >
+      {series && (
+        <Pill
+          label={series.name}
+          pressed
+          onPress={() => changeLibraryQuery({ series: undefined })}
+        />
+      )}
       <Pill
         label={t("all")}
         count={total}

@@ -43,6 +43,7 @@ import {
   member,
   reading,
   readingProgress,
+  series,
 } from "./schema.ts";
 
 type Api = ReturnType<typeof createApi>;
@@ -57,6 +58,7 @@ export type LibrarySummary = InferResponseType<
   200
 >;
 export type BookDetail = InferResponseType<Api["books"][":id"]["$get"], 200>;
+type SeriesBook = NonNullable<BookDetail["series"]>["books"][number];
 /** The filters and sort of `GET /books`, without paging. */
 export type LibraryQuery = Omit<
   InferRequestType<Api["books"]["$get"]>["query"],
@@ -92,6 +94,14 @@ function searchCondition(q: string) {
   const conditions = [
     folded ? contains(book.foldedSearchText, folded) : sql`0`,
   ];
+  // A subquery rather than a join, so the suggestions need none.
+  if (folded) {
+    conditions.push(
+      exists(
+        sql`(select 1 from ${series} where ${series.id} = ${book.seriesId} and ${contains(series.foldedName, folded)})`,
+      ),
+    );
+  }
   const compact = q.replace(/[\s-]/g, "").toUpperCase();
   if (/^\d+X?$/.test(compact)) {
     const isbn = normalizeIsbn(compact) ?? compact;
@@ -106,6 +116,14 @@ function searchCondition(q: string) {
 
 const currentReadingStatus = (userId: string) =>
   sql`(select ${reading.status} from ${reading} where ${reading.userId} = ${userId} and ${reading.bookId} = ${book.id} order by ${reading.createdAt} desc, ${reading.id} desc limit 1)`;
+
+/** By number in the series, those without one last. */
+const seriesOrder = [
+  asc(sql`(${book.seriesPosition} is null)`),
+  asc(sql`coalesce(${book.seriesPosition}, 0)`),
+  asc(book.foldedTitle),
+  asc(book.id),
+];
 
 const orders = {
   added: [desc(book.createdAt), desc(book.id)],
@@ -131,6 +149,9 @@ const libraryColumns = {
   ebook: sql`${hasEbook}`.mapWith(Boolean),
   audiobook: sql`${hasAudiobook}`.mapWith(Boolean),
   genre: genreRef,
+  seriesId: book.seriesId,
+  seriesName: series.name,
+  seriesPosition: book.seriesPosition,
 };
 
 /**
@@ -193,13 +214,19 @@ export function listLibrary(
   }
   if (query.genre === "none") conditions.push(isNull(book.genreId));
   else if (query.genre) conditions.push(eq(book.genreId, query.genre));
+  if (query.series) conditions.push(eq(book.seriesId, query.series));
 
   const rows = db
     .select(libraryColumns)
     .from(book)
     .leftJoin(genre, eq(genre.id, book.genreId))
+    .leftJoin(series, eq(series.id, book.seriesId))
     .where(and(...conditions))
-    .orderBy(...orders[query.sort ?? "added"])
+    .orderBy(
+      ...(query.series && !query.sort
+        ? seriesOrder
+        : orders[query.sort ?? "added"]),
+    )
     .all();
 
   const items = toLibraryItems(db, userId, rows, locations);
@@ -234,6 +261,7 @@ export function suggestBooks(
     .select(libraryColumns)
     .from(book)
     .leftJoin(genre, eq(genre.id, book.genreId))
+    .leftJoin(series, eq(series.id, book.seriesId))
     .where(inArray(book.id, ids))
     .all();
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -254,6 +282,9 @@ function toLibraryItems(
     ebook: boolean;
     audiobook: boolean;
     genre: { id: string; key: string | null; name: string | null } | null;
+    seriesId: string | null;
+    seriesName: string | null;
+    seriesPosition: number | null;
   }[],
   locations = loadLocations(db),
 ): LibraryItem[] {
@@ -281,7 +312,14 @@ function toLibraryItems(
       ebook: row.ebook,
       audiobook: row.audiobook,
       genre: row.genre,
-      series: null,
+      series:
+        row.seriesId && row.seriesName
+          ? {
+              id: row.seriesId,
+              name: row.seriesName,
+              position: row.seriesPosition,
+            }
+          : null,
       availability:
         own.length > 0 && !available ? ("lent" as const) : ("shelf" as const),
       locationPath: available?.locationId
@@ -312,13 +350,27 @@ export function librarySummary(db: LocalDb): LibrarySummary {
   };
 }
 
-/** The book with its copies and files; null where the API answers 404. */
-export function getBook(db: LocalDb, id: string): BookDetail | null {
+/**
+ * The book with its copies and files; null where the API answers 404.
+ * `userId` is whose reading status the books of its series show; without it
+ * they show none, which suits the screens that do not show them.
+ */
+export function getBook(
+  db: LocalDb,
+  id: string,
+  userId = "",
+): BookDetail | null {
   const row = db
-    .select({ book, createdByName: member.name, genre: genreRef })
+    .select({
+      book,
+      createdByName: member.name,
+      genre: genreRef,
+      seriesName: series.name,
+    })
     .from(book)
     .leftJoin(member, eq(member.id, book.createdBy))
     .leftJoin(genre, eq(genre.id, book.genreId))
+    .leftJoin(series, eq(series.id, book.seriesId))
     .where(eq(book.id, id))
     .get();
   if (!row) return null;
@@ -343,6 +395,28 @@ export function getBook(db: LocalDb, id: string): BookDetail | null {
     .where(eq(bookFile.bookId, id))
     .all();
   const b = row.book;
+  const seriesDetail =
+    b.seriesId && row.seriesName
+      ? {
+          id: b.seriesId,
+          name: row.seriesName,
+          position: b.seriesPosition,
+          books: db
+            .select({
+              id: book.id,
+              title: book.title,
+              position: book.seriesPosition,
+              inLibrary: sql`${ownedBook}`.mapWith(Boolean),
+              myStatus: sql<
+                SeriesBook["myStatus"]
+              >`${currentReadingStatus(userId)}`,
+            })
+            .from(book)
+            .where(eq(book.seriesId, b.seriesId))
+            .orderBy(...seriesOrder)
+            .all(),
+        }
+      : null;
   return {
     id: b.id,
     title: b.title,
@@ -355,7 +429,7 @@ export function getBook(db: LocalDb, id: string): BookDetail | null {
     publishedYear: b.publishedYear,
     language: b.language,
     genre: row.genre,
-    series: null,
+    series: seriesDetail,
     isbns: identifiers.map((i) => i.isbn13),
     ...coverUrls(b.id, b.coverPath),
     sources: b.sources,
