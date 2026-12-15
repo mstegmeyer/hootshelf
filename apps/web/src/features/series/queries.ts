@@ -20,25 +20,50 @@ export const seriesQuery = queryOptions({
   queryFn: fetchSeries,
 });
 
+/** The series fields for `POST /books` and `PATCH /books/{id}`. */
+export type SeriesPayload =
+  | {
+      seriesId: string | null;
+      seriesName?: undefined;
+      seriesPosition: number | null;
+    }
+  | { seriesId?: undefined; seriesName: string; seriesPosition: number | null };
+
 /**
- * Turns a `SeriesChoice` into a series id, matching an existing series with
- * the same folded name or creating one when needed.
+ * Turns a `SeriesChoice` and position into the fields for `POST /books` and
+ * `PATCH /books/{id}`. Matches an existing series by folded name so its id is
+ * sent when known; otherwise sends `seriesName` so the server creates it in
+ * the same transaction as the book.
  */
-export async function resolveSeriesId(
-  queryClient: QueryClient,
+export function seriesPayload(
+  existing: readonly Pick<Series, "id" | "name">[],
   choice: SeriesChoice | null | undefined,
-): Promise<string | null> {
-  if (!choice) return null;
-  if ("id" in choice) return choice.id;
+  position: number | null,
+): SeriesPayload {
+  if (!choice) return { seriesId: null, seriesPosition: null };
+  if ("id" in choice) return { seriesId: choice.id, seriesPosition: position };
   const trimmed = choice.name.trim();
-  if (!trimmed) return null;
-  const existing = await queryClient.ensureQueryData(seriesQuery);
+  if (!trimmed) return { seriesId: null, seriesPosition: null };
   const folded = fold(trimmed);
   const match = existing.find((s) => fold(s.name) === folded);
-  if (match) return match.id;
-  const created = await unwrap(api.series.$post({ json: { name: trimmed } }));
-  await queryClient.invalidateQueries({ queryKey: queryKeys.series.all });
-  return created.id;
+  if (match) return { seriesId: match.id, seriesPosition: position };
+  return { seriesName: trimmed, seriesPosition: position };
+}
+
+/**
+ * Resolves a `SeriesChoice` against the cached or fetched series list, without
+ * creating a series ahead of saving the book.
+ */
+export async function resolveSeriesPayload(
+  queryClient: QueryClient,
+  choice: SeriesChoice | null | undefined,
+  position: number | null,
+): Promise<SeriesPayload> {
+  if (!choice || "id" in choice || !choice.name.trim()) {
+    return seriesPayload([], choice, position);
+  }
+  const existing = await queryClient.ensureQueryData(seriesQuery);
+  return seriesPayload(existing, choice, position);
 }
 
 /**

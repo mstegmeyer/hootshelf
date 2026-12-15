@@ -10,7 +10,7 @@ import {
 import { FormError } from "../../components/ui/field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { audiobookOf } from "../audiobooks/queries";
-import { resolveSeriesId } from "../series/queries";
+import { resolveSeriesPayload } from "../series/queries";
 import {
   BookForm,
   type BookFormValues,
@@ -37,14 +37,17 @@ export function EditBookDialog({
       cover: File | null;
     }) => {
       const { series, seriesPosition, ...rest } = input.values;
-      const seriesId = await resolveSeriesId(queryClient, series);
+      const seriesFields = await resolveSeriesPayload(
+        queryClient,
+        series,
+        seriesPosition,
+      );
       await unwrap(
         api.books[":id"].$patch({
           param: { id: book.id },
           json: {
             ...rest,
-            seriesId,
-            seriesPosition: seriesId ? seriesPosition : null,
+            ...seriesFields,
           },
         }),
       );
