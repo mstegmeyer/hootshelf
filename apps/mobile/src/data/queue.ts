@@ -2,7 +2,8 @@
 // once and kept as an intent that sync.ts turns into the API call that makes
 // it on the server. The local
 // effect follows the rules of apps/server/src/features/reading/service.ts,
-// features/loans/service.ts and features/books/service.ts with the same ids, so once the server accepted a
+// features/loans/service.ts, features/books/service.ts and
+// features/books/remove.ts with the same ids, so once the server accepted a
 // change, the next pull brings the rows the phone already shows.
 
 import {
@@ -21,14 +22,18 @@ import {
   eq,
   gte,
   inArray,
+  isNotNull,
   isNull,
   or,
 } from "drizzle-orm";
 import type { InferRequestType } from "hono/client";
 import type { createApi } from "./api.ts";
 import {
+  audioChapter,
+  audioTrack,
   book,
   bookFile,
+  bookIdentifier,
   type ChangeKind,
   contact,
   copy,
@@ -53,6 +58,7 @@ type ApiBodies = {
   lend: InferRequestType<Api["loans"]["lent"]["$post"]>["json"];
   return: InferRequestType<Api["loans"][":id"]["return"]["$post"]>["json"];
   pageCount: InferRequestType<Api["books"][":id"]["$patch"]>["json"];
+  remove: InferRequestType<Api["books"]["remove"]["$post"]>["json"];
 };
 
 type ReadingStatus = (typeof reading.$inferSelect)["status"];
@@ -114,6 +120,7 @@ type Intents = {
   } & ApiBodies["lend"];
   return: { loanId: string; endedOn: string } & ApiBodies["return"];
   pageCount: { bookId: string; pageCount: number } & ApiBodies["pageCount"];
+  remove: { bookIds: string[] } & ApiBodies["remove"];
 };
 
 type About = { bookId: string; title: string };
@@ -142,6 +149,8 @@ type Refs = {
   lend: About & { loanId: string; contactName: string; contactId?: string };
   return: About & { loanId: string; contactName: string };
   pageCount: About;
+  /** The first of the books, and how many there are. */
+  remove: About & { count: number };
 };
 
 type NewChange = {
@@ -1157,6 +1166,63 @@ export function returnLoan(
   });
 }
 
+/** The tables removing books writes to. */
+const removedTables: (typeof queuedChange.$inferSelect)["tables"] = [
+  "book",
+  "bookIdentifier",
+  "copy",
+  "bookFile",
+  "audioTrack",
+  "audioChapter",
+];
+
+/** A loan of one of the household's copies of the books that is not returned. */
+const lentAmong = (db: LocalDb, bookIds: string[]) =>
+  db
+    .select({ bookId: loan.bookId })
+    .from(loan)
+    .where(
+      and(
+        inArray(loan.bookId, bookIds),
+        isNull(loan.endedOn),
+        // A lent copy; a borrowed book has no copy of ours.
+        isNotNull(loan.copyId),
+      ),
+    )
+    .get();
+
+/**
+ * Removes every copy and file of the books, as the server's `removeBooks`:
+ * a book that nobody has read or borrowed is deleted, the others stay in the
+ * reading histories. Refused whole when a copy of one of them is lent out.
+ */
+export function removeBooks(
+  db: LocalDb,
+  actor: Actor,
+  input: { bookIds: string[] },
+) {
+  const ids = [...new Set(input.bookIds)];
+  check(ids.length >= 1 && ids.length <= 500);
+  enqueue(db, actor, (tx) => {
+    const found = ids.map((id) => requireBook(tx, id));
+    if (lentAmong(tx, ids)) throw new LocalRefusal("copy_lent");
+    const [first] = found;
+    if (!first) throw new LocalRefusal("not_found");
+    return {
+      kind: "remove",
+      intent: { bookIds: ids },
+      tables: removedTables,
+      refs: { bookId: first.id, title: first.title, count: ids.length },
+      // A return still waiting is what freed a copy.
+      dependsOn: lastWaiting(
+        tx,
+        actor.userId,
+        (c) => c.kind === "return" && ids.includes(c.refs.bookId),
+      ),
+    };
+  });
+}
+
 // The apply functions follow the server's rules step by step. Where the
 // server would refuse, or the change is already in the data, they change
 // nothing: running them again is always safe, and a change that no longer
@@ -1518,6 +1584,47 @@ function applyPageCount(db: LocalDb, { intent }: Of<"pageCount">) {
     .run();
 }
 
+/** Whether a read-through or a loan, returned or not, names the book. */
+const isInHistories = (db: LocalDb, bookId: string) =>
+  !!db
+    .select({ id: reading.id })
+    .from(reading)
+    .where(eq(reading.bookId, bookId))
+    .get() ||
+  !!db.select({ id: loan.id }).from(loan).where(eq(loan.bookId, bookId)).get();
+
+/**
+ * The server's rule for removing books: nothing when one is unknown or has a
+ * copy lent out; otherwise their copies and files go, and each book nobody
+ * has read or borrowed goes with its ISBNs.
+ */
+function applyRemove(db: LocalDb, { intent }: Of<"remove">) {
+  const ids = intent.bookIds;
+  const known = db
+    .select({ id: book.id })
+    .from(book)
+    .where(inArray(book.id, ids))
+    .all();
+  if (known.length !== new Set(ids).size || lentAmong(db, ids)) return;
+  const files = db
+    .select({ id: bookFile.id })
+    .from(bookFile)
+    .where(inArray(bookFile.bookId, ids))
+    .all()
+    .map((file) => file.id);
+  if (files.length > 0) {
+    db.delete(audioTrack).where(inArray(audioTrack.fileId, files)).run();
+    db.delete(audioChapter).where(inArray(audioChapter.fileId, files)).run();
+    db.delete(bookFile).where(inArray(bookFile.id, files)).run();
+  }
+  db.delete(copy).where(inArray(copy.bookId, ids)).run();
+  for (const id of ids) {
+    if (isInHistories(db, id)) continue;
+    db.delete(bookIdentifier).where(eq(bookIdentifier.bookId, id)).run();
+    db.delete(book).where(eq(book.id, id)).run();
+  }
+}
+
 function applyChange(db: LocalDb, change: Change) {
   switch (change.kind) {
     case "status":
@@ -1536,6 +1643,8 @@ function applyChange(db: LocalDb, change: Change) {
       return applyReturn(db, change);
     case "pageCount":
       return applyPageCount(db, change);
+    case "remove":
+      return applyRemove(db, change);
   }
 }
 
@@ -1760,7 +1869,7 @@ export function waitingIds(db: LocalDb) {
         change.tables.some((table) => !pulled.has(table)),
     );
   for (const { kind, refs } of unconfirmed) {
-    if (kind === "pageCount") continue;
+    if (kind === "pageCount" || kind === "remove") continue;
     if (kind === "lend" || kind === "return") {
       ids.loans.add(refs.loanId);
       continue;
@@ -1780,7 +1889,9 @@ type Attempt =
   | { kind: "reopen"; status: Reopened }
   | { kind: "review" }
   | { kind: "lend" | "return"; contactName: string; date: string }
-  | { kind: "pageCount"; pageCount: number };
+  | { kind: "pageCount"; pageCount: number }
+  /** `count`: how many books, the one named among them. */
+  | { kind: "remove"; count: number };
 
 /** A change the server refused, as the "Not sent" list shows it. */
 export type RefusedChange = Attempt & {
@@ -1829,6 +1940,8 @@ function attemptOf(change: Change): Attempt {
       };
     case "pageCount":
       return { kind: "pageCount", pageCount: change.intent.pageCount };
+    case "remove":
+      return { kind: "remove", count: change.refs.count };
   }
 }
 

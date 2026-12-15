@@ -15,6 +15,7 @@ import { headerActions, missingItems } from "../../data/book-actions.ts";
 import { type BookDetail, getBook } from "../../data/library.ts";
 import { listLoans } from "../../data/loans.ts";
 import { positionToOpen } from "../../data/positions.ts";
+import { removeBooks } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -33,6 +34,7 @@ import { readableColumn, twoColumnMinWidth } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BookCover } from "./book-cover.tsx";
 import { Ebooks, type EbookUpload, useEbookUpload } from "./ebook-section.tsx";
@@ -47,7 +49,8 @@ type Source = keyof typeof resources.en.books.sources;
  * A book of the Library, read from the phone's copy, in the order of the
  * web's book page at phone width: what you can do with it under its title,
  * then your and the household's reading, then its copies and files. Reading
- * status and progress, lending and returning work offline; editing, covers,
+ * status and progress, lending, returning and removing the book from the
+ * library work offline; editing, covers,
  * copies, e-book files, the start date and clearing the status need the
  * server.
  */
@@ -406,6 +409,7 @@ function BookContents({
       <Audiobook book={book} onLeave={onLeave} />
       <MissingLine book={book} ebookUpload={ebookUpload} />
       <Details book={book} />
+      <RemoveBook book={book} onLeave={onLeave} />
     </>
   );
 }
@@ -678,11 +682,69 @@ function Details({ book }: { book: BookDetail }) {
   );
 }
 
+/**
+ * "Remove from library…": asks as the web does, then removes the book with
+ * all its copies and files, offline too. A book somebody has read or
+ * borrowed stays in the reading histories.
+ */
+function RemoveBook({
+  book,
+  onLeave,
+}: {
+  book: BookDetail;
+  onLeave: () => void;
+}) {
+  const { t } = useTranslation(["books", "common"]);
+  const format = useFormat();
+  const copies = book.copies.length;
+  const ebook = book.files.some((file) => file.format !== "audio");
+  const audiobook = book.files.some((file) => file.format === "audio");
+  const what = [
+    copies > 0 && t("remove.copies", { count: copies }),
+    ebook && t("remove.ebooks", { count: 1 }),
+    audiobook && t("remove.audiobooks", { count: 1 }),
+  ].filter((part): part is string => Boolean(part));
+  const summary = [
+    t("remove.summary", { count: 1 }),
+    what.length > 0 && t("remove.with", { what: format.list(what) }),
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const remove = () => {
+    const refused = saveChange((db, actor) =>
+      removeBooks(db, actor, { bookIds: [book.id] }),
+    );
+    if (refused === "copy_lent") {
+      Alert.alert(t("remove.lent", { title: book.title }));
+    } else {
+      // Removed, or already gone from the copy.
+      onLeave();
+    }
+  };
+  const confirm = () =>
+    Alert.alert(
+      t("remove.title", { count: 1 }),
+      `${summary}\n\n${t("remove.history")}`,
+      [
+        { text: t("common:form.cancel"), style: "cancel" },
+        { text: t("remove.submit"), style: "destructive", onPress: remove },
+      ],
+    );
+
+  return (
+    <View style={styles.remove}>
+      <TextButton label={t("remove.action")} danger onPress={confirm} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, gap: 24 },
   singleColumn: { ...readableColumn, gap: 24 },
   columns: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
   column: { flex: 1, gap: 24 },
+  remove: { alignItems: "flex-start" },
   paneButtons: {
     flexDirection: "row",
     justifyContent: "flex-end",

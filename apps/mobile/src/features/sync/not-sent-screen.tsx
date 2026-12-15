@@ -173,10 +173,14 @@ function attempt(
       });
     case "pageCount":
       return t("notSent.attempts.pageCount", { count: change.pageCount });
+    case "remove":
+      return change.count > 1
+        ? t("notSent.attempts.removeWith", { count: change.count - 1 })
+        : t("notSent.attempts.remove");
   }
 }
 
-// The codes the server answers these seven requests with. Where one code has
+// The codes the server answers these eight requests with. Where one code has
 // several causes, the kind of change tells which it was. `conflict` and
 // `bad_request` stand for several rules on servers before 1.0.
 function reason(
@@ -203,6 +207,9 @@ function reason(
     case "ends_before_start":
       return t("notSent.reasons.badRequest.returnDate");
     case "copy_lent":
+      return change.kind === "remove"
+        ? t("notSent.reasons.removeLent", { count: change.count })
+        : t("notSent.reasons.copy_lent");
     case "reading_changed":
     case "conflict":
     case "demo_locked":
