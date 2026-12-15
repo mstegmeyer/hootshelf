@@ -1,5 +1,6 @@
 import { and, asc, count, eq, notInArray } from "drizzle-orm";
 import { createApi } from "./api.ts";
+import { createRunSlots, isTransient } from "./run-slot.ts";
 import {
   bookFile,
   type LocalDb,
@@ -65,29 +66,6 @@ export type PositionSyncOptions = {
   now?: () => number;
 };
 
-type Slot = {
-  current: Promise<PositionSync>;
-  /** The one further run that every call during `current` shares. */
-  next?: Promise<PositionSync>;
-  nextServer?: Server;
-};
-
-const slots = new WeakMap<LocalDb, Slot>();
-
-function startRun(
-  db: LocalDb,
-  server: Server,
-  options: PositionSyncOptions,
-): Slot {
-  const slot: Slot = { current: runOnce(db, server, options) };
-  slots.set(db, slot);
-  const settle = () => {
-    if (slots.get(db) === slot && !slot.next) slots.delete(db);
-  };
-  slot.current.then(settle, settle);
-  return slot;
-}
-
 /**
  * Fetches what changed in the signed-in person's positions, keeps the newer
  * one per file, then sends what the server does not have. Runs never overlap:
@@ -100,27 +78,18 @@ export function syncPositions(
   server: Server,
   options: PositionSyncOptions = {},
 ): Promise<PositionSync> {
-  const slot = slots.get(db);
-  if (!slot) return startRun(db, server, options).current;
-  slot.nextServer = server;
-  if (slot.next) return slot.next;
-  const wipesWhenAsked = wipeCount(db);
-  slot.next = slot.current
-    .then(
-      () => undefined,
-      () => undefined,
-    )
-    .then(() =>
-      wipeCount(db) !== wipesWhenAsked
-        ? "stopped"
-        : startRun(db, slot.nextServer ?? server, options).current,
-    );
-  return slot.next;
+  return requestRun(db, { server, options });
 }
 
-/** Whether the server may accept the position when sent again later. */
-const isTransient = (status: number) =>
-  status === 401 || status === 408 || status === 429 || status >= 500;
+const { request: requestRun } = createRunSlots<
+  LocalDb,
+  { server: Server; options: PositionSyncOptions },
+  PositionSync
+>({
+  run: (db, { server, options }) => runOnce(db, server, options),
+  wipes: wipeCount,
+  stopped: "stopped",
+});
 
 /** The highest revision fetched, so that the next run asks only for later ones. */
 const revisionKey = "positionRevision";

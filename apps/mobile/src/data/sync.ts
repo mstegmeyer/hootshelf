@@ -14,6 +14,7 @@ import {
   takeForSending,
 } from "./queue.ts";
 import { asChange, type QueuedChange } from "./queue-types.ts";
+import { createRunSlots, isTransient } from "./run-slot.ts";
 import { emptyLocalDb, type LocalDb, meta, queuedChange } from "./schema.ts";
 import { dataChanged } from "./version.ts";
 
@@ -100,15 +101,6 @@ function unreachable(db: LocalDb): SyncResult {
   return offline;
 }
 
-type Slot = {
-  current: Promise<SyncResult>;
-  /** The one further run that every call during `current` shares. */
-  next?: Promise<SyncResult>;
-  /** The latest server target requested for `next`. */
-  nextServer?: SyncServer;
-};
-
-const slots = new WeakMap<LocalDb, Slot>();
 const wipes = new WeakMap<LocalDb, number>();
 
 type CachedInstance = {
@@ -121,18 +113,6 @@ type CachedInstance = {
 export const instanceCacheTtlMs = 15 * 60_000;
 const instanceCache = new WeakMap<LocalDb, CachedInstance>();
 
-function startRun(db: LocalDb, server: SyncServer): Slot {
-  const slot: Slot = { current: runOnce(db, server) };
-  slots.set(db, slot);
-  // The slot stays while a further run is queued, so that a call between the
-  // two runs joins it instead of starting a run that overlaps it.
-  const settle = () => {
-    if (slots.get(db) === slot && !slot.next) slots.delete(db);
-  };
-  slot.current.then(settle, settle);
-  return slot;
-}
-
 /**
  * Sends the waiting changes and refreshes the copy. Runs never overlap. A
  * call while a run is in progress gets the result of one further run that
@@ -140,25 +120,13 @@ function startRun(db: LocalDb, server: SyncServer): Slot {
  * or pulling what the caller just changed; all calls during the same run
  * share that further run.
  */
-export function sync(db: LocalDb, server: SyncServer): Promise<SyncResult> {
-  const slot = slots.get(db);
-  if (!slot) return startRun(db, server).current;
-  slot.nextServer = server;
-  if (slot.next) return slot.next;
-  const wipesWhenAsked = wipes.get(db) ?? 0;
-  slot.next = slot.current
-    .then(
-      () => undefined,
-      () => undefined,
-    )
-    .then(() =>
-      // The copy and the session this run was asked for are gone.
-      (wipes.get(db) ?? 0) !== wipesWhenAsked
-        ? signedOut
-        : startRun(db, slot.nextServer ?? server).current,
-    );
-  return slot.next;
-}
+const runs = createRunSlots<LocalDb, SyncServer, SyncResult>({
+  run: (db, server) => runOnce(db, server),
+  wipes: (db) => wipes.get(db) ?? 0,
+  stopped: signedOut,
+});
+
+export const sync = runs.request;
 
 /** How often the copy was wiped, for work that must stop when the person signs out. */
 export function wipeCount(db: LocalDb) {
@@ -171,7 +139,7 @@ export function wipeCount(db: LocalDb) {
  */
 export function wipe(db: LocalDb) {
   wipes.set(db, (wipes.get(db) ?? 0) + 1);
-  slots.delete(db);
+  runs.reset(db);
   instanceCache.delete(db);
   emptyLocalDb(db);
   dataChanged();
@@ -211,10 +179,6 @@ const failed = (res: { status: number }): SyncResult =>
   res.status === 401
     ? signedOut
     : { status: "server-error", httpStatus: res.status };
-
-/** Whether the change may succeed when sent again later. */
-const isTransient = (status: number) =>
-  status === 401 || status === 408 || status === 429 || status >= 500;
 
 /**
  * How long a change waits after the server failed on it `failures` times in
