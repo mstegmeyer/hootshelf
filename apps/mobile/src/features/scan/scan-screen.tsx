@@ -199,16 +199,22 @@ export function ScanScreen() {
   };
   const readBarcode = useBarcodeReader(onCode);
 
-  const typeIsbn = (
+  const addWithoutScanningLink = (
     <TextButton
-      label={t("typeIsbn")}
+      label={t("withoutScanning")}
       disabled={!reachable}
       onPress={() => router.push("/add-book")}
     />
   );
-  const typeIsbnWithHint = (
+  const addWithoutScanning = (
+    <View style={styles.withoutScanning}>
+      {addWithoutScanningLink}
+      <Text style={styles.secondary}>{t("withoutScanningHint")}</Text>
+    </View>
+  );
+  const addWithoutScanningWithHint = (
     <>
-      {typeIsbn}
+      {addWithoutScanning}
       {!reachable && <NeedsServerHint />}
     </>
   );
@@ -237,7 +243,7 @@ export function ScanScreen() {
         addLabel={t("addNext")}
       >
         <TextButton label={t("notThis")} onPress={() => lookup.reset()} />
-        {typeIsbn}
+        {addWithoutScanningLink}
       </FoundCard>
     );
   } else if (offline?.isbn13) {
@@ -257,7 +263,7 @@ export function ScanScreen() {
             onDone={() => setOffline(undefined)}
           />
         )}
-        {typeIsbnWithHint}
+        {addWithoutScanningWithHint}
       </>
     );
   } else if (camera === "denied" || camera === "unavailable") {
@@ -273,7 +279,7 @@ export function ScanScreen() {
           />
         )}
         {waitingLine}
-        {typeIsbnWithHint}
+        {addWithoutScanningWithHint}
       </>
     );
   } else {
@@ -322,7 +328,7 @@ export function ScanScreen() {
           </>
         )}
         {waitingLine}
-        {typeIsbnWithHint}
+        {addWithoutScanningWithHint}
       </>
     );
   }
@@ -579,6 +585,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   waitingText: { flex: 1 },
+  withoutScanning: { alignItems: "center", gap: 2 },
+  secondary: {
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center",
+    color: colors.inkMuted,
+  },
   footer: {
     flexDirection: "row",
     alignItems: "center",
