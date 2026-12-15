@@ -496,7 +496,7 @@ test("a refused cover leaves the added book and says so", async ({ page }) => {
   await expect(dialog).toBeHidden();
 
   await expect(toasts(page)).toContainText(
-    "“Cover Trouble” was added, but its cover could not be saved.",
+    "“Cover Trouble” was added, but its cover could not be saved. This file is not an image we can read.",
   );
   const res = await page.request.get("/api/v1/books?q=Cover Trouble");
   expect((await res.json()).items).toHaveLength(1);

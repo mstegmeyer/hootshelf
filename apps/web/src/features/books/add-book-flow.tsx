@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
-import { useErrorMessage } from "../../lib/use-error-message";
 import { useChosenName } from "../contacts/person-picker";
 import { formatPath, locationsQuery } from "../locations/queries";
 import { resolveSeriesId } from "../series/queries";
@@ -14,7 +13,7 @@ import type { SeriesSuggestion } from "../series/series-picker";
 import type { Staged } from "../uploads/queries";
 import { forgetUpload } from "../uploads/upload";
 import { BookCover } from "./book-cover";
-import type { BookFormValues } from "./book-form";
+import { type BookFormValues, useBookErrorMessage } from "./book-form";
 import { isbnMatchOf, matchesToChoose, planAddToMatch } from "./match-plan";
 import { type Ownership, type OwnershipKind, ownershipJson } from "./ownership";
 import {
@@ -91,7 +90,7 @@ export function useAddBook({
 }) {
   const { t } = useTranslation("books");
   const queryClient = useQueryClient();
-  const errorMessage = useErrorMessage();
+  const errorMessage = useBookErrorMessage();
   const { data: locations } = useQuery(locationsQuery);
   const [ownership, setOwnership] = useState<Ownership>(() => ({
     kind: own ?? "library",
