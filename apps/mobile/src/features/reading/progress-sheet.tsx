@@ -2,7 +2,14 @@ import { clock, toIsoDate } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  InputAccessoryView,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { getBook } from "../../data/library.ts";
 import {
   finishBook,
@@ -27,6 +34,10 @@ import { ProgressBar, percent } from "./book-reading.tsx";
 import { canSaveProgress, beyondEnd as pastEnd } from "./progress-form.ts";
 import { useReadingRefusal } from "./refusal.ts";
 import { TimeFields } from "./time-fields.tsx";
+
+// The iPhone number pad has no return key: a bar above it saves instead.
+const accessoryId = "progress-save";
+const onIos = process.env.EXPO_OS === "ios";
 
 /** Follows docs/design/AppProgress.dc.html and the web's progress dialog. */
 export function ProgressSheet() {
@@ -148,6 +159,7 @@ export function ProgressSheet() {
             large
             autoFocus
             onSubmit={submit}
+            accessoryId={onIos ? accessoryId : undefined}
           />
           <Text style={styles.of}>
             {t("progress.of", { total: clock(duration) })}
@@ -167,6 +179,7 @@ export function ProgressSheet() {
               autoFocus
               returnKeyType="done"
               onSubmitEditing={submit}
+              inputAccessoryViewID={onIos ? accessoryId : undefined}
               style={styles.pageInput}
             />
             {book.pageCount ? (
@@ -210,6 +223,28 @@ export function ProgressSheet() {
         </View>
       ) : null}
       <DateField label={t("progress.date")} value={date} onChange={setDate} />
+      {onIos ? (
+        <InputAccessoryView nativeID={accessoryId}>
+          <View style={styles.accessory}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canSave || beyondLastPage }}
+              disabled={!canSave || beyondLastPage}
+              onPress={submit}
+              hitSlop={8}
+            >
+              <Text
+                style={[
+                  styles.accessoryLabel,
+                  (!canSave || beyondLastPage) && styles.accessoryDisabled,
+                ]}
+              >
+                {t("common:form.save")}
+              </Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
+      ) : null}
     </SheetContent>
   );
 }
@@ -237,6 +272,17 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   of: { fontSize: 18, lineHeight: 24, color: colors.inkMuted },
+  accessory: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: colors.sidebar,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.sidebarLine,
+  },
+  accessoryLabel: { fontSize: 17, fontWeight: "600", color: colors.accent },
+  accessoryDisabled: { color: colors.control },
   progress: { gap: 8 },
   progressText: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
 });
