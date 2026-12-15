@@ -1,7 +1,12 @@
 import { fold } from "@hootshelf/core";
-import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
-import { queryKeys } from "../../lib/query-keys";
+import { invalidate, queryKeys } from "../../lib/query-keys";
 
 const fetchSeries = async () => (await unwrap(api.series.$get())).items;
 
@@ -34,4 +39,31 @@ export async function resolveSeriesId(
   const created = await unwrap(api.series.$post({ json: { name: trimmed } }));
   await queryClient.invalidateQueries({ queryKey: queryKeys.series.all });
   return created.id;
+}
+
+/**
+ * `onDone` runs before the refresh: the refreshed list may drop the series
+ * and unmount the caller.
+ */
+export function useRenameSeries(id: string, onDone: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) =>
+      unwrap(api.series[":id"].$patch({ param: { id }, json: { name } })),
+    onSuccess: () => {
+      onDone();
+      return invalidate(queryClient, "series");
+    },
+  });
+}
+
+export function useDeleteSeries(id: string, onDone: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.series[":id"].$delete({ param: { id } })),
+    onSuccess: () => {
+      onDone();
+      return invalidate(queryClient, "series");
+    },
+  });
 }

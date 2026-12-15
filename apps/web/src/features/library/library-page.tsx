@@ -40,6 +40,7 @@ import { removableItem } from "../books/removal";
 import { useSortedGenres } from "../genres/queries";
 import { formatPath, locationsQuery } from "../locations/queries";
 import { seriesQuery } from "../series/queries";
+import { SeriesHeading } from "../series/series-heading";
 import { BookGrid, BookList } from "./book-views";
 import { GettingStarted } from "./getting-started";
 import { libraryQuery, suggestionsQuery, summaryQuery } from "./queries";
@@ -83,12 +84,22 @@ function useGenreOptions() {
   ];
 }
 
+/** An empty series stays listed, marked, so that it can be reached to delete it. */
+function useSeriesOptions() {
+  const { t } = useTranslation("series");
+  const { data: allSeries = [] } = useQuery(seriesQuery);
+  return allSeries.map((s) => ({
+    value: s.id,
+    label: s.bookCount === 0 ? t("noBooks", { name: s.name }) : s.name,
+  }));
+}
+
 export function LibraryPage() {
   const { t } = useTranslation(["library", "genres", "series"]);
   useDocumentTitle(t("title"));
   const genreOptions = useGenreOptions();
   const { data: allSeries = [] } = useQuery(seriesQuery);
-  const seriesOptions = allSeries.map((s) => ({ value: s.id, label: s.name }));
+  const seriesOptions = useSeriesOptions();
   const search = useSearch({ from: "/_app/library" });
   const navigate = useNavigate({ from: "/library" });
   const filters = filtersOf(search);
@@ -198,6 +209,13 @@ export function LibraryPage() {
       />
 
       <GettingStarted summary={summary.data} />
+
+      {selectedSeries && (
+        <SeriesHeading
+          series={selectedSeries}
+          onDeleted={() => setSearch({ series: undefined })}
+        />
+      )}
 
       {hasBooks && (
         <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:mb-6 md:flex-wrap md:items-center md:overflow-visible md:px-0">
@@ -675,8 +693,7 @@ function SortFilterSheet({
 }) {
   const { t } = useTranslation(["library", "genres", "series"]);
   const genreOptions = useGenreOptions();
-  const { data: allSeries = [] } = useQuery(seriesQuery);
-  const seriesOptions = allSeries.map((s) => ({ value: s.id, label: s.name }));
+  const seriesOptions = useSeriesOptions();
   const activeId = useId();
   const [open, setOpen] = useState(false);
   const active = Boolean(
