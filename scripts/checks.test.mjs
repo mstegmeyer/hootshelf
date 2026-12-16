@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { checkDockerfileSync } from "./check-dockerfile-sync.mjs";
-import { checkVersionParity } from "./check-version-parity.mjs";
+import {
+  APP_CONFIG_FILE,
+  checkVersionParity,
+  PACKAGE_FILES,
+} from "./check-version-parity.mjs";
+import { setVersion } from "./set-version.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 
@@ -96,6 +107,46 @@ describe("checkVersionParity", () => {
       const result = checkVersionParity(dir, "1.0.0");
       assert.equal(result.ok, false);
       assert.match(result.errors[0], /not a valid semver release tag/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("setVersion", () => {
+  it("changes only the version in the repository's files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "hootshelf-set-version-"));
+    try {
+      const files = [...PACKAGE_FILES, APP_CONFIG_FILE];
+      const before = new Map(
+        files.map((file) => [
+          file,
+          readFileSync(join(REPO_ROOT, file), "utf8"),
+        ]),
+      );
+      for (const [file, source] of before) writeFixture(dir, file, source);
+      const { version } = checkVersionParity(REPO_ROOT);
+
+      const result = setVersion(dir, "9.8.7-rc.1");
+
+      assert.equal(result.ok, true, result.errors.join("\n"));
+      for (const [file, source] of before) {
+        assert.equal(
+          readFileSync(join(dir, file), "utf8"),
+          source.replace(`"${version}"`, `"9.8.7-rc.1"`),
+          file,
+        );
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses what is not a version", () => {
+    const dir = makeVersionRepo();
+    try {
+      assert.throws(() => setVersion(dir, "v1.0.1"), /not a version/);
+      assert.equal(checkVersionParity(dir, "v1.0.0").ok, true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
