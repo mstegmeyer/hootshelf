@@ -12,6 +12,7 @@ import {
   startAudiobookUpload,
 } from "../catalogue.ts";
 import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
+import { dismissToast } from "../toast.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
 
@@ -215,6 +216,7 @@ test("adding an audiobook from the import folder", async ({
   await expect(dialog).toContainText(/With the audiobook Two Files \(.+\)/);
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
+  await dismissToast(page);
 
   await page.getByRole("link", { name: /Two Files/ }).click();
   const section = page.getByRole("region", { name: "Audiobook" });
@@ -325,6 +327,7 @@ test("uploading an audiobook", async ({ page }) => {
   await expect(dialog.getByText("Continuing an earlier upload.")).toBeHidden();
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
+  await dismissToast(page);
 
   await page.getByRole("link", { name: /Two Files/ }).click();
   const section = page.getByRole("region", { name: "Audiobook" });
@@ -352,6 +355,7 @@ test("an interrupted upload continues", async ({ page }) => {
   await expect(dialog).toContainText("With the audiobook");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
+  await dismissToast(page);
   await page.getByRole("link", { name: /Two Files/ }).click();
   await expect(
     page.getByRole("region", { name: "Audiobook" }).getByText("2 files"),
