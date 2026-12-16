@@ -136,16 +136,19 @@ function CurrentCard({ item }: { item: ReadingItem }) {
             onPress={() => cancelDownload(file.fileId)}
           />
         )}
-        <RowButton
-          primary={!file}
-          label={t("book.updateProgress")}
-          onPress={() =>
-            router.push({
-              pathname: "/progress",
-              params: { bookId: item.book.id },
-            })
-          }
-        />
+        {/* A file opened here tracks its own progress; by hand is on the book's page. */}
+        {!file && (
+          <RowButton
+            primary
+            label={t("book.updateProgress")}
+            onPress={() =>
+              router.push({
+                pathname: "/progress",
+                params: { bookId: item.book.id },
+              })
+            }
+          />
+        )}
       </View>
       {progress !== null && (
         <Text style={styles.hint}>
