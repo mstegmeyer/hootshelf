@@ -1,10 +1,12 @@
 name: Docker image
 
 # A tag v* publishes the image for x86 and ARM servers to the GitHub Container
-# Registry and Docker Hub, with provenance and SBOM attestations.
+# Registry and Docker Hub, with provenance and SBOM attestations. The Release
+# workflow starts it on the tag it pushed.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
