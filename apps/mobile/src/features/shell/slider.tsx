@@ -3,6 +3,7 @@ import { PanResponder, StyleSheet, View } from "react-native";
 import { colors } from "../../theme.ts";
 import type { Palette } from "./palette.ts";
 import { valueAt as sliderValueAt, thumbGrip } from "./slider-math.ts";
+import { TouchHold } from "./touch-hold";
 
 const thumb = 24;
 
@@ -34,6 +35,7 @@ export function ReaderSlider({
 
   const grip = useRef<number | null>(null);
   const travelled = useRef(false);
+  const dragged = useRef(value);
   const current = useRef(value);
   current.current = value;
 
@@ -44,6 +46,11 @@ export function ReaderSlider({
       geometry.current.width,
       latest.current,
     );
+
+  const drag = (pageX: number) => {
+    dragged.current = valueAt(pageX);
+    latest.current.onChange(dragged.current);
+  };
 
   const responder = useRef(
     PanResponder.create({
@@ -66,17 +73,21 @@ export function ReaderSlider({
         travelled.current = false;
         if (grip.current === null) {
           travelled.current = true;
-          latest.current.onChange(valueAt(pageX));
+          drag(pageX);
         }
       },
       onPanResponderMove: (event, gesture) => {
         if (!travelled.current && gesture.dx === 0) return;
         travelled.current = true;
-        latest.current.onChange(valueAt(event.nativeEvent.pageX));
+        drag(event.nativeEvent.pageX);
       },
       onPanResponderRelease: (event) => {
         if (travelled.current)
           latest.current.onRelease(valueAt(event.nativeEvent.pageX));
+      },
+      // The system took the touch: keep where the finger had got to.
+      onPanResponderTerminate: () => {
+        if (travelled.current) latest.current.onRelease(dragged.current);
       },
     }),
   ).current;
@@ -86,45 +97,48 @@ export function ReaderSlider({
   const clamped = Math.min(1, Math.max(0, share));
 
   return (
-    <View
-      {...responder.panHandlers}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={label}
-      accessibilityValue={{ text: valueText }}
-      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-      onAccessibilityAction={(event) => {
-        const direction = event.nativeEvent.actionName === "increment" ? 1 : -1;
-        latest.current.onRelease(
-          Math.min(max, Math.max(min, value + direction * nudge)),
-        );
-      }}
-      onLayout={(event) => {
-        touchWidth.current = event.nativeEvent.layout.width;
-      }}
-      style={styles.touch}
-    >
+    <TouchHold style={styles.hold}>
       <View
-        style={[styles.track, { backgroundColor: palette.track }]}
-        pointerEvents="none"
+        {...responder.panHandlers}
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel={label}
+        accessibilityValue={{ text: valueText }}
+        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+        onAccessibilityAction={(event) => {
+          const direction =
+            event.nativeEvent.actionName === "increment" ? 1 : -1;
+          latest.current.onRelease(
+            Math.min(max, Math.max(min, value + direction * nudge)),
+          );
+        }}
+        onLayout={(event) => {
+          touchWidth.current = event.nativeEvent.layout.width;
+        }}
+        style={styles.touch}
       >
         <View
-          style={[
-            styles.filled,
-            { backgroundColor: palette.accent, width: `${clamped * 100}%` },
-          ]}
-        />
-        <View style={[styles.thumb, { left: `${clamped * 100}%` }]} />
+          style={[styles.track, { backgroundColor: palette.track }]}
+          pointerEvents="none"
+        >
+          <View
+            style={[
+              styles.filled,
+              { backgroundColor: palette.accent, width: `${clamped * 100}%` },
+            ]}
+          />
+          <View style={[styles.thumb, { left: `${clamped * 100}%` }]} />
+        </View>
       </View>
-    </View>
+    </TouchHold>
   );
 }
 
 const styles = StyleSheet.create({
+  hold: { marginHorizontal: -thumb / 2 },
   touch: {
     height: 44,
     justifyContent: "center",
-    marginHorizontal: -thumb / 2,
     paddingHorizontal: thumb / 2,
   },
   track: { height: 4, borderRadius: 2 },
