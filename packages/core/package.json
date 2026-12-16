@@ -1,6 +1,5 @@
 {
   "name": "@hootshelf/core",
-  "version": "0.5.2",
   "private": true,
   "type": "module",
   "exports": {

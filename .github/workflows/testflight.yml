@@ -2,9 +2,9 @@ name: TestFlight
 
 # Builds the app for the App Store and uploads it to App Store Connect, where
 # TestFlight's internal testers get it once Apple has processed it. A tag v*
-# is a release (the Release workflow starts this on the tag it pushed). A run
-# started by hand on a branch is for internal testers only: App Store Connect
-# never lets that build reach external testers or the store.
+# is a release, and its version. A run started by hand on a branch is for
+# internal testers only, as the patch after the newest release: App Store
+# Connect never lets that build reach external testers or the store.
 #
 # The build number is this workflow's run number, so each upload has a higher
 # one. Xcode signs at upload with its cloud-managed certificate, through an
@@ -35,13 +35,13 @@ jobs:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - if: env.RELEASE == 'true'
-        name: Verify release tag version parity
-        run: node scripts/check-version-parity.mjs "$GITHUB_REF_NAME"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
+      - name: Work out the version
+        id: version
+        run: echo "version=$(node scripts/app-version.mjs)" >> "$GITHUB_OUTPUT"
       - name: Cache CocoaPods and React Native
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
@@ -53,6 +53,7 @@ jobs:
             testflight-v1-${{ runner.os }}-
       - run: pnpm --filter @hootshelf/mobile exec expo prebuild --platform ios
         env:
+          HOOTSHELF_VERSION: ${{ steps.version.outputs.version }}
           IOS_BUILD_NUMBER: ${{ github.run_number }}
       # Unsigned, so the runner needs no development certificate; the export
       # below signs for distribution.

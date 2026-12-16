@@ -1,8 +1,8 @@
 name: Android
 
 # Builds the app. ci.yml already typechecks and tests it. A tag v* also signs
-# the APK with the release key and attaches it to that tag's GitHub release;
-# the Release workflow starts it on the tag it pushed.
+# the APK with the release key and attaches it to that tag's GitHub release,
+# creating the release unless it exists.
 on:
   push:
     branches: [main]
@@ -24,7 +24,6 @@ on:
       - package.json
       - pnpm-lock.yaml
       - .github/workflows/android.yml
-  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -39,31 +38,25 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - if: startsWith(github.ref, 'refs/tags/v')
-        name: Verify release tag version parity
-        run: node scripts/check-version-parity.mjs "$GITHUB_REF_NAME"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
-      # Derive ANDROID_VERSION_CODE monotonically from semver (major*10000 + minor*100 + patch).
-      - name: Compute Android version code
-        id: version_code
+      # The version from the tag (scripts/app-version.mjs), and from it the
+      # version code: major*10000 + minor*100 + patch.
+      - name: Work out the version
+        id: version
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            ver="${GITHUB_REF_NAME#v}"
-          else
-            ver=$(node -p "JSON.parse(require('fs').readFileSync('apps/mobile/package.json', 'utf8')).version")
-          fi
-          ver="${ver%%-*}"
-          IFS=. read -r major minor patch <<< "$ver"
-          code=$(( 10#$major * 10000 + 10#$minor * 100 + 10#$patch ))
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-      # app.config.ts reads the version code here. A later build needs a higher
-      # one to install over an earlier build.
+          version=$(node scripts/app-version.mjs)
+          IFS=. read -r major minor patch <<< "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$(( major * 10000 + minor * 100 + patch ))" >> "$GITHUB_OUTPUT"
+      # app.config.ts reads both here. A later build needs a higher version
+      # code to install over an earlier build.
       - run: pnpm --filter @hootshelf/mobile exec expo prebuild --platform android --no-install
         env:
-          ANDROID_VERSION_CODE: ${{ steps.version_code.outputs.code }}
+          HOOTSHELF_VERSION: ${{ steps.version.outputs.version }}
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       # Release, so the APK carries its JavaScript. Through pnpm exec, which
       # puts the pinned Node on the PATH for the bundling step. Release tags

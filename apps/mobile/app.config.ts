@@ -348,7 +348,8 @@ const config: ExpoConfig = {
   name: "Hootshelf",
   slug: "hootshelf",
   scheme: "hootshelf",
-  version: "0.5.2",
+  // From the release's tag in CI (scripts/app-version.mjs).
+  version: process.env.HOOTSHELF_VERSION ?? "0.0.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
   icon: "./assets/icon.png",
@@ -393,7 +394,7 @@ const config: ExpoConfig = {
   android: {
     package: "dev.stegmeyer.hootshelf",
     // Android installs a build only over one with a lower or equal number;
-    // the GitHub workflow passes its run number.
+    // the GitHub workflow passes one made from the version.
     versionCode: Number(process.env.ANDROID_VERSION_CODE ?? 1),
     // The icon on 66% of the canvas, so that the launcher's mask, which shows
     // about that much of it, cuts nothing off.

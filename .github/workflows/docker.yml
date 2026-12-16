@@ -1,12 +1,11 @@
 name: Docker image
 
 # A tag v* publishes the image for x86 and ARM servers to the GitHub Container
-# Registry and Docker Hub, with provenance and SBOM attestations. The Release
-# workflow starts it on the tag it pushed.
+# Registry and Docker Hub, with provenance and SBOM attestations. The tag is
+# the version: the image gets it as HOOTSHELF_VERSION.
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,10 +22,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - name: Verify release tag and Dockerfile sync
-        run: |
-          node scripts/check-version-parity.mjs "$GITHUB_REF_NAME"
-          node scripts/check-dockerfile-sync.mjs
+      - name: Verify Dockerfile sync
+        run: node scripts/check-dockerfile-sync.mjs
       - name: Determine release tag eligibility
         id: release_kind
         run: |
@@ -99,5 +96,6 @@ jobs:
           sbom: true
           cache-from: type=gha,scope=docker
           cache-to: type=gha,mode=max,scope=docker
+          build-args: HOOTSHELF_VERSION=${{ steps.meta.outputs.version }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
