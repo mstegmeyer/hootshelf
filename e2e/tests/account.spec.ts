@@ -118,12 +118,13 @@ test("the phone app's QR code shows for an address on the network", async ({
   url.hostname = lan ?? "";
 
   await setupAdmin(page);
-  await page.goto(`${url.origin}/login`);
+  // Signing in leads straight to the account page: a page.goto right after
+  // signing in can be cut short by the app's own move to the library.
+  await page.goto(`${url.origin}/login?redirect=/account`);
   await page.getByLabel("Email").fill(admin.email);
   await page.getByLabel("Password").fill(admin.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/library$/);
-  await page.goto(`${url.origin}/account`);
+  await expect(page).toHaveURL(/\/account$/);
 
   const phone = page.getByRole("region", { name: "Phone app" });
   await expect(phone.getByRole("img", { name: /QR code/ })).toBeVisible();
