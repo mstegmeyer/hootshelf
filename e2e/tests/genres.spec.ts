@@ -8,6 +8,7 @@ import {
   test,
 } from "../fixtures.ts";
 import { finishBook } from "../reading.ts";
+import { dismissToast } from "../toast.ts";
 
 // In the metadata stub, 9783897484832 is "Kochen mit Bibi Blocksberg": the
 // DNB calls it a cookbook ("Kochbuch") bound in boards ("Pp.").
@@ -97,6 +98,7 @@ test("choosing a genre when adding by hand, and changing it", async ({
   await dialog.getByLabel("Format").selectOption({ label: "Hardcover" });
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
+  await dismissToast(page);
 
   await page.getByRole("link", { name: /Dune/ }).click();
   const details = page.getByRole("region", { name: "Details" });
@@ -131,6 +133,7 @@ test("an ISBN lookup prefills the genre and the format", async ({ page }) => {
   ).toHaveText("Hardcover");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
+  await dismissToast(page);
 
   await page.getByRole("link", { name: /Kochen mit Bibi/ }).click();
   await expect(page.getByRole("region", { name: "Details" })).toContainText(

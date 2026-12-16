@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { buildEpub, buildPdf } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook } from "../catalogue.ts";
 import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
+import { dismissToast } from "../toast.ts";
 
 // EPUBs and PDFs are built in code; the metadata stub knows 9780140328721
 // as "Fantastic Mr. Fox".
@@ -79,6 +80,7 @@ test("an e-book-only book offers its download first", async ({ page }) => {
   );
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
+  await dismissToast(page);
   await page.getByRole("link", { name: /Middlemarch/ }).click();
 
   const download = page.getByRole("link", { name: "Download e-book" });
