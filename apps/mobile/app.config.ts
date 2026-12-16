@@ -5,6 +5,8 @@ import {
   AndroidConfig,
   type ConfigPlugin,
   IOSConfig,
+  withAndroidColors,
+  withAndroidColorsNight,
   withAndroidManifest,
   withAndroidStyles,
   withAppBuildGradle,
@@ -15,18 +17,27 @@ import {
   withSettingsGradle,
   withXcodeProject,
 } from "expo/config-plugins";
-import { colors } from "./src/theme.ts";
+import { darkColors, lightColors } from "./src/theme.ts";
 
 /**
- * Makes a colour the app's tint, which iOS gives its prominent controls such
+ * Makes the accent the app's tint, which iOS gives its prominent controls such
  * as a sheet's "Done" button, the way Xcode's templates do: as the asset
- * catalog's accent colour.
+ * catalog's accent colour, with its dark variant for the dark appearance.
  */
-const withAccentColor: ConfigPlugin<string> = (config, hex) => {
+const withAccentColor: ConfigPlugin<{ light: string; dark: string }> = (
+  config,
+  accent,
+) => {
   const name = "AccentColor";
-  const [red, green, blue] = [1, 3, 5].map(
-    (at) => `0x${hex.slice(at, at + 2)}`,
-  );
+  const color = (hex: string) => {
+    const [red, green, blue] = [1, 3, 5].map(
+      (at) => `0x${hex.slice(at, at + 2)}`,
+    );
+    return {
+      "color-space": "srgb",
+      components: { red, green, blue, alpha: "1.000" },
+    };
+  };
   config = withDangerousMod(config, [
     "ios",
     (config) => {
@@ -40,12 +51,11 @@ const withAccentColor: ConfigPlugin<string> = (config, hex) => {
         join(folder, "Contents.json"),
         JSON.stringify({
           colors: [
+            { idiom: "universal", color: color(accent.light) },
             {
               idiom: "universal",
-              color: {
-                "color-space": "srgb",
-                components: { red, green, blue, alpha: "1.000" },
-              },
+              appearances: [{ appearance: "luminosity", value: "dark" }],
+              color: color(accent.dark),
             },
           ],
           info: { author: "xcode", version: 1 },
@@ -132,23 +142,42 @@ const withDownloadsOutOfBackup: ConfigPlugin = (config) => {
 };
 
 /**
- * Makes the app's Android theme light, as `userInterfaceStyle` says (Android
- * ignores it without expo-system-ui), and gives its dialogs and pickers the
- * accent colour.
+ * Makes the app's Android theme follow the device's appearance, as
+ * `userInterfaceStyle` says (Android ignores it without expo-system-ui), and
+ * gives its dialogs and pickers the accent colour of each appearance.
  */
-const withLightAccentTheme: ConfigPlugin<string> = (config, accent) =>
-  withAndroidStyles(config, (config) => {
+const withAccentTheme: ConfigPlugin<{ light: string; dark: string }> = (
+  config,
+  accent,
+) => {
+  const name = "hootshelfAccent";
+  config = withAndroidColors(config, (config) => {
+    config.modResults = AndroidConfig.Colors.assignColorValue(
+      config.modResults,
+      { name, value: accent.light },
+    );
+    return config;
+  });
+  config = withAndroidColorsNight(config, (config) => {
+    config.modResults = AndroidConfig.Colors.assignColorValue(
+      config.modResults,
+      { name, value: accent.dark },
+    );
+    return config;
+  });
+  return withAndroidStyles(config, (config) => {
     const theme = config.modResults.resources.style?.find(
       (style) => style.$.name === "AppTheme",
     );
     if (!theme) throw new Error("The Android project has no AppTheme.");
-    theme.$.parent = "Theme.AppCompat.Light.NoActionBar";
+    theme.$.parent = "Theme.AppCompat.DayNight.NoActionBar";
     theme.item = [
       ...(theme.item ?? []).filter((item) => item.$.name !== "colorAccent"),
-      { $: { name: "colorAccent" }, _: accent },
+      { $: { name: "colorAccent" }, _: `@color/${name}` },
     ];
     return config;
   });
+};
 
 /**
  * Phones stay upright, tablets rotate. A manifest lock does not do this:
@@ -351,7 +380,8 @@ const config: ExpoConfig = {
   // From the release's tag in CI (scripts/app-version.mjs).
   version: process.env.HOOTSHELF_VERSION ?? "0.0.0",
   orientation: "portrait",
-  userInterfaceStyle: "light",
+  // The app follows the device's appearance.
+  userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   // The system's permission questions, in the phone's language: the keys are
   // Info.plist's usage descriptions, which the config and the plugins below
@@ -364,10 +394,6 @@ const config: ExpoConfig = {
     // App Store Connect takes an upload only with a higher build number than
     // the ones before; the TestFlight workflow passes its run number.
     buildNumber: process.env.IOS_BUILD_NUMBER ?? "1",
-    // Not "light" as above: that Info.plist key also holds the screen's traits
-    // light, and the reader's "Automatic" theme reads the device's own. The app
-    // holds its windows light from JavaScript (`src/app/_layout.tsx`).
-    userInterfaceStyle: "automatic",
     // The team belongs to whoever builds, not to the repository: set it in
     // .env.local, which git ignores.
     appleTeamId: process.env.APPLE_TEAM_ID,
@@ -400,7 +426,7 @@ const config: ExpoConfig = {
     // about that much of it, cuts nothing off.
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
-      backgroundColor: colors.accent,
+      backgroundColor: lightColors.accent,
     },
     // The camera and the photo picker need no storage permission, and
     // nothing records sound.
@@ -483,14 +509,16 @@ const config: ExpoConfig = {
   },
 };
 
+const accent = { light: lightColors.accent, dark: darkColors.accent };
+
 export default withReadiumPods(
   withReadiumAndroid(
     withPhonePortraitLock(
-      withLightAccentTheme(
+      withAccentTheme(
         withCleartextTraffic(
-          withDownloadsOutOfBackup(withAccentColor(config, colors.accent)),
+          withDownloadsOutOfBackup(withAccentColor(config, accent)),
         ),
-        colors.accent,
+        accent,
       ),
     ),
   ),

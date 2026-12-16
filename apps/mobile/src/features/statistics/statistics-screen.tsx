@@ -12,7 +12,8 @@ import {
 } from "react-native";
 import { listMembers, statistics } from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
@@ -43,6 +44,7 @@ export function StatisticsScreen() {
 }
 
 function StatisticsPage() {
+  const styles = useThemed(themedStyles);
   const { t, i18n } = useTranslation(["statistics", "genres", "common"]);
   const format = useFormat();
   const genreName = useGenreName();
@@ -266,6 +268,8 @@ function StepButton({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -292,6 +296,7 @@ function Tile({
   value: string;
   note?: string;
 }) {
+  const styles = useThemed(themedStyles);
   return (
     <View
       accessible
@@ -307,47 +312,49 @@ function Tile({
   );
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
-  subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  stepper: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  step: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  year: {
-    minWidth: 44,
-    fontSize: 16,
-    fontWeight: "600",
-    color: colors.ink,
-    textAlign: "center",
-    fontVariant: ["tabular-nums"],
-  },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  tile: {
-    flexBasis: "48%",
-    flexGrow: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  tileLabel: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
-  tileValue: {
-    fontFamily: fonts.title,
-    fontSize: 24,
-    lineHeight: 30,
-    color: colors.ink,
-    fontVariant: ["tabular-nums"],
-  },
-  tileNote: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
-  note: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
+    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    stepper: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    step: {
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    year: {
+      minWidth: 44,
+      fontSize: 16,
+      fontWeight: "600",
+      color: colors.ink,
+      textAlign: "center",
+      fontVariant: ["tabular-nums"],
+    },
+    tiles: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    tile: {
+      flexBasis: "48%",
+      flexGrow: 1,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    tileLabel: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
+    tileValue: {
+      fontFamily: fonts.title,
+      fontSize: 24,
+      lineHeight: 30,
+      color: colors.ink,
+      fontVariant: ["tabular-nums"],
+    },
+    tileNote: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
+    note: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
+  }),
+);

@@ -2,7 +2,7 @@ import { router, useNavigation, usePathname } from "expo-router";
 import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { bookHref } from "../books/book-href.ts";
 import { BookPage } from "../books/book-screen.tsx";
 import {
@@ -36,6 +36,7 @@ export function TwoPane({
   tab: BookTab;
   children: ReactNode;
 }) {
+  const styles = useThemed(themedStyles);
   const width = usePaneWidth();
   const wide = width >= twoPaneMinWidth;
   const listWidth = listPaneWidth(width);
@@ -75,6 +76,7 @@ export function TwoPane({
 }
 
 function Placeholder() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   return (
     <View style={styles.placeholder}>
@@ -110,20 +112,25 @@ function useKeepPlace(tab: BookTab, wide: boolean, chosenId: string | null) {
   }, [wide, pathname, tab, navigation]);
 }
 
-const styles = StyleSheet.create({
-  row: { flex: 1, flexDirection: "row" },
-  fill: { flex: 1 },
-  divider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  placeholder: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
-  placeholderText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.inkMuted,
-    textAlign: "center",
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    row: { flex: 1, flexDirection: "row" },
+    fill: { flex: 1 },
+    divider: {
+      width: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border,
+    },
+    placeholder: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 24,
+    },
+    placeholderText: {
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.inkMuted,
+      textAlign: "center",
+    },
+  }),
+);

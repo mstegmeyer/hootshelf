@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useSession } from "../session/session.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useAccountMenu } from "./account-menu.tsx";
@@ -25,6 +25,7 @@ export function NotLoaded({
   state: Exclude<LoadState, "loaded">;
   title: string;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("sync");
   const server = useSession().server;
   const accountMenu = useAccountMenu();
@@ -59,21 +60,23 @@ export function NotLoaded({
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-    padding: 24,
-  },
-  text: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.inkMuted,
-    textAlign: "center",
-  },
-  button: { minHeight: 44, justifyContent: "center", paddingHorizontal: 16 },
-  buttonText: { fontSize: 15, fontWeight: "600", color: colors.accent },
-  pressed: { opacity: 0.7 },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 12,
+      padding: 24,
+    },
+    text: {
+      fontSize: 15,
+      lineHeight: 22,
+      color: colors.inkMuted,
+      textAlign: "center",
+    },
+    button: { minHeight: 44, justifyContent: "center", paddingHorizontal: 16 },
+    buttonText: { fontSize: 15, fontWeight: "600", color: colors.accent },
+    pressed: { opacity: 0.7 },
+  }),
+);

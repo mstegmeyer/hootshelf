@@ -14,7 +14,8 @@ import {
 } from "../../data/queue.ts";
 import { isToday, useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox } from "../books/section.tsx";
 import { readableColumn } from "../shell/layout.ts";
@@ -26,6 +27,7 @@ import { refresh } from "./refresh.ts";
  * and the changes it refused, each with why, until they are discarded.
  */
 export function NotSentScreen() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("sync");
   const refused = useLocalData(listRefused);
   const stuck = useLocalData(listStuck);
@@ -116,6 +118,7 @@ function ChangeCard({
   reason: string;
   onDiscard: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["sync", "reading"]);
   const format = useFormat();
   const made = isToday(change.queuedAt)
@@ -242,41 +245,43 @@ function reason(
   }
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
-  intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
-  heading: {
-    marginTop: 8,
-    fontFamily: fonts.title,
-    fontSize: 20,
-    lineHeight: 26,
-    color: colors.ink,
-  },
-  card: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  details: { gap: 2 },
-  title: {
-    fontFamily: fonts.title,
-    fontSize: 17,
-    lineHeight: 22,
-    color: colors.ink,
-  },
-  attempt: { fontSize: 15, lineHeight: 20, color: colors.ink },
-  made: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  reason: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "500",
-    color: colors.danger,
-  },
-  discard: { alignSelf: "flex-end", paddingVertical: 4 },
-  pressed: { opacity: 0.5 },
-  discardLabel: { fontSize: 15, fontWeight: "600", color: colors.danger },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
+    intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
+    heading: {
+      marginTop: 8,
+      fontFamily: fonts.title,
+      fontSize: 20,
+      lineHeight: 26,
+      color: colors.ink,
+    },
+    card: {
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      gap: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    details: { gap: 2 },
+    title: {
+      fontFamily: fonts.title,
+      fontSize: 17,
+      lineHeight: 22,
+      color: colors.ink,
+    },
+    attempt: { fontSize: 15, lineHeight: 20, color: colors.ink },
+    made: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    reason: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "500",
+      color: colors.danger,
+    },
+    discard: { alignSelf: "flex-end", paddingVertical: 4 },
+    pressed: { opacity: 0.5 },
+    discardLabel: { fontSize: 15, fontWeight: "600", color: colors.danger },
+  }),
+);

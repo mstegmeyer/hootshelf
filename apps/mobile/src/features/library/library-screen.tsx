@@ -12,7 +12,7 @@ import {
   listLibrary,
   suggestBooks,
 } from "../../data/library.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -58,6 +58,7 @@ export function LibraryScreen() {
 }
 
 function LibraryGrid() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["library", "common"]);
   const user = useSession().user;
   const query = useLibraryQuery();
@@ -234,6 +235,7 @@ function LibraryGrid() {
 
 /** "Did you mean": books close to a search with a typo, if any. */
 function Suggestions({ q, userId }: { q: string; userId: string }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("library");
   const { items } = useLocalData((db) => suggestBooks(db, userId, q));
   if (items.length === 0) return null;
@@ -262,6 +264,7 @@ function Suggestions({ q, userId }: { q: string; userId: string }) {
  * set it clears. Series, with its long list, only shows once chosen.
  */
 function Chips() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("library");
   const filters = useFilters().filter(
     (filter) => filter.visible && (filter.key !== "series" || filter.value),
@@ -312,45 +315,47 @@ function summaryText(t: TFunction<"library">, summary: LibrarySummary) {
   return text;
 }
 
-const styles = StyleSheet.create({
-  grid: { paddingHorizontal: margin - gap / 2, paddingBottom: 24 },
-  cell: { paddingHorizontal: gap / 2, paddingBottom: 16 },
-  header: { marginHorizontal: gap / 2 - margin, marginBottom: 4 },
-  summary: {
-    paddingHorizontal: margin,
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.inkMuted,
-  },
-  pills: { paddingHorizontal: margin, gap: 6 },
-  summaryLink: { textDecorationLine: "underline" },
-  dot: { backgroundColor: colors.accent },
-  empty: {
-    marginTop: 8,
-    marginHorizontal: gap / 2,
-    paddingHorizontal: 24,
-    paddingVertical: 48,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-  },
-  emptyText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.inkMuted,
-    textAlign: "center",
-  },
-  suggestions: { marginVertical: 8, alignItems: "center" },
-  emptyAction: { minHeight: 44, justifyContent: "center" },
-  emptyActionText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.accent,
-    textAlign: "center",
-  },
-  emptyActionDisabled: { color: colors.control },
-  pressed: { opacity: 0.7 },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    grid: { paddingHorizontal: margin - gap / 2, paddingBottom: 24 },
+    cell: { paddingHorizontal: gap / 2, paddingBottom: 16 },
+    header: { marginHorizontal: gap / 2 - margin, marginBottom: 4 },
+    summary: {
+      paddingHorizontal: margin,
+      fontSize: 15,
+      lineHeight: 22,
+      color: colors.inkMuted,
+    },
+    pills: { paddingHorizontal: margin, gap: 6 },
+    summaryLink: { textDecorationLine: "underline" },
+    dot: { backgroundColor: colors.accent },
+    empty: {
+      marginTop: 8,
+      marginHorizontal: gap / 2,
+      paddingHorizontal: 24,
+      paddingVertical: 48,
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+    },
+    emptyText: {
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.inkMuted,
+      textAlign: "center",
+    },
+    suggestions: { marginVertical: 8, alignItems: "center" },
+    emptyAction: { minHeight: 44, justifyContent: "center" },
+    emptyActionText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.accent,
+      textAlign: "center",
+    },
+    emptyActionDisabled: { color: colors.control },
+    pressed: { opacity: 0.7 },
+  }),
+);

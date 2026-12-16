@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 
 const ratings = [1, 2, 3, 4, 5] as const;
 
@@ -12,6 +12,7 @@ export function Stars({
   rating: number;
   size?: number;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   return (
     <Text
@@ -32,6 +33,7 @@ export function StarPicker({
   rating: number | null;
   onChange: (rating: number | null) => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   return (
     <View
@@ -60,8 +62,10 @@ export function StarPicker({
   );
 }
 
-const styles = StyleSheet.create({
-  stars: { color: colors.accent },
-  picker: { flexDirection: "row", gap: 6 },
-  pick: { fontSize: 30, lineHeight: 36, color: colors.accent },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    stars: { color: colors.accent },
+    picker: { flexDirection: "row", gap: 6 },
+    pick: { fontSize: 30, lineHeight: 36, color: colors.accent },
+  }),
+);

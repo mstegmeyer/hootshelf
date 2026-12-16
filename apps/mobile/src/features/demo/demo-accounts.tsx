@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { SecondaryButton } from "../shell/form-controls.tsx";
 import type { DemoInfo } from "./demo.ts";
 
@@ -14,6 +15,7 @@ export function DemoAccounts({
   disabled: boolean;
   onSignIn: (email: string, password: string) => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("demo");
   return (
     <View style={styles.box}>
@@ -40,29 +42,36 @@ export function DemoAccounts({
   );
 }
 
-const styles = StyleSheet.create({
-  box: {
-    gap: 12,
-    marginTop: 8,
-    paddingTop: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  title: {
-    fontFamily: fonts.title,
-    fontSize: 20,
-    lineHeight: 26,
-    color: colors.ink,
-  },
-  text: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
-  account: {
-    gap: 6,
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  name: { fontSize: 15, lineHeight: 22, fontWeight: "500", color: colors.ink },
-  role: { fontWeight: "400", color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    box: {
+      gap: 12,
+      marginTop: 8,
+      paddingTop: 24,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+    title: {
+      fontFamily: fonts.title,
+      fontSize: 20,
+      lineHeight: 26,
+      color: colors.ink,
+    },
+    text: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
+    account: {
+      gap: 6,
+      padding: 12,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    name: {
+      fontSize: 15,
+      lineHeight: 22,
+      fontWeight: "500",
+      color: colors.ink,
+    },
+    role: { fontWeight: "400", color: colors.inkMuted },
+  }),
+);

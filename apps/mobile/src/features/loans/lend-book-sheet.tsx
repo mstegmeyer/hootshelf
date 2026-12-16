@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type BookDetail, getBook, listLibrary } from "../../data/library.ts";
 import { localDb } from "../../local-db.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { NoneBox } from "../books/section.tsx";
@@ -22,6 +22,7 @@ const resultLimit = 8;
  * then the copy to lend, which opens the lend sheet. As the web's dialog.
  */
 export function LendBookSheet() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["loans", "common"]);
   const [chosen, setChosen] = useState<BookDetail>();
 
@@ -66,6 +67,7 @@ export function LendBookSheet() {
 }
 
 function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("loans");
   const userId = useSession().user?.id ?? "";
   const [q, setQ] = useState("");
@@ -145,6 +147,7 @@ function CopyChoice({
   onChange: () => void;
   onChoose: (copyId: string) => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["loans", "books"]);
   const copies = book.copies.filter((copy) => !copy.loan);
 
@@ -185,44 +188,46 @@ function CopyChoice({
   );
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 20, paddingBottom: 32 },
-  search: { gap: 16 },
-  results: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  result: {
-    minHeight: 52,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  line: { borderTopWidth: 1, borderTopColor: colors.border },
-  pressed: { backgroundColor: colors.sidebar },
-  text: { flex: 1 },
-  title: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  authors: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  chosen: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  chosenTitle: { flex: 1 },
-  label: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 20, paddingBottom: 32 },
+    search: { gap: 16 },
+    results: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    result: {
+      minHeight: 52,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.border },
+    pressed: { backgroundColor: colors.sidebar },
+    text: { flex: 1 },
+    title: {
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    authors: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    chosen: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    chosenTitle: { flex: 1 },
+    label: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+  }),
+);

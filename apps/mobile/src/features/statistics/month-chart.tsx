@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { Card } from "./card.tsx";
 
 /** A round axis maximum whose half, the middle grid line, is whole too. */
@@ -36,6 +36,7 @@ export function MonthChart({
   currentMonth: number | null;
   onSelectMonth?: (month: number) => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("statistics");
   const format = useFormat();
   const max = Math.max(...values);
@@ -148,54 +149,56 @@ export function MonthChart({
   );
 }
 
-const styles = StyleSheet.create({
-  chart: { gap: 6, paddingTop: 14 },
-  plot: { height: plotHeight, marginLeft: axisWidth },
-  gridLine: { position: "absolute", left: 0, right: 0 },
-  line: { height: 1, backgroundColor: colors.border },
-  baseline: { height: 1, backgroundColor: colors.control },
-  axisLabel: {
-    position: "absolute",
-    top: -8,
-    left: -axisWidth,
-    width: axisWidth - 8,
-    fontSize: 11,
-    lineHeight: 16,
-    color: colors.inkMuted,
-    textAlign: "right",
-    fontVariant: ["tabular-nums"],
-  },
-  bars: { flexDirection: "row", height: plotHeight },
-  column: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: 3,
-  },
-  pressed: { opacity: 0.7 },
-  // As wide as its month, so that the numbers of neighbouring months never
-  // overlap; a four-digit one shrinks to fit rather than being cut.
-  value: {
-    alignSelf: "stretch",
-    textAlign: "center",
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: "600",
-    color: colors.ink,
-    fontVariant: ["tabular-nums"],
-  },
-  bar: {
-    width: 12,
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    backgroundColor: colors.accent,
-  },
-  months: { flexDirection: "row", marginLeft: axisWidth },
-  month: {
-    flex: 1,
-    fontSize: 11,
-    lineHeight: 16,
-    color: colors.inkMuted,
-    textAlign: "center",
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    chart: { gap: 6, paddingTop: 14 },
+    plot: { height: plotHeight, marginLeft: axisWidth },
+    gridLine: { position: "absolute", left: 0, right: 0 },
+    line: { height: 1, backgroundColor: colors.border },
+    baseline: { height: 1, backgroundColor: colors.control },
+    axisLabel: {
+      position: "absolute",
+      top: -8,
+      left: -axisWidth,
+      width: axisWidth - 8,
+      fontSize: 11,
+      lineHeight: 16,
+      color: colors.inkMuted,
+      textAlign: "right",
+      fontVariant: ["tabular-nums"],
+    },
+    bars: { flexDirection: "row", height: plotHeight },
+    column: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "flex-end",
+      gap: 3,
+    },
+    pressed: { opacity: 0.7 },
+    // As wide as its month, so that the numbers of neighbouring months never
+    // overlap; a four-digit one shrinks to fit rather than being cut.
+    value: {
+      alignSelf: "stretch",
+      textAlign: "center",
+      fontSize: 11,
+      lineHeight: 14,
+      fontWeight: "600",
+      color: colors.ink,
+      fontVariant: ["tabular-nums"],
+    },
+    bar: {
+      width: 12,
+      borderTopLeftRadius: 4,
+      borderTopRightRadius: 4,
+      backgroundColor: colors.accent,
+    },
+    months: { flexDirection: "row", marginLeft: axisWidth },
+    month: {
+      flex: 1,
+      fontSize: 11,
+      lineHeight: 16,
+      color: colors.inkMuted,
+      textAlign: "center",
+    },
+  }),
+);

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { FormatSymbol } from "../books/format-symbol.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import type { FileDownload } from "./open-buttons.tsx";
@@ -21,6 +21,8 @@ export function FileStatusIcon({
   kind: "ebook" | "audio";
   download: FileDownload;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("downloads");
   const { downloaded, progress } = download;
   const label =
@@ -64,6 +66,7 @@ export function FileStatusIcon({
  * part of that half falls inside it.
  */
 function ProgressRing({ progress }: { progress: number }) {
+  const styles = useThemed(themedStyles);
   const turn = Math.min(Math.max(progress, 0), 1) * 360;
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -93,50 +96,52 @@ function ProgressRing({ progress }: { progress: number }) {
   );
 }
 
-const styles = StyleSheet.create({
-  box: {
-    width: size,
-    height: size,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  shrunk: { transform: [{ scale: 0.72 }] },
-  badge: {
-    position: "absolute",
-    right: -2,
-    bottom: 0,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  circle: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: size,
-    height: size,
-    borderRadius: size / 2,
-    borderWidth: ringWidth,
-  },
-  track: { borderColor: colors.border },
-  // Top and right borders turned by 45° cover the right half of the circle.
-  arc: {
-    borderTopColor: colors.accent,
-    borderRightColor: colors.accent,
-    borderBottomColor: "transparent",
-    borderLeftColor: "transparent",
-  },
-  half: {
-    position: "absolute",
-    top: 0,
-    width: size / 2,
-    height: size,
-    overflow: "hidden",
-  },
-  rightHalf: { left: size / 2 },
-  leftHalf: { left: 0 },
-  inRight: { left: -size / 2 },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    box: {
+      width: size,
+      height: size,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    shrunk: { transform: [{ scale: 0.72 }] },
+    badge: {
+      position: "absolute",
+      right: -2,
+      bottom: 0,
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    circle: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      width: size,
+      height: size,
+      borderRadius: size / 2,
+      borderWidth: ringWidth,
+    },
+    track: { borderColor: colors.border },
+    // Top and right borders turned by 45° cover the right half of the circle.
+    arc: {
+      borderTopColor: colors.accent,
+      borderRightColor: colors.accent,
+      borderBottomColor: "transparent",
+      borderLeftColor: "transparent",
+    },
+    half: {
+      position: "absolute",
+      top: 0,
+      width: size / 2,
+      height: size,
+      overflow: "hidden",
+    },
+    rightHalf: { left: size / 2 },
+    leftHalf: { left: 0 },
+    inRight: { left: -size / 2 },
+  }),
+);

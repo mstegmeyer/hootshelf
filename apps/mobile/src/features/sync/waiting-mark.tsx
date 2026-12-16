@@ -3,7 +3,7 @@ import { SymbolView } from "expo-symbols";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { waitingIds } from "../../data/queue.ts";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 
 /** The read-throughs, progress entries and loans whose changes wait to be sent. */
@@ -14,6 +14,8 @@ export const useWaitingIds = () => useLocalData(waitingIds);
  * is for places too narrow for the words, such as a cover.
  */
 export function WaitingMark({ iconOnly = false }: { iconOnly?: boolean }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("sync");
   const icon =
     process.env.EXPO_OS === "android" ? (
@@ -48,32 +50,34 @@ export function WaitingMark({ iconOnly = false }: { iconOnly?: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
-  mark: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    backgroundColor: colors.chip,
-  },
-  icon: { width: 12, height: 12 },
-  text: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: "500",
-    color: colors.inkNav,
-  },
-  badge: {
-    position: "absolute",
-    top: 6,
-    right: 6,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.white,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    mark: {
+      alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 8,
+      borderRadius: 10,
+      backgroundColor: colors.chip,
+    },
+    icon: { width: 12, height: 12 },
+    text: {
+      fontSize: 12,
+      lineHeight: 18,
+      fontWeight: "500",
+      color: colors.inkNav,
+    },
+    badge: {
+      position: "absolute",
+      top: 6,
+      right: 6,
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+  }),
+);

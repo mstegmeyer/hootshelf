@@ -3,6 +3,7 @@ import { Alert, Text } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { positionToOpen } from "../../data/positions.ts";
 import { useFormat } from "../../format.ts";
+import { useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { downloadOrExplain, useRemoveFile } from "../downloads/actions.ts";
 import { FileStatusIcon } from "../downloads/file-status-icon.tsx";
@@ -11,7 +12,7 @@ import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
-import { FileLine, rowStyles } from "./section.tsx";
+import { FileLine, rowStylesThemed } from "./section.tsx";
 
 type BookFile = BookDetail["files"][number];
 
@@ -29,6 +30,7 @@ export function AudiobookRow({
   reachable: boolean;
   onLeave: () => void;
 }) {
+  const rowStyles = useThemed(rowStylesThemed);
   const { t } = useTranslation([
     "audiobooks",
     "books",

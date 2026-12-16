@@ -2,9 +2,9 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import { type ContactItem, listContacts } from "../../data/contacts.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { sectionTitle } from "../books/section.tsx";
+import { sectionTitleStyle } from "../books/section.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
@@ -14,6 +14,8 @@ import { refresh, useServerReachable } from "../sync/refresh.ts";
 
 /** The "People" card of the Loans page: everyone lent to or borrowed from. */
 export function PeopleCard() {
+  const sectionTitle = useThemed(sectionTitleStyle);
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("contacts");
   const contacts = useLocalData(listContacts);
   const reachable = useServerReachable();
@@ -40,6 +42,7 @@ export function PeopleCard() {
 }
 
 function Person({ contact }: { contact: ContactItem }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["contacts", "sync", "common"]);
   const reachable = useServerReachable();
   const errorMessage = useErrorMessage();
@@ -127,32 +130,34 @@ function Person({ contact }: { contact: ContactItem }) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    gap: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  person: { flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.chip,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  initial: { fontSize: 14, fontWeight: "600", color: colors.ink },
-  text: { flex: 1 },
-  name: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  summary: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  explain: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    card: {
+      gap: 14,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    person: { flexDirection: "row", alignItems: "center", gap: 12 },
+    avatar: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.chip,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    initial: { fontSize: 14, fontWeight: "600", color: colors.ink },
+    text: { flex: 1 },
+    name: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    summary: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    explain: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
+  }),
+);

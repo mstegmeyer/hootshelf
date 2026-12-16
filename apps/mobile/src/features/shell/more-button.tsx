@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet } from "react-native";
-import { colors } from "../../theme.ts";
+import { useColors } from "../../use-colors.ts";
 
 /** The "…" button of a card or row; its action sheet comes from `onPress`. */
 export function MoreButton({
@@ -11,6 +11,7 @@ export function MoreButton({
   label: string;
   onPress: () => void;
 }) {
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"

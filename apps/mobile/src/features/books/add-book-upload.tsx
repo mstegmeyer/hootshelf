@@ -3,7 +3,7 @@ import { File } from "expo-file-system";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import {
   ApiError,
   callServer,
@@ -51,6 +51,7 @@ export function UploadError({
   error: Error | null;
   onOpenBook: (bookId: string) => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("uploads");
   const errorMessage = useErrorMessage();
   if (!error) return null;
@@ -98,6 +99,7 @@ export function EbookUpload({
   /** The add buttons for the book the file describes. */
   children: (candidate: Candidate) => ReactNode;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const upload = useMutation({
     mutationFn: async (file: File): Promise<Staged> => {
@@ -172,24 +174,26 @@ export function EbookUpload({
   );
 }
 
-const styles = StyleSheet.create({
-  tab: { gap: 20 },
-  choose: { gap: 6 },
-  label: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  error: { gap: 4, alignItems: "flex-start" },
-  text: { fontSize: 14, lineHeight: 20, color: colors.ink },
-  muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  notice: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: colors.sidebar,
-  },
-  noticeText: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    tab: { gap: 20 },
+    choose: { gap: 6 },
+    label: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    error: { gap: 4, alignItems: "flex-start" },
+    text: { fontSize: 14, lineHeight: 20, color: colors.ink },
+    muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    notice: {
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 12,
+      backgroundColor: colors.sidebar,
+    },
+    noticeText: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
+  }),
+);

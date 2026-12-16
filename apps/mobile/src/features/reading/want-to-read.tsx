@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { listWanted, type ReadingItem } from "../../data/reading.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
@@ -27,6 +27,7 @@ function useColumns() {
 }
 
 function CoverGrid({ items }: { items: ReadingItem[] }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["reading", "sync"]);
   const { coverWidth } = useColumns();
   const waiting = useWaitingIds();
@@ -91,6 +92,7 @@ export function UpNext() {
 
 /** Books on the list within reach (owned or borrowed), or the wishlist. */
 export function WantSection({ reach }: { reach: "within" | "wishlist" }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const userId = useSession().user?.id ?? "";
   const { items, total } = useLocalData((db) => listWanted(db, userId, reach));
@@ -133,26 +135,28 @@ export function WantSection({ reach }: { reach: "within" | "wishlist" }) {
   );
 }
 
-const styles = StyleSheet.create({
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "flex-start",
-    columnGap: gap,
-    rowGap: 20,
-  },
-  pressed: { opacity: 0.7 },
-  title: {
-    marginTop: 8,
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  author: { fontSize: 12, lineHeight: 18, color: colors.inkMuted },
-  total: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  aside: { flexDirection: "row", alignItems: "center", gap: 6 },
-  toggle: { minHeight: 44, justifyContent: "center" },
-  toggleText: { fontSize: 14, fontWeight: "600", color: colors.accent },
-  empty: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    grid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "flex-start",
+      columnGap: gap,
+      rowGap: 20,
+    },
+    pressed: { opacity: 0.7 },
+    title: {
+      marginTop: 8,
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    author: { fontSize: 12, lineHeight: 18, color: colors.inkMuted },
+    total: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    aside: { flexDirection: "row", alignItems: "center", gap: 6 },
+    toggle: { minHeight: 44, justifyContent: "center" },
+    toggleText: { fontSize: 14, fontWeight: "600", color: colors.accent },
+    empty: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  }),
+);

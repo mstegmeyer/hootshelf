@@ -7,6 +7,7 @@ import { Alert, Text } from "react-native";
 import { opensHere } from "../../data/downloads.ts";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
+import { useThemed } from "../../use-colors.ts";
 import {
   downloadOrExplain,
   shareFile,
@@ -34,7 +35,7 @@ import {
   UploadError,
 } from "./add-book-upload.tsx";
 import { useReadUnderway } from "./read-underway.ts";
-import { FileLine, rowStyles } from "./section.tsx";
+import { FileLine, rowStylesThemed } from "./section.tsx";
 import { canShareFile } from "./share-file.ts";
 
 type BookFile = BookDetail["files"][number];
@@ -143,6 +144,7 @@ export function EbookRow({
   reachable: boolean;
   onLeave: () => void;
 }) {
+  const rowStyles = useThemed(rowStylesThemed);
   const { t } = useTranslation([
     "books",
     "common",

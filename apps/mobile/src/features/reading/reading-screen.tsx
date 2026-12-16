@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { listFinished } from "../../data/reading.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
@@ -41,6 +41,7 @@ export function ReadingScreen() {
 }
 
 function ReadingLists() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["reading", "common"]);
   const user = useSession().user;
   const year = new Date().getFullYear();
@@ -96,8 +97,10 @@ function ReadingLists() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 28 },
-  header: { gap: 12 },
-  subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { padding: 16, paddingBottom: 32, gap: 28 },
+    header: { gap: 12 },
+    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  }),
+);

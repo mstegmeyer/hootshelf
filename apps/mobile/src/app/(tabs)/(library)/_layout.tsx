@@ -1,8 +1,9 @@
 import { Stack } from "expo-router";
 import { TabStack } from "../../../features/shell/tab-stack.tsx";
-import { colors } from "../../../theme.ts";
+import { useColors } from "../../../use-colors.ts";
 
 export default function LibraryLayout() {
+  const colors = useColors();
   return (
     <TabStack>
       <Stack.Screen

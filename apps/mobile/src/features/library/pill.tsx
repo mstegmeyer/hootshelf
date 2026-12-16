@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 
 /** A rounded choice as the web's Library pills: dark when pressed. */
 export function Pill({
@@ -16,6 +16,7 @@ export function Pill({
   role?: "button" | "radio";
   onPress: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   return (
     <Pressable
       accessibilityRole={role}
@@ -48,22 +49,24 @@ export function Pill({
   );
 }
 
-const styles = StyleSheet.create({
-  target: { height: 44, justifyContent: "center" },
-  pill: {
-    height: 34,
-    paddingHorizontal: 14,
-    borderRadius: 17,
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  on: { borderColor: colors.ink, backgroundColor: colors.ink },
-  off: { borderColor: colors.control, backgroundColor: colors.surface },
-  touched: { backgroundColor: colors.ground },
-  label: { fontSize: 14, fontWeight: "500", color: colors.ink },
-  labelOn: { color: colors.white },
-  count: { color: colors.inkMuted },
-  countOn: { color: colors.onDarkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    target: { height: 44, justifyContent: "center" },
+    pill: {
+      height: 34,
+      paddingHorizontal: 14,
+      borderRadius: 17,
+      borderWidth: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    on: { borderColor: colors.ink, backgroundColor: colors.ink },
+    off: { borderColor: colors.control, backgroundColor: colors.surface },
+    touched: { backgroundColor: colors.ground },
+    label: { fontSize: 14, fontWeight: "500", color: colors.ink },
+    labelOn: { color: colors.onInk },
+    count: { color: colors.inkMuted },
+    countOn: { color: colors.onInkMuted },
+  }),
+);
