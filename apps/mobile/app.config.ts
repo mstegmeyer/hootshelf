@@ -360,6 +360,9 @@ const config: ExpoConfig = {
     icon: "./assets/AppIcon.icon",
     supportsTablet: true,
     bundleIdentifier: "dev.stegmeyer.hootshelf",
+    // App Store Connect takes an upload only with a higher build number than
+    // the ones before; the TestFlight workflow passes its run number.
+    buildNumber: process.env.IOS_BUILD_NUMBER ?? "1",
     // Not "light" as above: that Info.plist key also holds the screen's traits
     // light, and the reader's "Automatic" theme reads the device's own. The app
     // holds its windows light from JavaScript (`src/app/_layout.tsx`).

@@ -126,27 +126,38 @@ That APK is signed with Android's debug key.
 
 ## Releases
 
+Run the Release workflow on `main` with the new version, on GitHub under
+Actions or with `gh workflow run release.yml -f version=0.5.3`. It writes the
+version into every package and `app.config.ts`, commits that to `main`, tags
+it `v0.5.3` and starts the release builds on the tag:
+
+- `docker.yml` publishes the server's image to the GitHub Container Registry
+  and Docker Hub.
+- `android.yml` signs the APK and attaches it to the tag's release.
+- `testflight.yml` uploads the iPhone app to App Store Connect.
+
+Pushing a tag `v*` yourself starts the same builds.
+
 ### Android
 
-Push a tag that starts with `v`: GitHub builds the APK, signs it and attaches
-it to the tag's release. The key comes from two repository secrets,
-`ANDROID_KEYSTORE` (a PKCS12 keystore, base64-encoded) and
-`ANDROID_KEYSTORE_PASSWORD`. Keep the keystore: Android installs a new version
-over an old one only when both are signed with the same key.
+The key comes from two repository secrets, `ANDROID_KEYSTORE` (a PKCS12
+keystore, base64-encoded) and `ANDROID_KEYSTORE_PASSWORD`. Keep the keystore:
+Android installs a new version over an old one only when both are signed with
+the same key.
 
 ### App Store
 
-Raise `version` in `app.config.ts`, archive the app in `apps/mobile` and open
-the archive in Xcode's Organizer:
+`testflight.yml` archives the app and has Xcode sign and upload it with an App
+Store Connect API key. The build's number is the workflow's run number, so
+upload only through it. Started by hand on a branch, it uploads a build for
+TestFlight's internal testers only. It needs four repository secrets:
 
-```sh
-LANG=en_US.UTF-8 pnpm exec expo prebuild --platform ios --clean
-pnpm exec xcodebuild archive -workspace ios/Hootshelf.xcworkspace -scheme Hootshelf \
-  -configuration Release -destination 'generic/platform=iOS' \
-  -archivePath ios/build/Hootshelf.xcarchive -allowProvisioningUpdates
-open ios/build/Hootshelf.xcarchive
-```
+- `APP_STORE_CONNECT_KEY`: the contents of the key's `.p8` file. Create the
+  key in App Store Connect under Users and Access → Integrations with the
+  Admin role, which Xcode's cloud signing needs.
+- `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_ISSUER_ID`: shown with the
+  key.
+- `APPLE_TEAM_ID`: your team id, as in `apps/mobile/.env.local`.
 
-There, Validate App checks the build against App Store Connect and Distribute
-App uploads it to TestFlight, raising the build number where an upload of the
-same version already has it.
+Once a version is out on the App Store, App Store Connect takes no more builds
+of it: raise the version on `main` before a test build of the next one.
