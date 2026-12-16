@@ -273,7 +273,9 @@ test("a book's length is set, shown and cleared", async ({ page }) => {
   await length.getByLabel("Minutes").fill("5");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("10 h 5 min to listen to")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "10 h 5 min to listen to" }),
+  ).toBeVisible();
 
   await openBookAction(page, "Edit details");
   await expect(length.getByLabel("Hours")).toHaveValue("10");
@@ -282,7 +284,7 @@ test("a book's length is set, shown and cleared", async ({ page }) => {
   await length.getByLabel("Minutes").fill("");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("to listen to")).toHaveCount(0);
+  await expect(page.getByRole("img", { name: /to listen to/ })).toHaveCount(0);
 });
 
 test("a book's language is picked by name", async ({ page }) => {

@@ -13,6 +13,7 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
+import { FormatSymbol } from "./format-symbol.tsx";
 import { Rows, rowStyles, Section } from "./section.tsx";
 
 type Copy = BookDetail["copies"][number];
@@ -123,25 +124,30 @@ function CopyRow({
 
   return (
     <View style={[rowStyles.row, !first && rowStyles.rowLine]}>
-      <View style={rowStyles.rowText}>
-        <Text style={rowStyles.rowTitle}>
-          {copy.format ? t(`copies.formats.${copy.format}`) : t("copies.copy")}
-        </Text>
-        {copy.loan ? (
-          <Text style={styles.lent}>
-            {t("copies.lentTo", {
-              name: copy.loan.contactName,
-              date: format.day(copy.loan.startedOn),
-            })}
+      <View style={rowStyles.rowMain}>
+        <FormatSymbol format="print" size={22} color={colors.inkMuted} />
+        <View style={rowStyles.rowBeside}>
+          <Text style={rowStyles.rowTitle}>
+            {copy.format
+              ? t(`copies.formats.${copy.format}`)
+              : t("copies.copy")}
           </Text>
-        ) : (
-          <Text style={rowStyles.rowDetail}>
-            {copy.location
-              ? formatPath(copy.location.path)
-              : t("copies.noLocation")}
-          </Text>
-        )}
-        {pending && <WaitingMark />}
+          {copy.loan ? (
+            <Text style={styles.lent}>
+              {t("copies.lentTo", {
+                name: copy.loan.contactName,
+                date: format.day(copy.loan.startedOn),
+              })}
+            </Text>
+          ) : (
+            <Text style={rowStyles.rowDetail}>
+              {copy.location
+                ? formatPath(copy.location.path)
+                : t("copies.noLocation")}
+            </Text>
+          )}
+          {pending && <WaitingMark />}
+        </View>
       </View>
       <View style={rowStyles.actions}>
         {lentLoan ? (

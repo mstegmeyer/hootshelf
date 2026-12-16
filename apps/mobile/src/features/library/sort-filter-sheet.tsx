@@ -204,6 +204,7 @@ function FilterList({
               label={option.label}
               detail={format.number(option.count)}
               depth={option.depth}
+              format={option.format}
               selected={filter.value === option.value}
               onPress={() => onChoose(option.value)}
             />

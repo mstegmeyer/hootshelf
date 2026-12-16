@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { colors } from "../../theme.ts";
+import { FormatSymbol } from "../books/format-symbol.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import type { FileDownload } from "./open-buttons.tsx";
 
@@ -8,7 +9,7 @@ const size = 28;
 const ringWidth = 2;
 
 /**
- * A file row's leading icon (a phone for an e-book, headphones for an
+ * A file row's leading icon (a tablet for an e-book, headphones for an
  * audiobook) carrying where the file stands on this device: a cloud while it
  * is not here, a ring filling while its first download runs, a check once it
  * is here.
@@ -28,14 +29,13 @@ export function FileStatusIcon({
       : downloaded
         ? t("downloaded")
         : t("notDownloaded");
-  const icon =
-    kind === "ebook" ? (
-      <View style={styles.phone}>
-        <View style={styles.phoneButton} />
-      </View>
-    ) : (
-      <PlatformSymbol name="headphones" size={20} color={colors.inkMuted} />
-    );
+  const icon = (
+    <FormatSymbol
+      format={kind === "ebook" ? "ebook" : "audiobook"}
+      size={20}
+      color={colors.inkMuted}
+    />
+  );
 
   return (
     <View accessible accessibilityLabel={label} style={styles.box}>
@@ -101,23 +101,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   shrunk: { transform: [{ scale: 0.72 }] },
-  // The outline of a phone, as the web's e-book icon.
-  phone: {
-    width: 14,
-    height: 20,
-    borderWidth: 1.75,
-    borderRadius: 3,
-    borderColor: colors.inkMuted,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    paddingBottom: 2,
-  },
-  phoneButton: {
-    width: 2,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: colors.inkMuted,
-  },
   badge: {
     position: "absolute",
     right: -2,

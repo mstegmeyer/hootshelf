@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Smartphone } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, buttonVariants, rowButton } from "../../components/ui/button";
@@ -16,6 +15,7 @@ import { UploadError } from "../uploads/upload-error";
 import { UploadProgress } from "../uploads/upload-progress";
 import { useChunkedUpload } from "../uploads/use-chunked-upload";
 import { ebookTypes } from "./add-book-upload";
+import { FormatIcon } from "./format-icon";
 import {
   attachUpload,
   type BookDetail,
@@ -196,11 +196,11 @@ function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
   const last = book.copies.length === 0 && book.files.length === 1;
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-border border-t px-3.5 py-3 first:border-t-0 md:px-4 md:py-3.5">
-      <Smartphone
-        aria-hidden
+      <FormatIcon
+        format="ebook"
         size={22}
         strokeWidth={1.75}
-        className="shrink-0 text-ink-muted"
+        className="text-ink-muted"
       />
       <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
         <span className="font-semibold text-[15px] leading-5 md:text-sm">

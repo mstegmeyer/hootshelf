@@ -27,6 +27,8 @@ export type FilterOption = {
   value: string;
   label: string;
   count: number;
+  /** A format's pictogram before the words. */
+  format?: (typeof formats)[number];
   /** How far inside other places a place is. */
   depth?: number;
 };
@@ -125,7 +127,11 @@ export function useFilters(): Filter[] {
       facets.format,
       t("format.label"),
       t("format.any"),
-      formats.map((value) => ({ value, label: t(`format.${value}`) })),
+      formats.map((value) => ({
+        value,
+        label: t(`format.${value}`),
+        format: value,
+      })),
     ),
     seriesFilter,
   ];

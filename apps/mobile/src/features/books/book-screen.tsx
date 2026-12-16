@@ -35,6 +35,7 @@ import { Copies } from "./copies-section.tsx";
 import { useDescription } from "./description.tsx";
 import { type EbookUpload, useEbookUpload } from "./ebook-section.tsx";
 import { Files } from "./files-section.tsx";
+import { FormatSymbol } from "./format-symbol.tsx";
 import { Section } from "./section.tsx";
 
 type Source = keyof typeof resources.en.books.sources;
@@ -174,12 +175,17 @@ function BookHeader({ book }: { book: BookDetail }) {
   const { t } = useTranslation("books");
   const format = useFormat();
   const reachable = useServerReachable();
+  const length = book.duration ? format.length(book.duration) : null;
   const facts = [
     book.publishedYear,
     book.pageCount && t("page.pages", { count: book.pageCount }),
-    book.duration && t("page.length", { length: format.length(book.duration) }),
+    length,
     book.language && format.language(book.language),
   ].filter(Boolean);
+  // The length stands behind a pictogram, so the line is read in words.
+  const spoken = facts
+    .map((fact) => (fact === length ? t("page.length", { length }) : fact))
+    .join(", ");
   const description = useDescription(book.description);
 
   return (
@@ -210,7 +216,25 @@ function BookHeader({ book }: { book: BookDetail }) {
           <Text style={styles.authors}>{book.authors.join(", ")}</Text>
           {book.series && <SeriesLine series={book.series} />}
           {facts.length > 0 && (
-            <Text style={styles.facts}>{facts.join(" · ")}</Text>
+            <View
+              style={styles.factsLine}
+              accessible
+              accessibilityLabel={spoken}
+            >
+              {facts.map((fact, index) => (
+                <View key={String(fact)} style={styles.fact}>
+                  {index > 0 && <Text style={styles.facts}>·</Text>}
+                  {fact === length && (
+                    <FormatSymbol
+                      format="audiobook"
+                      size={14}
+                      color={colors.inkMuted}
+                    />
+                  )}
+                  <Text style={styles.facts}>{fact}</Text>
+                </View>
+              ))}
+            </View>
           )}
           {description.beside}
         </View>
@@ -512,6 +536,8 @@ const styles = StyleSheet.create({
   authors: { fontSize: 16, lineHeight: 22, color: colors.ink },
   series: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   seriesName: { fontWeight: "500", color: colors.accent },
+  factsLine: { flexDirection: "row", flexWrap: "wrap", columnGap: 4 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 4 },
   facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   missing: { gap: 8 },
   missingLine: {

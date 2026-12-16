@@ -43,7 +43,7 @@ test("uploading an EPUB through the add dialog", async ({ page, ebookDir }) => {
 
   const book = page.getByRole("link", { name: /The Name of the Rose/ });
   await expect(book).toBeVisible();
-  await expect(book.getByText("E-book", { exact: true })).toBeVisible();
+  await expect(book.getByRole("img", { name: "E-book" })).toBeVisible();
   expect(
     existsSync(join(ebookDir, "Eco, Umberto/The Name of the Rose.epub")),
   ).toBe(true);
@@ -192,7 +192,7 @@ test("an EPUB with the ISBN of a wishlist book moves it into the library", async
 
   const book = page.getByRole("link", { name: /Fantastic Mr\. Fox/ });
   await expect(book).toBeVisible();
-  await expect(book.getByText("E-book", { exact: true })).toBeVisible();
+  await expect(book.getByRole("img", { name: "E-book" })).toBeVisible();
 });
 
 test("removing a file", async ({ page, ebookDir }) => {

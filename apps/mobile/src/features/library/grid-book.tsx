@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { LibraryItem } from "../../data/library.ts";
 import { colors } from "../../theme.ts";
 import { BookCover } from "../books/book-cover.tsx";
+import { FormatSymbol } from "../books/format-symbol.tsx";
 import { openBook } from "../shell/chosen-book.ts";
 import { formatBadges, gridBookLabel } from "./grid-book-text.ts";
 
@@ -47,11 +48,27 @@ export function GridBook({
             <View style={[styles.progress, { width: `${progress}%` }]} />
           </View>
         )}
-        {lent && (
-          <View style={styles.lentBadge}>
-            <Text style={styles.lentText}>{t("lentOutFilter")}</Text>
-          </View>
-        )}
+        {/* The lent chip and the formats share the bottom edge; on a narrow
+            cover the formats move up a line. */}
+        <View style={styles.bottomBadges}>
+          {lent && (
+            <View style={styles.lentBadge}>
+              <Text style={styles.lentText}>{t("lentOutFilter")}</Text>
+            </View>
+          )}
+          {badges.length > 0 && (
+            <View style={styles.formats}>
+              {badges.map((key) => (
+                <FormatSymbol
+                  key={key}
+                  format={key === "format.ebook" ? "ebook" : "audiobook"}
+                  size={12}
+                  color={colors.accent}
+                />
+              ))}
+            </View>
+          )}
+        </View>
       </BookCover>
       <Text style={styles.title} numberOfLines={2}>
         {item.title}
@@ -59,17 +76,6 @@ export function GridBook({
       <Text style={styles.author} numberOfLines={1}>
         {authors}
       </Text>
-      {badges.length > 0 && (
-        <View style={styles.formats}>
-          {badges.map((key) => (
-            <View key={key} style={styles.formatBadge}>
-              <Text style={styles.formatText} numberOfLines={1}>
-                {t(key)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
     </Pressable>
   );
 }
@@ -105,10 +111,17 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.35)",
   },
   progress: { height: 4, backgroundColor: colors.white },
-  lentBadge: {
+  bottomBadges: {
     position: "absolute",
+    right: 6,
     bottom: 8,
     left: 12,
+    flexDirection: "row",
+    flexWrap: "wrap-reverse",
+    alignItems: "center",
+    gap: 4,
+  },
+  lentBadge: {
     paddingHorizontal: 7,
     borderRadius: 9,
     backgroundColor: colors.lentTint,
@@ -128,20 +141,13 @@ const styles = StyleSheet.create({
   },
   author: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
   formats: {
-    marginTop: 4,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 4,
-  },
-  formatBadge: {
-    paddingHorizontal: 8,
+    marginLeft: "auto",
+    height: 18,
+    paddingHorizontal: 6,
     borderRadius: 9,
-    backgroundColor: colors.chip,
-  },
-  formatText: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: "500",
-    color: colors.inkNav,
+    backgroundColor: colors.white,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
 });

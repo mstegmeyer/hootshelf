@@ -94,6 +94,16 @@ export const rowStyles = StyleSheet.create({
   rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
   // As wide as the web's, so the buttons go below where they do not fit beside.
   rowText: { flexGrow: 1, flexBasis: 220, minWidth: 220, gap: 2 },
+  /** A row's pictogram beside its texts, in place of `rowText`. */
+  rowMain: {
+    flexGrow: 1,
+    flexBasis: 220,
+    minWidth: 220,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+  },
+  rowBeside: { flex: 1, gap: 2 },
   rowTitle: {
     fontSize: 15,
     lineHeight: 20,
