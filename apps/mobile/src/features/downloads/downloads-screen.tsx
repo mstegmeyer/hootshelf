@@ -15,7 +15,7 @@ import {
 } from "../../data/downloads.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox, Rows, Section } from "../books/section.tsx";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
@@ -24,6 +24,8 @@ import { removeAllDownloads, removeDownload } from "./files.ts";
 
 /** The e-book files and audiobooks on this device, and whether books may download over mobile data. */
 export function DownloadsScreen() {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["downloads", "books", "audiobooks", "common"]);
   const format = useFormat();
   const mobileData = useLocalData(mobileDataAllowed);
@@ -118,26 +120,28 @@ export function DownloadsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
-  subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  setting: { gap: 8 },
-  switchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  line: { borderTopWidth: 1, borderTopColor: colors.border },
-  text: { flex: 1, gap: 2 },
-  title: { fontSize: 15, lineHeight: 20, color: colors.ink },
-  name: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.ink },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    setting: { gap: 8 },
+    switchRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.border },
+    text: { flex: 1, gap: 2 },
+    title: { fontSize: 15, lineHeight: 20, color: colors.ink },
+    name: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.ink },
+  }),
+);

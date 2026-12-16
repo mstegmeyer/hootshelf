@@ -14,7 +14,8 @@ import { missingItems } from "../../data/book-actions.ts";
 import { type BookDetail, getBook } from "../../data/library.ts";
 import { removeBooks } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
 import { showSeriesInLibrary } from "../library/library-query.ts";
@@ -67,6 +68,7 @@ export function BookPage({
   inPane?: boolean;
   onLeave: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const twoColumns = usePaneWidth() >= twoColumnMinWidth;
   const userId = useSession().user?.id ?? "";
@@ -160,6 +162,7 @@ function BookToolbar({ book }: { book: BookDetail }) {
 
 /** The same button in a pane, which has no navigation bar of its own. */
 function PaneButtons({ book }: { book: BookDetail }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const { disabled, edit } = useEditBook(book);
 
@@ -171,6 +174,8 @@ function PaneButtons({ book }: { book: BookDetail }) {
 }
 
 function BookHeader({ book }: { book: BookDetail }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const format = useFormat();
   const reachable = useServerReachable();
@@ -249,6 +254,7 @@ function BookHeader({ book }: { book: BookDetail }) {
  * it, as the name alone would be too small to tap.
  */
 function SeriesLine({ series }: { series: NonNullable<BookDetail["series"]> }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("series");
   const name = <Text style={styles.seriesName} />;
   return (
@@ -292,6 +298,7 @@ function CoverLookup({
   bookId: string;
   reachable: boolean;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const errorMessage = useErrorMessage();
   const lookUp = useMutation({
@@ -364,6 +371,7 @@ function MissingActions({
   book: BookDetail;
   ebookUpload: EbookUpload;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const reachable = useServerReachable();
   const items = missingItems(book);
@@ -403,6 +411,7 @@ function MissingActions({
 }
 
 function Details({ book }: { book: BookDetail }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["books", "genres"]);
   const format = useFormat();
   const genreName = useGenreName();
@@ -457,6 +466,7 @@ function RemoveBook({
   book: BookDetail;
   onLeave: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["books", "common"]);
   const format = useFormat();
   const copies = book.copies.length;
@@ -502,80 +512,82 @@ function RemoveBook({
   );
 }
 
-const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 24 },
-  singleColumn: { ...readableColumn, gap: 24 },
-  columns: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
-  column: { flex: 1, gap: 24 },
-  remove: { alignItems: "flex-start" },
-  paneButtons: { flexDirection: "row", justifyContent: "flex-end" },
-  headerBlock: { gap: 16 },
-  header: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
-  coverColumn: { width: 108, alignItems: "center", gap: 2 },
-  headerText: { flex: 1, gap: 4, paddingTop: 4 },
-  title: {
-    fontFamily: fonts.title,
-    fontSize: 24,
-    lineHeight: 29,
-    color: colors.ink,
-  },
-  subtitle: { fontSize: 16, lineHeight: 24, color: colors.inkMuted },
-  authors: { fontSize: 16, lineHeight: 22, color: colors.ink },
-  series: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  seriesName: { fontWeight: "500", color: colors.accent },
-  factsLine: { flexDirection: "row", flexWrap: "wrap", columnGap: 4 },
-  fact: { flexDirection: "row", alignItems: "center", gap: 4 },
-  facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  missing: { gap: 8 },
-  missingRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: 16,
-    rowGap: 8,
-  },
-  lookUp: { minHeight: 44, justifyContent: "center" },
-  pressed: { opacity: 0.5 },
-  lookUpLabel: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.accent,
-    textAlign: "center",
-  },
-  lookUpDisabled: { color: colors.control },
-  lookUpStatus: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.inkMuted,
-    textAlign: "center",
-  },
-  details: { gap: 8 },
-  detail: { flexDirection: "row", gap: 16 },
-  detailLabel: {
-    width: 110,
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.inkMuted,
-  },
-  detailValue: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.ink,
-    fontVariant: ["tabular-nums"],
-  },
-  notFound: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
-  muted: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.inkMuted,
-    textAlign: "center",
-  },
-  link: { minHeight: 44, justifyContent: "center" },
-  linkText: { fontSize: 14, fontWeight: "600", color: colors.accent },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { padding: 16, paddingBottom: 32, gap: 24 },
+    singleColumn: { ...readableColumn, gap: 24 },
+    columns: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
+    column: { flex: 1, gap: 24 },
+    remove: { alignItems: "flex-start" },
+    paneButtons: { flexDirection: "row", justifyContent: "flex-end" },
+    headerBlock: { gap: 16 },
+    header: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
+    coverColumn: { width: 108, alignItems: "center", gap: 2 },
+    headerText: { flex: 1, gap: 4, paddingTop: 4 },
+    title: {
+      fontFamily: fonts.title,
+      fontSize: 24,
+      lineHeight: 29,
+      color: colors.ink,
+    },
+    subtitle: { fontSize: 16, lineHeight: 24, color: colors.inkMuted },
+    authors: { fontSize: 16, lineHeight: 22, color: colors.ink },
+    series: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    seriesName: { fontWeight: "500", color: colors.accent },
+    factsLine: { flexDirection: "row", flexWrap: "wrap", columnGap: 4 },
+    fact: { flexDirection: "row", alignItems: "center", gap: 4 },
+    facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    missing: { gap: 8 },
+    missingRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      columnGap: 16,
+      rowGap: 8,
+    },
+    lookUp: { minHeight: 44, justifyContent: "center" },
+    pressed: { opacity: 0.5 },
+    lookUpLabel: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.accent,
+      textAlign: "center",
+    },
+    lookUpDisabled: { color: colors.control },
+    lookUpStatus: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.inkMuted,
+      textAlign: "center",
+    },
+    details: { gap: 8 },
+    detail: { flexDirection: "row", gap: 16 },
+    detailLabel: {
+      width: 110,
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.inkMuted,
+    },
+    detailValue: {
+      flex: 1,
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.ink,
+      fontVariant: ["tabular-nums"],
+    },
+    notFound: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 24,
+    },
+    muted: {
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.inkMuted,
+      textAlign: "center",
+    },
+    link: { minHeight: 44, justifyContent: "center" },
+    linkText: { fontSize: 14, fontWeight: "600", color: colors.accent },
+  }),
+);

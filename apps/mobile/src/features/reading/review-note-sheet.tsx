@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, useWindowDimensions } from "react-native";
 import { type RefusalCode, setReview } from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useSession } from "../session/session.ts";
 import { Field, PrimaryButton } from "../shell/form-controls.tsx";
@@ -23,6 +23,7 @@ const chrome = 26;
  * meanwhile stays.
  */
 export function ReviewNoteSheet() {
+  const styles = useThemed(themedStyles);
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
   const { t } = useTranslation(["reading", "common"]);
   const refusalMessage = useReadingRefusal();
@@ -75,20 +76,22 @@ export function ReviewNoteSheet() {
   );
 }
 
-const styles = StyleSheet.create({
-  note: {
-    minHeight: 120,
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 12,
-    borderWidth: 1,
-    borderColor: colors.control,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-    fontSize: 16,
-    lineHeight,
-    color: colors.ink,
-    textAlignVertical: "top",
-  },
-  visible: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    note: {
+      minHeight: 120,
+      paddingHorizontal: 14,
+      paddingTop: 12,
+      paddingBottom: 12,
+      borderWidth: 1,
+      borderColor: colors.control,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      fontSize: 16,
+      lineHeight,
+      color: colors.ink,
+      textAlignVertical: "top",
+    },
+    visible: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  }),
+);

@@ -4,7 +4,7 @@ import { StyleSheet, Text } from "react-native";
 import { setReadingStatus } from "../../data/queue.ts";
 import { listAbandoned, type ReadingItem } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Rows, Section } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
@@ -13,6 +13,7 @@ import { ReadRow } from "./read-row.tsx";
 import { useSaveFromList } from "./refusal.ts";
 
 export function AbandonedReads() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const format = useFormat();
   const userId = useSession().user?.id ?? "";
@@ -71,6 +72,8 @@ export function AbandonedReads() {
   );
 }
 
-const styles = StyleSheet.create({
-  empty: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    empty: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  }),
+);

@@ -2,7 +2,8 @@ import { coverColorIndex, coverFit } from "@hootshelf/core";
 import { Image, type ImageSource } from "expo-image";
 import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { colors, coverCloths, fonts } from "../../theme.ts";
+import { coverCloths, fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { onSessionReset, useSession } from "../session/session.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import { thumbnailFile } from "./thumbnails.ts";
@@ -115,6 +116,7 @@ export function BookCover({
   /** Badges drawn on top of the cover. */
   children?: ReactNode;
 }) {
+  const styles = useThemed(themedStyles);
   const { server, token } = useSession();
   const reachable = useServerReachable();
   // Kept per address, since the list recycles a cover for other books.
@@ -214,6 +216,7 @@ function FittedTitle({
   font: { fontSize: number; lineHeight: number; paddingRight: number };
   available: number;
 }) {
+  const styles = useThemed(themedStyles);
   // Kept with its title, since the list recycles a cover for other books.
   const [measured, setMeasured] = useState<{ title: string; widest: number }>();
   const widest = measured?.title === title ? measured.widest : undefined;
@@ -258,33 +261,35 @@ function FittedTitle({
   );
 }
 
-const styles = StyleSheet.create({
-  box: {
-    overflow: "hidden",
-    justifyContent: "space-between",
-  },
-  spine: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: "rgba(0,0,0,0.16)",
-  },
-  title: {
-    fontFamily: fonts.title,
-    color: colors.white,
-  },
-  author: {
-    fontWeight: "500",
-    letterSpacing: 0.44,
-    textTransform: "uppercase",
-    color: colors.white,
-  },
-  hidden: { opacity: 0 },
-  measure: {
-    position: "absolute",
-    width: 10_000,
-    paddingRight: 0,
-    opacity: 0,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    box: {
+      overflow: "hidden",
+      justifyContent: "space-between",
+    },
+    spine: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: "rgba(0,0,0,0.16)",
+    },
+    title: {
+      fontFamily: fonts.title,
+      color: colors.white,
+    },
+    author: {
+      fontWeight: "500",
+      letterSpacing: 0.44,
+      textTransform: "uppercase",
+      color: colors.white,
+    },
+    hidden: { opacity: 0 },
+    measure: {
+      position: "absolute",
+      width: 10_000,
+      paddingRight: 0,
+      opacity: 0,
+    },
+  }),
+);

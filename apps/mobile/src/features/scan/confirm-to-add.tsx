@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { getToAdd, removeToAdd } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { lookupIsbn, useAddBook } from "../books/add-book-flow.ts";
 import { reportAdded } from "../books/added.ts";
 import { errorCode, useErrorMessage } from "../server/call.ts";
@@ -23,6 +23,7 @@ import { FoundCard } from "./found-card.tsx";
  * discarding it.
  */
 export function ConfirmToAddSheet() {
+  const styles = useThemed(themedStyles);
   const params = useLocalSearchParams<{ entry: string }>();
   const { t } = useTranslation(["scan", "books", "common"]);
   const errorMessage = useErrorMessage();
@@ -125,7 +126,9 @@ export function ConfirmToAddSheet() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 14 },
-  muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 14 },
+    muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  }),
+);

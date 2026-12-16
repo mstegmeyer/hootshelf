@@ -2,7 +2,8 @@ import { fromParts, toParts } from "@hootshelf/core";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, TextInput, View } from "react-native";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 
 type Parts = { hours: string; minutes: string; seconds: string };
 
@@ -38,6 +39,7 @@ export function TimeFields({
   large?: boolean;
   autoFocus?: boolean;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("common");
   const [parts, setParts] = useState(() => partsOf(value));
 
@@ -94,43 +96,45 @@ export function TimeFields({
   );
 }
 
-const styles = StyleSheet.create({
-  group: { gap: 8 },
-  label: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  line: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    gap: 12,
-  },
-  unit: { flexDirection: "row", alignItems: "baseline", gap: 6 },
-  lineLarge: { gap: 8 },
-  unitLarge: { gap: 4 },
-  input: {
-    width: 64,
-    height: 44,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: colors.control,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-    fontSize: 16,
-    color: colors.ink,
-    fontVariant: ["tabular-nums"],
-  },
-  large: {
-    width: 56,
-    height: 48,
-    paddingHorizontal: 6,
-    textAlign: "center",
-    fontFamily: fonts.title,
-    fontSize: 26,
-  },
-  unitName: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  unitNameLarge: { fontSize: 16, lineHeight: 22 },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    group: { gap: 8 },
+    label: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    line: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "baseline",
+      gap: 12,
+    },
+    unit: { flexDirection: "row", alignItems: "baseline", gap: 6 },
+    lineLarge: { gap: 8 },
+    unitLarge: { gap: 4 },
+    input: {
+      width: 64,
+      height: 44,
+      paddingHorizontal: 12,
+      borderWidth: 1,
+      borderColor: colors.control,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      fontSize: 16,
+      color: colors.ink,
+      fontVariant: ["tabular-nums"],
+    },
+    large: {
+      width: 56,
+      height: 48,
+      paddingHorizontal: 6,
+      textAlign: "center",
+      fontFamily: fonts.title,
+      fontSize: 26,
+    },
+    unitName: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    unitNameLarge: { fontSize: 16, lineHeight: 22 },
+  }),
+);

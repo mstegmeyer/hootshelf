@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { PanResponder, StyleSheet, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import type { Palette } from "./palette.ts";
 import { valueAt as sliderValueAt, thumbGrip } from "./slider-math.ts";
 import { TouchHold } from "./touch-hold";
@@ -28,6 +28,7 @@ export function ReaderSlider({
   onChange(value: number): void;
   onRelease(value: number): void;
 }) {
+  const styles = useThemed(themedStyles);
   const touchWidth = useRef(1);
   const geometry = useRef({ left: 0, width: 1 });
   const latest = useRef({ min, max, step, onChange, onRelease });
@@ -134,28 +135,30 @@ export function ReaderSlider({
   );
 }
 
-const styles = StyleSheet.create({
-  hold: { marginHorizontal: -thumb / 2 },
-  touch: {
-    height: 44,
-    justifyContent: "center",
-    paddingHorizontal: thumb / 2,
-  },
-  track: { height: 4, borderRadius: 2 },
-  filled: { height: 4, borderRadius: 2 },
-  thumb: {
-    position: "absolute",
-    top: -(thumb - 4) / 2,
-    width: thumb,
-    height: thumb,
-    marginLeft: -thumb / 2,
-    borderRadius: thumb / 2,
-    backgroundColor: colors.white,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.25,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    // Android draws no shadow* props, and a white thumb on a light sheet would vanish.
-    ...(process.env.EXPO_OS === "android" && { elevation: 3 }),
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    hold: { marginHorizontal: -thumb / 2 },
+    touch: {
+      height: 44,
+      justifyContent: "center",
+      paddingHorizontal: thumb / 2,
+    },
+    track: { height: 4, borderRadius: 2 },
+    filled: { height: 4, borderRadius: 2 },
+    thumb: {
+      position: "absolute",
+      top: -(thumb - 4) / 2,
+      width: thumb,
+      height: thumb,
+      marginLeft: -thumb / 2,
+      borderRadius: thumb / 2,
+      backgroundColor: colors.white,
+      shadowColor: colors.shadow,
+      shadowOpacity: 0.25,
+      shadowRadius: 3,
+      shadowOffset: { width: 0, height: 1 },
+      // Android draws no shadow* props, and a white thumb on a light sheet would vanish.
+      ...(process.env.EXPO_OS === "android" && { elevation: 3 }),
+    },
+  }),
+);

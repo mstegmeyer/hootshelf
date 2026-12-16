@@ -13,7 +13,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { getToAdd, removeToAdd } from "../../data/to-add.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { toOwnership } from "../scan/destination.ts";
 import { errorCode, useErrorMessage } from "../server/call.ts";
@@ -69,6 +69,7 @@ const borrowed: Ownership = {
  * once added; `own` is "borrowed" to start with a book someone lent us.
  */
 export function AddBookSheet() {
+  const styles = useThemed(themedStyles);
   const params = useLocalSearchParams<{
     isbn?: string;
     lookupIsbn?: string;
@@ -307,6 +308,7 @@ function CandidateActions({
   ) => void;
   onSkip: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const format = useFormat();
   const bookErrorMessage = useBookErrorMessage();
@@ -415,6 +417,7 @@ function OwnershipOrFile({
   format: ReturnType<typeof useFormat>;
   bookErrorMessage: (error: Error) => string;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   return (
     <>
@@ -498,6 +501,7 @@ function IsbnLookup({
   /** Fills the field with this ISBN and looks it up. */
   initialIsbn?: string;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const errorMessage = useErrorMessage();
   const [isbn, setIsbn] = useState(initialIsbn ?? "");
@@ -586,6 +590,7 @@ function TitleSearch({
   /** Fills the field with this query and searches for it. */
   initialQuery?: string;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const errorMessage = useErrorMessage();
   const [query, setQuery] = useState(initialQuery ?? "");
@@ -696,45 +701,47 @@ function TitleSearch({
   );
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 20 },
-  tab: { gap: 20 },
-  footer: { gap: 12 },
-  withFile: { gap: 4, alignItems: "flex-start" },
-  searchRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
-  searchField: { flex: 1 },
-  text: { fontSize: 14, lineHeight: 20, color: colors.ink },
-  muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  added: { fontSize: 14, lineHeight: 20, color: colors.accent },
-  notice: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: colors.sidebar,
-    gap: 4,
-  },
-  noticeTitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  noticeText: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
-  result: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  resultPressed: { backgroundColor: colors.sidebar },
-  resultText: { flex: 1 },
-  resultTitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  resultDetail: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 20 },
+    tab: { gap: 20 },
+    footer: { gap: 12 },
+    withFile: { gap: 4, alignItems: "flex-start" },
+    searchRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+    searchField: { flex: 1 },
+    text: { fontSize: 14, lineHeight: 20, color: colors.ink },
+    muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    added: { fontSize: 14, lineHeight: 20, color: colors.accent },
+    notice: {
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 12,
+      backgroundColor: colors.sidebar,
+      gap: 4,
+    },
+    noticeTitle: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    noticeText: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
+    result: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 8,
+      paddingVertical: 8,
+      borderRadius: 8,
+    },
+    resultPressed: { backgroundColor: colors.sidebar },
+    resultText: { flex: 1 },
+    resultTitle: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    resultDetail: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  }),
+);

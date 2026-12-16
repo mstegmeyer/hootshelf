@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import { listLocations } from "../../data/locations.ts";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { callServer } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -21,6 +21,7 @@ import { directChildCount, validTargets } from "./targets.ts";
  * contents to the chosen target (defaulting to its parent, or "No location").
  */
 export function DeleteLocationSheet() {
+  const styles = useThemed(themedStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation(["locations", "common"]);
   const locationError = useLocationError();
@@ -103,6 +104,7 @@ export function DeleteLocationSheet() {
  * "No location"), leaving any locations inside it untouched.
  */
 export function MoveLocationBooksSheet() {
+  const styles = useThemed(themedStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation(["locations", "common"]);
   const locationError = useLocationError();
@@ -177,6 +179,8 @@ function DangerButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -191,7 +195,7 @@ function DangerButton({
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={colors.white} />
+        <ActivityIndicator color={colors.onAccent} />
       ) : (
         <Text style={styles.dangerLabel}>{label}</Text>
       )}
@@ -199,18 +203,20 @@ function DangerButton({
   );
 }
 
-const styles = StyleSheet.create({
-  body: { fontSize: 15, lineHeight: 22, color: colors.ink },
-  hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  dangerButton: {
-    height: 50,
-    marginTop: 4,
-    borderRadius: 12,
-    backgroundColor: colors.danger,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dangerPressed: { opacity: 0.85 },
-  dangerDisabled: { opacity: 0.6 },
-  dangerLabel: { fontSize: 16, fontWeight: "600", color: colors.white },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    body: { fontSize: 15, lineHeight: 22, color: colors.ink },
+    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    dangerButton: {
+      height: 50,
+      marginTop: 4,
+      borderRadius: 12,
+      backgroundColor: colors.danger,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dangerPressed: { opacity: 0.85 },
+    dangerDisabled: { opacity: 0.6 },
+    dangerLabel: { fontSize: 16, fontWeight: "600", color: colors.onAccent },
+  }),
+);

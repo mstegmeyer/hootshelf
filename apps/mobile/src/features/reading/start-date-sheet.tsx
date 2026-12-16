@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Switch, Text, View } from "react-native";
 import { getMyReading } from "../../data/reading.ts";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -19,6 +19,8 @@ import { refresh, useServerReachable } from "../sync/refresh.ts";
  * web's date dialog. Unlike the finish date it needs the server.
  */
 export function StartDateSheet() {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
   const { t } = useTranslation(["reading", "common"]);
   const errorMessage = useErrorMessage();
@@ -77,18 +79,20 @@ export function StartDateSheet() {
   );
 }
 
-const styles = StyleSheet.create({
-  unknown: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    minHeight: 44,
-  },
-  unknownLabel: {
-    flexShrink: 1,
-    fontSize: 15,
-    lineHeight: 20,
-    color: colors.ink,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    unknown: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      minHeight: 44,
+    },
+    unknownLabel: {
+      flexShrink: 1,
+      fontSize: 15,
+      lineHeight: 20,
+      color: colors.ink,
+    },
+  }),
+);

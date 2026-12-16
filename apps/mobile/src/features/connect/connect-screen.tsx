@@ -23,7 +23,8 @@ import {
   type ConnectDetails,
   connectDetails,
 } from "../../data/connect-link.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { DemoAccounts } from "../demo/demo-accounts.tsx";
 import {
   hasUnsent,
@@ -74,6 +75,7 @@ async function startCheck(
 
 /** Follows docs/design/AppConnect.dc.html. */
 export function ConnectScreen() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["connect", "common", "sync"]);
   const insets = useSafeAreaInsets();
   const { token, user } = useSession();
@@ -209,6 +211,7 @@ export function ConnectScreen() {
 }
 
 function Status({ check }: { check: Check["result"] | undefined }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("connect");
   if (check === undefined || check === "checking") return null;
   if (check.found) {
@@ -281,6 +284,7 @@ type FormProps = {
 };
 
 function SignInForm({ server, firstField, email, onEmailChange }: FormProps) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["auth", "common"]);
   const [password, setPassword] = useState("");
   const passwordField = useRef<TextInputInstance>(null);
@@ -360,6 +364,7 @@ function SetupInBrowser({
   server: Found;
   onCheckAgain: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("connect");
   return (
     <>
@@ -373,59 +378,61 @@ function SetupInBrowser({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.ground },
-  content: {
-    ...readableColumn,
-    paddingTop: 42,
-    paddingHorizontal: 24,
-    gap: 20,
-  },
-  logo: { flexDirection: "row", alignItems: "center", gap: 10 },
-  mark: { width: 28, height: 28, borderRadius: 6 },
-  appName: {
-    fontFamily: fonts.title,
-    fontSize: 18,
-    lineHeight: 24,
-    color: colors.ink,
-  },
-  heading: { marginTop: 12, gap: 8 },
-  title: {
-    fontFamily: fonts.title,
-    fontSize: 28,
-    lineHeight: 34,
-    color: colors.ink,
-  },
-  intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
-  expired: {
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: "500",
-    color: colors.ink,
-  },
-  addressGroup: { gap: 8 },
-  found: { flexDirection: "row", alignItems: "center", gap: 8 },
-  checkMark: {
-    width: 7,
-    height: 12,
-    marginHorizontal: 4,
-    marginTop: -4,
-    borderRightWidth: 2.5,
-    borderBottomWidth: 2.5,
-    borderColor: colors.accent,
-    transform: [{ rotate: "45deg" }],
-  },
-  foundText: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "500",
-    color: colors.accent,
-  },
-  problem: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "500",
-    color: colors.danger,
-  },
-  forgot: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.ground },
+    content: {
+      ...readableColumn,
+      paddingTop: 42,
+      paddingHorizontal: 24,
+      gap: 20,
+    },
+    logo: { flexDirection: "row", alignItems: "center", gap: 10 },
+    mark: { width: 28, height: 28, borderRadius: 6 },
+    appName: {
+      fontFamily: fonts.title,
+      fontSize: 18,
+      lineHeight: 24,
+      color: colors.ink,
+    },
+    heading: { marginTop: 12, gap: 8 },
+    title: {
+      fontFamily: fonts.title,
+      fontSize: 28,
+      lineHeight: 34,
+      color: colors.ink,
+    },
+    intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
+    expired: {
+      fontSize: 15,
+      lineHeight: 22,
+      fontWeight: "500",
+      color: colors.ink,
+    },
+    addressGroup: { gap: 8 },
+    found: { flexDirection: "row", alignItems: "center", gap: 8 },
+    checkMark: {
+      width: 7,
+      height: 12,
+      marginHorizontal: 4,
+      marginTop: -4,
+      borderRightWidth: 2.5,
+      borderBottomWidth: 2.5,
+      borderColor: colors.accent,
+      transform: [{ rotate: "45deg" }],
+    },
+    foundText: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "500",
+      color: colors.accent,
+    },
+    problem: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "500",
+      color: colors.danger,
+    },
+    forgot: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  }),
+);

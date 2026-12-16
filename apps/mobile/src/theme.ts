@@ -1,5 +1,44 @@
-/** The colour tokens of apps/web/src/styles.css. */
-export const colors = {
+/** The colour tokens of apps/web/src/styles.css, light and dark. */
+export type Colors = {
+  /** White whatever the appearance, as on a cover or over the camera. */
+  white: string;
+  ground: string;
+  surface: string;
+  sidebar: string;
+  sidebarLine: string;
+  ink: string;
+  inkNav: string;
+  inkMuted: string;
+  border: string;
+  control: string;
+  accent: string;
+  accentHover: string;
+  accentTint: string;
+  accentTintLight: string;
+  lent: string;
+  lentTint: string;
+  danger: string;
+  /** Text and marks on an accent or danger fill. */
+  onAccent: string;
+  /** Text and marks on an ink fill, such as the snackbar. */
+  onInk: string;
+  /** Quieter text on an ink fill, such as a pressed pill's count. */
+  onInkMuted: string;
+  /** A quiet badge or avatar background. */
+  chip: string;
+  /** The segmented control's track behind its segments. */
+  segmentTrack: string;
+  /** The black behind the scanners and the camera's empty frame. */
+  scanner: string;
+  /** Light text and marks on a dark surface, such as the scanner's hint. */
+  onDarkMuted: string;
+  /** The scanner's guide line and its lit torch. */
+  scanHighlight: string;
+  /** The drop shadow under floating surfaces. */
+  shadow: string;
+};
+
+export const lightColors: Colors = {
   white: "#ffffff",
   ground: "#fbfbf9",
   surface: "#ffffff",
@@ -17,18 +56,44 @@ export const colors = {
   lent: "#8a4b08",
   lentTint: "#fbebd3",
   danger: "#9b2c2c",
-  /** A quiet badge or avatar background on light surfaces. */
+  onAccent: "#ffffff",
+  onInk: "#ffffff",
+  onInkMuted: "#d5d9d4",
   chip: "#e6e9e3",
-  /** The segmented control's track behind its segments. */
   segmentTrack: "#eceee9",
-  /** The black behind the scanners and the camera's empty frame. */
   scanner: "#0e1110",
-  /** Light text and marks on a dark surface, such as the scanner's hint. */
   onDarkMuted: "#d5d9d4",
-  /** The scanner's guide line and its lit torch. */
   scanHighlight: "#7fd1ae",
-  /** The drop shadow under floating surfaces. */
   shadow: "#000000",
+};
+
+/**
+ * The web's dark set: the light hues with the lightness turned around. Text
+ * on the accent, danger and ink fills turns dark with them.
+ */
+export const darkColors: Colors = {
+  ...lightColors,
+  ground: "#121413",
+  surface: "#1b1e1c",
+  sidebar: "#181b19",
+  sidebarLine: "#2e3430",
+  ink: "#ecefec",
+  inkNav: "#cfd5d0",
+  inkMuted: "#a3aba5",
+  border: "#2b302d",
+  control: "#7d847f",
+  accent: "#5fbf9b",
+  accentHover: "#86d4b6",
+  accentTint: "#1f3a30",
+  accentTintLight: "#213d33",
+  lent: "#f0b46a",
+  lentTint: "#3a2a12",
+  danger: "#f08080",
+  onAccent: "#0b1f17",
+  onInk: "#121413",
+  onInkMuted: "#4f5651",
+  chip: "#2a2f2c",
+  segmentTrack: "#232724",
 };
 
 /**

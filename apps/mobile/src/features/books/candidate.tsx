@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useFormat } from "../../format.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import type { Candidate } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
 
@@ -35,6 +36,7 @@ function Cover({
 
 /** The book a barcode found, as the scan board shows it. */
 export function ScannedBook({ candidate }: { candidate: Candidate }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["scan", "books"]);
   const sources = useSources(candidate);
   const facts = [
@@ -67,6 +69,7 @@ export function CandidateCard({
   fileCoverUrl?: string | null;
   onNotRight: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const format = useFormat();
   const sources = useSources(candidate);
@@ -103,30 +106,32 @@ export function CandidateCard({
   );
 }
 
-const styles = StyleSheet.create({
-  book: { flexDirection: "row", gap: 14 },
-  card: {
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.ground,
-  },
-  text: { flex: 1, gap: 2 },
-  title: {
-    fontFamily: fonts.title,
-    fontSize: 18,
-    lineHeight: 23,
-    color: colors.ink,
-  },
-  authors: { fontSize: 14, lineHeight: 20, color: colors.ink },
-  facts: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  found: { marginTop: 4 },
-  pressed: { opacity: 0.5 },
-  link: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.accent,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    book: { flexDirection: "row", gap: 14 },
+    card: {
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.ground,
+    },
+    text: { flex: 1, gap: 2 },
+    title: {
+      fontFamily: fonts.title,
+      fontSize: 18,
+      lineHeight: 23,
+      color: colors.ink,
+    },
+    authors: { fontSize: 14, lineHeight: 20, color: colors.ink },
+    facts: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    found: { marginTop: 4 },
+    pressed: { opacity: 0.5 },
+    link: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+  }),
+);

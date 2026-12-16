@@ -1,16 +1,18 @@
 import { StyleSheet, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { useColors } from "../../use-colors.ts";
 
 const rotation = { left: "135deg", right: "-45deg", down: "45deg" } as const;
 
 /** A drawn arrowhead, since the app carries no icon set. */
 export function Chevron({
   direction,
-  color = colors.inkMuted,
+  color: givenColor,
 }: {
   direction: keyof typeof rotation;
   color?: string;
 }) {
+  const colors = useColors();
+  const color = givenColor ?? colors.inkMuted;
   return (
     <View
       style={[

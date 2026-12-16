@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { coverColor } from "../books/book-cover.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { IconButton } from "./controls.tsx";
@@ -48,6 +48,8 @@ export function useTabBarsHeight() {
  * listening, keeps the place and removes the mini player.
  */
 export function MiniPlayerRow(): ReactNode {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("audiobooks");
   const session = usePlayerSession();
   if (!session) return null;
@@ -111,6 +113,7 @@ export function MiniPlayerRow(): ReactNode {
 
 /** The mini player above the tab bar where the system has no accessory for it. */
 export function MiniPlayerBar(): ReactNode {
+  const styles = useThemed(themedStyles);
   const session = usePlayerSession();
   const { bottom } = useSafeAreaInsets();
   if (!session) return null;
@@ -124,36 +127,43 @@ export function MiniPlayerBar(): ReactNode {
   );
 }
 
-const styles = StyleSheet.create({
-  bar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: miniHeight,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  row: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingLeft: 14,
-    paddingRight: 12,
-    gap: 8,
-  },
-  stop: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.chip,
-  },
-  pressed: { opacity: 0.6 },
-  main: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-  cover: { width: cover, height: cover, borderRadius: 4 },
-  text: { flex: 1, gap: 1 },
-  title: { fontSize: 15, lineHeight: 20, fontWeight: "600", color: colors.ink },
-  chapter: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    bar: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      height: miniHeight,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    row: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      paddingLeft: 14,
+      paddingRight: 12,
+      gap: 8,
+    },
+    stop: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.chip,
+    },
+    pressed: { opacity: 0.6 },
+    main: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+    cover: { width: cover, height: cover, borderRadius: 4 },
+    text: { flex: 1, gap: 1 },
+    title: {
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    chapter: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  }),
+);

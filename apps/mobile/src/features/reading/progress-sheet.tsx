@@ -11,7 +11,8 @@ import {
 } from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useSession } from "../session/session.ts";
 import {
@@ -30,6 +31,7 @@ import { TimeFields } from "./time-fields.tsx";
 
 /** Follows docs/design/AppProgress.dc.html and the web's progress dialog. */
 export function ProgressSheet() {
+  const styles = useThemed(themedStyles);
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
   const { t } = useTranslation(["reading", "common"]);
   const format = useFormat();
@@ -209,37 +211,39 @@ export function ProgressSheet() {
   );
 }
 
-const styles = StyleSheet.create({
-  pageGroup: { gap: 8 },
-  label: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  pageLine: { flexDirection: "row", alignItems: "baseline", gap: 12 },
-  // The length moves below the fields on a narrow phone.
-  timeLine: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    columnGap: 12,
-    rowGap: 8,
-  },
-  pageInput: {
-    width: 132,
-    height: 64,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: colors.control,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    fontFamily: fonts.title,
-    fontSize: 36,
-    color: colors.ink,
-    fontVariant: ["tabular-nums"],
-  },
-  of: { fontSize: 18, lineHeight: 24, color: colors.inkMuted },
-  progress: { gap: 8 },
-  progressText: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    pageGroup: { gap: 8 },
+    label: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    pageLine: { flexDirection: "row", alignItems: "baseline", gap: 12 },
+    // The length moves below the fields on a narrow phone.
+    timeLine: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "baseline",
+      columnGap: 12,
+      rowGap: 8,
+    },
+    pageInput: {
+      width: 132,
+      height: 64,
+      paddingHorizontal: 14,
+      borderWidth: 1,
+      borderColor: colors.control,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      fontFamily: fonts.title,
+      fontSize: 36,
+      color: colors.ink,
+      fontVariant: ["tabular-nums"],
+    },
+    of: { fontSize: 18, lineHeight: 24, color: colors.inkMuted },
+    progress: { gap: 8 },
+    progressText: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  }),
+);

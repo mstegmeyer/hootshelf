@@ -3,12 +3,14 @@ import { router, useIsFocused } from "expo-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { seekTo, usePlayerSession } from "./player-session.ts";
 
 const rowHeight = 52;
 
 export function ChaptersSheet() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("audiobooks");
   const session = usePlayerSession();
   const focused = useIsFocused();
@@ -59,29 +61,31 @@ export function ChaptersSheet() {
   );
 }
 
-const styles = StyleSheet.create({
-  sheet: { flex: 1, paddingTop: 12 },
-  heading: {
-    fontFamily: fonts.title,
-    fontSize: 20,
-    lineHeight: 26,
-    paddingHorizontal: 20,
-    paddingBottom: 8,
-    color: colors.ink,
-  },
-  row: {
-    height: rowHeight,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 20,
-  },
-  title: { flex: 1, fontSize: 16, lineHeight: 21, color: colors.ink },
-  current: { fontWeight: "700", color: colors.accent },
-  start: {
-    fontSize: 13,
-    color: colors.inkMuted,
-    fontVariant: ["tabular-nums"],
-  },
-  separator: { height: 1, marginLeft: 20, backgroundColor: colors.border },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    sheet: { flex: 1, paddingTop: 12 },
+    heading: {
+      fontFamily: fonts.title,
+      fontSize: 20,
+      lineHeight: 26,
+      paddingHorizontal: 20,
+      paddingBottom: 8,
+      color: colors.ink,
+    },
+    row: {
+      height: rowHeight,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 20,
+    },
+    title: { flex: 1, fontSize: 16, lineHeight: 21, color: colors.ink },
+    current: { fontWeight: "700", color: colors.accent },
+    start: {
+      fontSize: 13,
+      color: colors.inkMuted,
+      fontVariant: ["tabular-nums"],
+    },
+    separator: { height: 1, marginLeft: 20, backgroundColor: colors.border },
+  }),
+);

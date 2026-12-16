@@ -14,9 +14,10 @@ import {
 } from "../../features/player/player-session.ts";
 import { SnackbarHost } from "../../features/shell/snackbar.tsx";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
-import { colors } from "../../theme.ts";
+import { useColors } from "../../use-colors.ts";
 
 export default function TabsLayout() {
+  const colors = useColors();
   const { t } = useTranslation();
   useRefreshTriggers();
   // Bring back, paused, what was playing before the system ended the app.

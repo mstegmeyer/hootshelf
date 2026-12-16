@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getBook } from "../../data/library.ts";
 import { bookIdForIsbn, keepToAdd, toAddCount } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import {
   type AddBookFlow,
@@ -82,6 +82,8 @@ function useBarcodeReader(onCode: (code: string) => void) {
  * copy knows is shown, and an unknown one goes on the "To add" list.
  */
 export function ScanScreen() {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["scan", "books", "common"]);
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -435,6 +437,7 @@ function KeepForLater({
   flow: AddBookFlow;
   onDone: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["scan", "books"]);
   const keep = () => {
     if (!flow.ready()) return;
@@ -464,109 +467,111 @@ function KeepForLater({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.scanner },
-  layout: { flex: 1 },
-  header: {
-    height: 44,
-    paddingHorizontal: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  headerButton: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: "600",
-    color: colors.white,
-  },
-  // Clipped when the card leaves it little room.
-  middle: {
-    flex: 1,
-    minHeight: 0,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 16,
-    paddingHorizontal: 16,
-  },
-  frame: {
-    width: 290,
-    maxWidth: "100%",
-    height: 150,
-    borderWidth: 2,
-    borderColor: colors.white,
-    borderRadius: 16,
-  },
-  line: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    top: 72,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: colors.scanHighlight,
-  },
-  hint: {
-    maxWidth: 250,
-    textAlign: "center",
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.onDarkMuted,
-  },
-  sheet: {
-    ...readableColumn,
-    maxHeight: "75%",
-    flexShrink: 1,
-    paddingTop: 20,
-    paddingHorizontal: 20,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    backgroundColor: colors.surface,
-  },
-  sheetScroll: { flexGrow: 0, flexShrink: 1 },
-  sheetContent: { gap: 14, paddingBottom: 14 },
-  text: { fontSize: 14, lineHeight: 20, color: colors.ink },
-  muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  status: { fontSize: 14, lineHeight: 20, color: colors.accent },
-  problem: { gap: 6 },
-  isbn: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: "600",
-    color: colors.ink,
-    fontVariant: ["tabular-nums"],
-  },
-  waiting: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  waitingText: { flex: 1 },
-  withoutScanning: { alignItems: "center", gap: 2 },
-  secondary: {
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: "center",
-    color: colors.inkMuted,
-  },
-  footer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  count: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  done: { height: 44, paddingLeft: 16, justifyContent: "center" },
-  doneText: { fontSize: 15, fontWeight: "600", color: colors.accent },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.scanner },
+    layout: { flex: 1 },
+    header: {
+      height: 44,
+      paddingHorizontal: 8,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    headerButton: {
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    title: {
+      fontSize: 16,
+      lineHeight: 22,
+      fontWeight: "600",
+      color: colors.white,
+    },
+    // Clipped when the card leaves it little room.
+    middle: {
+      flex: 1,
+      minHeight: 0,
+      overflow: "hidden",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 16,
+      paddingHorizontal: 16,
+    },
+    frame: {
+      width: 290,
+      maxWidth: "100%",
+      height: 150,
+      borderWidth: 2,
+      borderColor: colors.white,
+      borderRadius: 16,
+    },
+    line: {
+      position: "absolute",
+      left: 16,
+      right: 16,
+      top: 72,
+      height: 2,
+      borderRadius: 1,
+      backgroundColor: colors.scanHighlight,
+    },
+    hint: {
+      maxWidth: 250,
+      textAlign: "center",
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.onDarkMuted,
+    },
+    sheet: {
+      ...readableColumn,
+      maxHeight: "75%",
+      flexShrink: 1,
+      paddingTop: 20,
+      paddingHorizontal: 20,
+      borderTopLeftRadius: 20,
+      borderTopRightRadius: 20,
+      backgroundColor: colors.surface,
+    },
+    sheetScroll: { flexGrow: 0, flexShrink: 1 },
+    sheetContent: { gap: 14, paddingBottom: 14 },
+    text: { fontSize: 14, lineHeight: 20, color: colors.ink },
+    muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    status: { fontSize: 14, lineHeight: 20, color: colors.accent },
+    problem: { gap: 6 },
+    isbn: {
+      fontSize: 16,
+      lineHeight: 22,
+      fontWeight: "600",
+      color: colors.ink,
+      fontVariant: ["tabular-nums"],
+    },
+    waiting: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    waitingText: { flex: 1 },
+    withoutScanning: { alignItems: "center", gap: 2 },
+    secondary: {
+      fontSize: 13,
+      lineHeight: 18,
+      textAlign: "center",
+      color: colors.inkMuted,
+    },
+    footer: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    count: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    done: { height: 44, paddingLeft: 16, justifyContent: "center" },
+    doneText: { fontSize: 15, fontWeight: "600", color: colors.accent },
+  }),
+);

@@ -5,7 +5,7 @@ import { Alert, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
@@ -14,7 +14,7 @@ import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
-import { Rows, rowStyles, Section } from "./section.tsx";
+import { Rows, rowStylesThemed, Section } from "./section.tsx";
 import { StatusLine } from "./status-line.tsx";
 
 type Copy = BookDetail["copies"][number];
@@ -73,6 +73,9 @@ function CopyRow({
   reachable: boolean;
   onLeave: () => void;
 }) {
+  const rowStyles = useThemed(rowStylesThemed);
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["books", "loans", "common"]);
   const format = useFormat();
   const errorMessage = useErrorMessage();
@@ -205,11 +208,13 @@ function CopyRow({
   );
 }
 
-const styles = StyleSheet.create({
-  lent: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "500",
-    color: colors.lent,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    lent: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "500",
+      color: colors.lent,
+    },
+  }),
+);

@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { getBook } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
 import type { BookMatch } from "./add-book-flow.ts";
@@ -24,6 +25,7 @@ export function KnownBook({
   title?: string;
   children?: ReactNode;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const format = useFormat();
   const book = useLocalData((db) => getBook(db, bookId));
@@ -96,6 +98,7 @@ export function KnownBook({
 
 /** A matched book from `matches`, with what the household has of it. */
 export function MatchCard({ match }: { match: BookMatch }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["books", "reading"]);
   const format = useFormat();
   const { book, copies, files, borrowed, reading } = match;
@@ -195,6 +198,7 @@ export function MatchesChoice({
   onSelect: (bookId: string | null) => void;
   hasIsbn: boolean;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const isbnMatch = isbnMatchOf(matches);
   if (isbnMatch) {
@@ -254,6 +258,7 @@ function ChoiceOption({
   selected: boolean;
   onPress: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   return (
     <Pressable
       accessibilityRole="radio"
@@ -269,63 +274,65 @@ function ChoiceOption({
   );
 }
 
-const styles = StyleSheet.create({
-  known: { gap: 12 },
-  heading: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  card: {
-    flexDirection: "row",
-    gap: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.ground,
-  },
-  cardText: { flex: 1, gap: 2 },
-  title: {
-    fontFamily: fonts.title,
-    fontSize: 18,
-    lineHeight: 24,
-    color: colors.ink,
-  },
-  authors: { fontSize: 14, lineHeight: 20, color: colors.ink },
-  copies: { marginTop: 4 },
-  copy: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  text: { fontSize: 14, lineHeight: 20, color: colors.ink },
-  options: { gap: 12 },
-  optionBlock: { gap: 8 },
-  radioRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 32,
-  },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: colors.inkMuted,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  radioSelected: { borderColor: colors.accent },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.accent,
-  },
-  radioLabel: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    known: { gap: 12 },
+    heading: {
+      fontSize: 16,
+      lineHeight: 22,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    card: {
+      flexDirection: "row",
+      gap: 14,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.ground,
+    },
+    cardText: { flex: 1, gap: 2 },
+    title: {
+      fontFamily: fonts.title,
+      fontSize: 18,
+      lineHeight: 24,
+      color: colors.ink,
+    },
+    authors: { fontSize: 14, lineHeight: 20, color: colors.ink },
+    copies: { marginTop: 4 },
+    copy: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    text: { fontSize: 14, lineHeight: 20, color: colors.ink },
+    options: { gap: 12 },
+    optionBlock: { gap: 8 },
+    radioRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      minHeight: 32,
+    },
+    radio: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: colors.inkMuted,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    radioSelected: { borderColor: colors.accent },
+    radioDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: colors.accent,
+    },
+    radioLabel: {
+      flex: 1,
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+  }),
+);

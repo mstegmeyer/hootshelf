@@ -11,14 +11,15 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { skipBack, skipForward } from "../../data/player-rules.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
-import { palettes } from "../shell/palette.ts";
+import { appPalettes } from "../shell/palette.ts";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { IconButton, PillButton, skipBackBadge } from "./controls.tsx";
 import {
@@ -32,6 +33,7 @@ import {
 import { useSmoothTime } from "./smooth-time.ts";
 
 export function PlayerScreen() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["audiobooks", "common"]);
   const format = useFormat();
   const session = usePlayerSession();
@@ -199,60 +201,62 @@ export function PlayerScreen() {
 
 const coverWidth = 88;
 
-const styles = StyleSheet.create({
-  // The sheet is as high as its content (`fitToContents`) and keeps clear of
-  // the home indicator itself, as the other sheets do (`SheetContent`).
-  scroll: { flexGrow: 0 },
-  content: { paddingTop: 36, paddingHorizontal: 20, paddingBottom: 16 },
-  handle: {
-    position: "absolute",
-    top: 10,
-    alignSelf: "center",
-    width: 32,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.control,
-    opacity: 0.4,
-  },
-  column: { alignItems: "center", gap: 16 },
-  heading: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "stretch",
-    gap: 14,
-  },
-  titles: { flex: 1, gap: 2 },
-  title: {
-    fontFamily: fonts.title,
-    fontSize: 20,
-    lineHeight: 25,
-    color: colors.ink,
-  },
-  author: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
-  chapter: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.accent,
-  },
-  scrubber: { width: "100%", gap: 2 },
-  times: { flexDirection: "row", justifyContent: "space-between" },
-  time: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.inkMuted,
-    fontVariant: ["tabular-nums"],
-  },
-  transport: { flexDirection: "row", alignItems: "center", gap: 28 },
-  pills: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: 10,
-  },
-  end: { alignItems: "center", gap: 10 },
-  message: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    // The sheet is as high as its content (`fitToContents`) and keeps clear of
+    // the home indicator itself, as the other sheets do (`SheetContent`).
+    scroll: { flexGrow: 0 },
+    content: { paddingTop: 36, paddingHorizontal: 20, paddingBottom: 16 },
+    handle: {
+      position: "absolute",
+      top: 10,
+      alignSelf: "center",
+      width: 32,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.control,
+      opacity: 0.4,
+    },
+    column: { alignItems: "center", gap: 16 },
+    heading: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "stretch",
+      gap: 14,
+    },
+    titles: { flex: 1, gap: 2 },
+    title: {
+      fontFamily: fonts.title,
+      fontSize: 20,
+      lineHeight: 25,
+      color: colors.ink,
+    },
+    author: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
+    chapter: {
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+    scrubber: { width: "100%", gap: 2 },
+    times: { flexDirection: "row", justifyContent: "space-between" },
+    time: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.inkMuted,
+      fontVariant: ["tabular-nums"],
+    },
+    transport: { flexDirection: "row", alignItems: "center", gap: 28 },
+    pills: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "center",
+      gap: 10,
+    },
+    end: { alignItems: "center", gap: 10 },
+    message: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
+  }),
+);
 
 function Scrubber({
   session,
@@ -267,6 +271,8 @@ function Scrubber({
   scrub: number | null;
   setScrub(value: number | null): void;
 }) {
+  const palette = useThemed(appPalettes);
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("audiobooks");
   const time = useSmoothTime(
     session.time,
@@ -283,7 +289,7 @@ function Scrubber({
         max={length}
         label={t("player.position")}
         valueText={clock(elapsed)}
-        palette={palettes.light}
+        palette={palette}
         onChange={setScrub}
         onRelease={(value) => {
           setScrub(null);

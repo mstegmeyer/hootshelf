@@ -16,10 +16,10 @@ import {
   type MyReading,
 } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { coverColor } from "../books/book-cover.tsx";
-import { Section, sectionTitle } from "../books/section.tsx";
+import { Section, sectionTitleStyle } from "../books/section.tsx";
 import { StatusLine } from "../books/status-line.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -38,6 +38,7 @@ import { useFinish } from "./use-finish.ts";
 type CurrentReading = NonNullable<MyReading["current"]>;
 
 export function ProgressBar({ value }: { value: number }) {
+  const styles = useThemed(themedStyles);
   return (
     <View style={styles.track}>
       <View style={[styles.bar, { width: `${value}%` }]} />
@@ -67,6 +68,7 @@ export function YourReading({
   book: BookDetail;
   onLeave: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const refusalMessage = useReadingRefusal();
   const errorMessage = useErrorMessage();
@@ -206,6 +208,7 @@ function StatusBody({
   current: CurrentReading;
   reachable: boolean;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const format = useFormat();
 
@@ -289,6 +292,7 @@ function Review({
   book: BookDetail;
   current: CurrentReading;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const refusalMessage = useReadingRefusal();
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
@@ -332,6 +336,7 @@ function StartDate({
   startedOn: string | null;
   reachable: boolean;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const format = useFormat();
   return (
@@ -361,6 +366,7 @@ export function PageReached({
   time: number | null;
   book: { pageCount: number | null; duration: number | null };
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   if (page === null && time === null) {
     return <Text style={styles.info}>{t("book.noProgress")}</Text>;
@@ -389,6 +395,7 @@ export function PageReached({
 }
 
 function History({ earlier }: { earlier: MyReading["earlier"] }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const format = useFormat();
   const last = earlier.find((r) => r.endedOn)?.endedOn;
@@ -403,6 +410,8 @@ function History({ earlier }: { earlier: MyReading["earlier"] }) {
 
 /** The other household members' status for the book; hidden when none. */
 export function HouseholdReading({ book }: { book: BookDetail }) {
+  const sectionTitle = useThemed(sectionTitleStyle);
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const format = useFormat();
   const userId = useSession().user?.id ?? "";
@@ -469,62 +478,69 @@ export function HouseholdReading({ book }: { book: BookDetail }) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  strong: {
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  info: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
-  dateLine: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    columnGap: 12,
-  },
-  dateText: { flexShrink: 1 },
-  review: { gap: 6 },
-  note: { fontSize: 15, lineHeight: 22, color: colors.ink },
-  noteAction: { alignItems: "flex-start" },
-  progress: { gap: 8 },
-  progressLine: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  percent: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.border },
-  bar: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
-  household: {
-    gap: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  member: { flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  initial: { fontSize: 14, fontWeight: "600", color: colors.white },
-  memberText: { flex: 1, gap: 2 },
-  name: { fontSize: 14, lineHeight: 20, fontWeight: "600", color: colors.ink },
-  describe: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    card: {
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    strong: {
+      fontSize: 15,
+      lineHeight: 22,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    info: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
+    dateLine: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "space-between",
+      columnGap: 12,
+    },
+    dateText: { flexShrink: 1 },
+    review: { gap: 6 },
+    note: { fontSize: 15, lineHeight: 22, color: colors.ink },
+    noteAction: { alignItems: "flex-start" },
+    progress: { gap: 8 },
+    progressLine: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    percent: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    track: { height: 8, borderRadius: 4, backgroundColor: colors.border },
+    bar: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
+    household: {
+      gap: 14,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    member: { flexDirection: "row", alignItems: "center", gap: 12 },
+    avatar: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    initial: { fontSize: 14, fontWeight: "600", color: colors.white },
+    memberText: { flex: 1, gap: 2 },
+    name: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    describe: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  }),
+);

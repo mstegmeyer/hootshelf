@@ -6,7 +6,7 @@ import {
   type ConnectDetails,
   parseConnectLink,
 } from "../../data/connect-link.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useCameraAccess } from "../camera/use-camera-access.ts";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 
@@ -21,6 +21,7 @@ export function ScanConnectCode({
   onFound: (details: ConnectDetails) => void;
   onCancel: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("connect");
   const { step, request, openSettings } = useCameraAccess();
   const [invalid, setInvalid] = useState(false);
@@ -79,19 +80,21 @@ export function ScanConnectCode({
   );
 }
 
-const styles = StyleSheet.create({
-  box: { gap: 12 },
-  camera: {
-    height: 260,
-    borderRadius: 12,
-    overflow: "hidden",
-    backgroundColor: colors.scanner,
-  },
-  prompt: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  problem: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "500",
-    color: colors.danger,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    box: { gap: 12 },
+    camera: {
+      height: 260,
+      borderRadius: 12,
+      overflow: "hidden",
+      backgroundColor: colors.scanner,
+    },
+    prompt: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    problem: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "500",
+      color: colors.danger,
+    },
+  }),
+);

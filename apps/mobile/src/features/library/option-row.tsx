@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { type Format, FormatSymbol } from "../books/format-symbol.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 
@@ -22,6 +22,8 @@ export function OptionRow({
   selected?: boolean;
   onPress: () => void;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const choice = selected !== undefined;
   return (
     <Pressable
@@ -54,17 +56,19 @@ export function OptionRow({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 48,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  pressed: { opacity: 0.7 },
-  label: { flexGrow: 1, flexShrink: 1, fontSize: 16, color: colors.ink },
-  selected: { fontWeight: "600", color: colors.accent },
-  detail: { flexShrink: 1, fontSize: 16, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      minHeight: 48,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    pressed: { opacity: 0.7 },
+    label: { flexGrow: 1, flexShrink: 1, fontSize: 16, color: colors.ink },
+    selected: { fontWeight: "600", color: colors.accent },
+    detail: { flexShrink: 1, fontSize: 16, color: colors.inkMuted },
+  }),
+);

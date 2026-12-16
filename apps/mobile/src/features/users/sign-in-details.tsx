@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useSession } from "../session/session.ts";
 import { PrimaryButton, SecondaryButton } from "../shell/form-controls.tsx";
 import { SheetContent } from "../shell/sheet.tsx";
@@ -32,6 +32,8 @@ export function PasswordField({
   onChangeText: (value: string) => void;
   autoFocus?: boolean;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["users", "common"]);
   const [shown, setShown] = useState(false);
 
@@ -117,6 +119,7 @@ export function SignInDetailsSheet({
   notice?: string;
   onDone: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("users");
   const address = useSession().server ?? "";
   const message = t("detailsMessage", { address, email, password });
@@ -161,71 +164,73 @@ export function SignInDetailsSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  field: { gap: 6 },
-  label: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  inputWrap: { flex: 1, position: "relative", justifyContent: "center" },
-  input: {
-    height: 48,
-    paddingLeft: 14,
-    paddingRight: 44,
-    borderWidth: 1,
-    borderColor: colors.control,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  eyeButton: {
-    position: "absolute",
-    right: 2,
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pressed: { opacity: 0.5 },
-  eyeIcon: { width: 20, height: 20 },
-  generateButton: {
-    height: 48,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: colors.control,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  generatePressed: { backgroundColor: colors.ground },
-  generateLabel: { fontSize: 15, fontWeight: "500", color: colors.ink },
-  hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  notice: { fontSize: 15, lineHeight: 22, color: colors.ink },
-  intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
-  card: {
-    gap: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.ground,
-  },
-  detailRow: { gap: 2 },
-  detailLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.inkMuted,
-  },
-  detailValue: {
-    fontFamily: process.env.EXPO_OS === "ios" ? "Menlo" : "monospace",
-    fontSize: 15,
-    lineHeight: 20,
-    color: colors.ink,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    field: { gap: 6 },
+    label: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    row: { flexDirection: "row", alignItems: "center", gap: 8 },
+    inputWrap: { flex: 1, position: "relative", justifyContent: "center" },
+    input: {
+      height: 48,
+      paddingLeft: 14,
+      paddingRight: 44,
+      borderWidth: 1,
+      borderColor: colors.control,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      fontSize: 16,
+      color: colors.ink,
+    },
+    eyeButton: {
+      position: "absolute",
+      right: 2,
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    pressed: { opacity: 0.5 },
+    eyeIcon: { width: 20, height: 20 },
+    generateButton: {
+      height: 48,
+      paddingHorizontal: 14,
+      borderWidth: 1,
+      borderColor: colors.control,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    generatePressed: { backgroundColor: colors.ground },
+    generateLabel: { fontSize: 15, fontWeight: "500", color: colors.ink },
+    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    notice: { fontSize: 15, lineHeight: 22, color: colors.ink },
+    intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
+    card: {
+      gap: 12,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.ground,
+    },
+    detailRow: { gap: 2 },
+    detailLabel: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.inkMuted,
+    },
+    detailValue: {
+      fontFamily: process.env.EXPO_OS === "ios" ? "Menlo" : "monospace",
+      fontSize: 15,
+      lineHeight: 20,
+      color: colors.ink,
+    },
+  }),
+);

@@ -10,7 +10,7 @@ import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
@@ -43,6 +43,7 @@ const endsQuietly = (error: unknown) =>
 
 /** Three one-time tips through the store. A tip unlocks nothing. */
 export function SupportScreen() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("support");
   const [buying, setBuying] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<"thanks" | "failed" | null>(null);
@@ -141,16 +142,18 @@ export function SupportScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
-  intro: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  card: {
-    gap: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  thanks: { fontSize: 14, lineHeight: 20, color: colors.ink },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    intro: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    card: {
+      gap: 14,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    thanks: { fontSize: 14, lineHeight: 20, color: colors.ink },
+  }),
+);

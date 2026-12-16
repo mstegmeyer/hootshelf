@@ -2,7 +2,7 @@ import { toIsoDate } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import type { copy } from "../../data/schema.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { type PersonChoice, PersonPicker } from "../contacts/person-picker.tsx";
 import { LocationRow } from "../locations/location-row.tsx";
 import { ChoiceRow } from "../shell/choice-row.tsx";
@@ -52,6 +52,7 @@ export function OwnershipFields({
   value: Ownership;
   onChange: (value: Ownership) => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
 
   return (
@@ -124,22 +125,24 @@ export function FormatRow({
   );
 }
 
-const styles = StyleSheet.create({
-  fields: { gap: 12 },
-  choice: { gap: 8 },
-  label: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  hintBox: {
-    minHeight: 56,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: colors.sidebar,
-    justifyContent: "center",
-  },
-  hint: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    fields: { gap: 12 },
+    choice: { gap: 8 },
+    label: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    hintBox: {
+      minHeight: 56,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 12,
+      backgroundColor: colors.sidebar,
+      justifyContent: "center",
+    },
+    hint: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
+  }),
+);

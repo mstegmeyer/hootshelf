@@ -5,7 +5,7 @@ import {
   type TextStyle,
   View,
 } from "react-native";
-import { colors } from "../../theme.ts";
+import { useColors } from "../../use-colors.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 
 const symbols = {
@@ -21,7 +21,7 @@ const symbols = {
 export function StatusLine({
   icon,
   label,
-  color = colors.inkMuted,
+  color: givenColor,
   style,
   children,
 }: {
@@ -31,6 +31,8 @@ export function StatusLine({
   style: StyleProp<TextStyle>;
   children: string;
 }) {
+  const colors = useColors();
+  const color = givenColor ?? colors.inkMuted;
   return (
     <View
       accessible={label !== undefined}

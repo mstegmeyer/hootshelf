@@ -4,7 +4,8 @@ import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { finishedInMonth } from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { openBook } from "../shell/chosen-book.ts";
@@ -15,6 +16,7 @@ import { readableColumn } from "../shell/layout.ts";
  * household when `userId` is missing, where each row names its reader.
  */
 export function FinishedMonthSheet() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("statistics");
   const format = useFormat();
   const insets = useSafeAreaInsets();
@@ -112,34 +114,36 @@ export function FinishedMonthSheet() {
   );
 }
 
-const styles = StyleSheet.create({
-  sheet: { flex: 1, paddingTop: 20 },
-  header: { ...readableColumn, paddingHorizontal: 20, paddingBottom: 8 },
-  heading: {
-    fontFamily: fonts.title,
-    fontSize: 22,
-    lineHeight: 28,
-    color: colors.ink,
-  },
-  empty: { ...readableColumn, paddingHorizontal: 20, paddingTop: 8 },
-  emptyText: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  list: { ...readableColumn },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-  },
-  pressed: { opacity: 0.7 },
-  meta: { flex: 1, gap: 2 },
-  title: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  authors: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  reader: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
-  separator: { height: 1, marginLeft: 68, backgroundColor: colors.border },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    sheet: { flex: 1, paddingTop: 20 },
+    header: { ...readableColumn, paddingHorizontal: 20, paddingBottom: 8 },
+    heading: {
+      fontFamily: fonts.title,
+      fontSize: 22,
+      lineHeight: 28,
+      color: colors.ink,
+    },
+    empty: { ...readableColumn, paddingHorizontal: 20, paddingTop: 8 },
+    emptyText: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    list: { ...readableColumn },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+    },
+    pressed: { opacity: 0.7 },
+    meta: { flex: 1, gap: 2 },
+    title: {
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    authors: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    reader: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
+    separator: { height: 1, marginLeft: 68, backgroundColor: colors.border },
+  }),
+);

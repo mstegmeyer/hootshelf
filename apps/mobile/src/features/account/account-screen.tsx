@@ -4,8 +4,8 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { serverOrigin } from "../../data/server-address.ts";
-import { colors } from "../../theme.ts";
-import { sectionTitle } from "../books/section.tsx";
+import { themed, useThemed } from "../../use-colors.ts";
+import { sectionTitleStyle } from "../books/section.tsx";
 import {
   checkTimeoutSeconds,
   type VerifySameServerResult,
@@ -25,6 +25,7 @@ import { updateSession } from "./auth-call.ts";
  * phone is signed in to.
  */
 export function AccountScreen() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("account");
   const reachable = useServerReachable();
 
@@ -57,6 +58,8 @@ function Card({
   intro?: string;
   children: ReactNode;
 }) {
+  const sectionTitle = useThemed(sectionTitleStyle);
+  const styles = useThemed(themedStyles);
   return (
     <View style={styles.card}>
       <View style={styles.heading}>
@@ -71,6 +74,7 @@ function Card({
 }
 
 function Saved({ text }: { text: string }) {
+  const styles = useThemed(themedStyles);
   return (
     <Text style={styles.saved} accessibilityRole="alert">
       {text}
@@ -256,18 +260,20 @@ function PasswordCard({ reachable }: { reachable: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
-  subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  card: {
-    gap: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  heading: { gap: 4 },
-  intro: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  saved: { fontSize: 14, lineHeight: 20, color: colors.ink },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    card: {
+      gap: 14,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    heading: { gap: 4 },
+    intro: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    saved: { fontSize: 14, lineHeight: 20, color: colors.ink },
+  }),
+);

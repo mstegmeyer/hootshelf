@@ -9,7 +9,7 @@ import {
   type TextInputProps,
   View,
 } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 
 export function Field({
   label,
@@ -21,6 +21,8 @@ export function Field({
   hint?: string;
   ref?: Ref<TextInputInstance>;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -47,6 +49,8 @@ export function PrimaryButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -61,7 +65,7 @@ export function PrimaryButton({
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={colors.white} />
+        <ActivityIndicator color={colors.onAccent} />
       ) : (
         <Text style={styles.buttonLabel}>{label}</Text>
       )}
@@ -78,6 +82,7 @@ export function SecondaryButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -114,6 +119,7 @@ export function RowButton({
   icon?: ReactNode;
   onPress: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -151,6 +157,7 @@ export function TextButton({
   danger?: boolean;
   onPress: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -172,58 +179,64 @@ export function TextButton({
   );
 }
 
-const styles = StyleSheet.create({
-  field: { gap: 6 },
-  label: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  input: {
-    height: 48,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: colors.control,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  button: {
-    height: 50,
-    marginTop: 4,
-    borderRadius: 12,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonPressed: { backgroundColor: colors.accentHover },
-  buttonDisabled: { opacity: 0.6 },
-  buttonLabel: { fontSize: 16, fontWeight: "600", color: colors.white },
-  secondary: {
-    borderWidth: 1,
-    borderColor: colors.control,
-    backgroundColor: colors.surface,
-  },
-  secondaryPressed: { backgroundColor: colors.ground },
-  secondaryLabel: { fontWeight: "500", color: colors.ink },
-  rowButton: {
-    height: 44,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  rowPrimary: { backgroundColor: colors.accent },
-  rowButtonLabel: { fontSize: 15, fontWeight: "500", color: colors.ink },
-  rowPrimaryLabel: { fontWeight: "600", color: colors.white },
-  textButton: { minHeight: 44, alignItems: "center", justifyContent: "center" },
-  pressed: { opacity: 0.5 },
-  textButtonLabel: { fontSize: 15, fontWeight: "600", color: colors.accent },
-  dangerLabel: { color: colors.danger },
-  textButtonDisabled: { color: colors.control },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    field: { gap: 6 },
+    label: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    input: {
+      height: 48,
+      paddingHorizontal: 14,
+      borderWidth: 1,
+      borderColor: colors.control,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      fontSize: 16,
+      color: colors.ink,
+    },
+    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    button: {
+      height: 50,
+      marginTop: 4,
+      borderRadius: 12,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    buttonPressed: { backgroundColor: colors.accentHover },
+    buttonDisabled: { opacity: 0.6 },
+    buttonLabel: { fontSize: 16, fontWeight: "600", color: colors.onAccent },
+    secondary: {
+      borderWidth: 1,
+      borderColor: colors.control,
+      backgroundColor: colors.surface,
+    },
+    secondaryPressed: { backgroundColor: colors.ground },
+    secondaryLabel: { fontWeight: "500", color: colors.ink },
+    rowButton: {
+      height: 44,
+      paddingHorizontal: 14,
+      borderRadius: 10,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+    },
+    rowPrimary: { backgroundColor: colors.accent },
+    rowButtonLabel: { fontSize: 15, fontWeight: "500", color: colors.ink },
+    rowPrimaryLabel: { fontWeight: "600", color: colors.onAccent },
+    textButton: {
+      minHeight: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    pressed: { opacity: 0.5 },
+    textButtonLabel: { fontSize: 15, fontWeight: "600", color: colors.accent },
+    dangerLabel: { color: colors.danger },
+    textButtonDisabled: { color: colors.control },
+  }),
+);
