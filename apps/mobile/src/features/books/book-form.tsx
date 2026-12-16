@@ -1,7 +1,13 @@
 import { languageOptions } from "@hootshelf/core";
 import { type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, type TextInputInstance, View } from "react-native";
+import {
+  StyleSheet,
+  Text,
+  type TextInputInstance,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useFormat } from "../../format.ts";
 import { colors } from "../../theme.ts";
 import { Field, TextButton } from "../connect/form-controls.tsx";
@@ -9,6 +15,10 @@ import { GenreRow } from "../genres/genre-row.tsx";
 import { TimeFields } from "../reading/time-fields.tsx";
 import { ChoiceRow } from "../shell/choice-row.tsx";
 import type { BookPayload } from "./add-book-flow.ts";
+
+const descriptionLine = 22;
+// The description's padding and border, above and below the lines.
+const descriptionChrome = 26;
 
 /** The language choice that reveals the field for any BCP 47 code. */
 const otherLanguage = Symbol("otherLanguage");
@@ -75,6 +85,7 @@ export function BookFormFields({
   audiobookLength?: number;
   descriptionRef?: Ref<TextInputInstance>;
 }) {
+  const { fontScale } = useWindowDimensions();
   const { t, i18n } = useTranslation("books");
   const format = useFormat();
   const { values, change } = form;
@@ -218,7 +229,11 @@ export function BookFormFields({
         onChangeText={(description) => change({ description })}
         maxLength={10_000}
         multiline
-        style={styles.description}
+        // Five lines, then the text scrolls and the sheet stops growing.
+        style={[
+          styles.description,
+          { maxHeight: 5 * descriptionLine * fontScale + descriptionChrome },
+        ]}
       />
     </View>
   );
@@ -248,6 +263,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.surface,
     fontSize: 16,
+    lineHeight: descriptionLine,
     color: colors.ink,
     textAlignVertical: "top",
   },
