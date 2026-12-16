@@ -136,10 +136,10 @@ function CurrentCard({ item }: { item: ReadingItem }) {
             onPress={() => cancelDownload(file.fileId)}
           />
         )}
-        {/* An audiobook keeps its own time; entering it is on the book's page. */}
-        {file?.format !== "audio" && (
+        {/* A file opened here tracks its own progress; by hand is on the book's page. */}
+        {!file && (
           <RowButton
-            primary={!file}
+            primary
             label={t("book.updateProgress")}
             onPress={() =>
               router.push({
