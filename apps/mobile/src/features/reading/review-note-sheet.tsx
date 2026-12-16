@@ -2,7 +2,7 @@ import { maxReviewNote } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, useWindowDimensions } from "react-native";
 import { type RefusalCode, setReview } from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { colors } from "../../theme.ts";
@@ -13,6 +13,10 @@ import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { useReadingRefusal } from "./refusal.ts";
 
+const lineHeight = 22;
+// The field's padding and border, above and below the lines.
+const chrome = 26;
+
 /**
  * Writes, changes or removes (left blank) the note on the finished
  * read-through of a book. Only the note is sent, so a rating given elsewhere
@@ -22,6 +26,7 @@ export function ReviewNoteSheet() {
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
   const { t } = useTranslation(["reading", "common"]);
   const refusalMessage = useReadingRefusal();
+  const { fontScale } = useWindowDimensions();
   const userId = useSession().user?.id ?? "";
   const current = useLocalData((db) =>
     getMyReading(db, userId, bookId),
@@ -59,7 +64,11 @@ export function ReviewNoteSheet() {
         maxLength={maxReviewNote}
         multiline
         autoFocus
-        style={styles.note}
+        // Five lines, then the text scrolls and the sheet stops growing.
+        style={[
+          styles.note,
+          { maxHeight: 5 * lineHeight * fontScale + chrome },
+        ]}
       />
       <Text style={styles.visible}>{t("review.visible")}</Text>
     </SheetContent>
@@ -77,7 +86,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.surface,
     fontSize: 16,
-    lineHeight: 22,
+    lineHeight,
     color: colors.ink,
     textAlignVertical: "top",
   },
