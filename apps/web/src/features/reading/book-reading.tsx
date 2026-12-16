@@ -8,6 +8,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
+import { Bookmark, BookOpen, CircleCheck, CircleStop } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -44,6 +45,13 @@ import { useFinish } from "./use-finish";
 
 const statuses = ["want", "reading", "read", "abandoned"] as const;
 type Status = (typeof statuses)[number];
+
+const statusIcons = {
+  want: Bookmark,
+  reading: BookOpen,
+  read: CircleCheck,
+  abandoned: CircleStop,
+};
 
 const cardTitle =
   "font-semibold text-ink-muted text-xs uppercase leading-[18px] tracking-[0.06em] md:leading-4";
@@ -112,14 +120,27 @@ export function YourReading({ book }: { book: BookDetail }) {
       <Segmented
         kind="switch"
         label={t("book.status")}
-        className="grid grid-cols-4 md:grid-cols-2 md:rounded-[9px]"
-        itemClassName="h-11 px-1 text-[13px] leading-4 md:h-8 md:rounded-md"
-        items={statuses.map((status) => ({
-          value: status,
-          label: t(`statuses.${status}`),
-          disabled:
-            pending || (status === "abandoned" && current?.status === "read"),
-        }))}
+        className="flex md:rounded-[9px]"
+        itemClassName="flex h-11 items-center justify-center gap-1.5 px-1 text-[13px] leading-4 md:h-8 md:rounded-md"
+        items={statuses.map((status) => {
+          const Icon = statusIcons[status];
+          const selected = status === current?.status;
+          const name = t(`statuses.${status}`);
+          return {
+            value: status,
+            title: name,
+            // Only the chosen status spells out its name, and gets the room.
+            className: selected ? "flex-auto" : "flex-1",
+            label: (
+              <>
+                <Icon aria-hidden className="size-[18px] shrink-0" />
+                <span className={selected ? undefined : "sr-only"}>{name}</span>
+              </>
+            ),
+            disabled:
+              pending || (status === "abandoned" && current?.status === "read"),
+          };
+        })}
         value={current?.status}
         onChange={choose}
       />
