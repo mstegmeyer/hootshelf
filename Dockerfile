@@ -44,5 +44,9 @@ VOLUME /data /ebook /audiobook
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=2s \
   CMD wget -qO- "http://127.0.0.1:${PORT:-3000}/api/v1/health" >/dev/null || exit 1
+# The release's version, from its tag; an image built from the source says
+# "dev". Last, so that a new version reuses every layer above.
+ARG HOOTSHELF_VERSION=dev
+ENV HOOTSHELF_VERSION=$HOOTSHELF_VERSION
 ENTRYPOINT ["hootshelf-entrypoint"]
 CMD ["node", "apps/server/dist/main.js"]

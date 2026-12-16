@@ -126,17 +126,19 @@ That APK is signed with Android's debug key.
 
 ## Releases
 
-Run the Release workflow on `main` with the new version, on GitHub under
-Actions or with `gh workflow run release.yml -f version=0.5.3`. It writes the
-version into every package and `app.config.ts`, commits that to `main`, tags
-it `v0.5.3` and starts the release builds on the tag:
+Publish a release on GitHub with a new tag such as `v0.5.3` (Releases → Draft
+a new release, or `gh release create v0.5.3 --generate-notes`). The tag is the
+version; no file in the repository holds one. Its push starts the release
+builds:
 
 - `docker.yml` publishes the server's image to the GitHub Container Registry
   and Docker Hub.
-- `android.yml` signs the APK and attaches it to the tag's release.
+- `android.yml` signs the APK and attaches it to the release.
 - `testflight.yml` uploads the iPhone app to App Store Connect.
 
-Pushing a tag `v*` yourself starts the same builds.
+A server built from the source reports the version `dev`, an app built
+locally `0.0.0`. Other app builds in CI get the patch after the newest
+release (`scripts/app-version.mjs`).
 
 ### Android
 
@@ -159,5 +161,5 @@ TestFlight's internal testers only. It needs four repository secrets:
   key.
 - `APPLE_TEAM_ID`: your team id, as in `apps/mobile/.env.local`.
 
-Once a version is out on the App Store, App Store Connect takes no more builds
-of it: raise the version on `main` before a test build of the next one.
+A build started by hand carries the patch after the newest release, because
+App Store Connect takes no builds of a version that is out.

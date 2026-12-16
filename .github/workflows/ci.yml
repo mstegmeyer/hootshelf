@@ -27,9 +27,8 @@ jobs:
       # pnpm lint's checks, reported as annotations on the lines they concern.
       - run: pnpm exec biome ci .
       - run: pnpm typecheck
-      - name: Check version parity and Dockerfile sync
+      - name: Check Dockerfile sync
         run: |
-          node scripts/check-version-parity.mjs
           node scripts/check-dockerfile-sync.mjs
           node --test scripts/checks.test.mjs scripts/openapi-breaking.test.mjs
       - name: Audit production dependencies

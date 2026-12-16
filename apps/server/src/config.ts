@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import packageJson from "../package.json" with { type: "json" };
 
-export const version = packageJson.version;
+// The release's version, which the Docker image takes from the release's tag.
+export const version = process.env.HOOTSHELF_VERSION || "dev";
 
 // Resolved from this module, which sits one level below the package root both
 // as src/config.ts and inside the production bundle dist/main.js.
