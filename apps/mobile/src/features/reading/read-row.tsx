@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ReadingItem } from "../../data/reading.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { openBook } from "./open-book.ts";
 
@@ -20,6 +20,7 @@ export function ReadRow({
   first: boolean;
   action?: ReactNode;
 }) {
+  const styles = useThemed(themedStyles);
   const waiting = useWaitingIds().readings.has(item.id);
   return (
     <View style={[styles.row, !first && styles.line]}>
@@ -49,24 +50,26 @@ export function ReadRow({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  line: { borderTopWidth: 1, borderTopColor: colors.border },
-  book: { flex: 1, gap: 2 },
-  pressed: { opacity: 0.7 },
-  title: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  author: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  meta: { marginTop: 2, fontSize: 13, lineHeight: 18, color: colors.inkNav },
-  mark: { marginTop: 4 },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.border },
+    book: { flex: 1, gap: 2 },
+    pressed: { opacity: 0.7 },
+    title: {
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    author: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    meta: { marginTop: 2, fontSize: 13, lineHeight: 18, color: colors.inkNav },
+    mark: { marginTop: 4 },
+  }),
+);

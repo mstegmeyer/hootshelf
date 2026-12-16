@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { type LocationNode, listLocations } from "../../data/locations.ts";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox, Rows } from "../books/section.tsx";
 import { callServer, errorCode } from "../server/call.ts";
@@ -29,6 +29,7 @@ import { directChildCount } from "./targets.ts";
 
 /** The places, rooms and shelves as a tree with the books in each. */
 export function LocationsScreen() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("locations");
   const locations = useLocalData(listLocations);
   const reachable = useServerReachable();
@@ -83,6 +84,7 @@ function LocationRow({
   first: boolean;
   onMenu: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("locations");
   const format = useFormat();
   const depth = node.path.length - 1;
@@ -199,26 +201,28 @@ function useLocationMenu(locations: LocationNode[]) {
   };
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
-  subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: 2,
-  },
-  line: { borderTopWidth: 1, borderTopColor: colors.border },
-  name: {
-    flex: 1,
-    fontSize: 15,
-    lineHeight: 20,
-    color: colors.ink,
-  },
-  top: { fontWeight: "600" },
-  count: {
-    fontSize: 13,
-    color: colors.inkMuted,
-    fontVariant: ["tabular-nums"],
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingVertical: 2,
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.border },
+    name: {
+      flex: 1,
+      fontSize: 15,
+      lineHeight: 20,
+      color: colors.ink,
+    },
+    top: { fontWeight: "600" },
+    count: {
+      fontSize: 13,
+      color: colors.inkMuted,
+      fontVariant: ["tabular-nums"],
+    },
+  }),
+);

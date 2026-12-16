@@ -3,7 +3,7 @@ import { type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, type TextInputInstance, View } from "react-native";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { TimeFields } from "../reading/time-fields.tsx";
 import { ChoiceRow } from "../shell/choice-row.tsx";
@@ -75,6 +75,7 @@ export function BookFormFields({
   audiobookLength?: number;
   descriptionRef?: Ref<TextInputInstance>;
 }) {
+  const styles = useThemed(themedStyles);
   const { t, i18n } = useTranslation("books");
   const format = useFormat();
   const { values, change } = form;
@@ -224,31 +225,33 @@ export function BookFormFields({
   );
 }
 
-const styles = StyleSheet.create({
-  form: { gap: 16 },
-  row: { flexDirection: "row", gap: 12 },
-  cell: { flex: 1 },
-  length: { gap: 6 },
-  addLength: { alignItems: "flex-start" },
-  label: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  lengthValue: { fontSize: 15, lineHeight: 20, color: colors.ink },
-  hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  description: {
-    minHeight: 120,
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 12,
-    borderWidth: 1,
-    borderColor: colors.control,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-    fontSize: 16,
-    color: colors.ink,
-    textAlignVertical: "top",
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    form: { gap: 16 },
+    row: { flexDirection: "row", gap: 12 },
+    cell: { flex: 1 },
+    length: { gap: 6 },
+    addLength: { alignItems: "flex-start" },
+    label: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    lengthValue: { fontSize: 15, lineHeight: 20, color: colors.ink },
+    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    description: {
+      minHeight: 120,
+      paddingHorizontal: 14,
+      paddingTop: 12,
+      paddingBottom: 12,
+      borderWidth: 1,
+      borderColor: colors.control,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      fontSize: 16,
+      color: colors.ink,
+      textAlignVertical: "top",
+    },
+  }),
+);

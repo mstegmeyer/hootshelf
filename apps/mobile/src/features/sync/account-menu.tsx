@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { listRefused, listStuck, waitingCount } from "../../data/queue.ts";
 import { toAddCount } from "../../data/to-add.ts";
 import { isToday, useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { useColors } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { unsent, useConfirmSignOut } from "../session/confirm-sign-out.ts";
 import { signOut, useSession } from "../session/session.ts";
@@ -23,6 +23,7 @@ type Line = Pick<
  * is offline or holds changes the server does not have yet.
  */
 export function useAccountMenu() {
+  const colors = useColors();
   const { t } = useTranslation([
     "sync",
     "scan",

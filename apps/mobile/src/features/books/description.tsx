@@ -7,7 +7,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 
 const teaserLines = 3;
 /** Beyond this text size, the column beside the cover is too narrow to read. */
@@ -44,6 +44,7 @@ function Description({
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const [cut, setCut] = useState(false);
   // Paragraph breaks would use up the teaser's few lines.
@@ -88,22 +89,24 @@ function Description({
   );
 }
 
-const styles = StyleSheet.create({
-  text: { fontSize: 14, lineHeight: 20, color: colors.ink },
-  measure: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    opacity: 0,
-    pointerEvents: "none",
-  },
-  toggle: { alignSelf: "flex-start" },
-  pressed: { opacity: 0.5 },
-  toggleLabel: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.accent,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    text: { fontSize: 14, lineHeight: 20, color: colors.ink },
+    measure: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      opacity: 0,
+      pointerEvents: "none",
+    },
+    toggle: { alignSelf: "flex-start" },
+    pressed: { opacity: 0.5 },
+    toggleLabel: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+  }),
+);

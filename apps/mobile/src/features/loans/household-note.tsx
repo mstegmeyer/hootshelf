@@ -3,12 +3,13 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text } from "react-native";
 import { getMyReading, householdReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useSession } from "../session/session.ts";
 
 /** Who in the household is reading or wants the book; information only. */
 export function HouseholdNote({ bookId }: { bookId: string }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("loans");
   const format = useFormat();
   const userId = useSession().user?.id ?? "";
@@ -50,6 +51,8 @@ export function HouseholdNote({ bookId }: { bookId: string }) {
   return <Text style={styles.note}>{sentences.join(" ")}</Text>;
 }
 
-const styles = StyleSheet.create({
-  note: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    note: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  }),
+);

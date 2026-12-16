@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { type MenuItem, presentMenu } from "./action-menu-host.android.tsx";
 
 /** The Material symbols for the SF Symbols the screens name. */
@@ -57,6 +57,7 @@ const badgeOf = (children: ReactNode) =>
     | undefined;
 
 function BadgeDot({ badge }: { badge: ReactElement<BadgeProps> }) {
+  const styles = useThemed(themedStyles);
   return (
     <View
       style={[styles.dot, badge.props.style as object]}
@@ -75,6 +76,8 @@ function Button({
   onPress,
   children,
 }: ButtonProps) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   if (hidden) return null;
   const symbol = symbolFor(icon);
   const badge = badgeOf(children);
@@ -111,6 +114,7 @@ function ToolbarView({
   hidden?: boolean;
   children?: ReactNode;
 }) {
+  const styles = useThemed(themedStyles);
   return hidden ? null : <View style={styles.button}>{children}</View>;
 }
 
@@ -139,6 +143,8 @@ function Menu({
   accessibilityHint,
   children,
 }: MenuProps) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const symbol = symbolFor(icon);
   const badge = badgeOf(children);
   const title = Children.toArray(children).flatMap((child) =>
@@ -169,6 +175,7 @@ function ToolbarBar({
   placement,
   children,
 }: Pick<ComponentProps<typeof Stack.Toolbar>, "placement" | "children">) {
+  const styles = useThemed(themedStyles);
   return (
     <Stack.Toolbar asChild placement={placement}>
       <View style={styles.bar}>{children}</View>
@@ -185,26 +192,28 @@ export const Toolbar = Object.assign(ToolbarBar, {
   View: ToolbarView,
 }) as unknown as typeof Stack.Toolbar;
 
-const styles = StyleSheet.create({
-  bar: { flexDirection: "row", alignItems: "center" },
-  button: {
-    minWidth: 48,
-    minHeight: 48,
-    paddingHorizontal: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  disabled: { opacity: 0.4 },
-  label: { fontSize: 16, fontWeight: "500", color: colors.accent },
-  done: { fontWeight: "700" },
-  dot: {
-    position: "absolute",
-    top: 10,
-    right: 10,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: colors.ground,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    bar: { flexDirection: "row", alignItems: "center" },
+    button: {
+      minWidth: 48,
+      minHeight: 48,
+      paddingHorizontal: 8,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    disabled: { opacity: 0.4 },
+    label: { fontSize: 16, fontWeight: "500", color: colors.accent },
+    done: { fontWeight: "700" },
+    dot: {
+      position: "absolute",
+      top: 10,
+      right: 10,
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      borderWidth: 1.5,
+      borderColor: colors.ground,
+    },
+  }),
+);

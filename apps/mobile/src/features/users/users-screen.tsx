@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { Rows } from "../books/section.tsx";
 import {
   type Api,
@@ -42,6 +42,7 @@ const usersKey = ["users"];
  * Without a connection the screen says so instead of listing.
  */
 export function UsersScreen() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("users");
   const format = useFormat();
   const reachable = useServerReachable();
@@ -230,37 +231,39 @@ function useUserMenu() {
   };
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
-  subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  error: { fontSize: 14, lineHeight: 20, color: colors.danger },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingLeft: 14,
-    paddingVertical: 8,
-    minHeight: 60,
-  },
-  line: { borderTopWidth: 1, borderTopColor: colors.border },
-  text: { flex: 1, gap: 2 },
-  nameLine: { flexDirection: "row", alignItems: "center", gap: 8 },
-  name: {
-    flexShrink: 1,
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  role: {
-    overflow: "hidden",
-    paddingHorizontal: 8,
-    borderRadius: 9,
-    backgroundColor: colors.accentTint,
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: "500",
-    color: colors.accentHover,
-  },
-  note: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    error: { fontSize: 14, lineHeight: 20, color: colors.danger },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingLeft: 14,
+      paddingVertical: 8,
+      minHeight: 60,
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.border },
+    text: { flex: 1, gap: 2 },
+    nameLine: { flexDirection: "row", alignItems: "center", gap: 8 },
+    name: {
+      flexShrink: 1,
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    role: {
+      overflow: "hidden",
+      paddingHorizontal: 8,
+      borderRadius: 9,
+      backgroundColor: colors.accentTint,
+      fontSize: 12,
+      lineHeight: 18,
+      fontWeight: "500",
+      color: colors.accentHover,
+    },
+    note: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  }),
+);

@@ -4,8 +4,9 @@ import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { nearestRate, rateRange } from "../../data/player-settings.ts";
 import { useFormat } from "../../format.ts";
-import { colors, fonts } from "../../theme.ts";
-import { palettes } from "../shell/palette.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
+import { appPalettes } from "../shell/palette.ts";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { IconButton } from "./controls.tsx";
 import { setRate, usePlayerSession } from "./player-session.ts";
@@ -16,6 +17,8 @@ const markWidth = 48;
 const stepsOf = (rate: number) => Math.round(rate / rateRange.step);
 
 export function SpeedSheet() {
+  const palette = useThemed(appPalettes);
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("audiobooks");
   const format = useFormat();
   const session = usePlayerSession();
@@ -52,7 +55,7 @@ export function SpeedSheet() {
             step={1}
             label={t("player.speed")}
             valueText={label(rate)}
-            palette={palettes.light}
+            palette={palette}
             onChange={chooseSteps}
             onRelease={chooseSteps}
           />
@@ -87,38 +90,40 @@ export function SpeedSheet() {
   );
 }
 
-const styles = StyleSheet.create({
-  sheet: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 32 },
-  heading: {
-    fontFamily: fonts.title,
-    fontSize: 20,
-    lineHeight: 26,
-    color: colors.ink,
-  },
-  value: {
-    marginTop: 8,
-    marginBottom: 4,
-    fontSize: 34,
-    lineHeight: 41,
-    fontWeight: "600",
-    textAlign: "center",
-    color: colors.ink,
-    fontVariant: ["tabular-nums"],
-  },
-  row: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  track: { flex: 1 },
-  // Each label is centred under its place on the track, the outer two under its ends.
-  marks: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginHorizontal: -markWidth / 2,
-  },
-  mark: { width: markWidth, alignItems: "center" },
-  markLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.inkMuted,
-    fontVariant: ["tabular-nums"],
-  },
-  current: { fontWeight: "700", color: colors.accent },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    sheet: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 32 },
+    heading: {
+      fontFamily: fonts.title,
+      fontSize: 20,
+      lineHeight: 26,
+      color: colors.ink,
+    },
+    value: {
+      marginTop: 8,
+      marginBottom: 4,
+      fontSize: 34,
+      lineHeight: 41,
+      fontWeight: "600",
+      textAlign: "center",
+      color: colors.ink,
+      fontVariant: ["tabular-nums"],
+    },
+    row: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+    track: { flex: 1 },
+    // Each label is centred under its place on the track, the outer two under its ends.
+    marks: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      marginHorizontal: -markWidth / 2,
+    },
+    mark: { width: markWidth, alignItems: "center" },
+    markLabel: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.inkMuted,
+      fontVariant: ["tabular-nums"],
+    },
+    current: { fontWeight: "700", color: colors.accent },
+  }),
+);

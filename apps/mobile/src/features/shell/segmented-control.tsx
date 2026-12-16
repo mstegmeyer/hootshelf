@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 
 /**
@@ -26,6 +26,8 @@ export function SegmentedControl<T extends string>({
   onChange: (value: T) => void;
   lines?: number;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   return (
     <View accessibilityLabel={label} style={styles.track}>
       {options.map((option) => {
@@ -80,34 +82,36 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
-  track: {
-    flexDirection: "row",
-    gap: 2,
-    padding: 3,
-    borderRadius: 11,
-    backgroundColor: colors.segmentTrack,
-  },
-  segment: {
-    flex: 1,
-    flexDirection: "row",
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: 4,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  selected: { backgroundColor: colors.surface },
-  spelledOut: { flex: 3 },
-  label: {
-    flexShrink: 1,
-    fontSize: 13,
-    lineHeight: 16,
-    fontWeight: "500",
-    color: colors.inkNav,
-    textAlign: "center",
-  },
-  labelSelected: { fontWeight: "600", color: colors.ink },
-  labelDisabled: { color: colors.control },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    track: {
+      flexDirection: "row",
+      gap: 2,
+      padding: 3,
+      borderRadius: 11,
+      backgroundColor: colors.segmentTrack,
+    },
+    segment: {
+      flex: 1,
+      flexDirection: "row",
+      gap: 6,
+      minHeight: 44,
+      paddingHorizontal: 4,
+      borderRadius: 8,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    selected: { backgroundColor: colors.surface },
+    spelledOut: { flex: 3 },
+    label: {
+      flexShrink: 1,
+      fontSize: 13,
+      lineHeight: 16,
+      fontWeight: "500",
+      color: colors.inkNav,
+      textAlign: "center",
+    },
+    labelSelected: { fontWeight: "600", color: colors.ink },
+    labelDisabled: { color: colors.control },
+  }),
+);

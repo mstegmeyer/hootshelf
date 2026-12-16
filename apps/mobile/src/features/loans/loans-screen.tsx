@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { type LoanItem, type LoanList, listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { NoneBox, Rows, Section } from "../books/section.tsx";
@@ -55,6 +55,7 @@ export function LoansScreen() {
 }
 
 function LoanLists() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["loans", "common"]);
   const lent = useLocalData((db) => listLoans(db, "lent"));
   const borrowed = useLocalData((db) => listLoans(db, "borrowed"));
@@ -155,6 +156,8 @@ function LoanRow({
   loan: LoanItem;
   first: boolean;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["loans", "books"]);
   const format = useFormat();
   const waiting = useWaitingIds().loans.has(loan.id);
@@ -295,55 +298,57 @@ function LoanRow({
   );
 }
 
-const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 24 },
-  summary: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingLeft: 14,
-    paddingRight: 4,
-    paddingVertical: 8,
-  },
-  book: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-  line: { borderTopWidth: 1, borderTopColor: colors.border },
-  pressed: { opacity: 0.7 },
-  text: { flex: 1, gap: 2 },
-  title: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  note: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  sinceRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-  },
-  longSince: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-  },
-  clock: { width: 12, height: 12 },
-  longDays: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.lent,
-  },
-  toggle: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: 48,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  toggleText: { fontSize: 15, fontWeight: "500", color: colors.ink },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { padding: 16, paddingBottom: 32, gap: 24 },
+    summary: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingLeft: 14,
+      paddingRight: 4,
+      paddingVertical: 8,
+    },
+    book: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+    line: { borderTopWidth: 1, borderTopColor: colors.border },
+    pressed: { opacity: 0.7 },
+    text: { flex: 1, gap: 2 },
+    title: {
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    note: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    sinceRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+    },
+    longSince: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+    },
+    clock: { width: 12, height: 12 },
+    longDays: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.lent,
+    },
+    toggle: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      minHeight: 48,
+      paddingHorizontal: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    toggleText: { fontSize: 15, fontWeight: "500", color: colors.ink },
+  }),
+);

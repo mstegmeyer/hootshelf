@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { type MenuAction, showActionMenu } from "./action-menu";
 import { Chevron } from "./chevron.tsx";
 
@@ -28,6 +28,7 @@ export function ChoiceRow<T>({
   /** Shown in the menu header when an action is disabled. */
   menuMessage?: string;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("common");
   const chosen = choices.find((choice) => choice.value === value);
   const open = () =>
@@ -63,24 +64,26 @@ export function ChoiceRow<T>({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: colors.sidebar,
-  },
-  pressed: { backgroundColor: colors.border },
-  text: { flex: 1 },
-  label: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
-  value: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minHeight: 56,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 12,
+      backgroundColor: colors.sidebar,
+    },
+    pressed: { backgroundColor: colors.border },
+    text: { flex: 1 },
+    label: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
+    value: {
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+  }),
+);

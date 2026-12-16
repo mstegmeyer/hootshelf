@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { type GenreItem, listGenres } from "../../data/genres.ts";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox, Rows } from "../books/section.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
@@ -28,6 +28,7 @@ import { useGenreName } from "./genre-name.ts";
 
 /** Every genre with its books, alphabetical in the interface language. */
 export function GenresScreen() {
+  const styles = useThemed(themedStyles);
   const { t, i18n } = useTranslation("genres");
   const genreName = useGenreName();
   const reachable = useServerReachable();
@@ -86,6 +87,7 @@ function GenreRow({
   first: boolean;
   onMenu: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("genres");
   const format = useFormat();
   return (
@@ -154,21 +156,23 @@ function useGenreMenu() {
     });
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
-  subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingLeft: 14,
-    paddingVertical: 2,
-  },
-  line: { borderTopWidth: 1, borderTopColor: colors.border },
-  name: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.ink },
-  count: {
-    fontSize: 13,
-    color: colors.inkMuted,
-    fontVariant: ["tabular-nums"],
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingLeft: 14,
+      paddingVertical: 2,
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.border },
+    name: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.ink },
+    count: {
+      fontSize: 13,
+      color: colors.inkMuted,
+      fontVariant: ["tabular-nums"],
+    },
+  }),
+);

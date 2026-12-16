@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import { AudiobookRow } from "./audiobook-section.tsx";
 import { EbookRow, type EbookUpload } from "./ebook-section.tsx";
@@ -22,6 +22,7 @@ export function Files({
   /** The book is gone from the library. */
   onLeave: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const reachable = useServerReachable();
   if (book.files.length === 0) return null;
@@ -64,7 +65,9 @@ export function Files({
   );
 }
 
-const styles = StyleSheet.create({
-  files: { gap: 8 },
-  uploading: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    files: { gap: 8 },
+    uploading: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  }),
+);

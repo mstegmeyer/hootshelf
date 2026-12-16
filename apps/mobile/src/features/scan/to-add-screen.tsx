@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { listToAdd, removeToAdd, type ToAddEntry } from "../../data/to-add.ts";
 import { isToday, useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { getAdded, useAdded } from "../books/added.ts";
 import { NoneBox } from "../books/section.tsx";
@@ -22,6 +22,7 @@ import { useDescribeDestination } from "./destination.ts";
  * catalogues say, or discarded.
  */
 export function ToAddScreen() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("scan");
   const entries = useLocalData(listToAdd);
   const reachable = useServerReachable();
@@ -69,6 +70,7 @@ function Entry({
   entry: ToAddEntry;
   reachable: boolean;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("scan");
   const format = useFormat();
   const describe = useDescribeDestination();
@@ -108,33 +110,35 @@ function Entry({
   );
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
-  intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
-  added: { fontSize: 15, lineHeight: 22, color: colors.accent },
-  card: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  details: { gap: 2 },
-  isbn: {
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: "600",
-    color: colors.ink,
-    fontVariant: ["tabular-nums"],
-  },
-  destination: { fontSize: 15, lineHeight: 20, color: colors.ink },
-  scanned: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  actions: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: 16,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
+    intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
+    added: { fontSize: 15, lineHeight: 22, color: colors.accent },
+    card: {
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      gap: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    details: { gap: 2 },
+    isbn: {
+      fontSize: 17,
+      lineHeight: 22,
+      fontWeight: "600",
+      color: colors.ink,
+      fontVariant: ["tabular-nums"],
+    },
+    destination: { fontSize: 15, lineHeight: 20, color: colors.ink },
+    scanned: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    actions: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      gap: 16,
+    },
+  }),
+);

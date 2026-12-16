@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { readableColumn } from "./layout.ts";
 
 export type Snack = {
@@ -54,6 +54,7 @@ function useScreenReader() {
  * `bottom`, how far from the window's bottom the tab bars reach.
  */
 export function SnackbarHost({ bottom }: { bottom: number }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("common");
   const [shown, setShown] = useState<Snack & { id: number }>();
   const screenReader = useScreenReader();
@@ -116,6 +117,7 @@ function SnackButton({
   label: string;
   onPress: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -128,36 +130,38 @@ function SnackButton({
   );
 }
 
-const styles = StyleSheet.create({
-  place: { position: "absolute", left: 12, right: 12 },
-  snackbar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    minHeight: 48,
-    paddingLeft: 16,
-    paddingRight: 6,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: colors.ink,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
-  },
-  message: {
-    flex: 1,
-    paddingVertical: 6,
-    fontSize: 15,
-    lineHeight: 20,
-    color: colors.white,
-  },
-  button: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 6 },
-  pressed: { opacity: 0.6 },
-  buttonLabel: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.accentTintLight,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    place: { position: "absolute", left: 12, right: 12 },
+    snackbar: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      minHeight: 48,
+      paddingLeft: 16,
+      paddingRight: 6,
+      paddingVertical: 6,
+      borderRadius: 10,
+      backgroundColor: colors.ink,
+      shadowColor: colors.shadow,
+      shadowOpacity: 0.18,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 4,
+    },
+    message: {
+      flex: 1,
+      paddingVertical: 6,
+      fontSize: 15,
+      lineHeight: 20,
+      color: colors.onInk,
+    },
+    button: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 6 },
+    pressed: { opacity: 0.6 },
+    buttonLabel: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.accentTintLight,
+    },
+  }),
+);

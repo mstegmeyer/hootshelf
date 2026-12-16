@@ -1,4 +1,4 @@
-import { colors } from "../../theme.ts";
+import { lightColors as colors, darkColors } from "../../theme.ts";
 
 export type Palette = {
   page: string;
@@ -55,3 +55,24 @@ export const palettes: Record<"light" | "sepia" | "dark", Palette> = {
     statusBar: "light",
   },
 };
+
+/**
+ * The same controls (sliders, segments) outside the reader, as in the audio
+ * player, in the app's light and dark appearance. Pick one with `useThemed`.
+ */
+export const appPalettes = {
+  light: palettes.light,
+  dark: {
+    page: darkColors.ground,
+    ink: darkColors.ink,
+    muted: darkColors.inkMuted,
+    accent: darkColors.accent,
+    tint: darkColors.accentTint,
+    sheet: darkColors.surface,
+    glass: "rgba(27,30,28,0.94)",
+    glassTint: "rgba(18,20,19,0.8)",
+    line: darkColors.border,
+    track: "#454c47",
+    statusBar: "light",
+  },
+} satisfies Record<"light" | "dark", Palette>;

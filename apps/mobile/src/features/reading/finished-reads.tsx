@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { listFinished } from "../../data/reading.ts";
 import { statistics } from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Rows, Section } from "../books/section.tsx";
 import { Pill } from "../library/pill.tsx";
@@ -15,6 +15,7 @@ import { ReadRow } from "./read-row.tsx";
 const collapsedRows = 6;
 
 export function FinishedReads() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["reading", "books"]);
   const format = useFormat();
   const userId = useSession().user?.id ?? "";
@@ -119,12 +120,14 @@ export function FinishedReads() {
   );
 }
 
-const styles = StyleSheet.create({
-  pillsScroll: { marginHorizontal: -16 },
-  pills: { paddingHorizontal: 16, gap: 8 },
-  empty: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  showing: { flexDirection: "row", alignItems: "center", gap: 6 },
-  count: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
-  toggle: { minHeight: 44, justifyContent: "center" },
-  toggleText: { fontSize: 13, fontWeight: "600", color: colors.accent },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    pillsScroll: { marginHorizontal: -16 },
+    pills: { paddingHorizontal: 16, gap: 8 },
+    empty: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    showing: { flexDirection: "row", alignItems: "center", gap: 6 },
+    count: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
+    toggle: { minHeight: 44, justifyContent: "center" },
+    toggleText: { fontSize: 13, fontWeight: "600", color: colors.accent },
+  }),
+);

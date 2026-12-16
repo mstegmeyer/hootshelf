@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { type AndroidSymbol, SymbolView } from "expo-symbols";
-import { colors } from "../../theme.ts";
+import { useColors } from "../../use-colors.ts";
 
 const androidSymbols = {
   "chevron.backward": "arrow_back",
@@ -39,7 +39,7 @@ export type SymbolName = keyof typeof androidSymbols;
 export function PlatformSymbol({
   name,
   size,
-  color = colors.ink,
+  color: givenColor,
   contain = false,
 }: {
   name: SymbolName;
@@ -48,6 +48,8 @@ export function PlatformSymbol({
   /** Fit a symbol that is not square into the size instead of filling it. */
   contain?: boolean;
 }) {
+  const colors = useColors();
+  const color = givenColor ?? colors.ink;
   if (process.env.EXPO_OS === "android") {
     return (
       <SymbolView

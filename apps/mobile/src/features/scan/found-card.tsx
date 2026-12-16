@@ -7,7 +7,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import {
   type AddBookFlow,
   type Candidate,
@@ -42,6 +42,7 @@ export function FoundCard({
   /** The other actions, under the add button. */
   children: ReactNode;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const bookErrorMessage = useBookErrorMessage();
   const choices = matchesToChoose(candidate.matches);
@@ -104,7 +105,9 @@ export function FoundCard({
   );
 }
 
-const styles = StyleSheet.create({
-  actions: { flexDirection: "row", justifyContent: "space-evenly", gap: 8 },
-  muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    actions: { flexDirection: "row", justifyContent: "space-evenly", gap: 8 },
+    muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  }),
+);

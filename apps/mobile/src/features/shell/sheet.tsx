@@ -13,7 +13,8 @@ import {
   View,
 } from "react-native";
 import { useFormat } from "../../format.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { readableColumn } from "./layout.ts";
 
 /**
@@ -32,6 +33,7 @@ export function SheetContent({
   children: ReactNode;
   footer: ReactNode;
 }) {
+  const styles = useThemed(themedStyles);
   const scroll = useRef<ScrollViewInstance>(null);
   const keyboardUp = useRef(false);
   // iOS raises the sheet with the keyboard only as far as the top of the
@@ -79,6 +81,7 @@ export function SheetContent({
 
 /** Why the phone refused a change, shown next to what made it. */
 export function RefusalText({ message }: { message: string | null }) {
+  const styles = useThemed(themedStyles);
   if (message === null) return null;
   return (
     <Text style={styles.error} accessibilityRole="alert">
@@ -103,6 +106,8 @@ export function DateField({
   maximumDate?: string;
   disabled?: boolean;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const format = useFormat();
   const minimum = minimumDate ? fromIsoDate(minimumDate) : undefined;
   const maximum = maximumDate ? fromIsoDate(maximumDate) : undefined;
@@ -148,54 +153,56 @@ export function DateField({
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: { flexGrow: 0 },
-  content: {
-    ...readableColumn,
-    paddingTop: 28,
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    gap: 18,
-  },
-  footer: { gap: 8 },
-  heading: { gap: 4 },
-  title: {
-    fontFamily: fonts.title,
-    fontSize: 24,
-    lineHeight: 30,
-    color: colors.ink,
-  },
-  subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  error: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "500",
-    color: colors.danger,
-  },
-  date: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: colors.sidebar,
-  },
-  disabled: { opacity: 0.5 },
-  dateButton: {
-    minHeight: 40,
-    justifyContent: "center",
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: colors.border,
-  },
-  dateValue: { fontSize: 15, lineHeight: 20, color: colors.ink },
-  dateLabel: {
-    flexShrink: 1,
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    scroll: { flexGrow: 0 },
+    content: {
+      ...readableColumn,
+      paddingTop: 28,
+      paddingHorizontal: 20,
+      paddingBottom: 16,
+      gap: 18,
+    },
+    footer: { gap: 8 },
+    heading: { gap: 4 },
+    title: {
+      fontFamily: fonts.title,
+      fontSize: 24,
+      lineHeight: 30,
+      color: colors.ink,
+    },
+    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    error: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "500",
+      color: colors.danger,
+    },
+    date: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      minHeight: 56,
+      paddingHorizontal: 14,
+      borderRadius: 12,
+      backgroundColor: colors.sidebar,
+    },
+    disabled: { opacity: 0.5 },
+    dateButton: {
+      minHeight: 40,
+      justifyContent: "center",
+      paddingHorizontal: 12,
+      borderRadius: 8,
+      backgroundColor: colors.border,
+    },
+    dateValue: { fontSize: 15, lineHeight: 20, color: colors.ink },
+    dateLabel: {
+      flexShrink: 1,
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+  }),
+);

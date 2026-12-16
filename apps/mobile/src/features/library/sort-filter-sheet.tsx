@@ -12,7 +12,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -38,6 +39,7 @@ type Page = FilterKey | "sort";
  * each, which opens its list. A filter's chip opens its list alone.
  */
 export function SortFilterSheet() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("library");
   const params = useLocalSearchParams<{ filter?: string }>();
   const only = filterKeys.find((key) => key === params.filter);
@@ -172,6 +174,8 @@ function FilterList({
   filter: Filter;
   onChoose: (value: string | undefined) => void;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("library");
   const format = useFormat();
   const [text, setText] = useState("");
@@ -214,28 +218,30 @@ function FilterList({
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    ...readableColumn,
-    paddingTop: 24,
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  back: { alignSelf: "flex-start" },
-  title: {
-    fontFamily: fonts.title,
-    fontSize: 24,
-    lineHeight: 30,
-    color: colors.ink,
-  },
-  search: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: colors.segmentTrack,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  buttons: { flexDirection: "row", gap: 8, marginTop: 4 },
-  button: { flex: 1 },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: {
+      ...readableColumn,
+      paddingTop: 24,
+      paddingHorizontal: 20,
+      gap: 12,
+    },
+    back: { alignSelf: "flex-start" },
+    title: {
+      fontFamily: fonts.title,
+      fontSize: 24,
+      lineHeight: 30,
+      color: colors.ink,
+    },
+    search: {
+      minHeight: 44,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      backgroundColor: colors.segmentTrack,
+      fontSize: 16,
+      color: colors.ink,
+    },
+    buttons: { flexDirection: "row", gap: 8, marginTop: 4 },
+    button: { flex: 1 },
+  }),
+);

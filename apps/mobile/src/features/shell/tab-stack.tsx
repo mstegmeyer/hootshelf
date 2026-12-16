@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import type { ReactNode } from "react";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { useColors } from "../../use-colors.ts";
 import { useAccountMenu } from "../sync/account-menu.tsx";
 
 /**
@@ -11,6 +12,7 @@ import { useAccountMenu } from "../sync/account-menu.tsx";
  * among them.
  */
 export function TabStack({ children }: { children?: ReactNode }) {
+  const colors = useColors();
   const accountMenu = useAccountMenu();
 
   return (

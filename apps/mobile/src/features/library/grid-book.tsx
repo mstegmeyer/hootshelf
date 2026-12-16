@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { LibraryItem } from "../../data/library.ts";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { FormatSymbol } from "../books/format-symbol.tsx";
 import { openBook } from "../shell/chosen-book.ts";
@@ -15,6 +15,8 @@ export function GridBook({
   item: LibraryItem;
   width: number;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("library");
   const lent = item.availability === "lent";
   const read = item.reading?.status === "read";
@@ -80,74 +82,76 @@ export function GridBook({
   );
 }
 
-const styles = StyleSheet.create({
-  pressed: { opacity: 0.7 },
-  readBadge: {
-    position: "absolute",
-    top: 6,
-    right: 6,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: colors.white,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  check: {
-    width: 5,
-    height: 9,
-    marginTop: -2,
-    borderRightWidth: 2,
-    borderBottomWidth: 2,
-    borderColor: colors.accent,
-    transform: [{ rotate: "45deg" }],
-  },
-  progressTrack: {
-    position: "absolute",
-    left: 4,
-    right: 0,
-    bottom: 0,
-    height: 4,
-    backgroundColor: "rgba(255,255,255,0.35)",
-  },
-  progress: { height: 4, backgroundColor: colors.white },
-  bottomBadges: {
-    position: "absolute",
-    right: 6,
-    bottom: 8,
-    left: 12,
-    flexDirection: "row",
-    flexWrap: "wrap-reverse",
-    alignItems: "center",
-    gap: 4,
-  },
-  lentBadge: {
-    paddingHorizontal: 7,
-    borderRadius: 9,
-    backgroundColor: colors.lentTint,
-  },
-  lentText: {
-    fontSize: 11,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.lent,
-  },
-  title: {
-    marginTop: 6,
-    fontSize: 13,
-    lineHeight: 16,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  author: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
-  formats: {
-    marginLeft: "auto",
-    height: 18,
-    paddingHorizontal: 6,
-    borderRadius: 9,
-    backgroundColor: colors.white,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    pressed: { opacity: 0.7 },
+    readBadge: {
+      position: "absolute",
+      top: 6,
+      right: 6,
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    check: {
+      width: 5,
+      height: 9,
+      marginTop: -2,
+      borderRightWidth: 2,
+      borderBottomWidth: 2,
+      borderColor: colors.accent,
+      transform: [{ rotate: "45deg" }],
+    },
+    progressTrack: {
+      position: "absolute",
+      left: 4,
+      right: 0,
+      bottom: 0,
+      height: 4,
+      backgroundColor: "rgba(255,255,255,0.35)",
+    },
+    progress: { height: 4, backgroundColor: colors.white },
+    bottomBadges: {
+      position: "absolute",
+      right: 6,
+      bottom: 8,
+      left: 12,
+      flexDirection: "row",
+      flexWrap: "wrap-reverse",
+      alignItems: "center",
+      gap: 4,
+    },
+    lentBadge: {
+      paddingHorizontal: 7,
+      borderRadius: 9,
+      backgroundColor: colors.lentTint,
+    },
+    lentText: {
+      fontSize: 11,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.lent,
+    },
+    title: {
+      marginTop: 6,
+      fontSize: 13,
+      lineHeight: 16,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    author: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
+    formats: {
+      marginLeft: "auto",
+      height: 18,
+      paddingHorizontal: 6,
+      borderRadius: 9,
+      backgroundColor: colors.surface,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+  }),
+);

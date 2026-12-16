@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 
 /** A round icon button; `badge` is a short text over the icon, for a symbol that has no number of its own. */
@@ -18,6 +18,7 @@ export function IconButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const styles = useThemed(themedStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -59,6 +60,8 @@ export function PillButton({
   accessibilityLabel: string;
   onPress: () => void;
 }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -74,24 +77,26 @@ export function PillButton({
   );
 }
 
-const styles = StyleSheet.create({
-  button: { alignItems: "center", justifyContent: "center" },
-  pressed: { opacity: 0.6 },
-  disabled: { opacity: 0.4 },
-  badge: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  badgeText: { fontSize: 9, fontWeight: "700", color: colors.ink },
-  pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: colors.accentTint,
-  },
-  pillLabel: { fontSize: 14, fontWeight: "600", color: colors.accent },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    button: { alignItems: "center", justifyContent: "center" },
+    pressed: { opacity: 0.6 },
+    disabled: { opacity: 0.4 },
+    badge: {
+      ...StyleSheet.absoluteFill,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    badgeText: { fontSize: 9, fontWeight: "700", color: colors.ink },
+    pill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      minHeight: 40,
+      paddingHorizontal: 14,
+      borderRadius: 20,
+      backgroundColor: colors.accentTint,
+    },
+    pillLabel: { fontSize: 14, fontWeight: "600", color: colors.accent },
+  }),
+);

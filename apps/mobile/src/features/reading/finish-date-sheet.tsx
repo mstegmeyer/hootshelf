@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Switch, Text, View } from "react-native";
 import { finishBook, type RefusalCode } from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
-import { colors } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useSession } from "../session/session.ts";
 import { PrimaryButton } from "../shell/form-controls.tsx";
@@ -15,6 +15,8 @@ import { useReadingRefusal } from "./refusal.ts";
 
 /** Changes the finish date of a finished book, or forgets it, as the web's date dialog; it also finishes a book being read. */
 export function FinishDateSheet() {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
   const { t } = useTranslation(["reading", "common"]);
   const refusalMessage = useReadingRefusal();
@@ -66,18 +68,20 @@ export function FinishDateSheet() {
   );
 }
 
-const styles = StyleSheet.create({
-  unknown: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    minHeight: 44,
-  },
-  unknownLabel: {
-    flexShrink: 1,
-    fontSize: 15,
-    lineHeight: 20,
-    color: colors.ink,
-  },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    unknown: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      minHeight: 44,
+    },
+    unknownLabel: {
+      flexShrink: 1,
+      fontSize: 15,
+      lineHeight: 20,
+      color: colors.ink,
+    },
+  }),
+);

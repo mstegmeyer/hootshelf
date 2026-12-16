@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fileToOpen, isDownloaded } from "../../data/downloads.ts";
 import { listCurrent, type ReadingItem } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
@@ -24,6 +25,7 @@ const cardGap = 14;
 
 /** What the book is when it is not on a shelf of the household. */
 function OutsideBadge({ item }: { item: ReadingItem }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   return (
     <View style={styles.badge}>
@@ -37,6 +39,7 @@ function OutsideBadge({ item }: { item: ReadingItem }) {
 }
 
 export function CurrentReading() {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const userId = useSession().user?.id ?? "";
   const { items } = useLocalData((db) => listCurrent(db, userId));
@@ -57,6 +60,7 @@ export function CurrentReading() {
 }
 
 function CurrentCard({ item }: { item: ReadingItem }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation([
     "reading",
     "common",
@@ -160,47 +164,49 @@ function CurrentCard({ item }: { item: ReadingItem }) {
   );
 }
 
-const styles = StyleSheet.create({
-  list: { gap: 12 },
-  card: {
-    gap: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  book: { flexDirection: "row", gap: cardGap },
-  pressed: { opacity: 0.7 },
-  text: { flex: 1, gap: 2 },
-  title: {
-    fontFamily: fonts.title,
-    fontSize: 17,
-    lineHeight: 22,
-    color: colors.ink,
-  },
-  author: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  badge: {
-    alignSelf: "flex-start",
-    marginTop: 2,
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    backgroundColor: colors.chip,
-  },
-  badgeText: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: "500",
-    color: colors.inkNav,
-  },
-  progress: { marginTop: "auto", paddingTop: 10, paddingBottom: 2 },
-  // Lined up with the text, as on the web.
-  actions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginLeft: coverWidth + cardGap,
-  },
-  hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  empty: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    list: { gap: 12 },
+    card: {
+      gap: 12,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    book: { flexDirection: "row", gap: cardGap },
+    pressed: { opacity: 0.7 },
+    text: { flex: 1, gap: 2 },
+    title: {
+      fontFamily: fonts.title,
+      fontSize: 17,
+      lineHeight: 22,
+      color: colors.ink,
+    },
+    author: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    badge: {
+      alignSelf: "flex-start",
+      marginTop: 2,
+      paddingHorizontal: 8,
+      borderRadius: 10,
+      backgroundColor: colors.chip,
+    },
+    badgeText: {
+      fontSize: 12,
+      lineHeight: 18,
+      fontWeight: "500",
+      color: colors.inkNav,
+    },
+    progress: { marginTop: "auto", paddingTop: 10, paddingBottom: 2 },
+    // Lined up with the text, as on the web.
+    actions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginLeft: coverWidth + cardGap,
+    },
+    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    empty: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  }),
+);

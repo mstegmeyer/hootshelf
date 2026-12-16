@@ -17,7 +17,8 @@ import {
   View,
 } from "react-native";
 import { type BookDetail, getBook } from "../../data/library.ts";
-import { colors, fonts } from "../../theme.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import {
   ApiError,
@@ -56,6 +57,8 @@ export function EditBookSheet() {
 }
 
 function EditBook({ book, from }: { book: BookDetail; from: string }) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation(["books", "common"]);
   const bookErrorMessage = useBookErrorMessage();
   const errorMessage = useErrorMessage();
@@ -264,34 +267,41 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 16 },
-  title: {
-    fontFamily: fonts.title,
-    fontSize: 24,
-    lineHeight: 30,
-    color: colors.ink,
-  },
-  cover: { flexDirection: "row", alignItems: "center", gap: 16 },
-  coverText: { flex: 1, gap: 8, alignItems: "flex-start" },
-  label: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  catalogue: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    paddingTop: 8,
-  },
-  reload: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },
-  reloadLabel: {
-    flexShrink: 1,
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.accent,
-  },
-  dimmed: { opacity: 0.5 },
-  hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-});
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 16 },
+    title: {
+      fontFamily: fonts.title,
+      fontSize: 24,
+      lineHeight: 30,
+      color: colors.ink,
+    },
+    cover: { flexDirection: "row", alignItems: "center", gap: 16 },
+    coverText: { flex: 1, gap: 8, alignItems: "flex-start" },
+    label: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    catalogue: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+      paddingTop: 8,
+    },
+    reload: {
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    reloadLabel: {
+      flexShrink: 1,
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+    dimmed: { opacity: 0.5 },
+    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+  }),
+);
