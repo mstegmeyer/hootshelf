@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import {
   addFile,
@@ -31,7 +31,9 @@ test("an audiobook shows on its book's page", async ({
   await expect(section.getByText("2 files")).toBeVisible();
   await expect(section.getByText(/\d+ min/)).toBeVisible();
   await expect(section.getByText(/\d+(\.\d+)? kB/)).toBeVisible();
-  await expect(page.getByText(/\d+ min to listen to/).first()).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /\d+ min to listen to/ }).first(),
+  ).toBeVisible();
   // What the book does not have is one line, not empty sections.
   await expect(page.getByRole("region", { name: "E-book" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Copies" })).toHaveCount(0);
@@ -120,26 +122,27 @@ test("the library says which books have an audiobook", async ({
 
   const books = page.getByRole("list", { name: "Books" });
   const listenOnly = books.getByRole("link", { name: /Two Files/ });
-  await expect(listenOnly).toContainText("Audiobook");
-  await expect(listenOnly).not.toContainText("E-book");
+  const format = (card: Locator, name: string) =>
+    card.getByRole("img", { name, exact: true });
+  await expect(format(listenOnly, "Audiobook")).toBeVisible();
+  await expect(format(listenOnly, "E-book")).toHaveCount(0);
   const bothCard = books.getByRole("link", { name: /Both Kinds/ });
-  await expect(bothCard.getByText("E-book", { exact: true })).toBeVisible();
-  await expect(bothCard.getByText("Audiobook", { exact: true })).toBeVisible();
+  await expect(format(bothCard, "E-book")).toBeVisible();
+  await expect(format(bothCard, "Audiobook")).toBeVisible();
 
   if (isMobile) return; // The phone layout only has the grid.
   await page.getByRole("button", { name: "List view" }).click();
   const row = page
     .getByRole("list", { name: "Books" })
     .getByRole("link", { name: /Two Files/ });
-  await expect(row.getByText("Audiobook", { exact: true })).toBeVisible();
+  await expect(format(row, "Audiobook")).toBeVisible();
   // Without a page count, the length stands in the Pages column.
   await expect(row.getByText(/^\d+ min$/)).toBeVisible();
-  await expect(
-    page
-      .getByRole("list", { name: "Books" })
-      .getByRole("link", { name: /Both Kinds/ })
-      .getByText("Print · E-book · Audiobook", { exact: true }),
-  ).toBeVisible();
+  const bothRow = page
+    .getByRole("list", { name: "Books" })
+    .getByRole("link", { name: /Both Kinds/ });
+  for (const name of ["Print", "E-book", "Audiobook"])
+    await expect(format(bothRow, name)).toBeVisible();
 });
 
 test("the length is not edited while there is an audiobook", async ({

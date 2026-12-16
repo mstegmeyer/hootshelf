@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Headphones } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, rowButton } from "../../components/ui/button";
@@ -10,6 +9,7 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { useFormat } from "../../lib/format";
+import { FormatIcon } from "../books/format-icon";
 import {
   attachUpload,
   type BookDetail,
@@ -163,11 +163,11 @@ function AudiobookRow({ book, file }: { book: BookDetail; file: FileDetail }) {
   ];
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-3.5 py-3 md:px-4 md:py-3.5">
-      <Headphones
-        aria-hidden
+      <FormatIcon
+        format="audiobook"
         size={22}
         strokeWidth={1.75}
-        className="shrink-0 text-ink-muted"
+        className="text-ink-muted"
       />
       <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
         <span className="font-semibold text-[15px] leading-5 md:text-sm">

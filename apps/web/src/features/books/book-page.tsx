@@ -49,6 +49,7 @@ import {
   useEbookUpload,
 } from "./ebook-section";
 import { EditBookDialog } from "./edit-book-dialog";
+import { FormatIcon } from "./format-icon";
 import {
   type BookDetail,
   bookQuery,
@@ -164,10 +165,21 @@ function BookHeader({
 }) {
   const { t } = useTranslation(["books", "series"]);
   const format = useFormat();
+  const length = book.duration ? format.length(book.duration) : null;
   const facts = [
     book.publishedYear,
     book.pageCount && t("page.pages", { count: book.pageCount }),
-    book.duration && t("page.length", { length: format.length(book.duration) }),
+    length && (
+      <span
+        role="img"
+        aria-label={t("page.length", { length })}
+        title={t("page.length", { length })}
+        className="inline-flex items-center gap-1 align-bottom"
+      >
+        <FormatIcon format="audiobook" size={14} />
+        {length}
+      </span>
+    ),
     book.language && format.language(book.language),
   ].filter(Boolean);
 
@@ -235,7 +247,14 @@ function BookHeader({
         )}
         {facts.length > 0 && (
           <p className="text-ink-muted text-sm leading-5">
-            {facts.join(" · ")}
+            {facts.map((fact, index) => (
+              // The list is rebuilt whole, so the place is a fine key.
+              // biome-ignore lint/suspicious/noArrayIndexKey: see above
+              <Fragment key={index}>
+                {index > 0 && " · "}
+                {fact}
+              </Fragment>
+            ))}
           </p>
         )}
         <BookActions book={book} onOpen={onOpen} />
@@ -510,6 +529,12 @@ function CopyRow({ book, copy }: { book: BookDetail; copy: CopyDetail }) {
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-border border-t px-3.5 py-3 first:border-t-0 md:px-4 md:py-3.5">
+      <FormatIcon
+        format="print"
+        size={22}
+        strokeWidth={1.75}
+        className="text-ink-muted"
+      />
       <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
         <span className="font-semibold text-[15px] leading-5 md:text-sm">
           {copy.format ? t(`copies.formats.${copy.format}`) : t("copies.copy")}

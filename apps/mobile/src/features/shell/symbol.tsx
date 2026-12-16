@@ -23,6 +23,8 @@ const androidSymbols = {
   headphones: "headphones",
   icloud: "cloud",
   "checkmark.circle.fill": "check_circle",
+  "book.closed": "book",
+  ipad: "tablet",
 } as const satisfies Record<string, AndroidSymbol>;
 
 export type SymbolName = keyof typeof androidSymbols;
@@ -32,10 +34,13 @@ export function PlatformSymbol({
   name,
   size,
   color = colors.ink,
+  contain = false,
 }: {
   name: SymbolName;
   size: number;
   color?: string;
+  /** Fit a symbol that is not square into the size instead of filling it. */
+  contain?: boolean;
 }) {
   if (process.env.EXPO_OS === "android") {
     return (
@@ -50,6 +55,7 @@ export function PlatformSymbol({
     <Image
       source={`sf:${name}`}
       tintColor={color}
+      contentFit={contain ? "contain" : undefined}
       style={{ width: size, height: size }}
     />
   );

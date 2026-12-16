@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 import { colors } from "../../theme.ts";
+import { type Format, FormatSymbol } from "../books/format-symbol.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 
 /**
@@ -10,12 +11,14 @@ export function OptionRow({
   label,
   detail,
   depth = 0,
+  format,
   selected,
   onPress,
 }: {
   label: string;
   detail?: string;
   depth?: number;
+  format?: Format;
   selected?: boolean;
   onPress: () => void;
 }) {
@@ -33,6 +36,13 @@ export function OptionRow({
         pressed && styles.pressed,
       ]}
     >
+      {format && (
+        <FormatSymbol
+          format={format}
+          size={18}
+          color={selected ? colors.accent : colors.ink}
+        />
+      )}
       <Text style={[styles.label, selected && styles.selected]}>{label}</Text>
       {detail !== undefined && (
         <Text style={styles.detail} numberOfLines={1}>

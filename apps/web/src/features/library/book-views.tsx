@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
+import { FormatIcon } from "../books/format-icon";
 import type { LibraryItem } from "./queries";
 import { markOpenedFromLibrary } from "./return-to-library";
 import type { SeriesEntry } from "./series-gaps";
@@ -86,8 +87,6 @@ function BookTarget({
 
 const lentBadge =
   "rounded-full bg-lent-tint px-2 font-medium text-lent text-xs leading-[18px]";
-const formatBadge =
-  "rounded-full bg-chip px-2 font-medium text-ink-nav text-xs leading-[18px]";
 
 export function BookGrid({
   items,
@@ -160,11 +159,37 @@ export function BookGrid({
                       />
                     </span>
                   )}
-                {item.availability === "lent" && (
-                  <span className="absolute bottom-2 left-3 rounded-full bg-lent-tint px-[7px] font-semibold text-[11px] text-lent leading-[18px] md:hidden">
-                    {t("lentOutFilter")}
-                  </span>
-                )}
+                {/* The lent chip and the formats share the bottom edge; on a
+                    narrow cover the formats move up a line. */}
+                <span className="absolute right-1.5 bottom-2 left-3 flex flex-wrap-reverse items-center gap-1 md:right-2">
+                  {item.availability === "lent" && (
+                    <span className="rounded-full bg-lent-tint px-[7px] font-semibold text-[11px] text-lent leading-[18px] md:hidden">
+                      {t("lentOutFilter")}
+                    </span>
+                  )}
+                  {(item.ebook || item.audiobook) && (
+                    <span className="ml-auto flex h-[18px] items-center gap-1 rounded-full bg-white px-1.5 text-accent shadow-sm md:h-[22px] md:gap-1.5 md:px-2">
+                      {item.ebook && (
+                        <FormatIcon
+                          format="ebook"
+                          label={t("format.ebook")}
+                          size={12}
+                          strokeWidth={2.5}
+                          className="md:size-3.5"
+                        />
+                      )}
+                      {item.audiobook && (
+                        <FormatIcon
+                          format="audiobook"
+                          label={t("format.audiobook")}
+                          size={12}
+                          strokeWidth={2.5}
+                          className="md:size-3.5"
+                        />
+                      )}
+                    </span>
+                  )}
+                </span>
               </BookCover>
               {showSeriesPosition && item.series?.position != null && (
                 <span className="mt-1.5 font-medium text-ink-muted text-xs leading-4 md:mt-2">
@@ -199,16 +224,6 @@ export function BookGrid({
                       : t("noLocation")}
                   </span>
                 )
-              )}
-              {(item.ebook || item.audiobook) && (
-                <span className="mt-1 flex flex-wrap gap-1">
-                  {item.ebook && (
-                    <span className={formatBadge}>{t("format.ebook")}</span>
-                  )}
-                  {item.audiobook && (
-                    <span className={formatBadge}>{t("format.audiobook")}</span>
-                  )}
-                </span>
               )}
             </BookTarget>
           </li>
@@ -317,14 +332,19 @@ export function BookList({
                       <span className="text-ink-muted">{t("noLocation")}</span>
                     )}
                   </span>
-                  <span>
-                    {[
-                      item.copyCount > 0 && t("format.print"),
-                      item.ebook && t("format.ebook"),
-                      item.audiobook && t("format.audiobook"),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                  <span className="flex items-center gap-2.5 text-ink-nav">
+                    {item.copyCount > 0 && (
+                      <FormatIcon format="print" label={t("format.print")} />
+                    )}
+                    {item.ebook && (
+                      <FormatIcon format="ebook" label={t("format.ebook")} />
+                    )}
+                    {item.audiobook && (
+                      <FormatIcon
+                        format="audiobook"
+                        label={t("format.audiobook")}
+                      />
+                    )}
                   </span>
                   <ReadingCell reading={item.reading} />
                   {/* A long length reaches into the gap instead of breaking. */}

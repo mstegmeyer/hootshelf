@@ -19,6 +19,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
+import { FormatIcon } from "../books/format-icon";
 import { useSortedGenres } from "../genres/queries";
 import { locationsQuery } from "../locations/queries";
 import { seriesQuery } from "../series/queries";
@@ -39,6 +40,8 @@ type Option = {
   value: string;
   label: string;
   count: number;
+  /** Stands before the words. */
+  icon?: ReactNode;
   /** How far inside other places a place is. */
   depth?: number;
 };
@@ -77,7 +80,7 @@ function useFilters(filters: LibraryFilters): Filter[] {
     key: K,
     label: string,
     anyLabel: string,
-    values: { value: string; label: string; depth?: number }[],
+    values: Omit<Option, "count">[],
     write: (value: string | undefined) => Partial<LibrarySearch>,
   ): Filter => {
     const facet: Facet | undefined = facets?.[key];
@@ -153,7 +156,11 @@ function useFilters(filters: LibraryFilters): Filter[] {
       "format",
       t("format.label"),
       t("format.any"),
-      formats.map((value) => ({ value, label: t(`format.${value}`) })),
+      formats.map((value) => ({
+        value,
+        label: t(`format.${value}`),
+        icon: <FormatIcon format={value} />,
+      })),
       (value) => ({ format: formats.find((v) => v === value) }),
     ),
     series,
@@ -300,6 +307,7 @@ function FilterMenu({
     label: string,
     count: number,
     depth: number = 0,
+    icon?: ReactNode,
   ) => (
     <DropdownMenuRadioItem
       key={value}
@@ -308,8 +316,11 @@ function FilterMenu({
       aria-describedby={`${id}-${value}-count`}
     >
       <span className="flex min-w-0 flex-1 items-center justify-between gap-6">
-        <span id={`${id}-${value}`} style={{ paddingLeft: depth * 14 }}>
-          {label}
+        <span className="flex items-center gap-2">
+          {icon}
+          <span id={`${id}-${value}`} style={{ paddingLeft: depth * 14 }}>
+            {label}
+          </span>
         </span>
         <span id={`${id}-${value}-count`} className="text-ink-muted">
           {format.number(count)}
@@ -335,7 +346,9 @@ function FilterMenu({
           onValueChange={(next) => onChange(next || undefined)}
         >
           {item("", filter.anyLabel, filter.anyCount)}
-          {filter.options.map((o) => item(o.value, o.label, o.count, o.depth))}
+          {filter.options.map((o) =>
+            item(o.value, o.label, o.count, o.depth, o.icon),
+          )}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -380,11 +393,14 @@ function OptionList({
               option.value === (value ?? "") && "font-semibold text-accent",
             )}
           >
-            <span
-              id={`${id}-${option.value}`}
-              style={{ paddingLeft: (option.depth ?? 0) * 18 }}
-            >
-              {option.label}
+            <span className="flex items-center gap-2">
+              {option.icon}
+              <span
+                id={`${id}-${option.value}`}
+                style={{ paddingLeft: (option.depth ?? 0) * 18 }}
+              >
+                {option.label}
+              </span>
             </span>
             {option.count !== undefined && (
               <span
