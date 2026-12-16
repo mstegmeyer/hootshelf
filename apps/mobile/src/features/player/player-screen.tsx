@@ -8,7 +8,6 @@ import { router, useIsFocused } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { skipBack, skipForward } from "../../data/player-rules.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
@@ -35,7 +34,6 @@ import { useSmoothTime } from "./smooth-time.ts";
 export function PlayerScreen() {
   const { t } = useTranslation(["audiobooks", "common"]);
   const format = useFormat();
-  const insets = useSafeAreaInsets();
   const session = usePlayerSession();
   const focused = useIsFocused();
   const userId = useSession().user?.id ?? "";
@@ -97,13 +95,7 @@ export function PlayerScreen() {
     });
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: insets.bottom + 16 },
-      ]}
-    >
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
       {/* iOS draws the sheet's grabber itself; Android's bottom sheet has none. */}
       {process.env.EXPO_OS === "android" && <View style={styles.handle} />}
       <View
@@ -205,12 +197,13 @@ export function PlayerScreen() {
   );
 }
 
-const coverWidth = 64;
+const coverWidth = 88;
 
 const styles = StyleSheet.create({
-  // The sheet is as high as its content (`fitToContents`).
+  // The sheet is as high as its content (`fitToContents`) and keeps clear of
+  // the home indicator itself, as the other sheets do (`SheetContent`).
   scroll: { flexGrow: 0 },
-  content: { paddingTop: 28, paddingHorizontal: 20 },
+  content: { paddingTop: 36, paddingHorizontal: 20, paddingBottom: 16 },
   handle: {
     position: "absolute",
     top: 10,
