@@ -3,7 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   section: {
     title: "Hörbuch",
-    addFirst: "Ein Hörbuch hinzufügen",
+    add: "Hörbuch hinzufügen",
     replace: "Ersetzen",
   },
   file: {

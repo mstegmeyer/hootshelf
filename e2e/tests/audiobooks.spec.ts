@@ -34,22 +34,14 @@ test("an audiobook shows on its book's page", async ({
   await expect(
     page.getByRole("img", { name: /\d+ min to listen to/ }).first(),
   ).toBeVisible();
-  // What the book does not have is one line, not empty sections.
+  // What the book does not have is a button, not an empty section.
   await expect(page.getByRole("region", { name: "E-book" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Copies" })).toHaveCount(0);
-  await expect(
-    page.getByText("There is no e-book file of this book."),
-  ).toHaveCount(0);
-  await expect(
-    page.getByText("There is no copy of this book in the household."),
-  ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add a copy" })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Upload an e-book" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Add an audiobook" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add e-book" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add audiobook" })).toHaveCount(
+    0,
+  );
 });
 
 test("removing the audiobook", async ({ page, audiobookDir }) => {
@@ -78,7 +70,7 @@ test("removing the audiobook", async ({ page, audiobookDir }) => {
   await dialog.getByRole("button", { name: "Remove" }).click();
   await expect(section).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Add an audiobook" }),
+    page.getByRole("button", { name: "Add audiobook" }),
   ).toBeVisible();
   expect(existsSync(join(audiobookDir, folder))).toBe(false);
 });
@@ -282,15 +274,15 @@ test("adding an audiobook to a book from its page", async ({
   const book = await createBook(page, { title: "Plain Book", copy: {} });
   await placeInImport(audiobookDir, "Two Files", twoFiles);
   await page.goto(`/books/${book.id}`);
-  await page.getByRole("button", { name: "Add an audiobook" }).click();
+  await page.getByRole("button", { name: "Add audiobook" }).click();
   const dialog = page.getByRole("dialog", { name: "Add an audiobook" });
   await dialog.getByRole("button", { name: /Two Files/ }).click();
   await expect(dialog).toBeHidden();
   const section = page.getByRole("region", { name: "Audiobook" });
   await expect(section.getByText("2 files")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Add an audiobook" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add audiobook" })).toHaveCount(
+    0,
+  );
 });
 
 test("replacing the audiobook asks first", async ({ page, audiobookDir }) => {

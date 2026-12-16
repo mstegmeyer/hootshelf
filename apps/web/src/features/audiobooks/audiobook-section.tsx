@@ -27,7 +27,7 @@ import { audiobookOf } from "./queries";
 
 /**
  * The book's audiobook, with its length and removal. Without one the page
- * offers to add it in its line of what is missing instead.
+ * has an "Add audiobook" button instead.
  */
 export function AudiobookSection({
   book,

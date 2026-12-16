@@ -7,7 +7,7 @@ import {
   Download,
   MoreHorizontal,
 } from "lucide-react";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState } from "../../components/shell/page-header";
@@ -340,8 +340,8 @@ function BookActions({
 }
 
 /**
- * The copies and files the book has, each in its section, and one line
- * offering the ones it has not.
+ * The copies and files the book has, each in its section, and buttons
+ * adding the ones it has not.
  */
 function BookContents({ book }: { book: BookDetail }) {
   const ebookUpload = useEbookUpload(book);
@@ -355,7 +355,7 @@ function BookContents({ book }: { book: BookDetail }) {
         titleClass={sectionTitle}
       />
       <AudiobookSection book={book} titleClass={sectionTitle} />
-      <MissingLine
+      <MissingActions
         book={book}
         ebookUpload={hasEbook ? undefined : ebookUpload}
       />
@@ -364,11 +364,8 @@ function BookContents({ book }: { book: BookDetail }) {
   );
 }
 
-const missingItem =
-  "h-11 cursor-pointer font-semibold text-accent text-sm hover:text-accent-hover disabled:cursor-default disabled:opacity-60 md:h-8";
-
-/** "Add a copy · Upload an e-book · Add an audiobook", for what is missing. */
-function MissingLine({
+/** "Add a copy" and a button per format without a file. */
+function MissingActions({
   book,
   ebookUpload,
 }: {
@@ -376,64 +373,49 @@ function MissingLine({
   ebookUpload?: EbookUpload;
 }) {
   const { t } = useTranslation(["books", "audiobooks"]);
-  const items: { key: string; item: ReactNode }[] = [];
-  if (book.copies.length === 0) {
-    items.push({
-      key: "copy",
-      item: (
-        <AddCopyDialog
-          book={book}
-          trigger={
-            <button type="button" className={missingItem}>
-              {t("copies.add")}
-            </button>
-          }
-        />
-      ),
-    });
-  }
-  if (ebookUpload) {
-    items.push({
-      key: "ebook",
-      item: (
-        <button
-          type="button"
-          disabled={ebookUpload.pending}
-          onClick={ebookUpload.pick}
-          className={missingItem}
-        >
-          {ebookUpload.pending ? t("ebook.uploading") : t("ebook.uploadFirst")}
-        </button>
-      ),
-    });
-  }
-  if (!audiobookOf(book)) {
-    items.push({
-      key: "audiobook",
-      item: (
-        <AddAudiobookDialog
-          book={book}
-          trigger={
-            <button type="button" className={missingItem}>
-              {t("audiobooks:section.addFirst")}
-            </button>
-          }
-        />
-      ),
-    });
-  }
-  if (items.length === 0) return null;
+  const noCopy = book.copies.length === 0;
+  const noAudiobook = !audiobookOf(book);
+  if (!noCopy && !ebookUpload && !noAudiobook) return null;
 
   return (
     <div className="-mt-4 flex flex-col gap-2 first:mt-0">
-      <p className="flex flex-wrap items-center gap-x-2 text-ink-muted text-sm">
-        {items.map(({ key, item }, index) => (
-          <Fragment key={key}>
-            {index > 0 && <span aria-hidden>·</span>}
-            {item}
-          </Fragment>
-        ))}
-      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {noCopy && (
+          <AddCopyDialog
+            book={book}
+            trigger={
+              <button
+                type="button"
+                className="mr-2 h-11 cursor-pointer font-semibold text-accent text-sm hover:text-accent-hover md:h-9"
+              >
+                {t("copies.add")}
+              </button>
+            }
+          />
+        )}
+        {ebookUpload && (
+          <Button
+            variant="secondary"
+            className={rowButton}
+            disabled={ebookUpload.pending}
+            onClick={ebookUpload.pick}
+          >
+            <FormatIcon format="ebook" />
+            {ebookUpload.pending ? t("ebook.uploading") : t("ebook.add")}
+          </Button>
+        )}
+        {noAudiobook && (
+          <AddAudiobookDialog
+            book={book}
+            trigger={
+              <Button variant="secondary" className={rowButton}>
+                <FormatIcon format="audiobook" />
+                {t("audiobooks:section.add")}
+              </Button>
+            }
+          />
+        )}
+      </div>
       {ebookUpload?.panel}
     </div>
   );

@@ -147,7 +147,7 @@ export function useEbookUpload(book: BookDetail) {
 
 /**
  * The book's e-book files, with upload, download and removal. Without
- * files the page offers the upload in its line of what is missing instead.
+ * files the page offers the upload as "Add e-book" instead.
  */
 export function EbookSection({
   book,
