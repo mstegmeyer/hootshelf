@@ -48,6 +48,13 @@ export function ProgressBar({ value }: { value: number }) {
 const statuses = ["want", "reading", "read", "abandoned"] as const;
 type Status = (typeof statuses)[number];
 
+const statusIcons = {
+  want: "bookmark",
+  reading: "book",
+  read: "checkmark.circle",
+  abandoned: "stop.circle",
+} as const;
+
 /**
  * The "Reading progress" card of the book page, as the web's at phone width.
  * `onLeave` is called when clearing the status took the book out of the
@@ -115,6 +122,7 @@ export function YourReading({
         options={statuses.map((status) => ({
           value: status,
           label: t(`statuses.${status}`),
+          icon: statusIcons[status],
           disabled: status === "abandoned" && current?.status === "read",
         }))}
         onChange={choose}

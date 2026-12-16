@@ -1,10 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../theme.ts";
+import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 
 /**
  * A few exclusive choices side by side, as the web's segmented buttons.
  * `value` is undefined while none is chosen. `lines` lets labels too long
- * for their share of the row wrap, as the web's four Add tabs do.
+ * for their share of the row wrap, as the web's four Add tabs do. An option
+ * with an `icon` shows its label only while chosen, and is then wider.
  */
 export function SegmentedControl<T extends string>({
   label,
@@ -14,7 +16,12 @@ export function SegmentedControl<T extends string>({
   lines = 1,
 }: {
   label: string;
-  options: { value: T; label: string; disabled?: boolean }[];
+  options: {
+    value: T;
+    label: string;
+    icon?: SymbolName;
+    disabled?: boolean;
+  }[];
   value: T | undefined;
   onChange: (value: T) => void;
   lines?: number;
@@ -28,23 +35,44 @@ export function SegmentedControl<T extends string>({
           <Pressable
             key={option.value}
             accessibilityRole="button"
+            accessibilityLabel={option.label}
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, selected && styles.selected]}
+            style={[
+              styles.segment,
+              selected && styles.selected,
+              option.icon !== undefined && selected && styles.spelledOut,
+            ]}
           >
-            <Text
-              numberOfLines={lines}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              style={[
-                styles.label,
-                selected && styles.labelSelected,
-                disabled && styles.labelDisabled,
-              ]}
-            >
-              {option.label}
-            </Text>
+            {option.icon && (
+              <PlatformSymbol
+                name={option.icon}
+                size={18}
+                color={
+                  disabled
+                    ? colors.control
+                    : selected
+                      ? colors.ink
+                      : colors.inkNav
+                }
+                contain
+              />
+            )}
+            {(option.icon === undefined || selected) && (
+              <Text
+                numberOfLines={lines}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[
+                  styles.label,
+                  selected && styles.labelSelected,
+                  disabled && styles.labelDisabled,
+                ]}
+              >
+                {option.label}
+              </Text>
+            )}
           </Pressable>
         );
       })}
@@ -62,6 +90,8 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
+    flexDirection: "row",
+    gap: 6,
     minHeight: 44,
     paddingHorizontal: 4,
     borderRadius: 8,
@@ -69,7 +99,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   selected: { backgroundColor: colors.surface },
+  spelledOut: { flex: 3 },
   label: {
+    flexShrink: 1,
     fontSize: 13,
     lineHeight: 16,
     fontWeight: "500",

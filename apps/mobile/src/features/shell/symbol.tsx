@@ -27,6 +27,10 @@ const androidSymbols = {
   ipad: "tablet",
   "arrow.up.right": "arrow_outward",
   mappin: "location_on",
+  bookmark: "bookmark",
+  book: "menu_book",
+  "checkmark.circle": "check_circle",
+  "stop.circle": "stop_circle",
 } as const satisfies Record<string, AndroidSymbol>;
 
 export type SymbolName = keyof typeof androidSymbols;

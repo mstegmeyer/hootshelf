@@ -6,6 +6,8 @@ export type SegmentedItem<T extends string> = {
   label: ReactNode;
   disabled?: boolean;
   className?: string;
+  /** A tooltip, for a view switch's segment that shows no text. */
+  title?: string;
 };
 
 type Props<T extends string> = {
@@ -67,6 +69,7 @@ export function Segmented<T extends string>(props: Props<T>) {
         <button
           key={item.value}
           type="button"
+          title={item.title}
           aria-pressed={selected}
           disabled={item.disabled}
           onClick={() => onChange(item.value)}
