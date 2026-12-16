@@ -20,8 +20,8 @@ const partsOf = (value: number | null): Parts => {
  * Hours, minutes and optionally seconds as one time in milliseconds, as the
  * web's time field. `large` is for the progress sheet: bigger than a form's
  * field, and narrow enough for all three to share a line. `autoFocus` puts the
- * cursor in the hours field; `onSubmit` is what the keyboard's return key does
- * in any of the fields.
+ * cursor in the hours field. No return key: on iOS React Native would add a bar
+ * with a Done button above the number pad, and saving is the form's to do.
  */
 export function TimeFields({
   label,
@@ -30,7 +30,6 @@ export function TimeFields({
   withSeconds = false,
   large = false,
   autoFocus = false,
-  onSubmit,
 }: {
   label: string;
   value: number | null;
@@ -38,7 +37,6 @@ export function TimeFields({
   withSeconds?: boolean;
   large?: boolean;
   autoFocus?: boolean;
-  onSubmit?: () => void;
 }) {
   const { t } = useTranslation("common");
   const [parts, setParts] = useState(() => partsOf(value));
@@ -81,8 +79,6 @@ export function TimeFields({
               maxLength={4}
               selectTextOnFocus
               autoFocus={autoFocus && index === 0}
-              returnKeyType={onSubmit ? "done" : undefined}
-              onSubmitEditing={onSubmit}
               style={[styles.input, large && styles.large]}
             />
             <Text

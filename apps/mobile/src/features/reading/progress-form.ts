@@ -4,8 +4,8 @@ export function beyondEnd(time: number | null, duration: number): boolean {
 }
 
 /**
- * Whether the progress sheet's entry can be saved, by its Save button or the
- * keyboard's return key: a time within the book, or any page typed.
+ * Whether the progress sheet's entry can be saved by its Save button: a time
+ * within the book, or any page typed.
  */
 export function canSaveProgress(
   entry:

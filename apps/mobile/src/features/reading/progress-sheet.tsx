@@ -90,10 +90,6 @@ export function ProgressSheet() {
     if (refused) setRefusal(refusalMessage(refused, pageCount, duration));
     else router.back();
   };
-  // The keyboard's return key saves as the Save button does, when it may.
-  const submit = () => {
-    if (canSave && !beyondLastPage) save("save");
-  };
 
   return (
     <SheetContent
@@ -149,7 +145,6 @@ export function ProgressSheet() {
             withSeconds
             large
             autoFocus
-            onSubmit={submit}
           />
           <Text style={styles.of}>
             {t("progress.of", { total: clock(duration) })}
@@ -167,8 +162,6 @@ export function ProgressSheet() {
               maxLength={6}
               selectTextOnFocus
               autoFocus
-              returnKeyType="done"
-              onSubmitEditing={submit}
               style={styles.pageInput}
             />
             {book.pageCount ? (
