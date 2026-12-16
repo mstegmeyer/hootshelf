@@ -1,0 +1,49 @@
+import {
+  type StyleProp,
+  StyleSheet,
+  Text,
+  type TextStyle,
+  View,
+} from "react-native";
+import { colors } from "../../theme.ts";
+import { PlatformSymbol } from "../shell/symbol.tsx";
+
+const symbols = {
+  lent: "arrow.up.right",
+  location: "mappin",
+  finished: "checkmark",
+} as const;
+
+/**
+ * A short status behind its pictogram, as the web's. With a `label`, the
+ * sentence the pictogram stands for, the line is read out as that.
+ */
+export function StatusLine({
+  icon,
+  label,
+  color = colors.inkMuted,
+  style,
+  children,
+}: {
+  icon: keyof typeof symbols;
+  label?: string;
+  color?: string;
+  style: StyleProp<TextStyle>;
+  children: string;
+}) {
+  return (
+    <View
+      accessible={label !== undefined}
+      accessibilityLabel={label}
+      style={styles.line}
+    >
+      <PlatformSymbol name={symbols[icon]} size={12} color={color} contain />
+      <Text style={[style, styles.text]}>{children}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  line: { flexDirection: "row", alignItems: "center", gap: 4 },
+  text: { flexShrink: 1 },
+});

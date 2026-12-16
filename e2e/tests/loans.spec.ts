@@ -39,7 +39,9 @@ test("lending a copy from the book page shows it as lent in the library", async 
   await expect(dialog).toBeHidden();
   await expect(toasts(page)).toContainText("Lent to Lena K.");
   await expect(
-    copies.getByText(/Lent to Lena K\. since/).filter({ visible: true }),
+    copies
+      .getByRole("img", { name: /Lent to Lena K\. since/ })
+      .filter({ visible: true }),
   ).toBeVisible();
 
   await page.goto("/library");
@@ -159,7 +161,10 @@ test("the loans page lists lent, borrowed and returned books", async ({
   const returned = section(page, /^Returned/);
   await expect(returned.getByRole("link", { name: "Momo" })).toBeVisible();
   await expect(
-    returned.getByText(/Lent to Lena K\./).filter({ visible: true }),
+    returned
+      .getByText(/Lent to Lena K\./)
+      .or(returned.getByRole("img", { name: /Lent to Lena K\./ }))
+      .filter({ visible: true }),
   ).toHaveCount(1);
 });
 

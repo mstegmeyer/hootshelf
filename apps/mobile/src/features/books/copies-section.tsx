@@ -15,6 +15,7 @@ import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
 import { Rows, rowStyles, Section } from "./section.tsx";
+import { StatusLine } from "./status-line.tsx";
 
 type Copy = BookDetail["copies"][number];
 
@@ -133,18 +134,26 @@ function CopyRow({
               : t("copies.copy")}
           </Text>
           {copy.loan ? (
-            <Text style={styles.lent}>
-              {t("copies.lentTo", {
+            <StatusLine
+              icon="lent"
+              label={t("copies.lentTo", {
                 name: copy.loan.contactName,
                 date: format.day(copy.loan.startedOn),
               })}
-            </Text>
+              color={colors.lent}
+              style={styles.lent}
+            >
+              {t("copies.since", {
+                name: copy.loan.contactName,
+                date: format.day(copy.loan.startedOn),
+              })}
+            </StatusLine>
+          ) : copy.location ? (
+            <StatusLine icon="location" style={rowStyles.rowDetail}>
+              {formatPath(copy.location.path)}
+            </StatusLine>
           ) : (
-            <Text style={rowStyles.rowDetail}>
-              {copy.location
-                ? formatPath(copy.location.path)
-                : t("copies.noLocation")}
-            </Text>
+            <Text style={rowStyles.rowDetail}>{t("copies.noLocation")}</Text>
           )}
           {pending && <WaitingMark />}
         </View>

@@ -9,6 +9,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
 import type { BookMatch } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
+import { StatusLine } from "./status-line.tsx";
 
 /**
  * A book the system already has, from the phone's local copy; used by the
@@ -53,18 +54,36 @@ export function KnownBook({
               <Text style={styles.copy}>{t("duplicate.noCopies")}</Text>
             ) : (
               <View style={styles.copies}>
-                {book.copies.map((copy) => (
-                  <Text key={copy.id} style={styles.copy}>
-                    {copy.loan
-                      ? t("copies.lentTo", {
-                          name: copy.loan.contactName,
-                          date: format.day(copy.loan.startedOn),
-                        })
-                      : copy.location
-                        ? formatPath(copy.location.path)
-                        : t("copies.noLocation")}
-                  </Text>
-                ))}
+                {book.copies.map((copy) =>
+                  copy.loan ? (
+                    <StatusLine
+                      key={copy.id}
+                      icon="lent"
+                      label={t("copies.lentTo", {
+                        name: copy.loan.contactName,
+                        date: format.day(copy.loan.startedOn),
+                      })}
+                      style={styles.copy}
+                    >
+                      {t("copies.since", {
+                        name: copy.loan.contactName,
+                        date: format.day(copy.loan.startedOn),
+                      })}
+                    </StatusLine>
+                  ) : copy.location ? (
+                    <StatusLine
+                      key={copy.id}
+                      icon="location"
+                      style={styles.copy}
+                    >
+                      {formatPath(copy.location.path)}
+                    </StatusLine>
+                  ) : (
+                    <Text key={copy.id} style={styles.copy}>
+                      {t("copies.noLocation")}
+                    </Text>
+                  ),
+                )}
               </View>
             )}
           </View>
@@ -108,18 +127,32 @@ export function MatchCard({ match }: { match: BookMatch }) {
         )}
         {copies.length > 0 && (
           <View style={styles.copies}>
-            {copies.map((copy) => (
-              <Text key={copy.id} style={styles.copy}>
-                {copy.loan
-                  ? t("books:copies.lentTo", {
-                      name: copy.loan.contactName,
-                      date: format.day(copy.loan.startedOn),
-                    })
-                  : copy.location
-                    ? formatPath(copy.location.path)
-                    : t("books:copies.noLocation")}
-              </Text>
-            ))}
+            {copies.map((copy) =>
+              copy.loan ? (
+                <StatusLine
+                  key={copy.id}
+                  icon="lent"
+                  label={t("books:copies.lentTo", {
+                    name: copy.loan.contactName,
+                    date: format.day(copy.loan.startedOn),
+                  })}
+                  style={styles.copy}
+                >
+                  {t("books:copies.since", {
+                    name: copy.loan.contactName,
+                    date: format.day(copy.loan.startedOn),
+                  })}
+                </StatusLine>
+              ) : copy.location ? (
+                <StatusLine key={copy.id} icon="location" style={styles.copy}>
+                  {formatPath(copy.location.path)}
+                </StatusLine>
+              ) : (
+                <Text key={copy.id} style={styles.copy}>
+                  {t("books:copies.noLocation")}
+                </Text>
+              ),
+            )}
           </View>
         )}
         {fileLabels.length > 0 && (

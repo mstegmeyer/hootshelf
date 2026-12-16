@@ -180,6 +180,7 @@ export default {
     noLocation: "Kein Ort",
     onShelf: "Im Regal",
     lentTo: "Verliehen an {{name}} seit {{date}}",
+    since: "{{name}} · seit {{date}}",
     move: "Verschieben",
     moveTitle: "Exemplar verschieben",
     location: "Ort",

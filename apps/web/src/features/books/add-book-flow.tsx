@@ -29,6 +29,7 @@ import {
   type Candidate,
   uploadCover,
 } from "./queries";
+import { StatusLine } from "./status-line";
 
 /** The staged file as the plan reads it: an audiobook is the `audio` format. */
 export const planFileOf = (file: Staged): PlanFile => ({
@@ -350,14 +351,26 @@ export function MatchCard({
           <ul className="mt-1 text-[13px] text-ink-muted leading-[18px]">
             {copies.map((copy) => (
               <li key={copy.id}>
-                {copy.loan
-                  ? t("books:copies.lentTo", {
+                {copy.loan ? (
+                  <StatusLine
+                    icon="lent"
+                    label={t("books:copies.lentTo", {
                       name: copy.loan.contactName,
                       date: format.date(fromIsoDate(copy.loan.startedOn)),
-                    })
-                  : copy.location
-                    ? formatPath(copy.location.path)
-                    : t("books:copies.noLocation")}
+                    })}
+                  >
+                    {t("books:copies.since", {
+                      name: copy.loan.contactName,
+                      date: format.date(fromIsoDate(copy.loan.startedOn)),
+                    })}
+                  </StatusLine>
+                ) : copy.location ? (
+                  <StatusLine icon="location">
+                    {formatPath(copy.location.path)}
+                  </StatusLine>
+                ) : (
+                  t("books:copies.noLocation")
+                )}
               </li>
             ))}
           </ul>

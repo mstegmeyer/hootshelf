@@ -25,6 +25,8 @@ const androidSymbols = {
   "checkmark.circle.fill": "check_circle",
   "book.closed": "book",
   ipad: "tablet",
+  "arrow.up.right": "arrow_outward",
+  mappin: "location_on",
 } as const satisfies Record<string, AndroidSymbol>;
 
 export type SymbolName = keyof typeof androidSymbols;
