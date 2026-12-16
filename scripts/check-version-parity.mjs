@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const PACKAGE_FILES = [
+export const PACKAGE_FILES = [
   "apps/server/package.json",
   "apps/web/package.json",
   "apps/mobile/package.json",
@@ -10,8 +10,8 @@ const PACKAGE_FILES = [
   "packages/locales/package.json",
 ];
 
-const APP_CONFIG_FILE = "apps/mobile/app.config.ts";
-const SEMVER_TAG = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
+export const APP_CONFIG_FILE = "apps/mobile/app.config.ts";
+export const SEMVER_TAG = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
 
 function readPackageVersion(rootDir, relPath) {
   const pkg = JSON.parse(readFileSync(resolve(rootDir, relPath), "utf8"));

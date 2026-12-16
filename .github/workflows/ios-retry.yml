@@ -10,7 +10,7 @@ name: iOS retry
 # workflows; it checks out no code, so it runs nothing from a pull request.
 on:
   workflow_run:
-    workflows: [iOS]
+    workflows: [iOS, TestFlight]
     types: [completed]
 
 permissions:
