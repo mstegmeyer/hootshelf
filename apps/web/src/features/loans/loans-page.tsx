@@ -16,6 +16,7 @@ import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
+import { StatusLine } from "../books/status-line";
 import { PeopleCard } from "../contacts/people-card";
 import { formatPath } from "../locations/queries";
 import { LendBookDialog } from "./lend-dialog";
@@ -416,7 +417,16 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
 
   const note = (loan: Loan) =>
     list === "returned" ? (
-      `${text.who(loan)} · ${text.period(loan)}`
+      <>
+        {loan.direction === "lent" ? (
+          <StatusLine icon="lent" label={text.who(loan)}>
+            {loan.contact.name}
+          </StatusLine>
+        ) : (
+          text.who(loan)
+        )}
+        {` · ${text.period(loan)}`}
+      </>
     ) : (
       <>
         {list === "lent"

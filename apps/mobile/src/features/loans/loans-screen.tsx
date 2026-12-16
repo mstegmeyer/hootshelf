@@ -18,6 +18,7 @@ import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { NoneBox, Rows, Section } from "../books/section.tsx";
+import { StatusLine } from "../books/status-line.tsx";
 import { PeopleCard } from "../contacts/people-card.tsx";
 import { formatPath } from "../locations/path.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
@@ -224,11 +225,18 @@ function LoanRow({
             {loan.book.title}
           </Text>
           {list === "returned" ? (
-            returnedLines.map((line) => (
-              <Text key={line} style={styles.note} numberOfLines={2}>
-                {line}
-              </Text>
-            ))
+            returnedLines.map((line, index) =>
+              // The row's label reads the sentence the pictogram stands for.
+              index === 0 && loan.direction === "lent" ? (
+                <StatusLine key={line} icon="lent" style={styles.note}>
+                  {loan.contact.name}
+                </StatusLine>
+              ) : (
+                <Text key={line} style={styles.note} numberOfLines={2}>
+                  {line}
+                </Text>
+              ),
+            )
           ) : (
             <>
               {long ? (

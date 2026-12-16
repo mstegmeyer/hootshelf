@@ -5,6 +5,7 @@ import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { FormatIcon } from "../books/format-icon";
+import { StatusLine } from "../books/status-line";
 import type { LibraryItem } from "./queries";
 import { markOpenedFromLibrary } from "./return-to-library";
 import type { SeriesEntry } from "./series-gaps";
@@ -214,14 +215,23 @@ export function BookGrid({
                 <span
                   className={`mt-1 hidden self-start md:block ${lentBadge}`}
                 >
-                  {t("lentTo", { name: item.lentTo })}
+                  <StatusLine
+                    icon="lent"
+                    label={t("lentTo", { name: item.lentTo })}
+                  >
+                    {item.lentTo}
+                  </StatusLine>
                 </span>
               ) : (
                 item.copyCount > 0 && (
                   <span className="mt-1 hidden truncate text-ink-muted text-xs leading-[18px] md:block">
-                    {item.locationPath.length > 0
-                      ? shortPath(item.locationPath)
-                      : t("noLocation")}
+                    {item.locationPath.length > 0 ? (
+                      <StatusLine icon="location">
+                        {shortPath(item.locationPath)}
+                      </StatusLine>
+                    ) : (
+                      t("noLocation")
+                    )}
                   </span>
                 )
               )}
@@ -321,12 +331,19 @@ export function BookList({
                   <span className="flex min-w-0 flex-col items-start">
                     {item.availability === "lent" ? (
                       <span className={lentBadge}>
-                        {t("lentTo", { name: item.lentTo })}
+                        <StatusLine
+                          icon="lent"
+                          label={t("lentTo", { name: item.lentTo })}
+                        >
+                          {item.lentTo}
+                        </StatusLine>
                       </span>
                     ) : item.copyCount === 0 ? null : item.locationPath.length >
                       0 ? (
                       <span className="max-w-full truncate">
-                        {shortPath(item.locationPath)}
+                        <StatusLine icon="location">
+                          {shortPath(item.locationPath)}
+                        </StatusLine>
                       </span>
                     ) : (
                       <span className="text-ink-muted">{t("noLocation")}</span>

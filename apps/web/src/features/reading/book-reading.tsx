@@ -26,6 +26,7 @@ import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
 import type { BookDetail } from "../books/queries";
+import { StatusLine } from "../books/status-line";
 import { BuyLink } from "./buy-link";
 import { DateDialog } from "./date-dialog";
 import { ProgressBar } from "./progress-bar";
@@ -437,11 +438,13 @@ export function HouseholdReading({
 
   const describe = (member: (typeof members)[number]) => {
     if (member.status === "read") {
-      return member.endedOn
-        ? t("household.readOn", {
-            month: format.monthYear(fromIsoDate(member.endedOn)),
-          })
-        : t("statuses.read");
+      if (!member.endedOn) return t("statuses.read");
+      const month = format.monthYear(fromIsoDate(member.endedOn));
+      return (
+        <StatusLine icon="finished" label={t("household.readOn", { month })}>
+          {month}
+        </StatusLine>
+      );
     }
     if (member.status === "reading" && member.startedOn) {
       return t("household.readingSince", {

@@ -20,6 +20,7 @@ import { colors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { coverColor } from "../books/book-cover.tsx";
 import { Section, sectionTitle } from "../books/section.tsx";
+import { StatusLine } from "../books/status-line.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
@@ -403,9 +404,17 @@ export function HouseholdReading({ book }: { book: BookDetail }) {
 
   const describe = (member: (typeof members)[number]) => {
     if (member.status === "read") {
-      return member.endedOn
-        ? t("household.readOn", { month: format.monthYear(member.endedOn) })
-        : t("statuses.read");
+      if (!member.endedOn) return t("statuses.read");
+      const month = format.monthYear(member.endedOn);
+      return (
+        <StatusLine
+          icon="finished"
+          label={t("household.readOn", { month })}
+          style={styles.describe}
+        >
+          {month}
+        </StatusLine>
+      );
     }
     if (member.status === "reading" && member.startedOn) {
       return t("household.readingSince", {
@@ -434,7 +443,11 @@ export function HouseholdReading({ book }: { book: BookDetail }) {
           </View>
           <View style={styles.memberText}>
             <Text style={styles.name}>{member.user.name}</Text>
-            <Text style={styles.describe}>{describe(member)}</Text>
+            {member.status === "read" && member.endedOn ? (
+              describe(member)
+            ) : (
+              <Text style={styles.describe}>{describe(member)}</Text>
+            )}
             {member.rating !== null && <Stars rating={member.rating} />}
             {member.note && (
               <Text style={styles.describe} numberOfLines={1}>

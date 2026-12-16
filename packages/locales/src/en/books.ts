@@ -176,6 +176,7 @@ const books = {
     noLocation: "No location",
     onShelf: "On the shelf",
     lentTo: "Lent to {{name}} since {{date}}",
+    since: "{{name}} · since {{date}}",
     move: "Move",
     moveTitle: "Move this copy",
     location: "Location",

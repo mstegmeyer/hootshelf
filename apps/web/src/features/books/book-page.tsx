@@ -60,6 +60,7 @@ import {
 } from "./queries";
 import { removableBook } from "./removal";
 import { RemoveBooksDialog } from "./remove-books-dialog";
+import { StatusLine } from "./status-line";
 
 /** The dialog the book page shows, opened from its header or its "Edit" menu. */
 type BookDialog = "edit" | "remove";
@@ -517,15 +518,23 @@ function Copies({ book }: { book: BookDetail }) {
 function CopyRow({ book, copy }: { book: BookDetail; copy: CopyDetail }) {
   const { t } = useTranslation(["books", "series"]);
   const format = useFormat();
-  const place = copy.location
-    ? formatPath(copy.location.path)
-    : t("copies.noLocation");
-  const lent =
-    copy.loan &&
-    t("copies.lentTo", {
+  const place = copy.location ? (
+    <StatusLine icon="location">{formatPath(copy.location.path)}</StatusLine>
+  ) : (
+    t("copies.noLocation")
+  );
+  let lent = null;
+  if (copy.loan) {
+    const loan = {
       name: copy.loan.contactName,
       date: format.date(fromIsoDate(copy.loan.startedOn)),
-    });
+    };
+    lent = (
+      <StatusLine icon="lent" label={t("copies.lentTo", loan)}>
+        {t("copies.since", loan)}
+      </StatusLine>
+    );
+  }
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-border border-t px-3.5 py-3 first:border-t-0 md:px-4 md:py-3.5">
