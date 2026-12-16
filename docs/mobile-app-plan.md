@@ -49,7 +49,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 5. A status change or finish made on outdated information (the book's reading state changed elsewhere since the last refresh) is refused and lands in "Not sent".
 6. An expired session keeps the phone's data; the same person signing in continues. Someone else signing in gets the sign-out warning and wipe. The "To add" list is wiped with the rest and lives on that phone only.
 7. The language follows the phone's setting; no in-app switch.
-8. Light and dark appearance, following the device (the web's dark colours); no choice of its own in the app.
+8. Light and dark appearance, following the device (the web's dark colours); no choice of its own in the app. The launch screen has the appearance's ground.
 9. Thumbnails of all covers download on Wi-Fi only (estimated 50 to 100 MB for 3,000 books); full-size covers load when viewed.
 10. Native controls replace drawn ones: system tab bar with four tabs and "+" in the Library's navigation bar (the board has a centre button), large titles, header search, system sheets, system font for interface text with Literata for titles.
 11. Sign-in as on the `AppConnect` board (address, email, password in the app); a server that has no admin yet sends the person to its web page to create one, because an app that creates accounts must also let people delete them (App Store Review Guideline 5.1.1(v)).

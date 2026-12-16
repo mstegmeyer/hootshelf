@@ -439,6 +439,20 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-router",
+    // The launch screen has each appearance's ground, so that a phone in dark
+    // mode does not flash white. Android's also shows the app icon, as it does
+    // by itself; the icon is wider than the system's circle so that the circle
+    // cuts nothing off. iOS shows the ground alone, but the plugin sets it
+    // only along with an image, so it gets a blank one.
+    [
+      "expo-splash-screen",
+      {
+        backgroundColor: lightColors.ground,
+        dark: { backgroundColor: darkColors.ground },
+        ios: { image: "./assets/splash-blank.png" },
+        android: { image: "./assets/adaptive-icon.png", imageWidth: 260 },
+      },
+    ],
     "expo-iap",
     [
       "expo-font",
