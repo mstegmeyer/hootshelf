@@ -144,7 +144,7 @@ test("attaching a PDF to a book on its page", async ({ page }) => {
   await expect(section).toHaveCount(0);
 
   const choosing = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Upload an e-book" }).click();
+  await page.getByRole("button", { name: "Add e-book" }).click();
   await (await choosing).setFiles(pdf());
   await expect(
     section.getByText("Eliot, George/Middlemarch.pdf"),
@@ -207,9 +207,7 @@ test("removing a file", async ({ page, ebookDir }) => {
   await dialog.getByRole("button", { name: "Delete file" }).click();
   await expect(dialog).toBeHidden();
   await expect(section).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Upload an e-book" }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add e-book" })).toBeVisible();
   expect(existsSync(join(ebookDir, files[0]?.path ?? ""))).toBe(false);
 });
 

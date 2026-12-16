@@ -2,7 +2,7 @@ import type { bookFile } from "./schema.ts";
 
 type FileFormat = (typeof bookFile.$inferSelect)["format"];
 
-/** What the book's page offers to add, in the one line under its sections. */
+/** What the book's page offers to add, under its sections. */
 export type MissingItem = "copy" | "ebook";
 
 /**

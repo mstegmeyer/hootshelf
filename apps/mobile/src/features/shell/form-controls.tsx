@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -103,12 +103,15 @@ export function RowButton({
   accessibilityLabel = label,
   primary = false,
   disabled = false,
+  icon,
   onPress,
 }: {
   label: string;
   accessibilityLabel?: string;
   primary?: boolean;
   disabled?: boolean;
+  /** A pictogram before the words. */
+  icon?: ReactNode;
   onPress: () => void;
 }) {
   return (
@@ -125,6 +128,7 @@ export function RowButton({
         disabled && styles.buttonDisabled,
       ]}
     >
+      {icon}
       <Text
         style={[styles.rowButtonLabel, primary && styles.rowPrimaryLabel]}
         numberOfLines={1}
@@ -209,8 +213,10 @@ const styles = StyleSheet.create({
     height: 44,
     paddingHorizontal: 14,
     borderRadius: 10,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
   },
   rowPrimary: { backgroundColor: colors.accent },
   rowButtonLabel: { fontSize: 15, fontWeight: "500", color: colors.ink },

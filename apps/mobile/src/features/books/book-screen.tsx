@@ -1,7 +1,6 @@
 import type { resources } from "@hootshelf/locales";
 import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams, usePathname } from "expo-router";
-import { Fragment } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import {
   Alert,
@@ -24,7 +23,7 @@ import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
-import { TextButton } from "../shell/form-controls.tsx";
+import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn, twoColumnMinWidth } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
@@ -336,7 +335,7 @@ function CoverLookup({
 }
 
 /**
- * The copies the book has, one line offering what it lacks, and its details.
+ * The copies the book has, buttons adding what it lacks, and its details.
  */
 function BookContents({
   book,
@@ -350,15 +349,15 @@ function BookContents({
   return (
     <>
       <Copies book={book} onLeave={onLeave} />
-      <MissingLine book={book} ebookUpload={ebookUpload} />
+      <MissingActions book={book} ebookUpload={ebookUpload} />
       <Details book={book} />
       <RemoveBook book={book} onLeave={onLeave} />
     </>
   );
 }
 
-/** "Add a copy · Upload an e-book", for the sections the book has nothing in. */
-function MissingLine({
+/** "Add a copy" and "Add e-book", for what the book has nothing of. */
+function MissingActions({
   book,
   ebookUpload,
 }: {
@@ -381,10 +380,9 @@ function MissingLine({
       />
     ),
     ebook: (
-      <TextButton
-        label={
-          ebookUpload.pending ? t("ebook.uploading") : t("ebook.uploadFirst")
-        }
+      <RowButton
+        icon={<FormatSymbol format="ebook" size={16} />}
+        label={ebookUpload.pending ? t("ebook.uploading") : t("ebook.add")}
         disabled={!reachable || ebookUpload.pending}
         onPress={ebookUpload.choose}
       />
@@ -393,20 +391,9 @@ function MissingLine({
 
   return (
     <View style={styles.missing}>
-      <View style={styles.missingLine}>
-        {items.map((item, index) => (
-          <Fragment key={item}>
-            {index > 0 && (
-              <Text
-                style={styles.missingDot}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                ·
-              </Text>
-            )}
-            {buttons[item]}
-          </Fragment>
+      <View style={styles.missingRow}>
+        {items.map((item) => (
+          <View key={item}>{buttons[item]}</View>
         ))}
       </View>
       {items.includes("ebook") && ebookUpload.error}
@@ -540,13 +527,13 @@ const styles = StyleSheet.create({
   fact: { flexDirection: "row", alignItems: "center", gap: 4 },
   facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   missing: { gap: 8 },
-  missingLine: {
+  missingRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    columnGap: 8,
+    columnGap: 16,
+    rowGap: 8,
   },
-  missingDot: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   lookUp: { minHeight: 44, justifyContent: "center" },
   pressed: { opacity: 0.5 },
   lookUpLabel: {

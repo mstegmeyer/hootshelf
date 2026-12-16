@@ -106,7 +106,7 @@ const books = {
   ebook: {
     title: "E-book",
     upload: "Upload e-book",
-    uploadFirst: "Upload an e-book",
+    add: "Add e-book",
     file: "{{format}} · {{size}}",
     download: "Download",
     remove: "Remove",

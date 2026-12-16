@@ -10,7 +10,7 @@ import { Rows } from "./section.tsx";
 /**
  * The book's audiobook and e-book files in one card, right under its header,
  * as they are what a book is most likely opened for; nothing when it has none.
- * The line of what is missing offers the first e-book.
+ * "Add e-book" further down offers the first one.
  */
 export function Files({
   book,
@@ -30,7 +30,7 @@ export function Files({
 
   return (
     <View style={styles.files}>
-      {/* With no e-book, the line of what is missing shows these. */}
+      {/* With no e-book, the "Add e-book" button shows these. */}
       {ebooks.length > 0 && upload.error}
       <Rows>
         {audio.map((file, index) => (

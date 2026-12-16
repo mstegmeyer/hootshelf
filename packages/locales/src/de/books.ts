@@ -108,7 +108,7 @@ export default {
   ebook: {
     title: "E-Book",
     upload: "E-Book hochladen",
-    uploadFirst: "Ein E-Book hochladen",
+    add: "E-Book hinzufügen",
     file: "{{format}} · {{size}}",
     download: "Herunterladen",
     remove: "Entfernen",

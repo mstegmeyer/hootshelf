@@ -39,7 +39,7 @@ import { canShareFile } from "./share-file.ts";
 
 type BookFile = BookDetail["files"][number];
 
-/** Uploading an e-book file to the book, from a file's menu or the line of what is missing. */
+/** Uploading an e-book file to the book, from a file's menu or "Add e-book". */
 export type EbookUpload = {
   /** Picks a file and sends it, asking first to replace one of its format. */
   choose: () => void;
