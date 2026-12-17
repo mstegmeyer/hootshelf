@@ -7,52 +7,71 @@ import {
   type Page,
 } from "@playwright/test";
 import sharp from "sharp";
-import {
-  abandoned,
-  borrowed,
-  borrowedFrom,
-  type DemoBook,
-  finished,
-  lent,
-  owned,
-  type Place,
-  reading,
-  wanted,
-  wished,
-} from "../../apps/server/src/features/demo/household.ts";
-import { createLocation } from "../catalogue.ts";
-import {
-  admin,
-  createMember,
-  setupAdmin,
-  startInstance,
-  stopInstance,
-} from "../fixtures.ts";
-import { lendCopy } from "../loans.ts";
-import { addProgress, finishBook, setStatus, signIn } from "../reading.ts";
+import { startInstance, stopInstance } from "../fixtures.ts";
+import { signIn } from "../reading.ts";
 
-// Retakes the web app's screenshots in the README and docs/features.md:
-// `pnpm screenshots`. It fills a fresh server with the demo household and
-// writes the pictures to docs/screenshots. The covers come from Open Library,
-// so it needs the network.
+// Retakes the web app's screenshots in the README and the wiki:
+// `pnpm screenshots`. It starts a server with the demo household and writes
+// the pictures to wiki/images. The demo looks the covers up in the
+// catalogues, so it needs the network.
+
+const mara = { email: "mara@example.com", password: "hootshelf" };
 
 /** The book looked up in the "Add a book" picture; not in the library. */
 const lookedUp = { isbn: "9780765326355", title: "The Way of Kings" };
 
-const out = join(import.meta.dirname, "../../docs/screenshots");
-// The demo's dates are fixed, so the browser's today is too; otherwise the
-// pictures would show an empty year once this one is over.
-const today = new Date("2026-11-16T10:00:00");
+/** Added to put Dune into a series of two. */
+const sequel = {
+  isbn: "9780593098233",
+  title: "Dune Messiah",
+  authors: ["Frank Herbert"],
+};
+
+const out = join(import.meta.dirname, "../../wiki/images");
 
 const test = base.extend<{ instance: { url: string } }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads fixture dependencies from this pattern
   instance: async ({}, use) => {
-    const { url, server, dataDir } = await startInstance({});
+    const { url, server, dataDir } = await startInstance({}, { DEMO: "on" });
     await use({ url });
     await stopInstance(server, dataDir);
   },
   baseURL: async ({ instance }, use) => use(instance.url),
 });
+
+type Listed = { id: string; title: string; coverUrl: string | null };
+
+async function books(request: APIRequestContext, q = ""): Promise<Listed[]> {
+  const res = await request.get(`/api/v1/books?limit=100&q=${q}`);
+  expect(res.ok()).toBe(true);
+  return (await res.json()).items;
+}
+
+async function bookId(request: APIRequestContext, title: string) {
+  const found = (await books(request, encodeURIComponent(title))).find(
+    (book) => book.title === title,
+  );
+  if (!found) throw new Error(`The demo has no book "${title}"`);
+  return found.id;
+}
+
+/**
+ * The demo adds its covers after it starts. Waits until every book has one,
+ * or until no more arrive for a while.
+ */
+async function waitForCovers(request: APIRequestContext) {
+  let covered = -1;
+  let unchanged = 0;
+  for (let attempt = 0; attempt < 80 && unchanged < 8; attempt++) {
+    const listed = await books(request);
+    const now = listed.filter((book) => book.coverUrl).length;
+    if (now === listed.length) return;
+    unchanged = now === covered ? unchanged + 1 : 0;
+    covered = now;
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+  console.warn("Some demo books have no cover");
+}
 
 /** The lookup's cover for the ISBN; Open Library sometimes needs a second try. */
 async function coverOf(request: APIRequestContext, isbn: string) {
@@ -66,92 +85,6 @@ async function coverOf(request: APIRequestContext, isbn: string) {
   }
   console.warn(`No cover found for ${isbn}`);
   return {};
-}
-
-async function seed(page: Page, ben: APIRequestContext) {
-  const mara = page.request;
-  const genres: { items: { id: string; key: string | null }[] } = await (
-    await mara.get("/api/v1/genres")
-  ).json();
-  const genreId = (key: string) =>
-    genres.items.find((genre) => genre.key === key)?.id;
-
-  const living = await createLocation(page, "Living room");
-  const places: Record<Place, string> = {
-    living: living.id,
-    bigShelf: (await createLocation(page, "Big shelf", living.id)).id,
-    windowSill: (await createLocation(page, "Window sill", living.id)).id,
-    study: (await createLocation(page, "Study")).id,
-    bedroom: (await createLocation(page, "Bedroom")).id,
-  };
-
-  const ids: Record<string, string> = {};
-  const copies: Record<string, string> = {};
-  const add = async (
-    book: Omit<DemoBook, "place" | "format">,
-    ownership: object,
-  ) => {
-    const res = await mara.post("/api/v1/books", {
-      data: {
-        title: book.title,
-        authors: book.authors,
-        isbns: [book.isbn],
-        pageCount: book.pages,
-        publishedYear: book.year,
-        language: book.language,
-        description: book.description,
-        genreId: genreId(book.genre),
-        ...(await coverOf(mara, book.isbn)),
-        ...ownership,
-      },
-    });
-    expect(res.status()).toBe(201);
-    const created = await res.json();
-    ids[book.key] = created.id;
-    copies[book.key] = created.copies[0]?.id;
-  };
-  for (const book of owned) {
-    await add(book, {
-      copy: { locationId: places[book.place], format: book.format },
-    });
-  }
-  await add(borrowed, {
-    borrowedFrom: { name: borrowedFrom.name },
-    borrowedOn: borrowedFrom.on,
-  });
-  await add(wished, { wantToRead: true });
-  const id = (key: string) => ids[key] ?? "";
-
-  const people = { mara, ben };
-  for (const [name, member] of Object.entries(people) as [
-    keyof typeof people,
-    APIRequestContext,
-  ][]) {
-    // This library has no audiobooks, so their reads and listens are left out.
-    for (const [key, date] of finished[name].filter(([key]) => ids[key])) {
-      await finishBook(member, id(key), date);
-    }
-    for (const book of reading.filter(
-      (entry) => entry.member === name && ids[entry.book],
-    )) {
-      await setStatus(member, id(book.book), "reading", book.since);
-      for (const [date, at] of book.progress) {
-        if ("page" in at)
-          await addProgress(member, id(book.book), date, at.page);
-      }
-    }
-    for (const entry of wanted.filter((entry) => entry.member === name)) {
-      await setStatus(member, id(entry.book), "want");
-    }
-    for (const entry of abandoned.filter((entry) => entry.member === name)) {
-      await setStatus(member, id(entry.book), "abandoned", entry.on);
-    }
-  }
-
-  for (const loan of lent) {
-    await lendCopy(page, copies[loan.book] ?? "", { name: loan.to }, loan.on);
-  }
-  return id;
 }
 
 /** Saves what the page shows, `width` pixels wide. */
@@ -176,22 +109,15 @@ async function shoot(page: Page, name: string, width: number) {
     .toFile(join(out, `${name}.webp`));
 }
 
-test("the README's screenshots", async ({
-  page,
-  browser,
-  playwright,
-  baseURL,
-}) => {
-  await setupAdmin(page);
-  const ben = await playwright.request.newContext({ baseURL });
-  await signIn(ben, await createMember(page));
-  const id = await seed(page, ben);
-  await ben.dispose();
+test("the README's screenshots", async ({ page, browser, baseURL }) => {
+  const request = page.request;
+  await signIn(request, mara);
+  await waitForCovers(request);
+  const dune = await bookId(request, "Dune");
 
-  await page.clock.setFixedTime(today);
   await page.goto("/library");
   await shoot(page, "library", 2048);
-  await page.goto(`/books/${id("dune")}`);
+  await page.goto(`/books/${dune}`);
   await shoot(page, "book", 1400);
   await page.goto("/statistics");
   await shoot(page, "statistics", 1400);
@@ -200,21 +126,72 @@ test("the README's screenshots", async ({
   await page.goto("/loans");
   await shoot(page, "loans", 1400);
 
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/library");
+  await shoot(page, "library-dark", 2048);
+  await page.emulateMedia({ colorScheme: "light" });
+
+  await page.goto(`/books/${await bookId(request, "Aesop's Fables")}`);
+  await page
+    .getByRole("button", { name: /^(Listen|Continue listening)$/ })
+    .first()
+    .click();
+  const player = page.getByRole("region", { name: "Audiobook player" });
+  await player.getByRole("button", { name: /^Pause/ }).waitFor();
+  await shoot(page, "player", 1400);
+  await player.getByRole("button", { name: /^Pause/ }).click();
+  await player.getByRole("button", { name: "Close the player" }).click();
+  await player.waitFor({ state: "hidden" });
+
+  const edited = await request.patch(`/api/v1/books/${dune}`, {
+    data: { seriesName: "Dune", seriesPosition: 1 },
+  });
+  expect(edited.ok()).toBe(true);
+  const added = await request.post("/api/v1/books", {
+    data: {
+      ...sequel,
+      isbns: [sequel.isbn],
+      seriesName: "Dune",
+      seriesPosition: 2,
+      copy: { format: "paperback" },
+      ...(await coverOf(request, sequel.isbn)),
+    },
+  });
+  expect(added.status()).toBe(201);
+  const allSeries = await request.get("/api/v1/series");
+  const { items } = (await allSeries.json()) as {
+    items: { id: string; name: string }[];
+  };
+  const duneSeries = items.find((s) => s.name === "Dune");
+  if (!duneSeries) throw new Error("The Dune series was not created.");
+  await page.goto(`/library?series=${duneSeries.id}`);
+  await page.getByText("Dune Messiah").first().waitFor();
+  await shoot(page, "series", 1400);
+
   const phone = await browser.newContext({
     ...devices["iPhone 17"],
     baseURL,
     locale: "en-US",
   });
-  await signIn(phone.request, admin);
-  await phone.clock.setFixedTime(today);
+  await signIn(phone.request, mara);
   const mobile = await phone.newPage();
   await mobile.goto("/library?add=true");
   const dialog = mobile.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("textbox", { name: "ISBN" }).fill(lookedUp.isbn);
-  await dialog.getByRole("button", { name: "Look up" }).click();
-  await dialog.getByText(lookedUp.title).waitFor({ timeout: 30_000 });
+  // Open Library sometimes times out; a second lookup usually answers.
+  for (let attempt = 1; ; attempt++) {
+    await dialog.getByRole("button", { name: "Look up" }).click();
+    try {
+      await dialog.getByText(lookedUp.title).waitFor({ timeout: 30_000 });
+      break;
+    } catch (error) {
+      if (attempt === 3) throw error;
+    }
+  }
   // Without the focus ring on the ISBN field.
-  await mobile.locator(":focus").blur();
+  await mobile.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
   await shoot(mobile, "phone-add", 660);
   await phone.close();
 });

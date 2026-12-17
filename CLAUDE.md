@@ -1,7 +1,7 @@
 # Hootshelf
 
 Household book library: Hono API + React SPA in a pnpm monorepo. See
-`docs/development.md` for setup; user docs are linked from README.md.
+`CONTRIBUTING.md` for setup. User docs are in `wiki/`, published to the GitHub wiki when a version is tagged; link pages as `Page-Name.md` and images as `images/<name>.webp`.
 
 ## Commands
 
@@ -78,7 +78,7 @@ React Native on Expo with Expo Router, for iPhone and Android. Every decided beh
 - Import `test` from `e2e/fixtures.ts`: each test gets its own production server with an empty `DATA_DIR`, so tests must not depend on each other.
 - `setupAdmin(page)` creates the admin through the API and leaves the page signed in; `createMember(page)` adds a member.
 - Every spec runs in two projects: desktop Chromium and an iPhone-sized WebKit. Use role-based locators; hidden duplicates (sidebar vs. tab bar) are then ignored.
-- `pnpm screenshots` retakes the web app's screenshots in `README.md` and `docs/features.md` (`e2e/screenshots/`, written to `docs/screenshots/`). It is not a test: it asks the real catalogues for covers. The phone apps' screenshots (`docs/screenshots/app-*.webp`) are taken by hand from the same demo library (`apps/server/src/features/demo/household.ts`). Run it after a change that shows on the Library, book, Reading, Statistics or Loans pages.
+- `pnpm screenshots` retakes the web app's screenshots in `README.md` and the wiki (`e2e/screenshots/`, written to `wiki/images/`) from a `DEMO=on` server. It is not a test: the demo asks the real catalogues for covers. The phone apps' screenshots (`wiki/images/app-*.webp`) are taken in the simulators, signed in to a `DEMO=on` server as `mara@example.com`. Run it after a change that shows on the Library, book, Reading, Statistics or Loans pages.
 
 ## Commits
 

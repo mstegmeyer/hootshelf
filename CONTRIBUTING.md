@@ -1,0 +1,180 @@
+# Contributing
+
+User documentation is in the [wiki](https://github.com/mstegmeyer/hootshelf/wiki),
+written in `wiki/` and published when a version is tagged (`wiki.yml`).
+
+## Setup
+
+You need [pnpm](https://pnpm.io) 12.18.0 and nothing else: pnpm downloads the
+Node.js version pinned in `package.json` (`devEngines.runtime`, currently
+26.15.0) during `pnpm install` and runs every script with it. CI and the Docker
+image use the same version. Run tools through pnpm (`pnpm exec node …`), not a
+globally installed Node.
+
+```sh
+pnpm install
+pnpm dev          # API on :3000, web app on :5173 with hot reload
+```
+
+## Commands
+
+| Command            | What it does                                                        |
+| ------------------ | ------------------------------------------------------------------- |
+| `pnpm dev`         | Server and web app in watch mode; Vite proxies `/api` to the server |
+| `pnpm build`       | Production build of the server bundle and the web app               |
+| `pnpm lint`        | Biome lint and format check (`pnpm format` fixes)                   |
+| `pnpm typecheck`   | TypeScript in every package                                         |
+| `pnpm test`        | Vitest unit and integration tests                                   |
+| `pnpm e2e`         | Builds, then runs Playwright against the production server          |
+| `pnpm screenshots` | Builds, then retakes the web app's screenshots                      |
+| `pnpm db:generate` | Generates a migration after changing `apps/server/src/db/schema.ts` |
+
+Before the first `pnpm e2e`, install the browsers:
+`pnpm --filter @hootshelf/e2e exec playwright install chromium webkit`.
+
+`pnpm screenshots` starts a server with `DEMO=on` and writes the web app's
+pictures to `wiki/images`, used by the README and the wiki. The demo takes the
+covers from the catalogues, so it needs the network. The phone apps'
+screenshots (`wiki/images/app-*.webp`) are taken in the iOS Simulator and the
+Android emulator, signed in to a `DEMO=on` server as `mara@example.com`.
+
+The API is described by OpenAPI at `/api/v1/openapi.json`.
+
+## Project structure
+
+```
+apps/server       Hono API, Better Auth, Drizzle schema and migrations (SQLite)
+apps/web          React single-page app (Vite, TanStack Router and Query, Tailwind)
+apps/mobile       iPhone and Android app (React Native on Expo) with the library offline
+packages/core     Pure rules shared by the server and the apps
+packages/locales  Translations shared by the web app and the phone apps
+e2e               Playwright end-to-end tests
+```
+
+The logo is `apps/web/public/favicon.svg`. The app icon is
+`apps/mobile/assets/icon.svg`, exported to `apps/mobile/assets/icon.png` as a
+1024-pixel PNG without transparency.
+
+## Phone apps
+
+`apps/mobile` is built with React Native on Expo. Its decided behaviour is in
+[apps/mobile/PLAN.md](apps/mobile/PLAN.md).
+
+### iPhone
+
+You need Xcode 26 or later and CocoaPods. The `ios` folder is generated from
+`apps/mobile/app.config.ts` and not committed. To build the app and start it
+in the simulator:
+
+```sh
+LANG=en_US.UTF-8 pnpm --filter @hootshelf/mobile ios
+```
+
+In the simulator, `http://localhost:3000` reaches a server started on the same
+Mac with `pnpm build` and `NODE_ENV=production pnpm --filter @hootshelf/server start`.
+The simulator has no camera, so scanning only works on a device.
+
+To put a build on your own iPhone, sign it with your Apple developer team (a
+free Apple account works for personal use). Create `apps/mobile/.env.local`,
+which git ignores, with your team's id:
+
+```
+APPLE_TEAM_ID=ABCDE12345
+```
+
+If the bundle identifier `dev.stegmeyer.hootshelf` is taken for your team,
+change `ios.bundleIdentifier` in `app.config.ts`. Then connect your iPhone and,
+in `apps/mobile`, build and install a Release build, which carries its own
+JavaScript and so runs without your Mac:
+
+```sh
+LANG=en_US.UTF-8 pnpm exec expo prebuild --platform ios --clean
+pnpm exec xcodebuild -workspace ios/Hootshelf.xcworkspace -scheme Hootshelf \
+  -configuration Release -destination 'platform=iOS,name=My iPhone' \
+  -derivedDataPath ios/build -allowProvisioningUpdates
+xcrun devicectl device install app --device 'My iPhone' \
+  ios/build/Build/Products/Release-iphoneos/Hootshelf.app
+```
+
+The first time, allow the developer in Settings → General → VPN & Device
+Management.
+
+### Android
+
+You need JDK 17 and the Android SDK, with `JAVA_HOME` and `ANDROID_HOME`
+pointing to them. The `android` folder is generated from
+`apps/mobile/app.config.ts` and not committed. To build the app and start it in
+a running emulator:
+
+```sh
+pnpm --filter @hootshelf/mobile android
+```
+
+In the emulator, `http://10.0.2.2:3000` reaches a server on the same computer.
+The emulator's camera shows a test scene, so scanning only works on a device.
+
+For an APK that carries its own JavaScript and so runs without your computer,
+in `apps/mobile`:
+
+```sh
+pnpm exec expo prebuild --platform android --no-install
+cd android
+pnpm exec ./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+That APK is signed with Android's debug key.
+
+## Releases
+
+Publish a release on GitHub with a new tag such as `v0.5.3` (Releases → Draft
+a new release, or `gh release create v0.5.3 --generate-notes`). The tag is the
+version; no file in the repository holds one. Its push starts the release
+builds:
+
+- `docker.yml` publishes the server's image to the GitHub Container Registry
+  and Docker Hub.
+- `android.yml` signs the APK and attaches it to the release.
+- `testflight.yml` uploads the iPhone app to App Store Connect.
+
+A server built from the source reports the version `dev`, an app built
+locally `0.0.0`. Other app builds in CI get the patch after the newest
+release (`scripts/app-version.mjs`).
+
+### Android
+
+The key comes from two repository secrets, `ANDROID_KEYSTORE` (a PKCS12
+keystore, base64-encoded) and `ANDROID_KEYSTORE_PASSWORD`. Keep the keystore:
+Android installs a new version over an old one only when both are signed with
+the same key.
+
+### App Store
+
+`testflight.yml` archives the app and has Xcode sign and upload it with an App
+Store Connect API key. The build's number is the workflow's run number, so
+upload only through it. Started by hand on a branch, it uploads a build for
+TestFlight's internal testers only. It needs four repository secrets:
+
+- `APP_STORE_CONNECT_KEY`: the contents of the key's `.p8` file. Create the
+  key in App Store Connect under Users and Access → Integrations with the
+  Admin role, which Xcode's cloud signing needs.
+- `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_ISSUER_ID`: shown with the
+  key.
+- `APPLE_TEAM_ID`: your team id, as in `apps/mobile/.env.local`.
+
+A build started by hand carries the patch after the newest release, because
+App Store Connect takes no builds of a version that is out.
+
+#### Notes for App Review
+
+The reviewers sign in to a public demo (see the wiki's
+[Public demo](https://github.com/mstegmeyer/hootshelf/wiki/Public-Demo)).
+Give them the address of the demo and an admin login:
+
+```
+Server: https://demo.example.net
+Email: mara@example.com
+Password: hootshelf
+```
+
+Add that the server resets every 4 hours, so data they create disappears.

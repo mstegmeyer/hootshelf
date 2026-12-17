@@ -1,0 +1,18 @@
+# Offline use
+
+The phone apps keep a copy of the whole library on the device, so you can
+browse and search it without a connection. Reading status, progress, finishing
+a book, lending and returning work offline too: they wait on the device and
+are sent once the server can be reached again. Everything else needs the
+server.
+
+A change the server refuses is listed under "Not sent", where you can discard
+it.
+
+## Downloads
+
+E-books and audiobooks you download stay on the device, to read or listen
+without a connection. The file of each book you are reading downloads by
+itself, on Wi-Fi only unless you turn on "Download on mobile data"; downloads
+you start yourself use any connection. The Downloads screen lists what is on
+the device and removes it.

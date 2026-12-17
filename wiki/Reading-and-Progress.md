@@ -1,0 +1,21 @@
+# Reading and progress
+
+Each person keeps their own reading: want to read, reading, read or abandoned,
+with progress by page or by listening time. Books you read but do not own
+count too. The Reading page shows what you are reading now, your reading list
+and your wishlist.
+
+![The Reading page with the current books, the reading list and the wishlist](images/reading.webp)
+
+<p>
+  <img src="images/app-ios-reading.webp" width="32%" alt="The Reading page in the iPhone app">
+  <img src="images/app-android-progress.webp" width="32%" alt="Logging reading progress in the Android app">
+</p>
+
+Reading an e-book in the phone app or listening to an audiobook logs your
+progress by itself; see [Reading e-books](Reading-E-books.md) and
+[Listening](Listening.md).
+
+A book on your wishlist links to a page on stegmeyer.dev with links to several
+bookshops; purchases through some of them earn the developer a commission.
+`BUY_LINK=off` removes the link (see [Configuration](Configuration.md)).

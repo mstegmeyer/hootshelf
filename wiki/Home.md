@@ -1,0 +1,29 @@
+# Hootshelf
+
+A self-hosted library for the books in your household. One instance holds one
+library shared by everyone who lives with you: which books you own and where
+they stand, who borrowed what, and what each of you is reading.
+
+![The library as a grid of book covers, with filters for place, genre, reading status, format and series](images/library.webp)
+
+The screenshots show a made-up household, the same one as the
+[public demo](Public-Demo.md); the book covers belong to their publishers.
+
+- **Add a book by its ISBN.** Scan the barcode with the phone app or type the
+  number; title, authors, cover and genre are looked up for you.
+- **Know where every copy is**, down to the room, shelf or box.
+- **Track reading per person**, by page or by listening time, with statistics
+  for each person and the whole household.
+- **Keep track of loans**: what you lent out and what you borrowed.
+- **Keep e-books and audiobooks** in tidy folders, and listen in the browser or
+  the phone apps.
+- **Phone apps for iPhone and Android** that work offline.
+- **English and German.**
+
+## Where to start
+
+- Try it first in the [public demo](https://hootshelf-demo.stegmeyer.dev).
+- Run your own: [Installation](Installation.md), then
+  [Configuration](Configuration.md).
+- Add the people you live with: [Household members](Household-Members.md).
+- Put the app on your phone: [Getting the apps](Getting-the-Apps.md).
