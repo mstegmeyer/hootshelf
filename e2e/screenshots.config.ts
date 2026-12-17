@@ -8,6 +8,8 @@ export default defineConfig({
   timeout: 10 * 60_000,
   use: {
     ...devices["Desktop Chrome"],
+    // Google Chrome, unlike Playwright's Chromium, plays the demo's M4B audiobook.
+    channel: "chrome",
     viewport: { width: 1280, height: 960 },
     deviceScaleFactor: 2,
     locale: "en-US",
