@@ -5,24 +5,65 @@ library shared by everyone who lives with you: which books you own and where
 they stand, who borrowed what, and what each of you is reading.
 
 <p align="center">
-  <img src="docs/screenshots/library.webp" width="100%" alt="The library as a grid of book covers, with filters for place, format, availability, reading status and genre">
+  <a href="https://hootshelf-demo.stegmeyer.dev"><b>Try the demo</b></a> ·
+  <a href="https://github.com/mstegmeyer/hootshelf/wiki"><b>Documentation</b></a> ·
+  <a href="https://github.com/mstegmeyer/hootshelf/releases/latest"><b>Latest release</b></a>
 </p>
 
-- **Add a book by its ISBN.** Scan the barcode with the phone app or type the
-  number; title, authors, cover and genre are looked up for you.
-- **Know where every copy is**, down to the room, shelf or box.
-- **Track reading per person**, by page or by listening time, with statistics
-  for each person and the whole household.
-- **Keep track of loans**: what you lent out and what you borrowed.
-- **Keep e-books and audiobooks** in tidy folders, and listen in the browser or
-  the phone apps.
-- **Phone apps for iPhone and Android** that work offline.
-- **English and German.**
-
-See the [tour](docs/features.md) for screenshots and the details.
+<p align="center">
+  <img src="wiki/images/library.webp" width="100%" alt="The library as a grid of book covers, with filters for place, genre, reading status, format and series">
+</p>
 
 > **Young project.** It is usable, but expect breaking changes between
 > versions.
+
+## What it does
+
+### Your books
+
+Add a book by its ISBN: scan the barcode with the phone app or type the
+number, and title, authors, cover, genre and series are looked up for you.
+Know where every copy is, down to the room, shelf or box.
+
+<p align="center">
+  <img src="wiki/images/book.webp" width="70%" alt="A book's page with its copies, the reader's progress and what the rest of the household read">
+  <img src="wiki/images/app-ios-library.webp" width="24%" alt="The library in the iPhone app">
+</p>
+
+### Reading and listening
+
+Each person keeps their own reading, by page or by listening time, with a
+reading list, a wishlist and statistics for each person and the whole
+household.
+
+<p align="center">
+  <img src="wiki/images/reading.webp" width="70%" alt="The Reading page with the current books, the reading list and the wishlist">
+  <img src="wiki/images/app-ios-reading.webp" width="24%" alt="The Reading page in the iPhone app">
+</p>
+
+### E-books and audiobooks
+
+E-books and audiobooks stay in tidy folders you can sync to an e-reader. Read
+them in the phone apps and listen in the browser or on the phone; your place
+and your progress follow you.
+
+<p align="center">
+  <img src="wiki/images/player.webp" width="70%" alt="A book's page with its audiobook playing in the player bar">
+  <img src="wiki/images/app-ios-player.webp" width="24%" alt="The iPhone app's full player">
+</p>
+
+### Loans and statistics
+
+What you lent out and since when, what you borrowed from whom, and what the
+household read this year.
+
+<p align="center">
+  <img src="wiki/images/loans.webp" width="49%" alt="Loans: books lent out, books borrowed and the people involved">
+  <img src="wiki/images/statistics.webp" width="49%" alt="Statistics: books and pages per month, books per year and by genre">
+</p>
+
+Also: phone apps for iPhone and Android that work offline, a light and a dark
+appearance, and everything in English and German.
 
 ## Quick start
 
@@ -37,19 +78,23 @@ Open <http://localhost:3000>. The first visitor creates the admin account;
 after that there is no public sign-up, and the admin adds household members on
 the Users page.
 
-Before you put your library into it, read [Installation](docs/installation.md)
-for where the files live, what to back up and how to update.
+Before you put your library into it, read
+[Installation](https://github.com/mstegmeyer/hootshelf/wiki/Installation) for
+where the files live, what to back up and how to update.
 
 ## Documentation
 
-| Page                                   | What's in it                                                            |
-| -------------------------------------- | ----------------------------------------------------------------------- |
-| [Tour](docs/features.md)               | What Hootshelf does, with screenshots of the web app and the phone apps |
-| [Installation](docs/installation.md)   | Docker, volumes, syncing the file folders, backups and updates          |
-| [Configuration](docs/configuration.md) | Settings, running behind a reverse proxy, book catalogues and covers    |
-| [Phone apps](docs/phone-apps.md)       | Getting the iPhone and Android apps and connecting them to the server   |
-| [Running a public demo](docs/demo.md)  | A demo instance that resets itself                                      |
-| [Development](docs/development.md)     | Working on the code, tests, project structure and releases              |
+The [wiki](https://github.com/mstegmeyer/hootshelf/wiki) covers setting up a
+server and every feature, with screenshots. To start:
+
+- [Installation](https://github.com/mstegmeyer/hootshelf/wiki/Installation)
+  and [Configuration](https://github.com/mstegmeyer/hootshelf/wiki/Configuration)
+- [Getting the apps](https://github.com/mstegmeyer/hootshelf/wiki/Getting-the-Apps)
+  for iPhone and Android
+- [Public demo](https://github.com/mstegmeyer/hootshelf/wiki/Public-Demo):
+  run your own demo that resets itself
+
+Working on the code: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Support
 
