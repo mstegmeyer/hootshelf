@@ -22,6 +22,7 @@ const symbols: Record<string, AndroidSymbol> = {
   "exclamationmark.arrow.triangle.2.circlepath": "sync_problem",
   "barcode.viewfinder": "barcode_scanner",
   "arrow.down.circle": "arrow_circle_down",
+  "tray.and.arrow.down": "download",
   "mappin.and.ellipse": "location_on",
   tag: "sell",
   "person.2": "group",
