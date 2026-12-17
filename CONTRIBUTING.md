@@ -1,4 +1,7 @@
-# Development
+# Contributing
+
+User documentation is in the [wiki](https://github.com/mstegmeyer/hootshelf/wiki),
+written in `wiki/` and published when a release is published (`wiki.yml`).
 
 ## Setup
 
@@ -29,12 +32,11 @@ pnpm dev          # API on :3000, web app on :5173 with hot reload
 Before the first `pnpm e2e`, install the browsers:
 `pnpm --filter @hootshelf/e2e exec playwright install chromium webkit`.
 
-`pnpm screenshots` fills a fresh server with the made-up household from
-`apps/server/src/features/demo/household.ts` and writes the pictures to
-`docs/screenshots`, used by the README and the [tour](features.md). It takes
-the covers from Open Library, so it needs the network. The phone apps'
-screenshots (`docs/screenshots/app-*.webp`) are taken by hand from the same
-household.
+`pnpm screenshots` starts a server with `DEMO=on` and writes the web app's
+pictures to `wiki/images`, used by the README and the wiki. The demo takes the
+covers from the catalogues, so it needs the network. The phone apps'
+screenshots (`wiki/images/app-*.webp`) are taken in the iOS Simulator and the
+Android emulator, signed in to a `DEMO=on` server as `mara@example.com`.
 
 The API is described by OpenAPI at `/api/v1/openapi.json`.
 
@@ -56,7 +58,7 @@ The logo is `apps/web/public/favicon.svg`. The app icon is
 ## Phone apps
 
 `apps/mobile` is built with React Native on Expo. Its decided behaviour is in
-[apps/mobile/PLAN.md](../apps/mobile/PLAN.md).
+[apps/mobile/PLAN.md](apps/mobile/PLAN.md).
 
 ### iPhone
 
@@ -162,3 +164,17 @@ TestFlight's internal testers only. It needs four repository secrets:
 
 A build started by hand carries the patch after the newest release, because
 App Store Connect takes no builds of a version that is out.
+
+#### Notes for App Review
+
+The reviewers sign in to a public demo (see the wiki's
+[Public demo](https://github.com/mstegmeyer/hootshelf/wiki/Public-Demo)).
+Give them the address of the demo and an admin login:
+
+```
+Server: https://demo.example.net
+Email: mara@example.com
+Password: hootshelf
+```
+
+Add that the server resets every 4 hours, so data they create disappears.

@@ -16,10 +16,10 @@ instead.
 
 Open <http://localhost:3000>. The first visitor creates the admin account;
 after that there is no public sign-up, and the admin adds household members on
-the Users page.
+the Users page (see [Household members](Household-Members.md)).
 
 Your own settings go in a `docker-compose.override.yml`; see
-[Configuration](configuration.md).
+[Configuration](Configuration.md).
 
 ## Your files
 
@@ -70,18 +70,5 @@ to the unprivileged `node` user (uid 1000). The server never runs as root.
 Keep `/data` on a local disk; the file folders may be synced or network
 folders.
 
-## Backups
-
-Back up all three volumes.
-
-## Updating
-
-`latest` is the newest release; to update only when you choose, put a version
-such as `0.2` or `0.2.0` in place of `latest`. Run `docker compose pull` and
-`docker compose up -d` to update.
-
-### From 0.3 or earlier
-
-The e-book folder moved. Change the mount `/library` to `/ebook` (and
-`LIBRARY_DIR` to `EBOOK_DIR`), and add a mount for `/audiobook`. The container
-refuses to start while something is mounted at `/library`.
+Next: [Configuration](Configuration.md), and what to back up in
+[Backups and updates](Backups-and-Updates.md).

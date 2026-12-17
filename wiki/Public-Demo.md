@@ -1,4 +1,4 @@
-# Running a public demo
+# Public demo
 
 With `DEMO=on` (boolean settings accept `on`/`true`/`1` and `off`/`false`/`0`),
 every start of the server empties the instance and fills it
@@ -78,15 +78,3 @@ Review.
 
 To check it, make five quick wrong sign-ins from one network: they get refused.
 At the same moment, a phone on mobile data must still be able to sign in.
-
-## Notes for App Review
-
-Give the reviewers the address of the demo and an admin login:
-
-```
-Server: https://demo.example.net
-Email: mara@example.com
-Password: hootshelf
-```
-
-Add that the server resets every 4 hours, so data they create disappears.

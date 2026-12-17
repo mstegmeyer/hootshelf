@@ -1,0 +1,25 @@
+name: Wiki
+
+# Publishes wiki/ to the GitHub wiki, so the wiki describes the released
+# version. The wiki must have one page, created by hand, before the first run.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'mstegmeyer/hootshelf'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: Andrew-Chen-Wang/github-wiki-action@1bbb4280446f9630e8e21a18012cbacf3b0f992e # v5.0.6
+        with:
+          strategy: clone
