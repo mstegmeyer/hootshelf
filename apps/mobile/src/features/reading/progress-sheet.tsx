@@ -29,7 +29,7 @@ import { canSaveProgress, beyondEnd as pastEnd } from "./progress-form.ts";
 import { useReadingRefusal } from "./refusal.ts";
 import { TimeFields } from "./time-fields.tsx";
 
-/** Follows docs/design/AppProgress.dc.html and the web's progress dialog. */
+/** Follows the web's progress dialog. */
 export function ProgressSheet() {
   const styles = useThemed(themedStyles);
   const { bookId } = useLocalSearchParams<{ bookId: string }>();

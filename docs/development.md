@@ -47,17 +47,16 @@ apps/mobile       iPhone and Android app (React Native on Expo) with the library
 packages/core     Pure rules shared by the server and the apps
 packages/locales  Translations shared by the web app and the phone apps
 e2e               Playwright end-to-end tests
-docs/design       Exported design boards, the visual reference for both apps
 ```
 
 The logo is `apps/web/public/favicon.svg`. The app icon is
-`docs/design/app-icon.svg`, exported to `apps/mobile/assets/icon.png` as a
+`apps/mobile/assets/icon.svg`, exported to `apps/mobile/assets/icon.png` as a
 1024-pixel PNG without transparency.
 
 ## Phone apps
 
 `apps/mobile` is built with React Native on Expo. Its decided behaviour is in
-[mobile-app-plan.md](mobile-app-plan.md).
+[apps/mobile/PLAN.md](../apps/mobile/PLAN.md).
 
 ### iPhone
 
