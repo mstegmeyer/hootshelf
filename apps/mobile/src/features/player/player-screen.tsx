@@ -8,6 +8,7 @@ import { router, useIsFocused } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { skipBack, skipForward } from "../../data/player-rules.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
@@ -38,6 +39,7 @@ export function PlayerScreen() {
   const format = useFormat();
   const session = usePlayerSession();
   const focused = useIsFocused();
+  const insets = useSafeAreaInsets();
   const userId = useSession().user?.id ?? "";
   const status = useLocalData(
     (db) => getMyReading(db, userId, session?.bookId ?? "")?.current?.status,
@@ -97,7 +99,13 @@ export function PlayerScreen() {
     });
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: insets.bottom + 16 },
+      ]}
+    >
       {/* iOS draws the sheet's grabber itself; Android's bottom sheet has none. */}
       {process.env.EXPO_OS === "android" && <View style={styles.handle} />}
       <View
