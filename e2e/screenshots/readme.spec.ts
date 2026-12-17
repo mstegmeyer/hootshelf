@@ -158,7 +158,14 @@ test("the README's screenshots", async ({ page, browser, baseURL }) => {
     },
   });
   expect(added.status()).toBe(201);
-  await page.goto(`/books/${dune}`);
+  const allSeries = await request.get("/api/v1/series");
+  const { items } = (await allSeries.json()) as {
+    items: { id: string; name: string }[];
+  };
+  const duneSeries = items.find((s) => s.name === "Dune");
+  if (!duneSeries) throw new Error("The Dune series was not created.");
+  await page.goto(`/library?series=${duneSeries.id}`);
+  await page.getByText("Dune Messiah").first().waitFor();
   await shoot(page, "series", 1400);
 
   const phone = await browser.newContext({

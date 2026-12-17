@@ -6,6 +6,9 @@ they stand, who borrowed what, and what each of you is reading.
 
 ![The library as a grid of book covers, with filters for place, genre, reading status, format and series](images/library.webp)
 
+The screenshots show a made-up household, the same one as the
+[public demo](Public-Demo.md); the book covers belong to their publishers.
+
 - **Add a book by its ISBN.** Scan the barcode with the phone app or type the
   number; title, authors, cover and genre are looked up for you.
 - **Know where every copy is**, down to the room, shelf or box.

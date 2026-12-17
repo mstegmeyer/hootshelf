@@ -7,7 +7,7 @@ import folder: copy an audiobook, a folder or a single file, into
 stored as `<author>/<title>/` with the tracks inside (see
 [Installation](Installation.md#your-files)).
 
-![A book's page with its audiobook playing in the player bar, chapters in view](images/player.webp)
+![A book's page with its audiobook playing in the player bar](images/player.webp)
 
 The player in the browser and in the phone apps keeps your place across
 devices and logs your progress as you listen. It goes back 15 seconds and

@@ -17,4 +17,4 @@ series is looked up with the book when the catalogues know it, and you can set
 it yourself when you edit the book. A book's page says which book of the series
 it is ("Book 2 of Dune"), and the library can be filtered by series.
 
-![A book's page of a book in a series, with the series and its other books in view](images/series.webp)
+![The library filtered to the Dune series, with both books in their order](images/series.webp)
