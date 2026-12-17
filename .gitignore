@@ -18,3 +18,6 @@ apps/server/audiobook/
 docs/superpowers/
 # Local settings for the Compose example, such as API keys.
 /docker-compose.override.yml
+
+# Local Xcode build output
+apps/mobile/.derived-data*/
