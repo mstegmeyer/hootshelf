@@ -1,7 +1,7 @@
 # Hootshelf
 
 Household book library: Hono API + React SPA in a pnpm monorepo. See
-`CONTRIBUTING.md` for setup. User docs are in `wiki/`, published to the GitHub wiki when a release is published; link pages as `Page-Name.md` and images as `images/<name>.webp`.
+`CONTRIBUTING.md` for setup. User docs are in `wiki/`, published to the GitHub wiki when a version is tagged; link pages as `Page-Name.md` and images as `images/<name>.webp`.
 
 ## Commands
 

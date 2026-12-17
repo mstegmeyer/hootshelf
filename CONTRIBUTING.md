@@ -1,7 +1,7 @@
 # Contributing
 
 User documentation is in the [wiki](https://github.com/mstegmeyer/hootshelf/wiki),
-written in `wiki/` and published when a release is published (`wiki.yml`).
+written in `wiki/` and published when a version is tagged (`wiki.yml`).
 
 ## Setup
 

@@ -1,10 +1,12 @@
 name: Wiki
 
-# Publishes wiki/ to the GitHub wiki, so the wiki describes the released
-# version. The wiki must have one page, created by hand, before the first run.
+# Publishes wiki/ to the GitHub wiki when a version is tagged, so the wiki
+# describes the released version. A tag rather than a release event, because
+# android.yml creates releases with the workflow token, which starts no
+# workflows. The wiki must have one page, created by hand, before the first run.
 on:
-  release:
-    types: [published]
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
