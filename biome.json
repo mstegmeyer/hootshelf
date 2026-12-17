@@ -6,12 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "**",
-      "!**/drizzle/meta",
-      "!docs/design",
-      "!apps/mobile/assets/*.icon"
-    ]
+    "includes": ["**", "!**/drizzle/meta", "!apps/mobile/assets/*.icon"]
   },
   "formatter": {
     "enabled": true,

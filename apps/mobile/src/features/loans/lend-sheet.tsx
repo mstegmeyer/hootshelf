@@ -16,7 +16,7 @@ import { saveChange } from "../sync/save-change.ts";
 import { HouseholdNote } from "./household-note.tsx";
 import { useLoanRefusal } from "./refusal.ts";
 
-/** Lends one copy; follows docs/design/AppLend.dc.html and the web's lend dialog. */
+/** Lends one copy; follows the web's lend dialog. */
 export function LendSheet() {
   const { bookId, copyId } = useLocalSearchParams<{
     bookId: string;

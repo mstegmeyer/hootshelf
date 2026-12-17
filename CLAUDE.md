@@ -44,11 +44,11 @@ Everything runs through pnpm, which also provides the pinned Node runtime.
 - All interface text goes through `react-i18next`. One file per feature and language, in the package `packages/locales` that the mobile app shares: `src/en/<feature>.ts` (source, declares its namespace type, see `users.ts`) and `src/de/<feature>.ts` (`satisfies Translation<"<feature>">`). Add each new file to `packages/locales/src/index.ts`; a test fails when one is missing. Never put strings for your feature in another feature's file.
 - Format dates and numbers with `useFormat()` from `src/lib/format.ts`.
 - The audiobook player is `src/features/audiobooks/player.tsx`: a provider at the app shell with the one `<audio>` element, reached with `usePlayer()`. It plays one track at a time; `timeline.ts` maps the book's time in milliseconds to tracks and chapters. The player's own time is what the interface shows, the place is saved through the reading positions with the time as the locator, and progress goes out as the day's `automatic` entry.
-- Use the Tailwind tokens from `src/styles.css` and the primitives in `src/components/ui/`. The visual spec is `docs/design/*.dc.html`.
+- Use the Tailwind tokens from `src/styles.css` and the primitives in `src/components/ui/`.
 
 ## Mobile (`apps/mobile`)
 
-React Native on Expo with Expo Router, for iPhone and Android. Every decided behaviour is in `docs/mobile-app-plan.md`.
+React Native on Expo with Expo Router, for iPhone and Android. Every decided behaviour is in `apps/mobile/PLAN.md`.
 
 - Routes are files in `src/app/`; a feature's screens and components go in `src/features/<feature>/`, as in the web app. Texts come from `packages/locales` through i18next; never literal interface text in components. Colours (light and dark) and the title font are in `src/theme.ts`; use the system's controls (tab bar, navigation bar, sheets) where the platform has one.
 - An Android difference goes behind `process.env.EXPO_OS` or into a `.android.tsx` file next to the shared one. Import such a pair without a file extension, or Metro skips the Android file. Navigation bar buttons are `Toolbar` from `src/features/shell/toolbar`, choice menus `showActionMenu` from `src/features/shell/action-menu`; both hide the difference.

@@ -73,7 +73,6 @@ async function startCheck(
   }
 }
 
-/** Follows docs/design/AppConnect.dc.html. */
 export function ConnectScreen() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["connect", "common", "sync"]);
