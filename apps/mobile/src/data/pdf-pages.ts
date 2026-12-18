@@ -1,4 +1,4 @@
-import { type Chapter, pageAt } from "./pages.ts";
+import { type Chapter, pageAt, type TocLink } from "./pages.ts";
 
 /** An outline entry as the PDF view reports it; `page` is an index from 0, missing where the entry has no destination. */
 export type OutlineEntry = {
@@ -20,6 +20,37 @@ export function parsePdfPage(
   if (!/^\d+$/.test(locator)) return null;
   const page = Number(locator);
   return page < pageCount ? page : null;
+}
+
+/**
+ * Readium's Android PDF navigator numbers pages one off from the page it shows: a location
+ * with `position` N is on the Nth page counted from 0 plus one more, and going to
+ * position N shows the page before the Nth. This is the position that shows a page index,
+ * and `pageOfReadiumPosition` the page index a reported position is on.
+ */
+export function readiumPositionOfPage(page: number): number {
+  return page + 2;
+}
+
+/** The page index a location of Readium's Android PDF navigator is on, or null for the placeholder it reports before the first page is laid out. */
+export function pageOfReadiumPosition(
+  position: number,
+  pageCount: number,
+): number | null {
+  const page = position - 2;
+  return page < 0 ? null : Math.min(page, pageCount - 1);
+}
+
+/** The contents Readium builds from a PDF's outline: links to `file.pdf#page=N`, with N counted from 1. */
+export function readiumOutline(links: readonly TocLink[]): OutlineEntry[] {
+  return links.map((link) => {
+    const number = /#page=(\d+)$/.exec(link.href)?.[1];
+    return {
+      title: link.title ?? "",
+      ...(number !== undefined && { page: Number(number) - 1 }),
+      children: readiumOutline(link.children ?? []),
+    };
+  });
 }
 
 export function pdfFraction(page: number, pageCount: number): number {

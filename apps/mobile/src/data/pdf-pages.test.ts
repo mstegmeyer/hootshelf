@@ -2,12 +2,14 @@ import { expect, test } from "vitest";
 import { isAtEnd, shownPages } from "./pages.ts";
 import {
   outlineChapters,
+  pageOfReadiumPosition,
   parsePdfPage,
   pdfFraction,
   pdfLocator,
   pdfPageAt,
   pdfRange,
   pdfStartPage,
+  readiumOutline,
 } from "./pdf-pages.ts";
 
 test("names a page by its index and reads only this file's pages back", () => {
@@ -85,5 +87,31 @@ test("lists the outline with its pages, in order and depth", () => {
     { title: "The Quay", href: "6", depth: 2, fraction: 6 / 44 },
     { title: "Night Crossing", href: "4", depth: 1, fraction: 4 / 44 },
     { title: "Lights", href: "9", depth: 0, fraction: 9 / 44 },
+  ]);
+});
+
+test("reads the page of a location the Android navigator reports", () => {
+  expect(
+    [1, 2, 3, 13, 14].map((position) => pageOfReadiumPosition(position, 12)),
+  ).toEqual([null, 0, 1, 11, 11]);
+});
+
+test("turns Readium's contents of a PDF into outline entries", () => {
+  expect(
+    readiumOutline([
+      {
+        href: "publication.pdf#page=5",
+        title: "Part",
+        children: [{ href: "publication.pdf#page=7", title: "Chapter" }],
+      },
+      { href: "publication.pdf", title: "No page" },
+    ]),
+  ).toEqual([
+    {
+      title: "Part",
+      page: 4,
+      children: [{ title: "Chapter", page: 6, children: [] }],
+    },
+    { title: "No page", children: [] },
   ]);
 });

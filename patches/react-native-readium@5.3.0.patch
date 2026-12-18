@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
-index 0ec3afe33087e6d2b08235d5307c09d623616a15..06b05240bde0921d35186a6cbf990f61933c11d1 100644
+index 0ec3afe33087e6d2b08235d5307c09d623616a15..427ddda6bf56f9dc54616e3bccf03d205ef3395e 100644
 --- a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
 +++ b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
 @@ -16,6 +16,7 @@ import com.reactnativereadium.reader.ReaderViewModel
@@ -18,7 +18,7 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..06b05240bde0921d35186a6cbf990f61
  import com.margelo.nitro.core.Promise
  import org.readium.r2.shared.publication.services.isProtected
  import org.readium.r2.shared.publication.services.protectionScheme
-@@ -348,6 +350,12 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -348,6 +350,13 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
      }
      frameCallback = null
  
@@ -27,11 +27,12 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..06b05240bde0921d35186a6cbf990f61
 +      it.onCenterTap = null
 +      it.onViewport = null
 +    }
++    (fragment as? PdfReaderFragment)?.onCenterTap = null
 +
      fragment?.let { frag ->
        try {
          findActivity()?.supportFragmentManager
-@@ -465,6 +473,15 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -465,6 +474,15 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
      }
    }
  
@@ -47,7 +48,7 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..06b05240bde0921d35186a6cbf990f61
    private fun addFragment(frag: BaseReaderFragment) {
      if (isFragmentAdded) return
  
-@@ -495,6 +512,13 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -495,6 +513,16 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
        }
      }
  
@@ -57,11 +58,14 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..06b05240bde0921d35186a6cbf990f61
 +      frag.onCenterTap = { emitDeviceEvent("HootshelfReaderCenterTap", null) }
 +      frag.onViewport = { viewport -> emitDeviceEvent("HootshelfReaderViewport", Arguments.makeNativeMap(viewport)) }
 +    }
++    if (frag is PdfReaderFragment) {
++      frag.onCenterTap = { emitDeviceEvent("HootshelfReaderCenterTap", null) }
++    }
 +
      activity.supportFragmentManager
        .beginTransaction()
        .replace(containerId, frag, containerId.toString())
-@@ -524,9 +548,11 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -524,9 +552,11 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
      frag.channel.receive(frag) { event ->
        when (event) {
          is ReaderViewModel.Event.LocatorUpdate -> {
@@ -74,6 +78,54 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..06b05240bde0921d35186a6cbf990f61
            onPublicationReady?.invoke(PublicationReadyEvent(
              tableOfContents = flattenReadiumLinks(event.tableOfContents).toTypedArray(),
              positions = event.positions.map { readiumLocatorToNitro(it) }.toTypedArray(),
+diff --git a/android/src/main/java/com/reactnativereadium/ReaderHostView.kt b/android/src/main/java/com/reactnativereadium/ReaderHostView.kt
+index 3908a9221a5a7b23885588e16281d83333def92f..be6badce0028745d7bba7749dfa7bc32db573258 100644
+--- a/android/src/main/java/com/reactnativereadium/ReaderHostView.kt
++++ b/android/src/main/java/com/reactnativereadium/ReaderHostView.kt
+@@ -56,6 +56,7 @@ class ReaderHostView(context: Context) : FrameLayout(context) {
+         downY = ev.y
+         claimed = false
+         verticalScroller = findVerticalScroller(this)
++        settlePdfOnPages(this)
+ 
+         // Claiming cancels the parent's handlers for this stream and cannot be
+         // undone, so doing it up front is only safe when the content can absorb
+@@ -103,6 +104,27 @@ class ReaderHostView(context: Context) : FrameLayout(context) {
+     }
+   }
+ 
++  /**
++   * Hootshelf: Readium builds its `PDFView` without page snapping, so a sideways drag stops
++   * between two pages. Turned on at the start of each gesture because loading a document sets it
++   * off again. Reflection, because AndroidPdfViewer is not on this module's compile classpath.
++   */
++  private fun settlePdfOnPages(view: View) {
++    if (view.javaClass.name == PDF_VIEW_CLASS) {
++      try {
++        if (view.javaClass.getMethod("isPageSnap").invoke(view) == true) return
++        view.javaClass.getMethod("setPageSnap", java.lang.Boolean.TYPE).invoke(view, true)
++        view.javaClass.getMethod("setPageFling", java.lang.Boolean.TYPE).invoke(view, true)
++      } catch (_: ReflectiveOperationException) {
++        // A PDF library without these switches keeps its own paging.
++      }
++      return
++    }
++    if (view is ViewGroup) {
++      for (i in 0 until view.childCount) settlePdfOnPages(view.getChildAt(i))
++    }
++  }
++
+   /**
+    * Take ownership of the gesture. Under React Native this cancels the enclosing
+    * gesture handlers for the current touch stream, so it is one-way: the gesture
+@@ -147,5 +169,7 @@ class ReaderHostView(context: Context) : FrameLayout(context) {
+      * claim has to happen before the parent's own activation threshold.
+      */
+     const val MIN_TRAVEL_PX = 1f
++
++    const val PDF_VIEW_CLASS = "com.github.barteksc.pdfviewer.PDFView"
+   }
+ }
 diff --git a/android/src/main/java/com/reactnativereadium/reader/BaseReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/BaseReaderFragment.kt
 index 2f3fecec2da207f4b4726f0d2f20a8495dd05639..d83512d3997cb0253999aedc37d13fb1c69c5947 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/BaseReaderFragment.kt
@@ -284,6 +336,82 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9
          fun newInstance(): EpubReaderFragment {
              return EpubReaderFragment()
          }
+diff --git a/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt
+index 0ac00150b2b77f857627319f1ea40d6e87cd140f..7e86f4a278e17076fa44eb4980bb474c8d886d2e 100644
+--- a/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt
++++ b/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt
+@@ -16,6 +16,10 @@ import org.readium.adapter.pdfium.navigator.PdfiumPreferences
+ import org.readium.adapter.pdfium.navigator.PdfiumSettings
+ import org.readium.adapter.pdfium.navigator.PdfiumPreferencesEditor
+ import org.readium.r2.navigator.Navigator
++import org.readium.r2.navigator.OverflowableNavigator
++import org.readium.r2.navigator.input.InputListener
++import org.readium.r2.navigator.input.TapEvent
++import org.readium.r2.navigator.util.DirectionalNavigationAdapter
+ import org.readium.r2.navigator.pdf.PdfNavigatorFactory
+ import org.readium.r2.navigator.pdf.PdfNavigatorFragment
+ import org.readium.r2.navigator.preferences.Configurable
+@@ -33,6 +37,13 @@ class PdfReaderFragment : VisualReaderFragment() {
+   private lateinit var factory: ReaderViewModel.Factory
+ 
+   private var pendingPreferences: PdfiumPreferences? = null
++
++  // Retained so onDestroyView can remove them: CompositeInputListener.add does not dedupe.
++  private var tapInputListener: InputListener? = null
++  private var centerTapListener: InputListener? = null
++
++  /** Hootshelf: a tap between the page-turning edges. Set by HybridReadiumView. */
++  var onCenterTap: (() -> Unit)? = null
+   private lateinit var userPreferences: PdfiumPreferences
+ 
+   @OptIn(ExperimentalReadiumApi::class)
+@@ -103,11 +114,46 @@ class PdfReaderFragment : VisualReaderFragment() {
+     }
+ 
+     navigator = childFragmentManager.findFragmentByTag(navigatorFragmentTag) as Navigator
++
++    // Hootshelf: as in the EPUB reader, the edges turn pages and the middle is reported, so the
++    // app can show its controls. The center listener is added after the edges' adapter, so it
++    // hears only the taps that one leaves.
++    (navigator as? OverflowableNavigator)?.let { overflowable ->
++      // A PDF counts as scrolling even when it pages sideways, and the adapter ignores taps then.
++      val edges = DirectionalNavigationAdapter(
++        overflowable,
++        handleTapsWhileScrolling = true,
++        animatedTransition = false
++      )
++      tapInputListener = edges
++      overflowable.addInputListener(edges)
++
++      val center = object : InputListener {
++        override fun onTap(event: TapEvent): Boolean {
++          val report = onCenterTap ?: return false
++          report()
++          return true
++        }
++      }
++      centerTapListener = center
++      overflowable.addInputListener(center)
++    }
++
+     applyPendingPreferencesIfNeeded()
+ 
+     return view
+   }
+ 
++  override fun onDestroyView() {
++    (navigator as? OverflowableNavigator)?.let { overflowable ->
++      tapInputListener?.let { overflowable.removeInputListener(it) }
++      centerTapListener?.let { overflowable.removeInputListener(it) }
++    }
++    tapInputListener = null
++    centerTapListener = null
++    super.onDestroyView()
++  }
++
+   fun updatePreferences(pdfPreferences: PdfiumPreferences) {
+     userPreferences = pdfPreferences
+ 
 diff --git a/android/src/main/java/com/reactnativereadium/reader/PositionLabelManager.kt b/android/src/main/java/com/reactnativereadium/reader/PositionLabelManager.kt
 index 3c746db78c1aff6a8fa61746a889df82bb93f42d..ad13898018d64209313c6995abef5d4d999724c3 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/PositionLabelManager.kt
