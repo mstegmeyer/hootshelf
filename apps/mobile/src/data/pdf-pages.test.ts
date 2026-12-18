@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 import { isAtEnd, shownPages } from "./pages.ts";
 import {
   outlineChapters,
-  pageOfReadiumPosition,
   parsePdfPage,
   pdfFraction,
   pdfLocator,
@@ -88,12 +87,6 @@ test("lists the outline with its pages, in order and depth", () => {
     { title: "Night Crossing", href: "4", depth: 1, fraction: 4 / 44 },
     { title: "Lights", href: "9", depth: 0, fraction: 9 / 44 },
   ]);
-});
-
-test("reads the page of a location the Android navigator reports", () => {
-  expect(
-    [1, 2, 3, 13, 14].map((position) => pageOfReadiumPosition(position, 12)),
-  ).toEqual([null, 0, 1, 11, 11]);
 });
 
 test("turns Readium's contents of a PDF into outline entries", () => {

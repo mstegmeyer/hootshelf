@@ -1,3 +1,16 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index fab540e82f02c974e0d9979aeea8da53299e67d4..99b8c57952db8b847afa4a0e2955680208363c36 100644
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -1,7 +1,7 @@
+ buildscript {
+   // Buildscript is evaluated before everything else so we can't use getExtOrDefault
+   def kotlin_version = rootProject.ext.has('kotlinVersion') ? rootProject.ext.get('kotlinVersion') : project.properties['Readium_kotlinVersion']
+-  ext.readium_version = '3.3.0'
++  ext.readium_version = '3.4.0'
+ 
+   repositories {
+     google()
 diff --git a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
 index 0ec3afe33087e6d2b08235d5307c09d623616a15..427ddda6bf56f9dc54616e3bccf03d205ef3395e 100644
 --- a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
@@ -78,54 +91,6 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..427ddda6bf56f9dc54616e3bccf03d20
            onPublicationReady?.invoke(PublicationReadyEvent(
              tableOfContents = flattenReadiumLinks(event.tableOfContents).toTypedArray(),
              positions = event.positions.map { readiumLocatorToNitro(it) }.toTypedArray(),
-diff --git a/android/src/main/java/com/reactnativereadium/ReaderHostView.kt b/android/src/main/java/com/reactnativereadium/ReaderHostView.kt
-index 3908a9221a5a7b23885588e16281d83333def92f..be6badce0028745d7bba7749dfa7bc32db573258 100644
---- a/android/src/main/java/com/reactnativereadium/ReaderHostView.kt
-+++ b/android/src/main/java/com/reactnativereadium/ReaderHostView.kt
-@@ -56,6 +56,7 @@ class ReaderHostView(context: Context) : FrameLayout(context) {
-         downY = ev.y
-         claimed = false
-         verticalScroller = findVerticalScroller(this)
-+        settlePdfOnPages(this)
- 
-         // Claiming cancels the parent's handlers for this stream and cannot be
-         // undone, so doing it up front is only safe when the content can absorb
-@@ -103,6 +104,27 @@ class ReaderHostView(context: Context) : FrameLayout(context) {
-     }
-   }
- 
-+  /**
-+   * Hootshelf: Readium builds its `PDFView` without page snapping, so a sideways drag stops
-+   * between two pages. Turned on at the start of each gesture because loading a document sets it
-+   * off again. Reflection, because AndroidPdfViewer is not on this module's compile classpath.
-+   */
-+  private fun settlePdfOnPages(view: View) {
-+    if (view.javaClass.name == PDF_VIEW_CLASS) {
-+      try {
-+        if (view.javaClass.getMethod("isPageSnap").invoke(view) == true) return
-+        view.javaClass.getMethod("setPageSnap", java.lang.Boolean.TYPE).invoke(view, true)
-+        view.javaClass.getMethod("setPageFling", java.lang.Boolean.TYPE).invoke(view, true)
-+      } catch (_: ReflectiveOperationException) {
-+        // A PDF library without these switches keeps its own paging.
-+      }
-+      return
-+    }
-+    if (view is ViewGroup) {
-+      for (i in 0 until view.childCount) settlePdfOnPages(view.getChildAt(i))
-+    }
-+  }
-+
-   /**
-    * Take ownership of the gesture. Under React Native this cancels the enclosing
-    * gesture handlers for the current touch stream, so it is one-way: the gesture
-@@ -147,5 +169,7 @@ class ReaderHostView(context: Context) : FrameLayout(context) {
-      * claim has to happen before the parent's own activation threshold.
-      */
-     const val MIN_TRAVEL_PX = 1f
-+
-+    const val PDF_VIEW_CLASS = "com.github.barteksc.pdfviewer.PDFView"
-   }
- }
 diff --git a/android/src/main/java/com/reactnativereadium/reader/BaseReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/BaseReaderFragment.kt
 index 2f3fecec2da207f4b4726f0d2f20a8495dd05639..d83512d3997cb0253999aedc37d13fb1c69c5947 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/BaseReaderFragment.kt

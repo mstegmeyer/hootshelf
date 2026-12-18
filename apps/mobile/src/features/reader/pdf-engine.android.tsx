@@ -13,7 +13,6 @@ import {
 } from "react-native-readium";
 import {
   outlineChapters,
-  pageOfReadiumPosition,
   parsePdfPage,
   pdfFraction,
   pdfLocator,
@@ -21,7 +20,6 @@ import {
   pdfRange,
   pdfStartPage,
   readiumOutline,
-  readiumPositionOfPage,
 } from "../../data/pdf-pages.ts";
 import type { EngineProps, HitPage, Target } from "./engine-types.ts";
 import { onCenterTap } from "./reader-support";
@@ -39,15 +37,27 @@ const preferences = { scrollAxis: "horizontal", fit: "width" } as const;
 /** Readium's PDF navigator, which has no text search, on a PDF's pages; the page is the locator, as on iOS. */
 export function PdfEngine(props: EngineProps) {
   const view = useRef<ReadiumViewRef>(null);
-  const pageCount = useRef(0);
-  // Any of the publication's locators, as the model for one that goes to a page.
-  const model = useRef<Locator | null>(null);
+  // One locator per page, the first page first.
+  const positions = useRef<Locator[]>([]);
   // The page of the saved place while the view has not arrived there yet.
   const arriving = useRef<number | null>(null);
   // The latest callbacks, so that the subscriptions are made once.
   const latest = useRef(props);
   latest.current = props;
-  const [file] = useState(() => ({ url: props.uri }));
+  const [file] = useState(() => {
+    const page = props.start
+      ? parsePdfPage(props.start.locator, Number.MAX_SAFE_INTEGER)
+      : null;
+    // Readium's PDF navigator reads only the position of the place it opens at.
+    const initialLocation = page
+      ? {
+          href: "publication.pdf",
+          type: "application/pdf",
+          locations: { position: page + 1 },
+        }
+      : undefined;
+    return { url: props.uri, ...(initialLocation && { initialLocation }) };
+  });
 
   useEffect(() => {
     const taps = onCenterTap(() => latest.current.onCenterTap());
@@ -55,18 +65,13 @@ export function PdfEngine(props: EngineProps) {
   }, []);
 
   const goToPage = useCallback((page: number) => {
-    if (!model.current) return;
-    const position = readiumPositionOfPage(page);
-    const progression = (position - 1) / pageCount.current;
-    view.current?.goTo({
-      ...model.current,
-      locations: { position, progression, totalProgression: progression },
-    });
+    const position = positions.current[page];
+    if (position) view.current?.goTo(position);
   }, []);
 
   useImperativeHandle(props.ref, () => {
     const pageOf = (target: Target) => {
-      const count = pageCount.current;
+      const count = positions.current.length;
       if (count === 0) return null;
       if ("fraction" in target) return pdfPageAt(target.fraction, count);
       const locator = "locator" in target ? target.locator : target.href;
@@ -90,9 +95,8 @@ export function PdfEngine(props: EngineProps) {
       file={file}
       preferences={preferences}
       onPublicationReady={(publication) => {
+        positions.current = publication.positions;
         const count = publication.positions.length;
-        pageCount.current = count;
-        model.current = publication.positions[0] ?? null;
         latest.current.onReady({
           chapters: outlineChapters(
             readiumOutline(publication.tableOfContents),
@@ -105,15 +109,17 @@ export function PdfEngine(props: EngineProps) {
         if (page === 0) return;
         arriving.current = page;
         latest.current.onRestoring();
-        goToPage(page);
       }}
       onLocationChange={(locator) => {
-        const count = pageCount.current;
+        const count = positions.current.length;
         const position = locator.locations?.position;
-        if (count === 0 || position === undefined) return;
-        const page = pageOfReadiumPosition(position, count);
-        if (page === null) return;
-        if (arriving.current !== null && page !== arriving.current) return;
+        if (position === undefined || position < 1 || position > count) return;
+        const page = position - 1;
+        if (arriving.current !== null && page !== arriving.current) {
+          // The saved place was not one the view could open at; the document is loaded now.
+          goToPage(arriving.current);
+          return;
+        }
         arriving.current = null;
         latest.current.onVisibleRange(pdfRange(page, page, count));
         latest.current.onMove({
