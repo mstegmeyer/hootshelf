@@ -128,9 +128,8 @@ export function downloadedFileNames(db: LocalDb) {
 export function keptAudiobookPartNames(
   db: LocalDb,
   userId: string,
-  device: { opensPdf: boolean },
 ): Set<string> {
-  const { fetch } = planAutomaticDownloads(db, userId, device);
+  const { fetch } = planAutomaticDownloads(db, userId);
   return new Set(
     fetch
       .filter((file) => file.format === "audio")
@@ -174,28 +173,14 @@ export function allowMobileData(db: LocalDb, allowed: boolean) {
 }
 
 /** Whether the device opens the file itself. */
-export function opensHere(
-  file: { format: FileFormat; isProtected: boolean },
-  device: { opensPdf: boolean },
-) {
-  switch (file.format) {
-    case "epub":
-      return !file.isProtected;
-    case "pdf":
-      return device.opensPdf;
-    case "audio":
-      return true;
-  }
+export function opensHere(file: { format: FileFormat; isProtected: boolean }) {
+  return file.format !== "epub" || !file.isProtected;
 }
 
 type FileRow = typeof bookFile.$inferSelect;
 
-function chooseToOpen(
-  ofBook: FileRow[],
-  reachedAt: Map<string, number>,
-  device: { opensPdf: boolean },
-) {
-  const openable = ofBook.filter((file) => opensHere(file, device));
+function chooseToOpen(ofBook: FileRow[], reachedAt: Map<string, number>) {
+  const openable = ofBook.filter(opensHere);
   const lastRead = openable
     .filter((file) => reachedAt.has(file.id))
     .sort((a, b) => (reachedAt.get(b.id) ?? 0) - (reachedAt.get(a.id) ?? 0))[0];
@@ -208,11 +193,7 @@ function chooseToOpen(
 }
 
 /** The file "Continue" opens: the one read last among those that open here, else the EPUB, the PDF, the audiobook; null when none opens. */
-export function fileToOpen(
-  db: LocalDb,
-  bookId: string,
-  device: { opensPdf: boolean },
-): DownloadTarget | null {
+export function fileToOpen(db: LocalDb, bookId: string): DownloadTarget | null {
   const ofBook = db
     .select()
     .from(bookFile)
@@ -225,7 +206,7 @@ export function fileToOpen(
       .all()
       .map((position) => [position.fileId, position.reachedAt]),
   );
-  const file = chooseToOpen(ofBook, reachedAt, device);
+  const file = chooseToOpen(ofBook, reachedAt);
   return file
     ? {
         fileId: file.id,
@@ -252,7 +233,6 @@ export function withoutHeld(
 export function planAutomaticDownloads(
   db: LocalDb,
   userId: string,
-  device: { opensPdf: boolean },
 ): DownloadPlan {
   const files = db.select().from(bookFile).all();
   const rows = db.select().from(download).all();
@@ -275,7 +255,7 @@ export function planAutomaticDownloads(
   const fileToKeep = (bookId: string) => {
     const ofBook = files.filter((file) => file.bookId === bookId);
     return (
-      chooseToOpen(ofBook, reachedAt, device) ??
+      chooseToOpen(ofBook, reachedAt) ??
       ofBook.find((file) => file.format === "pdf")
     );
   };

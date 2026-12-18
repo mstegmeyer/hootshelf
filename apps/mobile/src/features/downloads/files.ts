@@ -124,9 +124,7 @@ function sweepFolder(userId: string) {
         entries.map((entry) => entry.name),
         {
           downloaded: downloadedFileNames(localDb),
-          audiobookParts: keptAudiobookPartNames(localDb, userId, {
-            opensPdf: process.env.EXPO_OS === "ios",
-          }),
+          audiobookParts: keptAudiobookPartNames(localDb, userId),
           transferParts: [...transfers.values()].map(({ part }) => part),
         },
       ),

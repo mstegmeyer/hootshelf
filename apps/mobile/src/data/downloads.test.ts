@@ -120,10 +120,8 @@ const target = (
     sha256,
   };
 };
-const plan = (db: LocalDb, opensPdf = true) =>
-  planAutomaticDownloads(db, me, { opensPdf });
-const fetched = (db: LocalDb, opensPdf = true) =>
-  plan(db, opensPdf).fetch.map((f) => f.fileId);
+const plan = (db: LocalDb) => planAutomaticDownloads(db, me);
+const fetched = (db: LocalDb) => plan(db).fetch.map((f) => f.fileId);
 
 test("picks one file per book being read", () => {
   const db = localCopy();
@@ -152,11 +150,6 @@ test("picks one file per book being read", () => {
 
   // Newest read-through first, as the Reading tab lists them.
   expect(fetched(db)).toEqual(["locked.pdf", "pdfOnly.pdf", "both.epub"]);
-  expect(fetched(db, false)).toEqual([
-    "locked.pdf",
-    "pdfOnly.pdf",
-    "both.epub",
-  ]);
   expect(plan(db).fetch[2]).toEqual({ ...target("both.epub"), how: "auto" });
   expect(plan(db).remove).toEqual([]);
 });
@@ -169,8 +162,7 @@ test("prefers the file read last among those that open here", () => {
   setStatus(db, "both", "reading");
   savePosition(db, "both.pdf", { locator: "p", fraction: 0.5 }, 2000);
   savePosition(db, "both.epub", { locator: "e", fraction: 0.4 }, 1000);
-  expect(fetched(db, true)).toEqual(["both.pdf"]);
-  expect(fetched(db, false)).toEqual(["both.epub"]);
+  expect(fetched(db)).toEqual(["both.pdf"]);
 });
 
 test("fetches nothing twice and removes automatic files of books no longer being read", () => {
@@ -374,14 +366,11 @@ test("survives a new app changing the copy, and goes with a wipe", () => {
   expect(mobileDataAllowed(db)).toBe(false);
 });
 
-const pdfToo = { opensPdf: true };
-const noPdf = { opensPdf: false };
-
 test("opens the EPUB of a book that has one", () => {
   const db = localCopy();
   addBook(db, "Dune");
   addFile(db, "Dune", "epub");
-  expect(fileToOpen(db, "Dune", noPdf)).toEqual({
+  expect(fileToOpen(db, "Dune")).toEqual({
     fileId: "Dune.epub",
     bookId: "Dune",
     format: "epub",
@@ -394,15 +383,7 @@ test("opens nothing for a copy-protected EPUB alone", () => {
   const db = localCopy();
   addBook(db, "Dune");
   addFile(db, "Dune", "epub", { isProtected: true });
-  expect(fileToOpen(db, "Dune", pdfToo)).toBe(null);
-});
-
-test("opens a PDF only where PDFs open", () => {
-  const db = localCopy();
-  addBook(db, "Dune");
-  addFile(db, "Dune", "pdf");
-  expect(fileToOpen(db, "Dune", noPdf)).toBe(null);
-  expect(fileToOpen(db, "Dune", pdfToo)?.fileId).toBe("Dune.pdf");
+  expect(fileToOpen(db, "Dune")).toBe(null);
 });
 
 test("opens the file read last among those that open here", () => {
@@ -412,24 +393,22 @@ test("opens the file read last among those that open here", () => {
   addFile(db, "Dune", "pdf");
   savePosition(db, "Dune.epub", { locator: "{}", fraction: 0.1 }, 1000);
   savePosition(db, "Dune.pdf", { locator: "{}", fraction: 0.2 }, 2000);
-  expect(fileToOpen(db, "Dune", pdfToo)?.fileId).toBe("Dune.pdf");
-  expect(fileToOpen(db, "Dune", noPdf)?.fileId).toBe("Dune.epub");
+  expect(fileToOpen(db, "Dune")?.fileId).toBe("Dune.pdf");
 });
 
 test("opens nothing for a book without files", () => {
   const db = localCopy();
   addBook(db, "Dune");
-  expect(fileToOpen(db, "Dune", pdfToo)).toBe(null);
+  expect(fileToOpen(db, "Dune")).toBe(null);
 });
 
 test("knows which files open here", () => {
   expect([
-    opensHere({ format: "epub", isProtected: false }, noPdf),
-    opensHere({ format: "epub", isProtected: true }, pdfToo),
-    opensHere({ format: "pdf", isProtected: false }, noPdf),
-    opensHere({ format: "pdf", isProtected: false }, pdfToo),
-    opensHere({ format: "audio", isProtected: true }, noPdf),
-  ]).toEqual([true, false, false, true, true]);
+    opensHere({ format: "epub", isProtected: false }),
+    opensHere({ format: "epub", isProtected: true }),
+    opensHere({ format: "pdf", isProtected: false }),
+    opensHere({ format: "audio", isProtected: true }),
+  ]).toEqual([true, false, true, true]);
 });
 
 test("leaves a held file out of the plan", () => {
@@ -457,7 +436,6 @@ test("fetches the audiobook of a book being read that has only one, and the EPUB
   addFile(db, "mixed", "audio");
   addFile(db, "audioOnly", "audio", { size: 5000 });
   expect(fetched(db)).toEqual(["audioOnly.audio", "mixed.epub"]);
-  expect(fetched(db, false)).toEqual(["audioOnly.audio", "mixed.epub"]);
   expect(plan(db).fetch[0]).toEqual({
     ...target("audioOnly.audio", 5000),
     how: "auto",
@@ -468,21 +446,19 @@ test("opens the audiobook read last, and the EPUB, then the PDF, then the audiob
   const db = localCopy();
   addBook(db, "Dune");
   addFile(db, "Dune", "audio");
-  expect(fileToOpen(db, "Dune", noPdf)?.fileId).toBe("Dune.audio");
+  expect(fileToOpen(db, "Dune")?.fileId).toBe("Dune.audio");
   addFile(db, "Dune", "pdf");
-  expect(fileToOpen(db, "Dune", noPdf)?.fileId).toBe("Dune.audio");
-  expect(fileToOpen(db, "Dune", pdfToo)?.fileId).toBe("Dune.pdf");
+  expect(fileToOpen(db, "Dune")?.fileId).toBe("Dune.pdf");
   addFile(db, "Dune", "epub");
-  expect(fileToOpen(db, "Dune", pdfToo)?.fileId).toBe("Dune.epub");
+  expect(fileToOpen(db, "Dune")?.fileId).toBe("Dune.epub");
   savePosition(db, "Dune.epub", { locator: "{}", fraction: 0.2 }, 1000);
   savePosition(db, "Dune.audio", { locator: "{}", fraction: 0.2 }, 2000);
-  expect(fileToOpen(db, "Dune", pdfToo)).toMatchObject({
+  expect(fileToOpen(db, "Dune")).toMatchObject({
     fileId: "Dune.audio",
     format: "audio",
   });
   savePosition(db, "Dune.pdf", { locator: "{}", fraction: 0.2 }, 3000);
-  expect(fileToOpen(db, "Dune", pdfToo)?.fileId).toBe("Dune.pdf");
-  expect(fileToOpen(db, "Dune", noPdf)?.fileId).toBe("Dune.audio");
+  expect(fileToOpen(db, "Dune")?.fileId).toBe("Dune.pdf");
 });
 
 test("keeps the file read last for a book being read, the audiobook included", () => {
@@ -493,12 +469,6 @@ test("keeps the file read last for a book being read, the audiobook included", (
   setStatus(db, "Dune", "reading");
   savePosition(db, "Dune.audio", { locator: "{}", fraction: 0.2 }, 2000);
   expect(fetched(db)).toEqual(["Dune.audio"]);
-});
-
-test("an audiobook opens here", () => {
-  expect(
-    opensHere({ format: "audio", isProtected: false }, { opensPdf: false }),
-  ).toBe(true);
 });
 
 test("fetches a replaced audiobook again as a whole, and removes one that left", () => {
@@ -720,8 +690,7 @@ describe("cleaning stale files from an audiobook .part folder", () => {
 });
 
 describe("which audiobook .part folders survive the launch sweep", () => {
-  const kept = (db: LocalDb, opensPdf = true) =>
-    [...keptAudiobookPartNames(db, me, { opensPdf })].sort();
+  const kept = (db: LocalDb) => [...keptAudiobookPartNames(db, me)].sort();
 
   test("keeps part folders for wanted audiobooks and updates, and ignores e-books", () => {
     const db = localCopy();
@@ -790,12 +759,11 @@ describe("which audiobook .part folders survive the launch sweep", () => {
     // File removed from the local copy, even if a hand download row remains.
     recordDownload(db, { ...target("gone.audio", 3000, "v1"), how: "hand" });
 
-    // A book with both PDF and audio prefers PDF on iOS, audio on Android.
+    // A book with both PDF and audio prefers the PDF.
     addFile(db, "pdfAndAudio", "pdf");
     setStatus(db, "pdfAndAudio", "reading");
 
-    expect(kept(db, true)).toEqual([]);
-    expect(kept(db, false)).toEqual(["pdfAndAudio.audio.part"]);
+    expect(kept(db)).toEqual([]);
   });
 });
 

@@ -58,9 +58,7 @@ export async function downloadAutomatically(
       getSession().token === token
     ) {
       const plan = withoutHeld(
-        planAutomaticDownloads(localDb, userId, {
-          opensPdf: process.env.EXPO_OS === "ios",
-        }),
+        planAutomaticDownloads(localDb, userId),
         heldFiles(),
       );
       for (const fileId of plan.remove) dropDownload(fileId);

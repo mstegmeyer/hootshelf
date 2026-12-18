@@ -11,7 +11,7 @@ import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
 import { cancelDownload, useDownloadProgress } from "../downloads/files.ts";
 import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
-import { readerDevice, useOpenFile } from "../reader/open-file.ts";
+import { useOpenFile } from "../reader/open-file.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { RowButton } from "../shell/form-controls.tsx";
@@ -72,7 +72,7 @@ function CurrentCard({ item }: { item: ReadingItem }) {
   const reachable = useServerReachable();
   const openFile = useOpenFile();
   const openAudiobook = useOpenAudiobook();
-  const file = useLocalData((db) => fileToOpen(db, item.book.id, readerDevice));
+  const file = useLocalData((db) => fileToOpen(db, item.book.id));
   const listening = useIsListening(file?.fileId ?? "");
   const downloaded = useLocalData((db) =>
     file ? isDownloaded(db, file.fileId) : false,

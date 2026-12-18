@@ -1,7 +1,7 @@
 # Reading e-books
 
-The phone apps open EPUBs, and on iPhone and iPad also PDFs, in their own
-reader. On a book's page, tap Read. Copy-protected e-books cannot be read in
+The phone apps open EPUBs and PDFs in their own reader. Searching inside a PDF
+works on iPhone and iPad only. On a book's page, tap Read. Copy-protected e-books cannot be read in
 Hootshelf.
 
 <img src="images/app-ios-reader.webp" width="32%" alt="An EPUB open in the iPhone app's reader, with its controls shown">
