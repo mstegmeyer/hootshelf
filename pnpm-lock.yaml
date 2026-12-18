@@ -166,7 +166,7 @@ overrides:
   drizzle-orm>expo-sqlite: '-'
 
 patchedDependencies:
-  react-native-readium@5.3.0: 6de781e49d9a55db8401f0afde9f5a80211773bb1f01bb392e58396fbccf22fa
+  react-native-readium@5.3.0: 7eb6ef96c94dc2723acdfc6f5a9f47cf01d681544ca384d7e575975d303b5ba9
 
 importers:
 
@@ -282,7 +282,7 @@ importers:
         version: 0.37.2(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
       react-native-readium:
         specifier: 5.3.0
-        version: 5.3.0(patch_hash=6de781e49d9a55db8401f0afde9f5a80211773bb1f01bb392e58396fbccf22fa)(react-native-nitro-modules@0.37.2(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)(typescript@7.0.2)
+        version: 5.3.0(patch_hash=7eb6ef96c94dc2723acdfc6f5a9f47cf01d681544ca384d7e575975d303b5ba9)(react-native-nitro-modules@0.37.2(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)(typescript@7.0.2)
       react-native-reanimated:
         specifier: 4.7.2
         version: 4.7.2(react-native-worklets@0.13.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
@@ -10979,7 +10979,7 @@ snapshots:
       react: 19.3.1
       react-native: 0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1)
 
-  react-native-readium@5.3.0(patch_hash=6de781e49d9a55db8401f0afde9f5a80211773bb1f01bb392e58396fbccf22fa)(react-native-nitro-modules@0.37.2(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)(typescript@7.0.2):
+  react-native-readium@5.3.0(patch_hash=7eb6ef96c94dc2723acdfc6f5a9f47cf01d681544ca384d7e575975d303b5ba9)(react-native-nitro-modules@0.37.2(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)(typescript@7.0.2):
     dependencies:
       '@readium/css': 2.0.5
       '@readium/navigator': 2.19.1(typescript@7.0.2)

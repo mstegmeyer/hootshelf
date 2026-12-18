@@ -1,4 +1,4 @@
-import { type Chapter, pageAt } from "./pages.ts";
+import { type Chapter, pageAt, type TocLink } from "./pages.ts";
 
 /** An outline entry as the PDF view reports it; `page` is an index from 0, missing where the entry has no destination. */
 export type OutlineEntry = {
@@ -20,6 +20,18 @@ export function parsePdfPage(
   if (!/^\d+$/.test(locator)) return null;
   const page = Number(locator);
   return page < pageCount ? page : null;
+}
+
+/** The contents Readium builds from a PDF's outline: links to `file.pdf#page=N`, with N counted from 1. */
+export function readiumOutline(links: readonly TocLink[]): OutlineEntry[] {
+  return links.map((link) => {
+    const number = /#page=(\d+)$/.exec(link.href)?.[1];
+    return {
+      title: link.title ?? "",
+      ...(number !== undefined && { page: Number(number) - 1 }),
+      children: readiumOutline(link.children ?? []),
+    };
+  });
 }
 
 export function pdfFraction(page: number, pageCount: number): number {

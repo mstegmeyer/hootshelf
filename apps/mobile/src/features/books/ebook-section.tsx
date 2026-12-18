@@ -16,7 +16,7 @@ import {
 import { FileStatusIcon } from "../downloads/file-status-icon.tsx";
 import { removeDownload } from "../downloads/files.ts";
 import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
-import { readerDevice, useOpenFile } from "../reader/open-file.ts";
+import { useOpenFile } from "../reader/open-file.ts";
 import {
   callServer,
   errorCode,
@@ -159,7 +159,7 @@ export function EbookRow({
   const { downloaded, progress } = fileDownload;
   const readUnderway = useReadUnderway(book.id, file.id);
   const openFile = useOpenFile();
-  const readable = opensHere(file, readerDevice);
+  const readable = opensHere(file);
   const share = useMutation({
     mutationFn: () => shareFile(file.id),
     onError: showError,
@@ -243,9 +243,6 @@ export function EbookRow({
           <Text style={rowStyles.rowDetail}>{format.fileSize(file.size)}</Text>
           {file.isProtected && (
             <Text style={rowStyles.rowDetail}>{t("reader:protected")}</Text>
-          )}
-          {file.format === "pdf" && !readerDevice.opensPdf && (
-            <Text style={rowStyles.rowDetail}>{t("reader:pdfNotHere")}</Text>
           )}
           {progress !== null && (
             <Text style={rowStyles.rowDetail}>
