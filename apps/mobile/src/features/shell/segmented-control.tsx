@@ -1,12 +1,50 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  type LayoutChangeEvent,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
+import { TouchHold } from "./touch-hold";
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const timing = { duration: 250, easing: Easing.out(Easing.cubic) };
+const resize = LinearTransition.duration(timing.duration).easing(timing.easing);
+const reveal = FadeIn.duration(150).delay(100);
+const glass = isLiquidGlassAvailable();
+
+const inset = 3;
+const gap = 2;
+/** The share of the row a segment takes: a chosen one with an icon is wider. */
+const spelledOut = 3;
 
 /**
  * A few exclusive choices side by side, as the web's segmented buttons.
  * `value` is undefined while none is chosen. `lines` lets labels too long
  * for their share of the row wrap, as the web's four Add tabs do. An option
  * with an `icon` shows its label only while chosen, and is then wider.
+ *
+ * The chosen segment's background slides to a tapped one at once, on the UI
+ * thread, and `onChange` runs a frame later: a change that makes every
+ * screen read the local copy again then no longer holds the tap back. If
+ * `value` does not follow, the background slides back.
+ *
+ * As on iOS, the chosen segment can be dragged to another, which is chosen on
+ * release. A touch that lands on it stays with it (`TouchHold`), so the page
+ * neither scrolls nor swipes back; elsewhere they do. While held, the chosen
+ * background swells and, where the system has it, turns to glass.
  */
 export function SegmentedControl<T extends string>({
   label,
@@ -28,22 +66,180 @@ export function SegmentedControl<T extends string>({
 }) {
   const colors = useColors();
   const styles = useThemed(themedStyles);
+  const [tapped, setTapped] = useState<T | null>(null);
+  const [holding, setHolding] = useState(false);
+  const shown = tapped ?? value;
+  const latest = useRef({ shown, options, onChange });
+  latest.current = { shown, options, onChange };
+  const grabbedAt = useRef(0);
+  const dragged = useRef<T | null>(null);
+  const trackWidth = useRef(0);
+  const visible = useRef(false);
+  const drawn = useRef(false);
+  const x = useSharedValue(0);
+  const width = useSharedValue(0);
+  const opacity = useSharedValue(0);
+  const held = useSharedValue(0);
+  const thumbStyle = useAnimatedStyle(() => ({
+    left: x.value,
+    width: width.value,
+    opacity: opacity.value,
+    transform: [
+      { scaleX: 1 + 0.04 * held.value },
+      { scaleY: 1 + 0.15 * held.value },
+    ],
+  }));
+  const gripStyle = useAnimatedStyle(() => ({
+    left: x.value,
+    width: width.value,
+  }));
+  const surfaceStyle = useAnimatedStyle(() => ({
+    opacity: glass ? 1 - held.value : 1,
+  }));
+
+  /**
+   * Where `option` lies in the track while `chosen` is chosen, worked out from
+   * the flex shares rather than measured: the segments' own layout of a new
+   * choice arrives only after the background has set off.
+   */
+  const frameOf = (option: T | undefined, chosen: T | undefined) => {
+    const all = latest.current.options;
+    if (option === undefined || trackWidth.current === 0) return undefined;
+    const share = (o: (typeof all)[number]) =>
+      o.icon !== undefined && o.value === chosen ? spelledOut : 1;
+    const shares = all.reduce((sum, o) => sum + share(o), 0);
+    const unit =
+      (trackWidth.current - 2 * inset - gap * (all.length - 1)) / shares;
+    let x = inset;
+    for (const o of all) {
+      const width = share(o) * unit;
+      if (o.value === option) return { x, width };
+      x += width + gap;
+    }
+    return undefined;
+  };
+
+  const moveThumb = () => {
+    const frame = frameOf(shown, shown);
+    if (!frame) {
+      if (visible.current) opacity.value = withTiming(0, timing);
+      visible.current = false;
+      return;
+    }
+    if (visible.current) {
+      x.value = withTiming(frame.x, timing);
+      width.value = withTiming(frame.width, timing);
+    } else {
+      x.value = frame.x;
+      width.value = frame.width;
+      opacity.value = drawn.current ? withTiming(1, timing) : 1;
+    }
+    visible.current = true;
+    drawn.current = true;
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the thumb follows the shown choice
+  useLayoutEffect(moveThumb, [shown]);
+
+  const measure = (event: LayoutChangeEvent) => {
+    trackWidth.current = event.nativeEvent.layout.width;
+    moveThumb();
+  };
+
+  const press = (option: T) => {
+    setTapped(option);
+    requestAnimationFrame(() => {
+      setTapped(null);
+      latest.current.onChange(option);
+    });
+  };
+
+  const hold = (on: boolean) => {
+    setHolding(on);
+    held.value = withTiming(on ? 1 : 0, timing);
+  };
+
+  /**
+   * The enabled option whose centre is nearest `x` in the track: with the
+   * chosen segment wider than the rest, the one under the finger would hold
+   * on to it too long.
+   */
+  const optionAt = (x: number) => {
+    let nearest: T | null = null;
+    let distance = Number.POSITIVE_INFINITY;
+    const { options, shown } = latest.current;
+    for (const option of options) {
+      const frame = frameOf(option.value, shown);
+      if (!frame || option.disabled) continue;
+      const away = Math.abs(frame.x + frame.width / 2 - x);
+      if (away < distance) {
+        nearest = option.value;
+        distance = away;
+      }
+    }
+    return nearest;
+  };
+
+  const endDrag = (choose: boolean) => {
+    const option = dragged.current;
+    dragged.current = null;
+    hold(false);
+    if (option === null) return;
+    if (choose) press(option);
+    else setTapped(null);
+  };
+
+  const grip = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (event) => {
+        const { shown } = latest.current;
+        const frame = frameOf(shown, shown);
+        grabbedAt.current = (frame?.x ?? 0) + event.nativeEvent.locationX;
+        hold(true);
+      },
+      onPanResponderMove: (_event, gesture) => {
+        const option = optionAt(grabbedAt.current + gesture.dx);
+        if (option === null) return;
+        dragged.current = option;
+        setTapped(option);
+      },
+      onPanResponderRelease: () => endDrag(true),
+      // The system took the touch: go back to the chosen option.
+      onPanResponderTerminate: () => endDrag(false),
+    }),
+  ).current;
+
   return (
-    <View accessibilityLabel={label} style={styles.track}>
+    <View accessibilityLabel={label} style={styles.track} onLayout={measure}>
+      <Animated.View style={[styles.thumb, thumbStyle]}>
+        <Animated.View style={[styles.surface, surfaceStyle]} />
+        {glass && (
+          <GlassView
+            glassEffectStyle={{
+              style: holding ? "clear" : "none",
+              animate: true,
+              animationDuration: timing.duration / 1000,
+            }}
+            style={styles.lens}
+          />
+        )}
+      </Animated.View>
       {options.map((option) => {
-        const selected = option.value === value;
+        const selected = option.value === shown;
         const disabled = option.disabled ?? false;
         return (
-          <Pressable
+          <AnimatedPressable
             key={option.value}
+            layout={resize}
             accessibilityRole="button"
             accessibilityLabel={option.label}
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
-            onPress={() => onChange(option.value)}
+            onPress={() => press(option.value)}
             style={[
               styles.segment,
-              selected && styles.selected,
               option.icon !== undefined && selected && styles.spelledOut,
             ]}
           >
@@ -62,7 +258,8 @@ export function SegmentedControl<T extends string>({
               />
             )}
             {(option.icon === undefined || selected) && (
-              <Text
+              <Animated.Text
+                entering={option.icon ? reveal : undefined}
                 numberOfLines={lines}
                 adjustsFontSizeToFit
                 minimumFontScale={0.8}
@@ -73,11 +270,19 @@ export function SegmentedControl<T extends string>({
                 ]}
               >
                 {option.label}
-              </Text>
+              </Animated.Text>
             )}
-          </Pressable>
+          </AnimatedPressable>
         );
       })}
+      {shown !== undefined && (
+        <Animated.View
+          style={[styles.grip, gripStyle]}
+          importantForAccessibility="no-hide-descendants"
+        >
+          <TouchHold style={StyleSheet.absoluteFill} {...grip.panHandlers} />
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -86,11 +291,20 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     track: {
       flexDirection: "row",
-      gap: 2,
-      padding: 3,
+      gap,
+      padding: inset,
       borderRadius: 11,
       backgroundColor: colors.segmentTrack,
     },
+    thumb: { position: "absolute", top: inset, bottom: inset },
+    surface: {
+      ...StyleSheet.absoluteFill,
+      borderRadius: 8,
+      backgroundColor: colors.surface,
+      boxShadow: "0 1px 3px rgba(0, 0, 0, 0.12)",
+    },
+    lens: { ...StyleSheet.absoluteFill, borderRadius: 8 },
+    grip: { position: "absolute", top: 0, bottom: 0 },
     segment: {
       flex: 1,
       flexDirection: "row",
@@ -98,11 +312,11 @@ const themedStyles = themed((colors) =>
       minHeight: 44,
       paddingHorizontal: 4,
       borderRadius: 8,
+      overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
     },
-    selected: { backgroundColor: colors.surface },
-    spelledOut: { flex: 3 },
+    spelledOut: { flex: spelledOut },
     label: {
       flexShrink: 1,
       fontSize: 13,
