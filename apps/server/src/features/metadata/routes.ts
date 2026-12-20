@@ -14,6 +14,7 @@ import { resolveCatalogues } from "../catalogues/service.ts";
 import { withGuesses } from "./guesses.ts";
 import { lookupIsbn, searchBooks } from "./service.ts";
 import { sourceNames } from "./source.ts";
+import { resolveBookUrl } from "./url.ts";
 
 export const Candidate = z
   .object({
@@ -136,5 +137,35 @@ export const metadataRoutes = createRouter()
         withGuesses(c.var.db, catalogues, match, found),
       );
       return c.json({ items }, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/url",
+      tags: ["Metadata"],
+      summary: "Extract an ISBN or title from a bookshop URL",
+      description:
+        "Follows redirects and inspects the page's structured metadata to find an ISBN-13 or a fallback search query.",
+      request: {
+        query: z.object({ url: z.string().trim().min(1).max(2000) }),
+      },
+      responses: {
+        200: json(
+          z
+            .object({
+              isbn13: z.string().nullable(),
+              query: z.string().nullable(),
+            })
+            .openapi("UrlMetadata"),
+          "Extracted ISBN and/or fallback search query",
+        ),
+        ...errors,
+        400: json(ErrorSchema, "Invalid or disallowed URL"),
+      },
+    }),
+    async (c) => {
+      const result = await resolveBookUrl(c.req.valid("query").url);
+      return c.json(result, 200);
     },
   );

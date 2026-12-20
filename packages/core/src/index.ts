@@ -1,5 +1,15 @@
 export { audiobookOnly } from "./audiobook-only.ts";
 export { dayEntry, type LoggedEntry, raisesProgress } from "./auto-progress.ts";
+export {
+  cleanBookQuery,
+  type ExtractedPageBook,
+  extractBookFromHtml,
+  extractUrl,
+  type ParsedSharedBook,
+  parseSharedBook,
+  type SharedBookInput,
+  titleFromUrl,
+} from "./book-link.ts";
 export { closeMatches } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
@@ -17,7 +27,7 @@ export {
   goalTarget,
   isLeapYear,
 } from "./goal.ts";
-export { normalizeIsbn } from "./isbn.ts";
+export { extractIsbn, extractIsbns, normalizeIsbn } from "./isbn.ts";
 export {
   type CommonLanguage,
   commonLanguages,

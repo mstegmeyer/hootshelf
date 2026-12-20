@@ -96,6 +96,9 @@ export const lookupIsbn = (isbn: string) =>
 export const searchCatalogues = async (q: string) =>
   (await callServer((api) => api.metadata.search.$get({ query: { q } }))).items;
 
+export const resolveBookUrl = (url: string) =>
+  callServer((api) => api.metadata.url.$get({ query: { url } }));
+
 const lastLocationKey = "books.lastLocation";
 
 /** The place of the last book added, or kept for later, which the next one starts with. */

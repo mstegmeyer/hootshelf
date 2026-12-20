@@ -414,6 +414,75 @@ const withCarPlay: ConfigPlugin = (config) => {
 };
 
 /**
+ * Registers Hootshelf as an Android share target for plain text and URLs and
+ * turns incoming `ACTION_SEND` intents into `hootshelf://share` links for
+ * Expo Router.
+ */
+const withShareTargetAndroid: ConfigPlugin = (config) => {
+  config = withAndroidManifest(config, (config) => {
+    const activity = AndroidConfig.Manifest.getMainActivityOrThrow(
+      config.modResults,
+    );
+    const filters = activity["intent-filter"] ?? [];
+    const hasSend = filters.some((filter) =>
+      filter.action?.some(
+        (action) => action.$["android:name"] === "android.intent.action.SEND",
+      ),
+    );
+    if (!hasSend) {
+      filters.push({
+        action: [{ $: { "android:name": "android.intent.action.SEND" } }],
+        category: [
+          { $: { "android:name": "android.intent.category.DEFAULT" } },
+        ],
+        data: [{ $: { "android:mimeType": "text/plain" } }],
+      });
+      activity["intent-filter"] = filters;
+    }
+    return config;
+  });
+  return withMainActivity(config, (config) => {
+    const { language, contents } = config.modResults;
+    if (language !== "kt") {
+      throw new Error(`MainActivity is ${language}, not Kotlin.`);
+    }
+    if (contents.includes("convertShareIntent")) return config;
+    const onCreateCall = /^( *)super\.onCreate\([^)]*\)\n/m;
+    if (!onCreateCall.test(contents)) {
+      throw new Error("MainActivity has no super.onCreate call to patch.");
+    }
+    const classEnd = contents.lastIndexOf("}");
+    if (classEnd === -1) throw new Error("MainActivity has no closing brace.");
+    const shareMethods = `
+  private fun convertShareIntent(source: android.content.Intent?): android.content.Intent? {
+    if (source?.action != android.content.Intent.ACTION_SEND) return null
+    if (source.type?.startsWith("text/") != true) return null
+    val text = source.getStringExtra(android.content.Intent.EXTRA_TEXT)?.take(2000)
+    val title = source.getStringExtra(android.content.Intent.EXTRA_SUBJECT)?.take(500)
+    if (text.isNullOrBlank() && title.isNullOrBlank()) return null
+    val builder = android.net.Uri.Builder().scheme("hootshelf").authority("share")
+    if (!text.isNullOrBlank()) builder.appendQueryParameter("text", text)
+    if (!title.isNullOrBlank()) builder.appendQueryParameter("title", title)
+    return android.content.Intent(android.content.Intent.ACTION_VIEW, builder.build())
+  }
+
+  override fun onNewIntent(intent: android.content.Intent) {
+    val converted = convertShareIntent(intent) ?: intent
+    setIntent(converted)
+    super.onNewIntent(converted)
+  }
+`;
+    const patched = `${contents.slice(0, classEnd)}${shareMethods}${contents.slice(classEnd)}`;
+    config.modResults.contents = patched.replace(
+      onCreateCall,
+      (call, indent) =>
+        `${indent}convertShareIntent(intent)?.let { setIntent(it) }\n${call}`,
+    );
+    return config;
+  });
+};
+
+/**
  * Declares Android Auto media support: writes `automotive_app_desc.xml` and
  * links it from the manifest so Android Auto discovers `CarAudioService`
  * (`modules/car-audio`).
@@ -452,6 +521,313 @@ const withAndroidAuto: ConfigPlugin = (config) => {
         },
       },
     ];
+    return config;
+  });
+};
+
+const shareExtensionName = "HootshelfShare";
+
+const shareExtensionInfoPlist = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>$(DEVELOPMENT_LANGUAGE)</string>
+  <key>CFBundleDisplayName</key>
+  <string>Hootshelf</string>
+  <key>CFBundleExecutable</key>
+  <string>$(EXECUTABLE_NAME)</string>
+  <key>CFBundleIdentifier</key>
+  <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>$(PRODUCT_NAME)</string>
+  <key>CFBundlePackageType</key>
+  <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+  <key>CFBundleShortVersionString</key>
+  <string>$(MARKETING_VERSION)</string>
+  <key>CFBundleVersion</key>
+  <string>$(CURRENT_PROJECT_VERSION)</string>
+  <key>NSExtension</key>
+  <dict>
+    <key>NSExtensionAttributes</key>
+    <dict>
+      <key>NSExtensionActivationRule</key>
+      <dict>
+        <key>NSExtensionActivationSupportsText</key>
+        <true/>
+        <key>NSExtensionActivationSupportsWebURLWithMaxCount</key>
+        <integer>1</integer>
+        <key>NSExtensionActivationSupportsWebPageWithMaxCount</key>
+        <integer>1</integer>
+      </dict>
+      <key>NSExtensionJavaScriptPreprocessingFile</key>
+      <string>SharePreprocessor</string>
+    </dict>
+    <key>NSExtensionPointIdentifier</key>
+    <string>com.apple.share-services</string>
+    <key>NSExtensionPrincipalClass</key>
+    <string>$(PRODUCT_MODULE_NAME).ShareViewController</string>
+  </dict>
+</dict>
+</plist>
+`;
+
+const sharePreprocessorJs = `var ExtensionPreprocessingJS = {
+  run: function (arguments) {
+    var result = {
+      url: document.URL || "",
+      title: document.title || "",
+      isbn: "",
+    };
+    try {
+      var scripts = document.querySelectorAll('script[type="application/ld+json"]');
+      for (var i = 0; i < scripts.length && !result.isbn; i++) {
+        var raw = scripts[i].textContent || "";
+        var match = raw.match(/"(?:isbn|gtin13|gtin)"\\s*:\\s*"([^"]+)"/i);
+        if (match && match[1]) result.isbn = match[1];
+      }
+      if (!result.isbn) {
+        var meta = document.querySelector(
+          'meta[property="book:isbn"], meta[name="isbn"], meta[name="citation_isbn"], meta[itemprop="isbn"]'
+        );
+        if (meta && meta.content) result.isbn = meta.content;
+      }
+      if (!result.isbn) {
+        var item = document.querySelector('[itemprop="isbn"]');
+        if (item && item.textContent) result.isbn = item.textContent.trim();
+      }
+      if (!result.isbn && document.body && document.body.innerText) {
+        var textMatch = document.body.innerText.match(
+          /(?:ISBN(?:-?1[03])?|EAN)\\s*[:#]?\\s*(97[89](?:[\\s-]?[0-9]){10}|(?:[0-9][\\s-]?){9}[0-9Xx])/i
+        );
+        if (textMatch && textMatch[1]) result.isbn = textMatch[1];
+      }
+      var og = document.querySelector('meta[property="og:title"]');
+      if (og && og.content) result.title = og.content;
+    } catch (e) {}
+    arguments.completionFunction(result);
+  },
+  finalize: function () {},
+};
+`;
+
+const shareViewControllerSwift = `import UIKit
+import UniformTypeIdentifiers
+
+@objc(ShareViewController)
+final class ShareViewController: UIViewController {
+  private var handled = false
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .clear
+  }
+
+  override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    guard !handled else { return }
+    handled = true
+    handleSharedItems()
+  }
+
+  private func handleSharedItems() {
+    guard let items = extensionContext?.inputItems as? [NSExtensionItem] else {
+      finish()
+      return
+    }
+
+    var sharedUrl: String?
+    var sharedText: String?
+    var sharedTitle: String?
+    var sharedIsbn: String?
+    let group = DispatchGroup()
+
+    for item in items {
+      if sharedTitle == nil, let title = item.attributedTitle?.string.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+        sharedTitle = title
+      }
+      if sharedText == nil, let content = item.attributedContentText?.string.trimmingCharacters(in: .whitespacesAndNewlines), !content.isEmpty {
+        sharedText = content
+      }
+      for provider in item.attachments ?? [] {
+        if provider.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier) {
+          group.enter()
+          provider.loadItem(forTypeIdentifier: UTType.propertyList.identifier, options: nil) { data, _ in
+            defer { group.leave() }
+            guard let dict = data as? [String: Any],
+                  let results = dict[NSExtensionJavaScriptPreprocessingResultsKey] as? [String: Any] else {
+              return
+            }
+            if let pageUrl = results["url"] as? String, !pageUrl.isEmpty {
+              sharedUrl = pageUrl
+            }
+            if let pageTitle = results["title"] as? String, !pageTitle.isEmpty {
+              sharedTitle = pageTitle
+            }
+            if let isbn = results["isbn"] as? String, !isbn.isEmpty {
+              sharedIsbn = isbn
+            }
+          }
+        } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
+          group.enter()
+          provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { data, _ in
+            defer { group.leave() }
+            if sharedUrl == nil {
+              if let url = data as? URL {
+                sharedUrl = url.absoluteString
+              } else if let str = data as? String {
+                sharedUrl = str
+              }
+            }
+          }
+        } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
+          group.enter()
+          provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { data, _ in
+            defer { group.leave() }
+            if let str = data as? String {
+              sharedText = str
+            }
+          }
+        }
+      }
+    }
+
+    group.notify(queue: .main) {
+      var components = URLComponents()
+      components.scheme = "hootshelf"
+      components.host = "share"
+      var queryItems: [URLQueryItem] = []
+      if let url = sharedUrl?.trimmingCharacters(in: .whitespacesAndNewlines), !url.isEmpty {
+        queryItems.append(URLQueryItem(name: "url", value: String(url.prefix(2000))))
+      }
+      let combinedText = [sharedIsbn, sharedText]
+        .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+        .filter { !$0.isEmpty }
+        .joined(separator: " ")
+      if !combinedText.isEmpty {
+        queryItems.append(URLQueryItem(name: "text", value: String(combinedText.prefix(2000))))
+      }
+      if let title = sharedTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+        queryItems.append(URLQueryItem(name: "title", value: String(title.prefix(500))))
+      }
+      components.queryItems = queryItems
+      if let targetUrl = components.url {
+        self.openContainingApp(url: targetUrl)
+      }
+      self.finish()
+    }
+  }
+
+  private func openContainingApp(url: URL) {
+    var responder: UIResponder? = self
+    while let current = responder {
+      if let application = current as? UIApplication {
+        application.open(url, options: [:], completionHandler: nil)
+        return
+      }
+      responder = current.next
+    }
+  }
+
+  private func finish() {
+    extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
+  }
+}
+`;
+
+/**
+ * Adds a lightweight iOS Share Extension (`HootshelfShare`) that forwards
+ * shared URLs and text to the main app through `hootshelf://share`.
+ */
+const withShareExtensionIOS: ConfigPlugin = (config) => {
+  config = withDangerousMod(config, [
+    "ios",
+    (config) => {
+      const folder = join(
+        config.modRequest.platformProjectRoot,
+        shareExtensionName,
+      );
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "Info.plist"), shareExtensionInfoPlist);
+      writeFileSync(
+        join(folder, "ShareViewController.swift"),
+        shareViewControllerSwift,
+      );
+      writeFileSync(join(folder, "SharePreprocessor.js"), sharePreprocessorJs);
+      return config;
+    },
+  ]);
+
+  return withXcodeProject(config, (config) => {
+    const project = config.modResults;
+    if (project.pbxTargetByName(shareExtensionName)) return config;
+
+    const bundleId = `${config.ios?.bundleIdentifier ?? "dev.stegmeyer.hootshelf"}.share`;
+    const version = config.version ?? "0.0.0";
+    const buildNumber = config.ios?.buildNumber ?? "1";
+    const teamId = config.ios?.appleTeamId;
+
+    const pbxGroup = project.addPbxGroup(
+      ["ShareViewController.swift", "SharePreprocessor.js", "Info.plist"],
+      shareExtensionName,
+      shareExtensionName,
+    );
+    const mainGroupId = project.getFirstProject().firstProject.mainGroup;
+    project.addToPbxGroup(pbxGroup.uuid, mainGroupId);
+
+    const target = project.addTarget(
+      shareExtensionName,
+      "app_extension",
+      shareExtensionName,
+      bundleId,
+    );
+    const mainTarget = project.getFirstTarget();
+    if (mainTarget?.uuid) {
+      const objects = project.hash.project.objects;
+      objects.PBXTargetDependency ??= {};
+      objects.PBXContainerItemProxy ??= {};
+      project.addTargetDependency(mainTarget.uuid, [target.uuid]);
+    }
+    project.addBuildPhase(
+      ["ShareViewController.swift"],
+      "PBXSourcesBuildPhase",
+      "Sources",
+      target.uuid,
+    );
+    project.addBuildPhase(
+      ["SharePreprocessor.js"],
+      "PBXResourcesBuildPhase",
+      "Resources",
+      target.uuid,
+    );
+
+    const configurations = project.pbxXCBuildConfigurationSection();
+    const targetConfigListId = target.pbxNativeTarget.buildConfigurationList;
+    const configList = project.pbxXCConfigurationList()[targetConfigListId];
+    const configIds: string[] = (configList?.buildConfigurations ?? []).map(
+      (entry: { value: string }) => entry.value,
+    );
+    for (const configId of configIds) {
+      const entry = configurations[configId];
+      if (!entry?.buildSettings) continue;
+      Object.assign(entry.buildSettings, {
+        INFOPLIST_FILE: `"${shareExtensionName}/Info.plist"`,
+        PRODUCT_BUNDLE_IDENTIFIER: `"${bundleId}"`,
+        MARKETING_VERSION: `"${version}"`,
+        CURRENT_PROJECT_VERSION: `"${buildNumber}"`,
+        SWIFT_VERSION: "5.0",
+        TARGETED_DEVICE_FAMILY: '"1,2"',
+        IPHONEOS_DEPLOYMENT_TARGET: "15.1",
+        GENERATE_INFOPLIST_FILE: "NO",
+        SKIP_INSTALL: "YES",
+        APPLICATION_EXTENSION_API_ONLY: "YES",
+        CODE_SIGN_STYLE: "Automatic",
+        ...(teamId ? { DEVELOPMENT_TEAM: teamId } : {}),
+      });
+    }
+
     return config;
   });
 };
@@ -601,16 +977,20 @@ const config: ExpoConfig = {
 
 const accent = { light: lightColors.accent, dark: darkColors.accent };
 
-export default withAndroidAuto(
-  withCarPlay(
-    withReadiumPods(
-      withReadiumAndroid(
-        withPhonePortraitLock(
-          withAccentTheme(
-            withCleartextTraffic(
-              withDownloadsOutOfBackup(withAccentColor(config, accent)),
+export default withShareExtensionIOS(
+  withShareTargetAndroid(
+    withAndroidAuto(
+      withCarPlay(
+        withReadiumPods(
+          withReadiumAndroid(
+            withPhonePortraitLock(
+              withAccentTheme(
+                withCleartextTraffic(
+                  withDownloadsOutOfBackup(withAccentColor(config, accent)),
+                ),
+                accent,
+              ),
             ),
-            accent,
           ),
         ),
       ),
