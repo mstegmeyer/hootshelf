@@ -47,6 +47,7 @@ export async function createBook(
     wantToRead?: boolean;
     borrowedFrom?: { name: string } | { id: string };
     borrowedOn?: string;
+    borrowedDueOn?: string;
   },
 ): Promise<SeededBook> {
   const res = await page.request.post("/api/v1/books", { data: book });

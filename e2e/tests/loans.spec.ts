@@ -168,7 +168,7 @@ test("the loans page lists lent, borrowed and returned books", async ({
   ).toHaveCount(1);
 });
 
-test("long loans stand out and a loan from today says today", async ({
+test("overdue loans come first and stand out, and a loan from today says today", async ({
   page,
 }) => {
   await setupAdmin(page);
@@ -178,6 +178,7 @@ test("long loans stand out and a loan from today says today", async ({
     dune.copies[0]?.id ?? "",
     { name: "Lena K." },
     await daysAgo(page, 90),
+    await daysAgo(page, 30),
   );
   const momo = await createBook(page, { title: "Momo", copy: {} });
   await lendCopy(
@@ -189,16 +190,18 @@ test("long loans stand out and a loan from today says today", async ({
   await createBook(page, {
     title: "Klara and the Sun",
     borrowedFrom: { name: "Sophie" },
-    borrowedOn: await daysAgo(page, 61),
+    borrowedOn: await daysAgo(page, 10),
+    borrowedDueOn: await daysAgo(page, -5),
   });
   await page.goto("/loans");
 
   const lent = section(page, /^Lent out/);
-  const longLent = lent
-    .getByRole("img", { name: "Lent a long time ago" })
-    .filter({ visible: true });
-  await expect(longLent).toHaveCount(1);
-  await expect(longLent.locator("..")).toHaveText("90 days");
+  await expect(
+    lent.getByRole("link").filter({ visible: true }).first(),
+  ).toHaveText("Dune");
+  await expect(
+    lent.getByText(/^Overdue, back by/).filter({ visible: true }),
+  ).toHaveCount(1);
   await expect(lent.getByText(/90 days/).filter({ visible: true })).toHaveCount(
     1,
   );
@@ -208,11 +211,44 @@ test("long loans stand out and a loan from today says today", async ({
   await expect(lent.getByText(/\b0 days/)).toHaveCount(0);
 
   const borrowed = section(page, /^Borrowed/);
-  const longBorrowed = borrowed
-    .getByRole("img", { name: "Borrowed a long time ago" })
-    .filter({ visible: true });
-  await expect(longBorrowed).toHaveCount(1);
-  await expect(longBorrowed.locator("..")).toHaveText("61 days");
+  await expect(
+    borrowed.getByText(/^Back by/).filter({ visible: true }),
+  ).toHaveCount(1);
+  await expect(borrowed.getByText(/Overdue/)).toHaveCount(0);
+});
+
+test("a due date is set when lending and changed or removed later", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+
+  const copies = page.getByRole("region", { name: "Copies" });
+  await copies.getByRole("button", { name: "Lend", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Lend this book" });
+  await dialog.getByRole("button", { name: "New person" }).click();
+  await dialog.getByLabel("Name of the new person").fill("Lena K.");
+  await dialog.getByLabel("Back by (optional)").fill(await daysAgo(page, -14));
+  await dialog.getByRole("button", { name: "Lend to Lena K." }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.goto("/loans");
+  const lent = section(page, /^Lent out/);
+  await expect(
+    lent.getByText(/^Back by/).filter({ visible: true }),
+  ).toHaveCount(1);
+
+  await lent.getByRole("button", { name: "More for Dune" }).click();
+  await page.getByRole("menuitem", { name: "Edit loan" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit loan" });
+  await expect(edit.getByLabel("Back by")).toHaveValue(
+    await daysAgo(page, -14),
+  );
+  await edit.getByLabel("Back by").fill("");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toBeHidden();
+  await expect(lent.getByText(/Back by/)).toHaveCount(0);
 });
 
 test("copying a reminder to ask for a lent book back", async ({

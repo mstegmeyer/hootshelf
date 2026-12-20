@@ -1,11 +1,19 @@
+import { todayIso } from "@hootshelf/core";
 import { infiniteQueryOptions, type QueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { invalidate, queryKeys } from "../../lib/query-keys";
 
 export type LoanList = "lent" | "borrowed" | "returned";
 
+// Open loans come with today, so the server puts overdue ones first.
 const fetchPage = (list: LoanList, cursor?: string) =>
-  unwrap(api.loans[list].$get({ query: { cursor, limit: "20" } }));
+  list === "returned"
+    ? unwrap(api.loans.returned.$get({ query: { cursor, limit: "20" } }))
+    : unwrap(
+        api.loans[list].$get({
+          query: { cursor, limit: "20", today: todayIso() },
+        }),
+      );
 
 export type Loan = Awaited<ReturnType<typeof fetchPage>>["items"][number];
 

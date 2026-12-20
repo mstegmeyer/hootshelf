@@ -1,5 +1,6 @@
 import { todayIso } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
+import { Field } from "../../components/ui/field";
 import { Segmented } from "../../components/ui/segmented";
 import { cn } from "../../lib/cn";
 import { PersonPicker } from "../contacts/person-picker";
@@ -17,6 +18,8 @@ export type Ownership = {
   /** The new copy's format; empty for "Not specified". */
   format: string;
   person: ContactChoice | null;
+  /** The day a borrowed book goes back by; empty for none. */
+  dueOn: string;
 };
 
 /** The ownership as the API takes it when adding a book. */
@@ -27,6 +30,7 @@ export function ownershipJson(ownership: Ownership) {
       borrowedFrom: "name" in person ? { name: person.name.trim() } : person,
       // The loan starts on the reader's day, not the server's.
       borrowedOn: todayIso(),
+      ...(ownership.dueOn ? { borrowedDueOn: ownership.dueOn } : {}),
     };
   }
   if (ownership.kind === "reading-list") return { wantToRead: true };
@@ -57,7 +61,7 @@ export function OwnershipFieldset({
   value: Ownership;
   onChange: (value: Ownership) => void;
 }) {
-  const { t } = useTranslation("books");
+  const { t } = useTranslation(["books", "loans"]);
   const choice = (kind: OwnershipKind, short: string, long: string) => ({
     value: kind,
     className: rowPlacement[kind],
@@ -117,11 +121,20 @@ export function OwnershipFieldset({
           />
         </div>
         {value.kind === "borrowed" && (
-          <div className="sm:col-start-2 sm:row-start-2">
+          <div className="flex flex-col gap-3 sm:col-start-2 sm:row-start-2">
             <PersonPicker
               label={t("add.person")}
               value={value.person}
               onChange={(person) => onChange({ ...value, person })}
+            />
+            <Field
+              label={t("loans:lend.dueOn")}
+              type="date"
+              value={value.dueOn}
+              min={todayIso()}
+              onChange={(event) =>
+                onChange({ ...value, dueOn: event.target.value })
+              }
             />
           </div>
         )}

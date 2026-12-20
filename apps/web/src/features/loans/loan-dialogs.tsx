@@ -19,11 +19,23 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Field, FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
-import { api, unwrap } from "../../lib/api";
+import { ApiError, api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { type Loan, refreshLoans } from "./queries";
+
+/** A loan's refusals that the person can fix in the form, in words. */
+export function useLoanErrorMessage() {
+  const { t } = useTranslation("loans");
+  const errorMessage = useErrorMessage();
+  return (error: Error) =>
+    error instanceof ApiError && error.code === "due_before_start"
+      ? t("dueBeforeStart")
+      : error instanceof ApiError && error.code === "ends_before_start"
+        ? t("endBeforeStart")
+        : errorMessage(error);
+}
 
 /**
  * "Mark returned": asks for the day the book came back, today by default.
@@ -247,11 +259,12 @@ function EditLoanDialog({ loan, open, onOpenChange }: DialogProps) {
 
 function EditLoanForm({ loan, onDone }: { loan: Loan; onDone: () => void }) {
   const { t } = useTranslation(["loans", "contacts"]);
-  const errorMessage = useErrorMessage();
+  const errorMessage = useLoanErrorMessage();
   const queryClient = useQueryClient();
   const [person, setPerson] = useState<ContactChoice>({ id: loan.contact.id });
   const [startedOn, setStartedOn] = useState(loan.startedOn);
   const [endedOn, setEndedOn] = useState(loan.endedOn ?? "");
+  const [dueOn, setDueOn] = useState(loan.dueOn ?? "");
   const [note, setNote] = useState(loan.note ?? "");
   const name = useChosenName(person);
 
@@ -264,6 +277,7 @@ function EditLoanForm({ loan, onDone }: { loan: Loan; onDone: () => void }) {
             contact: person,
             startedOn,
             endedOn: endedOn || undefined,
+            dueOn: dueOn || null,
             note,
           },
         }),
@@ -303,6 +317,15 @@ function EditLoanForm({ loan, onDone }: { loan: Loan; onDone: () => void }) {
           min={startedOn}
           onChange={(event) => setEndedOn(event.target.value)}
           required
+        />
+      )}
+      {!loan.endedOn && (
+        <Field
+          label={t("edit.dueOn")}
+          type="date"
+          value={dueOn}
+          min={startedOn}
+          onChange={(event) => setDueOn(event.target.value)}
         />
       )}
       <Field

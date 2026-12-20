@@ -1,12 +1,7 @@
-import {
-  daysBetween,
-  fromIsoDate,
-  isLongLoan,
-  todayIso,
-} from "@hootshelf/core";
+import { daysBetween, fromIsoDate, isOverdue, todayIso } from "@hootshelf/core";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Clock, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
@@ -234,26 +229,18 @@ function useLoanText() {
 }
 
 /**
- * How long an open loan has run, as "today" or in days. A long loan stands
+ * The day an open loan should end by, if it has one. An overdue loan stands
  * out, as a reminder to ask for the book back or to give it back.
  */
-function Since({ loan }: { loan: Loan }) {
+function Due({ loan }: { loan: Loan }) {
   const { t } = useTranslation("loans");
   const text = useLoanText();
-  if (!isLongLoan(loan.startedOn, todayIso())) {
-    return text.since(loan);
-  }
-  return (
-    <span className="whitespace-nowrap font-semibold text-lent">
-      <Clock
-        role="img"
-        aria-label={t(`longLoan.${loan.direction}`)}
-        size={12}
-        strokeWidth={2.5}
-        className="mr-1 inline align-[-1px]"
-      />
-      {text.since(loan)}
-    </span>
+  if (!loan.dueOn) return null;
+  const date = text.date(loan.dueOn);
+  return isOverdue(loan, todayIso()) ? (
+    <span className="font-semibold text-danger">{t("overdue", { date })}</span>
+  ) : (
+    t("dueOn", { date })
   );
 }
 
@@ -383,8 +370,13 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
                   <>
                     <div>{text.date(loan.startedOn)}</div>
                     <div className="text-[13px] text-ink-muted leading-[18px]">
-                      <Since loan={loan} />
+                      {text.since(loan)}
                     </div>
+                    {loan.dueOn && (
+                      <div className="text-[13px] text-ink-muted leading-[18px]">
+                        <Due loan={loan} />
+                      </div>
+                    )}
                   </>
                 )}
               </td>
@@ -433,7 +425,7 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
           ? loan.contact.name
           : t("fromName", { name: loan.contact.name })}
         {" · "}
-        <Since loan={loan} />
+        {text.since(loan)}
       </>
     );
 
@@ -450,6 +442,11 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
             <span className="truncate text-[13px] text-ink-muted leading-[18px]">
               {note(loan)}
             </span>
+            {list !== "returned" && loan.dueOn && (
+              <span className="truncate text-[13px] text-ink-muted leading-[18px]">
+                <Due loan={loan} />
+              </span>
+            )}
           </div>
           {list !== "returned" && (
             <MarkReturned loan={loan} className="h-11 rounded-[10px] px-3" />
