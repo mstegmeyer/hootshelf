@@ -16,6 +16,8 @@ export const importFolder = "_import";
 export const uploadsFolder = "_uploads";
 /** The demo's cache inside the data folder, kept across its resets. */
 export const demoCacheFolder = "demo-cache";
+/** Reading history import previews in progress, inside the data folder. */
+export const readingImportsFolder = "reading-imports";
 
 type Env = Record<string, string | undefined>;
 
@@ -34,6 +36,8 @@ export type Paths = {
   importDir: string;
   /** The demo's cover cache, which its resets keep. */
   demoCacheDir: string;
+  /** Reading history import previews in progress, `<dataDir>/reading-imports`. */
+  readingImportsDir: string;
   /** The built web app, served in production. */
   webDir: string;
 };
@@ -114,6 +118,7 @@ export function pathsIn({
     uploadsDir: join(audiobookDir, uploadsFolder),
     importDir: join(audiobookDir, importFolder),
     demoCacheDir: join(dataDir, demoCacheFolder),
+    readingImportsDir: join(dataDir, readingImportsFolder),
     webDir,
   };
 }
