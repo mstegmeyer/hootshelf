@@ -32,7 +32,7 @@ describe("instance", () => {
   it("reports the sync formats before anyone signs in", async () => {
     const { request } = createTestApp();
     expect(await (await request("/api/v1/instance")).json()).toMatchObject({
-      syncFormats: [3, 4, 5, 6],
+      syncFormats: [3, 4, 5, 6, 7],
     });
   });
 

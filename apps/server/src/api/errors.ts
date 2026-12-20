@@ -23,6 +23,7 @@ export const errorCodes = [
   "contact_exists",
   "contact_has_loans",
   "ends_before_start",
+  "due_before_start",
   "reading_changed",
   "not_reading",
   "already_finished",

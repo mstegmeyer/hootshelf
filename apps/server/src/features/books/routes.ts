@@ -457,7 +457,7 @@ export const booksRoutes = createRouter()
       path: "/",
       tags: ["Books"],
       summary: "Add a book",
-      description: `Always creates a new book, with exactly one first ownership, since a book without one would be in no list: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, which is then needed, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (the id of an upload, \`POST /uploads\`, whose e-book or audiobook becomes the book's file; one that is not complete gives 409 \`upload_incomplete\`, and the upload is deleted once the file is the book's). An empty or missing \`sortAs\` sorts the book by a guess from its first author's name. \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped, and a book without a cover takes the one the upload brings.
+      description: `Always creates a new book, with exactly one first ownership, since a book without one would be in no list: \`copy\` (in the library), \`borrowedFrom\` (a borrowed loan from \`borrowedOn\`, which is then needed, due back by the optional \`borrowedDueOn\`, no copy), \`wantToRead\` (the signed-in user's reading list, no copy) or \`upload\` (the id of an upload, \`POST /uploads\`, whose e-book or audiobook becomes the book's file; one that is not complete gives 409 \`upload_incomplete\`, and the upload is deleted once the file is the book's). An empty or missing \`sortAs\` sorts the book by a guess from its first author's name. \`coverUrl\` and \`sources\` come from a metadata lookup; a cover that cannot be downloaded is skipped, and a book without a cover takes the one the upload brings.
 
 To add to a book the library has, first find it: \`GET /metadata/isbn/{isbn}\`, \`GET /metadata/search\` and \`GET /uploads/{id}\` give each result's \`matches\`. Then use that book's own routes: \`POST /books/{id}/copies\`, \`POST /books/{id}/files\`, \`POST /loans/borrowed\` with \`bookId\`, \`PUT /reading/books/{bookId}\` (with the match's \`reading\` as \`ifCurrent\`, so that a status set meanwhile stays as it is), and \`PATCH /books/{id}\` with \`isbns\` for another ISBN of it.
 
@@ -472,6 +472,10 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
                 copy: CopyFields.optional(),
                 borrowedFrom: ContactInput.optional(),
                 borrowedOn: z.iso.date().optional(),
+                borrowedDueOn: z.iso.date().nullable().optional().openapi({
+                  description:
+                    "The day the borrowed book goes back by, not before `borrowedOn` (400 `due_before_start`)",
+                }),
                 wantToRead: z.boolean().optional(),
                 upload: z.string().optional(),
                 coverUrl: z.url().max(2000).optional(),

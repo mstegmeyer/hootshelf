@@ -182,6 +182,11 @@ const format5: Projection = {
   ]),
 };
 
+const format6: Projection = {
+  ...format5,
+  readingGoal: exported(readingGoal, ["id", "userId", "year", "books", "pages"]),
+};
+
 export const formats: Record<number, Projection> = {
   3: format3,
   // Adds the reading's rating and note.
@@ -189,14 +194,20 @@ export const formats: Record<number, Projection> = {
   // Adds series and each book's series link and position.
   5: format5,
   // Adds yearly reading goals.
-  6: {
-    ...format5,
-    readingGoal: exported(readingGoal, [
+  6: format6,
+  // Adds the loan's due day.
+  7: {
+    ...format6,
+    loan: exported(loan, [
       "id",
-      "userId",
-      "year",
-      "books",
-      "pages",
+      "direction",
+      "bookId",
+      "copyId",
+      "contactId",
+      "startedOn",
+      "endedOn",
+      "dueOn",
+      "note",
     ]),
   },
 };

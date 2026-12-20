@@ -361,6 +361,8 @@ export const loan = sqliteTable(
       .references(() => contact.id, { onDelete: "restrict" }),
     startedOn: text("started_on").notNull(),
     endedOn: text("ended_on"),
+    /** The day the book should be back by, if one was agreed. */
+    dueOn: text("due_on"),
     note: text("note"),
   },
   (t) => [
@@ -383,6 +385,10 @@ export const loan = sqliteTable(
     check(
       "loan_dates_check",
       sql`${t.endedOn} is null or ${t.endedOn} >= ${t.startedOn}`,
+    ),
+    check(
+      "loan_due_check",
+      sql`${t.dueOn} is null or ${t.dueOn} >= ${t.startedOn}`,
     ),
   ],
 );

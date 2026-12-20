@@ -981,6 +981,7 @@
                   "contact_exists",
                   "contact_has_loans",
                   "ends_before_start",
+                  "due_before_start",
                   "reading_changed",
                   "not_reading",
                   "already_finished",
@@ -1567,6 +1568,11 @@
             "enum": ["lent", "borrowed"],
             "type": "string"
           },
+          "dueOn": {
+            "description": "The day the book should be back by; an open loan is overdue once the client's day is past it",
+            "nullable": true,
+            "type": "string"
+          },
           "endedOn": {
             "nullable": true,
             "type": "string"
@@ -1587,6 +1593,7 @@
           "direction",
           "startedOn",
           "endedOn",
+          "dueOn",
           "note",
           "book",
           "copy",
@@ -3053,7 +3060,7 @@
         "tags": ["Books"]
       },
       "post": {
-        "description": "Always creates a new book, with exactly one first ownership, since a book without one would be in no list: `copy` (in the library), `borrowedFrom` (a borrowed loan from `borrowedOn`, which is then needed, no copy), `wantToRead` (the signed-in user's reading list, no copy) or `upload` (the id of an upload, `POST /uploads`, whose e-book or audiobook becomes the book's file; one that is not complete gives 409 `upload_incomplete`, and the upload is deleted once the file is the book's). An empty or missing `sortAs` sorts the book by a guess from its first author's name. `coverUrl` and `sources` come from a metadata lookup; a cover that cannot be downloaded is skipped, and a book without a cover takes the one the upload brings.\n\nTo add to a book the library has, first find it: `GET /metadata/isbn/{isbn}`, `GET /metadata/search` and `GET /uploads/{id}` give each result's `matches`. Then use that book's own routes: `POST /books/{id}/copies`, `POST /books/{id}/files`, `POST /loans/borrowed` with `bookId`, `PUT /reading/books/{bookId}` (with the match's `reading` as `ifCurrent`, so that a status set meanwhile stays as it is), and `PATCH /books/{id}` with `isbns` for another ISBN of it.\n\nAn ISBN that is not valid gives 400 `invalid_isbn`. An ISBN that belongs to a book already, for instance one added since the lookup, is refused with 409 `isbn_taken` and that book's id as `error.bookId`.",
+        "description": "Always creates a new book, with exactly one first ownership, since a book without one would be in no list: `copy` (in the library), `borrowedFrom` (a borrowed loan from `borrowedOn`, which is then needed, due back by the optional `borrowedDueOn`, no copy), `wantToRead` (the signed-in user's reading list, no copy) or `upload` (the id of an upload, `POST /uploads`, whose e-book or audiobook becomes the book's file; one that is not complete gives 409 `upload_incomplete`, and the upload is deleted once the file is the book's). An empty or missing `sortAs` sorts the book by a guess from its first author's name. `coverUrl` and `sources` come from a metadata lookup; a cover that cannot be downloaded is skipped, and a book without a cover takes the one the upload brings.\n\nTo add to a book the library has, first find it: `GET /metadata/isbn/{isbn}`, `GET /metadata/search` and `GET /uploads/{id}` give each result's `matches`. Then use that book's own routes: `POST /books/{id}/copies`, `POST /books/{id}/files`, `POST /loans/borrowed` with `bookId`, `PUT /reading/books/{bookId}` (with the match's `reading` as `ifCurrent`, so that a status set meanwhile stays as it is), and `PATCH /books/{id}` with `isbns` for another ISBN of it.\n\nAn ISBN that is not valid gives 400 `invalid_isbn`. An ISBN that belongs to a book already, for instance one added since the lookup, is refused with 409 `isbn_taken` and that book's id as `error.bookId`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3067,6 +3074,12 @@
                     },
                     "maxItems": 20,
                     "type": "array"
+                  },
+                  "borrowedDueOn": {
+                    "description": "The day the borrowed book goes back by, not before `borrowedOn` (400 `due_before_start`)",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
                   },
                   "borrowedFrom": {
                     "$ref": "#/components/schemas/ContactInput"
@@ -6996,7 +7009,7 @@
     },
     "/api/v1/loans/borrowed": {
       "get": {
-        "description": "Active loans of books others lent us, most recent first.",
+        "description": "Active loans of books others lent us, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first.",
         "parameters": [
           {
             "description": "Opaque cursor from the previous page's `nextCursor`.",
@@ -7026,6 +7039,17 @@
             "required": false,
             "schema": {
               "description": "Only loans of this copy",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The client's today, `YYYY-MM-DD`; overdue loans then come first",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "description": "The client's today, `YYYY-MM-DD`; overdue loans then come first",
+              "format": "date",
               "type": "string"
             }
           }
@@ -7113,7 +7137,7 @@
         "tags": ["Loans"]
       },
       "post": {
-        "description": "Someone lent us a book. It has no copy, so it does not appear in the library. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a borrowed loan of this book already has it, the request answers with that loan.",
+        "description": "Someone lent us a book. It has no copy, so it does not appear in the library. A due day before the start gives 400 `due_before_start`. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a borrowed loan of this book already has it, the request answers with that loan.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -7124,6 +7148,12 @@
                   },
                   "contact": {
                     "$ref": "#/components/schemas/ContactInput"
+                  },
+                  "dueOn": {
+                    "description": "The day the book should be back by, not before `startedOn` (400 `due_before_start`); null for none",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
                   },
                   "id": {
                     "format": "uuid",
@@ -7215,7 +7245,7 @@
     },
     "/api/v1/loans/lent": {
       "get": {
-        "description": "Active loans of our copies, most recent first.",
+        "description": "Active loans of our copies, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first.",
         "parameters": [
           {
             "description": "Opaque cursor from the previous page's `nextCursor`.",
@@ -7245,6 +7275,17 @@
             "required": false,
             "schema": {
               "description": "Only loans of this copy",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The client's today, `YYYY-MM-DD`; overdue loans then come first",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "description": "The client's today, `YYYY-MM-DD`; overdue loans then come first",
+              "format": "date",
               "type": "string"
             }
           }
@@ -7332,7 +7373,7 @@
         "tags": ["Loans"]
       },
       "post": {
-        "description": "Refused with 409 `copy_lent` while the copy is lent out. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a loan of this copy already has it, the request answers with that loan.",
+        "description": "Refused with 409 `copy_lent` while the copy is lent out, and with 400 `due_before_start` for a due day before the start. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a loan of this copy already has it, the request answers with that loan.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -7342,6 +7383,12 @@
                     "$ref": "#/components/schemas/ContactInput"
                   },
                   "copyId": {
+                    "type": "string"
+                  },
+                  "dueOn": {
+                    "description": "The day the book should be back by, not before `startedOn` (400 `due_before_start`); null for none",
+                    "format": "date",
+                    "nullable": true,
                     "type": "string"
                   },
                   "id": {
@@ -7636,7 +7683,7 @@
         "tags": ["Loans"]
       },
       "patch": {
-        "description": "Changes the person, dates or note. A return date before the start gives 400 `ends_before_start`. `endedOn` null reopens a loan marked returned by mistake; a lent loan whose copy is lent out again meanwhile is refused with 409 `copy_lent`, and one whose copy was removed with 409 `conflict`.",
+        "description": "Changes the person, dates, due day or note. A return date before the start gives 400 `ends_before_start`, a due day before the start 400 `due_before_start`; `dueOn` null takes the due day away. `endedOn` null reopens a loan marked returned by mistake; a lent loan whose copy is lent out again meanwhile is refused with 409 `copy_lent`, and one whose copy was removed with 409 `conflict`.",
         "parameters": [
           {
             "in": "path",
@@ -7654,6 +7701,12 @@
                 "properties": {
                   "contact": {
                     "$ref": "#/components/schemas/ContactInput"
+                  },
+                  "dueOn": {
+                    "description": "The day the book should be back by, not before `startedOn` (400 `due_before_start`); null for none",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
                   },
                   "endedOn": {
                     "description": "YYYY-MM-DD",

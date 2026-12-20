@@ -31,6 +31,10 @@ const Loan = z
     direction: z.enum(loanDirections),
     startedOn: z.string(),
     endedOn: z.string().nullable(),
+    dueOn: z.string().nullable().openapi({
+      description:
+        "The day the book should be back by; an open loan is overdue once the client's day is past it",
+    }),
     note: z.string().nullable(),
     book: z.object({
       id: z.string(),
@@ -58,15 +62,41 @@ const Loan = z
 
 const LoanPage = page(Loan);
 
+const DueOn = Day.nullable()
+  .optional()
+  .openapi({
+    description:
+      "The day the book should be back by, not before `startedOn` (400 `due_before_start`); null for none",
+  });
+
 const NewLoan = z.object({
   contact: ContactInput,
   startedOn: Day,
+  dueOn: DueOn,
   note: Note,
 });
 
 const LoanParams = z.object({ id: z.string() });
 
-const listRoute = (list: LoanList, summary: string, description: string) =>
+const LoansQuery = PaginationQuery.extend({
+  copyId: z.string().optional().openapi({
+    description: "Only loans of this copy",
+  }),
+});
+
+const ActiveLoansQuery = LoansQuery.extend({
+  today: Day.optional().openapi({
+    description:
+      "The client's today, `YYYY-MM-DD`; overdue loans then come first",
+  }),
+});
+
+const listRoute = <Q extends typeof LoansQuery>(
+  list: LoanList,
+  query: Q,
+  summary: string,
+  description: string,
+) =>
   createRoute({
     method: "get",
     path: `/${list}`,
@@ -74,11 +104,7 @@ const listRoute = (list: LoanList, summary: string, description: string) =>
     summary,
     description,
     request: {
-      query: PaginationQuery.extend({
-        copyId: z.string().optional().openapi({
-          description: "Only loans of this copy",
-        }),
-      }),
+      query,
     },
     responses: { 200: json(LoanPage, "A page of loans"), ...errors },
   });
@@ -87,22 +113,25 @@ export const loansRoutes = createRouter()
   .openapi(
     listRoute(
       "lent",
+      ActiveLoansQuery,
       "Books lent out",
-      "Active loans of our copies, most recent first.",
+      "Active loans of our copies, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first.",
     ),
     (c) => c.json(listLoans(c.var.db, "lent", c.req.valid("query")), 200),
   )
   .openapi(
     listRoute(
       "borrowed",
+      ActiveLoansQuery,
       "Borrowed books",
-      "Active loans of books others lent us, most recent first.",
+      "Active loans of books others lent us, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first.",
     ),
     (c) => c.json(listLoans(c.var.db, "borrowed", c.req.valid("query")), 200),
   )
   .openapi(
     listRoute(
       "returned",
+      LoansQuery,
       "Loan history",
       "Finished loans of both directions, most recently returned first.",
     ),
@@ -115,7 +144,7 @@ export const loansRoutes = createRouter()
       tags: ["Loans"],
       summary: "Lend a copy",
       description:
-        "Refused with 409 `copy_lent` while the copy is lent out. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a loan of this copy already has it, the request answers with that loan.",
+        "Refused with 409 `copy_lent` while the copy is lent out, and with 400 `due_before_start` for a due day before the start. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a loan of this copy already has it, the request answers with that loan.",
       request: {
         body: {
           required: true,
@@ -144,7 +173,7 @@ export const loansRoutes = createRouter()
       tags: ["Loans"],
       summary: "Record a borrowed book",
       description:
-        "Someone lent us a book. It has no copy, so it does not appear in the library. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a borrowed loan of this book already has it, the request answers with that loan.",
+        "Someone lent us a book. It has no copy, so it does not appear in the library. A due day before the start gives 400 `due_before_start`. Pass `contact.name` to add a new person; a name someone has, ignoring case and accents, means them. `id` names the new loan, by the rules for sending a change again: when a borrowed loan of this book already has it, the request answers with that loan.",
       request: {
         body: {
           required: true,
@@ -198,7 +227,7 @@ export const loansRoutes = createRouter()
       tags: ["Loans"],
       summary: "Correct a loan",
       description:
-        "Changes the person, dates or note. A return date before the start gives 400 `ends_before_start`. `endedOn` null reopens a loan marked returned by mistake; a lent loan whose copy is lent out again meanwhile is refused with 409 `copy_lent`, and one whose copy was removed with 409 `conflict`.",
+        "Changes the person, dates, due day or note. A return date before the start gives 400 `ends_before_start`, a due day before the start 400 `due_before_start`; `dueOn` null takes the due day away. `endedOn` null reopens a loan marked returned by mistake; a lent loan whose copy is lent out again meanwhile is refused with 409 `copy_lent`, and one whose copy was removed with 409 `conflict`.",
       request: {
         params: LoanParams,
         body: {
@@ -209,6 +238,7 @@ export const loansRoutes = createRouter()
                 contact: ContactInput.optional(),
                 startedOn: Day.optional(),
                 endedOn: Day.nullable().optional(),
+                dueOn: DueOn,
                 note: Note,
               }),
             },
