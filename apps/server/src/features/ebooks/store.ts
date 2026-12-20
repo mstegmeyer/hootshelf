@@ -74,11 +74,10 @@ const unsupported = () =>
   new ApiError(400, "unsupported_file", "Only EPUB and PDF files can be added");
 
 /**
- * Reads an uploaded file: a PDF only as a stream, an EPUB whole. Refuses
- * anything but EPUB and PDF, and files that are already in the library (409
- * `duplicate_file` with that book's id).
+ * Reads an e-book file: a PDF only as a stream, an EPUB whole. Refuses
+ * anything but EPUB and PDF.
  */
-export async function inspectFile(db: Db, path: string): Promise<Staged> {
+export async function readEbookFile(path: string): Promise<Staged> {
   let staged: Staged;
   if (await startsWithPdf(path)) {
     staged = {
@@ -105,6 +104,15 @@ export async function inspectFile(db: Db, path: string): Promise<Staged> {
       epub,
     };
   }
+  return staged;
+}
+
+/**
+ * Reads an uploaded file as `readEbookFile` does, and refuses files that are
+ * already in the library (409 `duplicate_file` with that book's id).
+ */
+export async function inspectFile(db: Db, path: string): Promise<Staged> {
+  const staged = await readEbookFile(path);
   assertNotInLibrary(db, "ebook", [staged.sha256]);
   return staged;
 }

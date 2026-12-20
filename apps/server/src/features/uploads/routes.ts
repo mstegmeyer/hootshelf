@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { ApiError } from "../../api/errors.ts";
+import { ApiError, errorCodes } from "../../api/errors.ts";
+import { requireAdmin } from "../../api/guards.ts";
 import { binary, errors, fileErrors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { ebookFormats } from "../../db/schema.ts";
@@ -7,6 +8,7 @@ import { listImport } from "../audiobooks/staged.ts";
 import { BookMatch } from "../books/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
 import { Candidate } from "../metadata/routes.ts";
+import { batchCover, importBatch, proposeBatch } from "./batch.ts";
 import { imageTypes } from "./image-type.ts";
 import {
   appendPiece,
@@ -89,6 +91,71 @@ const UploadState = z
 
 const UploadParams = z.object({ id: z.string() });
 
+const BatchProblem = z
+  .object({ code: z.enum(errorCodes), message: z.string() })
+  .openapi("BatchProblem");
+
+const BatchItem = z
+  .object({
+    key: z.string().openapi({
+      description:
+        "The first file's path in the import folder, which names the item",
+    }),
+    files: z.array(
+      z.object({
+        path: z.string(),
+        format: z.enum(ebookFormats).nullable().openapi({
+          description: "Null when the file could not be read",
+        }),
+        size: z.number().int(),
+      }),
+    ),
+    book: z.object({
+      title: z.string(),
+      authors: z.array(z.string()),
+      isbns: z.array(z.string()),
+      language: z.string().nullable(),
+      description: z.string().nullable(),
+      publishedYear: z.number().int().nullable(),
+      series: z
+        .object({ name: z.string(), position: z.number().nullable() })
+        .nullable(),
+    }),
+    fromCalibre: z.boolean().openapi({
+      description: "Whether the book is described by Calibre's `metadata.opf`",
+    }),
+    coverUrl: z.string().nullable().openapi({
+      description: "Calibre's cover image, else the first EPUB's own",
+    }),
+    duplicateOf: z.string().nullable().openapi({
+      description: "The book that has one of the files already",
+    }),
+    matches: z.array(BookMatch).openapi({
+      description:
+        "Books of the library with one of the ISBNs, then with the same title and first author",
+    }),
+    proposal: z.enum(["new", "attach", "skip"]),
+    bookId: z.string().nullable().openapi({
+      description: "The book to attach the files to, with `attach`",
+    }),
+    problem: BatchProblem.nullable().openapi({
+      description:
+        "Why the proposal is `skip`: `duplicate_file`, `format_exists`, or why the files cannot be read",
+    }),
+  })
+  .openapi("BatchItem");
+
+const BatchChoice = z
+  .discriminatedUnion("action", [
+    z.object({ key: z.string().min(1), action: z.literal("new") }),
+    z.object({
+      key: z.string().min(1),
+      action: z.literal("attach"),
+      bookId: z.string().min(1),
+    }),
+  ])
+  .openapi("BatchChoice");
+
 const PieceQuery = z.object({
   name: z.string().min(1).max(1000),
   offset: z.coerce.number().int().min(0),
@@ -110,6 +177,102 @@ export const uploadsRoutes = createRouter()
       },
     }),
     async (c) => c.json({ items: await listImport(c.var.paths) }, 200),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/import-batch",
+      tags: ["Uploads"],
+      summary: "Propose books for the e-books in the import folder",
+      middleware: [requireAdmin] as const,
+      description:
+        "Admins only. Every EPUB and PDF below `_import` inside the audiobook folder, hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup of its ISBN.",
+      responses: {
+        200: json(z.object({ items: z.array(BatchItem) }), "The proposals"),
+        ...errors,
+      },
+    }),
+    async (c) =>
+      c.json({ items: await proposeBatch(c.var, c.var.user.id) }, 200),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/import-batch/cover",
+      tags: ["Uploads"],
+      summary: "Get the cover an item of the import folder brings",
+      middleware: [requireAdmin] as const,
+      description:
+        "Calibre's cover image, else the first EPUB's own. Its type is told by its bytes: 400 `invalid_image` for anything but JPEG, PNG, WebP and GIF.",
+      request: { query: z.object({ key: z.string().min(1) }) },
+      responses: {
+        200: binary("The image", [...imageTypes]),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const cover = await batchCover(
+        c.var.paths.importDir,
+        c.req.valid("query").key,
+      );
+      if (!cover) {
+        throw new ApiError(404, "not_found", "The item has no cover");
+      }
+      return c.body(Buffer.from(cover.bytes), 200, {
+        "content-type": cover.type,
+        "cache-control": "private, no-cache",
+      });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/import-batch",
+      tags: ["Uploads"],
+      summary: "Add e-books of the import folder",
+      middleware: [requireAdmin, requireRoom] as const,
+      description:
+        "Admins only. Adds the chosen items of `GET /uploads/import-batch` one after another: `new` as a new book, completed by a catalogue lookup of its first ISBN, `attach` to the book `bookId`. Each file leaves the import folder once it is stored, with Calibre's files once the whole item is. An item that fails stays where it is and has its `error`: `not_found` when it is no longer in the import folder, `duplicate_file`, `format_exists`, `isbn_taken`, `unsupported_file`, `file_too_large`. Send a few items at a time to show progress.",
+      request: {
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({
+                items: z.array(BatchChoice).min(1).max(50),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(
+          z.object({
+            results: z.array(
+              z.object({
+                key: z.string(),
+                bookId: z.string().nullable(),
+                error: BatchProblem.nullable(),
+              }),
+            ),
+          }),
+          "What became of each item",
+        ),
+        ...errors,
+        ...fileErrors,
+      },
+    }),
+    async (c) =>
+      c.json(
+        {
+          results: await importBatch(
+            c.var,
+            c.var.user.id,
+            c.req.valid("json").items,
+          ),
+        },
+        200,
+      ),
   )
   .openapi(
     createRoute({

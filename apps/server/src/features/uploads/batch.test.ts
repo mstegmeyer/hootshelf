@@ -1,0 +1,336 @@
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTestApp } from "../../test/app.ts";
+import { copyFixture } from "../../test/audio.ts";
+import { bareBook } from "../../test/books.ts";
+import { buildEpub, image } from "../../test/epub.ts";
+
+const pdf = new TextEncoder().encode(
+  "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+);
+
+const calibreOpf = `<?xml version='1.0' encoding='utf-8'?>
+<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="uuid_id" version="2.0">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
+<dc:identifier opf:scheme="calibre" id="calibre_id">3</dc:identifier>
+<dc:title>The Two Towers</dc:title>
+<dc:creator opf:file-as="Tolkien, J. R. R." opf:role="aut">J. R. R. Tolkien</dc:creator>
+<dc:date>1954-11-11T00:00:00+00:00</dc:date>
+<dc:language>eng</dc:language>
+<meta name="calibre:series" content="The Lord of the Rings"/>
+<meta name="calibre:series_index" content="2.0"/>
+</metadata>
+</package>`;
+
+type Item = {
+  key: string;
+  files: { path: string; format: string | null; size: number }[];
+  book: {
+    title: string;
+    authors: string[];
+    isbns: string[];
+    series: { name: string; position: number | null } | null;
+  };
+  fromCalibre: boolean;
+  coverUrl: string | null;
+  duplicateOf: string | null;
+  matches: { book: { id: string }; reason: string }[];
+  proposal: "new" | "attach" | "skip";
+  bookId: string | null;
+  problem: { code: string } | null;
+};
+
+type Result = {
+  key: string;
+  bookId: string | null;
+  error: { code: string } | null;
+};
+
+beforeEach(() => {
+  // No catalogue knows any book.
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+async function setup() {
+  const app = createTestApp();
+  const token = await app.setupAdmin();
+  const importDir = app.paths.importDir;
+  const put = (path: string, bytes: Uint8Array | string) => {
+    const full = join(importDir, path);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, bytes);
+  };
+  const propose = async (as = token) => {
+    const res = await app.request("/api/v1/uploads/import-batch", {
+      token: as,
+    });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { items: Item[] }).items;
+  };
+  const apply = async (items: unknown[]) => {
+    const res = await app.request("/api/v1/uploads/import-batch", {
+      method: "POST",
+      token,
+      body: { items },
+    });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { results: Result[] }).results;
+  };
+  const getBook = async (id: string) =>
+    (await (await app.request(`/api/v1/books/${id}`, { token })).json()) as {
+      title: string;
+      authors: string[];
+      language: string | null;
+      publishedYear: number | null;
+      coverUrl: string | null;
+      series: { name: string; books: { id: string; position: number }[] };
+      files: { format: string }[];
+    };
+  return { ...app, token, importDir, put, propose, apply, getBook };
+}
+
+/** An EPUB, a PDF, a Calibre book of two formats, and a file the library has. */
+async function fill(app: Awaited<ReturnType<typeof setup>>) {
+  const owned = buildEpub({ title: "Owned", authors: ["Someone"] });
+  const id = await app.upload(app.token, [
+    { name: "owned.epub", bytes: owned },
+  ]);
+  const added = await app.request("/api/v1/books", {
+    method: "POST",
+    token: app.token,
+    body: { title: "Owned", authors: ["Someone"], upload: id },
+  });
+  const ownedId = ((await added.json()) as { id: string }).id;
+
+  app.put(
+    "Loose/Dune.epub",
+    buildEpub({
+      title: "Dune",
+      authors: ["Frank Herbert"],
+      cover: { data: await image("png"), type: "image/png" },
+    }),
+  );
+  app.put("Loose/Dune.pdf", pdf);
+  app.put(
+    "Manual.pdf",
+    new TextEncoder().encode("%PDF-1.4\n% manual\n%%EOF\n"),
+  );
+  app.put(
+    "Calibre/J. R. R. Tolkien/The Two Towers (3)/The Two Towers - J. R. R. Tolkien.epub",
+    buildEpub({ title: "Two Towers", authors: ["Tolkien"] }),
+  );
+  app.put(
+    "Calibre/J. R. R. Tolkien/The Two Towers (3)/metadata.opf",
+    calibreOpf,
+  );
+  app.put(
+    "Calibre/J. R. R. Tolkien/The Two Towers (3)/cover.jpg",
+    await image("jpeg", "#204060"),
+  );
+  app.put("Copy of owned.epub", owned);
+  return { ownedId };
+}
+
+describe("the e-book batch of the import folder", () => {
+  it("is for admins", async () => {
+    const app = await setup();
+    await app.request("/api/v1/users", {
+      method: "POST",
+      token: app.token,
+      body: {
+        name: "Ben",
+        email: "ben@example.com",
+        password: "password123",
+        role: "member",
+      },
+    });
+    const { token } = await app.signIn("ben@example.com", "password123");
+    const res = await app.request("/api/v1/uploads/import-batch", {
+      token: token ?? "",
+    });
+    expect(res.status).toBe(403);
+    const post = await app.request("/api/v1/uploads/import-batch", {
+      method: "POST",
+      token: token ?? "",
+      body: { items: [{ key: "x.epub", action: "new" }] },
+    });
+    expect(post.status).toBe(403);
+  });
+
+  it("proposes a book for each group of e-books", async () => {
+    const app = await setup();
+    const { ownedId } = await fill(app);
+    // An audiobook's folder is left to the audiobook import.
+    copyFixture("01 one.mp3", join(app.importDir, "Talking/01 one.mp3"));
+    app.put("Talking/booklet.pdf", pdf);
+    app.put(".hidden/secret.epub", buildEpub({ title: "Hidden" }));
+
+    const items = await app.propose();
+    expect(items.map((item) => [item.key, item.proposal])).toEqual([
+      [
+        "Calibre/J. R. R. Tolkien/The Two Towers (3)/The Two Towers - J. R. R. Tolkien.epub",
+        "new",
+      ],
+      ["Copy of owned.epub", "skip"],
+      ["Loose/Dune.epub", "new"],
+      ["Manual.pdf", "new"],
+    ]);
+    const [calibre, copy, dune, manual] = items;
+    expect(calibre).toMatchObject({
+      fromCalibre: true,
+      book: {
+        title: "The Two Towers",
+        authors: ["J. R. R. Tolkien"],
+        series: { name: "The Lord of the Rings", position: 2 },
+      },
+      files: [{ format: "epub" }],
+    });
+    expect(calibre?.coverUrl).toMatch(
+      /^\/api\/v1\/uploads\/import-batch\/cover/,
+    );
+    expect(copy).toMatchObject({
+      duplicateOf: ownedId,
+      problem: { code: "duplicate_file" },
+    });
+    expect(dune).toMatchObject({
+      fromCalibre: false,
+      book: { title: "Dune", authors: ["Frank Herbert"] },
+      files: [
+        { path: "Loose/Dune.epub", format: "epub" },
+        { path: "Loose/Dune.pdf", format: "pdf" },
+      ],
+    });
+    expect(manual).toMatchObject({
+      book: { title: "Manual", authors: [] },
+      coverUrl: null,
+    });
+
+    const cover = await app.request(calibre?.coverUrl ?? "", {
+      token: app.token,
+    });
+    expect(cover.status).toBe(200);
+    expect(cover.headers.get("content-type")).toBe("image/jpeg");
+  });
+
+  it("proposes to attach files to the book they match", async () => {
+    const app = await setup();
+    const book = bareBook(app.db, {
+      title: "Dune",
+      authors: ["Frank Herbert"],
+    });
+    app.put(
+      "Dune.epub",
+      buildEpub({ title: "Dune", authors: ["Frank Herbert"] }),
+    );
+    const [item] = await app.propose();
+    expect(item).toMatchObject({
+      proposal: "attach",
+      bookId: book,
+      matches: [{ book: { id: book }, reason: "title_author" }],
+    });
+
+    const [result] = await app.apply([
+      { key: "Dune.epub", action: "attach", bookId: book },
+    ]);
+    expect(result).toEqual({ key: "Dune.epub", bookId: book, error: null });
+    expect((await app.getBook(book)).files).toMatchObject([{ format: "epub" }]);
+    expect(existsSync(join(app.importDir, "Dune.epub"))).toBe(false);
+  });
+
+  it("skips a match that has a file of the format already", async () => {
+    const app = await setup();
+    const { ownedId } = await fill(app);
+    app.put(
+      "Owned.epub",
+      buildEpub({ title: "Owned", authors: ["Someone"], language: "de" }),
+    );
+    const item = (await app.propose()).find((i) => i.key === "Owned.epub");
+    expect(item).toMatchObject({
+      proposal: "skip",
+      bookId: null,
+      matches: [{ book: { id: ownedId } }],
+      problem: { code: "format_exists" },
+    });
+  });
+
+  it("adds new books with their files and empties the import folder", async () => {
+    const app = await setup();
+    await fill(app);
+    const calibreKey =
+      "Calibre/J. R. R. Tolkien/The Two Towers (3)/The Two Towers - J. R. R. Tolkien.epub";
+    const results = await app.apply([
+      { key: calibreKey, action: "new" },
+      { key: "Loose/Dune.epub", action: "new" },
+    ]);
+    expect(results.map((r) => r.error)).toEqual([null, null]);
+    const [towers, dune] = results.map((r) => r.bookId ?? "");
+
+    const two = await app.getBook(towers ?? "");
+    expect(two).toMatchObject({
+      title: "The Two Towers",
+      authors: ["J. R. R. Tolkien"],
+      language: "en",
+      publishedYear: 1954,
+      series: {
+        name: "The Lord of the Rings",
+        books: [{ id: towers, position: 2 }],
+      },
+      files: [{ format: "epub" }],
+    });
+    expect(two.coverUrl).not.toBeNull();
+    // Calibre's folders go with the book; the library's own files stay.
+    expect(existsSync(join(app.importDir, "Calibre"))).toBe(false);
+
+    const both = await app.getBook(dune ?? "");
+    expect(both.files.map((f) => f.format).sort()).toEqual(["epub", "pdf"]);
+    expect(both.coverUrl).not.toBeNull();
+    expect(existsSync(join(app.importDir, "Loose"))).toBe(false);
+
+    expect((await app.propose()).map((i) => i.key)).toEqual([
+      "Copy of owned.epub",
+      "Manual.pdf",
+    ]);
+  });
+
+  it("leaves what fails in the import folder, with its reason", async () => {
+    const app = await setup();
+    await fill(app);
+    app.put("Broken.epub", "not an e-book at all");
+    const [broken] = (await app.propose()).filter(
+      (i) => i.key === "Broken.epub",
+    );
+    expect(broken).toMatchObject({
+      proposal: "skip",
+      files: [{ path: "Broken.epub", format: null }],
+      problem: { code: "unsupported_file" },
+    });
+
+    const results = await app.apply([
+      { key: "Copy of owned.epub", action: "new" },
+      { key: "Broken.epub", action: "new" },
+      { key: "Gone.epub", action: "new" },
+      { key: "Manual.pdf", action: "new" },
+    ]);
+    expect(results.map((r) => [r.key, r.error?.code ?? null])).toEqual([
+      ["Copy of owned.epub", "duplicate_file"],
+      ["Broken.epub", "unsupported_file"],
+      ["Gone.epub", "not_found"],
+      ["Manual.pdf", null],
+    ]);
+    expect(existsSync(join(app.importDir, "Copy of owned.epub"))).toBe(true);
+    expect(existsSync(join(app.importDir, "Broken.epub"))).toBe(true);
+    expect(existsSync(join(app.importDir, "Manual.pdf"))).toBe(false);
+
+    const res = await app.request("/api/v1/books?limit=50", {
+      token: app.token,
+    });
+    const titles = (
+      (await res.json()) as { items: { title: string }[] }
+    ).items.map((b) => b.title);
+    expect(titles.sort()).toEqual(["Manual", "Owned"]);
+  });
+});
