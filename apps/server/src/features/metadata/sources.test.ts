@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseRecords } from "./dnb.ts";
+import { answerOf } from "./fixtures/recorded.ts";
 import { parseVolumes } from "./google-books.ts";
 import { parseBook, parseSearch, parseSeries } from "./open-library.ts";
 
@@ -12,7 +13,10 @@ const json = (name: string) => JSON.parse(fixture(name));
 describe("Open Library", () => {
   it("parses a Books API record", () => {
     expect(
-      parseBook(json("openlibrary-isbn-9780140328721.json"), "9780140328721"),
+      parseBook(
+        answerOf(json("openlibrary-isbn-9780140328721.json")),
+        "9780140328721",
+      ),
     ).toEqual({
       isbn13: "9780140328721",
       title: "Fantastic Mr. Fox",
@@ -38,8 +42,7 @@ describe("Open Library", () => {
       },
     };
     expect(
-      parseBook({ records: { "/books/OL1M": record } }, "9780060883287")
-        ?.coverUrl,
+      parseBook({ book: record.data, edition: {} }, "9780060883287")?.coverUrl,
     ).toBeNull();
     expect(
       parseSearch({ docs: [{ title: "One Hundred Years", cover_i: -1 }] })[0]
@@ -49,7 +52,7 @@ describe("Open Library", () => {
 
   it("takes the subjects as categories", () => {
     const book = parseBook(
-      json("openlibrary-isbn-9781640973985.json"),
+      answerOf(json("openlibrary-isbn-9781640973985.json")),
       "9781640973985",
     );
     expect(book?.categories).toEqual(["Travel"]);
@@ -57,7 +60,7 @@ describe("Open Library", () => {
 
   it("takes the edition's physical format as a binding statement", () => {
     const book = parseBook(
-      json("openlibrary-isbn-9783442774241.json"),
+      answerOf(json("openlibrary-isbn-9783442774241.json")),
       "9783442774241",
     );
     expect(book?.bindings).toEqual(["Taschenbuch"]);
@@ -66,14 +69,7 @@ describe("Open Library", () => {
   it("extracts series name and optional position from the edition", () => {
     const withSeries = (series: string[]) =>
       parseBook(
-        {
-          records: {
-            "/books/OL1M": {
-              data: { title: "Chamber of Secrets" },
-              details: { details: { series } },
-            },
-          },
-        },
+        { book: { title: "Chamber of Secrets" }, edition: { series } },
         "9780747538493",
       )?.series;
 
@@ -109,7 +105,9 @@ describe("Open Library", () => {
   });
 
   it("returns null for an unknown ISBN", () => {
-    expect(parseBook([], "9780000000002")).toBeNull();
+    expect(
+      parseBook({ book: undefined, edition: {} }, "9780000000002"),
+    ).toBeNull();
   });
 
   it("parses search results from their best-matching edition", () => {

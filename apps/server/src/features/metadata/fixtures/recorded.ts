@@ -1,11 +1,35 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { IsbnAnswer } from "../open-library.ts";
 import type { SourceName } from "../source.ts";
 
 const read = (name: string) => {
   const file = join(import.meta.dirname, name);
   return existsSync(file) ? readFileSync(file, "utf8") : null;
 };
+
+type ReadApiRecording =
+  | {
+      records?: Record<
+        string,
+        {
+          data?: IsbnAnswer["book"];
+          details?: { details?: IsbnAnswer["edition"] };
+        }
+      >;
+    }
+  | [];
+
+/**
+ * Open Library's answers about an ISBN, from a recording of its Read API,
+ * which holds the Books API's `data` and the edition record together.
+ */
+export function answerOf(recording: ReadApiRecording): IsbnAnswer {
+  const record = Array.isArray(recording)
+    ? undefined
+    : Object.values(recording.records ?? {})[0];
+  return { book: record?.data, edition: record?.details?.details ?? {} };
+}
 
 /** The ISBNs the DNB cover service had an image for when recorded. */
 export const dnbCoverIsbns = [
@@ -34,6 +58,24 @@ export function recordedResponse(url: URL) {
   // Only digits reach the file name.
   const isbn = (value: string | undefined) =>
     value && /^\d{13}$/.test(value) ? value : "unknown";
+  // Open Library's Books API and edition records, from the Read API's recording.
+  const bibkey = params.get("bibkeys");
+  const editionIsbn = /\/isbn\/([^/]+)\.json$/.exec(url.pathname)?.[1];
+  if (url.pathname.endsWith("/api/books") || editionIsbn) {
+    const recording = read(
+      `openlibrary-isbn-${isbn(editionIsbn ?? bibkey?.replace(/^ISBN:/, ""))}.json`,
+    );
+    const { book, edition } = answerOf(recording ? JSON.parse(recording) : []);
+    const found = editionIsbn ? book !== undefined : true;
+    return {
+      source: "openlibrary" as SourceName,
+      status: found ? 200 : 404,
+      body: JSON.stringify(
+        editionIsbn ? edition : book && bibkey ? { [bibkey]: book } : {},
+      ),
+      contentType: "application/json",
+    };
+  }
   const [source, file, fallback, contentType]: [
     SourceName,
     string,
@@ -59,11 +101,9 @@ export function recordedResponse(url: URL) {
         ]
       : [
           "openlibrary",
-          url.pathname.includes("/api/volumes/brief/isbn/")
-            ? `openlibrary-isbn-${isbn(url.pathname.split("/").at(-1)?.replace(".json", ""))}.json`
-            : params.get("q")?.startsWith("isbn:")
-              ? `openlibrary-work-${isbn(params.get("q")?.slice(5))}.json`
-              : "openlibrary-search.json",
+          params.get("q")?.startsWith("isbn:")
+            ? `openlibrary-work-${isbn(params.get("q")?.slice(5))}.json`
+            : "openlibrary-search.json",
           "openlibrary-empty.json",
           "application/json",
         ];

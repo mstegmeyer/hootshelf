@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { get } from "./source.ts";
 
-const url = new URL("https://openlibrary.org/api/volumes/brief/isbn/1.json");
+const url = new URL("https://openlibrary.org/isbn/9780140328721.json");
 const timeout = () =>
   Promise.reject(
     new DOMException(

@@ -7,7 +7,7 @@ import type { SourceName } from "./source.ts";
 
 /**
  * Replaces fetch with the recorded responses of the three services and returns
- * the catalogues asked, leaving out the DNB cover checks. `dnbCover` replaces
+ * the catalogues asked, each once, leaving out the DNB cover checks. `dnbCover` replaces
  * the cover service's answer.
  */
 function stubSources(
@@ -20,7 +20,11 @@ function stubSources(
     vi.fn(async (input: URL, init?: RequestInit) => {
       const url = new URL(input);
       const { source, status, body, contentType } = recordedResponse(url);
-      if (init?.method !== "HEAD") asked.push(source);
+      // Each source once, in the order first asked; Open Library takes two
+      // requests, and a failing one is asked again.
+      if (init?.method !== "HEAD" && !asked.includes(source)) {
+        asked.push(source);
+      }
       if (failing.includes(source)) throw new TypeError("fetch failed");
       if (dnbCover && init?.method === "HEAD") return dnbCover();
       return new Response(body, {
@@ -93,14 +97,11 @@ describe("ISBN lookup", () => {
       vi.fn(async (input: URL) => {
         const url = new URL(String(input));
         if (url.hostname.includes("openlibrary")) {
-          return Response.json({
-            records: {
-              "/books/OL1M": {
-                data: { title: "Chamber of Secrets" },
-                details: { details: { series: ["harry potter #2"] } },
-              },
-            },
-          });
+          return Response.json(
+            url.pathname.startsWith("/isbn/")
+              ? { series: ["harry potter #2"] }
+              : { "ISBN:9780747538493": { title: "Chamber of Secrets" } },
+          );
         }
         return Response.json({});
       }),
