@@ -35,6 +35,7 @@ export type EpubMetadata = {
   isbns: string[];
   description: string | null;
   publishedYear: number | null;
+  series: { name: string; position: number | null } | null;
   cover: Uint8Array | null;
   isProtected: boolean;
   /** Characters of text in the reading order; null when copy-protected. */
@@ -222,10 +223,62 @@ function countCharacters(epub: Epub) {
   return characters;
 }
 
-/** Reads what the package document says about the book. */
-export function readEpub(bytes: Uint8Array): EpubMetadata {
-  const epub = open(bytes);
-  const metadata = metadataOf(epub.opf);
+/** What a package document says about the book, apart from the cover. */
+export type PackageMetadata = Omit<
+  EpubMetadata,
+  "cover" | "isProtected" | "characters"
+>;
+
+/** A series position as written, when it is one the library takes. */
+function positionOf(text: string | null | undefined) {
+  if (!text?.trim()) return null;
+  const value = Number(text);
+  return Number.isFinite(value) && value >= 0 && value <= 10_000 ? value : null;
+}
+
+/**
+ * The series by Calibre's metas, which it also writes into EPUBs, else by an
+ * EPUB 3 collection of type series (or of no type).
+ */
+function seriesOf(metas: Element[]): PackageMetadata["series"] {
+  const named = (name: string) =>
+    metas
+      .find((meta) => meta.getAttribute("name") === name)
+      ?.getAttribute("content")
+      ?.replace(/\s+/g, " ")
+      .trim();
+  const calibre = named("calibre:series");
+  if (calibre) {
+    return {
+      name: calibre,
+      position: positionOf(named("calibre:series_index")),
+    };
+  }
+  const refining = (id: string | null, property: string) =>
+    metas.find(
+      (meta) =>
+        id &&
+        meta.getAttribute("refines") === `#${id}` &&
+        meta.getAttribute("property") === property,
+    )?.textContent;
+  for (const collection of metas.filter(
+    (meta) => meta.getAttribute("property") === "belongs-to-collection",
+  )) {
+    const id = collection.getAttribute("id");
+    const type = refining(id, "collection-type")?.trim();
+    const name = textOf(collection);
+    if (!name || (type && type !== "series")) continue;
+    return { name, position: positionOf(refining(id, "group-position")) };
+  }
+  return null;
+}
+
+/** Calibre writes the year 101 for a book without a date. */
+const plausibleYear = (year: number | null) =>
+  year !== null && year >= 1000 ? year : null;
+
+function packageMetadata(opf: Document): PackageMetadata {
+  const metadata = metadataOf(opf);
   const dc = (name: string) => elements(metadata, ns.dc, name);
   const metas = elements(metadata, ns.opf, "meta");
 
@@ -236,16 +289,6 @@ export function readEpub(bytes: Uint8Array): EpubMetadata {
       ),
     )
     .filter((isbn) => isbn !== null);
-
-  const item = coverItem(epub.opf);
-  const href = item?.getAttribute("href");
-  const coverPath = href ? resolve(epub, href) : undefined;
-  const cover =
-    coverPath &&
-    item?.getAttribute("media-type")?.startsWith("image/") &&
-    !epub.encrypted.has(coverPath)
-      ? (epub.entries.get(coverPath)?.data ?? null)
-      : null;
 
   return {
     title: textOf(dc("title")[0]),
@@ -261,7 +304,46 @@ export function readEpub(bytes: Uint8Array): EpubMetadata {
         ?.replace(/<[^>]*>/g, " ")
         .replace(/\s+/g, " ")
         .trim() || null,
-    publishedYear: yearOf(textOf(dc("date")[0]) ?? undefined),
+    publishedYear: plausibleYear(yearOf(textOf(dc("date")[0]) ?? undefined)),
+    series: seriesOf(metas),
+  };
+}
+
+/**
+ * Reads a package document on its own, such as the `metadata.opf` Calibre
+ * keeps beside a book's files.
+ */
+export function readOpf(bytes: Uint8Array): PackageMetadata {
+  try {
+    const opf = parseXml(bytes);
+    if (!elements(opf, ns.opf, "metadata")[0]) {
+      throw new EpubError("No metadata in the package document");
+    }
+    return packageMetadata(opf);
+  } catch (error) {
+    if (error instanceof EpubError) throw error;
+    throw new EpubError(
+      `Unreadable package document: ${(error as Error).message}`,
+    );
+  }
+}
+
+/** Reads what the package document says about the book. */
+export function readEpub(bytes: Uint8Array): EpubMetadata {
+  const epub = open(bytes);
+
+  const item = coverItem(epub.opf);
+  const href = item?.getAttribute("href");
+  const coverPath = href ? resolve(epub, href) : undefined;
+  const cover =
+    coverPath &&
+    item?.getAttribute("media-type")?.startsWith("image/") &&
+    !epub.encrypted.has(coverPath)
+      ? (epub.entries.get(coverPath)?.data ?? null)
+      : null;
+
+  return {
+    ...packageMetadata(epub.opf),
     cover,
     isProtected: epub.isProtected,
     characters: epub.isProtected ? null : countCharacters(epub),
