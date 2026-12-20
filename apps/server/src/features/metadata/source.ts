@@ -37,11 +37,45 @@ export type Source = {
 export const userAgent = `Hootshelf/${version}`;
 export const timeoutMs = 5000;
 
+/** The pause before asking a source again. */
+export const retryDelayMs = 500;
+
+/** An answer that may be different a moment later. */
+const mayPass = (status: number) =>
+  status === 408 || status === 429 || status >= 500;
+
+const pause = () =>
+  new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+
+/**
+ * Fetches from a catalogue or its image host. They, Open Library above all,
+ * now and then stall for half a minute or refuse for a moment, while the next
+ * request answers at once; so a timeout, a network error, or a 408, 429 or
+ * 5xx is asked once more after a short pause.
+ */
+export async function fetchFromSource(url: URL, init: RequestInit = {}) {
+  const ask = () =>
+    fetch(url, {
+      ...init,
+      headers: { "user-agent": userAgent },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  let res: Response;
+  try {
+    res = await ask();
+  } catch {
+    await pause();
+    return ask();
+  }
+  if (!mayPass(res.status)) return res;
+  await res.body?.cancel();
+  await pause();
+  return ask();
+}
+
+/** Asks a source, as `fetchFromSource` does; anything but a 2xx throws. */
 export async function get(url: URL) {
-  const res = await fetch(url, {
-    headers: { "user-agent": userAgent },
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  const res = await fetchFromSource(url);
   // Only the host: the query may carry an API key.
   if (!res.ok) throw new Error(`${url.host} answered ${res.status}`);
   return res;

@@ -2,7 +2,16 @@
 
 Book metadata is looked up in Open Library and the catalogue of the Deutsche
 Nationalbibliothek. Google Books needs an API key and is only asked when one is
-set. The base URLs exist so tests can point the server at a local stub.
+set; without one, a book Open Library does not know, or a moment in which it
+does not answer, leaves an English book without details, so setting a key
+makes lookups much more reliable. The base URLs exist so tests can point the
+server at a local stub.
+
+The catalogues, Open Library above all, now and then take half a minute to
+answer or refuse for a moment. The server waits up to five seconds for each and
+asks once more after a short pause, so a lookup takes at most about eleven
+seconds. "The catalogues cannot be reached" means a source failed twice and no
+other one knew the book.
 
 The cover comes from the first source that has one, in the order the sources
 are asked: the DNB first for ISBNs starting with 978-3, Open Library first for

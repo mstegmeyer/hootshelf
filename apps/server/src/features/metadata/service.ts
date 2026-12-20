@@ -2,7 +2,7 @@ import type { Catalogues } from "../../config.ts";
 import { dnb } from "./dnb.ts";
 import { googleBooks } from "./google-books.ts";
 import { openLibrary } from "./open-library.ts";
-import { type Candidate, type Source, timeoutMs, userAgent } from "./source.ts";
+import { type Candidate, fetchFromSource, type Source } from "./source.ts";
 
 const maxResults = 10;
 const maxCoverBytes = 5 * 1024 * 1024;
@@ -187,11 +187,7 @@ export async function downloadCover(
     if (!isAllowedCoverUrl(catalogues, url)) {
       throw new Error(`Covers are not downloaded from ${url.host}`);
     }
-    const res = await fetch(url, {
-      headers: { "user-agent": userAgent },
-      redirect: "manual",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    const res = await fetchFromSource(url, { redirect: "manual" });
     const location = res.headers.get("location");
     if (res.status >= 300 && res.status < 400 && location) {
       if (redirects >= maxRedirects) throw new Error("Too many redirects");
