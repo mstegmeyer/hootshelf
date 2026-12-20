@@ -2,6 +2,7 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ChevronsUpDown,
+  FolderInput,
   Heart,
   LogOut,
   MapPin,
@@ -55,6 +56,7 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
     "common",
     "account",
     "genres",
+    "imports",
     "support",
   ]);
   const { data: session } = useSuspenseQuery(sessionQuery);
@@ -166,6 +168,14 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
             <Link to="/users">
               <Users aria-hidden size={16} />
               {t("account.users")}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {session?.user.role === "admin" && (
+          <DropdownMenuItem asChild>
+            <Link to="/import">
+              <FolderInput aria-hidden size={16} />
+              {t("imports:menu")}
             </Link>
           </DropdownMenuItem>
         )}

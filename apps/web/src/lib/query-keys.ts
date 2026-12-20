@@ -76,6 +76,7 @@ export const queryKeys = {
   uploads: {
     all: ["uploads"] as const,
     import: () => ["uploads", "import"] as const,
+    batch: () => ["uploads", "batch"] as const,
   },
 
   users: {
