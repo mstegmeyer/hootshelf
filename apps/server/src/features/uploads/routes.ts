@@ -5,9 +5,10 @@ import { binary, errors, fileErrors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { ebookFormats } from "../../db/schema.ts";
 import { listImport } from "../audiobooks/staged.ts";
-import { BookMatch } from "../books/routes.ts";
+import { BookFields, BookMatch } from "../books/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
 import { Candidate } from "../metadata/routes.ts";
+import { sourceNames } from "../metadata/source.ts";
 import { batchCover, importBatch, proposeBatch } from "./batch.ts";
 import { imageTypes } from "./image-type.ts";
 import {
@@ -145,9 +146,36 @@ const BatchItem = z
   })
   .openapi("BatchItem");
 
+const BatchDetails = BookFields.pick({
+  title: true,
+  subtitle: true,
+  authors: true,
+  description: true,
+  pageCount: true,
+  publishedYear: true,
+  language: true,
+  seriesName: true,
+  seriesPosition: true,
+})
+  .extend({
+    coverUrl: z.url().max(2000).nullable().optional().openapi({
+      description:
+        "A lookup's cover, stored in place of the files' own; a cover that cannot be downloaded is skipped",
+    }),
+    sources: z.array(z.enum(sourceNames)).optional(),
+  })
+  .openapi("BatchDetails");
+
 const BatchChoice = z
   .discriminatedUnion("action", [
-    z.object({ key: z.string().min(1), action: z.literal("new") }),
+    z.object({
+      key: z.string().min(1),
+      action: z.literal("new"),
+      details: BatchDetails.optional().openapi({
+        description:
+          "The book's details as the client showed them, such as a lookup's (`GET /metadata/isbn/{isbn}`), in place of what the files say; the ISBNs stay the files'. Without them the files describe the book.",
+      }),
+    }),
     z.object({
       key: z.string().min(1),
       action: z.literal("attach"),

@@ -136,6 +136,9 @@
                 "enum": ["new"],
                 "type": "string"
               },
+              "details": {
+                "$ref": "#/components/schemas/BatchDetails"
+              },
               "key": {
                 "minLength": 1,
                 "type": "string"
@@ -163,6 +166,81 @@
             "type": "object"
           }
         ]
+      },
+      "BatchDetails": {
+        "description": "The book's details as the client showed them, such as a lookup's (`GET /metadata/isbn/{isbn}`), in place of what the files say; the ISBNs stay the files'. Without them the files describe the book.",
+        "properties": {
+          "authors": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "coverUrl": {
+            "description": "A lookup's cover, stored in place of the files' own; a cover that cannot be downloaded is skipped",
+            "format": "uri",
+            "maxLength": 2000,
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 10000,
+            "nullable": true,
+            "type": "string"
+          },
+          "language": {
+            "maxLength": 50,
+            "nullable": true,
+            "type": "string"
+          },
+          "pageCount": {
+            "maximum": 100000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "publishedYear": {
+            "maximum": 9999,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "seriesName": {
+            "description": "Alternative to `seriesId`: finds a series with the same name (ignoring case and accents) or creates it",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "seriesPosition": {
+            "description": "Position in the series (decimals such as `1.5` allowed); cleared when `seriesId` is null",
+            "maximum": 10000,
+            "minimum": 0,
+            "nullable": true,
+            "type": "number"
+          },
+          "sources": {
+            "items": {
+              "enum": ["openlibrary", "googlebooks", "dnb", "epub"],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subtitle": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["title"],
+        "type": "object"
       },
       "BatchItem": {
         "properties": {

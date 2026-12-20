@@ -83,7 +83,10 @@ async function setup() {
   const getBook = async (id: string) =>
     (await (await app.request(`/api/v1/books/${id}`, { token })).json()) as {
       title: string;
+      subtitle: string | null;
       authors: string[];
+      pageCount: number | null;
+      sources: string[];
       language: string | null;
       publishedYear: number | null;
       coverUrl: string | null;
@@ -294,6 +297,65 @@ describe("the e-book batch of the import folder", () => {
       "Copy of owned.epub",
       "Manual.pdf",
     ]);
+  });
+
+  it("adds a new book with the details the client sends", async () => {
+    const app = await setup();
+    await fill(app);
+    const cover = await image("jpeg", "#a03020");
+    vi.stubGlobal("fetch", async (input: string | URL | Request) =>
+      String(input instanceof Request ? input.url : input).startsWith(
+        "https://covers.openlibrary.org/",
+      )
+        ? new Response(cover, { headers: { "content-type": "image/jpeg" } })
+        : new Response(null, { status: 404 }),
+    );
+    const key =
+      "Calibre/J. R. R. Tolkien/The Two Towers (3)/The Two Towers - J. R. R. Tolkien.epub";
+    const [result] = await app.apply([
+      {
+        key,
+        action: "new",
+        details: {
+          title: "The Two Towers",
+          subtitle: "Being the Second Part of The Lord of the Rings",
+          authors: ["John Ronald Reuel Tolkien"],
+          pageCount: 352,
+          publishedYear: 1954,
+          seriesName: "The Lord of the Rings",
+          seriesPosition: 2,
+          coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg",
+          sources: ["openlibrary"],
+        },
+      },
+    ]);
+    expect(result?.error).toBeNull();
+    const book = await app.getBook(result?.bookId ?? "");
+    expect(book).toMatchObject({
+      title: "The Two Towers",
+      subtitle: "Being the Second Part of The Lord of the Rings",
+      authors: ["John Ronald Reuel Tolkien"],
+      pageCount: 352,
+      language: null,
+      sources: ["openlibrary"],
+      series: { name: "The Lord of the Rings" },
+      files: [{ format: "epub" }],
+    });
+    expect(book.coverUrl).not.toBeNull();
+    expect(existsSync(join(app.importDir, "Calibre"))).toBe(false);
+  });
+
+  it("refuses details without a title", async () => {
+    const app = await setup();
+    await fill(app);
+    const res = await app.request("/api/v1/uploads/import-batch", {
+      method: "POST",
+      token: app.token,
+      body: {
+        items: [{ key: "Manual.pdf", action: "new", details: { title: " " } }],
+      },
+    });
+    expect(res.status).toBe(400);
   });
 
   it("leaves what fails in the import folder, with its reason", async () => {

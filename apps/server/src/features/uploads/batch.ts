@@ -26,7 +26,7 @@ import {
   bookWithFile,
 } from "../files/common.ts";
 import { downloadCover, lookupIsbn } from "../metadata/service.ts";
-import type { Candidate } from "../metadata/source.ts";
+import type { Candidate, SourceName } from "../metadata/source.ts";
 import { imageTypeOf } from "./image-type.ts";
 
 // E-books in the import folder, added many at once. A folder with a
@@ -338,8 +338,27 @@ async function removeImported(
   }
 }
 
+/**
+ * A new book's details as the client showed them, such as what the catalogues
+ * say about its ISBN; they take the place of what the files say.
+ */
+export type BatchDetails = {
+  title: string;
+  subtitle?: string | null;
+  authors?: string[];
+  description?: string | null;
+  pageCount?: number | null;
+  publishedYear?: number | null;
+  language?: string | null;
+  seriesName?: string;
+  seriesPosition?: number | null;
+  /** A cover found by a lookup; downloaded in place of the files' own. */
+  coverUrl?: string | null;
+  sources?: SourceName[];
+};
+
 export type BatchChoice =
-  | { key: string; action: "new" }
+  | { key: string; action: "new"; details?: BatchDetails }
   | { key: string; action: "attach"; bookId: string };
 
 /**
@@ -378,8 +397,9 @@ async function storeCoverFrom(
 }
 
 /**
- * Adds one group of the import folder: as a new book, described by its files
- * and completed by a catalogue lookup of their ISBN, or to a book of the
+ * Adds one group of the import folder: as a new book, described by the
+ * details the client sends, else by its files completed by a catalogue
+ * lookup of their ISBN, or to a book of the
  * library. Each file goes in on its own and leaves the import folder once it
  * is stored; a file that fails stays there. Returns the book's id.
  */
@@ -401,6 +421,20 @@ export async function importGroup(
     bookId = findBook(db, choice.bookId).id;
     for (const { staged } of read.files) {
       assertFormatFree(db, bookId, staged.format);
+    }
+  } else if (choice.details) {
+    const { coverUrl, sources, ...details } = choice.details;
+    bookId = createBook(
+      db,
+      userId,
+      { ...details, isbns: bookOf(group, read).isbns, sources: sources ?? [] },
+      clock,
+    );
+    if (coverUrl) await storeCoverFrom(deps, bookId, { url: coverUrl });
+    if (group.cover && !findBook(db, bookId).coverPath) {
+      await storeCoverFrom(deps, bookId, {
+        file: join(paths.importDir, group.cover),
+      });
     }
   } else {
     const book = bookOf(group, read);
