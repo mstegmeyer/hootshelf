@@ -1194,6 +1194,114 @@
         "required": ["id", "key", "name"],
         "type": "object"
       },
+      "GoalPace": {
+        "oneOf": [
+          {
+            "properties": {
+              "status": {
+                "enum": ["reached"],
+                "type": "string"
+              }
+            },
+            "required": ["status"],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "by": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "status": {
+                "enum": ["ahead"],
+                "type": "string"
+              }
+            },
+            "required": ["status", "by"],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "by": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "status": {
+                "enum": ["behind"],
+                "type": "string"
+              }
+            },
+            "required": ["status", "by"],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "status": {
+                "enum": ["on_track"],
+                "type": "string"
+              }
+            },
+            "required": ["status"],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "by": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "status": {
+                "enum": ["missed"],
+                "type": "string"
+              }
+            },
+            "required": ["status", "by"],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "status": {
+                "enum": ["upcoming"],
+                "type": "string"
+              }
+            },
+            "required": ["status"],
+            "type": "object"
+          }
+        ]
+      },
+      "GoalProgress": {
+        "description": "The person's yearly reading goal and progress when `userId` is given; null when unset or in the household view",
+        "nullable": true,
+        "properties": {
+          "books": {
+            "$ref": "#/components/schemas/GoalTarget"
+          },
+          "pages": {
+            "$ref": "#/components/schemas/GoalTarget"
+          }
+        },
+        "required": ["books", "pages"],
+        "type": "object"
+      },
+      "GoalTarget": {
+        "nullable": true,
+        "properties": {
+          "current": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pace": {
+            "$ref": "#/components/schemas/GoalPace"
+          },
+          "target": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": ["target", "current", "pace"],
+        "type": "object"
+      },
       "HouseholdReading": {
         "properties": {
           "endedOn": {
@@ -1511,6 +1619,31 @@
         "required": ["id", "parentId", "name", "path", "bookCount"],
         "type": "object"
       },
+      "MemberGoal": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/GoalProgress"
+          },
+          {
+            "properties": {
+              "user": {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "type": "object"
+              }
+            },
+            "required": ["user"],
+            "type": "object"
+          }
+        ]
+      },
       "MetadataCandidate": {
         "description": "For an EPUB, the metadata inside the file completed by a catalogue lookup of its ISBN; null when it has no title, and for a PDF. Its `coverUrl` is only the lookup's.",
         "nullable": true,
@@ -1735,6 +1868,26 @@
           }
         },
         "required": ["current", "earlier", "onWishlist"],
+        "type": "object"
+      },
+      "ReadingGoal": {
+        "nullable": true,
+        "properties": {
+          "books": {
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "pages": {
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "year": {
+            "type": "integer"
+          }
+        },
+        "required": ["year", "books", "pages"],
         "type": "object"
       },
       "ReadingImportApplyResult": {
@@ -2292,6 +2445,16 @@
             },
             "type": "array"
           },
+          "goal": {
+            "$ref": "#/components/schemas/GoalProgress"
+          },
+          "memberGoals": {
+            "description": "In the household view, each member who has set a goal for the year, sorted by name; empty when `userId` is given",
+            "items": {
+              "$ref": "#/components/schemas/MemberGoal"
+            },
+            "type": "array"
+          },
           "notInLibrary": {
             "description": "Books finished this year that the household owns neither a copy nor a file (e-book or audiobook) of",
             "type": "integer"
@@ -2333,7 +2496,7 @@
             "type": "integer"
           },
           "years": {
-            "description": "Years with finished reads or progress",
+            "description": "Years with finished reads, progress or a reading goal",
             "items": {
               "type": "integer"
             },
@@ -2356,7 +2519,9 @@
           "booksPerYear",
           "undated",
           "allTime",
-          "years"
+          "years",
+          "goal",
+          "memberGoals"
         ],
         "type": "object"
       },
@@ -10903,6 +11068,270 @@
           }
         },
         "summary": "Books finished in a month",
+        "tags": ["Statistics"]
+      }
+    },
+    "/api/v1/statistics/goals/{year}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 0,
+              "nullable": true,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Goal removed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Remove the signed-in user's reading goal for a year",
+        "tags": ["Statistics"]
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 0,
+              "nullable": true,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "goal": {
+                      "$ref": "#/components/schemas/ReadingGoal"
+                    }
+                  },
+                  "required": ["goal"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The goal, or null when unset"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "The signed-in user's reading goal for a year",
+        "tags": ["Statistics"]
+      },
+      "put": {
+        "description": "Sets a target of books, pages, or both. At least one target must be non-null.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 0,
+              "nullable": true,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "books": {
+                    "maximum": 10000,
+                    "minimum": 1,
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "pages": {
+                    "maximum": 10000000,
+                    "minimum": 1,
+                    "nullable": true,
+                    "type": "integer"
+                  }
+                },
+                "required": ["books", "pages"],
+                "type": "object"
+              }
+            }
+          },
+          "description": "The goal targets"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingGoal"
+                }
+              }
+            },
+            "description": "The saved goal"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Set or change the signed-in user's reading goal for a year",
         "tags": ["Statistics"]
       }
     },

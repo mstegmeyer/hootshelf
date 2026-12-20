@@ -473,9 +473,38 @@ describe("sync", () => {
     });
   });
 
+  describe("format 6", () => {
+    it("sends yearly reading goals and leaves earlier formats without them", async () => {
+      const { call, pull } = await setup();
+      const res = await call("/statistics/goals/2027", "PUT", {
+        books: 24,
+        pages: 8000,
+      });
+      expect(res.status).toBe(200);
+
+      const { format, tables } = await pull(undefined, 6);
+      expect(format).toBe(6);
+      expect(tables.readingGoal?.columns).toEqual([
+        "id",
+        "userId",
+        "year",
+        "books",
+        "pages",
+      ]);
+      expect(records(tables.readingGoal)).toMatchObject([
+        { year: 2027, books: 24, pages: 8000 },
+      ]);
+
+      for (const older of [3, 4, 5]) {
+        const pulled = await pull(undefined, older);
+        expect(pulled.tables.readingGoal).toBeUndefined();
+      }
+    });
+  });
+
   it("refuses formats 1, 2 and any other format it does not know", async () => {
     const { call } = await setup();
-    for (const format of [1, 2, 6]) {
+    for (const format of [1, 2, 7]) {
       const res = await call("/sync/pull", "POST", { format });
       expect(res.status, `format ${format}`).toBe(400);
       expect(res.body).toMatchObject({

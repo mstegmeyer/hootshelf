@@ -17,6 +17,7 @@ import {
   location,
   meta,
   reading,
+  readingGoal,
   readingPosition,
   readingProgress,
   series,
@@ -154,35 +155,48 @@ const format4: Projection = {
   ]),
 };
 
+const format5: Projection = {
+  ...format4,
+  series: exported(series, ["id", "name", "foldedName", "createdAt"]),
+  book: exported(book, [
+    "id",
+    "title",
+    "subtitle",
+    "authors",
+    "sortAs",
+    "foldedTitle",
+    "foldedSortKey",
+    "foldedSearchText",
+    "description",
+    "pageCount",
+    "duration",
+    "publishedYear",
+    "language",
+    "coverPath",
+    "sources",
+    "genreId",
+    "seriesId",
+    "seriesPosition",
+    "createdAt",
+    "createdBy",
+  ]),
+};
+
 export const formats: Record<number, Projection> = {
   3: format3,
   // Adds the reading's rating and note.
   4: format4,
   // Adds series and each book's series link and position.
-  5: {
-    ...format4,
-    series: exported(series, ["id", "name", "foldedName", "createdAt"]),
-    book: exported(book, [
+  5: format5,
+  // Adds yearly reading goals.
+  6: {
+    ...format5,
+    readingGoal: exported(readingGoal, [
       "id",
-      "title",
-      "subtitle",
-      "authors",
-      "sortAs",
-      "foldedTitle",
-      "foldedSortKey",
-      "foldedSearchText",
-      "description",
-      "pageCount",
-      "duration",
-      "publishedYear",
-      "language",
-      "coverPath",
-      "sources",
-      "genreId",
-      "seriesId",
-      "seriesPosition",
-      "createdAt",
-      "createdBy",
+      "userId",
+      "year",
+      "books",
+      "pages",
     ]),
   },
 };

@@ -1,8 +1,67 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { maxGoalBooks, maxGoalPages } from "@hootshelf/core";
 import { errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { GenreRef } from "../genres/routes.ts";
-import { finishedInMonth, listMembers, statistics } from "./service.ts";
+import {
+  deleteGoal,
+  finishedInMonth,
+  getGoal,
+  listMembers,
+  setGoal,
+  statistics,
+} from "./service.ts";
+
+const YearParam = z.object({
+  year: z.coerce.number().int().min(0).max(9999),
+});
+
+const GoalPace = z
+  .discriminatedUnion("status", [
+    z.object({ status: z.literal("reached") }),
+    z.object({ status: z.literal("ahead"), by: z.number().int().min(1) }),
+    z.object({ status: z.literal("behind"), by: z.number().int().min(1) }),
+    z.object({ status: z.literal("on_track") }),
+    z.object({ status: z.literal("missed"), by: z.number().int().min(1) }),
+    z.object({ status: z.literal("upcoming") }),
+  ])
+  .openapi("GoalPace");
+
+const GoalTarget = z
+  .object({
+    target: z.number().int().min(1),
+    current: z.number().int().min(0),
+    pace: GoalPace,
+  })
+  .openapi("GoalTarget");
+
+const GoalProgress = z
+  .object({
+    books: GoalTarget.nullable(),
+    pages: GoalTarget.nullable(),
+  })
+  .openapi("GoalProgress");
+
+const MemberGoal = GoalProgress.extend({
+  user: z.object({ id: z.string(), name: z.string() }),
+}).openapi("MemberGoal");
+
+const ReadingGoal = z
+  .object({
+    year: z.number().int(),
+    books: z.number().int().min(1).nullable(),
+    pages: z.number().int().min(1).nullable(),
+  })
+  .openapi("ReadingGoal");
+
+const SetGoalBody = z
+  .object({
+    books: z.number().int().min(1).max(maxGoalBooks).nullable(),
+    pages: z.number().int().min(1).max(maxGoalPages).nullable(),
+  })
+  .refine((body) => body.books !== null || body.pages !== null, {
+    message: "Set a books target, a pages target, or both",
+  });
 
 const Months = z.array(z.number().int()).length(12).openapi({
   description: "January to December",
@@ -48,7 +107,15 @@ const Statistics = z
     }),
     allTime: z.number().int().openapi({ description: "All finished reads" }),
     years: z.array(z.number().int()).openapi({
-      description: "Years with finished reads or progress",
+      description: "Years with finished reads, progress or a reading goal",
+    }),
+    goal: GoalProgress.nullable().openapi({
+      description:
+        "The person's yearly reading goal and progress when `userId` is given; null when unset or in the household view",
+    }),
+    memberGoals: z.array(MemberGoal).openapi({
+      description:
+        "In the household view, each member who has set a goal for the year, sorted by name; empty when `userId` is given",
     }),
   })
   .openapi("Statistics");
@@ -147,4 +214,65 @@ export const statisticsRoutes = createRouter()
       },
     }),
     (c) => c.json({ items: listMembers(c.var.db) }, 200),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/goals/{year}",
+      tags: ["Statistics"],
+      summary: "The signed-in user's reading goal for a year",
+      request: { params: YearParam },
+      responses: {
+        200: json(
+          z.object({ goal: ReadingGoal.nullable() }),
+          "The goal, or null when unset",
+        ),
+        ...errors,
+      },
+    }),
+    (c) => {
+      const { year } = c.req.valid("param");
+      return c.json({ goal: getGoal(c.var.db, c.var.user.id, year) }, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "put",
+      path: "/goals/{year}",
+      tags: ["Statistics"],
+      summary: "Set or change the signed-in user's reading goal for a year",
+      description:
+        "Sets a target of books, pages, or both. At least one target must be non-null.",
+      request: {
+        params: YearParam,
+        body: json(SetGoalBody, "The goal targets"),
+      },
+      responses: {
+        200: json(ReadingGoal, "The saved goal"),
+        ...errors,
+      },
+    }),
+    (c) => {
+      const { year } = c.req.valid("param");
+      const body = c.req.valid("json");
+      return c.json(setGoal(c.var.db, c.var.user.id, year, body), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "delete",
+      path: "/goals/{year}",
+      tags: ["Statistics"],
+      summary: "Remove the signed-in user's reading goal for a year",
+      request: { params: YearParam },
+      responses: {
+        204: { description: "Goal removed" },
+        ...errors,
+      },
+    }),
+    (c) => {
+      const { year } = c.req.valid("param");
+      deleteGoal(c.var.db, c.var.user.id, year);
+      return c.body(null, 204);
+    },
   );
