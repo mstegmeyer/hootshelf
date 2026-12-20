@@ -37,6 +37,7 @@ import {
   type LocalDb,
   loan,
   reading,
+  readingGoal,
   readingProgress,
 } from "./schema.ts";
 import { latestEntry } from "./share.ts";
@@ -426,6 +427,24 @@ function applyRemove(db: LocalDb, { intent }: Of<"remove">) {
   }
 }
 
+function applyGoal(db: LocalDb, { intent, userId }: Of<"goal">) {
+  db.delete(readingGoal)
+    .where(
+      and(eq(readingGoal.userId, userId), eq(readingGoal.year, intent.year)),
+    )
+    .run();
+  if (intent.books === null && intent.pages === null) return;
+  db.insert(readingGoal)
+    .values({
+      id: intent.id,
+      userId,
+      year: intent.year,
+      books: intent.books,
+      pages: intent.pages,
+    })
+    .run();
+}
+
 /** Applies a queued change to the local copy as the server would. */
 export function applyChange(db: LocalDb, change: Change) {
   switch (change.kind) {
@@ -447,6 +466,8 @@ export function applyChange(db: LocalDb, change: Change) {
       return applyPageCount(db, change);
     case "remove":
       return applyRemove(db, change);
+    case "goal":
+      return applyGoal(db, change);
     default: {
       const unhandled: never = change;
       return unhandled;

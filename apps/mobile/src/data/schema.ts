@@ -212,7 +212,19 @@ export const readingProgress = sqliteTable(
   (t) => [index("reading_progress_reading_id_idx").on(t.readingId, t.date)],
 );
 
-/** The local table for each table of sync format 5, by its name in a pull. */
+export const readingGoal = sqliteTable(
+  "reading_goal",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    year: integer("year").notNull(),
+    books: integer("books"),
+    pages: integer("pages"),
+  },
+  (t) => [index("reading_goal_user_year_idx").on(t.userId, t.year)],
+);
+
+/** The local table for each table of sync format 6, by its name in a pull. */
 export const syncedTables = {
   member,
   genre,
@@ -228,6 +240,7 @@ export const syncedTables = {
   loan,
   reading,
   readingProgress,
+  readingGoal,
 };
 
 /** The hash of each synced table as of the last pull that sent it. */
@@ -252,7 +265,8 @@ export type ChangeKind =
   | "lend"
   | "return"
   | "pageCount"
-  | "remove";
+  | "remove"
+  | "goal";
 
 /**
  * Changes made on the phone that the server has not accepted yet, sent in

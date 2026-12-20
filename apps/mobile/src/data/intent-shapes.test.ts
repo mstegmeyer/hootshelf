@@ -9,7 +9,9 @@ import {
   logProgress,
   logProgressInEdition,
   removeBooks,
+  removeReadingGoal,
   returnLoan,
+  setReadingGoal,
   setReadingStatus,
   setReview,
   undoFinishBook,
@@ -110,6 +112,10 @@ const samples: Record<keyof Intents, (h: Household) => Promise<void>> = {
   },
   remove: async (h) => {
     removeBooks(h.db, h.actor, { bookIds: [h.extra.spare] });
+  },
+  goal: async (h) => {
+    setReadingGoal(h.db, h.actor, { year: 2027, books: 24, pages: 8000 });
+    removeReadingGoal(h.db, h.actor, { year: 2026 });
   },
 };
 

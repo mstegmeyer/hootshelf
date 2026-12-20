@@ -246,3 +246,29 @@ remove
     "count": 1
   }
 }
+
+goal
+{
+  "intent": {
+    "year": 2027,
+    "books": 24,
+    "pages": 8000,
+    "id": "id-15"
+  },
+  "refs": {
+    "year": 2027
+  }
+}
+
+goal
+{
+  "intent": {
+    "year": 2026,
+    "books": null,
+    "pages": null,
+    "id": "id-16"
+  },
+  "refs": {
+    "year": 2026
+  }
+}

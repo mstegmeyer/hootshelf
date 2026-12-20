@@ -4,17 +4,22 @@ import { themed, useThemed } from "../../use-colors.ts";
 
 export function Card({
   title,
+  action,
   children,
 }: {
   title: string;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const styles = useThemed(themedStyles);
   return (
     <View style={styles.card}>
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.header}>
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+        {action}
+      </View>
       {children}
     </View>
   );
@@ -29,6 +34,12 @@ const themedStyles = themed((colors) =>
       borderColor: colors.border,
       borderRadius: 12,
       backgroundColor: colors.surface,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
     },
     title: {
       fontSize: 14,
