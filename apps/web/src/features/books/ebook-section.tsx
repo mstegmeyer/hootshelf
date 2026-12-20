@@ -10,6 +10,8 @@ import {
 } from "../../components/ui/dialog";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
+import { isReadableEpub } from "../reader/queries";
+import { ReadButton } from "../reader/read-button";
 import { ebookFingerprint, forgetUpload, uploadEbook } from "../uploads/upload";
 import { UploadError } from "../uploads/upload-error";
 import { UploadProgress } from "../uploads/upload-progress";
@@ -191,7 +193,7 @@ export function EbookSection({
 }
 
 function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
-  const { t } = useTranslation("books");
+  const { t } = useTranslation(["books", "reader"]);
   const format = useFormat();
   const last = book.copies.length === 0 && book.files.length === 1;
   return (
@@ -224,6 +226,16 @@ function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
         )}
       </div>
       <div className="flex items-center gap-2">
+        {isReadableEpub(file) && (
+          <ReadButton
+            bookId={book.id}
+            fileId={file.id}
+            variant="primary"
+            label={t("reader:read")}
+            showIcon={false}
+            className={rowButton}
+          />
+        )}
         {!file.missing && file.url && (
           <a
             href={file.url}

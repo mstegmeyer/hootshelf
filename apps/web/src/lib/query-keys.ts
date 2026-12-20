@@ -31,6 +31,11 @@ export const queryKeys = {
     detail: (fileId: string) => ["audiobooks", "detail", fileId] as const,
   },
 
+  files: {
+    all: ["files"] as const,
+    info: (fileId: string) => ["files", "info", fileId] as const,
+  },
+
   reading: {
     all: ["reading"] as const,
     book: (bookId: string) => ["reading", "book", bookId] as const,
@@ -97,6 +102,7 @@ export const invalidations = {
   catalogue: [
     queryKeys.library.all,
     queryKeys.books.all,
+    queryKeys.files.all,
     queryKeys.locations.all,
     queryKeys.genres.all,
     queryKeys.series.all,
@@ -119,6 +125,7 @@ export const invalidations = {
     queryKeys.library.all,
     queryKeys.books.all,
     queryKeys.audiobooks.all,
+    queryKeys.files.all,
     queryKeys.locations.all,
     queryKeys.genres.all,
     queryKeys.series.all,
