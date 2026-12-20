@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { ApiError, errorCodes } from "../../api/errors.ts";
+import { ApiError } from "../../api/errors.ts";
 import { requireAdmin } from "../../api/guards.ts";
 import { binary, errors, fileErrors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
@@ -9,7 +9,12 @@ import { BookFields, BookMatch } from "../books/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
 import { Candidate } from "../metadata/routes.ts";
 import { sourceNames } from "../metadata/source.ts";
-import { batchCover, importBatch, proposeBatch } from "./batch.ts";
+import {
+  batchCover,
+  batchProblemCodes,
+  importBatch,
+  proposeBatch,
+} from "./batch.ts";
 import { imageTypes } from "./image-type.ts";
 import {
   appendPiece,
@@ -93,7 +98,7 @@ const UploadState = z
 const UploadParams = z.object({ id: z.string() });
 
 const BatchProblem = z
-  .object({ code: z.enum(errorCodes), message: z.string() })
+  .object({ code: z.enum(batchProblemCodes), message: z.string() })
   .openapi("BatchProblem");
 
 const BatchItem = z

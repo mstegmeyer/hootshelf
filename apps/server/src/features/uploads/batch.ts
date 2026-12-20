@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
 import { readdir, readFile, rm, rmdir, stat } from "node:fs/promises";
 import { extname, join, posix } from "node:path";
-import { ApiError, fsErrorCode } from "../../api/errors.ts";
+import { ApiError, type ErrorCode, fsErrorCode } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import type { Deps } from "../../deps.ts";
 import { isAudioFile } from "../audiobooks/read.ts";
@@ -171,10 +171,31 @@ function bookOf(group: BatchGroup, { files, opf }: Read) {
 const coverUrlOf = (key: string) =>
   `/api/v1/uploads/import-batch/cover?key=${encodeURIComponent(key)}`;
 
-type Problem = { code: ApiError["code"]; message: string };
+export const batchProblemCodes = [
+  "duplicate_file",
+  "format_exists",
+  "unsupported_file",
+  "file_too_large",
+  "isbn_taken",
+  "not_found",
+  "bad_request",
+  "validation_failed",
+  "conflict",
+  "demo_locked",
+  "demo_full",
+  "internal",
+] as const satisfies readonly ErrorCode[];
+
+type BatchProblemCode = (typeof batchProblemCodes)[number];
+type Problem = { code: BatchProblemCode; message: string };
+
+const toBatchCode = (code: ErrorCode): BatchProblemCode =>
+  (batchProblemCodes as readonly string[]).includes(code)
+    ? (code as BatchProblemCode)
+    : "internal";
 
 const problemOf = (error: ApiError): Problem => ({
-  code: error.code,
+  code: toBatchCode(error.code),
   message: error.message,
 });
 
