@@ -11,7 +11,9 @@ import {
   withAndroidStyles,
   withAppBuildGradle,
   withDangerousMod,
+  withEntitlementsPlist,
   withGradleProperties,
+  withInfoPlist,
   withMainActivity,
   withPodfile,
   withSettingsGradle,
@@ -366,6 +368,94 @@ load File.join(readium_dir, 'scripts/readium_post_install.rb')
     return config;
   });
 
+/**
+ * Adds the CarPlay audio scene and entitlement: iOS creates a
+ * `CPTemplateApplicationScene` handled by `HootshelfCarPlaySceneDelegate` in
+ * `modules/car-audio` alongside the phone's `SceneDelegate`.
+ */
+const withCarPlay: ConfigPlugin = (config) => {
+  config = withEntitlementsPlist(config, (config) => {
+    config.modResults["com.apple.developer.carplay-audio"] = true;
+    return config;
+  });
+  return withInfoPlist(config, (config) => {
+    const existing =
+      (config.modResults.UIApplicationSceneManifest as
+        | Record<string, unknown>
+        | undefined) ?? {};
+    const configs =
+      (existing.UISceneConfigurations as Record<string, unknown> | undefined) ??
+      {};
+    (config.modResults as Record<string, unknown>).UIApplicationSceneManifest =
+      {
+        ...existing,
+        UIApplicationSupportsMultipleScenes: true,
+        UISceneConfigurations: {
+          UIWindowSceneSessionRoleApplication:
+            configs.UIWindowSceneSessionRoleApplication ?? [
+              {
+                UISceneConfigurationName: "Default Configuration",
+                UISceneDelegateClassName:
+                  "$(PRODUCT_MODULE_NAME).SceneDelegate",
+              },
+            ],
+          ...configs,
+          CPTemplateApplicationSceneSessionRoleApplication: [
+            {
+              UISceneClassName: "CPTemplateApplicationScene",
+              UISceneConfigurationName: "CarPlay Configuration",
+              UISceneDelegateClassName: "HootshelfCarPlaySceneDelegate",
+            },
+          ],
+        },
+      };
+    return config;
+  });
+};
+
+/**
+ * Declares Android Auto media support: writes `automotive_app_desc.xml` and
+ * links it from the manifest so Android Auto discovers `CarAudioService`
+ * (`modules/car-audio`).
+ */
+const withAndroidAuto: ConfigPlugin = (config) => {
+  const automotiveDesc = `<?xml version="1.0" encoding="utf-8"?>
+<automotiveApp>
+  <uses name="media" />
+</automotiveApp>
+`;
+  config = withDangerousMod(config, [
+    "android",
+    (config) => {
+      const folder = join(
+        config.modRequest.platformProjectRoot,
+        "app/src/main/res/xml",
+      );
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "automotive_app_desc.xml"), automotiveDesc);
+      return config;
+    },
+  ]);
+  return withAndroidManifest(config, (config) => {
+    const application = AndroidConfig.Manifest.getMainApplicationOrThrow(
+      config.modResults,
+    );
+    const metaKey = "com.google.android.gms.car.application";
+    application["meta-data"] = [
+      ...(application["meta-data"] ?? []).filter(
+        (entry) => entry.$["android:name"] !== metaKey,
+      ),
+      {
+        $: {
+          "android:name": metaKey,
+          "android:resource": "@xml/automotive_app_desc",
+        },
+      },
+    ];
+    return config;
+  });
+};
+
 // Plain HTTP only to unqualified names, .local names, IP addresses and names
 // under these home network domains, as in src/data/server-address.ts.
 const homeDomain = {
@@ -511,14 +601,18 @@ const config: ExpoConfig = {
 
 const accent = { light: lightColors.accent, dark: darkColors.accent };
 
-export default withReadiumPods(
-  withReadiumAndroid(
-    withPhonePortraitLock(
-      withAccentTheme(
-        withCleartextTraffic(
-          withDownloadsOutOfBackup(withAccentColor(config, accent)),
+export default withAndroidAuto(
+  withCarPlay(
+    withReadiumPods(
+      withReadiumAndroid(
+        withPhonePortraitLock(
+          withAccentTheme(
+            withCleartextTraffic(
+              withDownloadsOutOfBackup(withAccentColor(config, accent)),
+            ),
+            accent,
+          ),
         ),
-        accent,
       ),
     ),
   ),

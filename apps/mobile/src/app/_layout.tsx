@@ -8,6 +8,7 @@ import {
   ThemeProvider,
 } from "expo-router";
 import { StatusBar } from "react-native";
+import { startCarBridge } from "../features/car/car-bridge.ts";
 import {
   isSignedIn,
   onSessionReset,
@@ -16,6 +17,8 @@ import {
 import { ActionMenuHost } from "../features/shell/action-menu-host";
 import { darkColors, fonts } from "../theme.ts";
 import { themed, useIsDark, useThemed } from "../use-colors.ts";
+
+startCarBridge();
 
 // The reader's sheets colour themselves after the reader's theme.
 const readerSheet = {

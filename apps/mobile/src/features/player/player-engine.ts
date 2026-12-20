@@ -6,6 +6,7 @@ import {
   setIsAudioActiveAsync,
 } from "expo-audio";
 import { skipBack, skipForward } from "../../data/player-rules.ts";
+import { hasCarAudioModule } from "../car/car-module.ts";
 
 export type EngineStatus = {
   playing: boolean;
@@ -75,7 +76,10 @@ export async function createEngine(
   let settling = false;
   let startedAt = 0;
   let released = false;
-  let lockScreenSet = false;
+  // When `modules/car-audio` is linked, it owns the unified Now Playing /
+  // Media3 session for lock screen, CarPlay, and Android Auto.
+  const useExpoLockScreen = !hasCarAudioModule();
+  let lockScreenSet = !useExpoLockScreen;
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
   let startCheck: ReturnType<typeof setTimeout> | undefined;
@@ -199,7 +203,7 @@ export async function createEngine(
       clearTimeout(settleTimer);
       clearTimeout(startCheck);
       listener.remove();
-      player.clearLockScreenControls();
+      if (useExpoLockScreen) player.clearLockScreenControls();
       player.pause();
       player.remove();
       void setIsAudioActiveAsync(false);
