@@ -1,8 +1,10 @@
 import { Directory, File, Paths } from "expo-file-system";
+import { t } from "i18next";
 import { useSyncExternalStore } from "react";
 import { createApi } from "../../data/api.ts";
 import { getAudiobook } from "../../data/audiobooks.ts";
 import {
+  bookTitle,
   bytesInPlace,
   classifyDownloadError,
   type DiskTrackEntry,
@@ -10,12 +12,15 @@ import {
   type DownloadWay,
   declineAllDownloads,
   declineDownload,
+  decodeJobMeta,
   downloadedFileNames,
+  encodeJobMeta,
   extraTrackFiles,
   findBookFileSha256,
   findDownload,
   forgetDownload,
   keptAudiobookPartNames,
+  mobileDataAllowed,
   namesOnDisk,
   pruneMissingDownloads,
   recordDownload,
@@ -24,6 +29,13 @@ import {
   transferProgress,
 } from "../../data/downloads.ts";
 import { localDb } from "../../local-db.ts";
+import {
+  backgroundJobs,
+  cancelAllBackgroundJobs,
+  cancelBackgroundJob,
+  downloadInBackground,
+  type Piece,
+} from "./background.ts";
 import { excludeFromBackup } from "./backup";
 
 export type DownloadResult =
@@ -37,6 +49,10 @@ type Transfer = {
   part: string;
   controller: AbortController;
   how: DownloadWay;
+  /** Whether it may use mobile data; otherwise it waits for Wi-Fi. */
+  cellular: boolean;
+  /** Set when a new transfer takes this one's place, so that the tracks fetched so far stay. */
+  keepPart: boolean;
   progress: number;
   done: Promise<DownloadResult>;
 };
@@ -125,7 +141,15 @@ function sweepFolder(userId: string) {
         {
           downloaded: downloadedFileNames(localDb),
           audiobookParts: keptAudiobookPartNames(localDb, userId),
-          transferParts: [...transfers.values()].map(({ part }) => part),
+          transferParts: [
+            ...[...transfers.values()].map(({ part }) => part),
+            // Still running under the system's care, or finished while the app was ended.
+            // Android writes a piece beside its part until it is whole.
+            ...backgroundJobs().flatMap(({ meta }) => {
+              const part = decodeJobMeta(meta)?.part;
+              return part ? [part, `${part}.download`] : [];
+            }),
+          ],
         },
       ),
     );
@@ -224,17 +248,28 @@ export function downloadsGeneration() {
   return generation;
 }
 
-/** Joins a running transfer of the file, which a "hand" request turns into a hand download. */
+/**
+ * Joins a running transfer of the file, which a "hand" request turns into a
+ * hand download; one waiting for Wi-Fi is replaced by one that may use mobile
+ * data. `part` takes up a background download of an earlier launch.
+ */
 export async function fetchFile(
   file: DownloadTarget,
   how: DownloadWay,
   server: string,
   token: string,
   onUnauthorized: () => void = () => {},
+  part?: string,
 ): Promise<DownloadResult> {
   let running = transfers.get(file.fileId);
   // An aborted transfer that has not settled yet is not joined: its answer would be "cancelled".
   while (running?.controller.signal.aborted) {
+    await running.done;
+    running = transfers.get(file.fileId);
+  }
+  if (running && how === "hand" && !running.cellular) {
+    running.keepPart = true;
+    running.controller.abort();
     await running.done;
     running = transfers.get(file.fileId);
   }
@@ -254,11 +289,14 @@ export async function fetchFile(
     // Its own part, so that a late cleanup of an aborted transfer cannot delete this one's.
     // An audiobook's part folder keeps its name, so that a retry finds the tracks already fetched.
     part:
-      file.format === "audio"
+      part ??
+      (file.format === "audio"
         ? `${file.fileId}.part`
-        : `${file.fileId}.${file.format}.${++partCount}.part`,
+        : `${file.fileId}.${file.format}.${Date.now()}-${++partCount}.part`),
     controller: new AbortController(),
     how,
+    cellular: how === "hand" || mobileDataAllowed(localDb),
+    keepPart: false,
     progress: 0,
     done: Promise.resolve("cancelled"),
   };
@@ -273,6 +311,32 @@ export async function fetchFile(
     },
   );
   return transfer.done;
+}
+
+/** Hands the pieces to the system, which goes on while the app is in the background. */
+function fetchPieces(
+  file: DownloadTarget,
+  transfer: Transfer,
+  token: string,
+  pieces: Piece[],
+  onProgress: (bytesWritten: number) => void,
+) {
+  const title = bookTitle(localDb, file.bookId);
+  return downloadInBackground(file.fileId, pieces, {
+    headers: { Authorization: `Bearer ${token}` },
+    cellular: transfer.cellular,
+    title: title
+      ? t("downloads:notification", { title })
+      : t("downloads:notificationUntitled"),
+    channel: t("downloads:title"),
+    meta: encodeJobMeta({
+      target: file,
+      how: transfer.how,
+      part: transfer.part,
+    }),
+    signal: transfer.controller.signal,
+    onProgress,
+  });
 }
 
 async function transferFile(
@@ -290,22 +354,27 @@ async function transferFile(
     prepareFolder();
     const final = fileOf(file.fileId, file.format);
     part = new File(folder, transfer.part);
-    await File.downloadFileAsync(
-      createApi(server, token)
-        .files[":fileId"].$url({ param: { fileId: file.fileId } })
-        .toString(),
-      part,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        idempotent: true,
-        signal: transfer.controller.signal,
-        onProgress: ({ bytesWritten, totalBytes }) => {
-          const total = totalBytes > 0 ? totalBytes : file.size;
-          const progress = transferProgress(bytesWritten, total);
-          if (progress === transfer.progress) return;
-          transfer.progress = progress;
-          notify();
-        },
+    // A part is only ever there whole: one finished while the app was ended.
+    await fetchPieces(
+      file,
+      transfer,
+      token,
+      part.exists
+        ? []
+        : [
+            {
+              url: createApi(server, token)
+                .files[":fileId"].$url({ param: { fileId: file.fileId } })
+                .toString(),
+              destination: part.uri,
+              size: file.size,
+            },
+          ],
+      (bytesWritten) => {
+        const progress = transferProgress(bytesWritten, file.size);
+        if (progress === transfer.progress) return;
+        transfer.progress = progress;
+        notify();
       },
     );
     if (generation !== started || transfer.controller.signal.aborted) {
@@ -346,7 +415,7 @@ async function entriesWithHashes(
   );
 }
 
-/** An audiobook: one track at a time into the part folder, each through its own part file; the folder takes its place and the row is written when every track is there. */
+/** An audiobook: the missing tracks into the part folder, each written whole; the folder takes its place and the row is written when every track is there. */
 async function transferAudiobook(
   file: DownloadTarget,
   transfer: Transfer,
@@ -367,7 +436,7 @@ async function transferAudiobook(
       await entriesWithHashes(partFolder.list()),
     );
     const total = audiobook.size > 0 ? audiobook.size : file.size;
-    let received = bytesInPlace(audiobook.tracks, missing);
+    const received = bytesInPlace(audiobook.tracks, missing);
     const report = (bytes: number) => {
       const progress = transferProgress(bytes, total);
       if (progress === transfer.progress) return;
@@ -375,30 +444,25 @@ async function transferAudiobook(
       notify();
     };
     report(received);
-    for (const track of missing) {
-      const name = `${track.position}.${track.ext}`;
-      const part = new File(partFolder, `${name}.part`);
-      const before = received;
-      await File.downloadFileAsync(
-        createApi(server, token)
-          .files[":fileId"].tracks[":position"].$url({
+    const api = createApi(server, token);
+    await fetchPieces(
+      file,
+      transfer,
+      token,
+      missing.map((track) => ({
+        url: api.files[":fileId"].tracks[":position"]
+          .$url({
             param: { fileId: file.fileId, position: String(track.position) },
           })
           .toString(),
-        part,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-          idempotent: true,
-          signal: transfer.controller.signal,
-          onProgress: ({ bytesWritten }) => report(before + bytesWritten),
-        },
-      );
-      if (generation !== started || transfer.controller.signal.aborted) {
-        return "cancelled";
-      }
-      part.moveSync(new File(partFolder, name), { overwrite: true });
-      received += track.size;
-      report(received);
+        destination: new File(partFolder, `${track.position}.${track.ext}`).uri,
+        size: track.size,
+      })),
+      (bytesWritten) => report(received + bytesWritten),
+    );
+    if (generation !== started || transfer.controller.signal.aborted) {
+      deletePart = !transfer.keepPart;
+      return "cancelled";
     }
     const entries = partFolder.list();
     const incomplete = tracksToFetch(
@@ -432,7 +496,10 @@ async function transferAudiobook(
     });
     return "downloaded";
   } catch (error) {
-    if (transfer.controller.signal.aborted) return "cancelled";
+    if (transfer.controller.signal.aborted) {
+      deletePart = !transfer.keepPart;
+      return "cancelled";
+    }
     const outcome = classifyDownloadError(error, onUnauthorized);
     // A lost connection or expired session keeps the tracks fetched so far for the next try.
     deletePart = outcome === "refused";
@@ -447,6 +514,7 @@ export function removeDownload(fileId: string) {
   const row = findDownload(localDb, fileId);
   const transfer = transfers.get(fileId);
   transfer?.controller.abort();
+  cancelBackgroundJob(fileId);
   if (row) deleteIfThere(copyOf(fileId, row.format));
   if (!transfer && row?.format === "audio") {
     deleteIfThere(new Directory(folder, `${fileId}.part`));
@@ -469,6 +537,7 @@ export function dropDownload(fileId: string) {
 function discardFolder() {
   generation++;
   for (const { controller } of transfers.values()) controller.abort();
+  cancelAllBackgroundJobs();
   deleteIfThere(folder);
   deleteIfThere(new Directory(Paths.document, "ebooks"));
   folderReady = false;
@@ -483,4 +552,27 @@ export function removeAllDownloads() {
 /** Signing out: stops every download and deletes the folder. The table goes with the copy. */
 export function clearDownloads() {
   discardFolder();
+}
+
+/**
+ * Downloads the system ran on with while the app was ended or before it was
+ * restarted, to take up again with `fetchFile`; those not wanted any more are
+ * cancelled.
+ */
+export function backgroundJobsToResume() {
+  const jobs = [];
+  for (const { id, meta } of backgroundJobs()) {
+    if (transfers.has(id)) continue;
+    const job = decodeJobMeta(meta);
+    if (
+      job === null ||
+      job.target.fileId !== id ||
+      (job.how === "auto" && findDownload(localDb, id)?.how === "declined")
+    ) {
+      cancelBackgroundJob(id);
+      continue;
+    }
+    jobs.push(job);
+  }
+  return jobs;
 }
