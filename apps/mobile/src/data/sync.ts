@@ -240,6 +240,18 @@ function send(
       const { loanId, ...json } = change.intent;
       return api.loans[":id"].return.$post({ param: { id: loanId }, json });
     }
+    case "editLoan": {
+      // As for a lend: the person's id may still be one the server never saw.
+      const { loanId, contact, ...rest } = change.intent;
+      const person =
+        "id" in contact && isUnconfirmedContact(db, contact.id)
+          ? { name: change.refs.contactName }
+          : contact;
+      return api.loans[":id"].$patch({
+        param: { id: loanId },
+        json: { ...rest, contact: person },
+      });
+    }
     case "pageCount": {
       const { bookId, ...json } = change.intent;
       return api.books[":id"].$patch({ param: { id: bookId }, json });

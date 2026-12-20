@@ -7,6 +7,7 @@ import { type PersonChoice, PersonPicker } from "../contacts/person-picker.tsx";
 import { LocationRow } from "../locations/location-row.tsx";
 import { ChoiceRow } from "../shell/choice-row.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { OptionalDateField } from "../shell/sheet.tsx";
 
 const ownershipKinds = ["library", "borrowed", "reading-list"] as const;
 type OwnershipKind = (typeof ownershipKinds)[number];
@@ -23,6 +24,8 @@ export type Ownership = {
   person: PersonChoice | null;
   /** The day the loan of a borrowed book starts; today when not given. */
   borrowedOn?: string;
+  /** The day a borrowed book goes back by, if one was agreed. */
+  dueOn?: string | null;
 };
 
 /** The ownership as `POST /books` takes it. */
@@ -33,6 +36,7 @@ export function ownershipJson(ownership: Ownership) {
       borrowedFrom: "name" in person ? { name: person.name.trim() } : person,
       // The loan starts on the reader's day, not the server's.
       borrowedOn: ownership.borrowedOn ?? toIsoDate(new Date()),
+      ...(ownership.dueOn ? { borrowedDueOn: ownership.dueOn } : {}),
     };
   }
   if (ownership.kind === "reading-list") return { wantToRead: true };
@@ -53,7 +57,7 @@ export function OwnershipFields({
   onChange: (value: Ownership) => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation("books");
+  const { t } = useTranslation(["books", "loans"]);
 
   return (
     <View style={styles.fields}>
@@ -85,11 +89,21 @@ export function OwnershipFields({
         </>
       )}
       {value.kind === "borrowed" && (
-        <PersonPicker
-          label={t("add.person")}
-          value={value.person}
-          onChange={(person) => onChange({ ...value, person })}
-        />
+        <>
+          <PersonPicker
+            label={t("add.person")}
+            value={value.person}
+            onChange={(person) => onChange({ ...value, person })}
+          />
+          <OptionalDateField
+            label={t("loans:edit.dueOn")}
+            value={value.dueOn ?? null}
+            onChange={(dueOn) => onChange({ ...value, dueOn })}
+            minimumDate={value.borrowedOn ?? toIsoDate(new Date())}
+            noneLabel={t("loans:lend.noDueOn")}
+            clearLabel={t("loans:lend.removeDueOn")}
+          />
+        </>
       )}
       {value.kind === "reading-list" && (
         <View style={styles.hintBox}>

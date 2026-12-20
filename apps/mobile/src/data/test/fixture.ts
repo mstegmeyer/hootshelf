@@ -714,6 +714,7 @@ export function largeLibrary(size: number): PullResponse {
           contactId: `contact-${i % 20}`,
           startedOn: "2026-10-01",
           endedOn: i % 40 === 0 ? "2026-10-20" : null,
+          dueOn: i % 3 === 0 ? "2026-11-01" : null,
           note: null,
         });
       }
@@ -755,7 +756,7 @@ export function largeLibrary(size: number): PullResponse {
     }
   }
   return {
-    format: 6,
+    format: 7,
     tables: {
       member: tableOf(users.map((id, i) => ({ id, name: `Member ${i}` }))),
       genre: tableOf(genres),

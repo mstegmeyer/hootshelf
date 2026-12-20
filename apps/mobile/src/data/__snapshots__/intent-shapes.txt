@@ -159,6 +159,7 @@ lend
       "id": "<lena>"
     },
     "startedOn": "2026-11-20",
+    "dueOn": null,
     "note": "With the bookmark",
     "id": "id-11"
   },
@@ -178,6 +179,7 @@ lend
       "name": "Nina"
     },
     "startedOn": "2026-11-20",
+    "dueOn": "2026-12-20",
     "note": null,
     "id": "id-12"
   },
@@ -187,6 +189,26 @@ lend
     "loanId": "id-12",
     "contactName": "Nina",
     "contactId": "id-13"
+  }
+}
+
+editLoan
+{
+  "intent": {
+    "loanId": "<hobbit-loan>",
+    "contact": {
+      "name": "Nina"
+    },
+    "startedOn": "2026-11-01",
+    "dueOn": "2026-12-01",
+    "note": "Signed copy"
+  },
+  "refs": {
+    "bookId": "<hobbit>",
+    "title": "The Hobbit",
+    "loanId": "<hobbit-loan>",
+    "contactName": "Nina",
+    "contactId": "id-14"
   }
 }
 
@@ -200,7 +222,7 @@ return
     "bookId": "<hobbit>",
     "title": "The Hobbit",
     "loanId": "<hobbit-loan>",
-    "contactName": "Lena"
+    "contactName": "Nina"
   }
 }
 
@@ -222,14 +244,14 @@ progress
     "bookId": "<momo>",
     "date": "2026-11-20",
     "page": 50,
-    "id": "id-14",
+    "id": "id-15",
     "readingId": "id-1"
   },
   "refs": {
     "bookId": "<momo>",
     "title": "Momo",
     "readingId": "id-1",
-    "progressId": "id-14"
+    "progressId": "id-15"
   }
 }
 
@@ -253,7 +275,7 @@ goal
     "year": 2027,
     "books": 24,
     "pages": 8000,
-    "id": "id-15"
+    "id": "id-16"
   },
   "refs": {
     "year": 2027
@@ -266,7 +288,7 @@ goal
     "year": 2026,
     "books": null,
     "pages": null,
-    "id": "id-16"
+    "id": "id-17"
   },
   "refs": {
     "year": 2026

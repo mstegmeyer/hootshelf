@@ -74,6 +74,43 @@ describe("loans parity", () => {
     }
   });
 
+  test("overdue loans come first with today, as from the API", async () => {
+    const { db, admin } = await setup();
+    const open = [
+      ...(await ok(admin.api.loans.lent.$get({ query: {} }))).items,
+      ...(await ok(admin.api.loans.borrowed.$get({ query: {} }))).items,
+    ];
+    // Due days after every start, around the days below; one loan has none.
+    const dueDays = ["2026-11-10", "2026-12-24", "2026-11-08", "2026-12-01"];
+    for (const [i, item] of open.entries()) {
+      const dueOn = dueDays[i];
+      if (!dueOn) continue;
+      await ok(
+        admin.api.loans[":id"].$patch({
+          param: { id: item.id },
+          json: { dueOn },
+        }),
+      );
+    }
+    await pullInto(db, admin.api);
+    for (const today of [undefined, "2026-11-09", "2026-12-20"]) {
+      for (const list of ["lent", "borrowed"] as const) {
+        const remote = await ok(
+          admin.api.loans[list].$get({ query: { today, limit: "100" } }),
+        );
+        expect(listLoans(db, list, { today }), `${list} ${today}`).toEqual({
+          items: remote.items,
+          total: remote.total,
+        });
+      }
+    }
+    expect(
+      listLoans(db, "lent", { today: "2026-12-20" }).items.some(
+        (item) => item.dueOn !== null,
+      ),
+    ).toBe(true);
+  });
+
   test("the fixture covers active, returned and borrowed loans", async () => {
     const { db, duneCopy } = await setup();
     expect(listLoans(db, "lent").total).toBe(2);

@@ -46,6 +46,7 @@ export default {
       review: "Bewertung und Notiz",
       lend: "Am {{date}} an {{name}} verliehen",
       return: "Am {{date}} als zurückgegeben markiert, Ausleihe mit {{name}}",
+      editLoan: "Ausleihe mit {{name}} bearbeitet",
       pageCount: "Seitenzahl auf {{count}} gesetzt",
       remove: "Aus der Bibliothek entfernt",
       removeWith_one:
@@ -57,6 +58,7 @@ export default {
     },
     reasons: {
       copy_lent: "Jemand anderes hat dieses Exemplar inzwischen verliehen.",
+      due_before_start: "Das Rückgabedatum liegt vor dem Beginn der Ausleihe.",
       removeLent_one:
         "Ein Exemplar dieses Buchs ist verliehen. Sobald es zurück ist, lässt es sich entfernen.",
       removeLent_other:

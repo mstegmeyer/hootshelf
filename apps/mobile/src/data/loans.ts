@@ -2,7 +2,16 @@
 // /loans/borrowed and /loans/returned. The rules mirror
 // apps/server/src/features/loans/service.ts.
 
-import { and, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
 import { coverUrls } from "./library.ts";
@@ -14,37 +23,44 @@ type LoanPage = InferResponseType<Api["loans"]["lent"]["$get"], 200>;
 export type LoanItem = LoanPage["items"][number];
 export type LoanList = "lent" | "borrowed" | "returned";
 
-const lists: Record<
-  LoanList,
-  { where: SQL | undefined; date: typeof loan.startedOn | typeof loan.endedOn }
-> = {
-  lent: {
-    where: and(eq(loan.direction, "lent"), isNull(loan.endedOn)),
-    date: loan.startedOn,
-  },
-  borrowed: {
-    where: and(eq(loan.direction, "borrowed"), isNull(loan.endedOn)),
-    date: loan.startedOn,
-  },
-  returned: { where: isNotNull(loan.endedOn), date: loan.endedOn },
+const lists: Record<LoanList, SQL | undefined> = {
+  lent: and(eq(loan.direction, "lent"), isNull(loan.endedOn)),
+  borrowed: and(eq(loan.direction, "borrowed"), isNull(loan.endedOn)),
+  returned: isNotNull(loan.endedOn),
 };
 
+/** 0 for a loan overdue by `today`, 1 for any other, as on the server. */
+const overdueRank = (today = "") =>
+  sql<number>`case when ${loan.dueOn} is not null and ${loan.dueOn} < ${today} then 0 else 1 end`;
+
 /**
- * Active lent or borrowed loans, newest first, or finished loans of both
- * directions, most recently returned first; `copyId` keeps one copy's loans.
+ * Active lent or borrowed loans, or finished loans of both directions, most
+ * recently returned first; `copyId` keeps one copy's loans. With `today`,
+ * active loans that are overdue come first, the longest overdue first, and
+ * the others follow newest first.
  */
 export function listLoans(
   db: LocalDb,
   list: LoanList,
-  query: { copyId?: string } = {},
+  query: { copyId?: string; today?: string } = {},
 ): Omit<LoanPage, "nextCursor"> {
-  const { where, date } = lists[list];
+  const rank = overdueRank(query.today);
+  const order =
+    list === "returned"
+      ? [desc(loan.endedOn), desc(loan.id)]
+      : [
+          asc(rank),
+          sql`case when ${rank} = 0 then ${loan.dueOn} end asc`,
+          sql`case when ${rank} = 1 then ${loan.startedOn} end desc`,
+          desc(loan.id),
+        ];
   const rows = db
     .select({
       id: loan.id,
       direction: loan.direction,
       startedOn: loan.startedOn,
       endedOn: loan.endedOn,
+      dueOn: loan.dueOn,
       note: loan.note,
       bookId: book.id,
       title: book.title,
@@ -60,8 +76,13 @@ export function listLoans(
     .innerJoin(book, eq(book.id, loan.bookId))
     .innerJoin(contact, eq(contact.id, loan.contactId))
     .leftJoin(copy, eq(copy.id, loan.copyId))
-    .where(and(where, query.copyId ? eq(loan.copyId, query.copyId) : undefined))
-    .orderBy(desc(date), desc(loan.id))
+    .where(
+      and(
+        lists[list],
+        query.copyId ? eq(loan.copyId, query.copyId) : undefined,
+      ),
+    )
+    .orderBy(...order)
     .all();
   const paths = pathsOf(loadLocations(db));
   const items = rows.map((row) => ({
@@ -69,6 +90,7 @@ export function listLoans(
     direction: row.direction,
     startedOn: row.startedOn,
     endedOn: row.endedOn,
+    dueOn: row.dueOn,
     note: row.note,
     book: {
       id: row.bookId,

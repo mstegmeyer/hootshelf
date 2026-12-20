@@ -82,7 +82,8 @@ export type RefusalCode =
   | "not_finished"
   | "copy_lent"
   | "returned"
-  | "ends_before_start";
+  | "ends_before_start"
+  | "due_before_start";
 
 /** A change the server would certainly refuse; nothing was queued. */
 export class LocalRefusal extends Error {
@@ -168,6 +169,7 @@ const changesReading: Record<ChangeKind, boolean> = {
   pageCount: false,
   remove: false,
   goal: false,
+  editLoan: false,
 };
 
 /**
@@ -267,6 +269,7 @@ const affectsProgress: Record<ChangeKind, boolean> = {
   pageCount: true,
   remove: false,
   goal: false,
+  editLoan: false,
 };
 
 /**
@@ -848,9 +851,12 @@ export function isUnconfirmedContact(db: LocalDb, contactId: string) {
     db
       .select({ refs: queuedChange.refs })
       .from(queuedChange)
-      .where(eq(queuedChange.kind, "lend"))
+      .where(inArray(queuedChange.kind, ["lend", "editLoan"]))
       .all()
-      .some(({ refs }) => (refs as Refs["lend"]).contactId === contactId)
+      .some(
+        ({ refs }) =>
+          (refs as Refs["lend"] | Refs["editLoan"]).contactId === contactId,
+      )
   );
 }
 
@@ -883,16 +889,22 @@ export function lendCopy(
     copyId: string;
     contact: ContactInput;
     startedOn: string;
+    dueOn?: string | null;
     note?: string;
   },
 ) {
   const note = input.note?.trim() || null;
+  const dueOn = input.dueOn ?? null;
   const name = "name" in input.contact ? input.contact.name.trim() : null;
   check(
     isDay(input.startedOn) &&
+      (dueOn === null || isDay(dueOn)) &&
       (note?.length ?? 0) <= maxLoanNote &&
       (name === null || (name.length > 0 && name.length <= maxContactName)),
   );
+  if (dueOn !== null && dueOn < input.startedOn) {
+    throw new LocalRefusal("due_before_start");
+  }
   return enqueue(db, actor, (tx) => {
     const found = tx
       .select({ bookId: book.id, title: book.title })
@@ -928,6 +940,7 @@ export function lendCopy(
         copyId: input.copyId,
         contact: person,
         startedOn: input.startedOn,
+        dueOn,
         note,
         id,
       },
@@ -989,6 +1002,94 @@ export function returnLoan(
         tx,
         actor.userId,
         (c) => c.kind === "lend" && c.refs.loanId === input.loanId,
+      ),
+    };
+  });
+}
+
+/**
+ * Corrects the person, dates, due day and note of a loan, active or returned,
+ * as the web's "Edit loan"; it never reopens a returned loan.
+ */
+export function editLoan(
+  db: LocalDb,
+  actor: Actor,
+  input: {
+    loanId: string;
+    contact: ContactInput;
+    startedOn: string;
+    endedOn?: string;
+    dueOn: string | null;
+    note: string;
+  },
+) {
+  const note = input.note.trim() || null;
+  const name = "name" in input.contact ? input.contact.name.trim() : null;
+  check(
+    isDay(input.startedOn) &&
+      (input.endedOn === undefined || isDay(input.endedOn)) &&
+      (input.dueOn === null || isDay(input.dueOn)) &&
+      (note?.length ?? 0) <= maxLoanNote &&
+      (name === null || (name.length > 0 && name.length <= maxContactName)),
+  );
+  enqueue(db, actor, (tx) => {
+    const found = tx
+      .select({ endedOn: loan.endedOn, bookId: book.id, title: book.title })
+      .from(loan)
+      .innerJoin(book, eq(book.id, loan.bookId))
+      .where(eq(loan.id, input.loanId))
+      .get();
+    if (!found) throw new LocalRefusal("not_found");
+    const endedOn = found.endedOn === null ? undefined : input.endedOn;
+    if (endedOn !== undefined && endedOn < input.startedOn) {
+      throw new LocalRefusal("ends_before_start");
+    }
+    if (input.dueOn !== null && input.dueOn < input.startedOn) {
+      throw new LocalRefusal("due_before_start");
+    }
+    let person: ContactInput;
+    let contactName: string;
+    if ("id" in input.contact) {
+      const known = tx
+        .select()
+        .from(contact)
+        .where(eq(contact.id, input.contact.id))
+        .get();
+      if (!known) throw new LocalRefusal("not_found");
+      // The server may never have seen that id; it finds the person by name.
+      person = isUnconfirmedContact(tx, known.id)
+        ? { name: known.name }
+        : { id: known.id };
+      contactName = known.name;
+    } else {
+      contactName = name ?? "";
+      person = { name: contactName };
+    }
+    return {
+      kind: "editLoan",
+      intent: {
+        loanId: input.loanId,
+        contact: person,
+        startedOn: input.startedOn,
+        ...(endedOn === undefined ? {} : { endedOn }),
+        dueOn: input.dueOn,
+        note,
+      },
+      tables: "name" in person ? ["loan", "contact"] : ["loan"],
+      refs: {
+        bookId: found.bookId,
+        title: found.title,
+        loanId: input.loanId,
+        contactName,
+        ...("name" in person ? { contactId: actor.newId() } : {}),
+      },
+      // The lend that made the loan, or the change of it this one follows.
+      dependsOn: lastWaiting(
+        tx,
+        actor.userId,
+        (c) =>
+          (c.kind === "lend" || c.kind === "return" || c.kind === "editLoan") &&
+          c.refs.loanId === input.loanId,
       ),
     };
   });
@@ -1102,6 +1203,7 @@ function droppedWhenRefused(change: Change): boolean {
     case "review":
     case "lend":
     case "return":
+    case "editLoan":
     case "pageCount":
     case "remove":
     case "goal":
@@ -1333,6 +1435,7 @@ export function waitingIds(db: LocalDb) {
         break;
       case "lend":
       case "return":
+      case "editLoan":
         ids.loans.add(change.refs.loanId);
         break;
       case "status":
@@ -1361,6 +1464,7 @@ type Attempt =
   | { kind: "reopen"; status: Reopened }
   | { kind: "review" }
   | { kind: "lend" | "return"; contactName: string; date: string }
+  | { kind: "editLoan"; contactName: string }
   | { kind: "pageCount"; pageCount: number }
   /** `count`: how many books, the one named among them. */
   | { kind: "remove"; count: number }
@@ -1411,6 +1515,8 @@ function attemptOf(change: Change): Attempt {
         contactName: change.refs.contactName,
         date: change.intent.endedOn,
       };
+    case "editLoan":
+      return { kind: "editLoan", contactName: change.refs.contactName };
     case "pageCount":
       return { kind: "pageCount", pageCount: change.intent.pageCount };
     case "remove":

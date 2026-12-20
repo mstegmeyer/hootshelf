@@ -27,7 +27,7 @@ type Reading = InferResponseType<
   200
 >["items"][number];
 
-// One table per table of sync format 5, with exactly its columns. The types
+// One table per table of sync format 7, with exactly its columns. The types
 // follow the server's columns, but the created tables accept null everywhere:
 // a column missing from a pull is stored as null rather than refused.
 
@@ -173,6 +173,7 @@ export const loan = sqliteTable(
     contactId: text("contact_id").notNull(),
     startedOn: text("started_on").notNull(),
     endedOn: text("ended_on"),
+    dueOn: text("due_on"),
     note: text("note"),
   },
   (t) => [
@@ -224,7 +225,7 @@ export const readingGoal = sqliteTable(
   (t) => [index("reading_goal_user_year_idx").on(t.userId, t.year)],
 );
 
-/** The local table for each table of sync format 6, by its name in a pull. */
+/** The local table for each table of sync format 7, by its name in a pull. */
 export const syncedTables = {
   member,
   genre,
@@ -266,7 +267,8 @@ export type ChangeKind =
   | "return"
   | "pageCount"
   | "remove"
-  | "goal";
+  | "goal"
+  | "editLoan";
 
 /**
  * Changes made on the phone that the server has not accepted yet, sent in
@@ -321,6 +323,8 @@ export type ToAddDestination =
       kind: "borrowed";
       contact: { id: string } | { name: string };
       borrowedOn: string;
+      /** Missing in scans from before due days. */
+      dueOn?: string | null;
     }
   | { kind: "reading-list" };
 

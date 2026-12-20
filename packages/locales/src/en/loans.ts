@@ -54,6 +54,7 @@ const loans = {
     lentOn: "Lent on",
     dueOn: "Back by (optional)",
     noDueOn: "No date",
+    removeDueOn: "Remove date",
     note: "Note (optional)",
     submit: "Lend",
     submitTo: "Lend to {{name}}",
@@ -112,6 +113,8 @@ const loans = {
     lent: "{{name}} should bring back “{{title}}” today.",
     borrowed: "“{{title}}” goes back to {{name}} today.",
     title: "Loan due",
+    denied:
+      "Notifications are turned off for Hootshelf. Allow them in the system settings.",
   },
   refused: {
     returned: "This loan has already been returned.",

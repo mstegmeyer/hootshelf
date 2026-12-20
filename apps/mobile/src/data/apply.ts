@@ -355,8 +355,41 @@ function applyLend(db: LocalDb, { intent, refs }: Of<"lend">) {
       contactId,
       startedOn: intent.startedOn,
       endedOn: null,
+      dueOn: intent.dueOn ?? null,
       note: intent.note,
     })
+    .run();
+}
+
+/**
+ * The server's rules for correcting a loan: no end or due day before the
+ * start, and a person named the way lending names them.
+ */
+function applyEditLoan(db: LocalDb, { intent, refs }: Of<"editLoan">) {
+  const found = db
+    .select({ endedOn: loan.endedOn })
+    .from(loan)
+    .where(eq(loan.id, intent.loanId))
+    .get();
+  if (!found) return;
+  const endedOn = intent.endedOn ?? found.endedOn;
+  if (
+    (endedOn !== null && endedOn < intent.startedOn) ||
+    (intent.dueOn !== null && intent.dueOn < intent.startedOn)
+  ) {
+    return;
+  }
+  const contactId = lendContact(db, intent.contact, refs.contactId);
+  if (!contactId) return;
+  db.update(loan)
+    .set({
+      contactId,
+      startedOn: intent.startedOn,
+      endedOn,
+      dueOn: intent.dueOn,
+      note: intent.note,
+    })
+    .where(eq(loan.id, intent.loanId))
     .run();
 }
 
@@ -468,6 +501,8 @@ export function applyChange(db: LocalDb, change: Change) {
       return applyRemove(db, change);
     case "goal":
       return applyGoal(db, change);
+    case "editLoan":
+      return applyEditLoan(db, change);
     default: {
       const unhandled: never = change;
       return unhandled;

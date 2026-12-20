@@ -23,6 +23,7 @@ export function toDestination(ownership: Ownership): ToAddDestination {
         kind: "borrowed",
         contact: "name" in person ? { name: person.name.trim() } : person,
         borrowedOn: toIsoDate(new Date()),
+        dueOn: ownership.dueOn ?? null,
       };
     }
     case "reading-list":
@@ -47,6 +48,7 @@ export function toOwnership(destination: ToAddDestination): Ownership {
         format: null,
         person: destination.contact,
         borrowedOn: destination.borrowedOn,
+        dueOn: destination.dueOn ?? null,
       };
     case "reading-list":
       return {

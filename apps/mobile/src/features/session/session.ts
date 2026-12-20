@@ -12,6 +12,7 @@ import { localDb } from "../../local-db.ts";
 import { clearThumbnails } from "../books/thumbnails.ts";
 import type { User } from "../connect/server.ts";
 import { clearDownloads } from "../downloads/files.ts";
+import { cancelLoanReminders } from "../loans/reminders.ts";
 
 export type { User };
 
@@ -28,6 +29,7 @@ const store = createSessionStore<User>({
     wipe(localDb);
     clearThumbnails();
     clearDownloads();
+    void cancelLoanReminders();
   },
   owner: copyOwnerIn(localDb),
 });

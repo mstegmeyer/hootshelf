@@ -1,7 +1,5 @@
-import { daysBetween, isLongLoan, todayIso } from "@hootshelf/core";
-import { Image } from "expo-image";
+import { daysBetween, isOverdue, todayIso } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -9,9 +7,11 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
+import { loanRemindersChoice } from "../../data/loan-reminders.ts";
 import { type LoanItem, type LoanList, listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -38,6 +38,7 @@ import {
 } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { useLoanMenu } from "./loan-menu.ts";
+import { setLoanReminders } from "./reminders.ts";
 
 /** Lent out, borrowed and returned loans, and the people. */
 export function LoansScreen() {
@@ -57,8 +58,10 @@ export function LoansScreen() {
 function LoanLists() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["loans", "common"]);
-  const lent = useLocalData((db) => listLoans(db, "lent"));
-  const borrowed = useLocalData((db) => listLoans(db, "borrowed"));
+  // Overdue loans first, by the phone's today.
+  const today = todayIso();
+  const lent = useLocalData((db) => listLoans(db, "lent", { today }));
+  const borrowed = useLocalData((db) => listLoans(db, "borrowed", { today }));
   const returned = useLocalData((db) => listLoans(db, "returned"));
   const [showReturned, setShowReturned] = useState(false);
   const { refreshing, onRefresh } = usePullToRefresh();
@@ -101,9 +104,41 @@ function LoanLists() {
           <Chevron direction={showReturned ? "down" : "right"} />
         </Pressable>
         {showReturned && <LoanSection list="returned" items={returned.items} />}
+        <DueReminders />
         <PeopleCard />
       </ScrollView>
     </>
+  );
+}
+
+/** "Remind me when loans are due", for this phone. */
+function DueReminders() {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("loans");
+  const on = useLocalData(loanRemindersChoice) === "on";
+  const [denied, setDenied] = useState(false);
+  const change = async (value: boolean) => {
+    const turnedOn = await setLoanReminders(value);
+    setDenied(value && !turnedOn);
+  };
+  return (
+    <View style={styles.setting}>
+      <Rows>
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>{t("dueReminders.label")}</Text>
+          <Switch
+            accessibilityLabel={t("dueReminders.label")}
+            value={on}
+            onValueChange={(value) => void change(value)}
+            trackColor={{ true: colors.accent }}
+          />
+        </View>
+      </Rows>
+      <Text style={styles.summary}>
+        {denied ? t("dueReminders.denied") : t("dueReminders.hint")}
+      </Text>
+    </View>
   );
 }
 
@@ -156,7 +191,6 @@ function LoanRow({
   loan: LoanItem;
   first: boolean;
 }) {
-  const colors = useColors();
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["loans", "books"]);
   const format = useFormat();
@@ -167,7 +201,11 @@ function LoanRow({
   const today = todayIso();
   const days = daysBetween(loan.startedOn, today);
   const since = days === 0 ? t("today") : t("days", { count: days });
-  const long = list !== "returned" && isLongLoan(loan.startedOn, today);
+  const overdue = isOverdue(loan, today);
+  const due =
+    list !== "returned" && loan.dueOn
+      ? t(overdue ? "overdue" : "dueOn", { date: format.day(loan.dueOn) })
+      : undefined;
   const who =
     list === "borrowed"
       ? t("fromName", { name: loan.contact.name })
@@ -198,11 +236,7 @@ function LoanRow({
     loan.book.title,
     ...(list === "returned"
       ? returnedLines
-      : [
-          `${prefix} · ${since}`,
-          long && t(`longLoan.${loan.direction}`),
-          place,
-        ]),
+      : [`${prefix} · ${since}`, due, place]),
   ]
     .filter(Boolean)
     .join(", ");
@@ -242,33 +276,15 @@ function LoanRow({
             )
           ) : (
             <>
-              {long ? (
-                <View style={styles.sinceRow}>
-                  <Text style={styles.note}>{`${prefix} · `}</Text>
-                  <View
-                    accessible
-                    accessibilityLabel={t(`longLoan.${loan.direction}`)}
-                    style={styles.longSince}
-                  >
-                    {process.env.EXPO_OS === "android" ? (
-                      <SymbolView
-                        name={{ android: "schedule" }}
-                        size={12}
-                        tintColor={colors.lent}
-                      />
-                    ) : (
-                      <Image
-                        source="sf:clock"
-                        tintColor={colors.lent}
-                        style={styles.clock}
-                      />
-                    )}
-                    <Text style={styles.longDays}>{since}</Text>
-                  </View>
-                </View>
-              ) : (
-                <Text style={styles.note} numberOfLines={2}>
-                  {`${prefix} · ${since}`}
+              <Text style={styles.note} numberOfLines={2}>
+                {`${prefix} · ${since}`}
+              </Text>
+              {due && (
+                <Text
+                  style={[styles.note, overdue && styles.overdue]}
+                  numberOfLines={1}
+                >
+                  {due}
                 </Text>
               )}
               {place && (
@@ -321,23 +337,16 @@ const themedStyles = themed((colors) =>
       color: colors.ink,
     },
     note: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-    sinceRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
-    },
-    longSince: {
+    overdue: { fontWeight: "600", color: colors.danger },
+    setting: { gap: 8 },
+    switchRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 3,
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
     },
-    clock: { width: 12, height: 12 },
-    longDays: {
-      fontSize: 13,
-      lineHeight: 18,
-      fontWeight: "600",
-      color: colors.lent,
-    },
+    switchLabel: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.ink },
     toggle: {
       flexDirection: "row",
       alignItems: "center",

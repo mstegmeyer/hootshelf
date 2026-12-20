@@ -10,6 +10,7 @@ import {
   dependsOnRefused,
   discardRefused,
   discardStuck,
+  editLoan,
   finishBook,
   lendCopy,
   listRefused,
@@ -137,6 +138,14 @@ describe("a lost answer", () => {
       startedOn: "2026-11-10",
     });
     returnLoan(db, actor, { loanId, endedOn: "2026-11-12" });
+    editLoan(db, actor, {
+      loanId,
+      contact: { name: "Olga" },
+      startedOn: "2026-11-10",
+      endedOn: "2026-11-12",
+      dueOn: "2026-11-30",
+      note: "Signed",
+    });
     removeBooks(db, actor, { bookIds: [books.letters] });
     const shown = tablesOf(db);
     const total = waitingCount(db);

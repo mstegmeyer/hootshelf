@@ -60,6 +60,7 @@ export default {
     lentOn: "Verliehen am",
     dueOn: "Zurück bis (optional)",
     noDueOn: "Kein Datum",
+    removeDueOn: "Datum entfernen",
     note: "Notiz (optional)",
     submit: "Verleihen",
     submitTo: "An {{name}} verleihen",
@@ -118,6 +119,8 @@ export default {
     lent: "{{name}} sollte „{{title}}“ heute zurückbringen.",
     borrowed: "„{{title}}“ geht heute zurück an {{name}}.",
     title: "Ausleihe fällig",
+    denied:
+      "Mitteilungen sind für Hootshelf ausgeschaltet. Erlaube sie in den Systemeinstellungen.",
   },
   refused: {
     returned: "Diese Ausleihe ist bereits zurückgegeben.",

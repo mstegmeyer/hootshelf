@@ -3,6 +3,7 @@ import { asc } from "drizzle-orm";
 import { expect, test } from "vitest";
 import type { Actor } from "./queue.ts";
 import {
+  editLoan,
   finishBook,
   lendCopy,
   logPageReached,
@@ -98,6 +99,16 @@ const samples: Record<keyof Intents, (h: Household) => Promise<void>> = {
       copyId: h.copies.dune,
       contact: { name: "Nina" },
       startedOn: "2026-11-20",
+      dueOn: "2026-12-20",
+    });
+  },
+  editLoan: async (h) => {
+    editLoan(h.db, h.actor, {
+      loanId: h.hobbitLoan,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-01",
+      dueOn: "2026-12-01",
+      note: "Signed copy",
     });
   },
   return: async (h) => {

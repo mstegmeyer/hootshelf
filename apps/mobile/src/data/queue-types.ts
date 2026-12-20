@@ -16,6 +16,7 @@ export type ApiBodies = {
   review: InferRequestType<ReadingBook["review"]["$put"]>["json"];
   lend: InferRequestType<Api["loans"]["lent"]["$post"]>["json"];
   return: InferRequestType<Api["loans"][":id"]["return"]["$post"]>["json"];
+  editLoan: InferRequestType<Api["loans"][":id"]["$patch"]>["json"];
   pageCount: InferRequestType<Api["books"][":id"]["$patch"]>["json"];
   remove: InferRequestType<Api["books"]["remove"]["$post"]>["json"];
   goal: InferRequestType<Api["statistics"]["goals"][":year"]["$put"]>["json"];
@@ -79,10 +80,24 @@ export type Intents = {
     copyId: string;
     contact: ContactInput;
     startedOn: string;
+    /** Missing in lends queued before due days. */
+    dueOn?: string | null;
     note: string | null;
     id: string;
   } & ApiBodies["lend"];
   return: { loanId: string; endedOn: string } & ApiBodies["return"];
+  /**
+   * The loan's fields as the edit left them; `endedOn` only for a returned
+   * loan, since null would reopen it.
+   */
+  editLoan: {
+    loanId: string;
+    contact: ContactInput;
+    startedOn: string;
+    endedOn?: string;
+    dueOn: string | null;
+    note: string | null;
+  } & ApiBodies["editLoan"];
   pageCount: { bookId: string; pageCount: number } & ApiBodies["pageCount"];
   remove: { bookIds: string[] } & ApiBodies["remove"];
   /** Setting both `books` and `pages` to null removes the goal for `year`. */
@@ -119,6 +134,8 @@ export type Refs = {
    */
   lend: About & { loanId: string; contactName: string; contactId?: string };
   return: About & { loanId: string; contactName: string };
+  /** `contactId` as for `lend`, when the edit names a new person. */
+  editLoan: About & { loanId: string; contactName: string; contactId?: string };
   pageCount: About;
   /** The first of the books, and how many there are. */
   remove: About & { count: number };

@@ -43,6 +43,7 @@ const sync = {
       review: "Rating and note",
       lend: "Lent to {{name}} on {{date}}",
       return: "Marked returned on {{date}}, loan with {{name}}",
+      editLoan: "Edited the loan with {{name}}",
       pageCount: "Set the page count to {{count}}",
       remove: "Removed from the library",
       removeWith_one: "Removed from the library with {{count}} other book",
@@ -52,6 +53,7 @@ const sync = {
     },
     reasons: {
       copy_lent: "Someone else lent this copy out in the meantime.",
+      due_before_start: "The due date lies before the start of the loan.",
       removeLent_one:
         "A copy of this book is lent out. It can be removed once it is back.",
       removeLent_other:
