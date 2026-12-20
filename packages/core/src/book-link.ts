@@ -22,13 +22,32 @@ export type ExtractedPageBook = {
 
 const maxQueryLength = 200;
 const urlPattern = /https?:\/\/[^\s<>"{}|\\^`[\]]+/i;
-const trailingPunctuation = /[.,;:!?)'"\]]+$/;
+const trailingPunctuationChars = new Set([
+  ".",
+  ",",
+  ";",
+  ":",
+  "!",
+  "?",
+  ")",
+  "'",
+  '"',
+  "]",
+]);
+
+function stripTrailingPunctuation(value: string): string {
+  let end = value.length;
+  while (end > 0 && trailingPunctuationChars.has(value[end - 1] ?? "")) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
 
 /** First http(s) URL in `text`, trimmed of trailing sentence punctuation. */
 export function extractUrl(text: string): string | null {
   const match = urlPattern.exec(text);
   if (!match) return null;
-  const cleaned = match[0].replace(trailingPunctuation, "");
+  const cleaned = stripTrailingPunctuation(match[0]);
   return /^https?:\/\/[^/\s]+/i.test(cleaned) ? cleaned : null;
 }
 
@@ -254,25 +273,144 @@ function scanJsonLdNode(node: unknown, found: JsonLdResult): void {
   }
 }
 
-const jsonLdPattern =
-  /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-const metaTagPattern = /<meta\b[^>]*>/gi;
-const attrPattern =
-  /([a-zA-Z_:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
-const itempropIsbnPattern =
-  /<[a-z0-9]+\b[^>]*itemprop=["']isbn["'][^>]*>([^<]{10,25})</gi;
-const labeledIsbnPattern =
-  /(?:["'](?:isbn(?:13|10)?|gtin13)["']\s*:\s*["']|(?:isbn(?:-?1[03])?|ean)\s*[:#]?\s*)(97[89](?:[\s-]?[0-9]){10}|(?:[0-9][\s-]?){9}[0-9Xx])/gi;
-const titleTagPattern = /<title\b[^>]*>([\s\S]*?)<\/title>/i;
+const isAttrNameChar = (ch: string) => /[a-zA-Z0-9_:.-]/.test(ch);
+const isSpaceChar = (ch: string) =>
+  ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f";
 
-function parseMetaAttributes(tag: string): Record<string, string> {
+function parseTagAttributes(tag: string): Record<string, string> {
   const attrs: Record<string, string> = {};
-  for (const match of tag.matchAll(attrPattern)) {
-    const name = match[1]?.toLowerCase();
-    const value = match[2] ?? match[3] ?? match[4] ?? "";
-    if (name) attrs[name] = decodeHtmlEntities(value).trim();
+  let i = 0;
+  // Skip `<tagName`
+  while (i < tag.length && !isSpaceChar(tag[i] ?? "") && tag[i] !== ">") i += 1;
+
+  while (i < tag.length) {
+    while (
+      i < tag.length &&
+      (isSpaceChar(tag[i] ?? "") || tag[i] === "/" || tag[i] === ">")
+    ) {
+      i += 1;
+    }
+    const nameStart = i;
+    while (i < tag.length && isAttrNameChar(tag[i] ?? "")) i += 1;
+    if (i === nameStart) {
+      i += 1;
+      continue;
+    }
+    const name = tag.slice(nameStart, i).toLowerCase();
+    while (i < tag.length && isSpaceChar(tag[i] ?? "")) i += 1;
+    if (tag[i] !== "=") continue;
+    i += 1;
+    while (i < tag.length && isSpaceChar(tag[i] ?? "")) i += 1;
+    if (i >= tag.length) break;
+
+    let value = "";
+    const quote = tag[i];
+    if (quote === '"' || quote === "'") {
+      i += 1;
+      const valStart = i;
+      const closeIdx = tag.indexOf(quote, valStart);
+      if (closeIdx === -1) break;
+      value = tag.slice(valStart, closeIdx);
+      i = closeIdx + 1;
+    } else {
+      const valStart = i;
+      while (
+        i < tag.length &&
+        !isSpaceChar(tag[i] ?? "") &&
+        tag[i] !== ">" &&
+        tag[i] !== "/"
+      ) {
+        i += 1;
+      }
+      value = tag.slice(valStart, i);
+    }
+    attrs[name] = decodeHtmlEntities(value).trim();
   }
   return attrs;
+}
+
+function extractJsonLdBlocks(html: string, lower: string): string[] {
+  const blocks: string[] = [];
+  let pos = 0;
+  while (pos < lower.length) {
+    const open = lower.indexOf("<script", pos);
+    if (open === -1) break;
+    const tagEnd = lower.indexOf(">", open + 7);
+    if (tagEnd === -1) break;
+    const close = lower.indexOf("</script", tagEnd + 1);
+    if (close === -1) break;
+    const attrs = parseTagAttributes(html.slice(open, tagEnd + 1));
+    if (attrs.type?.toLowerCase().includes("application/ld+json")) {
+      const body = html.slice(tagEnd + 1, close).trim();
+      if (body) blocks.push(body);
+    }
+    pos = close + 8;
+  }
+  return blocks;
+}
+
+function extractMetaTags(
+  html: string,
+  lower: string,
+): Record<string, string>[] {
+  const tags: Record<string, string>[] = [];
+  let pos = 0;
+  while (pos < lower.length) {
+    const open = lower.indexOf("<meta", pos);
+    if (open === -1) break;
+    const next = lower[open + 5] ?? "";
+    if (next && !isSpaceChar(next) && next !== "/" && next !== ">") {
+      pos = open + 5;
+      continue;
+    }
+    const end = lower.indexOf(">", open + 5);
+    if (end === -1) break;
+    tags.push(parseTagAttributes(html.slice(open, end + 1)));
+    pos = end + 1;
+  }
+  return tags;
+}
+
+function extractItempropIsbn(html: string, lower: string): string | null {
+  for (const needle of ['itemprop="isbn"', "itemprop='isbn'"]) {
+    let pos = 0;
+    while (pos < lower.length) {
+      const idx = lower.indexOf(needle, pos);
+      if (idx === -1) break;
+      const tagEnd = lower.indexOf(">", idx + needle.length);
+      if (tagEnd === -1) break;
+      const nextOpen = lower.indexOf("<", tagEnd + 1);
+      if (nextOpen !== -1 && nextOpen - tagEnd <= 40) {
+        const inner = decodeHtmlEntities(html.slice(tagEnd + 1, nextOpen));
+        const candidate = extractIsbn(inner);
+        if (candidate) return candidate;
+      }
+      pos = tagEnd + 1;
+    }
+  }
+  return null;
+}
+
+const isbnLabelAnchor = /\b(?:isbn(?:-?1[03])?|gtin13|ean)\b/gi;
+
+function extractLabeledIsbn(html: string): string | null {
+  for (const match of html.matchAll(isbnLabelAnchor)) {
+    const start = (match.index ?? 0) + match[0].length;
+    const window = html.slice(start, start + 36);
+    const candidate = extractIsbn(window);
+    if (candidate) return candidate;
+  }
+  return null;
+}
+
+function extractHtmlTitle(html: string, lower: string): string | null {
+  const open = lower.indexOf("<title");
+  if (open === -1) return null;
+  const tagEnd = lower.indexOf(">", open + 6);
+  if (tagEnd === -1) return null;
+  const close = lower.indexOf("</title", tagEnd + 1);
+  if (close === -1) return null;
+  return decodeHtmlEntities(html.slice(tagEnd + 1, close));
 }
 
 /**
@@ -283,10 +421,9 @@ export function extractBookFromHtml(
   html: string,
   pageUrl?: string,
 ): ExtractedPageBook {
+  const lower = html.toLowerCase();
   const jsonLd: JsonLdResult = { isbn13: null, title: null };
-  for (const match of html.matchAll(jsonLdPattern)) {
-    const body = match[1]?.trim();
-    if (!body) continue;
+  for (const body of extractJsonLdBlocks(html, lower)) {
     try {
       scanJsonLdNode(JSON.parse(body), jsonLd);
     } catch {
@@ -296,8 +433,7 @@ export function extractBookFromHtml(
 
   let metaIsbn: string | null = null;
   let ogTitle: string | null = null;
-  for (const match of html.matchAll(metaTagPattern)) {
-    const attrs = parseMetaAttributes(match[0]);
+  for (const attrs of extractMetaTags(html, lower)) {
     const content = attrs.content;
     if (!content) continue;
     const key = (
@@ -327,32 +463,13 @@ export function extractBookFromHtml(
     }
   }
 
-  let microdataIsbn: string | null = null;
-  if (!jsonLd.isbn13 && !metaIsbn) {
-    for (const match of html.matchAll(itempropIsbnPattern)) {
-      const candidate = extractIsbn(decodeHtmlEntities(match[1] ?? ""));
-      if (candidate) {
-        microdataIsbn = candidate;
-        break;
-      }
-    }
-  }
-
-  let labeledIsbn: string | null = null;
-  if (!jsonLd.isbn13 && !metaIsbn && !microdataIsbn) {
-    for (const match of html.matchAll(labeledIsbnPattern)) {
-      const candidate = normalizeIsbn(match[1] ?? "");
-      if (candidate) {
-        labeledIsbn = candidate;
-        break;
-      }
-    }
-  }
-
-  const htmlTitleMatch = titleTagPattern.exec(html);
-  const htmlTitle = htmlTitleMatch?.[1]
-    ? decodeHtmlEntities(htmlTitleMatch[1])
-    : null;
+  const microdataIsbn =
+    !jsonLd.isbn13 && !metaIsbn ? extractItempropIsbn(html, lower) : null;
+  const labeledIsbn =
+    !jsonLd.isbn13 && !metaIsbn && !microdataIsbn
+      ? extractLabeledIsbn(html)
+      : null;
+  const htmlTitle = extractHtmlTitle(html, lower);
 
   const isbn13 = jsonLd.isbn13 ?? metaIsbn ?? microdataIsbn ?? labeledIsbn;
   const query =
