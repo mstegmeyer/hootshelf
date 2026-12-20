@@ -31,6 +31,7 @@ import {
 } from "../audiobooks/staged.ts";
 import { storeAudiobook } from "../audiobooks/store.ts";
 import { createMatcher } from "../books/matches.ts";
+import { resolveCatalogues } from "../catalogues/service.ts";
 import { demoMaxFileBytes } from "../demo/limits.ts";
 import {
   inspectFile,
@@ -521,7 +522,8 @@ export async function getUpload(
   const match = createMatcher(db, userId);
   if (opened.kind === "ebook") {
     const { staged, name } = opened;
-    const candidate = await candidateOf(config.catalogues, staged);
+    const catalogues = resolveCatalogues(db, config.catalogues);
+    const candidate = await candidateOf(catalogues, staged);
     return {
       id,
       files,
@@ -531,8 +533,7 @@ export async function getUpload(
         format: staged.format,
         size: staged.size,
         isProtected: staged.epub?.isProtected ?? false,
-        candidate:
-          candidate && withGuesses(db, config.catalogues, match, candidate),
+        candidate: candidate && withGuesses(db, catalogues, match, candidate),
         coverUrl: staged.epub?.cover ? coverUrlOf(id) : null,
       },
     };

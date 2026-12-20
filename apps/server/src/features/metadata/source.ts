@@ -37,13 +37,22 @@ export type Source = {
 export const userAgent = `Hootshelf/${version}`;
 export const timeoutMs = 5000;
 
+export class HttpStatusError extends Error {
+  readonly status: number;
+
+  constructor(host: string, status: number) {
+    super(`${host} answered ${status}`);
+    this.status = status;
+  }
+}
+
 export async function get(url: URL) {
   const res = await fetch(url, {
     headers: { "user-agent": userAgent },
     signal: AbortSignal.timeout(timeoutMs),
   });
   // Only the host: the query may carry an API key.
-  if (!res.ok) throw new Error(`${url.host} answered ${res.status}`);
+  if (!res.ok) throw new HttpStatusError(url.host, res.status);
   return res;
 }
 

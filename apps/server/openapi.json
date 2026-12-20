@@ -758,6 +758,111 @@
           }
         ]
       },
+      "CatalogueSettings": {
+        "properties": {
+          "catalogues": {
+            "description": "The metadata catalogues in the order lookups ask them",
+            "items": {
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "enum": ["openlibrary", "googlebooks", "dnb"],
+                  "type": "string"
+                },
+                "status": {
+                  "enum": ["on", "off", "needs_key"],
+                  "type": "string"
+                }
+              },
+              "required": ["id", "enabled", "status"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "dnbCovers": {
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "source": {
+                "enum": ["env", "database", "none"],
+                "type": "string"
+              }
+            },
+            "required": ["enabled", "source"],
+            "type": "object"
+          },
+          "dnbFirstForGerman": {
+            "description": "Whether 978-3 ISBNs ask the DNB first regardless of the configured order",
+            "type": "boolean"
+          },
+          "googleBooksKey": {
+            "properties": {
+              "lastFour": {
+                "description": "The last four characters of the active key, when set; the full key is never returned",
+                "nullable": true,
+                "type": "string"
+              },
+              "source": {
+                "enum": ["env", "database", "none"],
+                "type": "string"
+              }
+            },
+            "required": ["source", "lastFour"],
+            "type": "object"
+          }
+        },
+        "required": [
+          "catalogues",
+          "dnbFirstForGerman",
+          "googleBooksKey",
+          "dnbCovers"
+        ],
+        "type": "object"
+      },
+      "CatalogueTestReport": {
+        "properties": {
+          "isbn": {
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "properties": {
+                "durationMs": {
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "httpStatus": {
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "id": {
+                  "enum": ["openlibrary", "googlebooks", "dnb", "dnb_covers"],
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "ok",
+                    "disabled",
+                    "no_key",
+                    "rate_limited",
+                    "timeout",
+                    "error"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": ["id", "status", "durationMs", "httpStatus"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["isbn", "results"],
+        "type": "object"
+      },
       "Contact": {
         "properties": {
           "borrowed": {
@@ -4425,6 +4530,266 @@
         },
         "summary": "Update a book from the catalogues",
         "tags": ["Books"]
+      }
+    },
+    "/api/v1/catalogues": {
+      "get": {
+        "description": "Returns the catalogue order, on/off status, whether a Google Books API key is set (never the key itself) and whether DNB covers are enabled.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueSettings"
+                }
+              }
+            },
+            "description": "Current catalogue settings"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Get catalogue settings",
+        "tags": ["Catalogues"]
+      },
+      "patch": {
+        "description": "Updates catalogue order, enabled switches, the Google Books API key or DNB covers. Environment variables still take precedence when set. Answers 403 `demo_locked` in demo mode.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dnbCovers": {
+                    "type": "boolean"
+                  },
+                  "dnbFirstForGerman": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "properties": {
+                      "dnb": {
+                        "type": "boolean"
+                      },
+                      "googlebooks": {
+                        "type": "boolean"
+                      },
+                      "openlibrary": {
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "googleBooksApiKey": {
+                    "maxLength": 256,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "order": {
+                    "items": {
+                      "enum": ["openlibrary", "googlebooks", "dnb"],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueSettings"
+                }
+              }
+            },
+            "description": "Updated catalogue settings"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Update catalogue settings",
+        "tags": ["Catalogues"]
+      }
+    },
+    "/api/v1/catalogues/test": {
+      "post": {
+        "description": "Asks each enabled catalogue (and DNB covers, when enabled) for a known ISBN and reports how long each took or why it failed. Pass `?target=` to test a single catalogue.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "target",
+            "required": false,
+            "schema": {
+              "enum": ["openlibrary", "googlebooks", "dnb", "dnb_covers"],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueTestReport"
+                }
+              }
+            },
+            "description": "Test results per catalogue"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Test all catalogues",
+        "tags": ["Catalogues"]
       }
     },
     "/api/v1/contacts": {

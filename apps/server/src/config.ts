@@ -38,6 +38,13 @@ export type Paths = {
   webDir: string;
 };
 
+/** The metadata catalogues the server can ask. */
+export const catalogueIds = ["openlibrary", "googlebooks", "dnb"] as const;
+export type CatalogueId = (typeof catalogueIds)[number];
+
+/** The DNB's cover service, used when enabled in settings without `DNB_COVERS_URL`. */
+export const defaultDnbCoversUrl = "https://portal.dnb.de/opac/mvb/cover";
+
 /** Where the catalogues are asked, and which of them are. */
 export type Catalogues = {
   openLibrary: string;
@@ -51,6 +58,12 @@ export type Catalogues = {
    * libraries and sends everyone else to the VLB for re-use.
    */
   dnbCovers: string | null;
+  /** Order in which catalogues are asked; defaults to Open Library, Google Books, DNB. */
+  order?: readonly CatalogueId[];
+  /** Which catalogues are turned on; all on by default. */
+  enabled?: Record<CatalogueId, boolean>;
+  /** Ask the DNB first for 978-3 ISBNs regardless of `order`; on by default. */
+  dnbFirstForGerman?: boolean;
 };
 
 export type Config = {

@@ -14,6 +14,7 @@ import {
   deleteBookIfUnreferenced,
   unique,
 } from "../books/service.ts";
+import { resolveCatalogues } from "../catalogues/service.ts";
 import {
   maxFileBytes,
   readEbookFile,
@@ -389,7 +390,12 @@ async function storeCoverFrom(
     const bytes =
       "file" in from
         ? new Uint8Array(await readFile(from.file))
-        : (await downloadCover(config.catalogues, from.url)).bytes;
+        : (
+            await downloadCover(
+              resolveCatalogues(db, config.catalogues),
+              from.url,
+            )
+          ).bytes;
     await saveCover(db, paths, bookId, bytes);
   } catch (error) {
     console.warn(`Cover for book ${bookId} not stored: ${error}`);
@@ -438,7 +444,10 @@ export async function importGroup(
     }
   } else {
     const book = bookOf(group, read);
-    lookup = await lookupOf(deps.config.catalogues, book.isbns);
+    lookup = await lookupOf(
+      resolveCatalogues(db, deps.config.catalogues),
+      book.isbns,
+    );
     bookId = createBook(
       db,
       userId,

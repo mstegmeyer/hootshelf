@@ -4,6 +4,7 @@ import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book } from "../../db/schema.ts";
 import type { Deps } from "../../deps.ts";
+import { resolveCatalogues } from "../catalogues/service.ts";
 import type { ContactInput } from "../contacts/service.ts";
 import { borrowBook } from "../loans/service.ts";
 import { downloadCover } from "../metadata/service.ts";
@@ -107,7 +108,13 @@ export async function addBook(
   });
 
   if (input.coverUrl) {
-    await storeCover(db, paths, config.catalogues, bookId, input.coverUrl);
+    await storeCover(
+      db,
+      paths,
+      resolveCatalogues(db, config.catalogues),
+      bookId,
+      input.coverUrl,
+    );
   }
   if (opened && input.upload) {
     try {
