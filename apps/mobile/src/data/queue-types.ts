@@ -18,6 +18,7 @@ export type ApiBodies = {
   return: InferRequestType<Api["loans"][":id"]["return"]["$post"]>["json"];
   pageCount: InferRequestType<Api["books"][":id"]["$patch"]>["json"];
   remove: InferRequestType<Api["books"]["remove"]["$post"]>["json"];
+  goal: InferRequestType<Api["statistics"]["goals"][":year"]["$put"]>["json"];
 };
 
 export type ReadingStatus = (typeof reading.$inferSelect)["status"];
@@ -84,6 +85,13 @@ export type Intents = {
   return: { loanId: string; endedOn: string } & ApiBodies["return"];
   pageCount: { bookId: string; pageCount: number } & ApiBodies["pageCount"];
   remove: { bookIds: string[] } & ApiBodies["remove"];
+  /** Setting both `books` and `pages` to null removes the goal for `year`. */
+  goal: {
+    year: number;
+    books: number | null;
+    pages: number | null;
+    id: string;
+  } & ApiBodies["goal"];
 };
 
 export type About = { bookId: string; title: string };
@@ -114,6 +122,7 @@ export type Refs = {
   pageCount: About;
   /** The first of the books, and how many there are. */
   remove: About & { count: number };
+  goal: { year: number };
 };
 
 export type NewChange = {

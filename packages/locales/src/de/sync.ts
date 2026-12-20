@@ -52,6 +52,8 @@ export default {
         "Zusammen mit {{count}} weiteren Buch aus der Bibliothek entfernt",
       removeWith_other:
         "Zusammen mit {{count}} weiteren Büchern aus der Bibliothek entfernt",
+      setGoal: "Leseziel für {{year}} festgelegt",
+      removeGoal: "Leseziel für {{year}} entfernt",
     },
     reasons: {
       copy_lent: "Jemand anderes hat dieses Exemplar inzwischen verliehen.",

@@ -11,6 +11,8 @@ import {
   maxBookBatch,
   maxContactName,
   maxDuration,
+  maxGoalBooks,
+  maxGoalPages,
   maxLoanNote,
   maxPages,
   maxReviewNote,
@@ -165,6 +167,7 @@ const changesReading: Record<ChangeKind, boolean> = {
   return: false,
   pageCount: false,
   remove: false,
+  goal: false,
 };
 
 /**
@@ -176,7 +179,8 @@ const readingParent = (db: LocalDb, userId: string, bookId: string) =>
   lastWaiting(
     db,
     userId,
-    (c) => changesReading[c.kind] && c.refs.bookId === bookId,
+    (c) =>
+      changesReading[c.kind] && "bookId" in c.refs && c.refs.bookId === bookId,
   );
 
 /** Stores a prepared change and applies it to the copy; returns its `seq`. */
@@ -262,6 +266,7 @@ const affectsProgress: Record<ChangeKind, boolean> = {
   return: false,
   pageCount: true,
   remove: false,
+  goal: false,
 };
 
 /**
@@ -273,7 +278,8 @@ const progressParent = (db: LocalDb, userId: string, bookId: string) =>
   lastWaiting(
     db,
     userId,
-    (c) => affectsProgress[c.kind] && c.refs.bookId === bookId,
+    (c) =>
+      affectsProgress[c.kind] && "bookId" in c.refs && c.refs.bookId === bookId,
   );
 
 type ProgressInput = {
@@ -1030,6 +1036,61 @@ export function removeBooks(
   });
 }
 
+/** Sets or updates the signed-in person's yearly reading goal. */
+export function setReadingGoal(
+  db: LocalDb,
+  actor: Actor,
+  input: { year: number; books: number | null; pages: number | null },
+) {
+  check(Number.isInteger(input.year) && input.year >= 0 && input.year <= 9999);
+  check(input.books !== null || input.pages !== null);
+  check(
+    input.books === null ||
+      (Number.isInteger(input.books) &&
+        input.books >= 1 &&
+        input.books <= maxGoalBooks),
+  );
+  check(
+    input.pages === null ||
+      (Number.isInteger(input.pages) &&
+        input.pages >= 1 &&
+        input.pages <= maxGoalPages),
+  );
+  enqueue(db, actor, () => ({
+    kind: "goal",
+    intent: {
+      year: input.year,
+      books: input.books,
+      pages: input.pages,
+      id: actor.newId(),
+    },
+    tables: ["readingGoal"],
+    refs: { year: input.year },
+    dependsOn: null,
+  }));
+}
+
+/** Removes the signed-in person's yearly reading goal, if one exists. */
+export function removeReadingGoal(
+  db: LocalDb,
+  actor: Actor,
+  input: { year: number },
+) {
+  check(Number.isInteger(input.year) && input.year >= 0 && input.year <= 9999);
+  enqueue(db, actor, () => ({
+    kind: "goal",
+    intent: {
+      year: input.year,
+      books: null,
+      pages: null,
+      id: actor.newId(),
+    },
+    tables: ["readingGoal"],
+    refs: { year: input.year },
+    dependsOn: null,
+  }));
+}
+
 /** Whether a refusal drops the change instead of listing it under "Not sent": automatic progress. */
 function droppedWhenRefused(change: Change): boolean {
   switch (change.kind) {
@@ -1043,6 +1104,7 @@ function droppedWhenRefused(change: Change): boolean {
     case "return":
     case "pageCount":
     case "remove":
+    case "goal":
       return false;
   }
 }
@@ -1267,6 +1329,7 @@ export function waitingIds(db: LocalDb) {
     switch (change.kind) {
       case "pageCount":
       case "remove":
+      case "goal":
         break;
       case "lend":
       case "return":
@@ -1300,12 +1363,13 @@ type Attempt =
   | { kind: "lend" | "return"; contactName: string; date: string }
   | { kind: "pageCount"; pageCount: number }
   /** `count`: how many books, the one named among them. */
-  | { kind: "remove"; count: number };
+  | { kind: "remove"; count: number }
+  | { kind: "goal"; year: number; removed: boolean };
 
 /** A change the server refused, as the "Not sent" list shows it. */
 export type RefusedChange = Attempt & {
   id: number;
-  book: { id: string; title: string };
+  book: { id: string; title: string } | null;
   /** When the user made the change, in milliseconds. */
   queuedAt: number;
   error: { code: string; message: string };
@@ -1351,13 +1415,22 @@ function attemptOf(change: Change): Attempt {
       return { kind: "pageCount", pageCount: change.intent.pageCount };
     case "remove":
       return { kind: "remove", count: change.refs.count };
+    case "goal":
+      return {
+        kind: "goal",
+        year: change.intent.year,
+        removed: change.intent.books === null && change.intent.pages === null,
+      };
   }
 }
 
 const listed = (change: Change): RefusedChange => ({
   ...attemptOf(change),
   id: change.seq,
-  book: { id: change.refs.bookId, title: change.refs.title },
+  book:
+    change.kind === "goal"
+      ? null
+      : { id: change.refs.bookId, title: change.refs.title },
   queuedAt: change.queuedAt,
   error: { code: change.errorCode ?? "", message: change.errorMessage ?? "" },
 });

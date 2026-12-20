@@ -1,4 +1,9 @@
-import { averageRating, shareOf } from "@hootshelf/core";
+import {
+  averageRating,
+  daysPassed,
+  goalProgress,
+  shareOf,
+} from "@hootshelf/core";
 import { and, asc, desc, eq, like } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
@@ -6,6 +11,7 @@ import {
   book,
   genre,
   reading,
+  readingGoal,
   readingProgress,
   user,
 } from "../../db/schema.ts";
@@ -103,19 +109,6 @@ function perMonth(values: { date: string; n: number }[], year: number) {
   return months;
 }
 
-/** Days of `year` that have passed by `now`, which is included. */
-function daysPassed(year: number, now: string) {
-  const days = (date: string) => {
-    const d = new Date(0);
-    d.setUTCFullYear(yearOf(date), monthOf(date), Number(date.slice(8, 10)));
-    return d.getTime() / 86_400_000;
-  };
-  if (year > yearOf(now)) return 0;
-  const padded = String(year).padStart(4, "0");
-  const end = year < yearOf(now) ? `${padded}-12-31` : now;
-  return days(end) - days(`${padded}-01-01`) + 1;
-}
-
 /** Books per genre, most first, equal counts by genre id; books without a genre last. */
 function perGenre(reads: { genre: GenreRef | null }[]) {
   const counts = new Map<
@@ -192,6 +185,49 @@ export function finishedInMonth(
     }));
 }
 
+/** The signed-in user's yearly reading goal, or null when none is set. */
+export function getGoal(db: Db, userId: string, year: number) {
+  const row = db
+    .select({
+      year: readingGoal.year,
+      books: readingGoal.books,
+      pages: readingGoal.pages,
+    })
+    .from(readingGoal)
+    .where(and(eq(readingGoal.userId, userId), eq(readingGoal.year, year)))
+    .get();
+  return row ?? null;
+}
+
+/** Sets or updates the signed-in user's yearly reading goal. */
+export function setGoal(
+  db: Db,
+  userId: string,
+  year: number,
+  input: { books: number | null; pages: number | null },
+) {
+  return db
+    .insert(readingGoal)
+    .values({ userId, year, books: input.books, pages: input.pages })
+    .onConflictDoUpdate({
+      target: [readingGoal.userId, readingGoal.year],
+      set: { books: input.books, pages: input.pages },
+    })
+    .returning({
+      year: readingGoal.year,
+      books: readingGoal.books,
+      pages: readingGoal.pages,
+    })
+    .get();
+}
+
+/** Removes the signed-in user's yearly reading goal, if one exists. */
+export function deleteGoal(db: Db, userId: string, year: number) {
+  db.delete(readingGoal)
+    .where(and(eq(readingGoal.userId, userId), eq(readingGoal.year, year)))
+    .run();
+}
+
 /**
  * Reading statistics of one user, or of the whole household when `userId` is
  * missing (a book read by two people counts twice). `today` is the client's,
@@ -208,6 +244,7 @@ export function statistics(
   const reads = db
     .select({
       id: reading.id,
+      userId: reading.userId,
       endedOn: reading.endedOn,
       rating: reading.rating,
       pageCount: book.pageCount,
@@ -224,6 +261,7 @@ export function statistics(
   const entries = db
     .select({
       readingId: readingProgress.readingId,
+      userId: reading.userId,
       date: readingProgress.date,
       page: readingProgress.page,
       time: readingProgress.time,
@@ -234,6 +272,19 @@ export function statistics(
     .innerJoin(reading, eq(reading.id, readingProgress.readingId))
     .innerJoin(book, eq(book.id, reading.bookId))
     .where(who)
+    .all();
+  const goals = db
+    .select({
+      userId: readingGoal.userId,
+      userName: user.name,
+      year: readingGoal.year,
+      books: readingGoal.books,
+      pages: readingGoal.pages,
+    })
+    .from(readingGoal)
+    .innerJoin(user, eq(user.id, readingGoal.userId))
+    .where(userId ? eq(readingGoal.userId, userId) : undefined)
+    .orderBy(asc(user.name), asc(user.id))
     .all();
   const reached = reachedByDate(entries, reads);
   const inUnit = (unit: Unit) =>
@@ -261,7 +312,40 @@ export function statistics(
   const years = new Set([
     ...perYear.keys(),
     ...entries.map((entry) => yearOf(entry.date)),
+    ...goals.map((g) => g.year),
   ]);
+
+  const yearGoals = goals.filter((g) => g.year === year);
+  const goal =
+    userId && yearGoals[0]
+      ? goalProgress(
+          yearGoals[0],
+          { books: finished.length, pages: pagesRead },
+          year,
+          today,
+        )
+      : null;
+  const memberGoals = userId
+    ? []
+    : yearGoals.map((row) => {
+        const memberReads = reads.filter((r) => r.userId === row.userId);
+        const memberEntries = entries.filter((e) => e.userId === row.userId);
+        const memberFinished = memberReads.filter(
+          (r) => r.endedOn && yearOf(r.endedOn) === year,
+        );
+        const memberPages = reachedByDate(memberEntries, memberReads)
+          .filter((day) => day.unit === "pages" && yearOf(day.date) === year)
+          .reduce((sum, day) => sum + day.n, 0);
+        return {
+          user: { id: row.userId, name: row.userName },
+          ...goalProgress(
+            row,
+            { books: memberFinished.length, pages: memberPages },
+            year,
+            today,
+          ),
+        };
+      });
 
   return {
     year,
@@ -282,5 +366,7 @@ export function statistics(
     undated: reads.filter((read) => !read.endedOn).length,
     allTime: reads.length,
     years: [...years].sort((a, b) => a - b),
+    goal,
+    memberGoals,
   };
 }

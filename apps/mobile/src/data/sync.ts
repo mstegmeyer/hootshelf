@@ -246,6 +246,17 @@ function send(
     }
     case "remove":
       return api.books.remove.$post({ json: change.intent });
+    case "goal": {
+      const { year, books, pages } = change.intent;
+      return books === null && pages === null
+        ? api.statistics.goals[":year"].$delete({
+            param: { year: String(year) },
+          })
+        : api.statistics.goals[":year"].$put({
+            param: { year: String(year) },
+            json: { books, pages },
+          });
+    }
   }
 }
 

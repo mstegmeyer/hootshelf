@@ -25,6 +25,13 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { ListenButton } from "../audiobooks/listen-button";
 import { BookCover } from "../books/book-cover";
 import { ReadButton } from "../reader/read-button";
+import { PaceIcon } from "../statistics/goal-card";
+import { GoalDialog } from "../statistics/goal-dialog";
+import {
+  formatGoalPace,
+  formatGoalProgress,
+  goalActualPercent,
+} from "../statistics/goal-text";
 import { statisticsQuery } from "../statistics/queries";
 import { placeTranslate, Reached } from "./book-reading";
 import { ProgressDialog } from "./progress-dialog";
@@ -57,14 +64,28 @@ const textButton =
 
 export function ReadingPage() {
   const { t } = useTranslation("reading");
+  const { t: tStats } = useTranslation("statistics");
+  const format = useFormat();
   useDocumentTitle(t("title"));
   const isDesktop = useDesktop();
   const [tab, setTab] = useState<Tab>("reading");
+  const [editingGoal, setEditingGoal] = useState(false);
   const shows = (section: Tab) => isDesktop || tab === section;
   const { data: session } = useQuery(sessionQuery);
   const year = new Date().getFullYear();
   const finishedThisYear = useInfiniteQuery(finishedQuery(year));
   const finishedCount = finishedThisYear.data?.pages[0]?.total;
+  const stats = useQuery({
+    ...statisticsQuery(session?.user.id, year),
+    enabled: Boolean(session?.user.id),
+  });
+  const goal = stats.data?.goal ?? null;
+  const goalItems = goal
+    ? [
+        goal.books ? { kind: "books" as const, item: goal.books } : null,
+        goal.pages ? { kind: "pages" as const, item: goal.pages } : null,
+      ].filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+    : [];
 
   return (
     <>
@@ -91,6 +112,61 @@ export function ReadingPage() {
           </Link>
         }
       />
+      {stats.data && (
+        <div className="-mt-3 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-ink-muted text-sm leading-5">
+          {goalItems.length > 0 ? (
+            <>
+              {goalItems.map(({ kind, item }) => {
+                const progress = formatGoalProgress(
+                  kind,
+                  item,
+                  tStats,
+                  format.number,
+                );
+                const paceText = formatGoalPace(
+                  item.pace,
+                  tStats,
+                  format.number,
+                );
+                const pct = format.number(goalActualPercent(item));
+                const iconColor =
+                  item.pace.status === "behind"
+                    ? "text-lent"
+                    : item.pace.status === "missed"
+                      ? "text-ink-muted"
+                      : "text-accent";
+                return (
+                  <span
+                    key={kind}
+                    className="inline-flex items-center gap-1.5 tabular-nums"
+                  >
+                    <PaceIcon status={item.pace.status} className={iconColor} />
+                    <span>
+                      {progress} ({pct}%)
+                      {paceText ? ` — ${paceText}` : ""}
+                    </span>
+                  </span>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setEditingGoal(true)}
+                className={textButton}
+              >
+                {tStats("goal.edit")}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditingGoal(true)}
+              className={textButton}
+            >
+              {tStats("goal.setForYear", { year })}
+            </button>
+          )}
+        </div>
+      )}
       <Segmented
         kind="switch"
         label={t("tabs.label")}
@@ -123,6 +199,20 @@ export function ReadingPage() {
         {shows("finished") && <FinishedSection />}
         {shows("abandoned") && <AbandonedSection />}
       </div>
+      {editingGoal && (
+        <GoalDialog
+          year={year}
+          current={
+            goal
+              ? {
+                  books: goal.books?.target ?? null,
+                  pages: goal.pages?.target ?? null,
+                }
+              : null
+          }
+          onClose={() => setEditingGoal(false)}
+        />
+      )}
     </>
   );
 }

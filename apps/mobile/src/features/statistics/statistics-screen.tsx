@@ -25,6 +25,7 @@ import { NotLoaded } from "../sync/not-loaded.tsx";
 import { useLoadState, usePullToRefresh } from "../sync/refresh.ts";
 import { BarRows } from "./bar-rows.tsx";
 import { Card } from "./card.tsx";
+import { GoalSection } from "./goal-card.tsx";
 import { MonthChart } from "./month-chart.tsx";
 
 const household = "household";
@@ -74,7 +75,8 @@ function StatisticsPage() {
     { id: household, name: t("household") },
   ];
   const name = members.find((member) => member.id === who)?.name;
-  const years = [thisYear, ...(stats?.years ?? [])];
+  const years = [thisYear, thisYear + 1, ...(stats?.years ?? [])];
+  const isSelf = who !== household && who === userId;
   const collator = new Intl.Collator(i18n.resolvedLanguage);
   const currentMonth = year === thisYear ? today.getMonth() : null;
 
@@ -121,6 +123,19 @@ function StatisticsPage() {
         </View>
         {stats && (
           <>
+            <GoalSection
+              year={year}
+              isHousehold={who === household}
+              isSelf={isSelf}
+              goal={stats.goal}
+              memberGoals={stats.memberGoals}
+              onEdit={() =>
+                router.push({
+                  pathname: "/reading-goal",
+                  params: { year: String(year) },
+                })
+              }
+            />
             <View style={styles.tiles}>
               <Tile
                 label={t("tiles.booksFinished")}

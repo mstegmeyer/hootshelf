@@ -31,6 +31,9 @@ const androidSymbols = {
   book: "menu_book",
   "checkmark.circle": "check_circle",
   "stop.circle": "stop_circle",
+  timer: "timer",
+  "exclamationmark.triangle.fill": "warning",
+  target: "track_changes",
 } as const satisfies Record<string, AndroidSymbol>;
 
 export type SymbolName = keyof typeof androidSymbols;

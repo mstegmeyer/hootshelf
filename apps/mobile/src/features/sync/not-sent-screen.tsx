@@ -81,7 +81,9 @@ export function NotSentScreen() {
 function Refused({ change }: { change: RefusedChange }) {
   const { t } = useTranslation(["sync", "reading"]);
   const format = useFormat();
-  const duration = useLocalData((db) => getBook(db, change.book.id)?.duration);
+  const duration = useLocalData((db) =>
+    change.book ? getBook(db, change.book.id)?.duration : undefined,
+  );
   return (
     <ChangeCard
       change={change}
@@ -119,16 +121,21 @@ function ChangeCard({
   onDiscard: () => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["sync", "reading"]);
+  const { t } = useTranslation(["sync", "reading", "statistics"]);
   const format = useFormat();
   const made = isToday(change.queuedAt)
     ? t("notSent.madeToday", { time: format.time(change.queuedAt) })
     : t("notSent.madeOn", { date: format.dateTime(change.queuedAt) });
+  const title = change.book
+    ? change.book.title
+    : change.kind === "goal"
+      ? t("statistics:goal.dialogTitle", { year: change.year })
+      : "";
 
   return (
     <View style={styles.card}>
       <View style={styles.details}>
-        <Text style={styles.title}>{change.book.title}</Text>
+        <Text style={styles.title}>{title}</Text>
         <Text style={styles.attempt}>{attempt(t, format.day, change)}</Text>
         <Text style={styles.made}>{made}</Text>
       </View>
@@ -180,6 +187,13 @@ function attempt(
       return change.count > 1
         ? t("notSent.attempts.removeWith", { count: change.count - 1 })
         : t("notSent.attempts.remove");
+    case "goal":
+      return t(
+        change.removed
+          ? "notSent.attempts.removeGoal"
+          : "notSent.attempts.setGoal",
+        { year: change.year },
+      );
   }
 }
 

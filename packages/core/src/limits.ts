@@ -9,3 +9,9 @@ export const maxContactName = 100;
 
 /** The most books one request can remove at once. */
 export const maxBookBatch = 500;
+
+/** The largest yearly books goal. */
+export const maxGoalBooks = 10_000;
+
+/** The largest yearly pages goal. */
+export const maxGoalPages = 10_000_000;

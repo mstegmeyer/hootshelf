@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import {
+  daysInYear,
+  daysPassed,
+  goalPace,
+  goalProgress,
+  isLeapYear,
+} from "./goal.ts";
+
+describe("daysInYear / isLeapYear", () => {
+  it("recognises Gregorian leap years", () => {
+    expect(isLeapYear(2024)).toBe(true);
+    expect(daysInYear(2024)).toBe(366);
+    expect(isLeapYear(2026)).toBe(false);
+    expect(daysInYear(2026)).toBe(365);
+    expect(isLeapYear(1900)).toBe(false);
+    expect(isLeapYear(2000)).toBe(true);
+  });
+});
+
+describe("daysPassed", () => {
+  it("counts days of the year up to today inclusive", () => {
+    expect(daysPassed(2026, "2026-01-01")).toBe(1);
+    expect(daysPassed(2026, "2026-12-31")).toBe(365);
+    expect(daysPassed(2024, "2024-12-31")).toBe(366);
+    expect(daysPassed(2025, "2026-06-15")).toBe(365);
+    expect(daysPassed(2024, "2026-06-15")).toBe(366);
+    expect(daysPassed(2027, "2026-06-15")).toBe(0);
+  });
+});
+
+describe("goalPace", () => {
+  it("marks reached regardless of year", () => {
+    expect(goalPace(24, 24, 2026, "2026-06-01")).toEqual({ status: "reached" });
+    expect(goalPace(30, 24, 2025, "2026-06-01")).toEqual({ status: "reached" });
+    expect(goalPace(24, 24, 2027, "2026-06-01")).toEqual({ status: "reached" });
+  });
+
+  it("reports ahead, behind and on_track for the current year", () => {
+    // 2026-07-02 is day 183 of 365 -> expected = Math.round(24 * 183 / 365) = 12
+    expect(goalPace(14, 24, 2026, "2026-07-02")).toEqual({
+      status: "ahead",
+      by: 2,
+    });
+    expect(goalPace(12, 24, 2026, "2026-07-02")).toEqual({
+      status: "on_track",
+    });
+    expect(goalPace(10, 24, 2026, "2026-07-02")).toEqual({
+      status: "behind",
+      by: 2,
+    });
+  });
+
+  it("handles start of year cleanly", () => {
+    // 2026-01-01 is day 1 -> expected = Math.round(24 / 365) = 0
+    expect(goalPace(0, 24, 2026, "2026-01-01")).toEqual({ status: "on_track" });
+    expect(goalPace(1, 24, 2026, "2026-01-01")).toEqual({
+      status: "ahead",
+      by: 1,
+    });
+  });
+
+  it("marks past unmet goals as missed and future unmet goals as upcoming", () => {
+    expect(goalPace(20, 24, 2025, "2026-01-01")).toEqual({
+      status: "missed",
+      by: 4,
+    });
+    expect(goalPace(0, 24, 2027, "2026-12-20")).toEqual({
+      status: "upcoming",
+    });
+  });
+});
+
+describe("goalProgress", () => {
+  it("computes only the configured targets", () => {
+    expect(
+      goalProgress(
+        { books: 24, pages: null },
+        { books: 14, pages: 3200 },
+        2026,
+        "2026-07-02",
+      ),
+    ).toEqual({
+      books: { target: 24, current: 14, pace: { status: "ahead", by: 2 } },
+      pages: null,
+    });
+
+    expect(
+      goalProgress(
+        { books: null, pages: 10000 },
+        { books: 5, pages: 5000 },
+        2026,
+        "2026-07-02",
+      ),
+    ).toEqual({
+      books: null,
+      pages: {
+        target: 10000,
+        current: 5000,
+        pace: { status: "behind", by: 14 },
+      },
+    });
+  });
+});

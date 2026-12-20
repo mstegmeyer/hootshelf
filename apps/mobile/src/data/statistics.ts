@@ -3,7 +3,12 @@
 // same data. The rules mirror apps/server/src/features/statistics/service.ts;
 // the parity tests in statistics.test.ts compare the two.
 
-import { averageRating, shareOf } from "@hootshelf/core";
+import {
+  averageRating,
+  daysPassed,
+  goalProgress,
+  shareOf,
+} from "@hootshelf/core";
 import { and, asc, desc, eq, like } from "drizzle-orm";
 import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
@@ -15,6 +20,7 @@ import {
   type LocalDb,
   member,
   reading,
+  readingGoal,
   readingProgress,
 } from "./schema.ts";
 
@@ -115,19 +121,6 @@ function perMonth(values: { date: string; n: number }[], year: number) {
       months[monthOf(date)] = (months[monthOf(date)] ?? 0) + n;
   }
   return months;
-}
-
-/** Days of `year` that have passed by `today`, today included. */
-function daysPassed(year: number, today: string) {
-  const days = (date: string) => {
-    const d = new Date(0);
-    d.setUTCFullYear(yearOf(date), monthOf(date), Number(date.slice(8, 10)));
-    return d.getTime() / 86_400_000;
-  };
-  if (year > yearOf(today)) return 0;
-  const padded = String(year).padStart(4, "0");
-  const end = year < yearOf(today) ? `${padded}-12-31` : today;
-  return days(end) - days(`${padded}-01-01`) + 1;
 }
 
 /** Books per genre, most first, equal counts by genre id; books without a genre last. */
@@ -231,6 +224,7 @@ export function statistics(
   const reads = db
     .select({
       id: reading.id,
+      userId: reading.userId,
       endedOn: reading.endedOn,
       rating: reading.rating,
       pageCount: book.pageCount,
@@ -246,6 +240,7 @@ export function statistics(
   const entries = db
     .select({
       readingId: readingProgress.readingId,
+      userId: reading.userId,
       date: readingProgress.date,
       page: readingProgress.page,
       time: readingProgress.time,
@@ -256,6 +251,19 @@ export function statistics(
     .innerJoin(reading, eq(reading.id, readingProgress.readingId))
     .innerJoin(book, eq(book.id, reading.bookId))
     .where(who)
+    .all();
+  const goals = db
+    .select({
+      userId: readingGoal.userId,
+      userName: member.name,
+      year: readingGoal.year,
+      books: readingGoal.books,
+      pages: readingGoal.pages,
+    })
+    .from(readingGoal)
+    .innerJoin(member, eq(member.id, readingGoal.userId))
+    .where(userId ? eq(readingGoal.userId, userId) : undefined)
+    .orderBy(asc(member.name), asc(member.id))
     .all();
   const reached = reachedByDate(entries, reads);
   const inUnit = (unit: Unit) =>
@@ -283,7 +291,40 @@ export function statistics(
   const years = new Set([
     ...perYear.keys(),
     ...entries.map((entry) => yearOf(entry.date)),
+    ...goals.map((g) => g.year),
   ]);
+
+  const yearGoals = goals.filter((g) => g.year === year);
+  const goal =
+    userId && yearGoals[0]
+      ? goalProgress(
+          yearGoals[0],
+          { books: finished.length, pages: pagesRead },
+          year,
+          today,
+        )
+      : null;
+  const memberGoals = userId
+    ? []
+    : yearGoals.map((row) => {
+        const memberReads = reads.filter((r) => r.userId === row.userId);
+        const memberEntries = entries.filter((e) => e.userId === row.userId);
+        const memberFinished = memberReads.filter(
+          (r) => r.endedOn && yearOf(r.endedOn) === year,
+        );
+        const memberPages = reachedByDate(memberEntries, memberReads)
+          .filter((day) => day.unit === "pages" && yearOf(day.date) === year)
+          .reduce((sum, day) => sum + day.n, 0);
+        return {
+          user: { id: row.userId, name: row.userName },
+          ...goalProgress(
+            row,
+            { books: memberFinished.length, pages: memberPages },
+            year,
+            today,
+          ),
+        };
+      });
 
   return {
     year,
@@ -304,5 +345,7 @@ export function statistics(
     undated: reads.filter((read) => !read.endedOn).length,
     allTime: reads.length,
     years: [...years].sort((a, b) => a - b),
+    goal,
+    memberGoals,
   };
 }

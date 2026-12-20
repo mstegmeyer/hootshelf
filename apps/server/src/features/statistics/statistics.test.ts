@@ -9,7 +9,10 @@ async function setup() {
   const token = await app.setupAdmin();
   const call = async (path: string, method = "GET", body?: unknown) => {
     const res = await app.request(`/api/v1${path}`, { method, token, body });
-    return { status: res.status, body: await res.json() };
+    return {
+      status: res.status,
+      body: res.status === 204 ? null : await res.json(),
+    };
   };
   await call("/users", "POST", {
     name: "Ben",
@@ -448,5 +451,128 @@ describe("books finished in a month", () => {
     expect((await call("/statistics/finished?year=2025&month=0")).status).toBe(
       400,
     );
+  });
+});
+
+describe("reading goals", () => {
+  it("gets, sets, updates and removes the signed-in user's yearly goal", async () => {
+    const { call } = await setup();
+    expect(await call("/statistics/goals/2026")).toEqual({
+      status: 200,
+      body: { goal: null },
+    });
+
+    expect(
+      await call("/statistics/goals/2026", "PUT", { books: 24, pages: null }),
+    ).toEqual({
+      status: 200,
+      body: { year: 2026, books: 24, pages: null },
+    });
+    expect(await call("/statistics/goals/2026")).toEqual({
+      status: 200,
+      body: { goal: { year: 2026, books: 24, pages: null } },
+    });
+
+    // Updating the same year overwrites it.
+    expect(
+      await call("/statistics/goals/2026", "PUT", { books: 30, pages: 9000 }),
+    ).toEqual({
+      status: 200,
+      body: { year: 2026, books: 30, pages: 9000 },
+    });
+
+    // Rejects empty or non-positive targets.
+    expect(
+      (
+        await call("/statistics/goals/2026", "PUT", {
+          books: null,
+          pages: null,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await call("/statistics/goals/2026", "PUT", { books: 0, pages: null }))
+        .status,
+    ).toBe(400);
+
+    // Deleting is idempotent.
+    expect((await call("/statistics/goals/2026", "DELETE")).status).toBe(204);
+    expect((await call("/statistics/goals/2026", "DELETE")).status).toBe(204);
+    expect(await call("/statistics/goals/2026")).toEqual({
+      status: 200,
+      body: { goal: null },
+    });
+  });
+
+  it("includes goal progress, pace and goal years in individual and household statistics", async () => {
+    const { app, call, mara, ben, addBook, readThrough, stats } = await setup();
+    const book1 = await addBook(300);
+    const book2 = await addBook(400);
+    readThrough(mara, book1, "read", "2026-02-01");
+    readThrough(mara, book2, "read", "2026-03-01");
+    readThrough(ben, book1, "read", "2026-04-01");
+
+    await call("/statistics/goals/2026", "PUT", { books: 12, pages: 3650 });
+    await call("/statistics/goals/2027", "PUT", { books: 24, pages: null });
+
+    // 2026-02-01 is day 32 of 365: expected books = round(12*32/365) = 1,
+    // expected pages = round(3650*32/365) = 320.
+    const maraStats = await stats(2026, mara, "2026-02-01");
+    expect(maraStats.years).toContain(2027);
+    expect(maraStats.goal).toEqual({
+      books: { target: 12, current: 2, pace: { status: "ahead", by: 1 } },
+      pages: { target: 3650, current: 700, pace: { status: "ahead", by: 380 } },
+    });
+    expect(maraStats.memberGoals).toEqual([]);
+
+    // Ben has no goal set.
+    const benStats = await stats(2026, ben, "2026-02-01");
+    expect(benStats.goal).toBeNull();
+    expect(benStats.memberGoals).toEqual([]);
+
+    // Household view shows only members who set a goal.
+    const householdStats = await stats(2026, undefined, "2026-02-01");
+    expect(householdStats.goal).toBeNull();
+    expect(householdStats.memberGoals).toEqual([
+      {
+        user: { id: mara, name: "Admin" },
+        books: { target: 12, current: 2, pace: { status: "ahead", by: 1 } },
+        pages: {
+          target: 3650,
+          current: 700,
+          pace: { status: "ahead", by: 380 },
+        },
+      },
+    ]);
+
+    // When Ben also sets a goal, household shows both in name order.
+    const { token: benToken } = await app.signIn(
+      "ben@example.com",
+      "password123",
+    );
+    const benSet = await app.request("/api/v1/statistics/goals/2026", {
+      method: "PUT",
+      token: benToken ?? undefined,
+      body: { books: 1, pages: null },
+    });
+    expect(benSet.status).toBe(200);
+
+    const householdBoth = await stats(2026, undefined, "2026-02-01");
+    expect(householdBoth.memberGoals).toEqual([
+      {
+        user: { id: mara, name: "Admin" },
+        books: { target: 12, current: 2, pace: { status: "ahead", by: 1 } },
+        pages: {
+          target: 3650,
+          current: 700,
+          pace: { status: "ahead", by: 380 },
+        },
+      },
+      {
+        user: { id: ben, name: "Ben" },
+        books: { target: 1, current: 1, pace: { status: "reached" } },
+        pages: null,
+      },
+    ]);
   });
 });

@@ -1,8 +1,10 @@
 import { createTestApp } from "@hootshelf/server/test";
 import { describe, expect, test } from "vitest";
 import { applyPull } from "./pull.ts";
+import { removeReadingGoal, setReadingGoal } from "./queue.ts";
 import type { LocalDb } from "./schema.ts";
 import { finishedInMonth, listMembers, statistics } from "./statistics.ts";
+import { sync } from "./sync.ts";
 import {
   type Api,
   addListeningCases,
@@ -12,6 +14,7 @@ import {
   localCopy,
   ok,
   pullInto,
+  queueHousehold,
   signInAdmin,
 } from "./test/fixture.ts";
 
@@ -80,6 +83,25 @@ async function addStatisticsCases({ admin, member, books }: Library) {
   await rate(api, books.quiz, 5);
   await rate(api, books.messiah, 4);
   await rate(member.api, books.borrowed, 2);
+
+  await ok(
+    api.statistics.goals[":year"].$put({
+      param: { year: "2026" },
+      json: { books: 12, pages: 3000 },
+    }),
+  );
+  await ok(
+    api.statistics.goals[":year"].$put({
+      param: { year: "2027" },
+      json: { books: 24, pages: null },
+    }),
+  );
+  await ok(
+    member.api.statistics.goals[":year"].$put({
+      param: { year: "2026" },
+      json: { books: null, pages: 1000 },
+    }),
+  );
 
   const namesake = await ok(
     api.users.$post({
@@ -318,5 +340,36 @@ describe("statistics at the size of a real household", () => {
       expect(many.statements).toBe(small(query).statements);
       expect(many.ms).toBeLessThan(250);
     }
+  });
+});
+
+describe("queued reading goal changes", () => {
+  test("sets, updates and removes a goal locally and syncs to the server", async () => {
+    const h = await queueHousehold(createTestApp());
+
+    setReadingGoal(h.db, h.actor, { year: 2027, books: 24, pages: 8000 });
+    expect(statistics(h.db, h.admin.id, 2027, "2026-12-20")?.goal).toEqual({
+      books: { target: 24, current: 0, pace: { status: "upcoming" } },
+      pages: { target: 8000, current: 0, pace: { status: "upcoming" } },
+    });
+
+    const synced = await sync(h.db, h.server);
+    expect(synced).toEqual({ status: "synced" });
+    expect(
+      await ok(
+        h.admin.api.statistics.goals[":year"].$get({ param: { year: "2027" } }),
+      ),
+    ).toEqual({ goal: { year: 2027, books: 24, pages: 8000 } });
+
+    removeReadingGoal(h.db, h.actor, { year: 2027 });
+    expect(statistics(h.db, h.admin.id, 2027, "2026-12-20")?.goal).toBeNull();
+
+    const afterRemove = await sync(h.db, h.server);
+    expect(afterRemove).toEqual({ status: "synced" });
+    expect(
+      await ok(
+        h.admin.api.statistics.goals[":year"].$get({ param: { year: "2027" } }),
+      ),
+    ).toEqual({ goal: null });
   });
 });

@@ -755,7 +755,7 @@ export function largeLibrary(size: number): PullResponse {
     }
   }
   return {
-    format: 5,
+    format: 6,
     tables: {
       member: tableOf(users.map((id, i) => ({ id, name: `Member ${i}` }))),
       genre: tableOf(genres),
@@ -769,6 +769,11 @@ export function largeLibrary(size: number): PullResponse {
       loan: tableOf(loans),
       reading: tableOf(readings),
       readingProgress: tableOf(progress),
+      readingGoal: {
+        hash: "readingGoal",
+        columns: ["id", "userId", "year", "books", "pages"],
+        rows: [],
+      },
     },
   };
 }

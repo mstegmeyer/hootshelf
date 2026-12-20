@@ -480,3 +480,29 @@ export const meta = sqliteTable("meta", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+/** A person's yearly reading goal: books and/or pages target, one row per person and year. */
+export const readingGoal = sqliteTable(
+  "reading_goal",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+    books: integer("books"),
+    pages: integer("pages"),
+  },
+  (t) => [
+    uniqueIndex("reading_goal_user_year_idx").on(t.userId, t.year),
+    check("reading_goal_year_check", sql`${t.year} between 0 and 9999`),
+    check(
+      "reading_goal_target_check",
+      sql`${t.books} is not null or ${t.pages} is not null`,
+    ),
+    check(
+      "reading_goal_range_check",
+      sql`(${t.books} is null or ${t.books} > 0) and (${t.pages} is null or ${t.pages} > 0)`,
+    ),
+  ],
+);
