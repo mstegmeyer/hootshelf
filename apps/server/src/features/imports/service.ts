@@ -1,0 +1,679 @@
+import { randomUUID } from "node:crypto";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { join } from "node:path";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { ApiError, fsErrorCode } from "../../api/errors.ts";
+import type { Clock } from "../../clock.ts";
+import type { Catalogues, Paths } from "../../config.ts";
+import type { Db, DbOrTx } from "../../db/client.ts";
+import { book, bookIdentifier, reading } from "../../db/schema.ts";
+import type { Deps } from "../../deps.ts";
+import { saveCover } from "../books/covers.ts";
+import { findBook } from "../books/find.ts";
+import {
+  createMatcher,
+  type Match,
+  type MatchReason,
+  sameTitleAndAuthor,
+} from "../books/matches.ts";
+import { createBook, type ReadingStatus, unique } from "../books/service.ts";
+import { resolveCatalogues } from "../catalogues/service.ts";
+import { withGuesses } from "../metadata/guesses.ts";
+import { downloadCover, lookupIsbn, searchBooks } from "../metadata/service.ts";
+import type { Candidate, SourceName } from "../metadata/source.ts";
+import { type ImportSource, type ParsedRow, parseReadingCsv } from "./parse.ts";
+
+const sessionTtlMs = 24 * 60 * 60 * 1000;
+const defaultLookupBatch = 10;
+const maxLookupBatch = 25;
+const lookupDelayMs = 200;
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const lookupStates = [
+  "skipped",
+  "pending",
+  "found",
+  "not_found",
+] as const;
+export type LookupState = (typeof lookupStates)[number];
+
+export type ImportMatch = {
+  bookId: string;
+  title: string;
+  authors: string[];
+  isbns: string[];
+  coverUrl: string | null;
+  thumbnailUrl: string | null;
+  reason: MatchReason;
+  alreadyImported: boolean;
+};
+
+export type ImportCandidate = {
+  isbn13: string | null;
+  title: string;
+  subtitle: string | null;
+  authors: string[];
+  description: string | null;
+  pageCount: number | null;
+  publishedYear: number | null;
+  language: string | null;
+  coverUrl: string | null;
+  coverPreviewUrl: string | null;
+  sources: SourceName[];
+  genreId: string | null;
+  series: { id: string | null; name: string; position: number | null } | null;
+};
+
+export type ReadingImportRow = ParsedRow & {
+  index: number;
+  match: ImportMatch | null;
+  candidate: ImportCandidate | null;
+  lookupState: LookupState;
+};
+
+type StoredSession = {
+  id: string;
+  userId: string;
+  source: ImportSource;
+  createdAt: number;
+  rows: ReadingImportRow[];
+};
+
+export type ReadingImportPreview = {
+  id: string;
+  source: ImportSource;
+  createdAt: number;
+  rows: ReadingImportRow[];
+  pendingLookups: number;
+};
+
+export type ApplyRowDecision = {
+  index: number;
+  action: "skip" | "match" | "create";
+  bookId?: string;
+};
+
+export type ApplyResult = {
+  createdBooks: number;
+  createdReadings: number;
+  skipped: number;
+};
+
+const sessionNotFound = () =>
+  new ApiError(404, "not_found", "Import preview not found");
+
+const unavailableError = () =>
+  new ApiError(
+    502,
+    "metadata_unavailable",
+    "No metadata source could be reached",
+  );
+
+function sessionPath(paths: Paths, id: string) {
+  if (!uuidPattern.test(id)) throw sessionNotFound();
+  return join(paths.readingImportsDir, `${id}.json`);
+}
+
+async function writeSession(paths: Paths, session: StoredSession) {
+  await mkdir(paths.readingImportsDir, { recursive: true });
+  const target = sessionPath(paths, session.id);
+  const tmp = `${target}.${randomUUID()}.tmp`;
+  await writeFile(tmp, JSON.stringify(session), "utf8");
+  await rename(tmp, target);
+}
+
+async function readSession(
+  paths: Paths,
+  id: string,
+  userId: string,
+): Promise<StoredSession> {
+  const path = sessionPath(paths, id);
+  let raw: string;
+  try {
+    raw = await readFile(path, "utf8");
+  } catch (error) {
+    if (fsErrorCode(error) === "ENOENT") throw sessionNotFound();
+    throw error;
+  }
+  const session = JSON.parse(raw) as StoredSession;
+  if (session.userId !== userId) throw sessionNotFound();
+  return session;
+}
+
+async function pruneExpiredSessions(paths: Paths, now: number) {
+  const entries = await readdir(paths.readingImportsDir).catch(() => []);
+  for (const name of entries) {
+    if (!name.endsWith(".json")) continue;
+    const full = join(paths.readingImportsDir, name);
+    try {
+      const parsed = JSON.parse(await readFile(full, "utf8")) as {
+        createdAt?: number;
+      };
+      if (
+        typeof parsed.createdAt === "number" &&
+        now - parsed.createdAt > sessionTtlMs
+      ) {
+        await rm(full, { force: true });
+      }
+    } catch {
+      await rm(full, { force: true }).catch(() => undefined);
+    }
+  }
+}
+
+function toPreview(session: StoredSession): ReadingImportPreview {
+  return {
+    id: session.id,
+    source: session.source,
+    createdAt: session.createdAt,
+    rows: session.rows,
+    pendingLookups: session.rows.filter((r) => r.lookupState === "pending")
+      .length,
+  };
+}
+
+/** Whether the user already has a reading entry with the same book, status and end date. */
+function hasReadingEntry(
+  db: DbOrTx,
+  userId: string,
+  bookId: string,
+  status: ReadingStatus,
+  endedOn: string | null,
+): boolean {
+  return (
+    db
+      .select({ id: reading.id })
+      .from(reading)
+      .where(
+        and(
+          eq(reading.userId, userId),
+          eq(reading.bookId, bookId),
+          eq(reading.status, status),
+          endedOn === null
+            ? isNull(reading.endedOn)
+            : eq(reading.endedOn, endedOn),
+        ),
+      )
+      .get() !== undefined
+  );
+}
+
+function toImportMatch(
+  db: Db,
+  userId: string,
+  found: Match | undefined,
+  status: ReadingStatus,
+  endedOn: string | null,
+): ImportMatch | null {
+  if (!found) return null;
+  return {
+    bookId: found.book.id,
+    title: found.book.title,
+    authors: found.book.authors,
+    isbns: found.book.isbns,
+    coverUrl: found.book.coverUrl,
+    thumbnailUrl: found.book.thumbnailUrl,
+    reason: found.reason,
+    alreadyImported: hasReadingEntry(
+      db,
+      userId,
+      found.book.id,
+      status,
+      endedOn,
+    ),
+  };
+}
+
+function buildInitialRows(
+  db: Db,
+  userId: string,
+  parsedRows: ParsedRow[],
+): ReadingImportRow[] {
+  const match = createMatcher(db, userId);
+  return parsedRows.map((row, index) => {
+    const [best] = match({
+      isbns: row.isbns,
+      title: row.title,
+      authors: row.authors,
+    });
+    const matched = toImportMatch(db, userId, best, row.status, row.endedOn);
+    return {
+      ...row,
+      index,
+      match: matched,
+      candidate: null,
+      lookupState: matched ? "skipped" : "pending",
+    };
+  });
+}
+
+/**
+ * Parses a Goodreads or StoryGraph CSV, matches against the library without
+ * writing any database rows, and stores a resumable preview session on disk.
+ */
+export async function createReadingImport(
+  { db, paths, clock }: Pick<Deps, "db" | "paths" | "clock">,
+  userId: string,
+  csv: string,
+): Promise<ReadingImportPreview> {
+  const parsed = parseReadingCsv(csv);
+  const rows = buildInitialRows(db, userId, parsed.rows);
+  const session: StoredSession = {
+    id: randomUUID(),
+    userId,
+    source: parsed.source,
+    createdAt: clock.now(),
+    rows,
+  };
+  await pruneExpiredSessions(paths, clock.now());
+  await writeSession(paths, session);
+  return toPreview(session);
+}
+
+/** Reads an existing preview session so a client can resume it. */
+export async function getReadingImport(
+  paths: Paths,
+  userId: string,
+  id: string,
+): Promise<ReadingImportPreview> {
+  const session = await readSession(paths, id, userId);
+  return toPreview(session);
+}
+
+/** Removes a stored preview session. */
+export async function deleteReadingImport(
+  paths: Paths,
+  userId: string,
+  id: string,
+): Promise<void> {
+  await readSession(paths, id, userId);
+  await rm(sessionPath(paths, id), { force: true });
+}
+
+function isLocalCatalogues(catalogues: Catalogues): boolean {
+  const urls = [catalogues.openLibrary, catalogues.googleBooks, catalogues.dnb];
+  return urls.every((raw) => {
+    try {
+      const host = new URL(raw).hostname;
+      return host === "127.0.0.1" || host === "localhost" || host === "::1";
+    } catch {
+      return false;
+    }
+  });
+}
+
+const pause = (ms: number) =>
+  ms > 0
+    ? new Promise<void>((resolve) => setTimeout(resolve, ms))
+    : Promise.resolve();
+
+async function lookupRowInCatalogues(
+  catalogues: Catalogues,
+  row: ReadingImportRow,
+  isbnCache: Map<string, Candidate | "not_found">,
+): Promise<Candidate | "not_found" | "unavailable"> {
+  for (const isbn13 of row.isbns) {
+    const cached = isbnCache.get(isbn13);
+    if (cached !== undefined) {
+      if (cached !== "not_found") return cached;
+      continue;
+    }
+    const found = await lookupIsbn(catalogues, isbn13);
+    if (found === "unavailable") return "unavailable";
+    isbnCache.set(isbn13, found);
+    if (found !== "not_found") return found;
+  }
+
+  const query = [row.title, row.authors[0]].filter(Boolean).join(" ").trim();
+  if (!query) return "not_found";
+  const results = await searchBooks(catalogues, query);
+  if (results === "unavailable") return "unavailable";
+  const matched = results.find((candidate) =>
+    sameTitleAndAuthor(candidate, { title: row.title, authors: row.authors }),
+  );
+  return matched ?? "not_found";
+}
+
+function attachCandidateToRow(
+  db: Db,
+  userId: string,
+  catalogues: Catalogues,
+  row: ReadingImportRow,
+  found: Candidate,
+): ReadingImportRow {
+  const match = createMatcher(db, userId);
+  const enriched = withGuesses(db, catalogues, match, found);
+  const bestMatch = toImportMatch(
+    db,
+    userId,
+    enriched.matches[0],
+    row.status,
+    row.endedOn,
+  );
+  const candidate: ImportCandidate = {
+    isbn13: enriched.isbn13,
+    title: enriched.title,
+    subtitle: enriched.subtitle,
+    authors: enriched.authors,
+    description: enriched.description,
+    pageCount: enriched.pageCount,
+    publishedYear: enriched.publishedYear,
+    language: enriched.language,
+    coverUrl: enriched.coverUrl,
+    coverPreviewUrl: enriched.coverPreviewUrl,
+    sources: enriched.sources,
+    genreId: enriched.genreId,
+    series: enriched.series,
+  };
+  return {
+    ...row,
+    match: bestMatch ?? row.match,
+    candidate,
+    lookupState: "found",
+  };
+}
+
+/**
+ * Looks up the next batch of pending rows in the configured catalogues,
+ * rate-limited between requests, and persists progress so large imports can
+ * resume after pauses or transient failures.
+ */
+export async function lookupReadingImportBatch(
+  { db, paths, config }: Pick<Deps, "db" | "paths" | "config">,
+  userId: string,
+  id: string,
+  requestedLimit = defaultLookupBatch,
+): Promise<{
+  id: string;
+  updatedRows: ReadingImportRow[];
+  pendingLookups: number;
+}> {
+  const limit = Math.min(maxLookupBatch, Math.max(1, requestedLimit));
+  const session = await readSession(paths, id, userId);
+  const catalogues = resolveCatalogues(db, config.catalogues);
+  const delay = isLocalCatalogues(catalogues) ? 0 : lookupDelayMs;
+
+  const pendingIndices = session.rows
+    .filter((row) => row.lookupState === "pending")
+    .slice(0, limit)
+    .map((row) => row.index);
+
+  if (pendingIndices.length === 0) {
+    return { id: session.id, updatedRows: [], pendingLookups: 0 };
+  }
+
+  const isbnCache = new Map<string, Candidate | "not_found">();
+  const updatedRows: ReadingImportRow[] = [];
+
+  for (let i = 0; i < pendingIndices.length; i++) {
+    const rowIndex = pendingIndices[i];
+    if (rowIndex === undefined) continue;
+    const row = session.rows[rowIndex];
+    if (!row) continue;
+
+    if (i > 0) await pause(delay);
+
+    const result = await lookupRowInCatalogues(catalogues, row, isbnCache);
+    if (result === "unavailable") {
+      // Save whatever succeeded before failing so the client can resume here.
+      if (updatedRows.length > 0) await writeSession(paths, session);
+      throw unavailableError();
+    }
+
+    const updated: ReadingImportRow =
+      result === "not_found"
+        ? { ...row, lookupState: "not_found" }
+        : attachCandidateToRow(db, userId, catalogues, row, result);
+
+    session.rows[rowIndex] = updated;
+    updatedRows.push(updated);
+  }
+
+  await writeSession(paths, session);
+  return {
+    id: session.id,
+    updatedRows,
+    pendingLookups: session.rows.filter((r) => r.lookupState === "pending")
+      .length,
+  };
+}
+
+function nextCreatedAt(
+  db: DbOrTx,
+  clock: Clock,
+  userId: string,
+  bookId: string,
+) {
+  const latest = db
+    .select({ createdAt: reading.createdAt })
+    .from(reading)
+    .where(and(eq(reading.userId, userId), eq(reading.bookId, bookId)))
+    .orderBy(desc(reading.createdAt), desc(reading.id))
+    .get();
+  return Math.max(clock.now(), (latest?.createdAt ?? 0) + 1);
+}
+
+function findExistingBookByIsbns(
+  db: DbOrTx,
+  isbns: string[],
+): string | undefined {
+  if (isbns.length === 0) return undefined;
+  return db
+    .select({ bookId: bookIdentifier.bookId })
+    .from(bookIdentifier)
+    .where(inArray(bookIdentifier.isbn13, isbns))
+    .get()?.bookId;
+}
+
+function applyInTransaction(
+  db: Db,
+  clock: Clock,
+  userId: string,
+  session: StoredSession,
+  decisions: ApplyRowDecision[],
+): {
+  result: ApplyResult;
+  coversToFetch: Array<{ bookId: string; coverUrl: string }>;
+} {
+  const seenIndices = new Set<number>();
+  for (const decision of decisions) {
+    if (
+      decision.index < 0 ||
+      decision.index >= session.rows.length ||
+      seenIndices.has(decision.index)
+    ) {
+      throw new ApiError(
+        400,
+        "validation_failed",
+        `Invalid or duplicate row index ${decision.index}`,
+      );
+    }
+    seenIndices.add(decision.index);
+    if (decision.action === "match" && !decision.bookId) {
+      throw new ApiError(
+        400,
+        "validation_failed",
+        `Row ${decision.index} requires a bookId when action is "match"`,
+      );
+    }
+  }
+
+  let createdBooks = 0;
+  let createdReadings = 0;
+  let skipped = 0;
+  const coversToFetch: Array<{ bookId: string; coverUrl: string }> = [];
+
+  db.transaction(() => {
+    const createdByIsbn = new Map<string, string>();
+    const createdByTitleAuthor: Array<{
+      title: string;
+      authors: string[];
+      bookId: string;
+    }> = [];
+
+    for (const decision of decisions) {
+      if (decision.action === "skip") {
+        skipped += 1;
+        continue;
+      }
+
+      const row = session.rows[decision.index];
+      if (!row) continue;
+
+      let bookId: string;
+
+      if (decision.action === "match") {
+        const targetId = decision.bookId as string;
+        findBook(db, targetId);
+        bookId = targetId;
+      } else {
+        const candidate = row.candidate;
+        const allIsbns = unique([
+          ...row.isbns,
+          ...(candidate?.isbn13 ? [candidate.isbn13] : []),
+        ]);
+        const title = candidate?.title || row.title;
+        const authors =
+          candidate && candidate.authors.length > 0
+            ? candidate.authors
+            : row.authors;
+
+        // Reuse a book created earlier in this batch or already in the library by ISBN.
+        const fromBatchIsbn = allIsbns
+          .map((isbn) => createdByIsbn.get(isbn))
+          .find((id): id is string => id !== undefined);
+        const fromBatchTitle = createdByTitleAuthor.find((entry) =>
+          sameTitleAndAuthor(entry, { title, authors }),
+        )?.bookId;
+        const fromLibraryIsbn = findExistingBookByIsbns(db, allIsbns);
+
+        if (fromBatchIsbn ?? fromBatchTitle ?? fromLibraryIsbn) {
+          bookId = (fromBatchIsbn ??
+            fromBatchTitle ??
+            fromLibraryIsbn) as string;
+        } else {
+          const seriesInput = candidate?.series
+            ? candidate.series.id
+              ? {
+                  seriesId: candidate.series.id,
+                  seriesPosition: candidate.series.position,
+                }
+              : {
+                  seriesName: candidate.series.name,
+                  seriesPosition: candidate.series.position,
+                }
+            : {};
+
+          bookId = createBook(
+            db,
+            userId,
+            {
+              title,
+              subtitle: candidate?.subtitle ?? null,
+              authors,
+              description: candidate?.description ?? null,
+              pageCount: candidate?.pageCount ?? row.pageCount,
+              publishedYear: candidate?.publishedYear ?? row.publishedYear,
+              language: candidate?.language ?? null,
+              genreId: candidate?.genreId ?? null,
+              ...seriesInput,
+              isbns: allIsbns,
+              sources: candidate?.sources ?? [],
+            },
+            clock,
+          );
+          createdBooks += 1;
+          for (const isbn of allIsbns) createdByIsbn.set(isbn, bookId);
+          createdByTitleAuthor.push({ title, authors, bookId });
+          if (candidate?.coverUrl) {
+            coversToFetch.push({ bookId, coverUrl: candidate.coverUrl });
+          }
+        }
+      }
+
+      if (hasReadingEntry(db, userId, bookId, row.status, row.endedOn)) {
+        skipped += 1;
+        continue;
+      }
+
+      const canReview = row.status === "read" || row.status === "abandoned";
+      db.insert(reading)
+        .values({
+          userId,
+          bookId,
+          status: row.status,
+          startedOn: row.startedOn,
+          endedOn: row.endedOn,
+          rating: canReview ? row.rating : null,
+          note: canReview ? row.note : null,
+          createdAt: nextCreatedAt(db, clock, userId, bookId),
+          updatedAt: clock.now(),
+        })
+        .run();
+      createdReadings += 1;
+    }
+  });
+
+  return {
+    result: { createdBooks, createdReadings, skipped },
+    coversToFetch,
+  };
+}
+
+async function storeCoverBestEffort(
+  db: Db,
+  paths: Paths,
+  catalogues: Catalogues,
+  bookId: string,
+  coverUrl: string,
+) {
+  const current = db
+    .select({ coverPath: book.coverPath })
+    .from(book)
+    .where(eq(book.id, bookId))
+    .get();
+  if (current?.coverPath) return;
+  try {
+    const { bytes } = await downloadCover(catalogues, coverUrl);
+    await saveCover(db, paths, bookId, bytes);
+  } catch (error) {
+    console.warn(`Cover for imported book ${bookId} not stored: ${error}`);
+  }
+}
+
+/**
+ * Applies the user's confirmed row decisions in a single database transaction
+ * (never creating copies), then downloads covers for newly created books.
+ */
+export async function applyReadingImport(
+  { db, paths, clock, config }: Pick<Deps, "db" | "paths" | "clock" | "config">,
+  userId: string,
+  id: string,
+  decisions: ApplyRowDecision[],
+): Promise<ApplyResult> {
+  const session = await readSession(paths, id, userId);
+  const { result, coversToFetch } = applyInTransaction(
+    db,
+    clock,
+    userId,
+    session,
+    decisions,
+  );
+
+  if (coversToFetch.length > 0) {
+    const catalogues = resolveCatalogues(db, config.catalogues);
+    for (const { bookId, coverUrl } of coversToFetch) {
+      await storeCoverBestEffort(db, paths, catalogues, bookId, coverUrl);
+    }
+  }
+
+  return result;
+}

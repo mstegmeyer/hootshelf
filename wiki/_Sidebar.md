@@ -15,6 +15,7 @@
 - [Adding books](Adding-Books.md)
 - [A book's page and series](Book-Page-and-Series.md)
 - [Reading and progress](Reading-and-Progress.md)
+- [Importing](Importing.md)
 - [Statistics](Statistics.md)
 - [Loans](Loans.md)
 - [E-books](E-books.md)

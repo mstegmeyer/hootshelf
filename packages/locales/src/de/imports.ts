@@ -50,4 +50,76 @@ export default {
   failed_other:
     "{{count}} konnten nicht importiert werden und bleiben im Importordner:",
   toLibrary: "Zur Bibliothek",
+  readingHistory: {
+    title: "Leseverlauf importieren",
+    subtitle:
+      "Importiere Bücher, Daten, Bewertungen und Notizen aus Goodreads oder StoryGraph in deinen Leseverlauf",
+    uploadTitle: "CSV-Export auswählen",
+    uploadHint:
+      "Lade eine aus Goodreads oder StoryGraph exportierte CSV-Datei hoch. Erst nach deiner Bestätigung in der Vorschau wird etwas gespeichert.",
+    chooseFile: "CSV-Datei wählen",
+    parsing: "CSV wird gelesen und mit der Bibliothek abgeglichen …",
+    unsupportedFormat:
+      "Diese Datei ist kein erkannter Goodreads- oder StoryGraph-CSV-Export.",
+    emptyCsv: "Diese CSV-Datei enthält keine Bücher zum Importieren.",
+    source: {
+      goodreads: "Goodreads-Export",
+      storygraph: "StoryGraph-Export",
+    },
+    filters: {
+      all: "Alle ({{count}})",
+      matched: "Zugeordnet ({{count}})",
+      lookedUp: "Nachgeschlagen ({{count}})",
+      notFound: "Nicht gefunden ({{count}})",
+      alreadyImported: "Schon importiert ({{count}})",
+    },
+    lookup: {
+      pending_one: "{{count}} Buch noch nicht in den Katalogen gesucht.",
+      pending_other: "{{count}} Bücher noch nicht in den Katalogen gesucht.",
+      running:
+        "Angaben werden in den Katalogen gesucht ({{done}} von {{total}}) …",
+      start: "In Katalogen suchen",
+      resume: "Suche fortsetzen",
+      stop: "Suche anhalten",
+      unavailable:
+        "Die Kataloge konnten nicht erreicht werden. Du kannst später fortsetzen oder mit den Angaben aus der CSV importieren.",
+    },
+    badges: {
+      matchedIsbn: "In der Bibliothek (ISBN)",
+      matchedTitle: "In der Bibliothek (Titel & Autor)",
+      lookedUp: "In Katalogen gefunden",
+      notFound: "Nicht in Katalogen gefunden",
+      pending: "Noch nicht geprüft",
+      alreadyImported: "Schon in deinem Leseverlauf",
+    },
+    statuses: {
+      read: "Gelesen",
+      reading: "Am Lesen",
+      want: "Möchte ich lesen",
+      abandoned: "Abgebrochen",
+    },
+    columns: {
+      book: "Buch",
+      status: "Status",
+      dates: "Daten",
+      rating: "Bewertung",
+      match: "Zuordnung",
+      action: "Aktion",
+    },
+    actions: {
+      match: "Zu „{{title}}“",
+      create: "Buch anlegen (nicht im Besitz)",
+      skip: "Überspringen",
+    },
+    actionLabel: "Was mit {{title}} geschehen soll",
+    start_one: "{{count}} Eintrag importieren",
+    start_other: "{{count}} Einträge importieren",
+    nothingChosen: "Nichts zum Importieren ausgewählt",
+    importing: "Leseverlauf wird importiert …",
+    discard: "Neu beginnen",
+    doneSummary:
+      "{{readings}} Leseeinträge importiert ({{books}} neue Bücher angelegt, {{skipped}} übersprungen).",
+    toReading: "Zu Lesen",
+    toStatistics: "Zu Statistiken",
+  },
 } satisfies Translation<"imports">;

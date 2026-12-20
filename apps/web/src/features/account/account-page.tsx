@@ -3,11 +3,12 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import { Copy, TriangleAlert } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Copy, TriangleAlert, Upload } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
-import { Button } from "../../components/ui/button";
+import { Button, buttonVariants } from "../../components/ui/button";
 import { Field, FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
@@ -267,15 +268,34 @@ function PhoneApp() {
   );
 }
 
+function ReadingHistoryImport() {
+  const { t } = useTranslation("account");
+  return (
+    <Section title={t("readingImportTitle")} intro={t("readingImportIntro")}>
+      <Link
+        to="/reading-import"
+        className={buttonVariants({
+          variant: "secondary",
+          className: "self-start",
+        })}
+      >
+        <Upload aria-hidden size={16} />
+        {t("readingImportAction")}
+      </Link>
+    </Section>
+  );
+}
+
 export function AccountPage() {
   const { t } = useTranslation("account");
   useDocumentTitle(t("title"));
   return (
     <>
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
-      <div className="flex max-w-[480px] flex-col gap-6">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <NameForm />
         <PasswordForm />
+        <ReadingHistoryImport />
         <PhoneApp />
       </div>
     </>

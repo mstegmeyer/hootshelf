@@ -378,59 +378,18 @@
         "properties": {
           "code": {
             "enum": [
-              "bad_request",
-              "validation_failed",
-              "unauthorized",
-              "forbidden",
-              "not_found",
-              "conflict",
-              "internal",
-              "setup_done",
-              "email_taken",
-              "last_admin",
-              "own_account",
-              "id_taken",
-              "isbn_taken",
-              "copy_lent",
-              "contact_exists",
-              "contact_has_loans",
-              "ends_before_start",
-              "reading_changed",
-              "not_reading",
-              "already_finished",
-              "not_finished",
-              "beyond_last_page",
-              "beyond_end",
-              "no_duration",
-              "duration_from_audiobook",
-              "location_not_empty",
-              "location_cycle",
-              "genre_exists",
-              "series_exists",
-              "series_not_empty",
-              "invalid_isbn",
-              "invalid_image",
-              "metadata_not_found",
-              "metadata_unavailable",
-              "cover_not_found",
-              "unsupported_file",
               "duplicate_file",
               "format_exists",
+              "unsupported_file",
               "file_too_large",
-              "body_too_large",
-              "upload_incomplete",
-              "is_audiobook",
-              "not_audiobook",
-              "too_many_files",
-              "piece_in_progress",
-              "offset_mismatch",
-              "sync_format_unsupported",
-              "invalid_credentials",
-              "wrong_password",
-              "password_too_short",
-              "too_many_requests",
+              "isbn_taken",
+              "not_found",
+              "bad_request",
+              "validation_failed",
+              "conflict",
               "demo_locked",
-              "demo_full"
+              "demo_full",
+              "internal"
             ],
             "type": "string"
           },
@@ -1041,6 +1000,7 @@
                   "metadata_unavailable",
                   "cover_not_found",
                   "unsupported_file",
+                  "unsupported_import_format",
                   "duplicate_file",
                   "format_exists",
                   "file_too_large",
@@ -1775,6 +1735,285 @@
           }
         },
         "required": ["current", "earlier", "onWishlist"],
+        "type": "object"
+      },
+      "ReadingImportApplyResult": {
+        "properties": {
+          "createdBooks": {
+            "type": "integer"
+          },
+          "createdReadings": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
+          }
+        },
+        "required": ["createdBooks", "createdReadings", "skipped"],
+        "type": "object"
+      },
+      "ReadingImportCandidate": {
+        "nullable": true,
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "coverPreviewUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "coverUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "genreId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "isbn13": {
+            "nullable": true,
+            "type": "string"
+          },
+          "language": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pageCount": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "publishedYear": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "series": {
+            "nullable": true,
+            "properties": {
+              "id": {
+                "nullable": true,
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "position": {
+                "nullable": true,
+                "type": "number"
+              }
+            },
+            "required": ["id", "name", "position"],
+            "type": "object"
+          },
+          "sources": {
+            "items": {
+              "enum": ["openlibrary", "googlebooks", "dnb", "epub"],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subtitle": {
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "isbn13",
+          "title",
+          "subtitle",
+          "authors",
+          "description",
+          "pageCount",
+          "publishedYear",
+          "language",
+          "coverUrl",
+          "coverPreviewUrl",
+          "sources",
+          "genreId",
+          "series"
+        ],
+        "type": "object"
+      },
+      "ReadingImportLookupResult": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "pendingLookups": {
+            "type": "integer"
+          },
+          "updatedRows": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingImportRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["id", "updatedRows", "pendingLookups"],
+        "type": "object"
+      },
+      "ReadingImportMatch": {
+        "nullable": true,
+        "properties": {
+          "alreadyImported": {
+            "type": "boolean"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "bookId": {
+            "type": "string"
+          },
+          "coverUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "isbns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "enum": ["isbn", "title_author"],
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bookId",
+          "title",
+          "authors",
+          "isbns",
+          "coverUrl",
+          "thumbnailUrl",
+          "reason",
+          "alreadyImported"
+        ],
+        "type": "object"
+      },
+      "ReadingImportPreview": {
+        "properties": {
+          "createdAt": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "pendingLookups": {
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingImportRow"
+            },
+            "type": "array"
+          },
+          "source": {
+            "enum": ["goodreads", "storygraph"],
+            "type": "string"
+          }
+        },
+        "required": ["id", "source", "createdAt", "rows", "pendingLookups"],
+        "type": "object"
+      },
+      "ReadingImportRow": {
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/ReadingImportCandidate"
+          },
+          "endedOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "index": {
+            "type": "integer"
+          },
+          "isbns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "lookupState": {
+            "enum": ["skipped", "pending", "found", "not_found"],
+            "type": "string"
+          },
+          "match": {
+            "$ref": "#/components/schemas/ReadingImportMatch"
+          },
+          "note": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pageCount": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "publishedYear": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "rating": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "startedOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": ["want", "reading", "read", "abandoned"],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "line",
+          "title",
+          "authors",
+          "isbns",
+          "pageCount",
+          "publishedYear",
+          "status",
+          "startedOn",
+          "endedOn",
+          "rating",
+          "note",
+          "match",
+          "candidate",
+          "lookupState"
+        ],
         "type": "object"
       },
       "ReadingItem": {
@@ -6018,6 +6257,478 @@
         },
         "summary": "Health check",
         "tags": ["Instance"]
+      }
+    },
+    "/api/v1/imports/reading": {
+      "post": {
+        "description": "Parses a Goodreads or StoryGraph CSV export and matches rows against the library without writing. An unrecognised file gives 400 `unsupported_import_format`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "csv": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": ["csv"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingImportPreview"
+                }
+              }
+            },
+            "description": "The resumable import preview"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No metadata source could be reached"
+          }
+        },
+        "summary": "Preview a reading history CSV import",
+        "tags": ["Imports"]
+      }
+    },
+    "/api/v1/imports/reading/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Preview discarded"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Discard a reading history import preview",
+        "tags": ["Imports"]
+      },
+      "get": {
+        "description": "Returns the current state of an import preview so a client can resume it.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingImportPreview"
+                }
+              }
+            },
+            "description": "The import preview"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Get a reading history import preview",
+        "tags": ["Imports"]
+      }
+    },
+    "/api/v1/imports/reading/{id}/apply": {
+      "post": {
+        "description": "Writes the confirmed books (without copies) and reading entries for the signed-in user in one transaction. Existing reading entries with the same book, status and end date are skipped.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "properties": {
+                        "action": {
+                          "enum": ["skip", "match", "create"],
+                          "type": "string"
+                        },
+                        "bookId": {
+                          "type": "string"
+                        },
+                        "index": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["index", "action"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": ["rows"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingImportApplyResult"
+                }
+              }
+            },
+            "description": "Counts of created books, readings and skips"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No metadata source could be reached"
+          }
+        },
+        "summary": "Apply a reading history import",
+        "tags": ["Imports"]
+      }
+    },
+    "/api/v1/imports/reading/{id}/lookup": {
+      "post": {
+        "description": "Enriches the next batch of pending rows via the configured metadata catalogues (rate-limited). Saves progress before returning; if catalogues are unreachable, gives 502 `metadata_unavailable`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "limit": {
+                    "maximum": 25,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingImportLookupResult"
+                }
+              }
+            },
+            "description": "The updated rows and remaining count"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No metadata source could be reached"
+          }
+        },
+        "summary": "Look up unmatched import rows in catalogues",
+        "tags": ["Imports"]
       }
     },
     "/api/v1/instance": {
