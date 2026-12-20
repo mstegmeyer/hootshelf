@@ -149,6 +149,7 @@ export async function seedDemo(
       ...describe(borrowed),
       borrowedFrom: { name: borrowedFrom.name },
       borrowedOn: date(borrowedFrom.on),
+      borrowedDueOn: date(borrowedFrom.due),
     }),
     isbn: borrowed.isbn,
   });
@@ -274,7 +275,11 @@ export async function seedDemo(
       .where(eq(copy.bookId, idOf(l.book)))
       .get();
     if (!owner) throw new Error(`Demo book ${l.book} has no copy to lend`);
-    lendCopy(db, owner.id, { contact: { name: l.to }, startedOn: date(l.on) });
+    lendCopy(db, owner.id, {
+      contact: { name: l.to },
+      startedOn: date(l.on),
+      dueOn: date(l.due),
+    });
   }
   return printed;
 }

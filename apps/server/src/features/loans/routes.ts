@@ -62,12 +62,10 @@ const Loan = z
 
 const LoanPage = page(Loan);
 
-const DueOn = Day.nullable()
-  .optional()
-  .openapi({
-    description:
-      "The day the book should be back by, not before `startedOn` (400 `due_before_start`); null for none",
-  });
+const DueOn = Day.nullable().optional().openapi({
+  description:
+    "The day the book should be back by, not before `startedOn` (400 `due_before_start`); null for none",
+});
 
 const NewLoan = z.object({
   contact: ContactInput,

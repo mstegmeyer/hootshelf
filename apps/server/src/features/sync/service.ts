@@ -184,7 +184,13 @@ const format5: Projection = {
 
 const format6: Projection = {
   ...format5,
-  readingGoal: exported(readingGoal, ["id", "userId", "year", "books", "pages"]),
+  readingGoal: exported(readingGoal, [
+    "id",
+    "userId",
+    "year",
+    "books",
+    "pages",
+  ]),
 };
 
 export const formats: Record<number, Projection> = {

@@ -422,7 +422,9 @@ describe("loans", () => {
           `/loans/lent?limit=2${query}${cursor ? `&cursor=${cursor}` : ""}`,
         );
         expect(body.total).toBe(6);
-        seen.push(...body.items.map((l: { book: { title: string } }) => l.book.title));
+        seen.push(
+          ...body.items.map((l: { book: { title: string } }) => l.book.title),
+        );
         cursor = body.nextCursor ?? "";
       } while (cursor);
       return seen;

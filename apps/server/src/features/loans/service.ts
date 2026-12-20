@@ -146,7 +146,11 @@ export function listLoans(
       row.endedOn ?? "",
       row.id,
     ]);
-    return { items: toLoans(db, page.items), nextCursor: page.nextCursor, total };
+    return {
+      items: toLoans(db, page.items),
+      nextCursor: page.nextCursor,
+      total,
+    };
   }
 
   // Overdue loans (rank 0) by due day, then the rest (rank 1) newest first.

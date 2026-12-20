@@ -22,6 +22,8 @@ export type PlanOwnership = {
   person: { id: string } | { name: string } | null;
   /** The day a loan began, when it was recorded earlier than now (an offline scan). */
   borrowedOn?: string;
+  /** The day a borrowed book should go back by, if one was agreed. */
+  dueOn?: string | null;
 };
 
 export type MatchAction =
@@ -37,6 +39,7 @@ export type MatchAction =
       bookId: string;
       contact: { id: string } | { name: string };
       startedOn: string;
+      dueOn?: string;
     }
   | { kind: "want"; bookId: string; date: string }
   | { kind: "status-kept"; bookId: string };
@@ -131,6 +134,7 @@ export function planAddToMatch(
         bookId: match.book.id,
         contact: "name" in person ? { name: person.name.trim() } : person,
         startedOn: ownership.borrowedOn ?? today,
+        ...(ownership.dueOn ? { dueOn: ownership.dueOn } : {}),
       },
     };
   }
