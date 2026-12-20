@@ -297,4 +297,7 @@ export function startCarBridge() {
 
   pushLibrary(true);
   pushPlayback(true);
+  if (isSignedIn(getSession())) {
+    void restorePlayer();
+  }
 }
