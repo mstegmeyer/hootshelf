@@ -30,4 +30,7 @@ services:
 Boolean settings (`BUY_LINK`, `DEMO`) accept `on`/`true`/`1` and `off`/`false`/`0` (case-insensitive) and refuse other values on startup.
 
 More settings: [Reverse proxy](Reverse-Proxy.md) and
-[Book catalogues and covers](Book-Catalogues-and-Covers.md).
+[Book catalogues and covers](Book-Catalogues-and-Covers.md) (catalogue order,
+on/off switches, the Google Books API key and DNB covers can also be managed
+by admins in the web app under **Catalogues**; environment variables take
+precedence when set).

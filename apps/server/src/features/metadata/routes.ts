@@ -10,6 +10,7 @@ import {
 import { createRouter } from "../../api/router.ts";
 import { createMatcher } from "../books/matches.ts";
 import { BookMatch } from "../books/routes.ts";
+import { resolveCatalogues } from "../catalogues/service.ts";
 import { withGuesses } from "./guesses.ts";
 import { lookupIsbn, searchBooks } from "./service.ts";
 import { sourceNames } from "./source.ts";
@@ -88,7 +89,8 @@ export const metadataRoutes = createRouter()
     async (c) => {
       const isbn13 = normalizeIsbn(c.req.valid("param").isbn);
       if (!isbn13) throw new ApiError(400, "invalid_isbn", "Not a valid ISBN");
-      const result = await lookupIsbn(c.var.config.catalogues, isbn13);
+      const catalogues = resolveCatalogues(c.var.db, c.var.config.catalogues);
+      const result = await lookupIsbn(catalogues, isbn13);
       if (result === "unavailable") throw unavailableError();
       if (result === "not_found") {
         throw new ApiError(
@@ -100,7 +102,7 @@ export const metadataRoutes = createRouter()
       return c.json(
         withGuesses(
           c.var.db,
-          c.var.config.catalogues,
+          catalogues,
           createMatcher(c.var.db, c.var.user.id),
           result,
         ),
@@ -126,14 +128,12 @@ export const metadataRoutes = createRouter()
       },
     }),
     async (c) => {
-      const result = await searchBooks(
-        c.var.config.catalogues,
-        c.req.valid("query").q,
-      );
+      const catalogues = resolveCatalogues(c.var.db, c.var.config.catalogues);
+      const result = await searchBooks(catalogues, c.req.valid("query").q);
       if (result === "unavailable") throw unavailableError();
       const match = createMatcher(c.var.db, c.var.user.id);
       const items = result.map((found) =>
-        withGuesses(c.var.db, c.var.config.catalogues, match, found),
+        withGuesses(c.var.db, catalogues, match, found),
       );
       return c.json({ items }, 200);
     },

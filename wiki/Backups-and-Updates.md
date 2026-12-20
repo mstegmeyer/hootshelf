@@ -2,7 +2,9 @@
 
 ## Backups
 
-Back up all three volumes.
+Back up all three volumes. If you saved a Google Books API key on the
+**Catalogues** page, it is stored in `library.db` and therefore included in
+database backups — treat backups accordingly.
 
 ## Updating
 

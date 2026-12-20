@@ -1,0 +1,74 @@
+import { expect } from "@playwright/test";
+import { setupAdmin, test } from "../fixtures.ts";
+
+test.describe("catalogue settings without environment key", () => {
+  test.use({
+    instanceEnv: {
+      GOOGLE_BOOKS_API_KEY: "",
+      DNB_COVERS_URL: "",
+    },
+  });
+
+  test("admin can add a Google Books key, reorder catalogues, and run a test", async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    await page.goto("/catalogues");
+
+    await expect(
+      page.getByRole("heading", { name: "Catalogues", level: 1 }),
+    ).toBeVisible();
+    await expect(page.getByText("Needs a key")).toBeVisible();
+
+    // Save a Google Books API key in the browser; Google Books test runs automatically.
+    await page
+      .getByRole("textbox", { name: "API key" })
+      .fill("AIzaSyBrowserKey9876");
+    await page.getByRole("button", { name: "Save key" }).click();
+    await expect(
+      page.getByText("Saved in the database (ending in …9876)."),
+    ).toBeVisible();
+    await expect(page.getByText("Needs a key")).toHaveCount(0);
+    await expect(
+      page
+        .getByRole("region", { name: "Google Books API key" })
+        .getByText(/OK · \d+ ms/),
+    ).toBeVisible();
+
+    // Move DNB up and confirm order persists after reload.
+    await page
+      .getByRole("button", {
+        name: "Move Deutsche Nationalbibliothek (DNB) up",
+      })
+      .click();
+    await page.reload();
+    const items = page
+      .getByRole("region", { name: "Book catalogues" })
+      .getByRole("listitem");
+    await expect(items.nth(1)).toContainText("Deutsche Nationalbibliothek");
+
+    // Run catalogue test and check results appear.
+    await page.getByRole("button", { name: "Test catalogues" }).click();
+    await expect(page.getByText(/Tested with ISBN/)).toBeVisible();
+    await expect(page.getByText(/OK · \d+ ms/).first()).toBeVisible();
+  });
+});
+
+test("shows environment-configured key and DNB covers as read-only", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/catalogues");
+
+  await expect(
+    page.getByText(
+      "Set in the environment (GOOGLE_BOOKS_API_KEY, ending in …stub).",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Set in the environment (DNB_COVERS_URL)."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("switch", { name: "Use DNB covers" }),
+  ).toBeDisabled();
+});

@@ -17,6 +17,7 @@ import {
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
 import { bookFormats, fileFormats, readingStatuses } from "../../db/schema.ts";
+import { resolveCatalogues } from "../catalogues/service.ts";
 import { ContactInput } from "../contacts/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
 import { GenreRef } from "../genres/routes.ts";
@@ -772,7 +773,12 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      await lookUpCover(c.var.db, c.var.paths, c.var.config.catalogues, id);
+      await lookUpCover(
+        c.var.db,
+        c.var.paths,
+        resolveCatalogues(c.var.db, c.var.config.catalogues),
+        id,
+      );
       return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
   )
@@ -796,7 +802,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       await refreshFromCatalogue(
         c.var.db,
         c.var.paths,
-        c.var.config.catalogues,
+        resolveCatalogues(c.var.db, c.var.config.catalogues),
         id,
       );
       return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
