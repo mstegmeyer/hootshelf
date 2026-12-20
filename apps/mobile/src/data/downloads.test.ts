@@ -9,7 +9,9 @@ import {
   type DownloadTarget,
   declineAllDownloads,
   declineDownload,
+  decodeJobMeta,
   downloadedFileNames,
+  encodeJobMeta,
   extraTrackFiles,
   fileToOpen,
   findDownload,
@@ -805,6 +807,46 @@ describe("classifying download transfer errors", () => {
       ),
     ).toBe("unreachable");
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});
+
+describe("a background download's meta", () => {
+  const meta = {
+    target: {
+      fileId: "f1",
+      bookId: "b1",
+      format: "audio" as const,
+      size: 1200,
+      sha256: "abc",
+    },
+    how: "hand" as const,
+    part: "f1.part",
+  };
+
+  test("comes back as it was written", () => {
+    expect(decodeJobMeta(encodeJobMeta(meta))).toEqual(meta);
+  });
+
+  test("is null for text this app did not write", () => {
+    expect(decodeJobMeta("")).toBeNull();
+    expect(decodeJobMeta("null")).toBeNull();
+    expect(decodeJobMeta('{"target":{"fileId":"f1"}}')).toBeNull();
+    expect(
+      decodeJobMeta(encodeJobMeta({ ...meta, how: "later" as never })),
+    ).toBeNull();
+  });
+
+  test("tells a refused native answer by its status", () => {
+    const onUnauthorized = vi.fn();
+    expect(classifyDownloadError(new Error("status 403"), onUnauthorized)).toBe(
+      "refused",
+    );
+    expect(
+      classifyDownloadError(
+        new Error("network: The request timed out."),
+        onUnauthorized,
+      ),
+    ).toBe("unreachable");
   });
 });
 

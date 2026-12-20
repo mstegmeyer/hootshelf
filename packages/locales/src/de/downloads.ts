@@ -9,6 +9,8 @@ export default {
   downloaded: "Heruntergeladen",
   notDownloaded: "Nicht auf diesem Gerät",
   downloadLabel: "{{format}}-Datei herunterladen",
+  notification: "„{{title}}“ wird geladen",
+  notificationUntitled: "Ein Buch wird geladen",
   progress: "Wird geladen … {{percent}} %",
   title: "Downloads",
   intro:

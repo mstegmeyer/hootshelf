@@ -14,5 +14,6 @@ it.
 E-books and audiobooks you download stay on the device, to read or listen
 without a connection. The file of each book you are reading downloads by
 itself, on Wi-Fi only unless you turn on "Download on mobile data"; downloads
-you start yourself use any connection. The Downloads screen lists what is on
-the device and removes it.
+you start yourself use any connection. Downloads go on while the app is in
+the background or the phone is locked; on Android a notification shows how far
+one is. The Downloads screen lists what is on the device and removes it.

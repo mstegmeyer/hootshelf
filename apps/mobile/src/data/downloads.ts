@@ -431,14 +431,14 @@ export function pruneMissingDownloads(
 }
 
 /**
- * Classifies an error thrown by `File.downloadFileAsync`. HTTP 401 notifies
+ * Classifies an error of a background download, whose message holds
+ * "status <code>" for an answer the server refused. HTTP 401 notifies
  * `onUnauthorized` and resolves as `"cancelled"` instead of `"refused"`.
  */
 export function classifyDownloadError(
   error: unknown,
   onUnauthorized: () => void,
 ): "cancelled" | "refused" | "unreachable" {
-  // expo-file-system says only this much about an answer it refused.
   const match = /status (\d+)/.exec(String(error));
   if (!match) return "unreachable";
   if (Number(match[1]) === 401) {
@@ -446,4 +446,44 @@ export function classifyDownloadError(
     return "cancelled";
   }
   return "refused";
+}
+
+/** What a background download keeps so that a later launch can take it up again. */
+export type JobMeta = {
+  target: DownloadTarget;
+  how: DownloadWay;
+  part: string;
+};
+
+export function encodeJobMeta(meta: JobMeta): string {
+  return JSON.stringify(meta);
+}
+
+/** The job's meta, or null when it is not one this app wrote. */
+export function decodeJobMeta(text: string): JobMeta | null {
+  try {
+    const meta = JSON.parse(text) as Partial<JobMeta> | null;
+    const target = meta?.target;
+    if (
+      typeof target?.fileId !== "string" ||
+      typeof target.bookId !== "string" ||
+      typeof target.format !== "string" ||
+      typeof target.size !== "number" ||
+      (meta?.how !== "hand" && meta?.how !== "auto") ||
+      typeof meta.part !== "string"
+    ) {
+      return null;
+    }
+    return { target, how: meta.how, part: meta.part };
+  } catch {
+    return null;
+  }
+}
+
+/** The book's title, for the download's notification. */
+export function bookTitle(db: LocalDb, bookId: string): string | null {
+  return (
+    db.select({ title: book.title }).from(book).where(eq(book.id, bookId)).get()
+      ?.title ?? null
+  );
 }

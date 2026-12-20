@@ -8,6 +8,7 @@ import {
 import { localDb } from "../../local-db.ts";
 import { getSession, sessionExpired } from "../session/session.ts";
 import {
+  backgroundJobsToResume,
   type DownloadResult,
   downloadsGeneration,
   dropDownload,
@@ -35,9 +36,9 @@ export async function startDownload(
 let running = false;
 
 /**
- * After a refresh: removes and fetches files as `planAutomaticDownloads`
- * says, one at a time, on Wi-Fi unless mobile data is allowed. A call while a
- * pass runs does nothing.
+ * After a refresh: takes up the downloads of an earlier launch, then removes
+ * and fetches files as `planAutomaticDownloads` says, one at a time, on Wi-Fi
+ * unless mobile data is allowed. A call while a pass runs does nothing.
  */
 export async function downloadAutomatically(
   server: string,
@@ -50,6 +51,17 @@ export async function downloadAutomatically(
   const tried = new Set<string>();
   try {
     prepareDownloads(userId);
+    // Downloads of an earlier launch are taken up again, so that they show and finish.
+    for (const job of backgroundJobsToResume()) {
+      void fetchFile(
+        job.target,
+        job.how,
+        server,
+        token,
+        expireIfCurrent(server, token),
+        job.part,
+      );
+    }
     // Planned again before each file, so that a removal, a status change or
     // signing out during the pass counts.
     while (
