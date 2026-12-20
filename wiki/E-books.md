@@ -30,6 +30,12 @@ missing details and cover are looked up by its ISBN in the catalogues. Files
 the library has already, and matches that have a file of that format, are
 skipped. Change any row before starting the import.
 
+A new book with an ISBN has a refresh button: it fetches the catalogues'
+details on the spot and shows them in the row, with their cover, marked
+"Catalogues". What the catalogues have nothing for keeps the file's value, and
+the arrow back returns to Calibre's (or the file's) details. The import takes
+what the row shows.
+
 The books are then added one after another while the page shows how far it
 is. Each file leaves the import folder once it is stored, with Calibre's files
 once the whole book is; anything that fails stays there, and the page says

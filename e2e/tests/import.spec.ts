@@ -47,3 +47,53 @@ test("e-books in the import folder go into the library at once", async ({
     page.getByText("The import folder holds no e-books."),
   ).toBeVisible();
 });
+
+test("a book of the import folder takes the catalogues' details, or goes back to its own", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(audiobookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  writeFileSync(
+    join(importDir, "fox.epub"),
+    buildEpub({ title: "Mr Fox", authors: ["R. Dahl"], isbn: "9780140328721" }),
+  );
+
+  await page.goto("/import");
+  const row = page.getByRole("listitem").filter({ hasText: "fox" });
+  await page
+    .getByRole("button", {
+      name: "Fetch the details of Mr Fox from the catalogues",
+    })
+    .click();
+  const revert = page.getByRole("button", {
+    name: "Back to the details from the file",
+  });
+  await expect(revert).toBeVisible();
+  await expect(row).toContainText("Fantastic Mr. Fox");
+  await expect(row).toContainText("Catalogues");
+
+  await revert.click();
+  await expect(row).toContainText("Mr Fox");
+  await expect(row).toContainText("R. Dahl");
+  await expect(row).not.toContainText("Fantastic");
+
+  await page
+    .getByRole("button", {
+      name: "Fetch the details of Mr Fox from the catalogues",
+    })
+    .click();
+  await expect(revert).toBeVisible();
+  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  await expect(page.getByText("1 book imported.")).toBeVisible();
+
+  const res = await page.request.get("/api/v1/books?q=9780140328721");
+  const [book] = (
+    (await res.json()) as {
+      items: { title: string; authors: string[] }[];
+    }
+  ).items;
+  expect(book?.title).toBe("Fantastic Mr. Fox");
+  expect(book?.authors).not.toEqual(["R. Dahl"]);
+});

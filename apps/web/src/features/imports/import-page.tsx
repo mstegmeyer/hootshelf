@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BookOpen } from "lucide-react";
+import { BookOpen, LoaderCircle, RefreshCw, Undo2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
@@ -8,20 +8,27 @@ import { EmptyState, PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { FormError } from "../../components/ui/field";
 import { Select } from "../../components/ui/select";
+import { ApiError } from "../../lib/api";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { lookupIsbn } from "../books/queries";
 import {
   type Choice,
   choicesOf,
   chosenOption,
+  type Details,
+  fetchedDetails,
   type Option,
   runImport,
 } from "./choices";
 import { type BatchItem, batchQuery, importItems } from "./queries";
 
 type Problem = { code: string; message: string };
+
+/** Details fetched for a row, with the cover a browser can show. */
+type Fetched = { details: Details; coverPreviewUrl: string | null };
 type Failure = { key: string; title: string; problem: Problem };
 
 const knownProblems = [
@@ -62,15 +69,21 @@ export function ImportPage() {
   const errorMessage = useErrorMessage();
   const items = useQuery(batchQuery);
   const [chosen, setChosen] = useState(new Map<string, Option>());
+  const [fetched, setFetched] = useState(new Map<string, Fetched>());
   const [run, setRun] = useState<Run>({ state: "choosing" });
   const [error, setError] = useState<Error | null>(null);
   const stop = useRef(false);
 
   const list = items.data ?? [];
-  const choices = choicesOf(list, chosen);
+  const choices = choicesOf(
+    list,
+    chosen,
+    new Map([...fetched].map(([key, { details }]) => [key, details])),
+  );
 
   const checkAgain = () => {
     setChosen(new Map());
+    setFetched(new Map());
     setRun({ state: "choosing" });
     setError(null);
     void items.refetch();
@@ -79,7 +92,12 @@ export function ImportPage() {
   const start = async (choices: Choice[]) => {
     stop.current = false;
     setError(null);
-    const titles = new Map(list.map((item) => [item.key, item.book.title]));
+    const titles = new Map(
+      list.map((item) => [
+        item.key,
+        fetched.get(item.key)?.details.title ?? item.book.title,
+      ]),
+    );
     let progress = {
       count: choices.length,
       done: 0,
@@ -173,6 +191,15 @@ export function ImportPage() {
                       new Map(current).set(item.key, option),
                     )
                   }
+                  fetched={fetched.get(item.key) ?? null}
+                  onFetched={(found) =>
+                    setFetched((current) => {
+                      const next = new Map(current);
+                      if (found) next.set(item.key, found);
+                      else next.delete(item.key);
+                      return next;
+                    })
+                  }
                 />
               ))}
             </ul>
@@ -208,16 +235,38 @@ function ItemRow({
   item,
   option,
   onChange,
+  fetched,
+  onFetched,
 }: {
   item: BatchItem;
   option: Option;
   onChange: (option: Option) => void;
+  fetched: Fetched | null;
+  onFetched: (found: Fetched | null) => void;
 }) {
   const { t } = useTranslation("imports");
   const format = useFormat();
   const problemText = useProblemText();
-  const { book } = item;
+  const [fetching, setFetching] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const readable = item.files.every((file) => file.format !== null);
+  const [isbn] = item.book.isbns;
+  // Fetched details only go with a new book; a book of the library keeps its own.
+  const shown = option === "new" ? fetched : null;
+  const book = shown
+    ? {
+        title: shown.details.title,
+        subtitle: shown.details.subtitle,
+        authors: shown.details.authors,
+        series: shown.details.seriesName
+          ? {
+              name: shown.details.seriesName,
+              position: shown.details.seriesPosition ?? null,
+            }
+          : null,
+      }
+    : { ...item.book, subtitle: null };
+  const coverUrl = shown?.coverPreviewUrl ?? item.coverUrl;
   const details = [
     book.authors.length > 0 ? format.list(book.authors) : null,
     book.series
@@ -230,12 +279,33 @@ function ItemRow({
       : null,
   ].filter((text) => text !== null);
 
+  const fetchDetails = async () => {
+    if (!isbn) return;
+    setFetching(true);
+    setFetchError(null);
+    try {
+      const found = await lookupIsbn(isbn);
+      onFetched({
+        details: fetchedDetails(item.book, found),
+        coverPreviewUrl: found.coverPreviewUrl,
+      });
+    } catch (error) {
+      setFetchError(
+        error instanceof ApiError && error.code === "metadata_not_found"
+          ? t("fetch.notFound")
+          : t("fetch.unavailable"),
+      );
+    } finally {
+      setFetching(false);
+    }
+  };
+
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-t px-4 py-3 first:border-t-0">
       <div className="flex h-[60px] w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-sidebar">
-        {item.coverUrl ? (
+        {coverUrl ? (
           <img
-            src={item.coverUrl}
+            src={coverUrl}
             alt=""
             loading="lazy"
             className="h-full w-full object-cover"
@@ -246,10 +316,12 @@ function ItemRow({
       </div>
       <div className="min-w-0 flex-1 basis-48">
         <div className="flex items-center gap-2">
-          <span className="truncate font-semibold text-sm">{book.title}</span>
-          {item.fromCalibre && (
-            <span className="rounded-full bg-accent-tint px-2 font-medium text-accent-hover text-xs leading-[18px]">
-              {t("calibre")}
+          <span className="truncate font-semibold text-sm">
+            {book.subtitle ? `${book.title}: ${book.subtitle}` : book.title}
+          </span>
+          {(shown || item.fromCalibre) && (
+            <span className="shrink-0 rounded-full bg-accent-tint px-2 font-medium text-accent-hover text-xs leading-[18px]">
+              {shown ? t("catalogues") : t("calibre")}
             </span>
           )}
         </div>
@@ -267,6 +339,9 @@ function ItemRow({
             )
             .join(", ")}
         </p>
+        {fetchError && option === "new" && (
+          <p className="text-[13px] text-danger leading-[18px]">{fetchError}</p>
+        )}
         {item.problem && (
           <p className="text-[13px] text-danger leading-[18px]">
             {problemText(item.problem)}
@@ -281,8 +356,37 @@ function ItemRow({
           </p>
         )}
       </div>
+      {isbn && option === "new" && (
+        <Button
+          variant="ghost"
+          className="size-10 shrink-0 p-0 text-accent hover:text-accent-hover"
+          aria-label={t(shown ? "fetch.revert" : "fetch.action", {
+            title: item.book.title,
+            source: item.fromCalibre ? "Calibre" : t("fetch.files"),
+          })}
+          title={t(shown ? "fetch.revert" : "fetch.action", {
+            title: item.book.title,
+            source: item.fromCalibre ? "Calibre" : t("fetch.files"),
+          })}
+          disabled={fetching}
+          onClick={() => {
+            if (shown) {
+              onFetched(null);
+              setFetchError(null);
+            } else void fetchDetails();
+          }}
+        >
+          {fetching ? (
+            <LoaderCircle aria-hidden size={18} className="animate-spin" />
+          ) : shown ? (
+            <Undo2 aria-hidden size={18} />
+          ) : (
+            <RefreshCw aria-hidden size={18} />
+          )}
+        </Button>
+      )}
       <Select
-        aria-label={t("actionLabel", { title: book.title })}
+        aria-label={t("actionLabel", { title: item.book.title })}
         className="w-full sm:w-64"
         value={option}
         disabled={!readable || item.duplicateOf !== null}

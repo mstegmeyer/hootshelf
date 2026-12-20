@@ -15,6 +15,14 @@ const imports = {
   },
   series: "Book {{position}} of {{name}}",
   calibre: "Calibre",
+  catalogues: "Catalogues",
+  fetch: {
+    action: "Fetch the details of {{title}} from the catalogues",
+    revert: "Back to the details from {{source}}",
+    files: "the file",
+    notFound: "No catalogue knows this ISBN",
+    unavailable: "The catalogues cannot be reached. Try again later.",
+  },
   problems: {
     duplicate_file: "Already in the library",
     format_exists: "The matching book has a file of this format already",

@@ -17,6 +17,15 @@ export default {
   },
   series: "Band {{position}} von {{name}}",
   calibre: "Calibre",
+  catalogues: "Kataloge",
+  fetch: {
+    action: "Angaben zu {{title}} aus den Katalogen holen",
+    revert: "Zurück zu den Angaben aus {{source}}",
+    files: "der Datei",
+    notFound: "Kein Katalog kennt diese ISBN",
+    unavailable:
+      "Die Kataloge sind nicht erreichbar. Versuche es später noch einmal.",
+  },
   problems: {
     duplicate_file: "Schon in der Bibliothek",
     format_exists: "Das passende Buch hat schon eine Datei in diesem Format",
