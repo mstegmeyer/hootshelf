@@ -2611,6 +2611,20 @@
         "required": ["id", "files", "contents"],
         "type": "object"
       },
+      "UrlMetadata": {
+        "properties": {
+          "isbn13": {
+            "nullable": true,
+            "type": "string"
+          },
+          "query": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": ["isbn13", "query"],
+        "type": "object"
+      },
       "User": {
         "properties": {
           "createdAt": {
@@ -8463,6 +8477,87 @@
           }
         },
         "summary": "Search books by title or author",
+        "tags": ["Metadata"]
+      }
+    },
+    "/api/v1/metadata/url": {
+      "get": {
+        "description": "Follows redirects and inspects the page's structured metadata to find an ISBN-13 or a fallback search query.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "url",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlMetadata"
+                }
+              }
+            },
+            "description": "Extracted ISBN and/or fallback search query"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid or disallowed URL"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Extract an ISBN or title from a bookshop URL",
         "tags": ["Metadata"]
       }
     },
