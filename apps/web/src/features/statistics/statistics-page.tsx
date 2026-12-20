@@ -13,6 +13,8 @@ import { sessionQuery } from "../../lib/session";
 import { type GenreRef, useGenreName } from "../genres/queries";
 import { Card } from "./card";
 import { FinishedDialog } from "./finished-dialog";
+import { GoalSection } from "./goal-card";
+import { GoalDialog } from "./goal-dialog";
 import { MonthChart } from "./month-chart";
 import { membersQuery, statisticsQuery } from "./queries";
 
@@ -31,8 +33,10 @@ export function StatisticsPage() {
   const { data: members = [] } = useQuery(membersQuery);
   const [chosen, setChosen] = useState<string>();
   const [month, setMonth] = useState<number | null>(null);
+  const [editingGoal, setEditingGoal] = useState(false);
   const who = chosen ?? session?.user.id ?? household;
   const userId = who === household ? undefined : who;
+  const isSelf = userId !== undefined && userId === session?.user.id;
   const statsQuery = useQuery({
     ...statisticsQuery(userId, year),
     placeholderData: (previous) => previous,
@@ -58,7 +62,7 @@ export function StatisticsPage() {
     { id: household, name: t("household") },
   ];
   const name = members.find((m) => m.id === who)?.name;
-  const years = [thisYear, ...(stats?.years ?? [])];
+  const years = [thisYear, thisYear + 1, ...(stats?.years ?? [])];
 
   return (
     <>
@@ -116,6 +120,14 @@ export function StatisticsPage() {
       ) : (
         stats && (
           <div className="flex flex-col gap-3 md:gap-6">
+            <GoalSection
+              year={year}
+              isHousehold={userId === undefined}
+              isSelf={isSelf}
+              goal={stats.goal}
+              memberGoals={stats.memberGoals}
+              onEdit={() => setEditingGoal(true)}
+            />
             <div
               className={cn(
                 "grid grid-cols-2 gap-2 md:gap-4",
@@ -270,6 +282,20 @@ export function StatisticsPage() {
           year={year}
           month={month}
           onClose={() => setMonth(null)}
+        />
+      )}
+      {editingGoal && (
+        <GoalDialog
+          year={year}
+          current={
+            stats?.goal
+              ? {
+                  books: stats.goal.books?.target ?? null,
+                  pages: stats.goal.pages?.target ?? null,
+                }
+              : null
+          }
+          onClose={() => setEditingGoal(false)}
         />
       )}
     </>

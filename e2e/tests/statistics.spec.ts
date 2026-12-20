@@ -262,3 +262,59 @@ test("an odd last tile spans the phone's grid", async ({ page, isMobile }) => {
   const seven = await box(page, "Average rating");
   expect(seven.width).toBeCloseTo(rating.width, 0);
 });
+
+test("yearly reading goal on Statistics and Reading", async ({ page }) => {
+  await setupAdmin(page);
+  await createMember(page);
+  const year = new Date().getFullYear();
+  const book = await createBook(page, {
+    title: "Stoner",
+    pageCount: 300,
+    copy: {},
+  });
+  await finishBook(page.request, book.id, today());
+
+  // Reading page shows the prompt when no goal is set yet.
+  await page.goto("/reading");
+  await expect(
+    page.getByRole("button", { name: `Set a ${year} reading goal` }),
+  ).toBeVisible();
+
+  // Set a books + pages goal on Statistics.
+  await page.goto("/statistics");
+  const goalRegion = page.getByRole("region", { name: "Reading goal" });
+  await goalRegion.getByRole("button", { name: "Set goal" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: `Reading goal for ${year}`,
+  });
+  await dialog.getByLabel("Books").fill("12");
+  await dialog.getByLabel("Pages").fill("3000");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(goalRegion).toContainText("1 of 12 books");
+  await expect(goalRegion).toContainText("300 of 3,000 pages");
+
+  // Household view shows Mara's goal, and not Ben's (unset).
+  await page
+    .getByRole("group", { name: "Whose reading" })
+    .getByRole("button", { name: "Household" })
+    .click();
+  const householdGoals = page.getByRole("region", { name: "Reading goals" });
+  await expect(householdGoals).toContainText("Mara");
+  await expect(householdGoals).toContainText("1 of 12 books");
+  await expect(householdGoals).not.toContainText("Ben");
+
+  // Reading page shows the compact goal line and allows editing/removing.
+  await page.goto("/reading");
+  await expect(page.getByText(/1 of 12 books/)).toBeVisible();
+  await page.getByRole("button", { name: "Edit goal" }).click();
+  const editDialog = page.getByRole("dialog", {
+    name: `Reading goal for ${year}`,
+  });
+  await editDialog.getByRole("button", { name: "Remove goal" }).click();
+  await expect(editDialog).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: `Set a ${year} reading goal` }),
+  ).toBeVisible();
+});
