@@ -8,6 +8,7 @@ import {
   ThemeProvider,
 } from "expo-router";
 import { StatusBar } from "react-native";
+import { useQuickActionsSync } from "../features/quick-actions/quick-actions.ts";
 import {
   isSignedIn,
   onSessionReset,
@@ -86,8 +87,15 @@ const queryClient = new QueryClient();
 // Answers fetched for the person leaving must not show for the next one.
 onSessionReset(() => queryClient.clear());
 
+// Keeps the tabs behind modals opened directly via `hootshelf://` links on a
+// cold start (such as home-screen quick actions).
+export const unstable_settings = {
+  anchor: "(tabs)",
+};
+
 export default function RootLayout() {
   const signedIn = isSignedIn(useSession());
+  useQuickActionsSync(signedIn);
   const dark = useIsDark();
   const { navigation, changeSheet, modal, playerSheet, screen, surface } =
     useThemed(themedOptions);
