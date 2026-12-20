@@ -82,6 +82,10 @@ export const queryKeys = {
   users: {
     all: ["users"] as const,
   },
+
+  catalogues: {
+    all: ["catalogues"] as const,
+  },
 } as const;
 
 /**

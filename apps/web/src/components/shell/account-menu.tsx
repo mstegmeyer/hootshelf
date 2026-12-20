@@ -3,6 +3,7 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ChevronsUpDown,
   FolderInput,
+  Globe,
   Heart,
   LogOut,
   MapPin,
@@ -55,6 +56,7 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
   const { t, i18n } = useTranslation([
     "common",
     "account",
+    "catalogues",
     "genres",
     "imports",
     "support",
@@ -168,6 +170,14 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
             <Link to="/users">
               <Users aria-hidden size={16} />
               {t("account.users")}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {session?.user.role === "admin" && (
+          <DropdownMenuItem asChild>
+            <Link to="/catalogues">
+              <Globe aria-hidden size={16} />
+              {t("catalogues:menu")}
             </Link>
           </DropdownMenuItem>
         )}
