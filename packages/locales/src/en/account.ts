@@ -31,6 +31,10 @@ const account = {
     "Or scan this code with the app's connect screen. It holds the address and your e-mail, not your password.",
   appStore: "App Store",
   playStore: "Google Play",
+  readingImportTitle: "Import reading history",
+  readingImportIntro:
+    "Bring in books, dates, ratings and notes from a Goodreads or StoryGraph CSV export. Imports add reading entries for your account only.",
+  readingImportAction: "Import reading history",
 };
 
 export default account;
