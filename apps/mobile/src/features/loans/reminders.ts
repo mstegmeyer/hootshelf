@@ -30,6 +30,18 @@ Notifications.setNotificationHandler({
 
 let pending = Promise.resolve();
 
+/**
+ * Android's channel for the reminders, named in the current language. Android
+ * 13 and later ask for the permission only once the app has a channel.
+ */
+async function ensureChannel() {
+  if (process.env.EXPO_OS !== "android") return;
+  await Notifications.setNotificationChannelAsync(channelId, {
+    name: i18n.t("loans:dueReminders.title"),
+    importance: Notifications.AndroidImportance.DEFAULT,
+  });
+}
+
 /** Takes back every loan reminder this phone has waiting. */
 export function cancelLoanReminders() {
   pending = pending.then(cancelAll).catch(() => undefined);
@@ -56,12 +68,7 @@ function scheduleReminders(loans: DueLoan[], on: boolean) {
       await cancelAll();
       if (!on || !(await Notifications.getPermissionsAsync()).granted) return;
       const t = i18n.getFixedT(null, "loans");
-      if (process.env.EXPO_OS === "android") {
-        await Notifications.setNotificationChannelAsync(channelId, {
-          name: t("dueReminders.title"),
-          importance: Notifications.AndroidImportance.DEFAULT,
-        });
-      }
+      await ensureChannel();
       const now = Date.now();
       for (const loan of loans) {
         const at = fromIsoDate(loan.dueOn);
@@ -116,6 +123,7 @@ export function useLoanReminders() {
  * Returns whether they are on.
  */
 export async function setLoanReminders(on: boolean) {
+  if (on) await ensureChannel();
   const granted = on && (await Notifications.requestPermissionsAsync()).granted;
   chooseLoanReminders(localDb, granted);
   return granted;
