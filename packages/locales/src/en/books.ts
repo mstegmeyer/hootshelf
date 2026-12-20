@@ -50,7 +50,7 @@ const books = {
     readingList: "Only on my reading list",
     readingListShort: "Reading list only",
     readingListHint:
-      "It goes on your reading list and stays out of the library.",
+      "It goes on your reading list under “Want to read” and stays out of the library.",
     submit: "Add",
     submitNext: "Add and enter next",
     added: "“{{title}}” was added.",

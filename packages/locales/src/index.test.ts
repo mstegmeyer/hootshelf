@@ -9,6 +9,7 @@ const mobileOnlyNamespaces = [
   "connect",
   "downloads",
   "scan",
+  "share",
   "shortcuts",
   "sync",
 ] as const;

@@ -52,7 +52,7 @@ export default {
     readingList: "Nur auf meiner Leseliste",
     readingListShort: "Nur Leseliste",
     readingListHint:
-      "Es kommt auf deine Leseliste und bleibt außerhalb der Bibliothek.",
+      "Es kommt unter „Möchte ich lesen“ auf deine Leseliste und bleibt außerhalb der Bibliothek.",
     submit: "Hinzufügen",
     submitNext: "Hinzufügen und nächstes",
     added: "„{{title}}“ wurde hinzugefügt.",

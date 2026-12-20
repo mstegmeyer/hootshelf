@@ -177,6 +177,13 @@ export default function RootLayout() {
                 contentStyle: surface,
               }}
             />
+            <Stack.Screen
+              name="share"
+              options={{
+                ...modal,
+                contentStyle: surface,
+              }}
+            />
             <Stack.Screen name="to-add" options={modal} />
             <Stack.Screen
               name="confirm-to-add"
