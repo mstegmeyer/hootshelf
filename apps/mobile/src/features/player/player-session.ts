@@ -29,6 +29,7 @@ import { subscribe } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { thumbnailFile } from "../books/thumbnails.ts";
 import { holdFile, trackUri } from "../downloads/files.ts";
+import { syncQuickActions } from "../quick-actions/quick-actions.ts";
 import { sendLogged, sendPositions } from "../reading/tracking.ts";
 import {
   getSession,
@@ -76,6 +77,7 @@ let lastLogged = 0;
 let lastSeek = 0;
 let stopWatching: (() => void) | null = null;
 let opening: string | null = null;
+let openingAutoplay = false;
 /** Opened paused after a restart and not yet played or moved: nothing is saved or logged. */
 let untouched = false;
 const listeners = new Set<() => void>();
@@ -116,6 +118,7 @@ function flush(s: PlayerSession, time: number) {
   lastSaved = lastLogged = Date.now();
   sendLogged();
   sendPositions();
+  syncQuickActions();
 }
 
 function loadTrack(time: number, play: boolean) {
@@ -213,13 +216,21 @@ export async function openPlayer(file: {
   autoplay?: boolean;
 }) {
   const autoplay = file.autoplay !== false;
-  if (session?.fileId === file.fileId || opening === file.fileId) return;
+  if (session?.fileId === file.fileId) {
+    if (autoplay && !session.playing) togglePlay();
+    return;
+  }
+  if (opening === file.fileId) {
+    if (autoplay) openingAutoplay = true;
+    return;
+  }
   closePlayer();
   const line = getAudiobook(localDb, file.fileId);
   const book = getBook(localDb, file.bookId);
   if (!line || !book) return;
   const own = ++generation;
   opening = file.fileId;
+  openingAutoplay = autoplay;
   const userId = getSession().user?.id ?? "";
   const start =
     file.from ??
@@ -231,7 +242,7 @@ export async function openPlayer(file: {
   const rate = playerSettings(localDb).rate;
   const coverUri = book.thumbnailUrl ? thumbnailFile(book.thumbnailUrl) : null;
   const mayPlay = () =>
-    autoplay &&
+    openingAutoplay &&
     playerActionOnSession(getSession(), { playing: true }) === "none";
   const opened = await createEngine(
     { onStatus, onFinished },
@@ -243,7 +254,10 @@ export async function openPlayer(file: {
     rate,
     mayPlay(),
   ).catch((error: unknown) => {
-    if (generation === own) opening = null;
+    if (generation === own) {
+      opening = null;
+      openingAutoplay = false;
+    }
     throw error;
   });
   if (generation !== own) {
@@ -252,6 +266,7 @@ export async function openPlayer(file: {
   }
   const play = mayPlay();
   opening = null;
+  openingAutoplay = false;
   engine = opened;
   untouched = !play;
   lastSaved = lastLogged = Date.now();
@@ -319,11 +334,13 @@ export async function restorePlayer() {
 export function closePlayer() {
   stopPlayer(true);
   forgetOpenPlayer(localDb);
+  syncQuickActions();
 }
 
 function stopPlayer(keepPlace: boolean) {
   const s = session;
   opening = null;
+  openingAutoplay = false;
   generation++;
   if (!s) return;
   if (keepPlace) flush(s, s.time);

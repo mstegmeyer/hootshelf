@@ -12,6 +12,7 @@ import {
   restorePlayer,
   usePlayerSession,
 } from "../../features/player/player-session.ts";
+import { useQuickActionNavigation } from "../../features/quick-actions/quick-actions.ts";
 import { SnackbarHost } from "../../features/shell/snackbar.tsx";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
 import { useColors } from "../../use-colors.ts";
@@ -20,6 +21,7 @@ export default function TabsLayout() {
   const colors = useColors();
   const { t } = useTranslation();
   useRefreshTriggers();
+  useQuickActionNavigation();
   // Bring back, paused, what was playing before the system ended the app.
   useEffect(() => {
     void restorePlayer();

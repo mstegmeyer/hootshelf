@@ -4,14 +4,16 @@ import {
   type SleepChoice,
   sleepChoices,
 } from "@hootshelf/core";
-import { router, useIsFocused } from "expo-router";
+import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { stillPlayable } from "../../data/open-player.ts";
 import { skipBack, skipForward } from "../../data/player-rules.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
+import { localDb } from "../../local-db.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -24,6 +26,7 @@ import { appPalettes } from "../shell/palette.ts";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { IconButton, PillButton, skipBackBadge } from "./controls.tsx";
 import {
+  openPlayer,
   type PlayerSession,
   seekTo,
   setSleep,
@@ -37,6 +40,10 @@ export function PlayerScreen() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["audiobooks", "common"]);
   const format = useFormat();
+  const { bookId, fileId } = useLocalSearchParams<{
+    bookId?: string;
+    fileId?: string;
+  }>();
   const session = usePlayerSession();
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
@@ -45,10 +52,36 @@ export function PlayerScreen() {
     (db) => getMyReading(db, userId, session?.bookId ?? "")?.current?.status,
   );
   const [scrub, setScrub] = useState<number | null>(null);
+  const [launching, setLaunching] = useState(() =>
+    Boolean(bookId && fileId && session?.fileId !== fileId),
+  );
+
+  // Opening `/player?bookId=...&fileId=...` (e.g. from a quick action) starts
+  // the player for that audiobook if it is still on the device.
+  useEffect(() => {
+    if (!bookId || !fileId) {
+      setLaunching(false);
+      return;
+    }
+    if (!stillPlayable(localDb, { bookId, fileId })) {
+      setLaunching(false);
+      return;
+    }
+    let active = true;
+    setLaunching(true);
+    void openPlayer({ bookId, fileId, autoplay: true })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLaunching(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [bookId, fileId]);
 
   useEffect(() => {
-    if (!session && focused) router.back();
-  }, [session, focused]);
+    if (!session && !launching && focused) router.back();
+  }, [session, launching, focused]);
   if (!session) return null;
 
   const chapter = chapterAt(session.line, session.time);

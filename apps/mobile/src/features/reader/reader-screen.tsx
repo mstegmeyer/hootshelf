@@ -14,6 +14,7 @@ import { isAtEnd } from "../../data/pages.ts";
 import { positionToOpen, savePosition } from "../../data/positions.ts";
 import { localDb } from "../../local-db.ts";
 import { downloadedFileUri, holdFile } from "../downloads/files.ts";
+import { syncQuickActions } from "../quick-actions/quick-actions.ts";
 import { sendPositions } from "../reading/tracking.ts";
 import { readerColumns } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
@@ -106,11 +107,15 @@ export function ReaderScreen() {
       release();
       if (sessionId.current) closeReaderSession(sessionId.current);
       sendPositions();
+      syncQuickActions();
     };
   }, [opened]);
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
-      if (state === "background") sendPositions();
+      if (state === "background") {
+        sendPositions();
+        syncQuickActions();
+      }
     });
     return () => listener.remove();
   }, []);
