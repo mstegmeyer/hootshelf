@@ -5,13 +5,7 @@ import { type Language, languages, resources } from "./index.ts";
 import { resources as webResources } from "./web.ts";
 
 const languageCodes = Object.keys(languages) as Language[];
-const mobileOnlyNamespaces = [
-  "connect",
-  "downloads",
-  "reader",
-  "scan",
-  "sync",
-] as const;
+const mobileOnlyNamespaces = ["connect", "downloads", "scan", "sync"] as const;
 
 type TranslationTree = { [key: string]: string | TranslationTree };
 

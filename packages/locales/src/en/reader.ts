@@ -47,6 +47,12 @@ const reader = {
   justLooking: "Just looking",
   more: "More",
   finishBook: "Finish book",
+  back: "Back",
+  previousPage: "Previous page",
+  nextPage: "Next page",
+  smallerText: "Smaller text",
+  largerText: "Larger text",
+  noContents: "No table of contents",
 };
 
 export default reader;
