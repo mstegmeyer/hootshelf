@@ -7,6 +7,16 @@ export { daysBetween, fromIsoDate, todayIso, toIsoDate } from "./dates.ts";
 export { clock, fromParts, toParts } from "./duration.ts";
 export { type Facet, facetOf, listedOptions, offersChoice } from "./facets.ts";
 export { fold } from "./fold.ts";
+export {
+  daysInYear,
+  daysPassed,
+  type GoalPace,
+  type GoalTarget,
+  goalPace,
+  goalProgress,
+  goalTarget,
+  isLeapYear,
+} from "./goal.ts";
 export { normalizeIsbn } from "./isbn.ts";
 export {
   type CommonLanguage,
@@ -18,6 +28,8 @@ export { type LendNote, lendNote } from "./lend-note.ts";
 export {
   maxBookBatch,
   maxContactName,
+  maxGoalBooks,
+  maxGoalPages,
   maxLoanNote,
   maxPages,
 } from "./limits.ts";
