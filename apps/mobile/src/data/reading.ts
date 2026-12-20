@@ -68,6 +68,10 @@ const borrowedFrom = sql<
 const audiobookFileId = sql<
   string | null
 >`(select ${bookFile.id} from ${bookFile} where ${bookFile.bookId} = ${reading.bookId} and ${bookFile.format} = 'audio')`;
+/** The read book's readable (non-protected) EPUB file, if it has one (at most one per book). */
+const epubFileId = sql<
+  string | null
+>`(select ${bookFile.id} from ${bookFile} where ${bookFile.bookId} = ${reading.bookId} and ${bookFile.format} = 'epub' and ${bookFile.isProtected} = 0)`;
 
 const listColumns = {
   id: reading.id,
@@ -86,6 +90,7 @@ const listColumns = {
   duration: book.duration,
   coverPath: book.coverPath,
   audiobookFileId,
+  epubFileId,
   audiobookOnly: audiobookOnly.mapWith(Boolean),
 };
 
@@ -115,6 +120,7 @@ function readingList(
         duration,
         coverPath,
         audiobookFileId,
+        epubFileId,
         audiobookOnly,
         ...rest
       }) => ({
@@ -127,6 +133,7 @@ function readingList(
           duration,
           ...coverUrls(bookId, coverPath),
           audiobookFileId,
+          epubFileId,
           audiobookOnly,
         },
       }),

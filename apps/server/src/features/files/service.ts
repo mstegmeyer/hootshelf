@@ -1,8 +1,10 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { and, asc, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
-import { audioChapter, audioTrack, bookFile } from "../../db/schema.ts";
+import { audioChapter, audioTrack, book, bookFile } from "../../db/schema.ts";
 import { moveAudiobook, removeAudiobook } from "../audiobooks/store.ts";
 import { deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
@@ -25,6 +27,38 @@ export function findFileById(db: Db, fileId: string) {
   const file = db.select().from(bookFile).where(eq(bookFile.id, fileId)).get();
   if (!file) throw new ApiError(404, "not_found", "File not found");
   return file;
+}
+
+/** Metadata for a stored file and its book, for opening it directly by id. */
+export function fileInfo(db: Db, paths: Paths, fileId: string) {
+  const found = db
+    .select({
+      id: bookFile.id,
+      bookId: bookFile.bookId,
+      format: bookFile.format,
+      path: bookFile.path,
+      isProtected: bookFile.isProtected,
+      title: book.title,
+      authors: book.authors,
+      pageCount: book.pageCount,
+    })
+    .from(bookFile)
+    .innerJoin(book, eq(book.id, bookFile.bookId))
+    .where(eq(bookFile.id, fileId))
+    .get();
+  if (!found) throw new ApiError(404, "not_found", "File not found");
+  const root = found.format === "audio" ? paths.audiobookDir : paths.ebookDir;
+  return {
+    id: found.id,
+    bookId: found.bookId,
+    format: found.format,
+    isProtected: found.isProtected,
+    missing: !existsSync(join(root, found.path)),
+    url: found.format === "audio" ? null : `/api/v1/files/${found.id}`,
+    title: found.title,
+    authors: found.authors,
+    pageCount: found.pageCount,
+  };
 }
 
 /** The tracks and chapters of an audiobook; an e-book has none: 400 `not_audiobook`. */

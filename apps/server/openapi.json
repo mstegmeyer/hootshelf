@@ -1103,6 +1103,55 @@
         "required": ["any", "options"],
         "type": "object"
       },
+      "FileInfo": {
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "bookId": {
+            "type": "string"
+          },
+          "format": {
+            "enum": ["epub", "pdf", "audio"],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isProtected": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "boolean"
+          },
+          "pageCount": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "bookId",
+          "format",
+          "isProtected",
+          "missing",
+          "url",
+          "title",
+          "authors",
+          "pageCount"
+        ],
+        "type": "object"
+      },
       "FinishedRead": {
         "properties": {
           "book": {
@@ -1755,6 +1804,11 @@
                 "nullable": true,
                 "type": "integer"
               },
+              "epubFileId": {
+                "description": "The book's readable (non-protected) EPUB file, if it has one",
+                "nullable": true,
+                "type": "string"
+              },
               "id": {
                 "type": "string"
               },
@@ -1779,6 +1833,7 @@
               "coverUrl",
               "thumbnailUrl",
               "audiobookFileId",
+              "epubFileId",
               "audiobookOnly"
             ],
             "type": "object"
@@ -5311,6 +5366,84 @@
           }
         },
         "summary": "Download an e-book file",
+        "tags": ["Files"]
+      }
+    },
+    "/api/v1/files/{fileId}/info": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileInfo"
+                }
+              }
+            },
+            "description": "The file and its book"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Metadata for a stored file and its book",
         "tags": ["Files"]
       }
     },
