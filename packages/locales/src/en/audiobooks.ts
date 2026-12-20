@@ -81,6 +81,18 @@ const audiobooks = {
         "Hootshelf then goes to the beginning and logs your progress as you listen.",
     },
   },
+  car: {
+    continue: "Continue",
+    listening: "Listening",
+    downloaded: "Downloaded",
+    chapters: "Chapters",
+    nowPlaying: "Now Playing",
+    emptySignedOut: "Sign in to Hootshelf on your phone.",
+    emptyNoDownloads:
+      "Download audiobooks in Hootshelf on your phone to listen here.",
+    previousChapter: "Previous chapter",
+    nextChapter: "Next chapter",
+  },
 };
 
 export default audiobooks;

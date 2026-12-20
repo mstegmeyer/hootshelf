@@ -83,4 +83,16 @@ export default {
         "Dann springt Hootshelf an den Anfang und trägt deinen Fortschritt beim Hören ein.",
     },
   },
+  car: {
+    continue: "Weiterhören",
+    listening: "Höre ich gerade",
+    downloaded: "Heruntergeladen",
+    chapters: "Kapitel",
+    nowPlaying: "Aktuelle Wiedergabe",
+    emptySignedOut: "Melde dich auf dem Telefon bei Hootshelf an.",
+    emptyNoDownloads:
+      "Lade Hörbücher auf dem Telefon in Hootshelf herunter, um sie hier zu hören.",
+    previousChapter: "Vorheriges Kapitel",
+    nextChapter: "Nächstes Kapitel",
+  },
 } satisfies Translation<"audiobooks">;
