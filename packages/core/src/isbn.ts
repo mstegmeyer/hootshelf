@@ -27,3 +27,42 @@ export function normalizeIsbn(input: string): string | null {
   }
   return null;
 }
+
+const isbn13Pattern = /(?<![0-9])97[89](?:[\s-]?[0-9]){10}(?![0-9])/g;
+const isbn10Pattern =
+  /(?<![0-9A-Za-z])(?:[0-9][\s-]?){9}[0-9Xx](?![0-9A-Za-z])/g;
+
+/**
+ * Finds every valid ISBN-13 or ISBN-10 anywhere in `text`, normalised to
+ * ISBN-13 and deduplicated, with ISBN-13 matches listed before ISBN-10 matches.
+ */
+export function extractIsbns(text: string): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const add = (candidate: string) => {
+    const isbn13 = normalizeIsbn(candidate);
+    if (isbn13 && !seen.has(isbn13)) {
+      seen.add(isbn13);
+      found.push(isbn13);
+    }
+  };
+
+  // Mask matched ISBN-13 spans so their trailing 10 digits cannot also match
+  // as an ISBN-10.
+  const withoutIsbn13 = text.replace(isbn13Pattern, (match) => {
+    const isbn13 = normalizeIsbn(match);
+    if (!isbn13) return match;
+    add(match);
+    return " ".repeat(match.length);
+  });
+
+  for (const match of withoutIsbn13.matchAll(isbn10Pattern)) {
+    add(match[0]);
+  }
+  return found;
+}
+
+/** First valid ISBN-13 or ISBN-10 found in `text`, normalised to ISBN-13. */
+export function extractIsbn(text: string): string | null {
+  return extractIsbns(text)[0] ?? null;
+}

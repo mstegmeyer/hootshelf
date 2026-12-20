@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeIsbn } from "./isbn.ts";
+import { extractIsbn, extractIsbns, normalizeIsbn } from "./isbn.ts";
 
 describe("normalizeIsbn", () => {
   it("accepts ISBN-13 with or without hyphens and spaces", () => {
@@ -26,5 +26,47 @@ describe("normalizeIsbn", () => {
     expect(normalizeIsbn("ISBN 9783257229530")).toBeNull();
     expect(normalizeIsbn("abc")).toBeNull();
     expect(normalizeIsbn("")).toBeNull();
+  });
+});
+
+describe("extractIsbn and extractIsbns", () => {
+  it("finds ISBN-13 and ISBN-10 anywhere in plain text", () => {
+    expect(extractIsbn("Check out Der Vorleser, ISBN 978-3-257-22953-0!")).toBe(
+      "9783257229530",
+    );
+    expect(extractIsbn("ISBN-10: 3-257-22953-4 (paperback)")).toBe(
+      "9783257229530",
+    );
+    expect(extractIsbn("The Hobbit 054792822X")).toBe("9780547928227");
+  });
+
+  it("extracts ISBNs from bookshop URLs including Amazon physical book links", () => {
+    expect(
+      extractIsbn(
+        "https://www.amazon.de/Der-Vorleser-Bernhard-Schlink/dp/3257229534/ref=sr_1_1",
+      ),
+    ).toBe("9783257229530");
+    expect(
+      extractIsbn("https://www.amazon.com/dp/054792822X?tag=example"),
+    ).toBe("9780547928227");
+    expect(
+      extractIsbn("https://shop.example.org/book/9783257229530-der-vorleser"),
+    ).toBe("9783257229530");
+  });
+
+  it("ignores non-ISBN IDs such as Thalia article IDs and Kindle ASINs", () => {
+    expect(
+      extractIsbn("https://www.thalia.de/shop/home/artikeldetails/A1063195462"),
+    ).toBeNull();
+    expect(extractIsbn("https://www.amazon.de/dp/B09XYZ1234")).toBeNull();
+    expect(extractIsbn("Order #197832572295309")).toBeNull();
+  });
+
+  it("prefers ISBN-13 over ISBN-10 and deduplicates matches", () => {
+    expect(
+      extractIsbns(
+        "Old 0-15-600131-4 and new 978-3-257-22953-0 and 3257229534",
+      ),
+    ).toEqual(["9783257229530", "9780156001311"]);
   });
 });
