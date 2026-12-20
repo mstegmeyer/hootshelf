@@ -91,6 +91,13 @@ function update(change: Partial<PlayerSession>) {
 
 export const playerIsOpen = () => session !== null;
 
+export const getPlayerSession = () => session;
+
+export function onPlayerSessionChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** The open audiobook, for the mini player and the full player. */
 export function usePlayerSession(): PlayerSession | null {
   return useSyncExternalStore(
@@ -328,13 +335,11 @@ function stopPlayer(keepPlace: boolean) {
   publish(null);
 }
 
-export function togglePlay() {
+export function playPlayer() {
   const s = session;
-  if (!s || !engine) return;
+  if (!s || !engine || s.playing) return;
   untouched = false;
-  if (s.playing) {
-    pauseNow();
-  } else if (s.atEnd || s.failed) {
+  if (s.atEnd || s.failed) {
     loadTrack(s.atEnd ? 0 : s.time, true);
   } else {
     // A timer that ran out while paused would stop this play at once.
@@ -342,6 +347,17 @@ export function togglePlay() {
     engine.play();
     update({ playing: true });
   }
+}
+
+export function pausePlayer() {
+  if (session?.playing) pauseNow();
+}
+
+export function togglePlay() {
+  const s = session;
+  if (!s || !engine) return;
+  if (s.playing) pauseNow();
+  else playPlayer();
 }
 
 export function seekTo(time: number) {
