@@ -4,7 +4,10 @@ import { get } from "./source.ts";
 const url = new URL("https://openlibrary.org/api/volumes/brief/isbn/1.json");
 const timeout = () =>
   Promise.reject(
-    new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+    new DOMException(
+      "The operation was aborted due to timeout",
+      "TimeoutError",
+    ),
   );
 
 afterEach(() => {
@@ -71,7 +74,9 @@ describe("downloading a cover", () => {
       }),
       {},
     );
-    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const png = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
     const fetch = vi
       .fn()
       .mockImplementationOnce(timeout)

@@ -44,8 +44,7 @@ export const retryDelayMs = 500;
 const mayPass = (status: number) =>
   status === 408 || status === 429 || status >= 500;
 
-const pause = () =>
-  new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+const pause = () => new Promise((resolve) => setTimeout(resolve, retryDelayMs));
 
 /**
  * Fetches from a catalogue or its image host. They, Open Library above all,
