@@ -7,6 +7,34 @@ the names in step when a book's title changes, and writes title, authors and
 cover into EPUBs that are not copy-protected. Copy-protected e-books are stored
 as they are.
 
+## Importing many e-books at once
+
+To bring in an existing collection, copy it into the server's import folder,
+`/audiobook/_import` (the same folder audiobooks are imported from), and open
+"Import e-books" in the account menu (admins only). Any layout works: loose
+EPUB and PDF files, folders of them, or a whole Calibre library. Hidden files
+and folders that hold audio files are left out.
+
+The page lists one row per book:
+
+- A folder with a `metadata.opf` is a book of a Calibre library. Its EPUB and
+  PDF become one book, with title, authors, ISBN, series and number, language
+  and description from Calibre, and Calibre's `cover.jpg` as the cover. Other
+  formats such as MOBI or AZW3 are not taken.
+- Elsewhere, files of the same name (`Dune.epub`, `Dune.pdf`) are one book,
+  described by the EPUB's own metadata, or named after the file.
+
+Each row proposes what to do: add it to a book of the library with the same
+ISBN, or with the same title and first author; otherwise add a new book, whose
+missing details and cover are looked up by its ISBN in the catalogues. Files
+the library has already, and matches that have a file of that format, are
+skipped. Change any row before starting the import.
+
+The books are then added one after another while the page shows how far it
+is. Each file leaves the import folder once it is stored, with Calibre's files
+once the whole book is; anything that fails stays there, and the page says
+why. "Check again" lists what is left.
+
 Where the files live and how to sync the folder is in
 [Installation](Installation.md#your-files).
 
