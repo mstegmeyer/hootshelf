@@ -1,0 +1,99 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildEpub } from "../../apps/server/src/test/epub.ts";
+import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
+
+test("e-books in the import folder go into the library at once", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(audiobookDir, "_import");
+  mkdirSync(join(importDir, "Shelf"), { recursive: true });
+  writeFileSync(
+    join(importDir, "Shelf", "first.epub"),
+    buildEpub({ title: "First Import", authors: ["Ada Author"] }),
+  );
+  writeFileSync(
+    join(importDir, "second.epub"),
+    buildEpub({ title: "Second Import", authors: ["Bea Writer"] }),
+  );
+
+  await page.goto("/library");
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Import e-books" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Import e-books" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "What to do with First Import" }),
+  ).toHaveValue("new");
+  await expect(
+    page.getByRole("combobox", { name: "What to do with Second Import" }),
+  ).toHaveValue("new");
+
+  await page.getByRole("button", { name: "Import 2 books" }).first().click();
+  await expect(page.getByText("2 books imported.")).toBeVisible();
+  await page.getByRole("link", { name: "Go to the library" }).click();
+
+  await expect(page.getByText("First Import").first()).toBeVisible();
+  await expect(page.getByText("Second Import").first()).toBeVisible();
+  await page.getByText("First Import").first().click();
+  await expect(page.getByRole("region", { name: "E-book" })).toBeVisible();
+
+  // Nothing is left to import.
+  await page.goto("/import");
+  await expect(
+    page.getByText("The import folder holds no e-books."),
+  ).toBeVisible();
+});
+
+test("a book of the import folder takes the catalogues' details, or goes back to its own", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(audiobookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  writeFileSync(
+    join(importDir, "fox.epub"),
+    buildEpub({ title: "Mr Fox", authors: ["R. Dahl"], isbn: "9780140328721" }),
+  );
+
+  await page.goto("/import");
+  const row = page.getByRole("listitem").filter({ hasText: "fox" });
+  await page
+    .getByRole("button", {
+      name: "Fetch the details of Mr Fox from the catalogues",
+    })
+    .click();
+  const revert = page.getByRole("button", {
+    name: "Back to the details from the file",
+  });
+  await expect(revert).toBeVisible();
+  await expect(row).toContainText("Fantastic Mr. Fox");
+  await expect(row).toContainText("Catalogues");
+
+  await revert.click();
+  await expect(row).toContainText("Mr Fox");
+  await expect(row).toContainText("R. Dahl");
+  await expect(row).not.toContainText("Fantastic");
+
+  await page
+    .getByRole("button", {
+      name: "Fetch the details of Mr Fox from the catalogues",
+    })
+    .click();
+  await expect(revert).toBeVisible();
+  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  await expect(page.getByText("1 book imported.")).toBeVisible();
+
+  const res = await page.request.get("/api/v1/books?q=9780140328721");
+  const [book] = (
+    (await res.json()) as {
+      items: { title: string; authors: string[] }[];
+    }
+  ).items;
+  expect(book?.title).toBe("Fantastic Mr. Fox");
+  expect(book?.authors).not.toEqual(["R. Dahl"]);
+});

@@ -13,6 +13,7 @@ import {
   maxEntries,
   maxUnpackedBytes,
   readEpub,
+  readOpf,
   writeEpub,
 } from "./epub.ts";
 
@@ -42,7 +43,7 @@ function expectValidContainer(bytes: Uint8Array) {
 }
 
 describe.each([2, 3] as const)("EPUB %i", (version) => {
-  it("reads title, authors, language, ISBN, description, year and cover", async () => {
+  it("reads title, authors, language, ISBN, description, year, series and cover", async () => {
     const cover = await image("png");
     const meta = readEpub(
       buildEpub({
@@ -54,6 +55,7 @@ describe.each([2, 3] as const)("EPUB %i", (version) => {
         language: "en",
         description: "<p>A <b>monastery</b> mystery.</p>",
         date: "1983-01-01",
+        series: { name: "Monasteries", position: "2.5" },
         cover: { data: cover, type: "image/png" },
       }),
     );
@@ -64,6 +66,7 @@ describe.each([2, 3] as const)("EPUB %i", (version) => {
       isbns: ["9780156001311"],
       description: "A monastery mystery.",
       publishedYear: 1983,
+      series: { name: "Monasteries", position: 2.5 },
       cover,
       isProtected: false,
       characters: 17,
@@ -260,4 +263,58 @@ it("throws EpubError instead of URIError for a malformed cover href", () => {
     "OEBPS/content.opf": strToU8(opf),
   });
   expect(() => readEpub(epub)).toThrow(EpubError);
+});
+
+describe("Calibre's metadata.opf", () => {
+  const opf = (metadata: string) =>
+    strToU8(`<?xml version='1.0' encoding='utf-8'?>
+<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="uuid_id" version="2.0">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
+${metadata}
+</metadata>
+<guide><reference type="cover" title="Cover" href="cover.jpg"/></guide>
+</package>`);
+
+  it("reads title, authors, ISBN, series and language", () => {
+    expect(
+      readOpf(
+        opf(`<dc:identifier opf:scheme="calibre" id="calibre_id">12</dc:identifier>
+<dc:identifier opf:scheme="uuid" id="uuid_id">0f4b4d4e-1b1a-4c1e-9b0e-7a1c2d3e4f50</dc:identifier>
+<dc:title>The Fellowship of the Ring</dc:title>
+<dc:creator opf:file-as="Tolkien, J. R. R." opf:role="aut">J. R. R. Tolkien</dc:creator>
+<dc:contributor opf:file-as="calibre" opf:role="bkp">calibre (7.0.0) [https://calibre-ebook.com]</dc:contributor>
+<dc:date>0101-01-01T00:00:00+00:00</dc:date>
+<dc:description>&lt;p&gt;The first part.&lt;/p&gt;</dc:description>
+<dc:identifier opf:scheme="ISBN">9780261103573</dc:identifier>
+<dc:language>eng</dc:language>
+<dc:subject>Fantasy</dc:subject>
+<meta name="calibre:series" content="The Lord of the Rings"/>
+<meta name="calibre:series_index" content="1.0"/>
+<meta name="calibre:title_sort" content="Fellowship of the Ring, The"/>`),
+      ),
+    ).toEqual({
+      title: "The Fellowship of the Ring",
+      authors: ["J. R. R. Tolkien"],
+      language: "en",
+      isbns: ["9780261103573"],
+      description: "The first part.",
+      publishedYear: null,
+      series: { name: "The Lord of the Rings", position: 1 },
+    });
+  });
+
+  it("leaves out a series position that is no number", () => {
+    expect(
+      readOpf(
+        opf(`<dc:title>A</dc:title>
+<meta name="calibre:series" content="S"/>
+<meta name="calibre:series_index" content="first"/>`),
+      ).series,
+    ).toEqual({ name: "S", position: null });
+  });
+
+  it("refuses a file without metadata", () => {
+    expect(() => readOpf(strToU8("<package/>"))).toThrow(EpubError);
+    expect(() => readOpf(strToU8("not xml at all <"))).toThrow(EpubError);
+  });
 });

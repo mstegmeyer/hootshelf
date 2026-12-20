@@ -495,7 +495,7 @@ async function candidateOf(
         sources: ["epub"],
         categories: [],
         bindings: [],
-        series: null,
+        series: epub.series,
       }
     : null;
   const isbn = epub?.isbns[0];

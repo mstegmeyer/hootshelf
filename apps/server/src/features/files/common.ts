@@ -58,16 +58,16 @@ export function assertFormatFree(
 }
 
 /**
- * 409 `duplicate_file` when an e-book or audio track with any of these
- * hashes is already in the library, apart from `exceptFileId`'s own.
+ * The book that has an e-book or audio track with one of these hashes,
+ * apart from `exceptFileId`'s own; undefined when none has.
  */
-export function assertNotInLibrary(
+export function bookWithFile(
   db: Pick<DbOrTx, "select">,
   kind: "ebook" | "audio",
   hashes: string[],
   exceptFileId?: string,
 ) {
-  if (hashes.length === 0) return;
+  if (hashes.length === 0) return undefined;
   const existing =
     kind === "ebook"
       ? db
@@ -94,12 +94,26 @@ export function assertNotInLibrary(
             ),
           )
           .get();
-  if (existing) {
+  return existing?.bookId;
+}
+
+/**
+ * 409 `duplicate_file` when an e-book or audio track with any of these
+ * hashes is already in the library, apart from `exceptFileId`'s own.
+ */
+export function assertNotInLibrary(
+  db: Pick<DbOrTx, "select">,
+  kind: "ebook" | "audio",
+  hashes: string[],
+  exceptFileId?: string,
+) {
+  const bookId = bookWithFile(db, kind, hashes, exceptFileId);
+  if (bookId) {
     throw new ApiError(
       409,
       "duplicate_file",
       "This file is already in the library",
-      { bookId: existing.bookId },
+      { bookId },
     );
   }
 }

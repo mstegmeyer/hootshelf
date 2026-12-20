@@ -29,6 +29,8 @@ export function buildEpub(
     language?: string;
     description?: string;
     date?: string;
+    /** By a collection in EPUB 3 and by Calibre's metas in EPUB 2. */
+    series?: { name: string; position: string };
     cover?: { data: Uint8Array; type: "image/png" | "image/jpeg" };
     encryption?: "fonts" | "drm";
     /** The chapter's body markup, inserted unescaped. */
@@ -64,6 +66,13 @@ ${options.language ? `<dc:language>${options.language}</dc:language>` : ""}
 ${options.description ? `<dc:description>${escapeXml(options.description)}</dc:description>` : ""}
 ${options.date ? `<dc:date>${options.date}</dc:date>` : ""}
 <dc:publisher>Kept Publisher</dc:publisher>
+${
+  options.series
+    ? version === 3
+      ? `<meta property="belongs-to-collection" id="c1">${escapeXml(options.series.name)}</meta><meta refines="#c1" property="collection-type">series</meta><meta refines="#c1" property="group-position">${options.series.position}</meta>`
+      : `<meta name="calibre:series" content="${escapeXml(options.series.name)}"/><meta name="calibre:series_index" content="${options.series.position}"/>`
+    : ""
+}
 ${options.cover && version === 2 ? `<meta name="cover" content="cover-img"/>` : ""}
 </metadata>
 <manifest>

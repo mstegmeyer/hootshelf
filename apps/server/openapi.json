@@ -128,6 +128,319 @@
         "required": ["fileId", "bookId", "duration", "tracks", "chapters"],
         "type": "object"
       },
+      "BatchChoice": {
+        "oneOf": [
+          {
+            "properties": {
+              "action": {
+                "enum": ["new"],
+                "type": "string"
+              },
+              "details": {
+                "$ref": "#/components/schemas/BatchDetails"
+              },
+              "key": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": ["key", "action"],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "action": {
+                "enum": ["attach"],
+                "type": "string"
+              },
+              "bookId": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "key": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": ["key", "action", "bookId"],
+            "type": "object"
+          }
+        ]
+      },
+      "BatchDetails": {
+        "description": "The book's details as the client showed them, such as a lookup's (`GET /metadata/isbn/{isbn}`), in place of what the files say; the ISBNs stay the files'. Without them the files describe the book.",
+        "properties": {
+          "authors": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "coverUrl": {
+            "description": "A lookup's cover, stored in place of the files' own; a cover that cannot be downloaded is skipped",
+            "format": "uri",
+            "maxLength": 2000,
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 10000,
+            "nullable": true,
+            "type": "string"
+          },
+          "language": {
+            "maxLength": 50,
+            "nullable": true,
+            "type": "string"
+          },
+          "pageCount": {
+            "maximum": 100000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "publishedYear": {
+            "maximum": 9999,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "seriesName": {
+            "description": "Alternative to `seriesId`: finds a series with the same name (ignoring case and accents) or creates it",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "seriesPosition": {
+            "description": "Position in the series (decimals such as `1.5` allowed); cleared when `seriesId` is null",
+            "maximum": 10000,
+            "minimum": 0,
+            "nullable": true,
+            "type": "number"
+          },
+          "sources": {
+            "items": {
+              "enum": ["openlibrary", "googlebooks", "dnb", "epub"],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subtitle": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["title"],
+        "type": "object"
+      },
+      "BatchItem": {
+        "properties": {
+          "book": {
+            "properties": {
+              "authors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "description": {
+                "nullable": true,
+                "type": "string"
+              },
+              "isbns": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "language": {
+                "nullable": true,
+                "type": "string"
+              },
+              "publishedYear": {
+                "nullable": true,
+                "type": "integer"
+              },
+              "series": {
+                "nullable": true,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "nullable": true,
+                    "type": "number"
+                  }
+                },
+                "required": ["name", "position"],
+                "type": "object"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "authors",
+              "isbns",
+              "language",
+              "description",
+              "publishedYear",
+              "series"
+            ],
+            "type": "object"
+          },
+          "bookId": {
+            "description": "The book to attach the files to, with `attach`",
+            "nullable": true,
+            "type": "string"
+          },
+          "coverUrl": {
+            "description": "Calibre's cover image, else the first EPUB's own",
+            "nullable": true,
+            "type": "string"
+          },
+          "duplicateOf": {
+            "description": "The book that has one of the files already",
+            "nullable": true,
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "properties": {
+                "format": {
+                  "description": "Null when the file could not be read",
+                  "enum": ["epub", "pdf", null],
+                  "nullable": true,
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                }
+              },
+              "required": ["path", "format", "size"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "fromCalibre": {
+            "description": "Whether the book is described by Calibre's `metadata.opf`",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "The first file's path in the import folder, which names the item",
+            "type": "string"
+          },
+          "matches": {
+            "description": "Books of the library with one of the ISBNs, then with the same title and first author",
+            "items": {
+              "$ref": "#/components/schemas/BookMatch"
+            },
+            "type": "array"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/BatchProblem"
+          },
+          "proposal": {
+            "enum": ["new", "attach", "skip"],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "files",
+          "book",
+          "fromCalibre",
+          "coverUrl",
+          "duplicateOf",
+          "matches",
+          "proposal",
+          "bookId",
+          "problem"
+        ],
+        "type": "object"
+      },
+      "BatchProblem": {
+        "description": "Why the proposal is `skip`: `duplicate_file`, `format_exists`, or why the files cannot be read",
+        "nullable": true,
+        "properties": {
+          "code": {
+            "enum": [
+              "bad_request",
+              "validation_failed",
+              "unauthorized",
+              "forbidden",
+              "not_found",
+              "conflict",
+              "internal",
+              "setup_done",
+              "email_taken",
+              "last_admin",
+              "own_account",
+              "id_taken",
+              "isbn_taken",
+              "copy_lent",
+              "contact_exists",
+              "contact_has_loans",
+              "ends_before_start",
+              "reading_changed",
+              "not_reading",
+              "already_finished",
+              "not_finished",
+              "beyond_last_page",
+              "beyond_end",
+              "no_duration",
+              "duration_from_audiobook",
+              "location_not_empty",
+              "location_cycle",
+              "genre_exists",
+              "series_exists",
+              "series_not_empty",
+              "invalid_isbn",
+              "invalid_image",
+              "metadata_not_found",
+              "metadata_unavailable",
+              "cover_not_found",
+              "unsupported_file",
+              "duplicate_file",
+              "format_exists",
+              "file_too_large",
+              "body_too_large",
+              "upload_incomplete",
+              "is_audiobook",
+              "not_audiobook",
+              "too_many_files",
+              "piece_in_progress",
+              "offset_mismatch",
+              "sync_format_unsupported",
+              "invalid_credentials",
+              "wrong_password",
+              "password_too_short",
+              "too_many_requests",
+              "demo_locked",
+              "demo_full"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["code", "message"],
+        "type": "object"
+      },
       "Book": {
         "properties": {
           "authors": {
@@ -9742,6 +10055,313 @@
           }
         },
         "summary": "List what waits in the import folder",
+        "tags": ["Uploads"]
+      }
+    },
+    "/api/v1/uploads/import-batch": {
+      "get": {
+        "description": "Admins only. Every EPUB and PDF below `_import` inside the audiobook folder, hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup of its ISBN.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/BatchItem"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The proposals"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Propose books for the e-books in the import folder",
+        "tags": ["Uploads"]
+      },
+      "post": {
+        "description": "Admins only. Adds the chosen items of `GET /uploads/import-batch` one after another: `new` as a new book, completed by a catalogue lookup of its first ISBN, `attach` to the book `bookId`. Each file leaves the import folder once it is stored, with Calibre's files once the whole item is. An item that fails stays where it is and has its `error`: `not_found` when it is no longer in the import folder, `duplicate_file`, `format_exists`, `isbn_taken`, `unsupported_file`, `file_too_large`. Send a few items at a time to show progress.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "items": {
+                    "items": {
+                      "$ref": "#/components/schemas/BatchChoice"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": ["items"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "results": {
+                      "items": {
+                        "properties": {
+                          "bookId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "error": {
+                            "$ref": "#/components/schemas/BatchProblem"
+                          },
+                          "key": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["key", "bookId", "error"],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["results"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "What became of each item"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The file is too large"
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The demo has no room for more files"
+          }
+        },
+        "summary": "Add e-books of the import folder",
+        "tags": ["Uploads"]
+      }
+    },
+    "/api/v1/uploads/import-batch/cover": {
+      "get": {
+        "description": "Calibre's cover image, else the first EPUB's own. Its type is told by its bytes: 400 `invalid_image` for anything but JPEG, PNG, WebP and GIF.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/gif": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Get the cover an item of the import folder brings",
         "tags": ["Uploads"]
       }
     },

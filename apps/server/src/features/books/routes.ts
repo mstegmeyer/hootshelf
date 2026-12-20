@@ -77,7 +77,7 @@ const Text = (max: number) =>
     .nullable()
     .optional();
 
-const BookFields = z.object({
+export const BookFields = z.object({
   title: z.string().trim().min(1).max(500),
   subtitle: Text(500),
   authors: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
