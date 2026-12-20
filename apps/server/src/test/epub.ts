@@ -35,6 +35,8 @@ export function buildEpub(
     encryption?: "fonts" | "drm";
     /** The chapter's body markup, inserted unescaped. */
     text?: string;
+    /** Multi-chapter EPUB content with an EPUB 3 navigation document (TOC). */
+    chapters?: { href: string; title: string; body: string }[];
     /** Spine entries without a manifest item or file. */
     spine?: string[];
     /** Hrefs of manifest items that are also in the spine, without a file. */
@@ -55,6 +57,25 @@ export function buildEpub(
     ),
   ].join("");
   const coverExt = options.cover?.type === "image/png" ? "png" : "jpg";
+  const chapters = options.chapters ?? [
+    {
+      href: "text/chapter.xhtml",
+      title: "Chapter",
+      body: options.text ?? "<p>Once upon a time.</p>",
+    },
+  ];
+  const chapterManifest = chapters
+    .map(
+      (ch, i) =>
+        `<item id="${i === 0 ? "text" : `ch${i}`}" href="${ch.href}" media-type="application/xhtml+xml"/>`,
+    )
+    .join("");
+  const chapterSpine = chapters
+    .map((_, i) => `<itemref idref="${i === 0 ? "text" : `ch${i}`}"/>`)
+    .join("");
+  const navManifest = options.chapters
+    ? `<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`
+    : "";
   const opf = `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" xmlns:opf="http://www.idpf.org/2007/opf" version="${version}.0" unique-identifier="uid">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -76,22 +97,40 @@ ${
 ${options.cover && version === 2 ? `<meta name="cover" content="cover-img"/>` : ""}
 </metadata>
 <manifest>
-<item id="text" href="text/chapter.xhtml" media-type="application/xhtml+xml"/>
+${navManifest}
+${chapterManifest}
 <item id="font" href="fonts/serif.otf" media-type="font/otf"/>
 ${(options.spineHrefs ?? []).map((href, i) => `<item id="extra${i}" href="${href}" media-type="application/xhtml+xml"/>`).join("")}
 ${options.cover ? `<item id="cover-img" href="images/cover.${coverExt}" media-type="${options.cover.type}"${version === 3 ? ` properties="cover-image"` : ""}/>` : ""}
 </manifest>
-<spine><itemref idref="text"/>${[...(options.spine ?? []), ...(options.spineHrefs ?? []).map((_, i) => `extra${i}`)].map((idref) => `<itemref idref="${idref}"/>`).join("")}</spine>
+<spine>${chapterSpine}${[...(options.spine ?? []), ...(options.spineHrefs ?? []).map((_, i) => `extra${i}`)].map((idref) => `<itemref idref="${idref}"/>`).join("")}</spine>
 </package>`;
 
   const encryptedFile =
     options.encryption === "drm"
-      ? "OEBPS/text/chapter.xhtml"
+      ? `OEBPS/${chapters[0]?.href ?? "text/chapter.xhtml"}`
       : "OEBPS/fonts/serif.otf";
   const algorithm =
     options.encryption === "drm"
       ? "http://www.w3.org/2001/04/xmlenc#aes128-cbc"
       : "http://www.idpf.org/2008/embedding";
+
+  const chapterFiles: Zippable = Object.fromEntries(
+    chapters.map((ch) => [
+      `OEBPS/${ch.href}`,
+      strToU8(
+        `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>${escapeXml(ch.title)}</title></head><body>${ch.body}</body></html>`,
+      ),
+    ]),
+  );
+
+  const navFile: Zippable = options.chapters
+    ? {
+        "OEBPS/nav.xhtml": strToU8(
+          `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol>${chapters.map((ch) => `<li><a href="${ch.href}">${escapeXml(ch.title)}</a></li>`).join("")}</ol></nav></body></html>`,
+        ),
+      }
+    : {};
 
   const files: Zippable = {
     mimetype: [strToU8("application/epub+zip"), { level: 0 }],
@@ -104,9 +143,8 @@ ${options.cover ? `<item id="cover-img" href="images/cover.${coverExt}" media-ty
       ),
     }),
     "OEBPS/content.opf": strToU8(opf),
-    "OEBPS/text/chapter.xhtml": strToU8(
-      `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body>${options.text ?? "<p>Once upon a time.</p>"}</body></html>`,
-    ),
+    ...navFile,
+    ...chapterFiles,
     "OEBPS/fonts/serif.otf": strToU8("not really a font"),
     ...(options.cover && {
       [`OEBPS/images/cover.${coverExt}`]: [options.cover.data, { level: 0 }],

@@ -36,6 +36,23 @@ export {
   planAddToMatch,
   replacesExistingFile,
 } from "./match-plan.ts";
+export {
+  type Chapter,
+  chapterAtFraction,
+  isAtEnd,
+  mapContents,
+  type PositionMark,
+  pageAt,
+  pagesLeftInChapter,
+  percentAt,
+  positionAt,
+  progressionAt,
+  shownPages,
+  startFractionFromProgress,
+  startTarget,
+  type TocLink,
+  withoutFragment,
+} from "./pages.ts";
 export { generatePassword, passwordAlphabet } from "./password.ts";
 export { type PerDayDisplay, perDayDisplay } from "./per-day.ts";
 export { percent, reachedPercent } from "./percent.ts";

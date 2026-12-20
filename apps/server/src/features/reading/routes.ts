@@ -120,6 +120,10 @@ const ReadingItem = ReadThrough.extend({
     audiobookFileId: z.string().nullable().openapi({
       description: "The book's audiobook, if it has one",
     }),
+    epubFileId: z.string().nullable().openapi({
+      description:
+        "The book's readable (non-protected) EPUB file, if it has one",
+    }),
     audiobookOnly: z.boolean().openapi({
       description:
         "The audiobook is all the household has of the book: no copy and no e-book",

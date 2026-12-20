@@ -225,4 +225,21 @@ describe("e-book files", () => {
     expect(res.status).toBe(416);
     expect(res.headers.get("content-range")).toBe("bytes */0");
   });
+
+  it("returns file metadata from /info and 404 for unknown ids", async () => {
+    const { request, token, file } = await ebook();
+    const res = await request(`/api/v1/files/${file.id}/info`, { token });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      id: file.id,
+      format: "pdf",
+      isProtected: false,
+      missing: false,
+      url: `/api/v1/files/${file.id}`,
+      title: "Scan",
+    });
+    expect((await request("/api/v1/files/nope/info", { token })).status).toBe(
+      404,
+    );
+  });
 });

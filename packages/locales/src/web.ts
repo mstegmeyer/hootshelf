@@ -12,6 +12,7 @@ import deLibrary from "./de/library.ts";
 import deLoans from "./de/loans.ts";
 import deLocations from "./de/locations.ts";
 import deOnboarding from "./de/onboarding.ts";
+import deReader from "./de/reader.ts";
 import deReading from "./de/reading.ts";
 import deSeries from "./de/series.ts";
 import deStatistics from "./de/statistics.ts";
@@ -32,6 +33,7 @@ import library from "./en/library.ts";
 import loans from "./en/loans.ts";
 import locations from "./en/locations.ts";
 import onboarding from "./en/onboarding.ts";
+import reader from "./en/reader.ts";
 import reading from "./en/reading.ts";
 import series from "./en/series.ts";
 import statistics from "./en/statistics.ts";
@@ -60,6 +62,7 @@ export const resources = {
     loans,
     locations,
     onboarding,
+    reader,
     reading,
     series,
     statistics,
@@ -82,6 +85,7 @@ export const resources = {
     loans: deLoans,
     locations: deLocations,
     onboarding: deOnboarding,
+    reader: deReader,
     reading: deReading,
     series: deSeries,
     statistics: deStatistics,

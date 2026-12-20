@@ -34,6 +34,8 @@ import {
   useReturnToLibrary,
 } from "../library/return-to-library";
 import { formatPath } from "../locations/queries";
+import { readableEpubOf } from "../reader/queries";
+import { ReadButton } from "../reader/read-button";
 import { BookAside } from "./book-aside";
 import { BookCover } from "./book-cover";
 import {
@@ -286,24 +288,35 @@ function BookActions({
   const { t } = useTranslation("books");
   const audiobook = audiobookOf(book);
   const listen = audiobook && !audiobook.missing ? audiobook : undefined;
+  const readableEpub = readableEpubOf(book);
   const ebook = downloadableEbook(book);
 
   return (
     <div
       className={cn(
         "mt-2 flex flex-wrap gap-2",
-        !listen && !ebook && "max-md:hidden",
+        !listen && !readableEpub && !ebook && "max-md:hidden",
       )}
     >
       {listen && (
         <ListenButton book={book} fileId={listen.id} className={headerButton} />
+      )}
+      {readableEpub && (
+        <ReadButton
+          bookId={book.id}
+          fileId={readableEpub.id}
+          variant={listen ? "secondary" : "primary"}
+          className={headerButton}
+        />
       )}
       {ebook?.url && (
         <a
           href={ebook.url}
           download
           className={cn(
-            buttonVariants({ variant: listen ? "secondary" : "primary" }),
+            buttonVariants({
+              variant: listen || readableEpub ? "secondary" : "primary",
+            }),
             "gap-2",
             headerButton,
           )}

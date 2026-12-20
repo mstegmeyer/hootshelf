@@ -1,4 +1,9 @@
-import { Outlet, useNavigate, useSearch } from "@tanstack/react-router";
+import {
+  Outlet,
+  useMatch,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import {
   backMs,
@@ -28,11 +33,11 @@ export function AppShell() {
 }
 
 /** One keydown listener for every signed-in page. */
-function useShortcuts() {
+function useShortcuts(enabled: boolean) {
   const player = usePlayer();
   const navigate = useNavigate();
-  const latest = useRef({ player, navigate });
-  latest.current = { player, navigate };
+  const latest = useRef({ player, navigate, enabled });
+  latest.current = { player, navigate, enabled };
 
   useEffect(() => {
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -44,7 +49,8 @@ function useShortcuts() {
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      const { player, navigate } = latest.current;
+      const { player, navigate, enabled } = latest.current;
+      if (!enabled) return;
       const shortcut = shortcutFor(keyPressOf(event), {
         playerOpen: player.playing !== null,
       });
@@ -71,9 +77,21 @@ function useShortcuts() {
 
 function Shell() {
   const { playing } = usePlayer();
-  useShortcuts();
+  const isReader = Boolean(
+    useMatch({ from: "/_app/read/$fileId", shouldThrow: false }),
+  );
+  useShortcuts(!isReader);
   const search = useSearch({ from: "/_app" });
   const navigate = useNavigate();
+
+  if (isReader) {
+    return (
+      <>
+        <Outlet />
+        <ToastViewport className="bottom-0" />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-dvh md:flex">

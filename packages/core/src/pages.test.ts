@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  chapterAt,
+  chapterAtFraction,
   isAtEnd,
   mapContents,
   pageAt,
@@ -9,6 +9,7 @@ import {
   positionAt,
   progressionAt,
   shownPages,
+  startFractionFromProgress,
   startTarget,
 } from "./pages.ts";
 
@@ -82,12 +83,12 @@ test("turns a fraction into a page of the library's page count", () => {
 test("finds the chapter by its start", () => {
   const chapters = mapContents(contents, positions);
   expect([
-    chapterAt(chapters, 0.05),
-    chapterAt(chapters, 0.3),
-    chapterAt(chapters, 0.5),
-    chapterAt(chapters, 0.99),
+    chapterAtFraction(chapters, 0.05),
+    chapterAtFraction(chapters, 0.3),
+    chapterAtFraction(chapters, 0.5),
+    chapterAtFraction(chapters, 0.99),
   ]).toEqual([0, 1, 3, 3]);
-  expect(chapterAt(book.slice(1), 0.2)).toBe(null);
+  expect(chapterAtFraction(book.slice(1), 0.2)).toBe(null);
 });
 describe("pagesLeftInChapter", () => {
   test("counts to the next entry, this page included", () =>
@@ -163,4 +164,12 @@ test("counts a page boundary as the page that starts there", () => {
     pageAt(1 / 49, 49),
     pageAt(29 / 100, 100),
   ]).toEqual([16, 2, 30]);
+});
+
+test("derives a start fraction from logged page progress", () => {
+  expect(startFractionFromProgress(null, 200)).toBeNull();
+  expect(startFractionFromProgress(50, null)).toBeNull();
+  expect(startFractionFromProgress(1, 200)).toBeNull();
+  expect(startFractionFromProgress(200, 200)).toBeNull();
+  expect(startFractionFromProgress(51, 200)).toBeCloseTo(0.25);
 });

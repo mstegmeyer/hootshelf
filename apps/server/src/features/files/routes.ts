@@ -8,11 +8,26 @@ import { sendFile } from "./serve.ts";
 import {
   audiobookDetail,
   downloadName,
+  fileInfo,
   findFileById,
   findTrack,
   mediaTypes,
   removeFile,
 } from "./service.ts";
+
+const FileInfo = z
+  .object({
+    id: z.string(),
+    bookId: z.string(),
+    format: z.enum(["epub", "pdf", "audio"]),
+    isProtected: z.boolean(),
+    missing: z.boolean(),
+    url: z.string().nullable(),
+    title: z.string(),
+    authors: z.array(z.string()),
+    pageCount: z.number().int().nullable(),
+  })
+  .openapi("FileInfo");
 
 const AudiobookDetail = z
   .object({
@@ -87,6 +102,21 @@ export const filesRoutes = createRouter()
         name: downloadName(file.path),
       });
     },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{fileId}/info",
+      tags: ["Files"],
+      summary: "Metadata for a stored file and its book",
+      request: { params: FileParams },
+      responses: {
+        200: json(FileInfo, "The file and its book"),
+        ...errors,
+      },
+    }),
+    (c) =>
+      c.json(fileInfo(c.var.db, c.var.paths, c.req.valid("param").fileId), 200),
   )
   .openapi(
     createRoute({

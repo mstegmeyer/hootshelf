@@ -49,4 +49,10 @@ export default {
   justLooking: "Nur reinschauen",
   more: "Mehr",
   finishBook: "Buch beenden",
+  back: "Zurück",
+  previousPage: "Vorherige Seite",
+  nextPage: "Nächste Seite",
+  smallerText: "Kleinere Schrift",
+  largerText: "Größere Schrift",
+  noContents: "Kein Inhaltsverzeichnis",
 } satisfies Translation<"reader">;

@@ -24,6 +24,7 @@ import { useDesktop } from "../../lib/use-desktop";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { ListenButton } from "../audiobooks/listen-button";
 import { BookCover } from "../books/book-cover";
+import { ReadButton } from "../reader/read-button";
 import { statisticsQuery } from "../statistics/queries";
 import { placeTranslate, Reached } from "./book-reading";
 import { ProgressDialog } from "./progress-dialog";
@@ -163,7 +164,7 @@ function BookTitleLink({ book }: { book: ReadingItem["book"] }) {
 }
 
 function CurrentlyReading() {
-  const { t } = useTranslation("reading");
+  const { t } = useTranslation(["reading", "reader"]);
   const format = useFormat();
   const current = useQuery(currentQuery);
   const finish = useFinish();
@@ -239,6 +240,17 @@ function CurrentlyReading() {
                         className="h-9 px-3 md:px-3.5"
                       />
                     )}
+                    {item.book.epubFileId && (
+                      <ReadButton
+                        bookId={item.book.id}
+                        fileId={item.book.epubFileId}
+                        label={t("reader:continue")}
+                        variant={
+                          item.book.audiobookFileId ? "secondary" : "primary"
+                        }
+                        className="h-9 px-3 md:px-3.5"
+                      />
+                    )}
                     <ProgressDialog
                       book={item.book}
                       page={item.page}
@@ -247,7 +259,9 @@ function CurrentlyReading() {
                       trigger={
                         <Button
                           variant={
-                            item.book.audiobookFileId ? "secondary" : "primary"
+                            item.book.audiobookFileId || item.book.epubFileId
+                              ? "secondary"
+                              : "primary"
                           }
                           className="h-9 px-3 md:px-3.5"
                         >
