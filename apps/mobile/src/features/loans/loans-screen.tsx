@@ -282,7 +282,7 @@ function LoanRow({
               {due && (
                 <Text
                   style={[styles.note, overdue && styles.overdue]}
-                  numberOfLines={1}
+                  numberOfLines={2}
                 >
                   {due}
                 </Text>
