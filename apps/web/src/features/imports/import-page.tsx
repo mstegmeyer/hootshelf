@@ -127,7 +127,16 @@ export function ImportPage() {
         title={t("title")}
         subtitle={t("subtitle")}
         actions={
-          run.state === "choosing" || run.state === "running" ? undefined : (
+          run.state === "choosing" ? (
+            list.length > 0 && (
+              <Button
+                disabled={choices.length === 0}
+                onClick={() => void start(choices)}
+              >
+                {t("start", { count: choices.length })}
+              </Button>
+            )
+          ) : run.state === "running" ? undefined : (
             <Button variant="secondary" onClick={checkAgain}>
               {t("checkAgain")}
             </Button>
@@ -212,13 +221,12 @@ function ItemRow({
   const details = [
     book.authors.length > 0 ? format.list(book.authors) : null,
     book.series
-      ? t("series", {
-          name: book.series.name,
-          position:
-            book.series.position === null
-              ? ""
-              : format.number(book.series.position),
-        }).trim()
+      ? book.series.position === null
+        ? book.series.name
+        : t("series", {
+            name: book.series.name,
+            position: format.number(book.series.position),
+          })
       : null,
   ].filter((text) => text !== null);
 

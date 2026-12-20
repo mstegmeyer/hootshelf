@@ -13,7 +13,7 @@ const imports = {
     attach: "Add to “{{title}}”",
     skip: "Skip",
   },
-  series: "{{name}} {{position}}",
+  series: "Book {{position}} of {{name}}",
   calibre: "Calibre",
   problems: {
     duplicate_file: "Already in the library",

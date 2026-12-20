@@ -32,7 +32,7 @@ test("e-books in the import folder go into the library at once", async ({
     page.getByRole("combobox", { name: "What to do with Second Import" }),
   ).toHaveValue("new");
 
-  await page.getByRole("button", { name: "Import 2 books" }).click();
+  await page.getByRole("button", { name: "Import 2 books" }).first().click();
   await expect(page.getByText("2 books imported.")).toBeVisible();
   await page.getByRole("link", { name: "Go to the library" }).click();
 

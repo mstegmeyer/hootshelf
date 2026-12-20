@@ -15,7 +15,7 @@ export default {
     attach: "Zu „{{title}}“",
     skip: "Überspringen",
   },
-  series: "{{name}} {{position}}",
+  series: "Band {{position}} von {{name}}",
   calibre: "Calibre",
   problems: {
     duplicate_file: "Schon in der Bibliothek",
