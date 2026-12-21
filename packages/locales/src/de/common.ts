@@ -37,6 +37,7 @@ export default {
     close: "Schließen",
     chooseFile: "Datei wählen",
     noFileChosen: "Keine Datei gewählt",
+    required: "Pflichtfeld",
   },
   discard: {
     title: "Eingaben verwerfen?",

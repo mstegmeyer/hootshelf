@@ -35,6 +35,7 @@ const common = {
     close: "Close",
     chooseFile: "Choose file",
     noFileChosen: "No file chosen",
+    required: "Required",
   },
   discard: {
     title: "Discard what you typed?",
