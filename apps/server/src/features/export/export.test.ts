@@ -286,6 +286,130 @@ describe("export", () => {
     expect(rows[1]?.[2]).toBe("Doe, Jane");
   });
 
+  it("prefixes text cells that start with a formula character so spreadsheets keep them as text", async () => {
+    const { db, request, setupAdmin } = createTestApp();
+    const token = await setupAdmin();
+
+    const titles = ["=1+1", "+x", "-x", "@x", "\tx", "\rx", "-x, y"];
+    const isbns = [
+      "9780306406157",
+      "9783161484100",
+      "9780131103627",
+      "9780140449136",
+      "9780262033848",
+      "9781491950296",
+      "9780451524935",
+    ];
+    for (const [index, title] of titles.entries()) {
+      const bookRow = db
+        .insert(book)
+        .values({
+          title,
+          subtitle: `=sub ${index}`,
+          authors: [`@author ${index}`],
+          language: "+de",
+          foldedTitle: `formula ${index}`,
+          publishedYear: 1999,
+          pageCount: 123,
+          createdAt: Date.UTC(2026, 0, 1 + index),
+          updatedAt: Date.UTC(2026, 0, 1 + index),
+        })
+        .returning()
+        .get();
+      db.insert(bookIdentifier)
+        .values({ bookId: bookRow.id, isbn13: isbns[index] ?? "" })
+        .run();
+      db.insert(copy)
+        .values({
+          bookId: bookRow.id,
+          format: "paperback",
+          createdAt: Date.UTC(2026, 0, 1 + index),
+        })
+        .run();
+    }
+
+    const res = await request("/api/v1/export/library.csv", { token });
+    expect(res.status).toBe(200);
+    const { text } = await readCsvResponse(res);
+    const rows = parseCsv(text).slice(1);
+    expect(rows).toHaveLength(titles.length);
+
+    for (const row of rows) {
+      for (const cell of [row[0], row[1], row[2], row[6]]) {
+        expect(/^[=+\-@\t\r]/.test(cell ?? "")).toBe(false);
+      }
+    }
+
+    // Rows follow the title order, which is the book order: row i is book i.
+    expect(rows.map((row) => row[0])).toEqual([
+      "'=1+1",
+      "'+x",
+      "'-x",
+      "'@x",
+      "'\tx",
+      "'\rx",
+      "'-x, y",
+    ]);
+    expect(rows[0]?.[1]).toBe("'=sub 0");
+    expect(rows[0]?.[2]).toBe("'@author 0");
+    expect(rows[0]?.[6]).toBe("'+de");
+    expect(text).toContain('"\'-x, y"');
+
+    rows.forEach((row, index) => {
+      expect(row[3]).toBe(isbns[index]);
+      expect(row[4]).toBe("1999");
+      expect(row[5]).toBe("123");
+      expect(row[8]).toBe("paperback");
+      expect(row[11]).toBe(`2026-01-0${index + 1}`);
+    });
+  });
+
+  it("prefixes reading export title and authors that start with a formula character", async () => {
+    const clock = testClock(Date.UTC(2026, 4, 15, 10, 30));
+    const { db, request, setupAdmin } = createTestApp(undefined, { clock });
+    const token = await setupAdmin();
+
+    const adminSession = (await (
+      await request("/api/v1/session", { token })
+    ).json()) as { user: { id: string } };
+
+    const bookRow = db
+      .insert(book)
+      .values({
+        title: '=HYPERLINK("http://example.com")',
+        authors: ["+Author"],
+        foldedTitle: "hyperlink",
+        pageCount: 10,
+        createdAt: Date.UTC(2026, 0, 1),
+        updatedAt: Date.UTC(2026, 0, 1),
+      })
+      .returning()
+      .get();
+    db.insert(reading)
+      .values({
+        userId: adminSession.user.id,
+        bookId: bookRow.id,
+        status: "reading",
+        startedOn: "2026-01-02",
+        createdAt: Date.UTC(2026, 0, 2),
+        updatedAt: Date.UTC(2026, 0, 2),
+      })
+      .run();
+
+    const res = await request("/api/v1/export/reading.csv", { token });
+    const { text } = await readCsvResponse(res);
+    const rows = parseCsv(text);
+    expect(rows[1]).toEqual([
+      '\'=HYPERLINK("http://example.com")',
+      "'+Author",
+      "reading",
+      "2026-01-02",
+      "",
+      "10",
+      "",
+    ]);
+  });
+
   it("exports only the signed-in member's reading history with last progress", async () => {
     const clock = testClock(Date.UTC(2026, 4, 15, 10, 30));
     const { db, request, setupAdmin, signIn } = createTestApp(undefined, {
