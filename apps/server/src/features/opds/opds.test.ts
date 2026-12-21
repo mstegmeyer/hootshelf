@@ -499,3 +499,114 @@ describe("OPDS 1.2 catalogue", () => {
     expect(afterWindow.status).toBe(200);
   });
 });
+
+describe("OPDS asset requests with HEAD", () => {
+  async function setup(clock = testClock(1_700_000_000_000)) {
+    const app = createTestApp({}, { clock });
+    const token = await app.setupAdmin("reader@example.com");
+
+    const createRes = await app.request("/api/v1/account/app-passwords", {
+      method: "POST",
+      token,
+      body: { name: "KOReader" },
+    });
+    expect(createRes.status).toBe(201);
+    const { secret } = (await createRes.json()) as { secret: string };
+    const auth = basicHeader("reader@example.com", secret);
+
+    const upload = await app.upload(token, [
+      { name: "book.pdf", bytes: buildPdf() },
+    ]);
+    const bookRes = await app.request("/api/v1/books", {
+      method: "POST",
+      token,
+      body: { title: "Head Book", upload },
+    });
+    expect(bookRes.status).toBe(201);
+    const book = (await bookRes.json()) as {
+      id: string;
+      files: { id: string }[];
+    };
+    const fileId = book.files[0]?.id;
+    if (!fileId) throw new Error("expected a file");
+
+    const form = new FormData();
+    form.append(
+      "file",
+      new Blob([await makeJpeg()], { type: "image/jpeg" }),
+      "cover.jpg",
+    );
+    const coverRes = await app.app.request(`/api/v1/books/${book.id}/cover`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${token}` },
+      body: form,
+    });
+    expect(coverRes.status).toBe(200);
+
+    return {
+      ...app,
+      clock,
+      auth,
+      bookId: book.id,
+      fileUrl: `/api/v1/files/${fileId}`,
+      coverUrl: `/api/v1/books/${book.id}/cover`,
+    };
+  }
+
+  it("answers HEAD for an e-book file and a cover with a valid app password, without a body", async () => {
+    const { app, auth, fileUrl, coverUrl } = await setup();
+
+    const file = await app.request(fileUrl, {
+      method: "HEAD",
+      headers: { authorization: auth },
+    });
+    expect(file.status).toBe(200);
+    expect(file.headers.get("content-type")).toBe("application/pdf");
+    expect(Number(file.headers.get("content-length"))).toBeGreaterThan(0);
+    expect(await file.text()).toBe("");
+
+    const cover = await app.request(coverUrl, {
+      method: "HEAD",
+      headers: { authorization: auth },
+    });
+    expect(cover.status).toBe(200);
+    expect(cover.headers.get("content-type")).toBe("image/jpeg");
+    expect(await cover.text()).toBe("");
+  });
+
+  it("refuses HEAD with a wrong app password and counts it against the rate limit", async () => {
+    const { app, auth, fileUrl } = await setup();
+    const badAuth = basicHeader("reader@example.com", "wrong-secret");
+
+    for (let i = 0; i < basicAuthRateLimit.maxFailures; i++) {
+      const res = await app.request(fileUrl, {
+        method: "HEAD",
+        headers: { authorization: badAuth },
+      });
+      expect(res.status).toBe(401);
+      expect(res.headers.get("www-authenticate")).toContain("Basic");
+    }
+
+    const limited = await app.request(fileUrl, {
+      method: "HEAD",
+      headers: { authorization: auth },
+    });
+    expect(limited.status).toBe(429);
+  });
+
+  it("does not accept Basic auth on HEAD for other /api/v1 routes", async () => {
+    const { app, auth, bookId } = await setup();
+
+    const books = await app.request("/api/v1/books", {
+      method: "HEAD",
+      headers: { authorization: auth },
+    });
+    expect(books.status).toBe(401);
+
+    const book = await app.request(`/api/v1/books/${bookId}`, {
+      method: "HEAD",
+      headers: { authorization: auth },
+    });
+    expect(book.status).toBe(401);
+  });
+});

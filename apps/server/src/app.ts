@@ -24,7 +24,7 @@ import { publicSessionRoutes } from "./features/session/routes.ts";
 
 /** API endpoints that OPDS entries link to (e-book downloads and book covers). */
 const isOpdsLinkedAsset = (method: string, path: string) =>
-  method === "GET" &&
+  (method === "GET" || method === "HEAD") &&
   (/^\/api\/v1\/files\/[^/]+$/.test(path) ||
     /^\/api\/v1\/books\/[^/]+\/cover$/.test(path));
 
