@@ -331,6 +331,47 @@ test("a book's length is set, shown and cleared", async ({ page }) => {
   await expect(page.getByRole("img", { name: /to listen to/ })).toHaveCount(0);
 });
 
+test("a cover file that is not an image is refused when chosen", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await openBookAction(page, "Edit details");
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await dialog.getByLabel("Cover image").setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("not a picture"),
+  });
+  await expect(
+    dialog.getByText("This file is not an image we can read."),
+  ).toBeVisible();
+  await expect(dialog.getByLabel("Cover image")).toHaveValue("");
+});
+
+test("a chosen cover image is previewed in the form", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await openBookAction(page, "Edit details");
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  // A 1 x 1 PNG.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await dialog.getByLabel("Cover image").setInputFiles({
+    name: "cover.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+  await expect(dialog.locator('img[src^="blob:"]')).toBeVisible();
+  await expect(
+    dialog.getByText("This file is not an image we can read."),
+  ).toHaveCount(0);
+});
+
 test("a book's language is picked by name", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, {

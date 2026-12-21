@@ -517,10 +517,29 @@ test("a refused cover leaves the added book and says so", async ({ page }) => {
   const dialog = await openDialog(page);
   await dialog.getByRole("tab", { name: "Enter manually" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Cover Trouble");
+  // The form itself refuses a file that is no image, so the server's refusal
+  // of a picture the browser can show is answered here.
+  await page.route("**/api/v1/books/*/cover", (route) =>
+    route.request().method() === "PUT"
+      ? route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: {
+              code: "invalid_image",
+              message: "The cover is not an image",
+            },
+          }),
+        })
+      : route.fallback(),
+  );
   await dialog.getByLabel(/cover/i).setInputFiles({
-    name: "cover.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("not an image"),
+    name: "cover.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
   });
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
