@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { chapterAt, pageAt, percentAt } from "../../data/pages.ts";
+import { hitChapter, pageAt, percentAt } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
 import type { Hit } from "./engine-types.ts";
 import { useReaderLook } from "./look.ts";
@@ -45,10 +45,7 @@ export function SearchSheet() {
   const { chapters, pageCount, search } = session;
 
   const where = (hit: Hit): string => {
-    const index =
-      hit.fraction === null ? null : chapterAt(chapters, hit.fraction);
-    const chapter =
-      hit.chapter ?? (index === null ? null : chapters[index]?.title);
+    const chapter = hitChapter(hit.chapter, chapters, hit.fraction);
     const position =
       hit.fraction === null
         ? null
@@ -126,7 +123,10 @@ export function SearchSheet() {
             }}
             style={styles.hit}
           >
-            <Text style={[styles.where, { color: palette.muted }]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.where, { color: palette.muted }]}
+            >
               {where(item)}
             </Text>
             <Text
