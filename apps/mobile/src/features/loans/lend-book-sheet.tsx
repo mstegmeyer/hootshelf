@@ -90,6 +90,7 @@ function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
         value={q}
         onChangeText={setQ}
         returnKeyType="search"
+        autoCapitalize="none"
         autoComplete="off"
         autoCorrect={false}
         autoFocus
