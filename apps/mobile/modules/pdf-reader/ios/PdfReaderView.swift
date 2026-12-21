@@ -357,6 +357,7 @@ final class SpreadController: UIViewController, PDFViewDelegate {
   private var fittedSize = CGSize.zero
   private var fitRetries = 0
   private var pageChanges: NSObjectProtocol?
+  private var scaleChanges: NSObjectProtocol?
 
   init(document: PDFDocument, range: ClosedRange<Int>, color: UIColor, reader: PdfReaderView) {
     self.document = document
@@ -373,6 +374,7 @@ final class SpreadController: UIViewController, PDFViewDelegate {
 
   deinit {
     if let pageChanges { NotificationCenter.default.removeObserver(pageChanges) }
+    if let scaleChanges { NotificationCenter.default.removeObserver(scaleChanges) }
   }
 
   override func loadView() {
@@ -390,11 +392,15 @@ final class SpreadController: UIViewController, PDFViewDelegate {
     pageChanges = NotificationCenter.default.addObserver(
       forName: .PDFViewPageChanged, object: pdfView, queue: .main
     ) { [weak self] _ in self?.pageChanged() }
+    scaleChanges = NotificationCenter.default.addObserver(
+      forName: .PDFViewScaleChanged, object: pdfView, queue: .main
+    ) { [weak self] _ in self?.centreVertically() }
   }
 
   // Fits the spread whenever its size changes (rotation, a new column count) and lets pinch zoom up to four times that.
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
+    centreVertically()
     guard view.bounds.size != fittedSize, view.bounds.width > 0 else { return }
     pdfView.autoScales = true
     let fit = pdfView.scaleFactorForSizeToFit
@@ -410,6 +416,18 @@ final class SpreadController: UIViewController, PDFViewDelegate {
     pdfView.minScaleFactor = fit
     pdfView.maxScaleFactor = fit * 4
     pdfView.scaleFactor = fit
+    centreVertically()
+  }
+
+  // PDFView puts a page shorter than the screen at the top; an inset of half the free height centres it, and is zero once the content fills the screen.
+  private func centreVertically() {
+    guard let scroll = pdfView.subviews.lazy.compactMap({ $0 as? UIScrollView }).first else { return }
+    let free = scroll.bounds.height - scroll.safeAreaInsets.top - scroll.safeAreaInsets.bottom - scroll.contentSize.height
+    let inset = max(0, free / 2)
+    guard scroll.contentInset.top != inset else { return }
+    scroll.contentInset.top = inset
+    scroll.contentInset.bottom = inset
+    if inset > 0 { scroll.contentOffset.y = -inset - scroll.safeAreaInsets.top }
   }
 
   var isZoomed: Bool { pdfView.scaleFactor > pdfView.minScaleFactor * 1.01 }
