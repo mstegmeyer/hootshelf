@@ -70,7 +70,7 @@ function LibraryGrid() {
   const { t } = useTranslation(["library", "common"]);
   const user = useSession().user;
   const query = useLibraryQuery();
-  const { items } = useLocalData((db) =>
+  const { items, total } = useLocalData((db) =>
     listLibrary(db, user?.id ?? "", query),
   );
   const summary = useLocalData(librarySummary);
@@ -159,7 +159,11 @@ function LibraryGrid() {
         ListHeaderComponent={
           <View style={styles.header}>
             <Text style={styles.summary}>
-              {summaryText(t, summary)}
+              {summaryText(
+                t,
+                summary,
+                hasSearchOrFilters(query) ? total : undefined,
+              )}
               {summary.lentOut > 0 && (
                 <>
                   {" · "}
@@ -323,7 +327,12 @@ function Chips() {
 }
 
 // As the web's Library header puts it.
-function summaryText(t: TFunction<"library">, summary: LibrarySummary) {
+function summaryText(
+  t: TFunction<"library">,
+  summary: LibrarySummary,
+  shown?: number,
+) {
+  if (shown !== undefined) return t("booksOf", { shown, count: summary.books });
   let text = t("books", { count: summary.books });
   if (summary.locations > 0)
     text += ` ${t("inPlaces", { count: summary.locations })}`;

@@ -2,6 +2,8 @@ const library = {
   title: "Library",
   books_one: "{{count}} book",
   books_other: "{{count}} books",
+  booksOf_one: "{{shown}} of {{count}} book",
+  booksOf_other: "{{shown}} of {{count}} books",
   inPlaces_one: "in {{count}} place",
   inPlaces_other: "in {{count}} places",
   lentOut: "{{count}} lent out",

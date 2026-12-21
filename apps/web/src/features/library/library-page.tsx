@@ -23,6 +23,7 @@ import {
   catalogueLookupOf,
   filtersOf,
   hasFilters,
+  isNarrowed,
   type LibrarySearch,
   showSeriesGaps,
   summaryText,
@@ -94,7 +95,11 @@ export function LibraryPage() {
         subtitle={
           summary.data && (
             <>
-              {summaryText(t, summary.data)}
+              {summaryText(
+                t,
+                summary.data,
+                books.isSuccess && isNarrowed(filters) ? total : undefined,
+              )}
               {summary.data.lentOut > 0 && (
                 <>
                   {" · "}
