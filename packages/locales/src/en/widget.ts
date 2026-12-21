@@ -1,5 +1,5 @@
-// The home-screen widget. `name`, `description` and `signedOut` are also
-// written into the native projects at prebuild (app.config.ts), since the
+// The home-screen widget. `name`, `description`, `signedOut` and `preview`
+// are also in the native projects (modules/home-widget/plugin.ts), since the
 // system shows them before the app has run.
 const widget = {
   name: "Reading now",
@@ -9,6 +9,12 @@ const widget = {
   pageOf: "Page {{page}} of {{total}}",
   page: "Page {{page}}",
   left: "{{time}} left",
+  // Sample content of the Android widget picker's preview.
+  preview: {
+    title: "Your book",
+    reading: "Page 96 of 240",
+    listening: "2 h 10 min left",
+  },
   notStarted: "Not started yet",
 };
 

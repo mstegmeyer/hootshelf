@@ -45,11 +45,22 @@ const escapeXml = (text: string) =>
     .replace(/'/g, "\\'")
     .replace(/"/g, '\\"');
 
-/** Android's `strings.xml` for one language. */
-export function androidStrings(texts: Record<Key, string>) {
-  const items = keys.map(
-    (key) =>
-      `  <string name="hootshelf_widget_${snake(key)}">${escapeXml(texts[key])}</string>`,
+type Texts = Record<Key, string> & {
+  preview: { title: string; reading: string; listening: string };
+};
+
+/** Android's `strings.xml` for one language, with the picker preview's sample texts. */
+export function androidStrings(texts: Texts) {
+  const entries: [string, string][] = [
+    ...keys.map((key): [string, string] => [snake(key), texts[key]]),
+    ...Object.entries(texts.preview).map(([key, value]): [string, string] => [
+      `preview_${key}`,
+      value,
+    ]),
+  ];
+  const items = entries.map(
+    ([name, value]) =>
+      `  <string name="hootshelf_widget_${name}">${escapeXml(value)}</string>`,
   );
   return `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n${items.join("\n")}\n</resources>\n`;
 }

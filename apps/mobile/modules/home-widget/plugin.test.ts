@@ -14,6 +14,7 @@ describe("the widget's native texts", () => {
       name: `Tom's "books" & <more>`,
       description: "a\\b",
       signedOut: "x",
+      preview: { title: "t", reading: "r", listening: "l" },
     });
     expect(xml).toContain(
       `<string name="hootshelf_widget_name">Tom\\'s \\"books\\" &amp; &lt;more&gt;</string>`,
@@ -23,6 +24,9 @@ describe("the widget's native texts", () => {
     );
     expect(xml).toContain(
       `<string name="hootshelf_widget_signed_out">x</string>`,
+    );
+    expect(xml).toContain(
+      `<string name="hootshelf_widget_preview_listening">l</string>`,
     );
   });
 
