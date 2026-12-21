@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
@@ -17,6 +17,7 @@ import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { useRevealPanel } from "../../lib/use-reveal-panel";
 import { genresQuery, useSortedGenres } from "./queries";
 
 type ListedGenre = ReturnType<typeof useSortedGenres>[number];
@@ -43,12 +44,7 @@ export function GenresPage() {
   const genres = useSortedGenres();
   const [selectedId, setSelectedId] = useState<string>();
   const selected = genres.find((genre) => genre.id === selectedId);
-  const panel = useRef<HTMLElement>(null);
-
-  // On phones the panel sits below the whole list.
-  useEffect(() => {
-    if (selectedId) panel.current?.scrollIntoView({ block: "nearest" });
-  }, [selectedId]);
+  const panel = useRevealPanel(selectedId);
 
   return (
     <>
@@ -194,7 +190,10 @@ function GenrePanel({
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h2 className="break-words font-semibold font-serif text-[22px] leading-7">
+        <h2
+          tabIndex={-1}
+          className="break-words font-semibold font-serif text-[22px] leading-7"
+        >
           {genre.label}
         </h2>
         <span className="text-[13px] text-ink-muted leading-[18px]">

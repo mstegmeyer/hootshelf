@@ -19,6 +19,7 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { invalidate } from "../../lib/query-keys";
+import { useRevealPanel } from "../../lib/use-reveal-panel";
 import { coverColor } from "../books/book-cover";
 import { AddLocationDialog } from "./add-location-dialog";
 import { useLocationErrorMessage } from "./location-error-message";
@@ -32,6 +33,7 @@ export function LocationsPage() {
   const locations = query.data;
   const [selectedId, setSelectedId] = useState<string>();
   const selected = locations?.find((node) => node.id === selectedId);
+  const panel = useRevealPanel(selectedId);
 
   return (
     <>
@@ -66,6 +68,7 @@ export function LocationsPage() {
             ))}
           </ul>
           <section
+            ref={panel}
             aria-label={selected?.name}
             className="flex min-w-0 flex-[1_1_340px] flex-col gap-4 rounded-xl border border-border bg-surface p-5"
           >
@@ -166,7 +169,10 @@ function LocationPanel({
             {formatPath(node.path.slice(0, -1))}
           </span>
         )}
-        <h2 className="font-semibold font-serif text-[22px] leading-7">
+        <h2
+          tabIndex={-1}
+          className="font-semibold font-serif text-[22px] leading-7"
+        >
           {node.name}
         </h2>
       </div>
