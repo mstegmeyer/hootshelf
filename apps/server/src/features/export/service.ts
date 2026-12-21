@@ -42,6 +42,16 @@ const readingHeader = [
   "Last progress",
 ] as const;
 
+/**
+ * Spreadsheets run a text cell that starts with one of these as a formula
+ * (CSV injection), so the cell gets a leading apostrophe to keep it text.
+ */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+function neutralFormula(value: string): string {
+  return FORMULA_START.test(value) ? `'${value}` : value;
+}
+
 function csvCell(value: string): string {
   if (/[",\r\n]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`;
@@ -155,17 +165,21 @@ export function exportLibraryCsv(db: Db): string {
   );
 
   const rows = items.map((item) => [
-    item.title,
-    item.subtitle ?? "",
-    item.authors.join("; "),
+    neutralFormula(item.title),
+    neutralFormula(item.subtitle ?? ""),
+    neutralFormula(item.authors.join("; ")),
     (isbnsByBook.get(item.bookId) ?? []).join("; "),
     item.publishedYear != null ? String(item.publishedYear) : "",
     item.pageCount != null ? String(item.pageCount) : "",
-    item.language ?? "",
-    item.genreId ? (genresById.get(item.genreId) ?? "") : "",
+    neutralFormula(item.language ?? ""),
+    neutralFormula(item.genreId ? (genresById.get(item.genreId) ?? "") : ""),
     item.format ?? "",
-    item.locationId ? (paths.get(item.locationId)?.join(" / ") ?? "") : "",
-    item.kind === 0 ? (lentToByCopy.get(item.itemId) ?? "") : "",
+    neutralFormula(
+      item.locationId ? (paths.get(item.locationId)?.join(" / ") ?? "") : "",
+    ),
+    neutralFormula(
+      item.kind === 0 ? (lentToByCopy.get(item.itemId) ?? "") : "",
+    ),
     isoDateFromMs(item.createdAt),
   ]);
 
@@ -194,8 +208,8 @@ export function exportReadingCsv(db: Db, userId: string): string {
     .all();
 
   const rows = entries.map((entry) => [
-    entry.title,
-    entry.authors.join("; "),
+    neutralFormula(entry.title),
+    neutralFormula(entry.authors.join("; ")),
     entry.status,
     entry.startedOn ?? "",
     entry.endedOn ?? "",
