@@ -4,6 +4,7 @@ import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
 import {
   addProgress,
   addTimeProgress,
+  expectLabelsFit,
   finishBook,
   rateBook,
   setStatus,
@@ -32,6 +33,16 @@ async function openBook(
   await expect(yourReading(page)).toBeVisible();
   return book;
 }
+
+test("every status shows its name on the book page", async ({ page }) => {
+  await openBook(page);
+  await expectLabelsFit(page.getByRole("group", { name: "Reading status" }), [
+    "Want to read",
+    "Reading",
+    "Read",
+    "Abandoned",
+  ]);
+});
 
 test("setting each status on the book page", async ({ page }) => {
   await openBook(page);
