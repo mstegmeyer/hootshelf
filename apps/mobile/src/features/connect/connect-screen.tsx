@@ -119,6 +119,13 @@ export function ConnectScreen() {
   // A result for an address that has been edited since does not count.
   const current = check?.input === address ? check.result : undefined;
   const found = current !== "checking" && current?.found ? current : undefined;
+  // Only an address nothing answered is worth trying again: any other
+  // problem means the address itself has to change.
+  const unreachable =
+    current !== undefined &&
+    current !== "checking" &&
+    !current.found &&
+    current.problem === "unreachable";
 
   const connect = () => {
     if (found) firstField.current?.focus();
@@ -176,11 +183,7 @@ export function ConnectScreen() {
           />
         ) : found === undefined ? (
           <PrimaryButton
-            label={
-              current !== undefined && current !== "checking"
-                ? t("tryAgain")
-                : t("connect")
-            }
+            label={unreachable ? t("tryAgain") : t("connect")}
             busy={current === "checking"}
             disabled={address.trim() === ""}
             onPress={connect}
