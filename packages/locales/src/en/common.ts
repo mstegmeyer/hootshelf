@@ -52,6 +52,7 @@ const common = {
   errors: {
     generic: "Something went wrong. Please try again.",
     network: "The server cannot be reached.",
+    dayInFuture: "A day cannot be in the future.",
     retry: "Try again",
     pageTitle: "Something went wrong",
     notFoundTitle: "Page not found",

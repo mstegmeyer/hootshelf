@@ -248,6 +248,7 @@ export function ProgressDialog({
             label={t("progress.date")}
             type="date"
             required
+            max={todayIso()}
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />

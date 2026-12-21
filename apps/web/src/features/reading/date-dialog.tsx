@@ -92,6 +92,7 @@ export function DateDialog({
             label={t(`${kind}Date.date`)}
             type="date"
             required={!unknown}
+            max={todayIso()}
             disabled={unknown}
             autoFocus={!unknown}
             value={unknown ? "" : date}
