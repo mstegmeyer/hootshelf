@@ -220,9 +220,7 @@ function useLoanText() {
     days: (loan: Loan) =>
       isSameDay(loan.startedOn, loan.endedOn ?? "")
         ? t("sameDay")
-        : t("days", {
-            count: daysBetween(loan.startedOn, loan.endedOn ?? todayIso()),
-          }),
+        : daysBetween(loan.startedOn, loan.endedOn ?? todayIso()),
     who: (loan: Loan) =>
       loan.direction === "lent"
         ? t("lentToName", { name: loan.contact.name })
