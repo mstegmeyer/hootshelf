@@ -232,7 +232,7 @@ async function currentUser(
     signal ? { init: { signal } } : undefined,
   );
   // Only a 401 says the session is gone; any other failure is the server's.
-  if (!res.ok && res.status !== 401) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok && Number(res.status) !== 401) throw new Error(`HTTP ${res.status}`);
   const body = res.ok
     ? ((await res.json().catch(() => null)) as { user?: User } | null)
     : undefined;
