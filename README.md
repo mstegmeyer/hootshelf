@@ -43,14 +43,34 @@ household.
 
 ### E-books and audiobooks
 
-E-books and audiobooks stay in tidy folders you can sync to an e-reader. Read
-them in the phone apps and listen in the browser or on the phone; your place
-and your progress follow you.
+E-books and audiobooks stay in tidy folders you can sync to an e-reader, or
+browse directly from e-reader apps over **OPDS 1.2**. Read them in the phone
+apps and listen in the browser or on the phone; your place and your progress
+follow you.
 
 <p align="center">
   <img src="wiki/images/player.webp" width="70%" alt="A book's page with its audiobook playing in the player bar">
   <img src="wiki/images/app-ios-player.webp" width="24%" alt="The iPhone app's full player">
 </p>
+
+#### Adding Hootshelf in KOReader (OPDS)
+
+Hootshelf serves your household's EPUB and PDF e-books as an OPDS 1.2 catalogue
+at `/opds`, using HTTP Basic authentication with a dedicated app password:
+
+1. Open **Account** in the Hootshelf web app and find the **E-readers (OPDS)**
+   section.
+2. Create a new app password (for example, `KOReader`) and copy the generated
+   password — it is shown only once.
+3. In KOReader, open the top menu → **Search** (magnifying glass) → **OPDS
+   catalog** → **+** to add a catalog:
+   - **Catalog name:** `Hootshelf`
+   - **Catalog URL:** `http://<your-server>:3000/opds` (or your `https://`
+     address)
+   - **Username:** your Hootshelf e-mail address
+   - **Password:** the app password you created
+4. Save and open the catalog to browse _Recently added_, _Authors_, _Genres_,
+   _My want-to-read_, or search your e-books.
 
 ### Loans and statistics
 

@@ -36,6 +36,27 @@ const account = {
   readingImportIntro:
     "Bring in books, dates, ratings and notes from a Goodreads or StoryGraph CSV export. Imports add reading entries for your account only.",
   readingImportAction: "Import reading history",
+  opdsTitle: "E-readers (OPDS)",
+  opdsIntro:
+    "Browse and download e-books in apps such as KOReader, Thorium or Moon+ Reader. Create an app password instead of typing your real password into the reader.",
+  opdsAddress: "OPDS catalogue address:",
+  opdsCopied: "Catalogue address copied",
+  appPasswordName: "Device or app name",
+  appPasswordPlaceholder: "e.g. KOReader",
+  appPasswordCreate: "Create app password",
+  appPasswordCreatedTitle: "New app password",
+  appPasswordCreatedHint:
+    "Copy this password now. It will not be shown again. Sign in with {{email}} and this password.",
+  appPasswordCopy: "Copy password",
+  appPasswordCopied: "App password copied",
+  appPasswordCopyFailed:
+    "The password could not be copied. It is selected, so copy it yourself.",
+  appPasswordEmpty: "No app passwords yet.",
+  appPasswordCreatedAt: "Created {{date}}",
+  appPasswordLastUsed: "Last used {{date}}",
+  appPasswordNeverUsed: "Never used",
+  appPasswordRevoke: "Revoke",
+  appPasswordRevoked: "App password revoked",
 };
 
 export default account;

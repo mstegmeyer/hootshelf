@@ -130,3 +130,53 @@ test("the phone app's QR code shows for an address on the network", async ({
   await expect(phone.getByRole("img", { name: /QR code/ })).toBeVisible();
   await expect(phone).not.toContainText("only works on this computer");
 });
+
+test("creating and revoking an OPDS app password", async ({
+  page,
+  context,
+  baseURL,
+}, testInfo) => {
+  await setupAdmin(page);
+  await page.goto("/account");
+
+  const opds = page.getByRole("region", { name: "E-readers (OPDS)" });
+  const origin = new URL(baseURL ?? "").origin;
+  await expect(
+    opds.getByRole("textbox", { name: "OPDS catalogue address:" }),
+  ).toHaveValue(`${origin}/opds`);
+  await expect(opds).toContainText("No app passwords yet.");
+
+  await opds.getByLabel("Device or app name").fill("KOReader");
+  await opds.getByRole("button", { name: "Create app password" }).click();
+
+  const secretBox = opds.getByRole("textbox", { name: "New app password" });
+  await expect(secretBox).toBeVisible();
+  const secret = await secretBox.inputValue();
+  expect(secret.length).toBeGreaterThanOrEqual(24);
+  await expect(opds).toContainText("It will not be shown again.");
+  await expect(opds.getByRole("listitem")).toHaveCount(1);
+  await expect(opds.getByRole("listitem").first()).toContainText("KOReader");
+  await expect(opds.getByRole("listitem").first()).toContainText("Never used");
+
+  if (testInfo.project.name === "desktop") {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin,
+    });
+    await opds.getByRole("button", { name: "Copy password" }).click();
+    await expect(toasts(page)).toContainText("App password copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      secret,
+    );
+  }
+
+  // Reloading hides the one-time secret while keeping the app password listed.
+  await page.reload();
+  await expect(
+    opds.getByRole("textbox", { name: "New app password" }),
+  ).toHaveCount(0);
+  await expect(opds.getByRole("listitem")).toHaveCount(1);
+
+  await opds.getByRole("button", { name: "Revoke" }).click();
+  await expect(toasts(page)).toContainText("App password revoked");
+  await expect(opds).toContainText("No app passwords yet.");
+});

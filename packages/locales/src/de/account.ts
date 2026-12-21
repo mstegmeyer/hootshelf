@@ -39,4 +39,25 @@ export default {
   readingImportIntro:
     "Übernehme Bücher, Daten, Bewertungen und Notizen aus einem Goodreads- oder StoryGraph-CSV-Export. Importe legen nur Leseeinträge für dein Konto an.",
   readingImportAction: "Leseverlauf importieren",
+  opdsTitle: "E-Reader (OPDS)",
+  opdsIntro:
+    "Durchsuche und lade E-Books in Apps wie KOReader, Thorium oder Moon+ Reader. Erstelle ein App-Passwort, statt dein echtes Passwort im Reader einzugeben.",
+  opdsAddress: "OPDS-Katalogadresse:",
+  opdsCopied: "Katalogadresse kopiert",
+  appPasswordName: "Geräte- oder App-Name",
+  appPasswordPlaceholder: "z. B. KOReader",
+  appPasswordCreate: "App-Passwort erstellen",
+  appPasswordCreatedTitle: "Neues App-Passwort",
+  appPasswordCreatedHint:
+    "Kopiere dieses Passwort jetzt. Es wird nicht noch einmal angezeigt. Melde dich mit {{email}} und diesem Passwort an.",
+  appPasswordCopy: "Passwort kopieren",
+  appPasswordCopied: "App-Passwort kopiert",
+  appPasswordCopyFailed:
+    "Das Passwort konnte nicht kopiert werden. Es ist markiert, kopiere es selbst.",
+  appPasswordEmpty: "Noch keine App-Passwörter.",
+  appPasswordCreatedAt: "Erstellt am {{date}}",
+  appPasswordLastUsed: "Zuletzt genutzt am {{date}}",
+  appPasswordNeverUsed: "Noch nie genutzt",
+  appPasswordRevoke: "Widerrufen",
+  appPasswordRevoked: "App-Passwort widerrufen",
 } satisfies Translation<"account">;

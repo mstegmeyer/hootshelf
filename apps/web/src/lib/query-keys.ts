@@ -10,6 +10,7 @@ import type { LoanList } from "../features/loans/queries";
 export const queryKeys = {
   instance: ["instance"] as const,
   session: ["session"] as const,
+  appPasswords: ["app-passwords"] as const,
 
   library: {
     all: ["library"] as const,
