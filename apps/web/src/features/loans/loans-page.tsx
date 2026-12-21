@@ -298,8 +298,8 @@ function MarkReturned({ loan, className }: { loan: Loan; className: string }) {
           aria-label={t("returnedFor", { title: loan.book.title })}
           className={cn("whitespace-nowrap", className)}
         >
-          <span className="md:hidden">{t("returnedShort")}</span>
-          <span className="hidden md:inline">{t("markReturned")}</span>
+          <span className="lg:hidden">{t("returnedShort")}</span>
+          <span className="hidden lg:inline">{t("markReturned")}</span>
         </Button>
       }
     />
@@ -321,7 +321,7 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
   if (loans.length === 0) return null;
 
   return (
-    <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface md:block">
+    <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface lg:block">
       <table
         className={cn(
           "w-full border-collapse text-sm leading-5",
@@ -445,7 +445,7 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
     );
 
   return (
-    <ul className="rounded-xl border border-border bg-surface md:hidden">
+    <ul className="rounded-xl border border-border bg-surface lg:hidden">
       {loans.map((loan) => (
         <li
           key={loan.id}
