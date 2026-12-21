@@ -18,6 +18,7 @@ import {
   logPageReached,
   logProgress,
   removeBooks,
+  retryStuck,
   returnLoan,
   setReadingStatus,
   setReview,
@@ -866,6 +867,29 @@ describe("a run that stops", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  test("a stuck change can be tried again by hand", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    setReadingStatus(db, actor, {
+      bookId: h.books.momo,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    db.update(queuedChange)
+      .set({ failures: stuckAfter, lastAttemptAt: Date.now() })
+      .where(eq(queuedChange.seq, queuedSeqs(h)[0] ?? 0))
+      .run();
+    expect(await sync(db, h.server)).toEqual({ status: "held" });
+    const [stuck] = listStuck(db);
+
+    retryStuck(db, stuck?.id ?? 0);
+    expect(listStuck(db)).toEqual([]);
+    expect(queue(h)).toEqual([{ kind: "status", state: "waiting" }]);
+
+    await expectSynced(h);
+    expect(queue(h)).toEqual([]);
   });
 
   test("a stuck change can be discarded, with what builds on it", async () => {
