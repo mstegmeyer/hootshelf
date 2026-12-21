@@ -144,7 +144,7 @@ function AddGenreDialog({ onCreated }: { onCreated: (id: string) => void }) {
       <DialogTrigger asChild>
         <Button className="max-md:h-11 max-md:w-full">{t("add")}</Button>
       </DialogTrigger>
-      <DialogContent title={t("addTitle")} closeLabel={t("common:form.cancel")}>
+      <DialogContent title={t("addTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field
             label={t("name")}
@@ -260,10 +260,7 @@ function DeleteGenreDialog({
           {t("delete")}
         </Button>
       </DialogTrigger>
-      <DialogContent
-        title={t("deleteTitle", { name: genre.label })}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("deleteTitle", { name: genre.label })}>
         <p className="text-sm">{t("deleteText", { count: genre.bookCount })}</p>
         <FormError>{remove.error && errorMessage(remove.error)}</FormError>
         <DialogFooter>

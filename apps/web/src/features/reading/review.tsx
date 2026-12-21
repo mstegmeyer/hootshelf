@@ -237,7 +237,6 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
         <Dialog open onOpenChange={(next) => !next && close()}>
           <DialogContent
             title={t("review.title", { title: target.title })}
-            closeLabel={t("common:form.cancel")}
             layout="sheet"
           >
             <ReviewForm key={target.readingId} target={target} onDone={close} />

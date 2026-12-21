@@ -229,10 +229,7 @@ function ClearStatus({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{button()}</DialogTrigger>
-      <DialogContent
-        title={t("book.clearTitle")}
-        closeLabel={tCommon("form.cancel")}
-      >
+      <DialogContent title={t("book.clearTitle")}>
         <div className="flex flex-col gap-2 text-sm">
           <p>{t("book.clearText")}</p>
           <ul className="list-disc pl-5">

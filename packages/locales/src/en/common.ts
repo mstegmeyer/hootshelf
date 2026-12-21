@@ -31,6 +31,13 @@ const common = {
     passwordHint: "At least 8 characters",
     cancel: "Cancel",
     save: "Save",
+    close: "Close",
+  },
+  discard: {
+    title: "Discard what you typed?",
+    text: "Closing this window throws away what you entered.",
+    keep: "Keep editing",
+    confirm: "Discard",
   },
   duration: {
     hoursMinutes: "{{hours}} h {{minutes}} min",

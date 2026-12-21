@@ -55,7 +55,6 @@ export function AddUserDialog() {
       </DialogTrigger>
       <DialogContent
         title={added ? t("detailsTitle", { name: added.name }) : t("addTitle")}
-        closeLabel={t("common:form.cancel")}
       >
         {added ? (
           <SignInDetails

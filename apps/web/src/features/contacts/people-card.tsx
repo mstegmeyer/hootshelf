@@ -152,10 +152,9 @@ function NameDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 } & Omit<NameFormProps, "onDone">) {
-  const { t } = useTranslation("common");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={title} closeLabel={t("form.cancel")}>
+      <DialogContent title={title}>
         {open && <NameForm {...form} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
@@ -244,10 +243,7 @@ function DeleteDialog({
         remove.reset();
       }}
     >
-      <DialogContent
-        title={t("deleteTitle", { name: contact.name })}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("deleteTitle", { name: contact.name })}>
         <p className="text-sm">{t("deleteText")}</p>
         <FormError>
           {remove.error &&

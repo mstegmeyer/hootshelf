@@ -56,7 +56,6 @@ export function ResetPasswordDialog({
             ? t("detailsTitle", { name: user.name })
             : t("resetTitle", { name: user.name })
         }
-        closeLabel={t("common:form.cancel")}
       >
         {reset.isSuccess ? (
           <>

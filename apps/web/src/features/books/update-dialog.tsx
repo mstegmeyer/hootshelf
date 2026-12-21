@@ -49,10 +49,7 @@ export function UpdateFromCatalogueDialog({
         update.reset();
       }}
     >
-      <DialogContent
-        title={t("update.title")}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("update.title")}>
         <p className="text-sm">{t("update.text")}</p>
         <FormError>
           {update.error &&

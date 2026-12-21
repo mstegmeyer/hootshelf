@@ -196,6 +196,36 @@ test("an ISBN no catalogue knows leads to manual entry", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("closing the form asks before it discards what was typed", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+
+  // Nothing typed yet: the X closes at once, and is named Close.
+  const close = dialog.getByRole("button", { name: "Close" });
+  await expect(close).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+
+  await dialog.getByLabel("Title", { exact: true }).fill("Half a title");
+  const confirm = page.getByRole("dialog", { name: "Discard what you typed?" });
+
+  await page.keyboard.press("Escape");
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Keep editing" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(
+    "Half a title",
+  );
+
+  await close.click();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Discard" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(confirm).toBeHidden();
+});
+
 test("unreachable catalogues offer to try again or enter by hand", async ({
   page,
 }) => {

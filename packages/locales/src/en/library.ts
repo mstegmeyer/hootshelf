@@ -50,7 +50,6 @@ const library = {
     done: "Done",
     back: "Back",
     findSeries: "Find a series",
-    close: "Close",
   },
   columns: {
     book: "Book",

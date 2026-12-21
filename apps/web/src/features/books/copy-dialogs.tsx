@@ -126,10 +126,7 @@ export function AddCopyDialog({
   return (
     <Dialog open={dialog.open} onOpenChange={openChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent
-        title={t("copies.addTitle")}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("copies.addTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <CopyLocationField value={locationId} onChange={setLocationId} />
           <CopyFormatSelect
@@ -189,10 +186,7 @@ export function MoveCopyDialog({
   return (
     <Dialog open={dialog.open} onOpenChange={openChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent
-        title={t("copies.moveTitle")}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("copies.moveTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <CopyLocationField value={locationId} onChange={setLocationId} />
           <FormError>
@@ -250,10 +244,7 @@ export function RemoveCopyDialog({
   return (
     <Dialog open={dialog.open} onOpenChange={openChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent
-        title={t("copies.removeTitle")}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("copies.removeTitle")}>
         <p className="text-sm">
           {book.copies.length === 1 && book.files.length === 0
             ? t("copies.removeLast")

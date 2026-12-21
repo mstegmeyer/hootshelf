@@ -58,7 +58,7 @@ function ConfirmDialog({
         confirm.reset();
       }}
     >
-      <DialogContent title={title} closeLabel={t("common:form.cancel")}>
+      <DialogContent title={title}>
         <p className="text-sm">{text}</p>
         <FormError>
           {confirm.error &&

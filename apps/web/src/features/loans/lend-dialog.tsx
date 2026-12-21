@@ -168,11 +168,7 @@ export function LendCopyDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent
-        title={t("lend.title")}
-        closeLabel={t("common:form.cancel")}
-        layout="sheet"
-      >
+      <DialogContent title={t("lend.title")} layout="sheet">
         <p className="-mt-4 text-ink-muted text-sm">
           {book.title} · {copyName(copy)}
         </p>
@@ -203,11 +199,7 @@ export function LendBookDialog({ trigger }: { trigger: ReactNode }) {
       }}
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent
-        title={t("pick.title")}
-        closeLabel={t("common:form.cancel")}
-        layout="sheet"
-      >
+      <DialogContent title={t("pick.title")} layout="sheet">
         {bookId ? (
           <ChosenBook
             bookId={bookId}

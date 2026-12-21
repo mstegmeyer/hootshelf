@@ -384,11 +384,7 @@ function CompactBar() {
       <PlayPause />
       {now.ended && <Status className="basis-full" />}
       <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent
-          title={book.title}
-          closeLabel={t("common:form.cancel")}
-          layout="sheet"
-        >
+        <DialogContent title={book.title} layout="sheet">
           <div className="flex flex-col items-center gap-4">
             <Cover book={book} size="page" />
             <p className="font-semibold text-base">{now.name}</p>

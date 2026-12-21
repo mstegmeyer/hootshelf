@@ -109,7 +109,6 @@ export function useEbookUpload(book: BookDetail) {
           title={t("upload.replaceTitle", {
             format: replacing ? formatOf(replacing).toUpperCase() : "",
           })}
-          closeLabel={t("common:form.cancel")}
         >
           <p className="text-sm">{t("upload.replaceText")}</p>
           {upload.progress && (

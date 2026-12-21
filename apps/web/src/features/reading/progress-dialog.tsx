@@ -129,11 +129,7 @@ export function ProgressDialog({
   return (
     <Dialog open={open} onOpenChange={openChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent
-        title={t("progress.title")}
-        closeLabel={t("common:form.cancel")}
-        layout="sheet"
-      >
+      <DialogContent title={t("progress.title")} layout="sheet">
         <p className="-mt-4 text-ink-muted text-sm leading-5">{book.title}</p>
         <form noValidate onSubmit={submit} className="flex flex-col gap-[18px]">
           {duration !== null && !timeOnly && (

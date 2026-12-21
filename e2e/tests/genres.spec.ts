@@ -57,7 +57,7 @@ test("adding, renaming and deleting genres", async ({ page }) => {
   await expect(dialog).toContainText(
     "There is already a genre with this name.",
   );
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
 
   await list.getByRole("button", { name: /^Crime/ }).click();
   const panel = page.getByRole("region", { name: "Crime" });

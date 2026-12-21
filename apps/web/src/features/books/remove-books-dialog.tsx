@@ -80,10 +80,7 @@ export function RemoveBooksDialog({
         remove.reset();
       }}
     >
-      <DialogContent
-        title={t("remove.title", { count: removal.books })}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("remove.title", { count: removal.books })}>
         <div className="flex flex-col gap-2 text-sm">
           <p>
             {t("remove.summary", { count: removal.books })}

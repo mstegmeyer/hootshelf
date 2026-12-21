@@ -34,7 +34,6 @@ export function FinishedDialog({
     <Dialog open onOpenChange={(open) => open || onClose()}>
       <DialogContent
         title={t("finished.title", { month: monthName })}
-        closeLabel={t("common:form.cancel")}
         layout="sheet"
         initialFocus={list}
       >

@@ -85,23 +85,31 @@ export function AddBookDialog({
   /** Called with the confirmation for every book added. */
   onAdded?: (message: string) => void;
 }) {
-  const { t } = useTranslation(["books", "common"]);
+  const { t } = useTranslation("books");
+  /** Something was typed: closing the dialog asks before it is lost. */
+  const [typed, setTyped] = useState(false);
+  const change = (next: boolean) => {
+    if (!next) setTyped(false);
+    onOpenChange(next);
+  };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={change}>
       <DialogContent
         title={t("add.title")}
-        closeLabel={t("common:form.cancel")}
         layout="screen"
+        dirty={typed}
         className="max-w-[640px]"
       >
-        <AddBook
-          own={own}
-          isbn={isbn}
-          title={title}
-          lookupIsbn={lookupIsbn}
-          onAdded={onAdded}
-          onDone={() => onOpenChange(false)}
-        />
+        <div onInput={() => setTyped(true)} className="contents">
+          <AddBook
+            own={own}
+            isbn={isbn}
+            title={title}
+            lookupIsbn={lookupIsbn}
+            onAdded={onAdded}
+            onDone={() => change(false)}
+          />
+        </div>
       </DialogContent>
     </Dialog>
   );

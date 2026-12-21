@@ -113,7 +113,7 @@ test("a page beyond the book's length is refused and points to Edit details", as
   await expect(dialog.getByText("100%")).toBeHidden();
   await expect(dialog.getByRole("button", { name: /edition/ })).toHaveCount(0);
 
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
   await expect(card).toContainText("No progress recorded yet");
 });
@@ -334,7 +334,7 @@ test("clearing asks first when progress would be lost", async ({ page }) => {
   await expect(dialog).toContainText("Your status “Reading”");
   await expect(dialog).toContainText(`Started ${formatDate(new Date())}`);
   await expect(dialog).toContainText("Your progress: Page 60 of 300");
-  await dialog.getByRole("button", { name: "Cancel" }).first().click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await expect(card).toContainText("Page 60 of 300");
 
@@ -548,7 +548,7 @@ test("closing the rating unsaved still leaves the finish to undo", async ({
   await card.getByRole("button", { name: "Finished", exact: true }).click();
   await toasts(page).getByRole("button", { name: "Rate" }).click();
   const dialog = page.getByRole("dialog", { name: "Rate “Dune”" });
-  await dialog.getByRole("button", { name: "Cancel" }).first().click();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
   await toasts(page).getByRole("button", { name: "Undo" }).click();
   await expect(statusButton(page, "Reading")).toHaveAttribute(

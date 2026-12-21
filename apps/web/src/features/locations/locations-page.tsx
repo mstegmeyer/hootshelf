@@ -296,7 +296,6 @@ function DeleteLocationDialog({
       </DialogTrigger>
       <DialogContent
         title={t("deleteTitle", { name: node.name })}
-        closeLabel={t("common:form.cancel")}
         initialFocus={holds ? targetRef : undefined}
       >
         {holds ? (
@@ -376,7 +375,6 @@ function MoveBooksDialog({
       </DialogTrigger>
       <DialogContent
         title={t("moveBooksTitle", { name: node.name })}
-        closeLabel={t("common:form.cancel")}
         initialFocus={targetRef}
       >
         <form

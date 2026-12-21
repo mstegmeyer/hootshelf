@@ -211,7 +211,7 @@ test("the admin removes a member after confirming", async ({ page }) => {
   await expect(dialog).toContainText(
     "their reading history will be deleted. The books and copies they added stay in the library.",
   );
-  await dialog.getByRole("button", { name: "Cancel" }).first().click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(member.email)).toBeVisible();
 
