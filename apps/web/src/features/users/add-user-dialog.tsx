@@ -89,7 +89,11 @@ export function AddUserDialog() {
               {error &&
                 (error instanceof ApiError && error.code === "email_taken"
                   ? t("emailTaken")
-                  : errorMessage(error))}
+                  : error instanceof ApiError &&
+                      error.code === "validation_failed" &&
+                      error.message.startsWith("password:")
+                    ? t("common:form.passwordHint")
+                    : errorMessage(error))}
             </FormError>
             <DialogFooter>
               <Button type="submit" disabled={create.isPending}>

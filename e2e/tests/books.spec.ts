@@ -2,6 +2,7 @@ import { createBook, createCopy, createLocation } from "../catalogue.ts";
 import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
 import { lendCopy } from "../loans.ts";
 import { dnbOnlyIsbn, unknownIsbn } from "../metadata-stub.ts";
+import { addProgress, setStatus, today } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
 test.describe("looking for a cover", () => {
@@ -238,6 +239,29 @@ test("the book page names the book's language", async ({ page }) => {
   });
   await page.goto(`/books/${unknown.id}`);
   await expect(page.getByText("xx", { exact: true })).toBeVisible();
+});
+
+test("editing the page count below the logged progress says how far it is", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Middlemarch",
+    pageCount: 536,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading");
+  await addProgress(page.request, book.id, today(), 200);
+  await page.goto(`/books/${book.id}`);
+  await openBookAction(page, "Edit details");
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await dialog.getByLabel("Pages").fill("100");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(
+    dialog.getByText(
+      "Progress is logged up to page 200, so the book needs at least 200 pages.",
+    ),
+  ).toBeVisible();
 });
 
 test("a book's length is asked for only once wanted", async ({ page }) => {
