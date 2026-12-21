@@ -72,6 +72,7 @@ export default {
     invalid: "Das ist keine gültige ISBN. Bitte prüfe die Ziffern.",
     searching: "Die Kataloge werden durchsucht …",
     notFound: "Keiner der Kataloge kennt diese ISBN.",
+    notFoundIsbn: "Keiner der Kataloge kennt die ISBN {{isbn}}.",
     unavailable: "Die Kataloge sind gerade nicht erreichbar.",
     tryAgain: "Erneut versuchen",
     enterManually: "Von Hand eingeben",
