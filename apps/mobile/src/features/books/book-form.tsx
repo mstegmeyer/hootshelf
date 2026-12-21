@@ -1,4 +1,9 @@
-import { languageOptions } from "@hootshelf/core";
+import {
+  digitsOnly,
+  isValidPageCount,
+  isValidPublishedYear,
+  languageOptions,
+} from "@hootshelf/core";
 import { type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -68,7 +73,10 @@ export function useBookForm(
     values,
     change: (changes: Partial<typeof values>) =>
       setValues((current) => ({ ...current, ...changes })),
-    complete: values.title.trim() !== "",
+    complete:
+      values.title.trim() !== "" &&
+      isValidPageCount(values.pageCount) &&
+      isValidPublishedYear(values.publishedYear),
     payload,
   };
 }
@@ -136,7 +144,14 @@ export function BookFormFields({
           <Field
             label={t("form.pages")}
             value={values.pageCount}
-            onChangeText={(pageCount) => change({ pageCount })}
+            onChangeText={(pageCount) =>
+              change({ pageCount: digitsOnly(pageCount) })
+            }
+            hint={
+              isValidPageCount(values.pageCount)
+                ? undefined
+                : t("form.pagesInvalid")
+            }
             keyboardType="number-pad"
             maxLength={6}
           />
@@ -145,7 +160,14 @@ export function BookFormFields({
           <Field
             label={t("form.year")}
             value={values.publishedYear}
-            onChangeText={(publishedYear) => change({ publishedYear })}
+            onChangeText={(publishedYear) =>
+              change({ publishedYear: digitsOnly(publishedYear) })
+            }
+            hint={
+              isValidPublishedYear(values.publishedYear)
+                ? undefined
+                : t("form.yearInvalid")
+            }
             keyboardType="number-pad"
             maxLength={4}
           />
