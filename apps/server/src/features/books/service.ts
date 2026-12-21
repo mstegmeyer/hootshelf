@@ -139,7 +139,7 @@ const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 const contains = (column: SQLWrapper, value: string) =>
   sql`${column} like ${`%${escapeLike(value)}%`} escape '\\'`;
 
-function searchCondition(q: string) {
+export function searchCondition(q: string) {
   const folded = fold(q);
   // A query of nothing but marks folds to "", which would match every book.
   const conditions = [
