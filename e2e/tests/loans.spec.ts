@@ -92,6 +92,32 @@ test("the lend dialog tells who is reading or wants the book", async ({
   await expect(quiet.getByText(/reading this|wants to read/)).toHaveCount(0);
 });
 
+test("a loan returned the day it was lent shows one date and Same day", async ({
+  page,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  const lena = await createContact(page, "Lena K.");
+  const momo = await createBook(page, { title: "Momo", copy: {} });
+  const today = await daysAgo(page, 0);
+  const loan = await lendCopy(
+    page,
+    momo.copies[0]?.id ?? "",
+    { id: lena.id },
+    today,
+  );
+  await returnLoan(page, loan.id, today);
+
+  await page.goto("/loans");
+  await showReturned(page, isMobile);
+  const returned = section(page, /^Returned/);
+  await expect(returned.getByRole("link", { name: "Momo" })).toBeVisible();
+  await expect(
+    returned.getByText("Same day").filter({ visible: true }),
+  ).toHaveCount(1);
+  await expect(returned.getByText("0 days")).toHaveCount(0);
+});
+
 test("marking a lent copy returned from the book page", async ({
   page,
   isMobile,

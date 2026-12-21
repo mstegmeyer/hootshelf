@@ -1,4 +1,10 @@
-import { daysBetween, fromIsoDate, isOverdue, todayIso } from "@hootshelf/core";
+import {
+  daysBetween,
+  fromIsoDate,
+  isOverdue,
+  isSameDay,
+  todayIso,
+} from "@hootshelf/core";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
@@ -203,13 +209,20 @@ function useLoanText() {
       const days = daysBetween(loan.startedOn, todayIso());
       return days === 0 ? t("today") : t("days", { count: days });
     },
+    /** A loan returned the day it was lent shows one date. */
     period: (loan: Loan) =>
-      t("period", {
-        start: date(loan.startedOn),
-        end: date(loan.endedOn ?? ""),
-      }),
+      isSameDay(loan.startedOn, loan.endedOn ?? "")
+        ? date(loan.startedOn)
+        : t("period", {
+            start: date(loan.startedOn),
+            end: date(loan.endedOn ?? ""),
+          }),
     days: (loan: Loan) =>
-      daysBetween(loan.startedOn, loan.endedOn ?? todayIso()),
+      isSameDay(loan.startedOn, loan.endedOn ?? "")
+        ? t("sameDay")
+        : t("days", {
+            count: daysBetween(loan.startedOn, loan.endedOn ?? todayIso()),
+          }),
     who: (loan: Loan) =>
       loan.direction === "lent"
         ? t("lentToName", { name: loan.contact.name })
@@ -418,6 +431,7 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
           text.who(loan)
         )}
         {` · ${text.period(loan)}`}
+        {isSameDay(loan.startedOn, loan.endedOn ?? "") && ` · ${t("sameDay")}`}
       </>
     ) : (
       <>

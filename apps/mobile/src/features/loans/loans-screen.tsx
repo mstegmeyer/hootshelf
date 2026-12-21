@@ -1,4 +1,4 @@
-import { daysBetween, isOverdue, todayIso } from "@hootshelf/core";
+import { daysBetween, isOverdue, isSameDay, todayIso } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -224,12 +224,14 @@ function LoanRow({
     loan.direction === "lent"
       ? t("lentToName", { name: loan.contact.name })
       : t("borrowedFromName", { name: loan.contact.name }),
-    `${t("period", {
-      start: format.day(loan.startedOn),
-      end: format.day(loan.endedOn ?? ""),
-    })} · ${t("days", {
-      count: daysBetween(loan.startedOn, loan.endedOn ?? ""),
-    })}`,
+    isSameDay(loan.startedOn, loan.endedOn ?? "")
+      ? `${format.day(loan.startedOn)} · ${t("sameDay")}`
+      : `${t("period", {
+          start: format.day(loan.startedOn),
+          end: format.day(loan.endedOn ?? ""),
+        })} · ${t("days", {
+          count: daysBetween(loan.startedOn, loan.endedOn ?? ""),
+        })}`,
   ];
 
   const accessibilityLabel = [

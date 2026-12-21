@@ -30,6 +30,7 @@ const loans = {
   },
   days_one: "{{count}} day",
   days_other: "{{count}} days",
+  sameDay: "Same day",
   today: "today",
   dueOn: "Back by {{date}}",
   overdue: "Overdue, back by {{date}}",
