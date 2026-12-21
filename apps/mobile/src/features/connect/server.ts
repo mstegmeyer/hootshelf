@@ -133,26 +133,30 @@ export type VerifySameServerResult =
   | { ok: true; origin: string }
   | {
       ok: false;
-      problem: ServerProblem | "differentServer";
+      problem: ServerProblem | "expired" | "differentServer" | "needsSetup";
       reason?: string;
     };
 
 /**
  * Checks that `input` reaches a compatible Hootshelf server where the
- * current bearer token is still valid for `expectedUserId`.
+ * current bearer token is still valid for `expectedUserId`. Without a token
+ * or user the session is gone, so nothing is asked of the server.
  */
 export async function verifySameServer(
   input: string,
-  token: string,
-  expectedUserId: string,
+  token: string | null,
+  expectedUserId: string | null,
   fetchImpl: typeof fetch = fetch,
 ): Promise<VerifySameServerResult> {
+  if (token === null || expectedUserId === null) {
+    return { ok: false, problem: "expired" };
+  }
   const check = await checkServer(input, fetchImpl);
   if (!check.found) {
     return { ok: false, problem: check.problem, reason: check.reason };
   }
   if (check.setupRequired) {
-    return { ok: false, problem: "differentServer" };
+    return { ok: false, problem: "needsSetup" };
   }
 
   const abort = new AbortController();
@@ -173,7 +177,10 @@ export async function verifySameServer(
     clearTimeout(timer);
   }
 
-  if (user === null || user.id !== expectedUserId) {
+  if (user === null) {
+    return { ok: false, problem: "expired" };
+  }
+  if (user.id !== expectedUserId) {
     return { ok: false, problem: "differentServer" };
   }
   return { ok: true, origin: check.origin };
@@ -224,6 +231,9 @@ async function currentUser(
     {},
     signal ? { init: { signal } } : undefined,
   );
+  // Only a 401 says the session is gone; any other failure is the server's.
+  if (!res.ok && Number(res.status) !== 401)
+    throw new Error(`HTTP ${res.status}`);
   const body = res.ok
     ? ((await res.json().catch(() => null)) as { user?: User } | null)
     : undefined;

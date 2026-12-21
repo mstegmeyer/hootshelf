@@ -94,12 +94,9 @@ function ServerCard() {
   const save = useMutation({
     mutationFn: async (next: string): Promise<VerifySameServerResult> => {
       const { token, user } = getSession();
-      if (token === null || user === null) {
-        return { ok: false, problem: "differentServer" };
-      }
-      const result = await verifySameServer(next, token, user.id);
+      const result = await verifySameServer(next, token, user?.id ?? null);
       const active = getSession();
-      if (result.ok && active.token === token && active.user?.id === user.id) {
+      if (result.ok && active.token === token && active.user?.id === user?.id) {
         changeServer(result.origin);
         setAddress(result.origin);
         void refresh();
@@ -110,14 +107,18 @@ function ServerCard() {
 
   const failure = save.data && !save.data.ok ? save.data : null;
   const refusal = failure
-    ? failure.problem === "differentServer"
-      ? t("differentServer")
-      : failure.problem === "unreachable"
-        ? `${t("connect:problems.unreachable")}\n${
-            failure.reason ??
-            t("connect:problems.noAnswer", { seconds: checkTimeoutSeconds })
-          }`
-        : t(`connect:problems.${failure.problem}`)
+    ? failure.problem === "expired"
+      ? t("expired")
+      : failure.problem === "differentServer"
+        ? t("differentServer")
+        : failure.problem === "needsSetup"
+          ? t("needsSetup")
+          : failure.problem === "unreachable"
+            ? `${t("connect:problems.unreachable")}\n${
+                failure.reason ??
+                t("connect:problems.noAnswer", { seconds: checkTimeoutSeconds })
+              }`
+            : t(`connect:problems.${failure.problem}`)
     : null;
 
   const submit = () => {
