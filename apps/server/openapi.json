@@ -6042,7 +6042,7 @@
     },
     "/api/v1/export/library.csv": {
       "get": {
-        "description": "One row per physical copy and per e-book or audiobook file. UTF-8 with BOM, RFC 4180 quoting, English header row. The \"Added\" column and the file name's date are days in `timeZone` (UTC without it).",
+        "description": "One row per physical copy and per e-book or audiobook file. UTF-8 with BOM, RFC 4180 quoting, English header row; genres and formats are named in English. The reading status is the signed-in user's. The \"Added\" column and the file name's date are days in `timeZone` (UTC without it).",
         "parameters": [
           {
             "description": "The client's IANA time zone, such as `Europe/Berlin`, to date timestamps in its calendar; UTC without it",
@@ -6125,7 +6125,7 @@
     },
     "/api/v1/export/reading.csv": {
       "get": {
-        "description": "One row per read-through of the signed-in user. UTF-8 with BOM, RFC 4180 quoting, English header row. The file name's date is today in `timeZone` (UTC without it).",
+        "description": "One row per read-through of the signed-in user. UTF-8 with BOM, RFC 4180 quoting, English header row. The last page and last time (h:mm:ss) columns hold the latest progress entry. The file name's date is today in `timeZone` (UTC without it).",
         "parameters": [
           {
             "description": "The client's IANA time zone, such as `Europe/Berlin`, to date timestamps in its calendar; UTC without it",

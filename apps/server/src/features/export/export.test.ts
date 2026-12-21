@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   book,
@@ -10,6 +11,7 @@ import {
   location,
   reading,
   readingProgress,
+  series,
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { testClock } from "../../test/clock.ts";
@@ -102,10 +104,18 @@ describe("export", () => {
       .returning()
       .get();
 
+    const brueckenreihe = db
+      .insert(series)
+      .values({ name: "Brückenreihe", foldedName: "bruckenreihe" })
+      .returning()
+      .get();
+
     const bookRow = db
       .insert(book)
       .values({
         title: "Über die Brücke",
+        seriesId: brueckenreihe.id,
+        seriesPosition: 2.5,
         subtitle: "Ein Rückblick",
         authors: ["Müller, Clara", "Böhm, Lukas"],
         foldedTitle: "uber die brucke",
@@ -118,6 +128,15 @@ describe("export", () => {
       })
       .returning()
       .get();
+
+    const adminId = (
+      (await (await request("/api/v1/session", { token })).json()) as {
+        user: { id: string };
+      }
+    ).user.id;
+    db.insert(reading)
+      .values({ userId: adminId, bookId: bookRow.id, status: "reading" })
+      .run();
 
     db.insert(bookIdentifier)
       .values([
@@ -193,11 +212,14 @@ describe("export", () => {
         "Title",
         "Subtitle",
         "Authors",
+        "Series",
+        "Series position",
         "ISBNs",
         "Year",
         "Pages",
         "Language",
         "Genre",
+        "Reading status",
         "Format",
         "Location",
         "Lent to",
@@ -207,12 +229,15 @@ describe("export", () => {
         "Über die Brücke",
         "Ein Rückblick",
         "Müller, Clara; Böhm, Lukas",
+        "Brückenreihe",
+        "2.5",
         "9780306406157; 9783161484100",
         "2021",
         "312",
         "de",
         "Erzählungen",
-        "hardcover",
+        "Reading",
+        "Hardcover",
         "Wohnzimmer / Regal Süd",
         "Jürgen",
         "2025-03-04",
@@ -221,12 +246,15 @@ describe("export", () => {
         "Über die Brücke",
         "Ein Rückblick",
         "Müller, Clara; Böhm, Lukas",
+        "Brückenreihe",
+        "2.5",
         "9780306406157; 9783161484100",
         "2021",
         "312",
         "de",
         "Erzählungen",
-        "epub",
+        "Reading",
+        "EPUB",
         "",
         "",
         "2025-06-20",
@@ -235,17 +263,41 @@ describe("export", () => {
         "Über die Brücke",
         "Ein Rückblick",
         "Müller, Clara; Böhm, Lukas",
+        "Brückenreihe",
+        "2.5",
         "9780306406157; 9783161484100",
         "2021",
         "312",
         "de",
         "Erzählungen",
-        "audio",
+        "Reading",
+        "Audiobook",
         "",
         "",
         "2025-07-01",
       ],
     ]);
+  });
+
+  it("names a built-in genre in English and leaves status empty for a book the user has not read", async () => {
+    const { db, request, setupAdmin } = createTestApp();
+    const token = await setupAdmin();
+    const novel = db.select().from(genre).where(eq(genre.key, "novel")).get();
+    if (!novel) throw new Error("Expected the built-in novel genre");
+    const bookRow = db
+      .insert(book)
+      .values({ title: "Plain", foldedTitle: "plain", genreId: novel.id })
+      .returning()
+      .get();
+    db.insert(copy).values({ bookId: bookRow.id, format: "paperback" }).run();
+
+    const res = await request("/api/v1/export/library.csv", { token });
+    const row = parseCsv((await readCsvResponse(res)).text)[1];
+    expect(row?.[3]).toBe("");
+    expect(row?.[4]).toBe("");
+    expect(row?.[9]).toBe("Novel");
+    expect(row?.[10]).toBe("");
+    expect(row?.[11]).toBe("Paperback");
   });
 
   it("dates the Added column and the file names in the client's time zone", async () => {
@@ -397,7 +449,7 @@ describe("export", () => {
     expect(rows).toHaveLength(titles.length);
 
     for (const row of rows) {
-      for (const cell of [row[0], row[1], row[2], row[6]]) {
+      for (const cell of [row[0], row[1], row[2], row[8]]) {
         expect(/^[=+\-@\t\r]/.test(cell ?? "")).toBe(false);
       }
     }
@@ -414,15 +466,15 @@ describe("export", () => {
     ]);
     expect(rows[0]?.[1]).toBe("'=sub 0");
     expect(rows[0]?.[2]).toBe("'@author 0");
-    expect(rows[0]?.[6]).toBe("'+de");
+    expect(rows[0]?.[8]).toBe("'+de");
     expect(text).toContain('"\'-x, y"');
 
     rows.forEach((row, index) => {
-      expect(row[3]).toBe(isbns[index]);
-      expect(row[4]).toBe("1999");
-      expect(row[5]).toBe("123");
-      expect(row[8]).toBe("paperback");
-      expect(row[11]).toBe(`2026-01-0${index + 1}`);
+      expect(row[5]).toBe(isbns[index]);
+      expect(row[6]).toBe("1999");
+      expect(row[7]).toBe("123");
+      expect(row[11]).toBe("Paperback");
+      expect(row[14]).toBe(`2026-01-0${index + 1}`);
     });
   });
 
@@ -468,6 +520,7 @@ describe("export", () => {
       "2026-01-02",
       "",
       "10",
+      "",
       "",
     ]);
   });
@@ -614,9 +667,10 @@ describe("export", () => {
         "Started",
         "Finished",
         "Pages",
-        "Last progress",
+        "Last page",
+        "Last time",
       ],
-      ["Hörbuch", "Sprecher", "reading", "2026-03-01", "", "", "1:23:45"],
+      ["Hörbuch", "Sprecher", "reading", "2026-03-01", "", "", "", "1:23:45"],
       [
         'Member\'s, "Quoted"\nBook',
         "Author B; Author C",
@@ -625,6 +679,7 @@ describe("export", () => {
         "",
         "400",
         "142",
+        "",
       ],
     ]);
   });
