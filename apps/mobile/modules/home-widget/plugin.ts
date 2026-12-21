@@ -224,7 +224,7 @@ const withHomeWidgetIOS: ConfigPlugin = (config) => {
     const sources = ["ReadingWidget.swift", "WidgetTheme.swift"];
 
     const pbxGroup = project.addPbxGroup(
-      [...sources, "Info.plist", `${extensionName}.entitlements`],
+      [...sources, `${extensionName}.entitlements`],
       extensionName,
       extensionName,
     );
