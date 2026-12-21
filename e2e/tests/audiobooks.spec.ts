@@ -250,6 +250,35 @@ test("an imported audiobook matching a book attaches to it", async ({
   await expect(section.getByText("2 files")).toBeVisible();
 });
 
+test("adding an audiobook to a book that has one says what is replaced", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const existing = await createBook(page, {
+    title: "Two Files",
+    authors: ["Ada Author"],
+    copy: {},
+  });
+  await importAudiobook(page, audiobookDir, "Chaptered", ["chaptered.mp3"], {
+    attachTo: existing.id,
+  });
+  await placeInImport(audiobookDir, "Two Files", twoFiles);
+  const dialog = await openUploadTab(page);
+  await dialog.getByRole("button", { name: /Two Files/ }).click();
+
+  await expect(dialog.getByText("Replace the audiobook?")).toBeVisible();
+  await expect(
+    dialog.getByText(/Deleted: 1 file, .+ In its place: 2 files, /),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Replace the audiobook" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.goto(`/books/${existing.id}`);
+  const section = page.getByRole("region", { name: "Audiobook" });
+  await expect(section.getByText("2 files")).toBeVisible();
+});
+
 test("an import entry already in the library", async ({
   page,
   audiobookDir,

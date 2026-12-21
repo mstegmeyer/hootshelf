@@ -100,6 +100,12 @@ const books = {
     replaceTitle: "This book already has a {{format}} file",
     replaceText: "The new file replaces it, and the old one is deleted.",
     replace: "Replace the file",
+    replaceEbook: "Replace the e-book",
+    replaceAudiobook: "Replace the audiobook",
+    replaceDetail:
+      "Deleted: {{old}}. In its place: {{new}}. This cannot be undone.",
+    fileFacts: "{{format}}, {{size}}",
+    audiobookFacts: "{{tracks}}, {{size}}",
     skip: "Skip",
   },
   audiobook: {
