@@ -67,7 +67,7 @@ export function ReaderScreen() {
   const { palette, theme, settings } = useReaderLook();
   const columns = readerColumns(usePaneWidth());
   const { textSize, typeface, lineSpacing, margins } = settings;
-  const { page, ink } = palette;
+  const { page, ink, accent } = palette;
   // The engine sends its preferences to the native view whenever this changes.
   const look = useMemo<Look>(
     () => ({
@@ -75,12 +75,23 @@ export function ReaderScreen() {
       theme,
       page,
       ink,
+      mark: accent,
       typeface,
       lineSpacing,
       margins,
       columns,
     }),
-    [textSize, theme, page, ink, typeface, lineSpacing, margins, columns],
+    [
+      textSize,
+      theme,
+      page,
+      ink,
+      accent,
+      typeface,
+      lineSpacing,
+      margins,
+      columns,
+    ],
   );
   const [firstColumns] = useState<1 | 2>(columns);
   const session = useReaderSession();
@@ -184,6 +195,7 @@ export function ReaderScreen() {
           uri={uri}
           start={start}
           look={look}
+          hit={session?.hit ?? null}
           onReady={({ chapters, pages }) => {
             filePages.current = pages;
             updateReaderSession({

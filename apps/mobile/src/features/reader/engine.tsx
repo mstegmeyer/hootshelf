@@ -21,6 +21,7 @@ import {
   startTarget,
 } from "../../data/pages.ts";
 import { reopensAtPlace } from "../../data/restore.ts";
+import { hitMarks } from "../../data/search-mark.ts";
 import { arrivedAt, relaidOut, startAnchor } from "./anchor.ts";
 import type { EngineProps, HitPage, Look, Target } from "./engine-types.ts";
 import { onCenterTap, onVisibleRange } from "./reader-support";
@@ -110,6 +111,10 @@ export function ReaderEngine(props: EngineProps) {
   const [mounts, setMounts] = useState(0);
   const reopened = useRef(false);
   const preferences = useMemo(() => preferencesFor(props.look), [props.look]);
+  const decorations = useMemo(
+    () => hitMarks(props.hit ? parseLocator(props.hit) : null, props.look.mark),
+    [props.hit, props.look.mark],
+  );
   const anchor = useRef(startAnchor<Locator>());
   const { textSize, typeface, lineSpacing, margins, columns } = props.look;
   const layout = `${textSize}|${typeface}|${lineSpacing}|${margins}|${columns}`;
@@ -174,6 +179,7 @@ export function ReaderEngine(props: EngineProps) {
       style={StyleSheet.absoluteFill}
       file={file}
       preferences={preferences}
+      decorations={decorations}
       onPublicationReady={(publication) => {
         positions.current = publication.positions;
         marks.current = publication.positions.map((position) => ({

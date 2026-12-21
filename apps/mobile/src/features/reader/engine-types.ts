@@ -15,6 +15,8 @@ export type Look = {
   theme: "light" | "sepia" | "dark";
   page: string;
   ink: string;
+  /** The colour that marks a search hit's text. */
+  mark: string;
   typeface: Typeface;
   lineSpacing: LineSpacing;
   margins: Margins;
@@ -42,6 +44,8 @@ export type EngineProps = {
   uri: string;
   start: { locator: string; fraction: number } | null;
   look: Look;
+  /** The search hit whose text is marked on its page (its locator), or null. */
+  hit: string | null;
   onReady(publication: {
     chapters: Chapter[];
     /** The file's own page count where the reader shows the file's pages (a PDF); null where it shows the library's (an EPUB). */
