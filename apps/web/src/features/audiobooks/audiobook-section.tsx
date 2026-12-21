@@ -9,6 +9,7 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { useToast } from "../../components/ui/toast";
+import { fileName } from "../../lib/file-name";
 import { useFormat } from "../../lib/format";
 import { FormatIcon } from "../books/format-icon";
 import {
@@ -173,8 +174,11 @@ function AudiobookRow({ book, file }: { book: BookDetail; file: FileDetail }) {
         <span className="font-semibold text-[15px] leading-5 md:text-sm">
           {facts.join(" · ")}
         </span>
-        <span className="text-[13px] text-ink-muted leading-[18px] [overflow-wrap:anywhere]">
-          {file.path}
+        <span
+          title={file.path}
+          className="text-[13px] text-ink-muted leading-[18px] [overflow-wrap:anywhere]"
+        >
+          {fileName(file.path)}
         </span>
         {file.missing && (
           <span className="font-medium text-[13px] text-danger leading-[18px]">

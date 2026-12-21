@@ -31,7 +31,7 @@ import type { EngineHandle, Look } from "./engine-types.ts";
 import { FinishOffer } from "./finish-offer.tsx";
 import { ReaderFooter } from "./footer.tsx";
 import { useReaderLook } from "./look.ts";
-import { PdfEngine } from "./pdf-engine";
+import { PdfEngine, pdfCanSearch } from "./pdf-engine";
 import {
   closeReaderSession,
   keepReaderControls,
@@ -43,7 +43,12 @@ import {
   updateReaderSession,
   useReaderSession,
 } from "./reader-session.ts";
-import { logTurn, StartMenuButton, useReaderTracking } from "./tracking.tsx";
+import {
+  logTurn,
+  StartMenuButton,
+  useIsReading,
+  useReaderTracking,
+} from "./tracking.tsx";
 
 export function ReaderScreen() {
   const { t } = useTranslation("reader");
@@ -61,6 +66,8 @@ export function ReaderScreen() {
     () => book?.files.find((file) => file.id === fileId)?.format ?? null,
   );
   const Engine = format === "pdf" ? PdfEngine : ReaderEngine;
+  // Readium searches an EPUB on both platforms; a PDF is searched only where its engine can.
+  const canSearch = format !== "pdf" || pdfCanSearch;
   const filePages = useRef<number | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -102,6 +109,7 @@ export function ReaderScreen() {
   controls.current = controlsShown;
 
   useReaderTracking(bookId);
+  const reading = useIsReading(bookId);
   const title = book?.title ?? "";
   const pageCount = book?.pageCount ?? null;
   const sessionId = useRef<object | null>(null);
@@ -251,12 +259,14 @@ export function ReaderScreen() {
                 onPress={() => router.push("/reader-contents")}
               />
             )}
-            <ReaderButton
-              label={t("search")}
-              palette={palette}
-              symbol="magnifyingglass"
-              onPress={() => router.push("/reader-search")}
-            />
+            {canSearch && (
+              <ReaderButton
+                label={t("search")}
+                palette={palette}
+                symbol="magnifyingglass"
+                onPress={() => router.push("/reader-search")}
+              />
+            )}
             {format !== "pdf" && (
               <ReaderButton
                 label={t("look")}
@@ -265,7 +275,7 @@ export function ReaderScreen() {
                 onPress={() => router.push("/reader-look")}
               />
             )}
-            <StartMenuButton palette={palette} />
+            {!reading && <StartMenuButton palette={palette} />}
           </TopBar>
           {session && <ScrubPanel session={session} palette={palette} />}
         </Animated.View>

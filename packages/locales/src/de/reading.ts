@@ -120,6 +120,13 @@ export default {
       "Das Buch hat {{count}} Seiten. Hat deine Ausgabe mehr, ändere die Seitenzahl unter „Angaben bearbeiten“.",
     date: "Gelesen am",
     finished: "Ich habe das Buch beendet",
+    outranked:
+      "{{place}} vom {{date}} bleibt dein Fortschritt, weil der Eintrag später oder weiter ist. Entferne ihn unten, um weniger einzutragen.",
+    entries: "Bisher eingetragen",
+    entriesHint:
+      "Entferne einen falschen Eintrag und trage dann den richtigen ein.",
+    remove: "Entfernen",
+    removeEntry: "{{place}} vom {{date}} entfernen",
   },
   startDate: {
     title: "Wann hast du angefangen?",

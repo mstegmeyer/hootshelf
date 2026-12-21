@@ -116,6 +116,12 @@ const reading = {
       "This book has {{count}} pages. If your edition has more, change the page count under Edit details.",
     date: "Read on",
     finished: "I finished the book",
+    outranked:
+      "{{place}} on {{date}} stays your progress, as it is later or further on. Remove it below to log less.",
+    entries: "Logged so far",
+    entriesHint: "Remove a wrong entry, then log the right one.",
+    remove: "Remove",
+    removeEntry: "Remove {{place}} on {{date}}",
   },
   startDate: {
     title: "When did you start?",

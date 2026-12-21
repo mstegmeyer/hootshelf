@@ -4,6 +4,7 @@ import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
 import {
   addProgress,
   addTimeProgress,
+  expectLabelsFit,
   finishBook,
   rateBook,
   setStatus,
@@ -32,6 +33,16 @@ async function openBook(
   await expect(yourReading(page)).toBeVisible();
   return book;
 }
+
+test("every status shows its name on the book page", async ({ page }) => {
+  await openBook(page);
+  await expectLabelsFit(page.getByRole("group", { name: "Reading status" }), [
+    "Want to read",
+    "Reading",
+    "Read",
+    "Abandoned",
+  ]);
+});
 
 test("setting each status on the book page", async ({ page }) => {
   await openBook(page);
@@ -87,6 +98,41 @@ test("updating progress and finishing from the dialog", async ({ page }) => {
   await dialog.getByRole("button", { name: "I finished the book" }).click();
   await expect(dialog).toBeHidden();
   await expect(card).toContainText("Finished on Jan 20, 2026");
+});
+
+test("a wrong entry is removed and logged again from the dialog", async ({
+  page,
+}) => {
+  const book = await openBook(page, { pageCount: 300 });
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
+  await addProgress(page.request, book.id, "2026-01-10", 60);
+  // Meant 24, typed 240.
+  await addProgress(page.request, book.id, "2026-01-12", 240);
+  await page.reload();
+  const card = yourReading(page);
+  await expect(card).toContainText("Page 240 of 300");
+
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  const entries = dialog.getByRole("region", { name: "Logged so far" });
+  await expect(entries.getByRole("listitem")).toHaveCount(2);
+  // A lower page that day would not count while the wrong one is there.
+  await dialog.getByLabel("I am on page").fill("24");
+  await dialog.getByLabel("Read on").fill("2026-01-12");
+  await expect(dialog).toContainText(
+    "Page 240 of 300 on Jan 12, 2026 stays your progress",
+  );
+
+  await entries
+    .getByRole("button", { name: "Remove Page 240 of 300 on Jan 12, 2026" })
+    .click();
+  await expect(entries.getByRole("listitem")).toHaveCount(1);
+  await expect(entries).toContainText("Page 60 of 300");
+  await expect(dialog).not.toContainText("stays your progress");
+
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText("Page 24 of 300");
 });
 
 test("a page beyond the book's length is refused and points to Edit details", async ({

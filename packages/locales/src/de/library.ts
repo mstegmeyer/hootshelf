@@ -67,7 +67,7 @@ export default {
   noLocation: "Kein Ort",
   readingProgress: "Lese ich · {{progress}} %",
   shown: "{{shown}} von {{total}} angezeigt",
-  moreOnScroll: "weitere laden beim Scrollen",
+  loadMore: "Mehr laden",
   empty: "Deine Bibliothek ist leer.",
   emptyHow:
     "Gib eine ISBN ein, suche nach dem Titel oder scanne Barcodes mit der Handy-App.",

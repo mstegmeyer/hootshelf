@@ -31,6 +31,9 @@ const noSearch: HitPage = {
   supported: false,
 };
 
+/** Readium's PDF navigator has no text search, so the reader hides Search for a PDF here. */
+export const pdfCanSearch = false;
+
 // One page at a time, swiping sideways, as on iOS.
 const preferences = { scrollAxis: "horizontal", fit: "width" } as const;
 

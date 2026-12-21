@@ -5,6 +5,7 @@ import {
   goalPace,
   goalProgress,
   isLeapYear,
+  plannedCount,
 } from "./goal.ts";
 
 describe("daysInYear / isLeapYear", () => {
@@ -100,5 +101,29 @@ describe("goalProgress", () => {
         pace: { status: "behind", by: 14 },
       },
     });
+  });
+});
+
+describe("plannedCount", () => {
+  it("gives the count the plan expects by today", () => {
+    expect(
+      plannedCount({ current: 2, pace: { status: "behind", by: 3 } }),
+    ).toBe(5);
+    expect(plannedCount({ current: 8, pace: { status: "ahead", by: 3 } })).toBe(
+      5,
+    );
+    expect(plannedCount({ current: 5, pace: { status: "on_track" } })).toBe(5);
+  });
+
+  it("is null when no plan applies", () => {
+    expect(
+      plannedCount({ current: 9, pace: { status: "reached" } }),
+    ).toBeNull();
+    expect(
+      plannedCount({ current: 1, pace: { status: "missed", by: 8 } }),
+    ).toBeNull();
+    expect(
+      plannedCount({ current: 0, pace: { status: "upcoming" } }),
+    ).toBeNull();
   });
 });

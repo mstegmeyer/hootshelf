@@ -9,6 +9,7 @@ import {
   logPageReached,
   logProgress,
   removeBooks,
+  removeProgress,
   removeReadingGoal,
   returnLoan,
   setReadingGoal,
@@ -144,6 +145,19 @@ const samples: Record<keyof Intents, (h: Household) => Promise<void>> = {
   goal: async (h) => {
     setReadingGoal(h.db, h.actor, { year: 2027, books: 24, pages: 8000 });
     removeReadingGoal(h.db, h.actor, { year: 2026 });
+  },
+  removeProgress: async (h) => {
+    // Dune's entry on page 100, which the server has.
+    const entry = getMyReading(
+      h.db,
+      h.admin.id,
+      h.books.dune,
+    )?.current?.entries.find((e) => e.page === 100);
+    if (!entry) throw new Error("the entry was not pulled");
+    removeProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      progressId: entry.id,
+    });
   },
 };
 

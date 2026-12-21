@@ -1,4 +1,5 @@
 import { dayIn, clock as formatClock } from "@hootshelf/core";
+import { builtInGenreNameEn } from "@hootshelf/locales/built-in-genres";
 import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Clock } from "../../clock.ts";
 import type { Db } from "../../db/client.ts";
@@ -11,6 +12,7 @@ import {
   genre,
   loan,
   reading,
+  series,
 } from "../../db/schema.ts";
 import { locationPaths } from "../locations/service.ts";
 import { latestEntry } from "../reading/share.ts";
@@ -21,11 +23,14 @@ const libraryHeader = [
   "Title",
   "Subtitle",
   "Authors",
+  "Series",
+  "Series position",
   "ISBNs",
   "Year",
   "Pages",
   "Language",
   "Genre",
+  "Reading status",
   "Format",
   "Location",
   "Lent to",
@@ -39,8 +44,26 @@ const readingHeader = [
   "Started",
   "Finished",
   "Pages",
-  "Last progress",
+  "Last page",
+  "Last time",
 ] as const;
+
+/** Format names as the app shows them; the export has no language, so English. */
+const formatNames: Record<string, string> = {
+  paperback: "Paperback",
+  hardcover: "Hardcover",
+  other: "Other",
+  epub: "EPUB",
+  pdf: "PDF",
+  audio: "Audiobook",
+};
+
+const statusNames: Record<string, string> = {
+  want: "Want to read",
+  reading: "Reading",
+  read: "Read",
+  abandoned: "Abandoned",
+};
 
 /**
  * Spreadsheets run a text cell that starts with one of these as a formula
@@ -72,9 +95,15 @@ export function exportDate(clock: Clock, timeZone?: string): string {
 /**
  * Exports the household's catalogue as UTF-8 CSV with BOM: one row per
  * physical copy and one row per e-book or audiobook file, dated in the
- * client's time zone (UTC without one).
+ * client's time zone (UTC without one). Genres and formats are named in
+ * English, the export having no language; the reading status is the signed-in
+ * user's current one.
  */
-export function exportLibraryCsv(db: Db, timeZone?: string): string {
+export function exportLibraryCsv(
+  db: Db,
+  userId: string,
+  timeZone?: string,
+): string {
   const paths = locationPaths(db);
 
   const genresById = new Map<string, string>(
@@ -82,8 +111,26 @@ export function exportLibraryCsv(db: Db, timeZone?: string): string {
       .select({ id: genre.id, name: genre.name, key: genre.key })
       .from(genre)
       .all()
-      .map((g) => [g.id, g.name ?? g.key ?? ""]),
+      .map((g) => [g.id, g.name ?? (g.key ? builtInGenreNameEn(g.key) : "")]),
   );
+
+  const seriesNames = new Map<string, string>(
+    db
+      .select({ id: series.id, name: series.name })
+      .from(series)
+      .all()
+      .map((s) => [s.id, s.name]),
+  );
+
+  const statusByBook = new Map<string, string>();
+  for (const row of db
+    .select({ bookId: reading.bookId, status: reading.status })
+    .from(reading)
+    .where(eq(reading.userId, userId))
+    .orderBy(asc(reading.createdAt), asc(reading.id))
+    .all()) {
+    statusByBook.set(row.bookId, statusNames[row.status] ?? row.status);
+  }
 
   const isbnsByBook = new Map<string, string[]>();
   for (const row of db
@@ -124,6 +171,8 @@ export function exportLibraryCsv(db: Db, timeZone?: string): string {
       pageCount: book.pageCount,
       language: book.language,
       genreId: book.genreId,
+      seriesId: book.seriesId,
+      seriesPosition: book.seriesPosition,
       format: copy.format,
       locationId: copy.locationId,
       createdAt: copy.createdAt,
@@ -145,6 +194,8 @@ export function exportLibraryCsv(db: Db, timeZone?: string): string {
       pageCount: book.pageCount,
       language: book.language,
       genreId: book.genreId,
+      seriesId: book.seriesId,
+      seriesPosition: book.seriesPosition,
       format: bookFile.format,
       createdAt: bookFile.createdAt,
     })
@@ -166,12 +217,15 @@ export function exportLibraryCsv(db: Db, timeZone?: string): string {
     neutralFormula(item.title),
     neutralFormula(item.subtitle ?? ""),
     neutralFormula(item.authors.join("; ")),
+    neutralFormula(item.seriesId ? (seriesNames.get(item.seriesId) ?? "") : ""),
+    item.seriesPosition != null ? String(item.seriesPosition) : "",
     (isbnsByBook.get(item.bookId) ?? []).join("; "),
     item.publishedYear != null ? String(item.publishedYear) : "",
     item.pageCount != null ? String(item.pageCount) : "",
     neutralFormula(item.language ?? ""),
     neutralFormula(item.genreId ? (genresById.get(item.genreId) ?? "") : ""),
-    item.format ?? "",
+    statusByBook.get(item.bookId) ?? "",
+    item.format ? (formatNames[item.format] ?? item.format) : "",
     neutralFormula(
       item.locationId ? (paths.get(item.locationId)?.join(" / ") ?? "") : "",
     ),
@@ -212,11 +266,8 @@ export function exportReadingCsv(db: Db, userId: string): string {
     entry.startedOn ?? "",
     entry.endedOn ?? "",
     entry.pageCount != null ? String(entry.pageCount) : "",
-    entry.latestPage != null
-      ? String(entry.latestPage)
-      : entry.latestTime != null
-        ? formatClock(entry.latestTime)
-        : "",
+    entry.latestPage != null ? String(entry.latestPage) : "",
+    entry.latestTime != null ? formatClock(entry.latestTime) : "",
   ]);
 
   return toCsv(readingHeader, rows);

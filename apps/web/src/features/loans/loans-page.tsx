@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
+import { LoadMore } from "../../components/ui/load-more";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
@@ -184,16 +185,7 @@ function Section({
           <LoanCards list={list} loans={loans} />
         </>
       )}
-      {query.hasNextPage && (
-        <Button
-          variant="secondary"
-          className="self-center"
-          disabled={query.isFetchingNextPage}
-          onClick={() => query.fetchNextPage()}
-        >
-          {t("loadMore")}
-        </Button>
-      )}
+      <LoadMore list={query}>{t("loadMore")}</LoadMore>
       {children}
     </section>
   );

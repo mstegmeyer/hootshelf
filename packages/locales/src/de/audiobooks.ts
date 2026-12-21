@@ -16,6 +16,7 @@ export default {
     text: "Seine Dateien werden aus dem Hörbuch-Ordner gelöscht.",
     last: "Seine Dateien werden aus dem Hörbuch-Ordner gelöscht. Es ist die letzte Kopie oder Datei des Buchs, daher verlässt das Buch die Bibliothek; wenn niemand es gelesen oder geliehen hat, wird es gelöscht.",
     submit: "Entfernen",
+    fromLibrary: "Aus der Bibliothek löschen",
   },
   add: {
     title: "Ein Hörbuch hinzufügen",

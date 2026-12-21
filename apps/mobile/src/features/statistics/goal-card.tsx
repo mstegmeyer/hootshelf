@@ -7,6 +7,7 @@ import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 import { Card } from "./card.tsx";
 import {
   formatGoalPace,
+  formatGoalPlan,
   formatGoalProgress,
   goalActualPercent,
   goalPercent,
@@ -49,7 +50,8 @@ function TargetRow({
   const { t } = useTranslation("statistics");
   const format = useFormat();
   const progress = formatGoalProgress(kind, item, t, format.number);
-  const paceText = formatGoalPace(item.pace, t, format.number);
+  const paceText = formatGoalPace(kind, item.pace, t, format.number);
+  const planText = formatGoalPlan(kind, item, t, format.number);
   const symbol = paceSymbol(item.pace.status);
   const actualPercent = goalActualPercent(item);
   const barWidth = goalPercent(item);
@@ -99,6 +101,7 @@ function TargetRow({
           ]}
         />
       </View>
+      {planText && <Text style={styles.planText}>{planText}</Text>}
     </View>
   );
 }
@@ -271,6 +274,11 @@ const themedStyles = themed((colors) =>
       borderRadius: 5,
       backgroundColor: colors.border,
       overflow: "hidden",
+    },
+    planText: {
+      fontSize: 12,
+      lineHeight: 16,
+      color: colors.inkMuted,
     },
     fill: {
       height: 10,

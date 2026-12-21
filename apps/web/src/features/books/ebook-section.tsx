@@ -10,6 +10,7 @@ import {
 } from "../../components/ui/dialog";
 import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
+import { fileName } from "../../lib/file-name";
 import { useFormat } from "../../lib/format";
 import { isReadableEpub } from "../reader/queries";
 import { ReadButton } from "../reader/read-button";
@@ -217,8 +218,11 @@ function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
             size: format.fileSize(file.size),
           })}
         </span>
-        <span className="text-[13px] text-ink-muted leading-[18px] [overflow-wrap:anywhere]">
-          {file.path}
+        <span
+          title={file.path}
+          className="text-[13px] text-ink-muted leading-[18px] [overflow-wrap:anywhere]"
+        >
+          {fileName(file.path)}
         </span>
         {file.missing && (
           <span className="font-medium text-[13px] text-danger leading-[18px]">

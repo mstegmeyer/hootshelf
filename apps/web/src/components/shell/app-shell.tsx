@@ -5,6 +5,7 @@ import {
   useSearch,
 } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import {
   backMs,
   forwardMs,
@@ -76,6 +77,7 @@ function useShortcuts(enabled: boolean) {
 }
 
 function Shell() {
+  const { t } = useTranslation();
   const { playing } = usePlayer();
   const isReader = Boolean(
     useMatch({ from: "/_app/read/$fileId", shouldThrow: false }),
@@ -95,6 +97,12 @@ function Shell() {
 
   return (
     <div className="min-h-dvh md:flex">
+      <a
+        href="#main"
+        className="sr-only no-underline focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:font-medium focus:text-sm focus:shadow-lg"
+      >
+        {t("nav.skipToContent")}
+      </a>
       {/* Where the page scrolls under the status bar, keep it readable. */}
       <div
         aria-hidden
@@ -104,8 +112,10 @@ function Shell() {
         <Sidebar />
       </aside>
       <main
+        id="main"
+        tabIndex={-1}
         className={cn(
-          "min-w-0 flex-1 px-4 pt-[max(env(safe-area-inset-top),16px)] md:px-10 md:pt-8",
+          "min-w-0 flex-1 px-4 pt-[max(env(safe-area-inset-top),16px)] outline-none md:px-10 md:pt-8",
           playing ? "pb-44 md:pb-28" : "pb-28 md:pb-12",
         )}
       >

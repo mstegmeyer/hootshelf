@@ -37,3 +37,26 @@ export function latestOf<T extends Reached & { date: string }>(
     return order > 0 ? entry : latest;
   }, undefined);
 }
+
+/**
+ * The entry that stays the latest when `entry` is logged next to `entries`:
+ * one on a later day, or further into the book on the same day. Undefined
+ * when the new entry becomes the latest or equals the one that is.
+ */
+export function outrankedBy<T extends Reached & { date: string }>(
+  entries: readonly T[],
+  entry: Reached & { date: string },
+  book: Totals,
+): T | undefined {
+  const latest = latestOf<Reached & { date: string }>(
+    [...entries, entry],
+    book,
+  );
+  if (latest === entry) return undefined;
+  const found = latest as T;
+  const same =
+    found.date === entry.date &&
+    found.page === entry.page &&
+    found.time === entry.time;
+  return same ? undefined : found;
+}

@@ -14,6 +14,7 @@ import {
   completeDuration,
   completePageCount,
   currentReading,
+  deleteEntry,
   endsBeforeStart,
   findBook,
   highestPage,
@@ -22,6 +23,7 @@ import {
   isSeen,
   lentAmong,
   noReview,
+  ownEntry,
   progressOf,
   readingOwner,
   totalsFor,
@@ -495,6 +497,15 @@ function applyGoal(db: LocalDb, { intent, userId }: Of<"goal">) {
     .run();
 }
 
+function applyRemoveProgress(
+  db: LocalDb,
+  { intent, refs, userId }: Of<"removeProgress">,
+) {
+  const found = findBook(db, refs.bookId);
+  const entry = found && ownEntry(db, userId, found.id, intent.id);
+  if (found && entry) deleteEntry(db, userId, found, entry);
+}
+
 /** Applies a queued change to the local copy as the server would. */
 export function applyChange(db: LocalDb, change: Change) {
   switch (change.kind) {
@@ -520,6 +531,8 @@ export function applyChange(db: LocalDb, change: Change) {
       return applyGoal(db, change);
     case "editLoan":
       return applyEditLoan(db, change);
+    case "removeProgress":
+      return applyRemoveProgress(db, change);
     default: {
       const unhandled: never = change;
       return unhandled;

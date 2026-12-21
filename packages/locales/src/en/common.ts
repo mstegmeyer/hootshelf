@@ -10,6 +10,7 @@ const common = {
     loans: "Loans",
     locations: "Locations",
     addBook: "Add book",
+    skipToContent: "Skip to content",
   },
   account: {
     menu: "Account: {{name}}",
@@ -34,6 +35,7 @@ const common = {
     close: "Close",
     chooseFile: "Choose file",
     noFileChosen: "No file chosen",
+    required: "Required",
   },
   discard: {
     title: "Discard what you typed?",
