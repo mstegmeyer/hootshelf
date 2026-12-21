@@ -99,11 +99,27 @@ export default {
       want: "Möchte ich lesen",
       abandoned: "Abgebrochen",
     },
+    notices: {
+      skipped_one:
+        "{{count}} Zeile in der Datei hat keinen Titel und wurde ausgelassen.",
+      skipped_other:
+        "{{count}} Zeilen in der Datei haben keinen Titel und wurden ausgelassen.",
+      repeated_one: "{{count}} Buch kommt mehrfach in der Datei vor.",
+      repeated_other: "{{count}} Bücher kommen mehrfach in der Datei vor.",
+      unreadable_one:
+        "{{count}} Eintrag hat ein Datum, eine Seitenzahl oder eine Bewertung, die nicht gelesen werden konnte.",
+      unreadable_other:
+        "{{count}} Einträge haben ein Datum, eine Seitenzahl oder eine Bewertung, die nicht gelesen werden konnte.",
+    },
+    hints: {
+      repeated: "Dasselbe Buch wie in Zeile {{line}} der Datei",
+      dates: "Datum nicht lesbar",
+      pages: "Seitenzahl nicht lesbar",
+      rating: "Bewertung nicht lesbar",
+    },
+    fromReading: "Leseverlauf importieren",
     columns: {
       book: "Buch",
-      status: "Status",
-      dates: "Daten",
-      rating: "Bewertung",
       match: "Zuordnung",
       action: "Aktion",
     },

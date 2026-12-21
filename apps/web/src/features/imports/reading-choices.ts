@@ -1,3 +1,4 @@
+import { fold } from "@hootshelf/core";
 import type {
   ApplyRowDecision,
   ReadingImportPreview,
@@ -113,4 +114,34 @@ export function selectedImportCount(
     if (resolvedAction(row, overrides) !== "skip") count += 1;
   }
   return count;
+}
+
+/**
+ * Rows that repeat an earlier row of the file (a shared ISBN, or the same
+ * title and first author), keyed by row index with the earlier row's line.
+ */
+export function repeatedRows(
+  rows: readonly ReadingImportRow[],
+): Map<number, number> {
+  const firstLineByKey = new Map<string, number>();
+  const repeats = new Map<number, number>();
+  for (const row of rows) {
+    const keys = [
+      ...row.isbns.map((isbn) => `isbn:${isbn}`),
+      `title:${fold(row.title.trim())}|${fold(row.authors[0] ?? "")}`,
+    ];
+    const earlier = keys
+      .map((key) => firstLineByKey.get(key))
+      .find((line) => line !== undefined);
+    if (earlier !== undefined) repeats.set(row.index, earlier);
+    for (const key of keys) {
+      if (!firstLineByKey.has(key)) firstLineByKey.set(key, row.line);
+    }
+  }
+  return repeats;
+}
+
+/** Number of rows with a cell that had text but could not be read. */
+export function unreadableCount(rows: readonly ReadingImportRow[]): number {
+  return rows.filter((row) => row.unreadable.length > 0).length;
 }

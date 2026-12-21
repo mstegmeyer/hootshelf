@@ -5,9 +5,11 @@ import {
   filterCounts,
   filterRows,
   mergeLookupBatch,
+  repeatedRows,
   resolvedAction,
   rowBucket,
   selectedImportCount,
+  unreadableCount,
 } from "./reading-choices";
 import type { ReadingImportPreview, ReadingImportRow } from "./reading-queries";
 
@@ -27,6 +29,7 @@ const makeRow = (
   endedOn: "2024-01-01",
   rating: 4,
   note: null,
+  unreadable: [],
   match: null,
   candidate: null,
   lookupState: "pending",
@@ -118,6 +121,7 @@ describe("reading-choices", () => {
       source: "goodreads",
       createdAt: 1000,
       rows: [matchedRow, makeRow(1, { lookupState: "pending" })],
+      skippedRows: 0,
       pendingLookups: 1,
     };
 
@@ -134,5 +138,30 @@ describe("reading-choices", () => {
       { index: 0, action: "skip" },
       { index: 1, action: "create" },
     ]);
+  });
+
+  it("flags a book that repeats an earlier row by ISBN or title and author", () => {
+    const rows = [
+      makeRow(0, { line: 1, title: "Dune", isbns: ["9780441013593"] }),
+      makeRow(1, { line: 2, title: "Piranesi", authors: ["Susanna Clarke"] }),
+      makeRow(2, {
+        line: 3,
+        title: "Dune (Special)",
+        isbns: ["9780441013593"],
+      }),
+      makeRow(3, { line: 4, title: " PIRANÉSI ", authors: ["susanna clarke"] }),
+      makeRow(4, { line: 5, title: "Piranesi", authors: ["Someone Else"] }),
+    ];
+    expect(repeatedRows(rows)).toEqual(
+      new Map([
+        [2, 1],
+        [3, 2],
+      ]),
+    );
+  });
+
+  it("counts rows with unreadable cells", () => {
+    const rows = [makeRow(0), makeRow(1, { unreadable: ["dates", "rating"] })];
+    expect(unreadableCount(rows)).toBe(1);
   });
 });

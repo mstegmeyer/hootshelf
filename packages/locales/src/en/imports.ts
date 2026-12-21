@@ -93,11 +93,26 @@ const imports = {
       want: "Want to read",
       abandoned: "Abandoned",
     },
+    notices: {
+      skipped_one: "{{count}} row in the file has no title and was left out.",
+      skipped_other:
+        "{{count}} rows in the file have no title and were left out.",
+      repeated_one: "{{count}} book appears more than once in the file.",
+      repeated_other: "{{count}} books appear more than once in the file.",
+      unreadable_one:
+        "{{count}} entry has a date, page count or rating that could not be read.",
+      unreadable_other:
+        "{{count}} entries have a date, page count or rating that could not be read.",
+    },
+    hints: {
+      repeated: "Same book as line {{line}} of the file",
+      dates: "Date could not be read",
+      pages: "Page count could not be read",
+      rating: "Rating could not be read",
+    },
+    fromReading: "Import reading history",
     columns: {
       book: "Book",
-      status: "Status",
-      dates: "Dates",
-      rating: "Rating",
       match: "Match",
       action: "Action",
     },

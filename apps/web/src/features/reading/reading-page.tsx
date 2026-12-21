@@ -66,6 +66,7 @@ const textButton =
 export function ReadingPage() {
   const { t } = useTranslation("reading");
   const { t: tStats } = useTranslation("statistics");
+  const { t: tImports } = useTranslation("imports");
   const format = useFormat();
   useDocumentTitle(t("title"));
   const isDesktop = useDesktop();
@@ -102,15 +103,23 @@ export function ReadingPage() {
             : undefined
         }
         actions={
-          <Link
-            {...addOutside}
-            className={cn(
-              buttonVariants({ variant: "secondary" }),
-              "max-md:hidden",
-            )}
-          >
-            {t("addOutside")}
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/reading-import"
+              className={buttonVariants({ variant: "ghost" })}
+            >
+              {tImports("readingHistory.fromReading")}
+            </Link>
+            <Link
+              {...addOutside}
+              className={cn(
+                buttonVariants({ variant: "secondary" }),
+                "max-md:hidden",
+              )}
+            >
+              {t("addOutside")}
+            </Link>
+          </div>
         }
       />
       {stats.data && (
