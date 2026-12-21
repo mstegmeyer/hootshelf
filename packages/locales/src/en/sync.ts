@@ -50,6 +50,7 @@ const sync = {
       removeWith_other: "Removed from the library with {{count}} other books",
       setGoal: "Set the {{year}} reading goal",
       removeGoal: "Removed the {{year}} reading goal",
+      removeProgress: "Removed the entry of {{date}}: {{place}}",
     },
     reasons: {
       copy_lent: "Someone else lent this copy out in the meantime.",

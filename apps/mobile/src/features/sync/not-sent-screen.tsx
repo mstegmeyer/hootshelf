@@ -196,6 +196,14 @@ function attempt(
           : "notSent.attempts.setGoal",
         { year: change.year },
       );
+    case "removeProgress":
+      return t("notSent.attempts.removeProgress", {
+        date: day(change.date),
+        place:
+          change.time === null
+            ? t("reading:page", { page: change.page })
+            : clock(change.time),
+      });
   }
 }
 

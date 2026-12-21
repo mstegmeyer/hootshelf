@@ -1,5 +1,6 @@
 import { createBook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
+import { expectLabelsFit } from "../reading.ts";
 
 test("reading on the book page in German", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("language", "de"));
@@ -21,6 +22,20 @@ test("reading on the book page in German", async ({ page }) => {
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(card).toContainText("Seite 76 von 304");
   await expect(card).toContainText("25 %");
+});
+
+test("every status shows its name in German", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("language", "de"));
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Momo", copy: {} });
+  await page.goto(`/books/${book.id}`);
+
+  await expectLabelsFit(page.getByRole("group", { name: "Lesestatus" }), [
+    "Will ich lesen",
+    "Lese ich",
+    "Gelesen",
+    /Abge.?brochen/,
+  ]);
 });
 
 test("a page beyond the book's length in German", async ({ page }) => {

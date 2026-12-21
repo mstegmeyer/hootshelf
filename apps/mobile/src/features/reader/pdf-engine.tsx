@@ -21,6 +21,9 @@ const noHits: HitPage = {
   supported: false,
 };
 
+/** PDFKit searches a PDF's text, so the reader offers Search for one. */
+export const pdfCanSearch = true;
+
 export function PdfEngine(props: EngineProps) {
   const view = useRef<PdfViewHandle>(null);
   const insets = useSafeAreaInsets();

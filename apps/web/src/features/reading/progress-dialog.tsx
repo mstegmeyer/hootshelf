@@ -1,5 +1,11 @@
-import { clock, percent, todayIso } from "@hootshelf/core";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  clock,
+  fromIsoDate,
+  outrankedBy,
+  percent,
+  todayIso,
+} from "@hootshelf/core";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -16,13 +22,15 @@ import { api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { ProgressBar } from "./progress-bar";
-import { refreshReading } from "./queries";
+import { myReadingQuery, refreshReading } from "./queries";
+import { type ReachedTranslate, reachedText } from "./reached-text";
 import { useConfirmFinished } from "./use-finish";
 
 /**
  * Logs progress on a book, or finishes it: with "I finished the book" or by
  * entering its last page. Offered only while the book is being read, so a
- * finish from here can always go back to reading.
+ * finish from here can always go back to reading. Lists the read-through's
+ * entries, so that a wrong one can be removed and logged again.
  */
 export function ProgressDialog({
   book,
@@ -60,6 +68,29 @@ export function ProgressDialog({
   const [newTime, setNewTime] = useState<number | null>(null);
   const [totalPages, setTotalPages] = useState("");
   const [date, setDate] = useState(todayIso);
+
+  const reading = useQuery({ ...myReadingQuery(book.id), enabled: open });
+  const entries = reading.data?.current?.entries ?? [];
+  const remove = useMutation({
+    mutationFn: (id: string) =>
+      unwrap(
+        api.reading.books[":bookId"].progress[":id"].$delete({
+          param: { bookId: book.id, id },
+        }),
+      ),
+    // Also after a 404: the entry is gone either way.
+    onSettled: () => refreshReading(queryClient),
+  });
+  const place: ReachedTranslate = (key, values) => t(key, values);
+  const placeOf = (entry: { page: number | null; time: number | null }) =>
+    reachedText(
+      {
+        ...entry,
+        pageCount: book.pageCount,
+        duration: book.duration,
+      },
+      place,
+    );
 
   const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
   const save = useMutation({
@@ -106,6 +137,7 @@ export function ProgressDialog({
     setTotalPages("");
     setDate(todayIso());
     save.reset();
+    remove.reset();
   };
 
   const reached = Number(newPage);
@@ -125,6 +157,19 @@ export function ProgressDialog({
   const beyondEnd = inTime && newTime !== null && newTime > duration;
   const unfilled = inTime && newTime === null;
   const timeReached = newTime ?? 0;
+  // A lower page than one already logged that day saves, but does not count.
+  const outranked =
+    date && (inTime ? newTime !== null : newPage !== "")
+      ? outrankedBy(
+          entries,
+          {
+            date,
+            page: inTime ? null : reached,
+            time: inTime ? newTime : null,
+          },
+          { pageCount: pageCount ?? null, duration },
+        )
+      : undefined;
 
   return (
     <Dialog open={open} onOpenChange={openChange}>
@@ -248,12 +293,67 @@ export function ProgressDialog({
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />
+          {outranked && !beyondEnd && !beyondLastPage && (
+            <p className="text-ink-muted text-sm leading-5">
+              {t("progress.outranked", {
+                place: placeOf(outranked),
+                date: format.date(fromIsoDate(outranked.date)),
+              })}
+            </p>
+          )}
+          {entries.length > 0 && (
+            <section
+              aria-labelledby={`${pageId}-entries`}
+              className="flex flex-col gap-2"
+            >
+              <h3
+                id={`${pageId}-entries`}
+                className="font-semibold text-[13px] leading-[18px]"
+              >
+                {t("progress.entries")}
+              </h3>
+              <p className="text-ink-muted text-sm leading-5">
+                {t("progress.entriesHint")}
+              </p>
+              <ul className="flex max-h-48 flex-col divide-y divide-border overflow-y-auto rounded-xl border border-border">
+                {entries.map((entry) => {
+                  const text = placeOf(entry);
+                  const day = format.date(fromIsoDate(entry.date));
+                  return (
+                    <li
+                      key={entry.id}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2"
+                    >
+                      <span className="flex flex-col text-sm leading-5">
+                        <span className="text-ink tabular-nums">{text}</span>
+                        <span className="text-ink-muted">{day}</span>
+                      </span>
+                      <Button
+                        variant="danger"
+                        className="h-9"
+                        aria-label={t("progress.removeEntry", {
+                          place: text,
+                          date: day,
+                        })}
+                        disabled={remove.isPending}
+                        onClick={() => remove.mutate(entry.id)}
+                      >
+                        {t("progress.remove")}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
           <FormError>
             {beyondEnd
               ? t("refused.beyondEnd", { total: format.length(duration) })
               : save.error
                 ? errorMessage(save.error)
-                : undefined}
+                : remove.error
+                  ? errorMessage(remove.error)
+                  : undefined}
           </FormError>
           <DialogFooter>
             <Button

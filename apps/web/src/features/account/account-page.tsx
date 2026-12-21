@@ -185,7 +185,7 @@ function PhoneApp() {
   const { data: session } = useSuspenseQuery(sessionQuery);
   const toast = useToast();
   const inputId = useId();
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const { origin, hostname } = window.location;
   const stores = storeLinks.filter(
     (link): link is { key: typeof link.key; url: string } => link.url !== null,
@@ -216,13 +216,14 @@ function PhoneApp() {
           {t("phoneAddress")}
         </label>
         <div className="flex gap-2">
-          <input
+          <textarea
             ref={input}
             id={inputId}
+            rows={1}
             readOnly
             value={origin}
             onFocus={(event) => event.currentTarget.select()}
-            className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-ground px-3 font-mono text-ink text-sm"
+            className="field-sizing-content min-h-10 min-w-0 flex-1 resize-none break-all rounded-lg border border-border bg-ground px-3 py-2 font-mono text-ink text-sm"
           />
           <Button variant="secondary" onClick={copy} className="shrink-0">
             <Copy aria-hidden size={16} />
@@ -336,7 +337,7 @@ function OpdsAppPasswords() {
   const errorMessage = useErrorMessage();
   const addressId = useId();
   const secretId = useId();
-  const addressInput = useRef<HTMLInputElement>(null);
+  const addressInput = useRef<HTMLTextAreaElement>(null);
   const secretInput = useRef<HTMLInputElement>(null);
   const [createdSecret, setCreatedSecret] = useState<{
     name: string;
@@ -412,13 +413,14 @@ function OpdsAppPasswords() {
           {t("opdsAddress")}
         </label>
         <div className="flex gap-2">
-          <input
+          <textarea
             ref={addressInput}
             id={addressId}
+            rows={1}
             readOnly
             value={opdsUrl}
             onFocus={(event) => event.currentTarget.select()}
-            className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-ground px-3 font-mono text-ink text-sm"
+            className="field-sizing-content min-h-10 min-w-0 flex-1 resize-none break-all rounded-lg border border-border bg-ground px-3 py-2 font-mono text-ink text-sm"
           />
           <Button
             variant="secondary"

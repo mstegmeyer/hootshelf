@@ -268,7 +268,8 @@ export type ChangeKind =
   | "pageCount"
   | "remove"
   | "goal"
-  | "editLoan";
+  | "editLoan"
+  | "removeProgress";
 
 /**
  * Changes made on the phone that the server has not accepted yet, sent in

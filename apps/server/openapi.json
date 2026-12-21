@@ -1966,6 +1966,13 @@
                 "nullable": true,
                 "type": "string"
               },
+              "entries": {
+                "description": "The read-through's progress entries, latest first, as `page` and `time` pick the latest",
+                "items": {
+                  "$ref": "#/components/schemas/ProgressEntry"
+                },
+                "type": "array"
+              },
               "id": {
                 "type": "string"
               },
@@ -2009,7 +2016,8 @@
               "note",
               "createdAt",
               "page",
-              "time"
+              "time",
+              "entries"
             ],
             "type": "object"
           },
@@ -2064,6 +2072,27 @@
           }
         },
         "required": ["current", "earlier", "onWishlist"],
+        "type": "object"
+      },
+      "ProgressEntry": {
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "page": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "time": {
+            "description": "In milliseconds; an entry holds a page or a time",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": ["id", "date", "page", "time"],
         "type": "object"
       },
       "ReadingGoal": {
@@ -2846,7 +2875,7 @@
     }
   },
   "info": {
-    "description": "## Errors\n\nEvery error is `{ \"error\": { \"code\": …, \"message\": … } }`. `code` is one of the values of the `Error` schema and is what a client acts on; `message` is English text for people and may change. Each rule a client may need to tell apart has a code of its own, which the routes' descriptions name. A request that does not match a route's schema gives 400 `validation_failed`, or the code of the rule it breaks where the route names one (such as `invalid_isbn`). Some errors carry more: `bookId` names the book a request ran into, `size` how much of a file the server holds, `page` the highest page logged when a page count would fall below it. A request body may have up to 2 MB, 413 `body_too_large` beyond; the routes that take files name their own limits.\n\n## Days\n\nTimestamps are integer milliseconds. A day is `YYYY-MM-DD` in the calendar of the person making the change. The server keeps no \"today\" of its own, since it may run in another time zone than the household: a request that records a day sends it, and the statistics take the client's `today`. Where the server dates a timestamp itself (books added in the household activity, the CSV export), the client sends its IANA `timeZone`; without it the day is UTC's.\n\n## Adding books\n\nA client learns what the library has before it adds: the ISBN lookup, the catalogue search and an upload's contents give each result's `matches`, the books it may be with what the household has of each. It then sends the one request that does what the user chose: `POST /books` always creates a new book, and adding a copy, a file, a borrowed loan, a reading status or an ISBN to a known book goes through that book's own routes. A 409 there means that the library changed since the lookup.\n\n## Sending a change again\n\nApps that work offline keep changes in a queue and send them once they reach the server, which can mean sending one twice. Five requests are made for this: setting the reading status, recording progress, finishing a book, lending a copy and marking a loan returned. They follow the same rules:\n\n- `id`: a request that creates a row (a read-through, a progress entry, a loan) may name it with a UUID the client made. When the user already has that row where the request would put it, the request changes nothing and answers with the current state. An id that anything else has is refused with 409 `id_taken`.\n- `ifCurrent`: the user's current read-through of the book as the client saw it when the change was made (`{ id, status }`, or null for none). When the change is already applied the request changes nothing; otherwise, when that read-through is no longer current or its status differs, it is refused with 409 `reading_changed`. Progress names its read-through with `readingId` instead, because an entry may arrive after the read-through it belongs to was finished.\n- Marking a loan returned again changes nothing.",
+    "description": "## Errors\n\nEvery error is `{ \"error\": { \"code\": …, \"message\": … } }`. `code` is one of the values of the `Error` schema and is what a client acts on; `message` is English text for people and may change. Each rule a client may need to tell apart has a code of its own, which the routes' descriptions name. A request that does not match a route's schema gives 400 `validation_failed`, or the code of the rule it breaks where the route names one (such as `invalid_isbn`). Some errors carry more: `bookId` names the book a request ran into, `size` how much of a file the server holds, `page` the highest page logged when a page count would fall below it. A request body may have up to 2 MB, 413 `body_too_large` beyond; the routes that take files name their own limits.\n\n## Days\n\nTimestamps are integer milliseconds. A day is `YYYY-MM-DD` in the calendar of the person making the change. The server keeps no \"today\" of its own, since it may run in another time zone than the household: a request that records a day sends it, and the statistics take the client's `today`. Where the server dates a timestamp itself (books added in the household activity, the CSV export), the client sends its IANA `timeZone`; without it the day is UTC's.\n\n## Adding books\n\nA client learns what the library has before it adds: the ISBN lookup, the catalogue search and an upload's contents give each result's `matches`, the books it may be with what the household has of each. It then sends the one request that does what the user chose: `POST /books` always creates a new book, and adding a copy, a file, a borrowed loan, a reading status or an ISBN to a known book goes through that book's own routes. A 409 there means that the library changed since the lookup.\n\n## Sending a change again\n\nApps that work offline keep changes in a queue and send them once they reach the server, which can mean sending one twice. Six requests are made for this: setting the reading status, recording progress, deleting a progress entry, finishing a book, lending a copy and marking a loan returned. They follow the same rules:\n\n- `id`: a request that creates a row (a read-through, a progress entry, a loan) may name it with a UUID the client made. When the user already has that row where the request would put it, the request changes nothing and answers with the current state. An id that anything else has is refused with 409 `id_taken`.\n- `ifCurrent`: the user's current read-through of the book as the client saw it when the change was made (`{ id, status }`, or null for none). When the change is already applied the request changes nothing; otherwise, when that read-through is no longer current or its status differs, it is refused with 409 `reading_changed`. Progress names its read-through with `readingId` instead, because an entry may arrive after the read-through it belongs to was finished.\n- Marking a loan returned again changes nothing.\n- Deleting a progress entry again answers 404 `not_found` and changes nothing; a client takes that as done.",
     "title": "Hootshelf API",
     "version": "1.0"
   },
@@ -6042,7 +6071,7 @@
     },
     "/api/v1/export/library.csv": {
       "get": {
-        "description": "One row per physical copy and per e-book or audiobook file. UTF-8 with BOM, RFC 4180 quoting, English header row. The \"Added\" column and the file name's date are days in `timeZone` (UTC without it).",
+        "description": "One row per physical copy and per e-book or audiobook file. UTF-8 with BOM, RFC 4180 quoting, English header row; genres and formats are named in English. The reading status is the signed-in user's. The \"Added\" column and the file name's date are days in `timeZone` (UTC without it).",
         "parameters": [
           {
             "description": "The client's IANA time zone, such as `Europe/Berlin`, to date timestamps in its calendar; UTC without it",
@@ -6125,7 +6154,7 @@
     },
     "/api/v1/export/reading.csv": {
       "get": {
-        "description": "One row per read-through of the signed-in user. UTF-8 with BOM, RFC 4180 quoting, English header row. The file name's date is today in `timeZone` (UTC without it).",
+        "description": "One row per read-through of the signed-in user. UTF-8 with BOM, RFC 4180 quoting, English header row. The last page and last time (h:mm:ss) columns hold the latest progress entry. The file name's date is today in `timeZone` (UTC without it).",
         "parameters": [
           {
             "description": "The client's IANA time zone, such as `Europe/Berlin`, to date timestamps in its calendar; UTC without it",
@@ -9941,6 +9970,93 @@
           }
         },
         "summary": "Record the page or time reached",
+        "tags": ["Reading"]
+      }
+    },
+    "/api/v1/reading/books/{bookId}/progress/{id}": {
+      "delete": {
+        "description": "One of the signed-in user's entries of the book, of any read-through; correcting an entry is deleting it and recording the right one. The read-through's `page` and `time` then follow the entries left. Deleting the final entry of the current read-through while it is `read` (dated its finish date, on the last page or at the end of the audio) gives it `reading` again, without its finish date and review. An entry that is not one of the user's for this book, or that is gone, is 404 `not_found`: by the rules for sending a change again, a client that sends the deletion twice takes that as done.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReading"
+                }
+              }
+            },
+            "description": "The new state"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Delete a progress entry",
         "tags": ["Reading"]
       }
     },

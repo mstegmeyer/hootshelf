@@ -1,10 +1,21 @@
-import { audiobookOnly, clock, percent, toIsoDate } from "@hootshelf/core";
+import {
+  audiobookOnly,
+  clock,
+  outrankedBy,
+  percent,
+  toIsoDate,
+} from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { getBook } from "../../data/library.ts";
-import { finishBook, logProgress } from "../../data/queue.ts";
+import {
+  finishBook,
+  isRemovableEntry,
+  logProgress,
+  removeProgress,
+} from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
@@ -14,6 +25,7 @@ import { useSession } from "../session/session.ts";
 import {
   Field,
   PrimaryButton,
+  RowButton,
   SecondaryButton,
 } from "../shell/form-controls.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
@@ -24,7 +36,11 @@ import { canSaveProgress, beyondEnd as pastEnd } from "./progress-form.ts";
 import { useReadingRefusal } from "./refusal.ts";
 import { TimeFields } from "./time-fields.tsx";
 
-/** Follows the web's progress dialog: the last page finishes the book too. */
+/**
+ * Follows the web's progress dialog: the last page finishes the book too,
+ * and the read-through's entries are listed so that a wrong one can be
+ * removed, also offline.
+ */
 export function ProgressSheet() {
   const styles = useThemed(themedStyles);
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
@@ -36,6 +52,16 @@ export function ProgressSheet() {
   const current = useLocalData((db) =>
     getMyReading(db, userId, bookId),
   )?.current;
+  const entries = current?.entries ?? [];
+  // The final entry of a finish still waiting has an id only this phone knows.
+  const removable = useLocalData(
+    (db) =>
+      new Set(
+        (getMyReading(db, userId, bookId)?.current?.entries ?? [])
+          .filter((entry) => isRemovableEntry(db, userId, entry.id))
+          .map((entry) => entry.id),
+      ),
+  );
   // As it was when the sheet opened, so saving does not change what it says.
   const [lastPage] = useState(current?.page ?? null);
   const [lastTime] = useState(current?.time ?? null);
@@ -83,6 +109,38 @@ export function ProgressSheet() {
     if (refused) setRefusal(refusalMessage(refused, pageCount, duration));
     else router.back();
   };
+
+  const remove = (progressId: string) => {
+    const refused = saveChange((db, actor) =>
+      removeProgress(db, actor, { bookId, progressId }),
+    );
+    setRefusal(refused ? refusalMessage(refused, pageCount, duration) : null);
+  };
+
+  const placeOf = (entry: { page: number | null; time: number | null }) =>
+    entry.time !== null
+      ? duration
+        ? t("timeOf", { time: clock(entry.time), total: clock(duration) })
+        : clock(entry.time)
+      : book.pageCount
+        ? t("pageOf", { page: entry.page, total: book.pageCount })
+        : t("page", { page: entry.page });
+
+  // A lower page than one already logged that day saves, but does not count.
+  const outranked =
+    !beyondEnd &&
+    !beyondLastPage &&
+    (inTime ? newTime !== null : newPage !== "")
+      ? outrankedBy(
+          entries,
+          {
+            date,
+            page: inTime ? null : reached,
+            time: inTime ? newTime : null,
+          },
+          { pageCount: pageCount ?? null, duration },
+        )
+      : undefined;
 
   return (
     <SheetContent
@@ -196,6 +254,49 @@ export function ProgressSheet() {
         onChange={setDate}
         maximumDate={toIsoDate(new Date())}
       />
+      {outranked ? (
+        <Text style={styles.progressText}>
+          {t("progress.outranked", {
+            place: placeOf(outranked),
+            date: format.day(outranked.date),
+          })}
+        </Text>
+      ) : null}
+      {entries.length > 0 ? (
+        <View style={styles.entries}>
+          <Text style={styles.label} accessibilityRole="header">
+            {t("progress.entries")}
+          </Text>
+          <Text style={styles.progressText}>{t("progress.entriesHint")}</Text>
+          <View style={styles.entryList}>
+            {entries.map((entry, index) => {
+              const place = placeOf(entry);
+              const day = format.day(entry.date);
+              return (
+                <View
+                  key={entry.id}
+                  style={[styles.entry, index > 0 && styles.entryDivided]}
+                >
+                  <View style={styles.entryText}>
+                    <Text style={styles.entryPlace}>{place}</Text>
+                    <Text style={styles.progressText}>{day}</Text>
+                  </View>
+                  {removable.has(entry.id) ? (
+                    <RowButton
+                      label={t("progress.remove")}
+                      accessibilityLabel={t("progress.removeEntry", {
+                        place,
+                        date: day,
+                      })}
+                      onPress={() => remove(entry.id)}
+                    />
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
     </SheetContent>
   );
 }
@@ -234,5 +335,31 @@ const themedStyles = themed((colors) =>
     of: { fontSize: 18, lineHeight: 24, color: colors.inkMuted },
     progress: { gap: 8 },
     progressText: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    entries: { gap: 8 },
+    entryList: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+    entry: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    entryDivided: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+    entryText: { flexShrink: 1 },
+    entryPlace: {
+      fontSize: 15,
+      lineHeight: 20,
+      color: colors.ink,
+      fontVariant: ["tabular-nums"],
+    },
   }),
 );

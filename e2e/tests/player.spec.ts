@@ -118,6 +118,24 @@ test("chapters", async ({ page, audiobookDir }) => {
   await expect(shown(player, "One")).toBeVisible();
 });
 
+test("the seek slider moves ten seconds per arrow key", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, ["long.mp3"]);
+  await page.goto(`/books/${book.id}`);
+  await listen(page);
+  const player = await controls(page);
+  await player.getByRole("button", { name: "Pause" }).click();
+
+  const seek = player.getByRole("slider", { name: "Position in the chapter" });
+  await expect(seek).toBeVisible();
+  const before = Number(await seek.getAttribute("aria-valuenow"));
+  await seek.press("ArrowRight");
+  await expect(seek).toHaveAttribute("aria-valuenow", String(before + 10_000));
+});
+
 test("the speed is remembered", async ({ page, audiobookDir }) => {
   await setUp(page, audiobookDir);
   await listen(page);

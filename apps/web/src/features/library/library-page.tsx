@@ -7,6 +7,7 @@ import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
 import { searchFieldId } from "../../components/shell/shortcuts";
 import { Button } from "../../components/ui/button";
+import { LoadMore } from "../../components/ui/load-more";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useDesktop } from "../../lib/use-desktop";
@@ -229,10 +230,15 @@ export function LibraryPage() {
 
       <div ref={sentinel} />
       {items.length > 0 && (
-        <p className="mt-6 text-center text-[13px] text-ink-muted leading-5">
-          {t("shown", { shown: items.length, total })}
-          {hasNextPage && ` · ${t("moreOnScroll")}`}
-        </p>
+        <div className="mt-6 flex flex-col items-center gap-3">
+          <p
+            aria-live="polite"
+            className="text-center text-[13px] text-ink-muted leading-5"
+          >
+            {t("shown", { shown: items.length, total })}
+          </p>
+          <LoadMore list={books}>{t("loadMore")}</LoadMore>
+        </div>
       )}
       {selecting.active && (
         <>

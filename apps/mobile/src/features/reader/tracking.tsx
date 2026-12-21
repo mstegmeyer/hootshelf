@@ -111,6 +111,15 @@ export function useReaderTracking(bookId: string) {
   }, [shown, bookId, t, tReading]);
 }
 
+/** Whether the person is reading the book, when the top bar's "…" has nothing to offer. */
+export function useIsReading(bookId: string): boolean {
+  const userId = useSession().user?.id ?? "";
+  return (
+    useLocalData((db) => getMyReading(db, userId, bookId)?.current?.status) ===
+    "reading"
+  );
+}
+
 /** The top bar's "…" with "Start reading" or "Read again"; nothing while the book is being read. */
 export function StartMenuButton({ palette }: { palette: Palette }): ReactNode {
   const { t } = useTranslation(["reader", "reading", "common"]);

@@ -125,6 +125,7 @@ export default {
     removeLast:
       "Die Datei wird aus dem Bibliotheksordner gelöscht. Es ist das letzte Exemplar oder die letzte Datei des Buchs, es verlässt also die Bibliothek; wenn niemand es gelesen oder ausgeliehen hat, wird es gelöscht.",
     removeSubmit: "Datei löschen",
+    removeFromLibrary: "Aus der Bibliothek löschen",
     removed: "Datei gelöscht",
     missing: "Fehlt im Bibliotheksordner",
     missingTitle: "Fehlende Datei entfernen?",
