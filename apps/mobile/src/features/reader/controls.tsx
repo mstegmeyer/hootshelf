@@ -1,6 +1,6 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { Children, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pressable,
@@ -286,6 +286,8 @@ export function TopBar({
   const { t } = useTranslation("reader");
   const insets = useSafeAreaInsets();
   const largeText = useWindowDimensions().fontScale > largeTextScale;
+  // Buttons that are not shown come as nothing, so an empty capsule is not drawn.
+  const buttons = Children.toArray(children);
   return (
     <View
       style={[
@@ -318,9 +320,9 @@ export function TopBar({
           </Glass>
         )}
       </View>
-      {children ? (
+      {buttons.length > 0 ? (
         <Glass palette={palette} style={styles.capsule}>
-          {children}
+          {buttons}
         </Glass>
       ) : (
         <View style={styles.spacer} />
