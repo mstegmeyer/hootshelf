@@ -339,7 +339,7 @@ function DesktopBar() {
       >
         <Cover book={book} size="spine" />
       </Link>
-      <div className="flex min-w-0 flex-1 flex-col xl:w-56 xl:flex-none">
+      <div className="flex min-w-40 flex-1 flex-col xl:w-56 xl:flex-none">
         <span className="truncate font-semibold text-sm">{book.title}</span>
         <span className="truncate text-ink-muted text-xs">
           <span>{now.name}</span>
