@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Field } from "../../components/ui/field";
+import { FileButton } from "../../components/ui/file-button";
 import { ApiError } from "../../lib/api";
 import { type StagedEbook, stage } from "../uploads/queries";
 import { ebookFingerprint, uploadEbook } from "../uploads/upload";
@@ -34,6 +34,7 @@ export function EbookUpload({
   children: (candidate: Candidate) => ReactNode;
 }) {
   const { t } = useTranslation("books");
+  const [chosen, setChosen] = useState<string>();
   const upload = useChunkedUpload({
     fingerprint: ebookFingerprint,
     upload: uploadEbook,
@@ -49,19 +50,19 @@ export function EbookUpload({
 
   return (
     <div className="flex flex-col gap-5">
-      <Field
+      <FileButton
         label={t("upload.choose")}
         hint={t("upload.hint")}
-        type="file"
         accept={ebookTypes}
         disabled={upload.isPending}
+        fileName={chosen}
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (!file) return;
+          setChosen(file.name);
           onChoose?.();
           upload.mutate(file);
         }}
-        className="h-auto border-0 px-0 py-1 text-[13px]"
       />
       {upload.progress && (
         <UploadProgress
