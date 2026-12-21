@@ -12,6 +12,7 @@ import {
   startFractionFromProgress,
   startTarget,
 } from "./pages.ts";
+import { reachedPercent } from "./percent.ts";
 
 const positions = [
   { href: "text/cover.xhtml", fraction: 0 },
@@ -82,6 +83,17 @@ test("turns a fraction into a page of the library's page count", () => {
     pageAt(1, 2),
   ]).toEqual([1, 212, 480, 480, 1, 12, 2]);
   expect([percentAt(0), percentAt(0.444), percentAt(1)]).toEqual([0, 44, 100]);
+});
+test("gives a page the percent the book page shows for it", () => {
+  for (const pageCount of [1, 7, 44, 404, 1000]) {
+    for (let page = 1; page <= pageCount; page += 1) {
+      const start = (page - 1) / pageCount;
+      expect(percentAt(start, pageCount)).toBe(
+        reachedPercent({ page, time: null }, { pageCount, duration: null }),
+      );
+    }
+  }
+  expect(percentAt(10 / 404, 404)).toBe(3);
 });
 test("finds the chapter by its start", () => {
   const chapters = mapContents(contents, positions);
