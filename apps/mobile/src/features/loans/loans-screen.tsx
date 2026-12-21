@@ -301,7 +301,7 @@ function LoanRow({
       </Pressable>
       {list !== "returned" && (
         <RowButton
-          label={t("returnedShort")}
+          label={t("markReturnedShort")}
           accessibilityLabel={t("markReturned")}
           onPress={() =>
             router.push({ pathname: "/return", params: { loanId: loan.id } })

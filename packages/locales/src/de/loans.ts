@@ -50,10 +50,12 @@ export default {
   markReturned: "Als zurückgegeben markieren",
   returnedFor: "{{title}} als zurückgegeben markieren",
   returnedShort: "Zurückgegeben",
+  markReturnedShort: "Als zurück markieren",
   return: {
     title: "Als zurückgegeben markieren",
     returnedOn: "Zurückgegeben am",
     done: "Als zurückgegeben markiert",
+    undo: "Rückgängig",
   },
   lend: {
     title: "Dieses Buch verleihen",

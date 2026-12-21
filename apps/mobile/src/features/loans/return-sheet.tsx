@@ -3,10 +3,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listLoans } from "../../data/loans.ts";
-import { type RefusalCode, returnLoan } from "../../data/queue.ts";
+import { type RefusalCode, reopenLoan, returnLoan } from "../../data/queue.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { useLoanRefusal } from "./refusal.ts";
 
@@ -27,8 +28,22 @@ export function ReturnSheet() {
     const refused = saveChange((db, actor) =>
       returnLoan(db, actor, { loanId, endedOn }),
     );
-    if (refused) setRefusal(refused);
-    else router.back();
+    if (refused) {
+      setRefusal(refused);
+      return;
+    }
+    router.back();
+    showSnackbar({
+      message: t("return.done"),
+      action: { label: t("return.undo"), onPress: undo },
+    });
+  };
+
+  const undo = () => {
+    const refused = saveChange((db, actor) =>
+      reopenLoan(db, actor, { loanId }),
+    );
+    if (refused) showSnackbar({ message: refusalMessage(refused) });
   };
 
   return (

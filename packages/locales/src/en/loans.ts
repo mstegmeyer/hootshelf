@@ -44,10 +44,12 @@ const loans = {
   markReturned: "Mark returned",
   returnedFor: "Mark {{title}} as returned",
   returnedShort: "Returned",
+  markReturnedShort: "Mark returned",
   return: {
     title: "Mark as returned",
     returnedOn: "Returned on",
     done: "Marked as returned",
+    undo: "Undo",
   },
   lend: {
     title: "Lend this book",
