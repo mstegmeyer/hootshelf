@@ -10,7 +10,11 @@ import {
   Text,
   View,
 } from "react-native";
-import { listMembers, statistics } from "../../data/statistics.ts";
+import {
+  listMembers,
+  statistics,
+  statisticsYears,
+} from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -75,7 +79,7 @@ function StatisticsPage() {
     { id: household, name: t("household") },
   ];
   const name = members.find((member) => member.id === who)?.name;
-  const years = [thisYear, thisYear + 1, ...(stats?.years ?? [])];
+  const years = statisticsYears(thisYear, stats?.years ?? []);
   const isSelf = who !== household && who === userId;
   const collator = new Intl.Collator(i18n.resolvedLanguage);
   const currentMonth = year === thisYear ? today.getMonth() : null;

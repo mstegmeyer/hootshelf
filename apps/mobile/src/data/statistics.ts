@@ -199,6 +199,24 @@ export function finishedInMonth(
 }
 
 /**
+ * The years the Statistics year stepper offers, sorted and without repeats:
+ * this year and next, and every earlier year of data. Data dated after next
+ * year adds no step, so a progress entry logged ahead cannot reach it.
+ */
+export function statisticsYears(
+  thisYear: number,
+  dataYears: readonly number[],
+): number[] {
+  const nextYear = thisYear + 1;
+  const years = new Set([
+    thisYear,
+    nextYear,
+    ...dataYears.filter((year) => year <= nextYear),
+  ]);
+  return [...years].sort((a, b) => a - b);
+}
+
+/**
  * Reading statistics of one user, or of the whole household when `userId` is
  * missing (a book read by two people counts twice); null where the API
  * answers 404. `today` is the phone's, as `YYYY-MM-DD`, as `GET /statistics`
