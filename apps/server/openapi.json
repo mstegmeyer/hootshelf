@@ -11661,7 +11661,7 @@
     },
     "/api/v1/setup": {
       "post": {
-        "description": "Works only while no user exists, 409 `setup_done` after that. Sets the session cookie and returns a bearer token in the `set-auth-token` header.",
+        "description": "Works only while no user exists, 409 `setup_done` after that. A password shorter than 8 characters gives 400 `password_too_short`. Sets the session cookie and returns a bearer token in the `set-auth-token` header.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -13408,7 +13408,7 @@
         "tags": ["Users"]
       },
       "post": {
-        "description": "An email another user has gives 409 `email_taken`.",
+        "description": "An email another user has gives 409 `email_taken`, a password shorter than 8 characters 400 `password_too_short`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -13576,7 +13576,7 @@
     },
     "/api/v1/users/{id}/password": {
       "put": {
-        "description": "Also ends all of the user's sessions.",
+        "description": "Also ends all of the user's sessions. A password shorter than 8 characters gives 400 `password_too_short`.",
         "parameters": [
           {
             "in": "path",

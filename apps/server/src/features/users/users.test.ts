@@ -77,6 +77,33 @@ describe("users", () => {
     expect(bad.status).toBe(400);
   });
 
+  it("answers password_too_short for a short password", async () => {
+    const { request, setupAdmin } = createTestApp();
+    const token = await setupAdmin();
+    const add = await request("/api/v1/users", {
+      method: "POST",
+      token,
+      body: { ...member, password: "short" },
+    });
+    expect(add.status).toBe(400);
+    expect(await add.json()).toMatchObject({
+      error: { code: "password_too_short" },
+    });
+
+    const created = await (
+      await request("/api/v1/users", { method: "POST", token, body: member })
+    ).json();
+    const reset = await request(`/api/v1/users/${created.id}/password`, {
+      method: "PUT",
+      token,
+      body: { password: "short" },
+    });
+    expect(reset.status).toBe(400);
+    expect(await reset.json()).toMatchObject({
+      error: { code: "password_too_short" },
+    });
+  });
+
   it("resets a password and ends the user's sessions", async () => {
     const { request, setupAdmin, signIn } = createTestApp();
     const token = await setupAdmin();

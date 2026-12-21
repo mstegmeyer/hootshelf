@@ -126,11 +126,20 @@ describe("instance", () => {
     const { request } = createTestApp();
     const res = await request("/api/v1/setup", {
       method: "POST",
-      body: { name: "", email: "nope", password: "short" },
+      body: { name: "", email: "nope", password: "long-enough" },
     });
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({
       error: { code: "validation_failed" },
+    });
+
+    const short = await request("/api/v1/setup", {
+      method: "POST",
+      body: { name: "Ada", email: "ada@example.com", password: "short" },
+    });
+    expect(short.status).toBe(400);
+    expect(await short.json()).toMatchObject({
+      error: { code: "password_too_short" },
     });
   });
 

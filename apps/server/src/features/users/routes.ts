@@ -22,7 +22,19 @@ const User = z
   })
   .openapi("User");
 
-export const Password = z.string().min(8).max(128);
+/**
+ * A password a person set. `.min(8)` is what the OpenAPI schema shows; the
+ * refinement names the rule, so that a short one answers 400
+ * `password_too_short` like the account's own password change.
+ */
+export const Password = z
+  .string()
+  .min(8)
+  .max(128)
+  .refine((value) => value.length >= 8, {
+    message: "Password is too short",
+    params: { code: "password_too_short" },
+  });
 
 export const NewUser = z.object({
   name: z.string().trim().min(1).max(100),
@@ -53,7 +65,8 @@ export const usersRoutes = router
       path: "/",
       tags: ["Users"],
       summary: "Create a member",
-      description: "An email another user has gives 409 `email_taken`.",
+      description:
+        "An email another user has gives 409 `email_taken`, a password shorter than 8 characters 400 `password_too_short`.",
       request: {
         body: {
           required: true,
@@ -76,7 +89,8 @@ export const usersRoutes = router
       path: "/{id}/password",
       tags: ["Users"],
       summary: "Reset a user's password",
-      description: "Also ends all of the user's sessions.",
+      description:
+        "Also ends all of the user's sessions. A password shorter than 8 characters gives 400 `password_too_short`.",
       request: {
         params: UserParams,
         body: {

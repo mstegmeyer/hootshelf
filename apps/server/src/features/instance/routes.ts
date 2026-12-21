@@ -122,7 +122,7 @@ export function createInstanceRoutes() {
         tags: ["Instance"],
         summary: "Create the first admin and sign in",
         description:
-          "Works only while no user exists, 409 `setup_done` after that. Sets the session cookie and returns a bearer token in the `set-auth-token` header.",
+          "Works only while no user exists, 409 `setup_done` after that. A password shorter than 8 characters gives 400 `password_too_short`. Sets the session cookie and returns a bearer token in the `set-auth-token` header.",
         request: {
           body: {
             required: true,
