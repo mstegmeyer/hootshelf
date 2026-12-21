@@ -2,7 +2,14 @@ import { clock } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { getBook } from "../../data/library.ts";
 import {
   discardRefused,
@@ -10,6 +17,7 @@ import {
   listRefused,
   listStuck,
   type RefusedChange,
+  retryStuck,
   type StuckChange,
 } from "../../data/queue.ts";
 import { isToday, useFormat } from "../../format.ts";
@@ -18,6 +26,7 @@ import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox } from "../books/section.tsx";
+import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
 import { refresh } from "./refresh.ts";
@@ -107,6 +116,10 @@ function Stuck({ change }: { change: StuckChange }) {
         // The next pull takes back what the change showed.
         refresh();
       }}
+      onTryAgain={() => {
+        retryStuck(localDb, change.id);
+        refresh();
+      }}
     />
   );
 }
@@ -115,13 +128,15 @@ function ChangeCard({
   change,
   reason,
   onDiscard,
+  onTryAgain,
 }: {
   change: RefusedChange;
   reason: string;
   onDiscard: () => void;
+  onTryAgain?: () => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["sync", "reading", "statistics"]);
+  const { t } = useTranslation(["sync", "reading", "statistics", "common"]);
   const format = useFormat();
   const made = isToday(change.queuedAt)
     ? t("notSent.madeToday", { time: format.time(change.queuedAt) })
@@ -132,22 +147,59 @@ function ChangeCard({
       ? t("statistics:goal.dialogTitle", { year: change.year })
       : "";
 
+  const what = attempt(t, format.day, change);
+  const book = change.book;
+  const confirmDiscard = () =>
+    Alert.alert(
+      t("notSent.discardTitle"),
+      t("notSent.discardMessage", { change: `${title}\n${what}` }),
+      [
+        { text: t("common:form.cancel"), style: "cancel" },
+        {
+          text: t("notSent.discard"),
+          style: "destructive",
+          onPress: onDiscard,
+        },
+      ],
+    );
+
   return (
     <View style={styles.card}>
-      <View style={styles.details}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.attempt}>{attempt(t, format.day, change)}</Text>
-        <Text style={styles.made}>{made}</Text>
-      </View>
-      <Text style={styles.reason}>{reason}</Text>
       <Pressable
-        accessibilityRole="button"
-        hitSlop={12}
-        onPress={onDiscard}
-        style={({ pressed }) => [styles.discard, pressed && styles.pressed]}
+        accessibilityRole={book ? "link" : undefined}
+        disabled={!book}
+        onPress={() => {
+          if (!book) return;
+          router.back();
+          openBook("/", book.id);
+        }}
+        style={({ pressed }) => [styles.details, pressed && styles.pressed]}
       >
-        <Text style={styles.discardLabel}>{t("notSent.discard")}</Text>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.attempt}>{what}</Text>
+        <Text style={styles.made}>{made}</Text>
       </Pressable>
+      <Text style={styles.reason}>{reason}</Text>
+      <View style={styles.actions}>
+        {onTryAgain && (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={12}
+            onPress={onTryAgain}
+            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+          >
+            <Text style={styles.tryAgainLabel}>{t("notSent.tryAgain")}</Text>
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={12}
+          onPress={confirmDiscard}
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+        >
+          <Text style={styles.discardLabel}>{t("notSent.discard")}</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -307,8 +359,10 @@ const themedStyles = themed((colors) =>
       fontWeight: "500",
       color: colors.danger,
     },
-    discard: { alignSelf: "flex-end", paddingVertical: 4 },
+    actions: { flexDirection: "row", justifyContent: "flex-end", gap: 24 },
+    action: { paddingVertical: 4 },
     pressed: { opacity: 0.5 },
+    tryAgainLabel: { fontSize: 15, fontWeight: "600", color: colors.accent },
     discardLabel: { fontSize: 15, fontWeight: "600", color: colors.danger },
   }),
 );

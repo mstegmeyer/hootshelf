@@ -1762,6 +1762,25 @@ export function discardRefused(db: LocalDb, id: number) {
 }
 
 /**
+ * Lets the next run try a stuck change again at once, as if it had not failed
+ * yet. A refresh should follow. The change shows as stuck again only after
+ * it fails `stuckAfter` more times.
+ */
+export function retryStuck(db: LocalDb, id: number) {
+  db.update(queuedChange)
+    .set({ failures: 0, lastAttemptAt: null })
+    .where(
+      and(
+        eq(queuedChange.seq, id),
+        eq(queuedChange.state, "waiting"),
+        eq(queuedChange.sending, false),
+      ),
+    )
+    .run();
+  dataChanged();
+}
+
+/**
  * Gives up on a stuck change that no run is sending: it is forgotten, and the
  * waiting changes that build on it are refused. Its effect stays in the copy
  * until the next pull, which brings what it touched as the server has it, so

@@ -30,6 +30,10 @@ const sync = {
     refusedTitle: "Refused",
     done: "Done",
     discard: "Discard",
+    discardTitle: "Discard this change?",
+    discardMessage:
+      "{{change}}\n\nIt will not be sent and cannot be brought back.",
+    tryAgain: "Try again",
     madeToday: "Made today at {{time}}",
     madeOn: "Made {{date}}",
     attempts: {
