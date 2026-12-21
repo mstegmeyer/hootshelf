@@ -12,3 +12,9 @@ export function builtInGenreNamesOf(key: string): string[] {
     (name): name is string => typeof name === "string",
   );
 }
+
+/** The English name of a built-in genre, or the key itself when it has none. */
+export function builtInGenreNameEn(key: string): string {
+  const name = enGenres.builtIn[key as keyof typeof enGenres.builtIn];
+  return typeof name === "string" ? name : key;
+}
