@@ -99,6 +99,96 @@ describe("locations", () => {
     }
   });
 
+  it("keeps names unique among siblings, ignoring case and accents", async () => {
+    const { call, create } = await setup();
+    const home = await create("Home");
+    const lake = await create("Lake house");
+    await create("Shelf", home.id);
+
+    const twice = await call("/locations", "POST", {
+      name: " shélf ",
+      parentId: home.id,
+    });
+    expect(twice.status).toBe(409);
+    expect(twice.body).toMatchObject({ error: { code: "location_exists" } });
+    const top = await call("/locations", "POST", { name: "HOME" });
+    expect(top.status).toBe(409);
+    expect(top.body).toMatchObject({ error: { code: "location_exists" } });
+
+    // The same name under another parent is fine.
+    expect(
+      (await call("/locations", "POST", { name: "Shelf", parentId: lake.id }))
+        .status,
+    ).toBe(201);
+  });
+
+  it("refuses renaming into a taken name but allows recasing its own", async () => {
+    const { call, create } = await setup();
+    const home = await create("Home");
+    const shelf = await create("Shelf", home.id);
+    const rack = await create("Rack", home.id);
+
+    const taken = await call(`/locations/${rack.id}`, "PATCH", {
+      name: "shelf",
+    });
+    expect(taken.status).toBe(409);
+    expect(taken.body).toMatchObject({ error: { code: "location_exists" } });
+
+    const recased = await call(`/locations/${shelf.id}`, "PATCH", {
+      name: "SHELF",
+    });
+    expect(recased.status).toBe(200);
+    expect(recased.body).toMatchObject({ name: "SHELF" });
+  });
+
+  it("refuses moving under a parent that has a child of the same name", async () => {
+    const { call, create, tree } = await setup();
+    const home = await create("Home");
+    const lake = await create("Lake house");
+    await create("Shelf", home.id);
+    const lakeShelf = await create("Shelf", lake.id);
+    const topShelf = await create("Shelf");
+
+    for (const [id, parentId] of [
+      [lakeShelf.id, home.id],
+      [topShelf.id, home.id],
+    ]) {
+      const res = await call(`/locations/${id}`, "PATCH", { parentId });
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({ error: { code: "location_exists" } });
+    }
+    // Moving and renaming together is checked against the new parent.
+    const both = await call(`/locations/${lakeShelf.id}`, "PATCH", {
+      name: "Shelf",
+      parentId: home.id,
+    });
+    expect(both.status).toBe(409);
+    const renamedAway = await call(`/locations/${lakeShelf.id}`, "PATCH", {
+      name: "Rack",
+      parentId: home.id,
+    });
+    expect(renamedAway.status).toBe(200);
+    expect(await tree()).toContain("Home › Rack");
+  });
+
+  it("refuses deleting into a location that has a clashing child", async () => {
+    const { call, create } = await setup();
+    const home = await create("Home");
+    const lake = await create("Lake house");
+    await create("Shelf", lake.id);
+    const old = await create("Old", home.id);
+    await create("shelf", old.id);
+
+    const res = await call(
+      `/locations/${old.id}?moveContentsTo=${lake.id}`,
+      "DELETE",
+    );
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ error: { code: "location_exists" } });
+    // Nothing was moved or deleted.
+    expect((await call(`/locations/${old.id}`, "PATCH", {})).status).toBe(200);
+  });
+
   it("deletes only empty locations", async () => {
     const { call, create } = await setup();
     const home = await create("Home");

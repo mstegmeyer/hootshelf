@@ -35,6 +35,7 @@ export const errorCodes = [
   "duration_from_audiobook",
   "location_not_empty",
   "location_cycle",
+  "location_exists",
   "genre_exists",
   "series_exists",
   "series_not_empty",

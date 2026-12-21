@@ -1013,6 +1013,7 @@
                   "duration_from_audiobook",
                   "location_not_empty",
                   "location_cycle",
+                  "location_exists",
                   "genre_exists",
                   "series_exists",
                   "series_not_empty",
@@ -6751,7 +6752,7 @@
         "tags": ["Genres"]
       },
       "post": {
-        "description": "A name another added or renamed genre has, ignoring case and accents, gives 409 `genre_exists`.",
+        "description": "A name another added or renamed genre has, or a built-in genre that was not renamed has in any language (English or German), ignoring case and accents, gives 409 `genre_exists`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -6908,7 +6909,7 @@
         "tags": ["Genres"]
       },
       "patch": {
-        "description": "A renamed built-in genre keeps its `key`. A name another added or renamed genre has, ignoring case and accents, gives 409 `genre_exists`.",
+        "description": "A renamed built-in genre keeps its `key`. A name another added or renamed genre has, or a built-in genre that was not renamed has in any language (English or German), ignoring case and accents, gives 409 `genre_exists`.",
         "parameters": [
           {
             "in": "path",
@@ -8569,7 +8570,7 @@
         "tags": ["Locations"]
       },
       "post": {
-        "description": "An unknown `parentId` gives 400 `bad_request`.",
+        "description": "An unknown `parentId` gives 400 `bad_request`; a name another location under the same parent has, ignoring case and accents, 409 `location_exists`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8660,7 +8661,7 @@
     },
     "/api/v1/locations/{id}": {
       "delete": {
-        "description": "Without `moveContentsTo` the location must be empty: 409 `location_not_empty` while copies or other locations are inside. With it, the copies (lent ones too) and the locations directly inside move there first, in the same step: to another location, or with `nowhere` the copies become unplaced and the locations top-level. An unknown target gives 404 `not_found`, the location itself or one inside it 409 `location_cycle`.",
+        "description": "Without `moveContentsTo` the location must be empty: 409 `location_not_empty` while copies or other locations are inside. With it, the copies (lent ones too) and the locations directly inside move there first, in the same step: to another location, or with `nowhere` the copies become unplaced and the locations top-level. An unknown target gives 404 `not_found`, the location itself or one inside it 409 `location_cycle`. A location inside that has the name of one already in the target gives 409 `location_exists`.",
         "parameters": [
           {
             "in": "path",
@@ -8741,7 +8742,7 @@
         "tags": ["Locations"]
       },
       "patch": {
-        "description": "An unknown `parentId` gives 400 `bad_request`; moving a location inside itself 409 `location_cycle`.",
+        "description": "An unknown `parentId` gives 400 `bad_request`; moving a location inside itself 409 `location_cycle`. A name another location under the (new) parent has, ignoring case and accents, gives 409 `location_exists`, so renaming into a taken name and moving under a parent that has a child of the same name are both refused.",
         "parameters": [
           {
             "in": "path",
