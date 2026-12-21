@@ -207,9 +207,10 @@ const measureTimeoutMs = 300;
 
 /**
  * Shrinks the title until its longest word fits on a line, as the web does,
- * down to a floor, and ends it in an ellipsis after `maxLines`. Words are
- * never broken: a cut wherever the cover ends leaves fragments like
- * "Buddenbrook" + "s". A title whose measurement never arrives shows anyway.
+ * down to a floor, and ends it in an ellipsis after `maxLines`. Above the
+ * floor words are never broken: a cut wherever the cover ends leaves
+ * fragments like "Buddenbrook" + "s". A title whose measurement never
+ * arrives shows anyway.
  */
 function FittedTitle({
   title,
@@ -235,9 +236,10 @@ function FittedTitle({
   const { maxLines, ...textFont } = font;
 
   useEffect(() => {
+    if (widest !== undefined) return;
     const timer = setTimeout(() => setGaveUp(title), measureTimeoutMs);
     return () => clearTimeout(timer);
-  }, [title]);
+  }, [title, widest]);
 
   return (
     <>
