@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogTrigger,
 } from "../../components/ui/dialog";
+import { useToast } from "../../components/ui/toast";
 import { useFormat } from "../../lib/format";
 import { FormatIcon } from "../books/format-icon";
 import {
@@ -79,6 +80,7 @@ export function AddAudiobookDialog({
   const { t } = useTranslation(["audiobooks", "common"]);
   const queryClient = useQueryClient();
   const player = usePlayer();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const replacing = audiobookOf(book) !== undefined;
   const [staged, setStaged] = useState<StagedAudiobook>();
@@ -92,6 +94,7 @@ export function AddAudiobookDialog({
         await player.close();
         if (wasPlaying) void player.open(book, attached.id);
       }
+      toast({ message: t(replace ? "add.replaced" : "add.added") });
       await refreshCatalogue(queryClient);
       close(false);
     },

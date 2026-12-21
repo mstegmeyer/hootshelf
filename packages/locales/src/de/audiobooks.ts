@@ -31,6 +31,8 @@ export default {
     replaceTitle: "Das Hörbuch ersetzen?",
     replaceText:
       "Dieses Buch hat schon ein Hörbuch. Beim Ersetzen werden seine Dateien gelöscht; deine Stelle bleibt erhalten.",
+    added: "Hörbuch hinzugefügt",
+    replaced: "Hörbuch ersetzt",
   },
   downloads: {
     row: "Hörbuch · {{size}}",

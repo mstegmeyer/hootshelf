@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { buildEpub, buildPdf } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook } from "../catalogue.ts";
 import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
-import { dismissToast } from "../toast.ts";
+import { dismissToast, toasts } from "../toast.ts";
 
 // EPUBs and PDFs are built in code; the metadata stub knows 9780140328721
 // as "Fantastic Mr. Fox".
@@ -204,6 +204,8 @@ test("attaching a PDF to a book on its page", async ({ page }) => {
     section.getByText("Eliot, George/Middlemarch.pdf"),
   ).toBeVisible();
   await expect(section.getByText(/^PDF · /)).toBeVisible();
+  await expect(toasts(page)).toContainText("Added the PDF file");
+  await dismissToast(page);
 
   // Another PDF asks before it replaces the first.
   const again = page.waitForEvent("filechooser");
@@ -215,6 +217,7 @@ test("attaching a PDF to a book on its page", async ({ page }) => {
   await replace.getByRole("button", { name: "Replace the file" }).click();
   await expect(replace).toBeHidden();
   await expect(section.getByRole("listitem")).toHaveCount(1);
+  await expect(toasts(page)).toContainText("Replaced the PDF file");
 });
 
 test("an EPUB with the ISBN of a wishlist book moves it into the library", async ({
