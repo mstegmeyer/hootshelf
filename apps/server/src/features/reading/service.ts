@@ -33,6 +33,7 @@ import {
   isOwned,
   updateBook,
 } from "../books/service.ts";
+import { addedDay } from "./added-day.ts";
 import { latestEntry } from "./share.ts";
 
 /** The statuses a user picks directly; "read" is set by finishing. */
@@ -910,7 +911,7 @@ function isActivityKind(value: string): value is ActivityKind {
   return value in kindRank;
 }
 
-const activityCte = sql`
+const activityCte = (day: SQL) => sql`
   with activity as (
     select
       "reading"."id" as "id",
@@ -961,10 +962,10 @@ const activityCte = sql`
     union all
 
     select
-      "book"."created_by" || ':' || strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch') as "id",
+      "book"."created_by" || ':' || ${day} as "id",
       'added' as "kind",
       1 as "kind_rank",
-      strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch') as "day",
+      ${day} as "day",
       max("book"."created_at") as "at",
       "book"."created_by" as "user_id",
       null as "book_id",
@@ -973,7 +974,7 @@ const activityCte = sql`
       null as "note"
     from "book"
     where "book"."created_by" is not null
-    group by "book"."created_by", strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch')
+    group by "book"."created_by", ${day}
   )
 `;
 
@@ -995,7 +996,7 @@ type ActivityRow = {
   note: string | null;
 };
 
-function addedBooksFor(db: Db, userId: string, day: string) {
+function addedBooksFor(db: Db, userId: string, day: string, dayOf: SQL) {
   return db
     .select({
       id: book.id,
@@ -1004,12 +1005,7 @@ function addedBooksFor(db: Db, userId: string, day: string) {
       coverPath: book.coverPath,
     })
     .from(book)
-    .where(
-      and(
-        eq(book.createdBy, userId),
-        sql`strftime('%Y-%m-%d', ${book.createdAt} / 1000, 'unixepoch') = ${day}`,
-      ),
-    )
+    .where(and(eq(book.createdBy, userId), sql`${dayOf} = ${day}`))
     .orderBy(desc(book.createdAt), desc(book.id))
     .limit(addedPreviewLimit)
     .all()
@@ -1029,8 +1025,9 @@ function addedBooksFor(db: Db, userId: string, day: string) {
 export function listHouseholdActivity(
   db: Db,
   userId: string,
-  { cursor, limit }: PageQuery,
+  { cursor, limit, timeZone }: PageQuery & { timeZone?: string },
 ) {
+  const day = addedDay(db, timeZone);
   let after = sql``;
   if (cursor) {
     const [day, kind, id] = decodeCursor(cursor, [
@@ -1046,10 +1043,10 @@ export function listHouseholdActivity(
   }
   const total =
     db.get<{ n: number }>(
-      sql`${activityCte} select count(*) as "n" from activity`,
+      sql`${activityCte(day)} select count(*) as "n" from activity`,
     )?.n ?? 0;
   const rows = db.all<ActivityRow>(sql`
-    ${activityCte}
+    ${activityCte(day)}
     select
       "a"."id" as "id",
       "a"."kind" as "kind",
@@ -1076,7 +1073,7 @@ export function listHouseholdActivity(
     items: page.items.map((row) => {
       const books =
         row.kind === "added"
-          ? addedBooksFor(db, row.userId, row.day)
+          ? addedBooksFor(db, row.userId, row.day, day)
           : [
               {
                 id: row.bookId ?? "",

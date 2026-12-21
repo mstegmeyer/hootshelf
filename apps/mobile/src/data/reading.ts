@@ -3,6 +3,7 @@
 // rules mirror apps/server/src/features/reading/service.ts; the parity tests
 // in reading.test.ts compare the two.
 
+import { zoneShifts } from "@hootshelf/core";
 import {
   and,
   asc,
@@ -327,14 +328,50 @@ type AddedPreviewRow = {
 };
 
 /**
+ * `"book"."created_at"` as a `YYYY-MM-DD` day in the client's time zone
+ * (UTC without one), mirroring `addedDay` in
+ * apps/server/src/features/reading/added-day.ts.
+ */
+function addedDay(db: LocalDb, timeZone: string | undefined): SQL {
+  const range = timeZone
+    ? db.get<{ from: number | null; to: number | null }>(sql`
+        select min("created_at") as "from", max("created_at") as "to"
+        from "book" where "created_by" is not null
+      `)
+    : undefined;
+  const shifts = zoneShifts(timeZone, range?.from ?? 0, range?.to ?? 0);
+  const number = (value: number) => sql.raw(String(Math.trunc(value)));
+  const last = shifts.at(-1)?.offset ?? 0;
+  const offset =
+    shifts.length === 1
+      ? number(last)
+      : sql`case ${sql.join(
+          shifts.flatMap(({ offset, until }) =>
+            until === null
+              ? []
+              : [
+                  sql`when "book"."created_at" < ${number(until)} then ${number(offset)}`,
+                ],
+          ),
+          sql` `,
+        )} else ${number(last)} end`;
+  return last === 0 && shifts.length === 1
+    ? sql`strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch')`
+    : sql`strftime('%Y-%m-%d', ("book"."created_at" + ${offset}) / 1000, 'unixepoch')`;
+}
+
+/**
  * Household reading activity (started, finished, abandoned, added), newest
  * first, mirroring `GET /reading/household/activity`. Multiple books added by
- * the same person on the same day are grouped into one event.
+ * the same person on the same day (in `timeZone`, UTC without it) are grouped
+ * into one event.
  */
 export function listHouseholdActivity(
   db: LocalDb,
   userId: string,
+  timeZone?: string,
 ): HouseholdActivity {
+  const day = addedDay(db, timeZone);
   const rows = db.all<ActivityRow>(sql`
     with activity as (
       select
@@ -386,10 +423,10 @@ export function listHouseholdActivity(
       union all
 
       select
-        "book"."created_by" || ':' || strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch') as "id",
+        "book"."created_by" || ':' || ${day} as "id",
         'added' as "kind",
         1 as "kind_rank",
-        strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch') as "day",
+        ${day} as "day",
         max("book"."created_at") as "at",
         "book"."created_by" as "user_id",
         null as "book_id",
@@ -398,7 +435,7 @@ export function listHouseholdActivity(
         null as "note"
       from "book"
       where "book"."created_by" is not null
-      group by "book"."created_by", strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch')
+      group by "book"."created_by", ${day}
     )
     select
       "a"."id" as "id",
@@ -424,13 +461,13 @@ export function listHouseholdActivity(
     with ranked as (
       select
         "book"."created_by" as "userId",
-        strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch') as "day",
+        ${day} as "day",
         "book"."id" as "id",
         "book"."title" as "title",
         "book"."authors" as "authors",
         "book"."cover_path" as "coverPath",
         row_number() over (
-          partition by "book"."created_by", strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch')
+          partition by "book"."created_by", ${day}
           order by "book"."created_at" desc, "book"."id" desc
         ) as "rn"
       from "book"
