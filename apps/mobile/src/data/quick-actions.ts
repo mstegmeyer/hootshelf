@@ -1,10 +1,11 @@
-import { asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { opensHere } from "./downloads.ts";
 import {
   book,
   bookFile,
   download,
   type LocalDb,
+  reading,
   readingPosition,
 } from "./schema.ts";
 
@@ -37,10 +38,23 @@ export type QuickActionItem = {
 const SCHEME = "hootshelf://";
 
 /**
- * The audiobook last listened to and the e-book last read among files kept on
- * the device. Copy-protected EPUBs and declined downloads are ignored.
+ * The audiobook last listened to and the e-book to continue among files kept
+ * on the device. Copy-protected EPUBs and declined downloads are ignored. The
+ * e-book is the newest-read one of the books `userId` is reading now (status
+ * "reading", as the widget's rule); when there is none, the newest-read one.
  */
-export function quickActionTargets(db: LocalDb): QuickActionTargets {
+export function quickActionTargets(
+  db: LocalDb,
+  userId: string,
+): QuickActionTargets {
+  const beingRead = new Set(
+    db
+      .select({ bookId: reading.bookId })
+      .from(reading)
+      .where(and(eq(reading.userId, userId), eq(reading.status, "reading")))
+      .all()
+      .map((row) => row.bookId),
+  );
   const rows = db
     .select({
       bookId: book.id,
@@ -58,7 +72,8 @@ export function quickActionTargets(db: LocalDb): QuickActionTargets {
     .all();
 
   let listening: QuickActionTarget | null = null;
-  let reading: QuickActionTarget | null = null;
+  let readingNow: QuickActionTarget | null = null;
+  let lastOpened: QuickActionTarget | null = null;
   for (const row of rows) {
     if (row.format === "audio") {
       listening ??= {
@@ -67,15 +82,17 @@ export function quickActionTargets(db: LocalDb): QuickActionTargets {
         title: row.title,
       };
     } else if (opensHere(row)) {
-      reading ??= {
+      const target = {
         bookId: row.bookId,
         fileId: row.fileId,
         title: row.title,
       };
+      if (beingRead.has(row.bookId)) readingNow ??= target;
+      else lastOpened ??= target;
     }
-    if (listening && reading) break;
+    if (listening && readingNow) break;
   }
-  return { listening, reading };
+  return { listening, reading: readingNow ?? lastOpened };
 }
 
 export function fileRouteUrl(
