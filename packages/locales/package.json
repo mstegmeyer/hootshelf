@@ -13,7 +13,7 @@
   "devDependencies": {
     "@hootshelf/core": "workspace:*",
     "@types/node": "26.6.12",
-    "i18next": "27.2.11",
+    "i18next": "27.2.14",
     "vitest": "5.1.2"
   }
 }
