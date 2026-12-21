@@ -5,6 +5,7 @@ import {
   matchesToChoose,
   replacesExistingFile,
 } from "@hootshelf/core";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Tabs } from "radix-ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -38,7 +39,7 @@ import { EbookUpload } from "./add-book-upload";
 import { BookForm, useBookErrorMessage } from "./book-form";
 import { CopyFormatSelect } from "./copy-dialogs";
 import { OwnershipFieldset, type OwnershipKind } from "./ownership";
-import type { BookMatch, Candidate } from "./queries";
+import { type BookMatch, bookQuery, type Candidate } from "./queries";
 
 type Tab = "isbn" | "search" | "manual" | "upload";
 type Intent = "add" | "next";
@@ -459,6 +460,7 @@ function CandidateActions({
 }) {
   const { t } = useTranslation("books");
   const { t: tAudiobooks } = useTranslation("audiobooks");
+  const format = useFormat();
   const choices = matchesToChoose(matches);
   const [selectedId, setSelectedId] = useState<string | null>(
     () => choices[0]?.book.id ?? null,
@@ -474,6 +476,30 @@ function CandidateActions({
     selectedMatch !== null &&
     file !== undefined &&
     replacesExistingFile(selectedMatch, planFileOf(file));
+  const replaced = useQuery({
+    ...bookQuery(selectedMatch?.book.id ?? ""),
+    enabled: replacesFile,
+  }).data?.files.find(
+    (existing) => existing.format === (file && planFileOf(file).format),
+  );
+  const factsOf = ({
+    format: fileFormat,
+    size,
+    tracks,
+  }: {
+    format?: string;
+    size: number;
+    tracks?: number | null;
+  }) =>
+    fileFormat === "audio" || (!fileFormat && tracks != null)
+      ? t("upload.audiobookFacts", {
+          tracks: tAudiobooks("file.tracks", { count: tracks ?? 0 }),
+          size: format.fileSize(size),
+        })
+      : t("upload.fileFacts", {
+          format: (fileFormat ?? "").toUpperCase(),
+          size: format.fileSize(size),
+        });
   const readingKept = hasReadingUnchanged(selectedMatch, flow.ownership, file);
   const nothingToAdd =
     selectedMatch !== null &&
@@ -483,7 +509,9 @@ function CandidateActions({
   const submitLabel = !selectedMatch
     ? t("add.submit")
     : replacesFile
-      ? t("upload.replace")
+      ? file?.kind === "audiobook"
+        ? t("upload.replaceAudiobook")
+        : t("upload.replaceEbook")
       : isExactIsbn
         ? !file &&
           flow.ownership.kind === "library" &&
@@ -538,8 +566,11 @@ function CandidateActions({
         </>
       )}
       {replacesFile && file && (
-        <div className="rounded-xl bg-sidebar px-3.5 py-3 text-ink-nav text-sm leading-5">
-          <p className="font-semibold text-ink">
+        <div
+          role="alert"
+          className="rounded-xl border border-danger px-3.5 py-3 text-danger text-sm leading-5"
+        >
+          <p className="font-semibold">
             {file.kind === "ebook"
               ? t("upload.replaceTitle", { format: file.format.toUpperCase() })
               : tAudiobooks("add.replaceTitle")}
@@ -549,6 +580,14 @@ function CandidateActions({
               ? t("upload.replaceText")
               : tAudiobooks("add.replaceText")}
           </p>
+          {replaced && (
+            <p className="mt-1">
+              {t("upload.replaceDetail", {
+                old: factsOf(replaced),
+                new: factsOf(file),
+              })}
+            </p>
+          )}
         </div>
       )}
       <OwnershipOrFile

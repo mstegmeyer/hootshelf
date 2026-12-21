@@ -102,6 +102,12 @@ export default {
     replaceTitle: "Dieses Buch hat schon eine {{format}}-Datei",
     replaceText: "Die neue Datei ersetzt sie, die alte wird gelöscht.",
     replace: "Datei ersetzen",
+    replaceEbook: "E-Book ersetzen",
+    replaceAudiobook: "Hörbuch ersetzen",
+    replaceDetail:
+      "Gelöscht wird: {{old}}. Stattdessen kommt: {{new}}. Das lässt sich nicht rückgängig machen.",
+    fileFacts: "{{format}}, {{size}}",
+    audiobookFacts: "{{tracks}}, {{size}}",
     skip: "Überspringen",
   },
   audiobook: {
