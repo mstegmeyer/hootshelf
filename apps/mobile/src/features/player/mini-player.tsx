@@ -101,7 +101,9 @@ export function MiniPlayerRow(): ReactNode {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("player.stop")}
-        hitSlop={8}
+        // 48 dp to touch, Android's minimum: on the left only up to the play
+        // button, 8 dp away, and on the right into the row's padding.
+        hitSlop={{ top: 10, bottom: 10, left: 8, right: 12 }}
         onPress={closePlayer}
         style={({ pressed }) => [styles.stop, pressed && styles.pressed]}
       >
