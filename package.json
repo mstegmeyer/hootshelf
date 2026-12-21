@@ -24,7 +24,7 @@
     "openapi:snapshot": "pnpm --filter @hootshelf/server openapi:snapshot && biome format --write apps/server/openapi.json"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "typescript": "7.0.2"
+    "@biomejs/biome": "2.6.11",
+    "typescript": "7.1.2"
   }
 }
