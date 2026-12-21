@@ -524,9 +524,9 @@ test("the loans page in German", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "Ausleihen" })).toBeVisible();
   await expect(
-    page.getByText("1 Buch verliehen · 0 ausgeliehen"),
+    page.getByText("1 Buch verliehen · 0 von anderen geliehen"),
   ).toBeVisible();
-  const lent = section(page, /^Verliehen/);
+  const lent = section(page, /^Verliehen an andere/);
   await expect(lent.getByRole("link", { name: "Momo" })).toBeVisible();
   await expect(
     lent.getByRole("button", { name: "Momo als zurückgegeben markieren" }),
@@ -555,7 +555,7 @@ test("an overdue due date is never cut off on the phone, in German", async ({
   );
   await page.goto("/loans");
 
-  const lent = section(page, /^Verliehen/);
+  const lent = section(page, /^Verliehen an andere/);
   // The line's own box, which the text must fit in whole.
   const due = lent
     .getByText(/^Überfällig, zurück bis/)
