@@ -98,23 +98,25 @@ export function PlayerScreen() {
       : choice === "chapter"
         ? t("player.sleepChapter")
         : t("player.sleepMinutes", { count: choice });
+  const timeLeft = (until: number) =>
+    format.length(Math.ceil(Math.max(0, until - Date.now()) / 60_000) * 60_000);
   const sleepStatus = () => {
     const { sleep } = session;
     if (!sleep) return null;
     return sleep.kind === "chapter"
       ? t("player.sleepOnChapter")
-      : t("player.sleepOn", {
-          time: format.length(
-            Math.ceil(Math.max(0, sleep.until - Date.now()) / 60_000) * 60_000,
-          ),
-        });
+      : t("player.sleepOn", { time: timeLeft(sleep.until) });
   };
 
-  // The row holds three buttons on a phone only with a short text here.
-  const sleepPill = () =>
-    session.sleep?.kind === "chapter"
+  // The row keeps one line on a phone only with a short text, so the pill
+  // shows just the time left; its accessibility label is the whole sentence.
+  const sleepPill = () => {
+    const { sleep } = session;
+    if (!sleep) return t("player.sleepPill");
+    return sleep.kind === "chapter"
       ? t("player.sleepChapter")
-      : (sleepStatus() ?? t("player.sleep"));
+      : timeLeft(sleep.until);
+  };
   const openSleepMenu = () =>
     showActionMenu({
       title: t("player.sleep"),
@@ -223,7 +225,7 @@ export function PlayerScreen() {
           <PillButton
             symbol="moon.zzz"
             label={sleepPill()}
-            accessibilityLabel={t("player.sleep")}
+            accessibilityLabel={sleepStatus() ?? t("player.sleep")}
             onPress={openSleepMenu}
           />
           {session.line.chapters.length > 0 && (

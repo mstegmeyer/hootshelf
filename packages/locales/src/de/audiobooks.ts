@@ -69,6 +69,7 @@ export default {
     pickUp: "Wieder aufnehmen",
     justLooking: "Nur reinschauen",
     sleep: "Einschlaftimer",
+    sleepPill: "Timer",
     sleepOff: "Aus",
     sleepMinutes: "{{count}} Minuten",
     sleepChapter: "Ende des Kapitels",
