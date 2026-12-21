@@ -5,6 +5,7 @@ import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import {
   account,
+  appPassword,
   audioChapter,
   audioTrack,
   book,
@@ -252,6 +253,8 @@ export const neverExported = [
   // their own through the reading routes.
   hidden(readingPosition, "all"),
   hidden(meta, "all"),
+  // Secrets for OPDS Basic auth; phones use Better Auth sessions instead.
+  hidden(appPassword, "all"),
 ];
 
 export const syncFormats = Object.keys(formats).map(Number);

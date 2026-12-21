@@ -1,3 +1,4 @@
+import type { HttpBindings } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { APIError } from "better-auth/api";
 import { createMiddleware } from "hono/factory";
@@ -7,20 +8,75 @@ import { limitRequestBodies } from "./api/body-limit.ts";
 import { ApiError, type ErrorCode, errorBody } from "./api/errors.ts";
 import { apiDescription } from "./api/openapi.ts";
 import { createPublicRouter, type PublicEnv } from "./api/router.ts";
+import { extractClientAddress } from "./auth.ts";
 import { version } from "./config.ts";
 import type { Deps } from "./deps.ts";
+import {
+  type BasicAuthRateLimiter,
+  createBasicAuthRateLimiter,
+  parseBasicAuth,
+  verifyAppPassword,
+} from "./features/app-passwords/service.ts";
 import { features } from "./features/index.ts";
 import { createInstanceRoutes } from "./features/instance/routes.ts";
+import { createOpdsRoutes } from "./features/opds/routes.ts";
 import { publicSessionRoutes } from "./features/session/routes.ts";
 
-const requireUser = createMiddleware<PublicEnv>(async (c, next) => {
-  const session = await c.var.auth.api.getSession({
-    headers: c.req.raw.headers,
+/** API endpoints that OPDS entries link to (e-book downloads and book covers). */
+const isOpdsLinkedAsset = (method: string, path: string) =>
+  method === "GET" &&
+  (/^\/api\/v1\/files\/[^/]+$/.test(path) ||
+    /^\/api\/v1\/books\/[^/]+\/cover$/.test(path));
+
+function createRequireUser(rateLimiter: BasicAuthRateLimiter) {
+  return createMiddleware<PublicEnv>(async (c, next) => {
+    const authHeader = c.req.header("authorization");
+    if (
+      authHeader &&
+      /^Basic\s+/i.test(authHeader) &&
+      isOpdsLinkedAsset(c.req.method, c.req.path)
+    ) {
+      const env = c.env as Partial<HttpBindings> | undefined;
+      const ip =
+        extractClientAddress(
+          c.req.raw.headers,
+          env?.incoming?.socket.remoteAddress,
+          c.var.config.trustProxy,
+        ) ?? "unknown";
+      const now = c.var.clock.now();
+      const status = rateLimiter.check(ip, now);
+      if (status.limited) {
+        c.header("retry-after", String(status.retryAfterSeconds));
+        throw new ApiError(429, "too_many_requests", "Too many requests");
+      }
+      const credentials = parseBasicAuth(authHeader);
+      const verified = credentials
+        ? verifyAppPassword(
+            c.var.db,
+            c.var.clock,
+            credentials.email,
+            credentials.secret,
+          )
+        : null;
+      if (!verified) {
+        rateLimiter.recordFailure(ip, now);
+        c.header("www-authenticate", 'Basic realm="Hootshelf"');
+        throw new ApiError(401, "unauthorized", "Not signed in");
+      }
+      c.set("user", verified);
+      await next();
+      return;
+    }
+
+    const session = await c.var.auth.api.getSession({
+      headers: c.req.raw.headers,
+    });
+    if (!session?.user)
+      throw new ApiError(401, "unauthorized", "Not signed in");
+    c.set("user", session.user);
+    await next();
   });
-  if (!session?.user) throw new ApiError(401, "unauthorized", "Not signed in");
-  c.set("user", session.user);
-  await next();
-});
+}
 
 // For errors of libraries, which carry no code of ours.
 const codeForStatus: Record<number, ErrorCode> = {
@@ -40,10 +96,23 @@ const securityHeaders = {
 };
 
 const isApiPath = (path: string) => path === "/api" || path.startsWith("/api/");
+const isOpdsPath = (path: string) =>
+  path === "/opds" || path.startsWith("/opds/");
 
 export function createApp(deps: Deps) {
   const { auth } = deps;
   const app = createPublicRouter();
+  const basicAuthRateLimiter = createBasicAuthRateLimiter();
+  const requireUser = createRequireUser(basicAuthRateLimiter);
+
+  const attachDeps = createMiddleware<PublicEnv>(async (c, next) => {
+    c.set("config", deps.config);
+    c.set("paths", deps.paths);
+    c.set("clock", deps.clock);
+    c.set("db", deps.db);
+    c.set("auth", auth);
+    await next();
+  });
 
   app.use("*", async (c, next) => {
     await next();
@@ -52,14 +121,11 @@ export function createApp(deps: Deps) {
     }
   });
   app.use("/api/*", limitRequestBodies);
-  app.use("/api/*", async (c, next) => {
-    c.set("config", deps.config);
-    c.set("paths", deps.paths);
-    c.set("clock", deps.clock);
-    c.set("db", deps.db);
-    c.set("auth", auth);
-    await next();
-  });
+  app.use("/api/*", attachDeps);
+  app.use("/opds", attachDeps);
+  app.use("/opds/*", attachDeps);
+
+  app.route("/opds", createOpdsRoutes(basicAuthRateLimiter));
 
   app.doc("/api/v1/openapi.json", {
     openapi: "3.1.0",
@@ -107,8 +173,8 @@ export function createApp(deps: Deps) {
     // An asset of an older build is gone, not the app's page.
     app.get("/assets/*", (c) => c.notFound());
     app.get("*", async (c, next) => {
-      // Unknown API paths answer with the API's 404.
-      if (isApiPath(c.req.path)) return c.notFound();
+      // Unknown API or OPDS paths answer with 404, not the web app.
+      if (isApiPath(c.req.path) || isOpdsPath(c.req.path)) return c.notFound();
       await next();
       // The page names the current build's assets, so it is asked for again.
       if (c.res.headers.get("content-type")?.startsWith("text/html")) {
