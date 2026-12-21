@@ -68,7 +68,7 @@ export function RemoveFileDialog({
           {trigger}
         </Button>
       </DialogTrigger>
-      <DialogContent title={title} closeLabel={t("common:form.cancel")}>
+      <DialogContent title={title}>
         <p className="text-sm">{text}</p>
         <FormError>
           {remove.error ? errorMessage(remove.error) : undefined}

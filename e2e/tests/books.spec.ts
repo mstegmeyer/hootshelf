@@ -100,7 +100,7 @@ test("a cancelled move starts again from the copy's location", async ({
   await copies.getByRole("button", { name: "Move", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Move this copy" });
   await dialog.getByLabel("Location").selectOption({ label: "Lake house" });
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
 
   await copies.getByRole("button", { name: "Move", exact: true }).click();

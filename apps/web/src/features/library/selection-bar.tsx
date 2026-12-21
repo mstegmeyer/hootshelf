@@ -199,10 +199,7 @@ function MoveDialog({
 
   return (
     <Dialog open={open} onOpenChange={openChange}>
-      <DialogContent
-        title={t("selection.moveTitle")}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("selection.moveTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <LocationSelect
             label={t("selection.moveTo")}
@@ -279,10 +276,7 @@ function GenreDialog({
 
   return (
     <Dialog open={open} onOpenChange={openChange}>
-      <DialogContent
-        title={t("selection.genreTitle")}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("selection.genreTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <GenreSelect
             autoFocus

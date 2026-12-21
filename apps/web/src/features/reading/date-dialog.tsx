@@ -82,11 +82,7 @@ export function DateDialog({
   return (
     <Dialog open={open} onOpenChange={openChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent
-        title={t(`${kind}Date.title`)}
-        closeLabel={t("common:form.cancel")}
-        layout="sheet"
-      >
+      <DialogContent title={t(`${kind}Date.title`)} layout="sheet">
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field
             label={t(`${kind}Date.date`)}

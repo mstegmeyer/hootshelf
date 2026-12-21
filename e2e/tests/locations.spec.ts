@@ -49,8 +49,7 @@ test("creating, renaming, moving and deleting locations", async ({ page }) => {
     .getByRole("button", { name: "Delete location" })
     .click();
   const confirm = page.getByRole("dialog", { name: "Delete Home?" });
-  // The dialog's close button is labelled "Cancel" too.
-  await confirm.getByRole("button", { name: "Cancel" }).last().click();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
   await expect(tree.getByRole("button", { name: /^Home/ })).toBeVisible();
 
   await page

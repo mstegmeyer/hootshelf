@@ -1,7 +1,9 @@
 import { X } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
-import type { ReactNode, RefObject } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
+import { Button } from "./button";
 
 export const Dialog = Primitive.Root;
 export const DialogTrigger = Primitive.Trigger;
@@ -24,14 +26,13 @@ const layouts = {
 
 export function DialogContent({
   title,
-  closeLabel,
   layout = "center",
   initialFocus,
+  dirty = false,
   className,
   children,
 }: {
   title: string;
-  closeLabel: string;
   layout?: keyof typeof layouts;
   /**
    * The field that takes the cursor when the dialog opens. Unlike a field's
@@ -39,9 +40,25 @@ export function DialogContent({
    * focus trap would otherwise take the cursor back.
    */
   initialFocus?: RefObject<HTMLElement | null>;
+  /**
+   * The dialog holds input that closing would throw away. Closing it with
+   * the X, Escape or a click outside then asks "Discard what you typed?"
+   * first.
+   */
+  dirty?: boolean;
   className?: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation("common");
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const discarding = useRef(false);
+  const [confirming, setConfirming] = useState(false);
+  const discard = () => {
+    discarding.current = true;
+    setConfirming(false);
+    closeButton.current?.click();
+    discarding.current = false;
+  };
   return (
     <Primitive.Portal>
       <Primitive.Overlay className="fixed inset-0 z-50 bg-scrim/40" />
@@ -57,7 +74,20 @@ export function DialogContent({
             target.getAttribute("aria-expanded") === "true"
           ) {
             event.preventDefault();
+            return;
           }
+          if (dirty) {
+            event.preventDefault();
+            setConfirming(true);
+          }
+        }}
+        onPointerDownOutside={(event) => {
+          if (!dirty) return;
+          event.preventDefault();
+          setConfirming(true);
+        }}
+        onFocusOutside={(event) => {
+          if (dirty) event.preventDefault();
         }}
         onOpenAutoFocus={(event) => {
           if (!initialFocus?.current) return;
@@ -75,13 +105,38 @@ export function DialogContent({
             {title}
           </Primitive.Title>
           <Primitive.Close
-            aria-label={closeLabel}
+            ref={closeButton}
+            aria-label={t("form.close")}
+            onClick={(event) => {
+              // Radix skips closing when the click is prevented.
+              if (dirty && !discarding.current) {
+                event.preventDefault();
+                setConfirming(true);
+              }
+            }}
             className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink hover:bg-sidebar"
           >
             <X aria-hidden size={20} />
           </Primitive.Close>
         </div>
         {children}
+        {dirty && (
+          <Dialog open={confirming} onOpenChange={setConfirming}>
+            <DialogContent title={t("discard.title")}>
+              <p className="text-ink-nav text-sm leading-5">
+                {t("discard.text")}
+              </p>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button>{t("discard.keep")}</Button>
+                </DialogClose>
+                <Button variant="dangerSolid" onClick={discard}>
+                  {t("discard.confirm")}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
       </Primitive.Content>
     </Primitive.Portal>
   );

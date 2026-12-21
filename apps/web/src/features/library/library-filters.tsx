@@ -262,7 +262,6 @@ function PickerChip({
   filter: Filter;
   onChange: (value: string | undefined) => void;
 }) {
-  const { t } = useTranslation("library");
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -272,11 +271,7 @@ function PickerChip({
           <ChevronDown aria-hidden size={14} />
         </span>
       </DialogTrigger>
-      <DialogContent
-        title={filter.label}
-        closeLabel={t("sheet.close")}
-        layout="sheet"
-      >
+      <DialogContent title={filter.label} layout="sheet">
         <OptionList
           label={filter.label}
           value={filter.value}
@@ -513,7 +508,7 @@ export function SortFilterSheet({
       <span id={activeId} hidden>
         {t("sheet.active")}
       </span>
-      <DialogContent title={title} closeLabel={t("sheet.close")} layout="sheet">
+      <DialogContent title={title} layout="sheet">
         {page !== undefined && (
           <Button
             variant="secondary"

@@ -73,7 +73,6 @@ export function AddLocationDialog({
         title={
           parent ? t("addInsideTitle", { name: parent.name }) : t("addTitle")
         }
-        closeLabel={t("common:form.cancel")}
         initialFocus={nameRef}
       >
         <form onSubmit={submit} className="flex flex-col gap-4">

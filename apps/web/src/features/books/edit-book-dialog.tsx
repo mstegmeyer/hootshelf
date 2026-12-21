@@ -76,11 +76,7 @@ export function EditBookDialog({
         save.reset();
       }}
     >
-      <DialogContent
-        title={t("edit.title")}
-        closeLabel={t("common:form.cancel")}
-        className="max-w-[640px]"
-      >
+      <DialogContent title={t("edit.title")} className="max-w-[640px]">
         <BookForm
           id={book.id}
           initialValues={{

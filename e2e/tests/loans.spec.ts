@@ -450,7 +450,7 @@ test("the people card adds, renames and deletes people", async ({ page }) => {
   await expect(refused.getByRole("alert")).toHaveText(
     "Lena K. still appears in loans and cannot be deleted.",
   );
-  await refused.getByRole("button", { name: "Cancel" }).first().click();
+  await refused.getByRole("button", { name: "Cancel" }).click();
 
   await people.getByRole("button", { name: "More for Toby" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();

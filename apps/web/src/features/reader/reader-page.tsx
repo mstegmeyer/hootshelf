@@ -502,7 +502,6 @@ export function ReaderPage() {
       >
         <DialogContent
           title={t("contents")}
-          closeLabel={t("close")}
           className="max-h-[80dvh] flex flex-col"
         >
           {chapters.length === 0 ? (
@@ -549,7 +548,7 @@ export function ReaderPage() {
         open={panel === "appearance"}
         onOpenChange={(open) => !open && setPanel(null)}
       >
-        <DialogContent title={t("look")} closeLabel={t("close")}>
+        <DialogContent title={t("look")}>
           <div className="flex flex-col gap-5">
             {/* Font size */}
             <div className="flex flex-col gap-2">

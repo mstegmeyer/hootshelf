@@ -41,10 +41,7 @@ export function ListenQuestion({
       onOpenChange={(open) => !open && onCancel()}
     >
       {question && (
-        <DialogContent
-          title={t(`player.question.${question}`)}
-          closeLabel={t("common:form.cancel")}
-        >
+        <DialogContent title={t(`player.question.${question}`)}>
           <p className="text-sm">{text[question]}</p>
           <FormError>{error}</FormError>
           <DialogFooter>

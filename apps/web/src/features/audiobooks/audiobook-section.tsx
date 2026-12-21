@@ -113,10 +113,7 @@ export function AddAudiobookDialog({
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent
-        title={t("add.title")}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("add.title")}>
         {staged ? (
           <>
             <h3 className="font-semibold text-base">{t("add.replaceTitle")}</h3>

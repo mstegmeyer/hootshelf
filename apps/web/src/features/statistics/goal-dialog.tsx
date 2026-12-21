@@ -117,7 +117,6 @@ export function GoalDialog({
     <Dialog open onOpenChange={(open) => open || onClose()}>
       <DialogContent
         title={t("goal.dialogTitle", { year })}
-        closeLabel={t("common:form.cancel")}
         layout="sheet"
         initialFocus={booksInput}
       >

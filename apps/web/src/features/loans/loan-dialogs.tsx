@@ -87,11 +87,7 @@ export function ReturnDialog({
       }}
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent
-        title={t("return.title")}
-        closeLabel={t("common:form.cancel")}
-        layout="sheet"
-      >
+      <DialogContent title={t("return.title")} layout="sheet">
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field
             label={t("return.returnedOn")}
@@ -208,7 +204,6 @@ function ReminderDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         title={t("reminder.title", { name })}
-        closeLabel={t("common:form.cancel")}
         initialFocus={message}
       >
         <div className="flex flex-col gap-1.5">
@@ -243,11 +238,7 @@ function EditLoanDialog({ loan, open, onOpenChange }: DialogProps) {
   const { t } = useTranslation(["loans", "common"]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        title={t("edit.title")}
-        closeLabel={t("common:form.cancel")}
-        layout="sheet"
-      >
+      <DialogContent title={t("edit.title")} layout="sheet">
         <p className="-mt-4 text-ink-muted text-sm">{loan.book.title}</p>
         {open && (
           <EditLoanForm loan={loan} onDone={() => onOpenChange(false)} />
@@ -359,10 +350,7 @@ function DeleteLoanDialog({ loan, open, onOpenChange }: DialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        title={t("delete.title")}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("delete.title")}>
         <p className="text-sm">
           <span className="font-semibold">{loan.book.title}</span> ·{" "}
           {loan.direction === "lent"

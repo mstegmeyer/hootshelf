@@ -76,7 +76,7 @@ test("opening Add book preserves library filters and current route", async ({
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/\/library\?.*q=dune/);
 
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/library\?q=dune$/);
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();

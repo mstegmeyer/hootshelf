@@ -36,11 +36,7 @@ export function ChapterList({ className }: { className?: string }) {
           {t("player.chapters")}
         </Button>
       </DialogTrigger>
-      <DialogContent
-        title={t("player.chapters")}
-        closeLabel={t("common:form.cancel")}
-        layout="sheet"
-      >
+      <DialogContent title={t("player.chapters")} layout="sheet">
         <ul className="-mx-2 flex flex-col">
           {line.chapters.map((chapter, index) => {
             const end = line.chapters[index + 1]?.start ?? line.duration;

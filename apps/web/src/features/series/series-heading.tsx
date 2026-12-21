@@ -95,10 +95,7 @@ function RenameDialog({
         rename.reset();
       }}
     >
-      <DialogContent
-        title={t("renameTitle", { name: series.name })}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("renameTitle", { name: series.name })}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field
             label={t("name")}
@@ -153,10 +150,7 @@ function DeleteDialog({
         remove.reset();
       }}
     >
-      <DialogContent
-        title={t("deleteTitle", { name: series.name })}
-        closeLabel={t("common:form.cancel")}
-      >
+      <DialogContent title={t("deleteTitle", { name: series.name })}>
         <FormError>
           {remove.error &&
             (remove.error instanceof ApiError &&

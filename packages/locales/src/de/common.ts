@@ -33,6 +33,13 @@ export default {
     passwordHint: "Mindestens 8 Zeichen",
     cancel: "Abbrechen",
     save: "Speichern",
+    close: "Schließen",
+  },
+  discard: {
+    title: "Eingaben verwerfen?",
+    text: "Wenn du dieses Fenster schließt, gehen deine Eingaben verloren.",
+    keep: "Weiter bearbeiten",
+    confirm: "Verwerfen",
   },
   duration: {
     hoursMinutes: "{{hours}} Std. {{minutes}} Min.",

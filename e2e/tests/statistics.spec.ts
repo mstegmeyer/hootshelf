@@ -167,7 +167,7 @@ test("a month's bar opens the books finished in it", async ({
     "John Williams",
   );
   await expect(dialog).not.toContainText("Read by");
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
 
   // The household lists the book once per reader, with each one's name.

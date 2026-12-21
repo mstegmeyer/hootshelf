@@ -52,7 +52,6 @@ export default {
     done: "Fertig",
     back: "Zurück",
     findSeries: "Reihe suchen",
-    close: "Schließen",
   },
   columns: {
     book: "Buch",
