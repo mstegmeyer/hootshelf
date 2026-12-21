@@ -843,6 +843,7 @@ describe("looking up a cover", () => {
     });
     expect(shrinkPages.status).toBe(400);
     expect(shrinkPages.body.error.code).toBe("beyond_last_page");
+    expect(shrinkPages.body.error.page).toBe(200);
 
     const clearPages = await call(`/books/${book.id}`, "PATCH", {
       pageCount: null,

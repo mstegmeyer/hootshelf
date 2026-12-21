@@ -71,6 +71,8 @@ export type ErrorDetails = {
   bookId?: string;
   /** The bytes the server holds of the file, for `piece_in_progress` and `offset_mismatch`. */
   size?: number;
+  /** The highest page logged for the book, for `beyond_last_page` of `PATCH /books/{id}`. */
+  page?: number;
 };
 
 export class ApiError extends Error {
