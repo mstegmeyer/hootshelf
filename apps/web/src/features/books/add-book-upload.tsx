@@ -19,12 +19,15 @@ export const ebookTypes = ".epub,.pdf,application/epub+zip,application/pdf";
 export function EbookUpload({
   staged,
   onStaged,
+  onChoose,
   onNotRight,
   onOpenBook,
   children,
 }: {
   staged: StagedEbook | undefined;
   onStaged: (staged: StagedEbook) => void;
+  /** A file was picked: whatever the tab said about the one before goes. */
+  onChoose?: () => void;
   onNotRight: (candidate: Candidate) => void;
   onOpenBook: () => void;
   /** The add buttons for the book the file describes. */
@@ -54,7 +57,9 @@ export function EbookUpload({
         disabled={upload.isPending}
         onChange={(event) => {
           const file = event.target.files?.[0];
-          if (file) upload.mutate(file);
+          if (!file) return;
+          onChoose?.();
+          upload.mutate(file);
         }}
         className="h-auto border-0 px-0 py-1 text-[13px]"
       />

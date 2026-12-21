@@ -148,6 +148,8 @@ function AddBook({
     isbn ? "manual" : title && !lookupIsbn ? "search" : "isbn",
   );
   const [isbnKey, setIsbnKey] = useState(0);
+  /** Remounts the upload tab, so its file input forgets the file before. */
+  const [uploadKey, setUploadKey] = useState(0);
   const [manual, setManual] = useState<{
     key: number;
     values: Partial<BookPayload>;
@@ -168,11 +170,13 @@ function AddBook({
   const toast = useToast();
   const navigate = useNavigate();
 
+  /** Clears the form and the file, and stays on the tab in use. */
   const startNext = () => {
     flow.reset();
     replaceFile(undefined);
-    setTab("isbn");
     setIsbnKey((key) => key + 1);
+    setManual((m) => ({ key: m.key + 1, values: {} }));
+    setUploadKey((key) => key + 1);
   };
 
   const flow = useAddBook({
@@ -359,7 +363,9 @@ function AddBook({
       </Tabs.Content>
       <Tabs.Content value="upload">
         <EbookUpload
+          key={uploadKey}
           staged={file?.kind === "ebook" ? file : undefined}
+          onChoose={() => setAdded(undefined)}
           onStaged={(staged) => {
             flow.reset();
             replaceFile(staged);
@@ -389,6 +395,8 @@ function AddBook({
             {tAudiobooks("add.title")}
           </h3>
           <AddAudiobook
+            key={uploadKey}
+            onChoose={() => setAdded(undefined)}
             onStaged={(staged) => {
               flow.reset();
               replaceFile(staged);

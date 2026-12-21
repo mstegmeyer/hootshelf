@@ -33,9 +33,12 @@ function audiobook(staged: Staged): StagedAudiobook {
 /** The ways to bring an audiobook in; each ends in a staged audiobook. */
 export function AddAudiobook({
   onStaged,
+  onChoose,
   onOpenBook,
 }: {
   onStaged: (staged: StagedAudiobook) => void;
+  /** Files or an import entry were picked: the one before is cleared. */
+  onChoose?: () => void;
   onOpenBook?: () => void;
 }) {
   const { t } = useTranslation(["audiobooks", "uploads"]);
@@ -57,7 +60,9 @@ export function AddAudiobook({
   const choose = (input: HTMLInputElement) => {
     const files = [...(input.files ?? [])];
     input.value = "";
-    if (files.length > 0) upload.mutate(files);
+    if (files.length === 0) return;
+    onChoose?.();
+    upload.mutate(files);
   };
   const busy = stage.isPending || upload.isPending;
   const error = upload.error ?? stage.error;
@@ -136,7 +141,10 @@ export function AddAudiobook({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => stage.mutate(item.name)}
+                  onClick={() => {
+                    onChoose?.();
+                    stage.mutate(item.name);
+                  }}
                   className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left hover:bg-sidebar disabled:opacity-60"
                 >
                   <Headphones
