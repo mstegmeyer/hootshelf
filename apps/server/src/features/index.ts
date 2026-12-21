@@ -2,6 +2,7 @@ import { createRouter } from "../api/router.ts";
 import { booksRoutes } from "./books/routes.ts";
 import { cataloguesRoutes } from "./catalogues/routes.ts";
 import { contactsRoutes } from "./contacts/routes.ts";
+import { exportRoutes } from "./export/routes.ts";
 import { filesRoutes } from "./files/routes.ts";
 import { genresRoutes } from "./genres/routes.ts";
 import { importsRoutes } from "./imports/routes.ts";
@@ -34,4 +35,5 @@ export const features = createRouter()
   .route("/reading", readingRoutes)
   .route("/imports", importsRoutes)
   .route("/statistics", statisticsRoutes)
+  .route("/export", exportRoutes)
   .route("/sync", syncRoutes);
