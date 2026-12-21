@@ -8,6 +8,8 @@ import {
   listAbandoned,
   listCurrent,
   listFinished,
+  listHouseholdActivity,
+  listHouseholdCurrent,
   listWanted,
 } from "./reading.ts";
 import type { LocalDb } from "./schema.ts";
@@ -284,6 +286,27 @@ describe("reading parity", () => {
     expect(res.status).toBe(404);
     expect(householdReading(db, admin.id, "unknown")).toBeNull();
   });
+
+  test("household activity and current reading equal the API", async () => {
+    const server = createTestApp();
+    const library = await buildLibrary(server);
+    await addReadingCases(server, library);
+    const db = localCopy();
+    await pullInto(db, library.admin.api);
+    const { admin, member } = library;
+
+    for (const user of [admin, member]) {
+      const { reading } = user.api;
+      expect(listHouseholdCurrent(db, user.id)).toEqual(
+        await ok(reading.household.current.$get()),
+      );
+      expect(listHouseholdActivity(db, user.id)).toEqual(
+        await allPages((cursor) =>
+          ok(reading.household.activity.$get({ query: { cursor, limit } })),
+        ),
+      );
+    }
+  });
 });
 
 describe("reading at the size of a real household", () => {
@@ -311,6 +334,8 @@ describe("reading at the size of a real household", () => {
       (db: LocalDb) => listAbandoned(db, "user-1"),
       (db: LocalDb) => getMyReading(db, "user-1", "book-3"),
       (db: LocalDb) => householdReading(db, "user-1", "book-3"),
+      (db: LocalDb) => listHouseholdActivity(db, "user-1"),
+      (db: LocalDb) => listHouseholdCurrent(db, "user-1"),
     ];
     for (const query of queries) {
       const many = large(query);

@@ -10,6 +10,7 @@ import {
   eq,
   isNull,
   like,
+  ne,
   not,
   type SQL,
   sql,
@@ -45,6 +46,15 @@ export type MyReading = InferResponseType<
 >;
 export type HouseholdReading = InferResponseType<
   ReadingApi["books"][":bookId"]["household"]["$get"],
+  200
+>;
+export type HouseholdActivity = Omit<
+  InferResponseType<ReadingApi["household"]["activity"]["$get"], 200>,
+  "nextCursor"
+>;
+export type HouseholdActivityEvent = HouseholdActivity["items"][number];
+export type HouseholdCurrent = InferResponseType<
+  ReadingApi["household"]["current"]["$get"],
   200
 >;
 
@@ -283,6 +293,240 @@ export function householdReading(
     .map(({ userId: id, name, ...status }) => ({
       user: { id, name },
       ...status,
+    }));
+  return { items };
+}
+
+type ActivityKind = HouseholdActivityEvent["kind"];
+
+const addedPreviewLimit = 4;
+
+type ActivityRow = {
+  id: string;
+  kind: ActivityKind;
+  day: string;
+  at: number | null;
+  userId: string;
+  userName: string;
+  bookId: string | null;
+  title: string | null;
+  authors: string | null;
+  coverPath: string | null;
+  bookCount: number;
+  rating: number | null;
+  note: string | null;
+};
+
+type AddedPreviewRow = {
+  userId: string;
+  day: string;
+  id: string;
+  title: string;
+  authors: string;
+  coverPath: string | null;
+};
+
+/**
+ * Household reading activity (started, finished, abandoned, added), newest
+ * first, mirroring `GET /reading/household/activity`. Multiple books added by
+ * the same person on the same day are grouped into one event.
+ */
+export function listHouseholdActivity(
+  db: LocalDb,
+  userId: string,
+): HouseholdActivity {
+  const rows = db.all<ActivityRow>(sql`
+    with activity as (
+      select
+        "reading"."id" as "id",
+        'started' as "kind",
+        2 as "kind_rank",
+        "reading"."started_on" as "day",
+        null as "at",
+        "reading"."user_id" as "user_id",
+        "reading"."book_id" as "book_id",
+        1 as "book_count",
+        null as "rating",
+        null as "note"
+      from "reading"
+      where "reading"."started_on" is not null
+
+      union all
+
+      select
+        "reading"."id" as "id",
+        'finished' as "kind",
+        4 as "kind_rank",
+        "reading"."ended_on" as "day",
+        null as "at",
+        "reading"."user_id" as "user_id",
+        "reading"."book_id" as "book_id",
+        1 as "book_count",
+        "reading"."rating" as "rating",
+        "reading"."note" as "note"
+      from "reading"
+      where "reading"."status" = 'read' and "reading"."ended_on" is not null
+
+      union all
+
+      select
+        "reading"."id" as "id",
+        'abandoned' as "kind",
+        3 as "kind_rank",
+        "reading"."ended_on" as "day",
+        null as "at",
+        "reading"."user_id" as "user_id",
+        "reading"."book_id" as "book_id",
+        1 as "book_count",
+        "reading"."rating" as "rating",
+        "reading"."note" as "note"
+      from "reading"
+      where "reading"."status" = 'abandoned' and "reading"."ended_on" is not null
+
+      union all
+
+      select
+        "book"."created_by" || ':' || strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch') as "id",
+        'added' as "kind",
+        1 as "kind_rank",
+        strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch') as "day",
+        max("book"."created_at") as "at",
+        "book"."created_by" as "user_id",
+        null as "book_id",
+        count(*) as "book_count",
+        null as "rating",
+        null as "note"
+      from "book"
+      where "book"."created_by" is not null
+      group by "book"."created_by", strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch')
+    )
+    select
+      "a"."id" as "id",
+      "a"."kind" as "kind",
+      "a"."day" as "day",
+      "a"."at" as "at",
+      "a"."user_id" as "userId",
+      "member"."name" as "userName",
+      "a"."book_id" as "bookId",
+      "book"."title" as "title",
+      "book"."authors" as "authors",
+      "book"."cover_path" as "coverPath",
+      "a"."book_count" as "bookCount",
+      "a"."rating" as "rating",
+      "a"."note" as "note"
+    from activity as "a"
+    inner join "member" on "member"."id" = "a"."user_id"
+    left join "book" on "book"."id" = "a"."book_id"
+    order by "a"."day" desc, "a"."kind_rank" desc, "a"."id" desc
+  `);
+
+  const previewRows = db.all<AddedPreviewRow>(sql`
+    with ranked as (
+      select
+        "book"."created_by" as "userId",
+        strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch') as "day",
+        "book"."id" as "id",
+        "book"."title" as "title",
+        "book"."authors" as "authors",
+        "book"."cover_path" as "coverPath",
+        row_number() over (
+          partition by "book"."created_by", strftime('%Y-%m-%d', "book"."created_at" / 1000, 'unixepoch')
+          order by "book"."created_at" desc, "book"."id" desc
+        ) as "rn"
+      from "book"
+      where "book"."created_by" is not null
+    )
+    select "userId", "day", "id", "title", "authors", "coverPath"
+    from ranked
+    where "rn" <= ${addedPreviewLimit}
+    order by "userId", "day", "rn"
+  `);
+
+  const previews = new Map<string, HouseholdActivityEvent["books"]>();
+  for (const row of previewRows) {
+    const key = `${row.userId}:${row.day}`;
+    const list = previews.get(key) ?? [];
+    list.push({
+      id: row.id,
+      title: row.title,
+      authors: JSON.parse(row.authors) as string[],
+      thumbnailUrl: coverUrls(row.id, row.coverPath).thumbnailUrl,
+    });
+    previews.set(key, list);
+  }
+
+  const items: HouseholdActivityEvent[] = rows.map((row) => {
+    const books =
+      row.kind === "added"
+        ? (previews.get(`${row.userId}:${row.day}`) ?? [])
+        : [
+            {
+              id: row.bookId ?? "",
+              title: row.title ?? "",
+              authors: JSON.parse(row.authors ?? "[]") as string[],
+              thumbnailUrl: coverUrls(row.bookId ?? "", row.coverPath)
+                .thumbnailUrl,
+            },
+          ];
+    const [first] = books;
+    return {
+      id: row.id,
+      kind: row.kind,
+      day: row.day,
+      at: row.at,
+      own: row.userId === userId,
+      user: { id: row.userId, name: row.userName },
+      book: first ?? {
+        id: "",
+        title: "",
+        authors: [],
+        thumbnailUrl: null,
+      },
+      books,
+      bookCount: row.bookCount,
+      rating: row.rating,
+      note: row.note,
+    };
+  });
+
+  return { items, total: items.length };
+}
+
+/**
+ * Books other household members are reading now, newest first, mirroring
+ * `GET /reading/household/current`.
+ */
+export function listHouseholdCurrent(
+  db: LocalDb,
+  userId: string,
+): HouseholdCurrent {
+  const items = db
+    .select({
+      id: reading.id,
+      startedOn: reading.startedOn,
+      userId: member.id,
+      userName: member.name,
+      bookId: book.id,
+      title: book.title,
+      authors: book.authors,
+      coverPath: book.coverPath,
+    })
+    .from(reading)
+    .innerJoin(member, eq(member.id, reading.userId))
+    .innerJoin(book, eq(book.id, reading.bookId))
+    .where(and(eq(reading.status, "reading"), ne(reading.userId, userId)))
+    .orderBy(desc(reading.createdAt), desc(reading.id))
+    .all()
+    .map((row) => ({
+      id: row.id,
+      startedOn: row.startedOn,
+      user: { id: row.userId, name: row.userName },
+      book: {
+        id: row.bookId,
+        title: row.title,
+        authors: row.authors,
+        thumbnailUrl: coverUrls(row.bookId, row.coverPath).thumbnailUrl,
+      },
     }));
   return { items };
 }

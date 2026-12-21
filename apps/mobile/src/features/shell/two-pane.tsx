@@ -17,11 +17,13 @@ import { PaneWidthProvider, usePaneWidth } from "./pane-width.tsx";
 const rootPath: Record<BookTab, string> = {
   library: "/",
   reading: "/reading",
+  household: "/household",
   loans: "/loans",
 };
 const bookRoute: Record<BookTab, RegExp> = {
   library: /^\/books\/([^/]+)$/,
   reading: /^\/reading\/books\/([^/]+)$/,
+  household: /^\/household\/books\/([^/]+)$/,
   loans: /^\/loans\/books\/([^/]+)$/,
 };
 
