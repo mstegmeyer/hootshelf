@@ -443,7 +443,7 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
               {note(loan)}
             </span>
             {list !== "returned" && loan.dueOn && (
-              <span className="truncate text-[13px] text-ink-muted leading-[18px]">
+              <span className="text-[13px] text-ink-muted leading-[18px]">
                 <Due loan={loan} />
               </span>
             )}

@@ -484,6 +484,35 @@ test("the loans page in German", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("an overdue due date is never cut off on the phone, in German", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "the phone's loan cards show the due date");
+  await page.addInitScript(() => localStorage.setItem("language", "de"));
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Momo", copy: {} });
+  await lendCopy(
+    page,
+    book.copies[0]?.id ?? "",
+    { name: "Lena K." },
+    await daysAgo(page, 90),
+    await daysAgo(page, 30),
+  );
+  await page.goto("/loans");
+
+  const lent = section(page, /^Verliehen/);
+  // The line's own box, which the text must fit in whole.
+  const due = lent
+    .getByText(/^Überfällig, zurück bis/)
+    .filter({ visible: true })
+    .locator("xpath=..");
+  await expect(due).toBeVisible();
+  expect(await due.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+});
+
 /** Whether the scroll box around each table of the page scrolls sideways. */
 const tablesScrollSideways = (page: Page) =>
   page
