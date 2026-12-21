@@ -48,7 +48,7 @@ export {
   type LanguageOption,
   languageOptions,
 } from "./languages.ts";
-export { finishesBook } from "./last-page.ts";
+export { finishesBook, isFinalEntry } from "./last-page.ts";
 export { type LendNote, lendNote } from "./lend-note.ts";
 export {
   maxBookBatch,

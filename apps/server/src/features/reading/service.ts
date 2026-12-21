@@ -1,5 +1,6 @@
 import {
   finishesBook,
+  isFinalEntry,
   latestDay,
   raisesProgress,
   startsNewReadThrough,
@@ -354,21 +355,6 @@ function assertWithinBook({ page, time }: Reach, totals: Totals) {
     throw new ApiError(400, "beyond_last_page", "The book has fewer pages");
   }
 }
-
-/**
- * Whether an entry is the one finishing gave a read-through, as
- * `deleteFinalEntry` finds it: dated its finish date, at or beyond the last
- * page or the end of the audio.
- */
-const isFinalEntry = (
-  entry: { date: string; page: number | null; time: number | null },
-  readThrough: { endedOn: string | null },
-  { pageCount, duration }: Totals,
-) =>
-  readThrough.endedOn !== null &&
-  entry.date === readThrough.endedOn &&
-  ((!!pageCount && entry.page !== null && entry.page >= pageCount) ||
-    (!!duration && entry.time !== null && entry.time >= duration));
 
 /**
  * Deletes the entry finishing added to a read-through: dated its finish date,
