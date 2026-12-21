@@ -45,10 +45,10 @@ export function LendBookSheet() {
           {t("common:form.cancel")}
         </Toolbar.Button>
       </Toolbar>
+      {/* No automaticallyAdjustKeyboardInsets: with the focused first field it scrolls the content under the header as the sheet opens. */}
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
-        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
