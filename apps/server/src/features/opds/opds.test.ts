@@ -5,6 +5,7 @@ import { createTestApp } from "../../test/app.ts";
 import { testClock } from "../../test/clock.ts";
 import { buildEpub, buildPdf } from "../../test/epub.ts";
 import { basicAuthRateLimit } from "../app-passwords/service.ts";
+import { xmlSafe } from "./xml.ts";
 
 const ATOM_NS = "http://www.w3.org/2005/Atom";
 const DC_NS = "http://purl.org/dc/terms/";
@@ -319,6 +320,45 @@ describe("OPDS 1.2 catalogue", () => {
       ).text(),
     );
     expect(byTag(wantFeed, ATOM_NS, "entry")).toHaveLength(1);
+  });
+
+  it("strips control characters from feed text so the feed stays valid XML", async () => {
+    const { app, auth, addEbook } = await setup();
+    await addEbook(
+      {
+        title: "Bad\u0001Title\u000B",
+        authors: ["Ann\u0001 Author\u000C"],
+        description: "Tab\there,\nnewline and ünïcödé 📚",
+      },
+      "pdf",
+    );
+
+    const res = await app.request("/opds/recent", {
+      headers: { authorization: auth },
+    });
+    expect(res.status).toBe(200);
+    const doc = parseXmlStrict(await res.text());
+    const entry = byTag(doc, ATOM_NS, "entry")[0];
+    if (!entry) throw new Error("expected entry");
+    expect(textOf(entry, ATOM_NS, "title")).toBe("BadTitle");
+    expect(
+      byTag(entry, ATOM_NS, "author").map((a) => textOf(a, ATOM_NS, "name")),
+    ).toEqual(["Ann Author"]);
+    expect(textOf(entry, ATOM_NS, "summary")).toBe(
+      "Tab\there,\nnewline and ünïcödé 📚",
+    );
+  });
+
+  it("removes forbidden characters and lone surrogates from text and attribute values", () => {
+    expect(xmlSafe("a\u0000b\u0008c\u000Bd\u000Ce\u000Ef\u001Fg")).toBe(
+      "abcdefg",
+    );
+    expect(xmlSafe("x\uFFFEy\uFFFFz")).toBe("xyz");
+    expect(xmlSafe("lone\uD800end\uDC00!")).toBe("loneend!");
+    expect(xmlSafe("pair \u{1F4DA} kept")).toBe("pair \u{1F4DA} kept");
+    expect(xmlSafe("tab\tnewline\ncarriage\r")).toBe(
+      "tab\tnewline\ncarriage\r",
+    );
   });
 
   it("paginates acquisition feeds with rel=next", async () => {
