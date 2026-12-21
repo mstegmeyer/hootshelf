@@ -76,7 +76,10 @@ function startReading(
   {
     userId = "me",
     status = "reading",
-  }: { userId?: string; status?: "want" | "reading" | "read" | "abandoned" } = {},
+  }: {
+    userId?: string;
+    status?: "want" | "reading" | "read" | "abandoned";
+  } = {},
 ) {
   db.insert(reading)
     .values({

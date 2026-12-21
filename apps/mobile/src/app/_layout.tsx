@@ -98,11 +98,12 @@ export const unstable_settings = {
 export default function RootLayout() {
   const signedIn = isSignedIn(useSession());
   useQuickActionsSync(signedIn);
-  // On launch and on signing in or out, so that the widget follows an update
-  // of the app or its language and is empty while signed out.
+  // On launch, so that the widget follows an update of the app or its
+  // language and is empty while signed out; signing in and out reach it
+  // through the session.
   useEffect(() => {
     syncWidget();
-  }, [signedIn]);
+  }, []);
   const dark = useIsDark();
   const { navigation, changeSheet, modal, playerSheet, screen, surface } =
     useThemed(themedOptions);
