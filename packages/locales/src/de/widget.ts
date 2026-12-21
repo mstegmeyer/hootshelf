@@ -4,7 +4,7 @@ export default {
   name: "Gerade dabei",
   wideName: "Gerade dabei, breit",
   description: "Die Bücher, die du gerade liest oder hörst.",
-  signedOut: "Öffne Hootshelf, um zu sehen, was du liest.",
+  signedOut: "Melde dich in Hootshelf an, um zu sehen, was du liest.",
   empty: "Gerade kein Buch. Fang eins in Hootshelf an.",
   pageOf: "Seite {{page}} von {{total}}",
   page: "Seite {{page}}",
