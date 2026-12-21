@@ -118,17 +118,22 @@ export function YourReading({
         )
       }
     >
-      <SegmentedControl
-        label={t("book.status")}
-        value={current?.status}
-        options={statuses.map((status) => ({
-          value: status,
-          label: t(`statuses.${status}`),
-          icon: statusIcons[status],
-          disabled: status === "abandoned" && current?.status === "read",
-        }))}
-        onChange={choose}
-      />
+      <View style={styles.statusRows}>
+        {[statuses.slice(0, 2), statuses.slice(2)].map((row) => (
+          <SegmentedControl
+            key={row.join()}
+            label={t("book.status")}
+            value={row.find((status) => status === current?.status)}
+            options={row.map((status) => ({
+              value: status,
+              label: t(`statuses.${status}`),
+              icon: statusIcons[status],
+              disabled: status === "abandoned" && current?.status === "read",
+            }))}
+            onChange={choose}
+          />
+        ))}
+      </View>
       <RefusalText message={refusal && refusalMessage(refusal)} />
       <RefusalText message={clear.error && errorMessage(clear.error)} />
       {current && (
@@ -480,6 +485,7 @@ export function HouseholdReading({ book }: { book: BookDetail }) {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
+    statusRows: { gap: 6 },
     card: {
       gap: 8,
       paddingHorizontal: 14,
