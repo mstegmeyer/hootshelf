@@ -385,9 +385,12 @@ function ShareContent({
           )}
           {titleSearch.data && titleSearch.data.length > 0 && (
             <View style={styles.results}>
-              {titleSearch.data.map((candidate) => (
+              {titleSearch.data.map((candidate, index) => (
                 <SearchResultRow
-                  key={`${candidate.isbn13 ?? ""}:${candidate.title}:${candidate.authors.join(",")}:${candidate.publishedYear ?? ""}`}
+                  // The list is replaced whole for each query, and catalogue
+                  // results without an ISBN can match in every other field.
+                  // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                  key={index}
                   candidate={candidate}
                   onPress={() => {
                     flow.reset();
