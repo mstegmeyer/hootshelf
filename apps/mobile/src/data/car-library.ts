@@ -76,15 +76,14 @@ export type CarPlaybackState = {
 };
 
 export const CHAPTER_RESTART_THRESHOLD_MS = 3000;
-export const CAR_SPEED_STEPS = [1, 1.25, 1.5, 1.75, 2, 0.75] as const;
-
-const ORDERED_SPEED_STEPS = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
+/** The car's speed cycle: every speed the phone offers, lowest first. */
+export const CAR_SPEED_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 export function nextPlaybackRate(current: number): number {
-  for (const step of ORDERED_SPEED_STEPS) {
+  for (const step of CAR_SPEED_STEPS) {
     if (step > current) return step;
   }
-  return ORDERED_SPEED_STEPS[0];
+  return CAR_SPEED_STEPS[0];
 }
 
 export function previousChapterStart(
