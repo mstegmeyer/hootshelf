@@ -32,6 +32,8 @@ export type ReaderSession = {
   backTo: Place | null;
   controlsShown: boolean;
   search: ReaderSearch | null;
+  /** The search hit last gone to (its locator), marked on its page until the next page turn, another jump or a cleared search. */
+  hit: string | null;
 };
 
 let session: ReaderSession | null = null;
@@ -104,6 +106,7 @@ export function openReaderSession(
     backTo: null,
     controlsShown: controlsKept,
     search: null,
+    hit: null,
   });
   return own;
 }
@@ -141,6 +144,7 @@ export function readerMoved(place: Place): { save: boolean; turned: boolean } {
   updateReaderSession({
     place,
     backTo: moves.backTo,
+    ...(result.turned && { hit: null }),
   });
   if (result.turned) hideReaderControls();
   return { save: result.save, turned: result.turned };
@@ -165,7 +169,14 @@ export function readerReflowing() {
 /** Goes somewhere from the controls or a sheet, keeping the way back unless `remember` is false. */
 export function jumpInReader(target: Target, remember = true) {
   moves = jumped(moves, remember, Date.now());
+  if (session?.hit) updateReaderSession({ hit: null });
   engine()?.goTo(target);
+}
+
+/** Goes to a search hit, keeping the way back, and marks its text there. */
+export function showHit(locator: string) {
+  jumpInReader({ locator });
+  updateReaderSession({ hit: locator });
 }
 
 const searchStore = createSearchStore(
@@ -173,8 +184,9 @@ const searchStore = createSearchStore(
   (search) => updateReaderSession({ search }),
 );
 
-/** Starts a search; a blank query clears it. Answers of an older search are dropped. */
+/** Starts a search; a blank query clears it and its hit's mark. Answers of an older search are dropped. */
 export function searchInReader(query: string): Promise<void> {
+  if (!query.trim() && session?.hit) updateReaderSession({ hit: null });
   return searchStore.search(query);
 }
 

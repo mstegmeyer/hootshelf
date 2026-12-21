@@ -21,6 +21,7 @@ import {
   startTarget,
 } from "../../data/pages.ts";
 import { reopensAtPlace } from "../../data/restore.ts";
+import { hitMarks } from "../../data/search-mark.ts";
 import { arrivedAt, relaidOut, startAnchor } from "./anchor.ts";
 import type { EngineProps, HitPage, Look, Target } from "./engine-types.ts";
 import { onCenterTap, onVisibleRange } from "./reader-support";
@@ -66,21 +67,18 @@ const noHits: HitPage = {
 };
 
 /**
- * Readium's EPUB navigator goes to a locator that carries `text.highlight` only
- * by looking that text up in the chapter (`EPUBReflowableSpreadView.go(to:)`,
- * `readium.scrollToLocator`), and leaves the chapter at its start when the
- * lookup finds nothing or the wrong occurrence. Without the text it goes by
- * `locations.progression`, which a search hit carries.
+ * A hit keeps its text: Readium goes to a locator with `text.highlight` by
+ * looking the text up in the chapter (`readium.scrollToLocator`), and marks it
+ * the same way. Its progression would not lead there: Readium Swift gives the
+ * index of the hit's element among the chapter's elements, which runs ahead of
+ * the text where short ones gather (a list of illustrations), and Readium
+ * Kotlin the hit's share of the chapter's text, which leaves out pictures.
  */
-function withoutText({ text: _text, ...locator }: Locator): Locator {
-  return locator;
-}
-
 function hitPage(page: SearchPage | undefined): HitPage {
   if (!page) return noHits;
   return {
     hits: page.results.map(({ locator, before, highlight, after }) => ({
-      locator: JSON.stringify(withoutText(locator)),
+      locator: JSON.stringify(locator),
       fraction: locator.locations?.totalProgression ?? null,
       chapter: locator.title ?? null,
       before: before ?? "",
@@ -113,6 +111,10 @@ export function ReaderEngine(props: EngineProps) {
   const [mounts, setMounts] = useState(0);
   const reopened = useRef(false);
   const preferences = useMemo(() => preferencesFor(props.look), [props.look]);
+  const decorations = useMemo(
+    () => hitMarks(props.hit ? parseLocator(props.hit) : null, props.look.mark),
+    [props.hit, props.look.mark],
+  );
   const anchor = useRef(startAnchor<Locator>());
   const { textSize, typeface, lineSpacing, margins, columns } = props.look;
   const layout = `${textSize}|${typeface}|${lineSpacing}|${margins}|${columns}`;
@@ -177,6 +179,7 @@ export function ReaderEngine(props: EngineProps) {
       style={StyleSheet.absoluteFill}
       file={file}
       preferences={preferences}
+      decorations={decorations}
       onPublicationReady={(publication) => {
         positions.current = publication.positions;
         marks.current = publication.positions.map((position) => ({

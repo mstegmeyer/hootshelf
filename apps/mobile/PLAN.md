@@ -101,7 +101,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 52. Double tap does not zoom a PDF; pinch does. While a page is zoomed in, a tap anywhere shows or hides the controls instead of turning.
 53. A zoomed PDF page returns to its fitted size when the page turns.
 54. A contents entry of a PDF without a destination of its own leads to the first page below it; one that leads nowhere is left out.
-55. A search hit in a PDF is not marked on the page it opens, as in an EPUB.
+55. A search hit in an EPUB opens the page that holds its text and marks the text there until the next page turn, another jump or a cleared search; a hit in a PDF is not marked.
 56. Following a link inside a PDF is a jump: "Back to page N" leads back, and no progress is logged until the next page turn.
 57. On Android the reader hides the status bar with its controls, as on iPhone, and leaves the navigation bar (gesture handle or buttons) in place, so the footer never moves.
 58. On Android the page's margins begin beyond the status and navigation bars, whether these are shown or not.

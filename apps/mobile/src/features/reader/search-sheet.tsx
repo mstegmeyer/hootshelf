@@ -16,9 +16,9 @@ import type { Hit } from "./engine-types.ts";
 import { useReaderLook } from "./look.ts";
 import {
   hideReaderControls,
-  jumpInReader,
   moreSearchResults,
   searchInReader,
+  showHit,
   useReaderSession,
 } from "./reader-session.ts";
 import { resultCount } from "./search-store.ts";
@@ -120,7 +120,7 @@ export function SearchSheet() {
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              jumpInReader({ locator: item.locator });
+              showHit(item.locator);
               hideReaderControls();
               router.back();
             }}
