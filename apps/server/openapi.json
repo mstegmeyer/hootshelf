@@ -7580,7 +7580,7 @@
     },
     "/api/v1/loans/borrowed": {
       "get": {
-        "description": "Active loans of books others lent us, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first.",
+        "description": "Active loans of books others lent us, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first. Later pages keep the first page's `today`, whatever a later request sends.",
         "parameters": [
           {
             "description": "Opaque cursor from the previous page's `nextCursor`.",
@@ -7816,7 +7816,7 @@
     },
     "/api/v1/loans/lent": {
       "get": {
-        "description": "Active loans of our copies, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first.",
+        "description": "Active loans of our copies, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first. Later pages keep the first page's `today`, whatever a later request sends.",
         "parameters": [
           {
             "description": "Opaque cursor from the previous page's `nextCursor`.",

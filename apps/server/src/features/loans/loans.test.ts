@@ -447,4 +447,59 @@ describe("loans", () => {
       "Book 0",
     ]);
   });
+
+  it("keeps paging stable when later pages send another today or none", async () => {
+    const { call, addBook } = await setup();
+    // Due days straddle the days the test pages with, 2026-03-10 and
+    // 2026-03-11, so a loan that changes rank between them would move.
+    const dueDays = [
+      "2026-03-09",
+      null,
+      "2026-03-10",
+      "2026-03-11",
+      "2026-03-12",
+      null,
+      "2026-03-09",
+      "2026-03-11",
+    ];
+    for (const [i, dueOn] of dueDays.entries()) {
+      const book = await addBook(`Book ${i}`);
+      await call("/loans/lent", "POST", {
+        copyId: book.copies[0]?.id,
+        contact: { name: "Lena" },
+        startedOn: `2026-02-0${i + 1}`,
+        dueOn,
+      });
+    }
+    // Every title, page by page: the first page with `firstToday`, the
+    // following ones with `laterToday` (empty means no `today`).
+    const pages = async (firstToday: string, laterToday: string) => {
+      const seen: string[] = [];
+      let cursor = "";
+      do {
+        const today = cursor ? laterToday : firstToday;
+        const cursorQuery = cursor ? `&cursor=${cursor}` : "";
+        const { body } = await call(
+          `/loans/lent?limit=3${today}${cursorQuery}`,
+        );
+        seen.push(
+          ...body.items.map((l: { book: { title: string } }) => l.book.title),
+        );
+        cursor = body.nextCursor ?? "";
+      } while (cursor);
+      return seen;
+    };
+    const whole = (await pages("&today=2026-03-10", "&today=2026-03-10"))
+      .slice()
+      .sort();
+    expect(whole).toHaveLength(8);
+
+    for (const firstToday of ["&today=2026-03-10", ""]) {
+      for (const laterToday of ["&today=2026-03-11", "&today=2026-03-10", ""]) {
+        const seen = await pages(firstToday, laterToday);
+        const label = `first "${firstToday}", later "${laterToday}"`;
+        expect(seen.slice().sort(), label).toEqual(whole);
+      }
+    }
+  });
 });
