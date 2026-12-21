@@ -278,7 +278,7 @@ function ShareContent({
       content = <Waiting text={t("books:lookup.searching")} />;
     } else if (isbnCode === "metadata_not_found") {
       content = (
-        <Problem text={t("books:lookup.notFoundIsbn", { isbn: mode.isbn13 })}>
+        <Problem text={t("isbnNotFound", { isbn: mode.isbn13 })}>
           {parsed.query && (
             <SecondaryButton
               label={t("searchInstead")}

@@ -70,7 +70,6 @@ const books = {
     invalid: "This is not a valid ISBN. Please check its digits.",
     searching: "Searching the catalogues…",
     notFound: "None of the catalogues knows this ISBN.",
-    notFoundIsbn: "None of the catalogues knows ISBN {{isbn}}.",
     unavailable: "The catalogues cannot be reached right now.",
     tryAgain: "Try again",
     enterManually: "Enter manually",
