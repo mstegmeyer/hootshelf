@@ -113,7 +113,7 @@ export const loansRoutes = createRouter()
       "lent",
       ActiveLoansQuery,
       "Books lent out",
-      "Active loans of our copies, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first.",
+      "Active loans of our copies, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first. Later pages keep the first page's `today`, whatever a later request sends.",
     ),
     (c) => c.json(listLoans(c.var.db, "lent", c.req.valid("query")), 200),
   )
@@ -122,7 +122,7 @@ export const loansRoutes = createRouter()
       "borrowed",
       ActiveLoansQuery,
       "Borrowed books",
-      "Active loans of books others lent us, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first.",
+      "Active loans of books others lent us, most recent first. With `today`, loans whose due day lies before it come first, the longest overdue first. Later pages keep the first page's `today`, whatever a later request sends.",
     ),
     (c) => c.json(listLoans(c.var.db, "borrowed", c.req.valid("query")), 200),
   )

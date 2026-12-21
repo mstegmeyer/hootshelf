@@ -154,13 +154,14 @@ export function listLoans(
   }
 
   // Overdue loans (rank 0) by due day, then the rest (rank 1) newest first.
-  const rank = overdueRank(query.today);
-  if (query.cursor) {
-    const [after, day, id] = decodeCursor(query.cursor, [
-      "number",
-      "string",
-      "string",
-    ]);
+  // A later page keeps the `today` its cursor carries, so the ranks agree.
+  const cursor = query.cursor
+    ? decodeCursor(query.cursor, ["number", "string", "string", "string"])
+    : undefined;
+  const today = cursor?.[3] ?? query.today ?? "";
+  const rank = overdueRank(today);
+  if (cursor) {
+    const [after, day, id] = cursor;
     conditions.push(
       after === 0
         ? or(
@@ -188,9 +189,11 @@ export function listLoans(
     .limit(query.limit + 1)
     .all();
   const overdue = (row: LoanRow) =>
-    !!query.today && row.dueOn !== null && row.dueOn < query.today;
+    !!today && row.dueOn !== null && row.dueOn < today;
   const page = toPage(rows, query.limit, (row) =>
-    overdue(row) ? [0, row.dueOn ?? "", row.id] : [1, row.startedOn, row.id],
+    overdue(row)
+      ? [0, row.dueOn ?? "", row.id, today]
+      : [1, row.startedOn, row.id, today],
   );
   return { items: toLoans(db, page.items), nextCursor: page.nextCursor, total };
 }
