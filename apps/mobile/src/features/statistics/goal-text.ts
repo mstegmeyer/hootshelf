@@ -68,7 +68,7 @@ export function formatGoalPlan(
     planned: formatNumber(planned),
   });
   return item.pace.status === "behind"
-    ? `${text}. ${t("goal.planBehind")}`
+    ? t("goal.planWithNote", { plan: text, note: t("goal.planBehind") })
     : text;
 }
 

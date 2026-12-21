@@ -101,6 +101,7 @@ export default {
     plan_books_other: "Plan für heute: {{planned}} Bücher",
     plan_pages_one: "Plan für heute: {{planned}} Seite",
     plan_pages_other: "Plan für heute: {{planned}} Seiten",
-    planBehind: "Bernstein bedeutet hinter dem Plan.",
+    planBehind: "Orange heißt: hinter dem Plan.",
+    planWithNote: "{{plan}}. {{note}}",
   },
 } satisfies Translation<"statistics">;

@@ -100,6 +100,7 @@ const statistics = {
     plan_pages_one: "Plan for today: {{planned}} page",
     plan_pages_other: "Plan for today: {{planned}} pages",
     planBehind: "Amber means behind plan.",
+    planWithNote: "{{plan}}. {{note}}",
   },
 };
 

@@ -137,7 +137,7 @@ describe("formatGoalPlan", () => {
         de,
         fmt,
       ),
-    ).toBe("Plan für heute: 5 Bücher. Bernstein bedeutet hinter dem Plan.");
+    ).toBe("Plan für heute: 5 Bücher. Orange heißt: hinter dem Plan.");
   });
 });
 
