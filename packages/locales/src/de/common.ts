@@ -12,6 +12,7 @@ export default {
     loans: "Ausleihen",
     locations: "Orte",
     addBook: "Buch hinzufügen",
+    skipToContent: "Zum Inhalt springen",
   },
   account: {
     menu: "Konto: {{name}}",
