@@ -1,6 +1,6 @@
 import { listeningChart, perDayDisplay, toIsoDate } from "@hootshelf/core";
-import { router, Stack } from "expo-router";
-import { useState } from "react";
+import { router, Stack, useFocusEffect, useNavigation } from "expo-router";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pressable,
@@ -10,7 +10,11 @@ import {
   Text,
   View,
 } from "react-native";
-import { listMembers, statistics } from "../../data/statistics.ts";
+import {
+  listMembers,
+  statistics,
+  statisticsYears,
+} from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -54,6 +58,19 @@ function StatisticsPage() {
   const todayIso = toIsoDate(today);
   const thisYear = today.getFullYear();
   const [year, setYear] = useState(thisYear);
+  // The tab stays mounted, so a year picked here would otherwise outlive the
+  // visit. Only leaving the tab ends it: a sheet or a pushed page blurs this
+  // screen too, but the tab stays the chosen one.
+  const navigation = useNavigation();
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        const tabs = navigation.getParent()?.getState();
+        if (tabs?.routes[tabs.index]?.name !== "statistics") setYear(thisYear);
+      },
+      [navigation, thisYear],
+    ),
+  );
   const [chosen, setChosen] = useState<string>();
   const members = useLocalData(listMembers).items;
   const who = chosen ?? userId ?? household;
@@ -75,7 +92,7 @@ function StatisticsPage() {
     { id: household, name: t("household") },
   ];
   const name = members.find((member) => member.id === who)?.name;
-  const years = [thisYear, thisYear + 1, ...(stats?.years ?? [])];
+  const years = statisticsYears(thisYear, stats?.years ?? []);
   const isSelf = who !== household && who === userId;
   const collator = new Intl.Collator(i18n.resolvedLanguage);
   const currentMonth = year === thisYear ? today.getMonth() : null;

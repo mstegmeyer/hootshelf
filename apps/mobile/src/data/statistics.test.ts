@@ -3,7 +3,12 @@ import { describe, expect, test } from "vitest";
 import { applyPull } from "./pull.ts";
 import { removeReadingGoal, setReadingGoal } from "./queue.ts";
 import type { LocalDb } from "./schema.ts";
-import { finishedInMonth, listMembers, statistics } from "./statistics.ts";
+import {
+  finishedInMonth,
+  listMembers,
+  statistics,
+  statisticsYears,
+} from "./statistics.ts";
 import { sync } from "./sync.ts";
 import {
   type Api,
@@ -371,5 +376,29 @@ describe("queued reading goal changes", () => {
         h.admin.api.statistics.goals[":year"].$get({ param: { year: "2027" } }),
       ),
     ).toEqual({ goal: null });
+  });
+});
+
+describe("statistics years", () => {
+  test("ignores data years beyond next year", () => {
+    expect(statisticsYears(2026, [2024, 2026, 2027, 2028, 2031])).toEqual([
+      2024, 2026, 2027,
+    ]);
+  });
+
+  test("keeps past years, without repeats", () => {
+    expect(statisticsYears(2026, [2019, 2025, 2025, 2026])).toEqual([
+      2019, 2025, 2026, 2027,
+    ]);
+  });
+
+  test("sorts the years", () => {
+    expect(statisticsYears(2026, [2027, 2023, 2025])).toEqual([
+      2023, 2025, 2026, 2027,
+    ]);
+  });
+
+  test("offers this year and next without data", () => {
+    expect(statisticsYears(2026, [])).toEqual([2026, 2027]);
   });
 });
