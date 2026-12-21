@@ -84,6 +84,11 @@ export function useLoadState(): LoadState {
   return busy ? "loading" : "failed";
 }
 
+/** Whether a refresh is in progress. */
+export function useRefreshing() {
+  return useSyncExternalStore(subscribe, () => running > 0);
+}
+
 /** How long a pull to refresh waits for the positions once the copy is up to date. */
 const positionsWaitMs = 10_000;
 

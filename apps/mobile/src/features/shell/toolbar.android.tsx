@@ -17,6 +17,7 @@ const symbols: Record<string, AndroidSymbol> = {
   "line.3.horizontal.decrease": "filter_list",
   "person.crop.circle": "account_circle",
   "wifi.slash": "wifi_off",
+  "arrow.clockwise": "refresh",
   "clock.arrow.circlepath": "schedule",
   "exclamationmark.triangle": "warning",
   "exclamationmark.arrow.triangle.2.circlepath": "sync_problem",

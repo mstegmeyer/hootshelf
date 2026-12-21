@@ -3,6 +3,8 @@ const sync = {
     offline: "Offline",
     refreshedToday: "Last refreshed today at {{time}}",
     refreshedOn: "Last refreshed {{date}}",
+    tryAgain: "Try again",
+    trying: "Trying…",
     waiting_one: "{{count}} change waiting to be sent",
     waiting_other: "{{count}} changes waiting to be sent",
     notSent: "Not sent",

@@ -9,7 +9,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { unsent, useConfirmSignOut } from "../session/confirm-sign-out.ts";
 import { signOut, useSession } from "../session/session.ts";
 import { Toolbar } from "../shell/toolbar";
-import { useSyncState } from "./refresh.ts";
+import { refresh, useRefreshing, useSyncState } from "./refresh.ts";
 
 type Line = Pick<
   ComponentProps<typeof Toolbar.MenuAction>,
@@ -36,6 +36,7 @@ export function useAccountMenu() {
   const format = useFormat();
   const user = useSession().user;
   const { offline, update, syncedAt } = useSyncState();
+  const refreshing = useRefreshing();
   const waiting = useLocalData(waitingCount);
   const refused = useLocalData(listRefused).length;
   const stuck = useLocalData(listStuck).length;
@@ -54,6 +55,14 @@ export function useAccountMenu() {
           : isToday(syncedAt)
             ? t("status.refreshedToday", { time: format.time(syncedAt) })
             : t("status.refreshedOn", { date: format.dateTime(syncedAt) }),
+    });
+  }
+  if (offline) {
+    lines.push({
+      key: "tryAgain",
+      icon: "arrow.clockwise",
+      title: refreshing ? t("status.trying") : t("status.tryAgain"),
+      onPress: refreshing ? undefined : () => void refresh(),
     });
   }
   if (waiting > 0) {
@@ -106,9 +115,11 @@ export function useAccountMenu() {
   const badgeColor =
     refused > 0 || stuck > 0 || update !== null
       ? colors.danger
-      : offline || waiting > 0 || toAdd > 0
-        ? colors.inkMuted
-        : undefined;
+      : offline
+        ? colors.ink
+        : waiting > 0 || toAdd > 0
+          ? colors.inkMuted
+          : undefined;
 
   const askToSignOut = async () => {
     if (user && (await confirmSignOut(user.name, unsent()))) signOut();
