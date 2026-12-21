@@ -1,4 +1,6 @@
+import { coverColorIndex } from "@hootshelf/core";
 import { describe, expect, test } from "vitest";
+import { coverCloths } from "../theme.ts";
 import { recordDownload } from "./downloads.ts";
 import { savePosition } from "./positions.ts";
 import { book, bookFile, reading, readingProgress } from "./schema.ts";
@@ -263,6 +265,8 @@ describe("widgetSnapshot", () => {
           progress: "Page 50 of 200",
           share: 0.25,
           cover: "b1.jpg",
+          letter: "M",
+          tile: coverCloths[coverColorIndex("b1", coverCloths.length)],
           url: "hootshelf://reading/books/b1",
         },
         {
@@ -272,6 +276,8 @@ describe("widgetSnapshot", () => {
           progress: "45 min left",
           share: 0.25,
           cover: null,
+          letter: "K",
+          tile: coverCloths[coverColorIndex("b2", coverCloths.length)],
           url: "hootshelf://player?bookId=b2&fileId=f2",
         },
         {
@@ -281,9 +287,19 @@ describe("widgetSnapshot", () => {
           progress: "Not started yet",
           share: null,
           cover: null,
+          letter: "M",
+          tile: coverCloths[coverColorIndex("b/3", coverCloths.length)],
           url: "hootshelf://read?bookId=b%2F3&fileId=f3",
         },
       ],
     });
+  });
+
+  test("gives a book without a cover the first letter of its title", () => {
+    const letter = (title: string) =>
+      widgetSnapshot([sample({ title })], texts, () => null).books[0]?.letter;
+    expect(letter("  ärger")).toBe("Ä");
+    expect(letter("\u{1F4DA} Books")).toBe("\u{1F4DA}");
+    expect(letter("")).toBe("");
   });
 });

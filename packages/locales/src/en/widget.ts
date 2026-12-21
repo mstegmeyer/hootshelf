@@ -5,7 +5,7 @@ const widget = {
   name: "Reading now",
   wideName: "Reading now, wide",
   description: "The books you are reading or listening to.",
-  signedOut: "Open Hootshelf to see what you are reading.",
+  signedOut: "Sign in to Hootshelf to see what you are reading.",
   empty: "Nothing on the go. Start a book in Hootshelf.",
   pageOf: "Page {{page}} of {{total}}",
   page: "Page {{page}}",

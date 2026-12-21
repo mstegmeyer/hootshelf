@@ -1,5 +1,11 @@
-import { clock, fromIsoDate, reachedPercent } from "@hootshelf/core";
+import {
+  clock,
+  coverColorIndex,
+  fromIsoDate,
+  reachedPercent,
+} from "@hootshelf/core";
 import { and, eq, inArray, max } from "drizzle-orm";
+import { coverCloths } from "../theme.ts";
 import { fileToOpen, isDownloaded } from "./downloads.ts";
 import { fileRouteUrl } from "./quick-actions.ts";
 import { listCurrent } from "./reading.ts";
@@ -130,6 +136,10 @@ export type WidgetSnapshot = {
     share: number | null;
     /** The cover's file name in the widget's folder, or null for none. */
     cover: string | null;
+    /** The first letter of the title, drawn on a tile when there is no cover. */
+    letter: string;
+    /** The tile's colour as `#rrggbb`, the one the app's covers use. */
+    tile: string;
     url: string;
   }[];
 };
@@ -159,6 +169,11 @@ export function widgetUrl(book: WidgetBook): string {
     : `hootshelf://reading/books/${encodeURIComponent(book.bookId)}`;
 }
 
+function titleLetter(title: string): string {
+  const [first] = Array.from(title.trim());
+  return first ? first.toLocaleUpperCase() : "";
+}
+
 export function widgetSnapshot(
   books: WidgetBook[],
   texts: WidgetTexts,
@@ -176,6 +191,9 @@ export function widgetSnapshot(
         progress: progressLine(book, texts),
         share: percent === null ? null : percent / 100,
         cover: cover(book),
+        letter: titleLetter(book.title),
+        tile:
+          coverCloths[coverColorIndex(book.bookId, coverCloths.length)] ?? "",
         url: widgetUrl(book),
       };
     }),

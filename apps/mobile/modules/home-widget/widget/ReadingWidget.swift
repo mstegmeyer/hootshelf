@@ -15,6 +15,9 @@ struct SnapshotBook: Decodable, Identifiable {
   /** From 0 to 1, or nil when the book's length is not known. */
   let share: Double?
   let cover: String?
+  /** Missing in a snapshot an older app wrote. */
+  let letter: String?
+  let tile: String?
   let url: String
 }
 
@@ -58,7 +61,7 @@ struct ReadingProvider: TimelineProvider {
   private static let sample = Snapshot(
     empty: "",
     books: [
-      SnapshotBook(id: "sample", title: "Hootshelf", authors: "", progress: " ", share: 0.4, cover: nil, url: "hootshelf://"),
+      SnapshotBook(id: "sample", title: "Hootshelf", authors: "", progress: " ", share: 0.4, cover: nil, letter: "H", tile: "#2e4a62", url: "hootshelf://"),
     ]
   )
 
@@ -77,6 +80,22 @@ struct ReadingProvider: TimelineProvider {
   }
 }
 
+extension Color {
+  /** `#rrggbb`; a colour the app wrote, so a malformed one falls back to grey. */
+  init(hex: String) {
+    let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+    guard digits.count == 6, let value = UInt32(digits, radix: 16) else {
+      self = .gray
+      return
+    }
+    self.init(
+      red: Double((value >> 16) & 0xff) / 255,
+      green: Double((value >> 8) & 0xff) / 255,
+      blue: Double(value & 0xff) / 255
+    )
+  }
+}
+
 struct CoverView: View {
   let book: SnapshotBook
   let width: CGFloat
@@ -86,7 +105,13 @@ struct CoverView: View {
       if let image = SnapshotStore.cover(book.cover) {
         Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
       } else {
-        WidgetColors.placeholder
+        Color(hex: book.tile ?? "")
+          .overlay {
+            Text(book.letter ?? "")
+              .font(.system(size: width * 0.6, design: .serif).weight(.bold))
+              .foregroundStyle(.white)
+              .minimumScaleFactor(0.5)
+          }
       }
     }
     .frame(width: width, height: width * 1.5)

@@ -26,12 +26,17 @@
           android:importantForAccessibility="no"
           android:scaleType="centerCrop"
           android:visibility="gone" />
-        <ImageView
+        <TextView
           android:id="@+id/hootshelf_widget_placeholder0"
           android:importantForAccessibility="no"
           android:layout_width="match_parent"
           android:layout_height="match_parent"
-          android:background="@drawable/hootshelf_widget_placeholder" />
+          android:background="@drawable/hootshelf_widget_placeholder"
+          android:fontFamily="serif"
+          android:gravity="center"
+          android:textColor="#ffffff"
+          android:textSize="18sp"
+          android:textStyle="bold" />
       </FrameLayout>
       <TextView
         android:id="@+id/hootshelf_widget_title0"

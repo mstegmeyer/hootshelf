@@ -14,6 +14,9 @@ data class WidgetBook(
   /** From 0 to 1, or null when the book's length is not known. */
   val share: Double?,
   val cover: String?,
+  /** The first letter of the title and the tile colour (`#rrggbb`) drawn when there is no cover. */
+  val letter: String,
+  val tile: String,
   val url: String,
 )
 
@@ -66,6 +69,8 @@ object WidgetStore {
           progress = book.optString("progress"),
           share = if (book.isNull("share")) null else book.getDouble("share"),
           cover = if (book.isNull("cover")) null else book.getString("cover"),
+          letter = book.optString("letter"),
+          tile = book.optString("tile"),
           url = book.getString("url"),
         )
       }
