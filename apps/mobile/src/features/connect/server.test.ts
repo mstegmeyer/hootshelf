@@ -343,6 +343,19 @@ describe("checkServer", () => {
     });
   });
 
+  it("leaves Android's exception names out of the reason", async () => {
+    const fakeFetch: typeof fetch = async () => {
+      throw new Error(
+        "fetch failed: javax.net.ssl.SSLHandshakeException: java.security.cert.CertPathValidatorException: Trust anchor for certification path not found.",
+      );
+    };
+    expect(await checkServer("https://hootshelf.example", fakeFetch)).toEqual({
+      found: false,
+      problem: "unreachable",
+      reason: "Trust anchor for certification path not found.",
+    });
+  });
+
   it("does not fall back when a scheme was typed", async () => {
     let calls = 0;
     const fakeFetch: typeof fetch = async () => {

@@ -52,6 +52,9 @@ const isInstance = (body: unknown): body is InstanceResponse =>
 
 /** Error messages of expo/fetch start with this; the rest is the system's. */
 const fetchErrorPrefix = "fetch failed: ";
+/** Android's messages name the Java exceptions they wrap, such as `java.net.ConnectException: `. */
+const javaExceptionName =
+  /\b(?:[a-z_][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error): /g;
 
 /**
  * Asks the address for `/api/v1/instance`, which every Hootshelf server
@@ -104,7 +107,7 @@ async function checkOrigin(
       problem: "unreachable",
       reason: abort.signal.aborted
         ? undefined
-        : message.replace(fetchErrorPrefix, ""),
+        : message.replace(fetchErrorPrefix, "").replace(javaExceptionName, ""),
     };
   } finally {
     clearTimeout(timer);
@@ -171,7 +174,7 @@ export async function verifySameServer(
       problem: "unreachable",
       reason: abort.signal.aborted
         ? undefined
-        : message.replace(fetchErrorPrefix, ""),
+        : message.replace(fetchErrorPrefix, "").replace(javaExceptionName, ""),
     };
   } finally {
     clearTimeout(timer);
