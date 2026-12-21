@@ -150,9 +150,8 @@ struct MediumReadingView: View {
           .accessibilityElement(children: .combine)
         }
       }
-      Spacer(minLength: 0)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
   }
 }
 
