@@ -80,19 +80,20 @@ export function createOpdsRoutes(rateLimiter: BasicAuthRateLimiter) {
         c.var.config.trustProxy,
       ) ?? "unknown";
     const now = c.var.clock.now();
-    const status = rateLimiter.check(ip, now);
+    const authHeader = c.req.header("authorization");
+    const credentials = parseBasicAuth(authHeader);
+    const email = credentials?.email ?? "";
+    const status = rateLimiter.check(ip, email, now);
     if (status.limited) {
       c.header("retry-after", String(status.retryAfterSeconds));
       return c.text("Too many authentication attempts", 429);
     }
 
-    const authHeader = c.req.header("authorization");
     if (!authHeader) {
       c.header("www-authenticate", 'Basic realm="Hootshelf"');
       return c.text("Authentication required", 401);
     }
 
-    const credentials = parseBasicAuth(authHeader);
     const verified = credentials
       ? verifyAppPassword(
           c.var.db,
@@ -103,7 +104,7 @@ export function createOpdsRoutes(rateLimiter: BasicAuthRateLimiter) {
       : null;
 
     if (!verified) {
-      rateLimiter.recordFailure(ip, now);
+      rateLimiter.recordFailure(ip, email, now);
       c.header("www-authenticate", 'Basic realm="Hootshelf"');
       return c.text("Invalid credentials", 401);
     }

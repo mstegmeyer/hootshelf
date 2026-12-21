@@ -85,9 +85,12 @@ export function revokeAppPassword(
   }
 }
 
+/** `lastUsedAt` is rewritten only when the stored time is this old. */
+const lastUsedGraceMs = 60_000;
+
 /**
- * Verifies an email and app password. Updates `lastUsedAt` and returns the
- * user on success, or null when invalid or banned.
+ * Verifies an email and app password. Updates `lastUsedAt` (at most once a
+ * minute) and returns the user on success, or null when invalid or banned.
  */
 export function verifyAppPassword(
   db: Db,
@@ -101,23 +104,37 @@ export function verifyAppPassword(
   if (!found || found.banned) return null;
 
   const passwords = db
-    .select({ id: appPassword.id, hash: appPassword.hash })
+    .select({
+      id: appPassword.id,
+      hash: appPassword.hash,
+      lastUsedAt: appPassword.lastUsedAt,
+    })
     .from(appPassword)
     .where(eq(appPassword.userId, found.id))
     .all();
 
   let matchedId: string | null = null;
+  let matchedLastUsedAt: number | null = null;
   for (const row of passwords) {
     if (matchesHash(secret, row.hash)) {
       matchedId = row.id;
+      matchedLastUsedAt = row.lastUsedAt;
     }
   }
   if (!matchedId) return null;
 
-  db.update(appPassword)
-    .set({ lastUsedAt: clock.now() })
-    .where(eq(appPassword.id, matchedId))
-    .run();
+  // Covers and files are requested in bursts: skip the write when the stored
+  // time is recent.
+  const now = clock.now();
+  if (
+    matchedLastUsedAt === null ||
+    now - matchedLastUsedAt >= lastUsedGraceMs
+  ) {
+    db.update(appPassword)
+      .set({ lastUsedAt: now })
+      .where(eq(appPassword.id, matchedId))
+      .run();
+  }
   return found;
 }
 
@@ -143,49 +160,87 @@ export function parseBasicAuth(
 }
 
 export const basicAuthRateLimit = {
+  /** Failures per address and email together. */
   maxFailures: 10,
+  /** Failures per address over all emails, a higher ceiling. */
+  maxFailuresPerAddress: 50,
   windowMs: 60_000,
+  /** The most keys the limiter keeps; the oldest go first. */
+  maxEntries: 10_000,
 };
 
 /**
- * Tracks failed HTTP Basic authentication attempts per client address.
- * Built once per app instance so tests stay isolated.
+ * Tracks failed HTTP Basic authentication attempts per client address and
+ * email together, so one misconfigured reader does not lock out the others
+ * behind the same address. A higher per-address ceiling still stops guessing
+ * across many emails. Built once per app instance so tests stay isolated.
  */
 export function createBasicAuthRateLimiter(
   maxFailures = basicAuthRateLimit.maxFailures,
   windowMs = basicAuthRateLimit.windowMs,
+  maxFailuresPerAddress = basicAuthRateLimit.maxFailuresPerAddress,
+  maxEntries = basicAuthRateLimit.maxEntries,
 ) {
+  // Keys are an address alone or an address with an email; times ascend.
   const attempts = new Map<string, number[]>();
 
-  const recentFor = (ip: string, now: number) => {
+  const addressKey = (ip: string) => `a\0${ip}`;
+  const pairKey = (ip: string, email: string) =>
+    `p\0${ip}\0${email.trim().toLowerCase()}`;
+
+  const recentFor = (key: string, now: number) => {
     const cutoff = now - windowMs;
-    const list = attempts.get(ip);
-    if (!list) return [];
-    const recent = list.filter((at) => at > cutoff);
-    if (recent.length === 0) attempts.delete(ip);
-    else attempts.set(ip, recent);
-    return recent;
+    return attempts.get(key)?.filter((at) => at > cutoff) ?? [];
+  };
+
+  const limitFor = (
+    key: string,
+    ceiling: number,
+    now: number,
+  ): number | null => {
+    const recent = recentFor(key, now);
+    if (recent.length < ceiling) return null;
+    const oldest = recent[0] ?? now;
+    return Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+  };
+
+  const record = (key: string, now: number) => {
+    const recent = recentFor(key, now);
+    recent.push(now);
+    // Delete first so the key moves to the end of the map's order.
+    attempts.delete(key);
+    attempts.set(key, recent);
   };
 
   return {
     check(
       ip: string,
+      email: string,
       now: number,
     ): { limited: false } | { limited: true; retryAfterSeconds: number } {
-      const recent = recentFor(ip, now);
-      if (recent.length < maxFailures) return { limited: false };
-      const oldest = recent[0] ?? now;
-      const retryAfterSeconds = Math.max(
-        1,
-        Math.ceil((oldest + windowMs - now) / 1000),
-      );
-      return { limited: true, retryAfterSeconds };
+      const waits = [
+        limitFor(pairKey(ip, email), maxFailures, now),
+        limitFor(addressKey(ip), maxFailuresPerAddress, now),
+      ].filter((wait) => wait !== null);
+      if (waits.length === 0) return { limited: false };
+      return { limited: true, retryAfterSeconds: Math.max(...waits) };
     },
-    recordFailure(ip: string, now: number) {
-      const recent = recentFor(ip, now);
-      recent.push(now);
-      attempts.set(ip, recent);
+    recordFailure(ip: string, email: string, now: number) {
+      const cutoff = now - windowMs;
+      for (const [key, list] of attempts) {
+        const last = list[list.length - 1];
+        if (last === undefined || last <= cutoff) attempts.delete(key);
+      }
+      record(pairKey(ip, email), now);
+      record(addressKey(ip), now);
+      // Keys of a flood of addresses stay bounded: the least recent go.
+      for (const key of attempts.keys()) {
+        if (attempts.size <= maxEntries) break;
+        attempts.delete(key);
+      }
     },
+    /** How many keys are kept, for tests. */
+    size: () => attempts.size,
   };
 }
 
