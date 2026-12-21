@@ -16,7 +16,8 @@ type Before = Parameters<typeof undoFinish>[0];
 type Undo = NonNullable<ReturnType<typeof undoFinish>>;
 
 /**
- * Marks a book as read today, then confirms it in a snackbar that offers to
+ * Marks a book as read (today unless `date` is given, with `pageCount` for a
+ * book that has none), then confirms it in a snackbar that offers to
  * undo it where that can bring back the status from before (`undoFinish`).
  * Returns why the phone refused the finish, or null. `onLeave` is called
  * when undoing cleared the book's only status and so took it out of the
@@ -62,12 +63,14 @@ export function useFinish({ onLeave }: { onLeave?: () => void } = {}) {
   return (
     book: { id: string; title: string },
     before: Before,
+    chosen: { date?: string; pageCount?: number } = {},
   ): RefusalCode | null => {
     let readingId = undefined as string | undefined;
     const refused = saveChange((db, actor) => {
       readingId = finishBook(db, actor, {
         bookId: book.id,
-        date: toIsoDate(new Date()),
+        date: chosen.date ?? toIsoDate(new Date()),
+        pageCount: chosen.pageCount,
       });
     });
     if (refused) return refused;
