@@ -9,6 +9,8 @@ allowBuilds:
 
 overrides:
   drizzle-orm>expo-sqlite: "-"
+  # GHSA-rwwr-mcmf-whxp: simple-plist (Expo's xcode plugin) still asks for plist 3.
+  plist@<5.0.1: ^5.0.1
 
 patchedDependencies:
   react-native-readium@5.3.0: patches/react-native-readium@5.3.0.patch
