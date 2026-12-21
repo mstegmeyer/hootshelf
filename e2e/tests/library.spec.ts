@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { createBook, createCopy, createLocation } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
 import { setStatus } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
@@ -166,6 +166,39 @@ test("searching by title, author and ISBN", async ({ page }) => {
   await expect(
     page.getByText("No books match your search and filters."),
   ).toBeVisible();
+});
+
+test("the header counts the books shown of the whole while searching", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  for (const title of ["Dune", "Emma", "Ulysses"]) {
+    await createBook(page, { title, authors: ["Someone"], copy: {} });
+  }
+  await page.goto("/library");
+  await expect(page.getByText("3 books")).toBeVisible();
+
+  const search = page.getByRole("searchbox", { name: "Search the library" });
+  await search.fill("dune");
+  await expect(page.getByText("1 of 3 books")).toBeVisible();
+
+  await search.fill("");
+  await expect(page.getByText("3 books", { exact: true })).toBeVisible();
+});
+
+test("the German search placeholder fits its field", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await openAccountMenu(page);
+  await page.getByRole("menuitemradio", { name: "Deutsch" }).click();
+
+  const search = page.getByRole("searchbox", {
+    name: "Bibliothek durchsuchen",
+  });
+  await expect(search).toHaveAttribute("placeholder", "Titel, Autor, ISBN");
+  expect(
+    await search.evaluate((input) => input.scrollWidth <= input.clientWidth),
+  ).toBe(true);
 });
 
 test("a search with a typo suggests the book that was meant", async ({

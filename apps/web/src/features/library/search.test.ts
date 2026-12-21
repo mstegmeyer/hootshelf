@@ -5,6 +5,7 @@ import {
   catalogueLookupOf,
   filtersOf,
   hasFilters,
+  isNarrowed,
   parseAddBookSearch,
   parseLibrarySearch,
   showSeriesGaps,
@@ -166,5 +167,25 @@ describe("summaryText", () => {
     expect(summaryText(t(), { books: 1, locations: 1 })).toBe(
       "1 book in 1 place",
     );
+  });
+
+  it("counts the shown books of the whole while narrowed", () => {
+    expect(summaryText(t(), { books: 31, locations: 3 }, 1)).toBe(
+      "1 of 31 books",
+    );
+    expect(summaryText(t(), { books: 1, locations: 1 }, 0)).toBe("0 of 1 book");
+  });
+});
+
+describe("isNarrowed", () => {
+  it("is true for a search or a filter", () => {
+    expect(isNarrowed({ q: "dune" })).toBe(true);
+    expect(isNarrowed({ format: "ebook" })).toBe(true);
+    expect(isNarrowed({ series: "s1", sort: "added" })).toBe(true);
+  });
+
+  it("is false without one, whatever the sort", () => {
+    expect(isNarrowed({})).toBe(false);
+    expect(isNarrowed({ sort: "title" })).toBe(false);
   });
 });

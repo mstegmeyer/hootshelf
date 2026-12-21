@@ -115,10 +115,20 @@ export function showSeriesGaps(
   return !hasFilters(rest);
 }
 
+/** Whether a search or filter narrows the list; the sort alone does not. */
+export const isNarrowed = ({ sort: _sort, ...filters }: LibraryFilters) =>
+  hasFilters(filters);
+
+/**
+ * The Library header's count: "N of M books" while `shown` is given (a search
+ * or filter is active), otherwise the books and, when there are some, places.
+ */
 export function summaryText(
   t: TFunction<"library">,
   summary: { books: number; locations: number },
+  shown?: number,
 ) {
+  if (shown !== undefined) return t("booksOf", { shown, count: summary.books });
   let text = t("books", { count: summary.books });
   if (summary.locations > 0)
     text += ` ${t("inPlaces", { count: summary.locations })}`;
