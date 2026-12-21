@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Pressable,
@@ -14,21 +15,30 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 export function Field({
   label,
   hint,
+  required = false,
   ref,
   ...input
 }: TextInputProps & {
   label: string;
   hint?: string;
+  required?: boolean;
   ref?: Ref<TextInputInstance>;
 }) {
   const colors = useColors();
   const styles = useThemed(themedStyles);
+  const { t } = useTranslation("common");
+  const requiredText = t("form.required");
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label}>
+        {label}
+        {required && (
+          <Text style={styles.requiredMark}>{` ${requiredText}`}</Text>
+        )}
+      </Text>
       <TextInput
         ref={ref}
-        accessibilityLabel={label}
+        accessibilityLabel={required ? `${label}, ${requiredText}` : label}
         placeholderTextColor={colors.control}
         style={styles.input}
         {...input}
@@ -185,6 +195,7 @@ const themedStyles = themed((colors) =>
       fontWeight: "600",
       color: colors.ink,
     },
+    requiredMark: { fontWeight: "400", color: colors.inkMuted },
     input: {
       height: 48,
       paddingHorizontal: 14,

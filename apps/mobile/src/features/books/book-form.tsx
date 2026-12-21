@@ -112,6 +112,7 @@ export function BookFormFields({
     <View style={styles.form}>
       <Field
         label={t("form.title")}
+        required
         value={values.title}
         onChangeText={(title) => change({ title })}
         maxLength={500}
