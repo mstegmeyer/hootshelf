@@ -50,6 +50,45 @@ test("uploading an EPUB through the add dialog", async ({ page, ebookDir }) => {
   ).toBe(true);
 });
 
+test("adding the next file stays on the upload tab, and a bad file shows no old success", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library?add=true");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  const uploadTab = dialog.getByRole("tab", { name: "Upload file" });
+  await uploadTab.click();
+  const input = dialog.getByLabel("EPUB or PDF file");
+
+  await input.setInputFiles(
+    epub({ title: "The Name of the Rose", authors: ["Umberto Eco"] }),
+  );
+  await expect(dialog).toContainText("The Name of the Rose");
+  await dialog.getByRole("button", { name: "Add and enter next" }).click();
+  await expect(dialog.getByRole("status")).toHaveText(
+    "“The Name of the Rose” was added.",
+  );
+  await expect(uploadTab).toHaveAttribute("aria-selected", "true");
+
+  await input.setInputFiles({
+    name: "broken.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from("not an e-book at all"),
+  });
+  await expect(
+    dialog.getByText("This file could not be read. It may be damaged."),
+  ).toBeVisible();
+  await expect(dialog.getByRole("status")).toBeHidden();
+
+  await input.setInputFiles(
+    epub({ title: "Baudolino", authors: ["Umberto Eco"] }),
+  );
+  await expect(dialog).toContainText("Baudolino");
+  await dialog.getByRole("button", { name: "Add and enter next" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("“Baudolino” was added.");
+  await expect(uploadTab).toHaveAttribute("aria-selected", "true");
+});
+
 test("a damaged e-book says it could not be read", async ({ page }) => {
   await setupAdmin(page);
   const dialog = await uploadInDialog(page, {
