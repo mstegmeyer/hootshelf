@@ -15,8 +15,9 @@ struct SnapshotBook: Decodable, Identifiable {
   /** From 0 to 1, or nil when the book's length is not known. */
   let share: Double?
   let cover: String?
-  let letter: String
-  let tile: String
+  /** Missing in a snapshot an older app wrote. */
+  let letter: String?
+  let tile: String?
   let url: String
 }
 
@@ -104,9 +105,9 @@ struct CoverView: View {
       if let image = SnapshotStore.cover(book.cover) {
         Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
       } else {
-        Color(hex: book.tile)
+        Color(hex: book.tile ?? "")
           .overlay {
-            Text(book.letter)
+            Text(book.letter ?? "")
               .font(.system(size: width * 0.6, design: .serif).weight(.bold))
               .foregroundStyle(.white)
               .minimumScaleFactor(0.5)
