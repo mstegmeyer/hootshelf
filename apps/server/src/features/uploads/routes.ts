@@ -146,7 +146,7 @@ const BatchItem = z
     }),
     problem: BatchProblem.nullable().openapi({
       description:
-        "Why the proposal is `skip`: `duplicate_file`, `format_exists`, or why the files cannot be read",
+        "Why the proposal is `skip`: `duplicate_file`, `format_exists`, `unsupported_file` or `unreadable_file`",
     }),
   })
   .openapi("BatchItem");
@@ -265,7 +265,7 @@ export const uploadsRoutes = createRouter()
       summary: "Add e-books of the import folder",
       middleware: [requireAdmin, requireRoom] as const,
       description:
-        "Admins only. Adds the chosen items of `GET /uploads/import-batch` one after another: `new` as a new book, completed by a catalogue lookup of its first ISBN, `attach` to the book `bookId`. Each file leaves the import folder once it is stored, with Calibre's files once the whole item is. An item that fails stays where it is and has its `error`: `not_found` when it is no longer in the import folder, `duplicate_file`, `format_exists`, `isbn_taken`, `unsupported_file`, `file_too_large`. Send a few items at a time to show progress.",
+        "Admins only. Adds the chosen items of `GET /uploads/import-batch` one after another: `new` as a new book, completed by a catalogue lookup of its first ISBN, `attach` to the book `bookId`. Each file leaves the import folder once it is stored, with Calibre's files once the whole item is. An item that fails stays where it is and has its `error`: `not_found` when it is no longer in the import folder, `duplicate_file`, `format_exists`, `isbn_taken`, `unsupported_file`, `unreadable_file`, `file_too_large`. Send a few items at a time to show progress.",
       request: {
         body: {
           required: true,
@@ -349,7 +349,7 @@ export const uploadsRoutes = createRouter()
       tags: ["Uploads"],
       summary: "Show an upload and what it holds",
       description:
-        "A file that is `complete: false` holds `size` bytes so far; continue it from there. Once every file is complete, `contents` says what they hold, and its `candidate.matches` the books of the library it may belong to (`POST /books/{id}/files` adds it to one). Files the library has already are refused with 409 `duplicate_file` and that book's id as `error.bookId`; other files than EPUB, PDF, MP3, M4A and M4B with 400 `unsupported_file`.",
+        "A file that is `complete: false` holds `size` bytes so far; continue it from there. Once every file is complete, `contents` says what they hold, and its `candidate.matches` the books of the library it may belong to (`POST /books/{id}/files` adds it to one). Files the library has already are refused with 409 `duplicate_file` and that book's id as `error.bookId`; other files than EPUB, PDF, MP3, M4A and M4B with 400 `unsupported_file`; an EPUB, PDF, MP3, M4A or M4B that cannot be read with 400 `unreadable_file`.",
       request: { params: UploadParams },
       responses: { 200: json(UploadState, "The upload"), ...errors },
     }),
