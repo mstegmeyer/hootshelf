@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { fold } from "@hootshelf/core";
 import Database from "better-sqlite3";
 import { count, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
@@ -14,6 +15,11 @@ export function openDatabase(dataDir: string, migrations = migrationsFolder) {
   // Waits for a lock another connection holds, such as `sqlite3 .backup`,
   // instead of failing at once with SQLITE_BUSY.
   sqlite.pragma("busy_timeout = 5000");
+  // SQLite folds case only for A to Z, so queries that must order or compare by
+  // the same folded text as the stored `folded_*` columns call `fold` itself.
+  sqlite.function("fold", { deterministic: true }, (text) =>
+    typeof text === "string" ? fold(text) : null,
+  );
   const db = drizzle({ client: sqlite, schema });
   // A migration that rebuilds a table drops the old one, which foreign keys
   // block as soon as other rows refer to it. SQLite ignores this pragma inside

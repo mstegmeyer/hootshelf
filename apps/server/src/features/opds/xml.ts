@@ -31,6 +31,7 @@ export type NavigationFeed = {
   title: string;
   updated: string;
   selfHref: string;
+  nextHref?: string | null;
   entries: NavigationEntry[];
 };
 
@@ -152,6 +153,14 @@ function serialize(doc: Document): string {
 export function serializeNavigationFeed(feed: NavigationFeed): string {
   const { doc, root } = createAtomDoc(false);
   appendCommonFeedHeader(doc, root, feed, OPDS_NAV_TYPE);
+
+  if (feed.nextHref) {
+    appendLink(doc, root, {
+      rel: "next",
+      href: feed.nextHref,
+      type: OPDS_NAV_TYPE,
+    });
+  }
 
   for (const item of feed.entries) {
     const entry = doc.createElementNS(ATOM_NS, "entry");

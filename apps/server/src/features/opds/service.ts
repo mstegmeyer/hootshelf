@@ -219,39 +219,42 @@ export function listWantToReadEbooks(
   );
 }
 
-export function listAuthorsWithEbooks(db: Db) {
-  const rows = db
-    .select({ authors: book.authors, updatedAt: book.updatedAt })
-    .from(book)
-    .where(hasEbook)
-    .all();
+type AuthorRow = {
+  name: string;
+  folded: string;
+  count: number;
+  updatedAt: number;
+};
 
-  const map = new Map<string, { count: number; updatedAt: number }>();
-  for (const row of rows) {
-    for (const name of new Set(row.authors)) {
-      const existing = map.get(name);
-      if (existing) {
-        existing.count += 1;
-        if (row.updatedAt > existing.updatedAt) {
-          existing.updatedAt = row.updatedAt;
-        }
-      } else {
-        map.set(name, { count: 1, updatedAt: row.updatedAt });
-      }
-    }
-  }
-
-  return [...map.entries()]
-    .map(([name, info]) => ({
-      name,
-      folded: fold(name),
-      count: info.count,
-      updatedAt: info.updatedAt,
-    }))
-    .sort(
-      (a, b) =>
-        a.folded.localeCompare(b.folded) || a.name.localeCompare(b.name),
-    );
+/**
+ * One page of the authors with e-books, by folded name and then name. Each
+ * distinct spelling is one entry, counting the e-books that list it (once per
+ * book) with the newest update among them. SQLite cannot fold accents itself,
+ * so the connection's `fold` function (db/client.ts) gives the same order as
+ * the folded columns; the folded name and the name are the cursor.
+ */
+export function listAuthorsWithEbooks(db: Db, options: PageOptions) {
+  const after = options.cursor
+    ? decodeCursor(options.cursor, ["string", "string"])
+    : null;
+  const afterCondition = after
+    ? sql`and (fold(author.value) > ${after[0]} or (fold(author.value) = ${after[0]} and author.value > ${after[1]}))`
+    : sql``;
+  const rows = db.all<AuthorRow>(sql`
+    select
+      author.value as name,
+      fold(author.value) as folded,
+      count(distinct ${book.id}) as count,
+      max(${book.updatedAt}) as updatedAt
+    from ${book}, json_each(${book.authors}) as author
+    where ${hasEbook}
+      and author.type = 'text'
+      ${afterCondition}
+    group by author.value
+    order by folded, name
+    limit ${options.limit + 1}
+  `);
+  return toPage(rows, options.limit, (r) => [r.folded, r.name]);
 }
 
 export function listEbooksByAuthor(
