@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
+import { LoadMore } from "../../components/ui/load-more";
 import { Segmented } from "../../components/ui/segmented";
 import { Select } from "../../components/ui/select";
 import { useToast } from "../../components/ui/toast";
@@ -508,31 +509,8 @@ function WantSection({
           </li>
         ))}
       </ul>
-      {expanded && <LoadMore list={list} />}
+      {expanded && <LoadMore list={list}>{t("loadMore")}</LoadMore>}
     </Section>
-  );
-}
-
-function LoadMore({
-  list,
-}: {
-  list: {
-    hasNextPage: boolean;
-    isFetchingNextPage: boolean;
-    fetchNextPage: () => unknown;
-  };
-}) {
-  const { t } = useTranslation("reading");
-  if (!list.hasNextPage) return null;
-  return (
-    <Button
-      variant="secondary"
-      disabled={list.isFetchingNextPage}
-      onClick={() => list.fetchNextPage()}
-      className="self-center"
-    >
-      {t("loadMore")}
-    </Button>
   );
 }
 
@@ -707,7 +685,7 @@ function FinishedSection() {
                 </button>
               </p>
             )}
-            {expanded && <LoadMore list={list} />}
+            {expanded && <LoadMore list={list}>{t("loadMore")}</LoadMore>}
           </>
         )
       )}
@@ -800,7 +778,7 @@ function AbandonedSection() {
               </tr>
             ))}
           </Table>
-          <LoadMore list={list} />
+          <LoadMore list={list}>{t("loadMore")}</LoadMore>
         </>
       )}
     </Section>
