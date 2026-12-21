@@ -1,5 +1,73 @@
+import type { ErrorCode } from "@hootshelf/server";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "./api";
+
+/**
+ * What the web does with each error code of the server. A code added to the
+ * server does not build until it is decided here.
+ *
+ * - `common`: `useErrorMessage` words it, wherever it happens.
+ * - `screen`: the screen that can run into it words it (and falls back to the
+ *   generic text elsewhere).
+ * - `generic`: no specific text; the generic one is enough.
+ */
+export const errorHandling = {
+  bad_request: "generic",
+  validation_failed: "screen",
+  unauthorized: "generic",
+  forbidden: "generic",
+  not_found: "generic",
+  conflict: "generic",
+  internal: "generic",
+  setup_done: "generic",
+  email_taken: "screen",
+  last_admin: "screen",
+  own_account: "generic",
+  id_taken: "generic",
+  isbn_taken: "screen",
+  copy_lent: "screen",
+  contact_exists: "screen",
+  contact_has_loans: "screen",
+  ends_before_start: "screen",
+  due_before_start: "screen",
+  reading_changed: "screen",
+  not_reading: "generic",
+  already_finished: "generic",
+  not_finished: "generic",
+  beyond_last_page: "screen",
+  beyond_end: "screen",
+  no_duration: "generic",
+  duration_from_audiobook: "generic",
+  location_not_empty: "generic",
+  location_cycle: "screen",
+  genre_exists: "screen",
+  series_exists: "screen",
+  series_not_empty: "screen",
+  invalid_isbn: "screen",
+  invalid_image: "screen",
+  metadata_not_found: "screen",
+  metadata_unavailable: "screen",
+  cover_not_found: "screen",
+  unsupported_file: "screen",
+  unsupported_import_format: "screen",
+  duplicate_file: "screen",
+  format_exists: "screen",
+  file_too_large: "screen",
+  body_too_large: "generic",
+  upload_incomplete: "screen",
+  is_audiobook: "generic",
+  not_audiobook: "generic",
+  too_many_files: "generic",
+  piece_in_progress: "screen",
+  offset_mismatch: "screen",
+  sync_format_unsupported: "generic",
+  invalid_credentials: "screen",
+  wrong_password: "screen",
+  password_too_short: "generic",
+  too_many_requests: "generic",
+  demo_locked: "common",
+  demo_full: "common",
+} as const satisfies Record<ErrorCode, "common" | "screen" | "generic">;
 
 /** A translated message for errors a screen does not handle itself. */
 export function useErrorMessage() {
