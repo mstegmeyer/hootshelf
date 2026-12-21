@@ -5,6 +5,8 @@ export default {
     offline: "Offline",
     refreshedToday: "Zuletzt aktualisiert heute um {{time}}",
     refreshedOn: "Zuletzt aktualisiert am {{date}}",
+    tryAgain: "Erneut versuchen",
+    trying: "Versuche es…",
     waiting_one: "{{count}} Änderung wird noch gesendet",
     waiting_other: "{{count}} Änderungen werden noch gesendet",
     notSent: "Nicht gesendet",

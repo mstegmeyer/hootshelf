@@ -5,12 +5,11 @@ import {
   PanResponder,
   Pressable,
   StyleSheet,
+  Text,
   View,
 } from "react-native";
 import Animated, {
   Easing,
-  FadeIn,
-  LinearTransition,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -21,20 +20,16 @@ import { TouchHold } from "./touch-hold";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const timing = { duration: 250, easing: Easing.out(Easing.cubic) };
-const resize = LinearTransition.duration(timing.duration).easing(timing.easing);
-const reveal = FadeIn.duration(150).delay(100);
 const glass = isLiquidGlassAvailable();
 
 const inset = 3;
 const gap = 2;
-/** The share of the row a segment takes: a chosen one with an icon is wider. */
-const spelledOut = 3;
 
 /**
  * A few exclusive choices side by side, as the web's segmented buttons.
  * `value` is undefined while none is chosen. `lines` lets labels too long
  * for their share of the row wrap, as the web's four Add tabs do. An option
- * with an `icon` shows its label only while chosen, and is then wider.
+ * with an `icon` shows its label beside it.
  *
  * The chosen segment's background slides to a tapped one at once, on the UI
  * thread, and `onChange` runs a frame later: a change that makes every
@@ -98,21 +93,17 @@ export function SegmentedControl<T extends string>({
   }));
 
   /**
-   * Where `option` lies in the track while `chosen` is chosen, worked out from
-   * the flex shares rather than measured: the segments' own layout of a new
-   * choice arrives only after the background has set off.
+   * Where `option` lies in the track, worked out from the equal shares rather
+   * than measured: the segments' own layout arrives only after the background
+   * has set off.
    */
-  const frameOf = (option: T | undefined, chosen: T | undefined) => {
+  const frameOf = (option: T | undefined) => {
     const all = latest.current.options;
     if (option === undefined || trackWidth.current === 0) return undefined;
-    const share = (o: (typeof all)[number]) =>
-      o.icon !== undefined && o.value === chosen ? spelledOut : 1;
-    const shares = all.reduce((sum, o) => sum + share(o), 0);
-    const unit =
-      (trackWidth.current - 2 * inset - gap * (all.length - 1)) / shares;
+    const width =
+      (trackWidth.current - 2 * inset - gap * (all.length - 1)) / all.length;
     let x = inset;
     for (const o of all) {
-      const width = share(o) * unit;
       if (o.value === option) return { x, width };
       x += width + gap;
     }
@@ -120,7 +111,7 @@ export function SegmentedControl<T extends string>({
   };
 
   const moveThumb = () => {
-    const frame = frameOf(shown, shown);
+    const frame = frameOf(shown);
     if (!frame) {
       if (visible.current) opacity.value = withTiming(0, timing);
       visible.current = false;
@@ -160,16 +151,14 @@ export function SegmentedControl<T extends string>({
   };
 
   /**
-   * The enabled option whose centre is nearest `x` in the track: with the
-   * chosen segment wider than the rest, the one under the finger would hold
-   * on to it too long.
+   * The enabled option whose centre is nearest `x` in the track.
    */
   const optionAt = (x: number) => {
     let nearest: T | null = null;
     let distance = Number.POSITIVE_INFINITY;
-    const { options, shown } = latest.current;
+    const { options } = latest.current;
     for (const option of options) {
-      const frame = frameOf(option.value, shown);
+      const frame = frameOf(option.value);
       if (!frame || option.disabled) continue;
       const away = Math.abs(frame.x + frame.width / 2 - x);
       if (away < distance) {
@@ -195,7 +184,7 @@ export function SegmentedControl<T extends string>({
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (event) => {
         const { shown } = latest.current;
-        const frame = frameOf(shown, shown);
+        const frame = frameOf(shown);
         grabbedAt.current = (frame?.x ?? 0) + event.nativeEvent.locationX;
         hold(true);
       },
@@ -232,16 +221,12 @@ export function SegmentedControl<T extends string>({
         return (
           <AnimatedPressable
             key={option.value}
-            layout={resize}
             accessibilityRole="button"
             accessibilityLabel={option.label}
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
             onPress={() => press(option.value)}
-            style={[
-              styles.segment,
-              option.icon !== undefined && selected && styles.spelledOut,
-            ]}
+            style={[styles.segment]}
           >
             {option.icon && (
               <PlatformSymbol
@@ -257,21 +242,18 @@ export function SegmentedControl<T extends string>({
                 contain
               />
             )}
-            {(option.icon === undefined || selected) && (
-              <Animated.Text
-                entering={option.icon ? reveal : undefined}
-                numberOfLines={lines}
-                adjustsFontSizeToFit
-                minimumFontScale={0.8}
-                style={[
-                  styles.label,
-                  selected && styles.labelSelected,
-                  disabled && styles.labelDisabled,
-                ]}
-              >
-                {option.label}
-              </Animated.Text>
-            )}
+            <Text
+              numberOfLines={lines}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={[
+                styles.label,
+                selected && styles.labelSelected,
+                disabled && styles.labelDisabled,
+              ]}
+            >
+              {option.label}
+            </Text>
           </AnimatedPressable>
         );
       })}
@@ -316,7 +298,6 @@ const themedStyles = themed((colors) =>
       alignItems: "center",
       justifyContent: "center",
     },
-    spelledOut: { flex: spelledOut },
     label: {
       flexShrink: 1,
       fontSize: 13,
