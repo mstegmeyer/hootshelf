@@ -42,6 +42,7 @@ import {
   usePlayer,
   usePlayerTime,
 } from "./player";
+import { seekKeyTarget } from "./seek-keys";
 
 const iconButton =
   "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-sidebar md:size-10";
@@ -149,6 +150,12 @@ function Scrubber({ className }: { className?: string }) {
         max={max}
         step={step}
         value={[value]}
+        onKeyDown={(event) => {
+          const target = seekKeyTarget(event.key, value, { start, end: max });
+          if (target === null) return;
+          event.preventDefault();
+          seek(target);
+        }}
         onValueChange={([next]) => seek(next ?? start, { save: false })}
         onValueCommit={save}
         className="relative flex h-6 min-w-24 flex-1 touch-none select-none items-center"
