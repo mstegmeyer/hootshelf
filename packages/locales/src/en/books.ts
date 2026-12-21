@@ -236,6 +236,10 @@ const books = {
   edit: {
     title: "Edit details",
     isbnTaken: "Another book already has this ISBN.",
+    beyondLastPage_one:
+      "Progress is logged up to page {{count}}, so the book needs at least {{count}} page.",
+    beyondLastPage_other:
+      "Progress is logged up to page {{count}}, so the book needs at least {{count}} pages.",
     openOther: "Open that book",
   },
   languages: {

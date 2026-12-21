@@ -973,6 +973,7 @@ export function updateBook(
           400,
           "beyond_last_page",
           "Progress is already logged beyond that page count",
+          { page: maxPage },
         );
       }
     }

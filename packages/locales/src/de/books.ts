@@ -242,6 +242,10 @@ export default {
   edit: {
     title: "Angaben bearbeiten",
     isbnTaken: "Ein anderes Buch hat bereits diese ISBN.",
+    beyondLastPage_one:
+      "Der Fortschritt ist bis Seite {{count}} eingetragen, das Buch braucht also mindestens {{count}} Seite.",
+    beyondLastPage_other:
+      "Der Fortschritt ist bis Seite {{count}} eingetragen, das Buch braucht also mindestens {{count}} Seiten.",
     openOther: "Dieses Buch öffnen",
   },
   languages: {

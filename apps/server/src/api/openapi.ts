@@ -18,6 +18,10 @@ export const ErrorSchema = z
         description:
           "The bytes the server holds of the file, for `piece_in_progress` and `offset_mismatch`",
       }),
+      page: z.number().int().optional().openapi({
+        description:
+          "The highest page logged for the book, for `beyond_last_page` of `PATCH /books/{id}`",
+      }),
     }),
   })
   .openapi("Error");
@@ -61,7 +65,7 @@ export const catalogueErrors = {
 /** The conventions every route follows, as the description of `openapi.json`. */
 export const apiDescription = `## Errors
 
-Every error is \`{ "error": { "code": …, "message": … } }\`. \`code\` is one of the values of the \`Error\` schema and is what a client acts on; \`message\` is English text for people and may change. Each rule a client may need to tell apart has a code of its own, which the routes' descriptions name. A request that does not match a route's schema gives 400 \`validation_failed\`, or the code of the rule it breaks where the route names one (such as \`invalid_isbn\`). Some errors carry more: \`bookId\` names the book a request ran into, \`size\` how much of a file the server holds. A request body may have up to ${maxBodyBytes / 1024 / 1024} MB, 413 \`body_too_large\` beyond; the routes that take files name their own limits.
+Every error is \`{ "error": { "code": …, "message": … } }\`. \`code\` is one of the values of the \`Error\` schema and is what a client acts on; \`message\` is English text for people and may change. Each rule a client may need to tell apart has a code of its own, which the routes' descriptions name. A request that does not match a route's schema gives 400 \`validation_failed\`, or the code of the rule it breaks where the route names one (such as \`invalid_isbn\`). Some errors carry more: \`bookId\` names the book a request ran into, \`size\` how much of a file the server holds, \`page\` the highest page logged when a page count would fall below it. A request body may have up to ${maxBodyBytes / 1024 / 1024} MB, 413 \`body_too_large\` beyond; the routes that take files name their own limits.
 
 ## Days
 

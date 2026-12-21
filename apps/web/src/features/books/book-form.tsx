@@ -287,6 +287,11 @@ export function useBookErrorMessage() {
       if (error.code === "invalid_image") return t("form.imageInvalid");
       if (error.code === "file_too_large") return t("uploads:ebook.tooLarge");
       if (error.code === "isbn_taken") return t("edit.isbnTaken");
+      if (error.code === "beyond_last_page") {
+        const { page } = error.details;
+        if (typeof page === "number")
+          return t("edit.beyondLastPage", { count: page });
+      }
     }
     return errorMessage(error);
   };
