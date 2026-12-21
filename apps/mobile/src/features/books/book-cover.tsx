@@ -1,4 +1,4 @@
-import { coverColorIndex, coverFit } from "@hootshelf/core";
+import { coverColorIndex, coverFit, coverTitleScale } from "@hootshelf/core";
 import { Image, type ImageSource } from "expo-image";
 import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -35,7 +35,7 @@ const sizes = {
       borderBottomRightRadius: 4,
     },
     spine: 4,
-    title: { fontSize: 13, lineHeight: 16, paddingRight: 14 },
+    title: { fontSize: 13, lineHeight: 16, paddingRight: 14, maxLines: 7 },
     author: null,
   },
   page: {
@@ -50,7 +50,7 @@ const sizes = {
       borderBottomRightRadius: 5,
     },
     spine: 5,
-    title: { fontSize: 14, lineHeight: 17, paddingRight: 0 },
+    title: { fontSize: 14, lineHeight: 17, paddingRight: 0, maxLines: 6 },
     author: { fontSize: 11, lineHeight: 14 },
   },
   small: {
@@ -65,7 +65,7 @@ const sizes = {
       borderBottomRightRadius: 4,
     },
     spine: 4,
-    title: { fontSize: 11, lineHeight: 13, paddingRight: 0 },
+    title: { fontSize: 11, lineHeight: 13, paddingRight: 0, maxLines: 5 },
     author: null,
   },
   // Too narrow for any text.
@@ -202,10 +202,14 @@ export function BookCover({
   );
 }
 
+// How long the title waits for its measurement before it shows anyway.
+const measureTimeoutMs = 300;
+
 /**
- * Shrinks the title until its longest word fits on a line, as the web does.
- * Words are never broken: a cut wherever the cover ends leaves fragments like
- * "Buddenbrook" + "s".
+ * Shrinks the title until its longest word fits on a line, as the web does,
+ * down to a floor, and ends it in an ellipsis after `maxLines`. Words are
+ * never broken: a cut wherever the cover ends leaves fragments like
+ * "Buddenbrook" + "s". A title whose measurement never arrives shows anyway.
  */
 function FittedTitle({
   title,
@@ -213,37 +217,48 @@ function FittedTitle({
   available,
 }: {
   title: string;
-  font: { fontSize: number; lineHeight: number; paddingRight: number };
+  font: {
+    fontSize: number;
+    lineHeight: number;
+    paddingRight: number;
+    maxLines: number;
+  };
   available: number;
 }) {
   const styles = useThemed(themedStyles);
   // Kept with its title, since the list recycles a cover for other books.
   const [measured, setMeasured] = useState<{ title: string; widest: number }>();
+  const [gaveUp, setGaveUp] = useState<string>();
   const widest = measured?.title === title ? measured.widest : undefined;
-  const scale =
-    widest !== undefined && widest > available
-      ? Math.floor((available / widest) * 100) / 100
-      : 1;
+  const settled = widest !== undefined || gaveUp === title;
+  const scale = coverTitleScale(widest, available);
+  const { maxLines, ...textFont } = font;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setGaveUp(title), measureTimeoutMs);
+    return () => clearTimeout(timer);
+  }, [title]);
 
   return (
     <>
       <Text
+        numberOfLines={maxLines}
         style={[
           styles.title,
-          font,
+          textFont,
           scale < 1 && {
             fontSize: font.fontSize * scale,
             lineHeight: font.lineHeight * scale,
           },
-          widest === undefined && styles.hidden,
+          !settled && styles.hidden,
         ]}
       >
         {title}
       </Text>
-      {widest === undefined && (
+      {!settled && (
         // Each word on its own line in a box wide enough for any word.
         <Text
-          style={[styles.title, font, styles.measure]}
+          style={[styles.title, textFont, styles.measure]}
           onTextLayout={(event) =>
             setMeasured({
               title,
