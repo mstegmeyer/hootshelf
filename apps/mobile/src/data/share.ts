@@ -7,7 +7,8 @@ export const entryShare = sql<
   number | null
 >`(case when "reading_progress"."page" is not null then (case when "book"."page_count" > 0 then min(1.0, 1.0 * "reading_progress"."page" / "book"."page_count") end) else (case when "book"."duration" > 0 then min(1.0, 1.0 * "reading_progress"."time" / "book"."duration") end) end)`;
 
-const latestFirst = sql`"reading_progress"."date" desc, ${entryShare} desc, "reading_progress"."page" desc, "reading_progress"."time" desc`;
+/** Orders a read-through's entries latest first, as `latestEntry` picks one. */
+export const latestFirst = sql`"reading_progress"."date" desc, ${entryShare} desc, "reading_progress"."page" desc, "reading_progress"."time" desc`;
 
 const latestColumn = (column: "page" | "time") =>
   sql<

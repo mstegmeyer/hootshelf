@@ -28,8 +28,9 @@ import {
   loan,
   member,
   reading,
+  readingProgress,
 } from "./schema.ts";
-import { latestEntry } from "./share.ts";
+import { latestEntry, latestFirst } from "./share.ts";
 
 type ReadingApi = ReturnType<typeof createApi>["reading"];
 export type CurrentReading = InferResponseType<
@@ -238,6 +239,19 @@ export function getMyReading(
     .orderBy(desc(reading.createdAt), desc(reading.id))
     .all();
   if (!current) return { current: null, earlier: [], onWishlist: false };
+  const entries = db
+    .select({
+      id: readingProgress.id,
+      date: readingProgress.date,
+      page: readingProgress.page,
+      time: readingProgress.time,
+    })
+    .from(readingProgress)
+    .innerJoin(reading, eq(reading.id, readingProgress.readingId))
+    .innerJoin(book, eq(book.id, reading.bookId))
+    .where(eq(readingProgress.readingId, current.id))
+    .orderBy(latestFirst, desc(readingProgress.id))
+    .all();
   const latest = db
     .select(latestEntry)
     .from(reading)
@@ -257,6 +271,7 @@ export function getMyReading(
       ...current,
       page: latest?.page ?? null,
       time: latest?.time ?? null,
+      entries,
     },
     earlier: earlier.map(({ createdAt: _, ...readThrough }) => readThrough),
     onWishlist,
