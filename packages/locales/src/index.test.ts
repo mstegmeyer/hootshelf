@@ -12,6 +12,7 @@ const mobileOnlyNamespaces = [
   "share",
   "shortcuts",
   "sync",
+  "widget",
 ] as const;
 
 type TranslationTree = { [key: string]: string | TranslationTree };
