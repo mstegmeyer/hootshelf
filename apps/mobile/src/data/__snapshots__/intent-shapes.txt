@@ -64,7 +64,8 @@ progress
     "title": "Dune",
     "readingId": "<server id>",
     "progressId": "id-4",
-    "automatic": true
+    "automatic": true,
+    "creates": true
   }
 }
 
@@ -292,5 +293,22 @@ goal
   },
   "refs": {
     "year": 2026
+  }
+}
+
+removeProgress
+{
+  "intent": {
+    "bookId": "<dune>",
+    "id": "<server id>"
+  },
+  "refs": {
+    "bookId": "<dune>",
+    "title": "Dune",
+    "readingId": "<server id>",
+    "progressId": "<server id>",
+    "date": "2026-11-02",
+    "page": 100,
+    "time": null
   }
 }
