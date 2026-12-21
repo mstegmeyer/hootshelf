@@ -7,7 +7,7 @@ import {
   quickActionTargets,
   sameQuickActions,
 } from "./quick-actions.ts";
-import { book, bookFile } from "./schema.ts";
+import { book, bookFile, reading } from "./schema.ts";
 import { wipe } from "./sync.ts";
 import { localCopy } from "./test/fixture.ts";
 
@@ -68,6 +68,28 @@ function addBook(
   }
 }
 
+function addReading(
+  db: ReturnType<typeof localCopy>,
+  id: string,
+  bookId: string,
+  userId: string,
+  status: "reading" | "read" | "abandoned" | "want",
+) {
+  db.insert(reading)
+    .values({
+      id,
+      userId,
+      bookId,
+      status,
+      startedOn: null,
+      endedOn: null,
+      rating: null,
+      note: null,
+      createdAt: 1,
+    })
+    .run();
+}
+
 describe("quickActionTargets", () => {
   test("returns null for both when nothing has been read or listened to", () => {
     const db = localCopy();
@@ -89,7 +111,10 @@ describe("quickActionTargets", () => {
       size: 1000,
       how: "hand",
     });
-    expect(quickActionTargets(db)).toEqual({ listening: null, reading: null });
+    expect(quickActionTargets(db, "me")).toEqual({
+      listening: null,
+      reading: null,
+    });
   });
 
   test("picks the most recently reached audiobook and e-book on the device", () => {
@@ -113,7 +138,7 @@ describe("quickActionTargets", () => {
     savePosition(db, "e1", { locator: "loc1", fraction: 0.3 }, 150);
     savePosition(db, "p1", { locator: "42", fraction: 0.4 }, 300);
 
-    expect(quickActionTargets(db)).toEqual({
+    expect(quickActionTargets(db, "me")).toEqual({
       listening: { bookId: "b2", fileId: "a2", title: "Newer Audio" },
       reading: { bookId: "b4", fileId: "p1", title: "Newer PDF" },
     });
@@ -154,9 +179,65 @@ describe("quickActionTargets", () => {
     savePosition(db, "e2", { locator: "loc2", fraction: 0.3 }, 300);
     savePosition(db, "e3", { locator: "loc3", fraction: 0.4 }, 200);
 
-    expect(quickActionTargets(db)).toEqual({
+    expect(quickActionTargets(db, "me")).toEqual({
       listening: null,
       reading: { bookId: "b4", fileId: "e3", title: "Available" },
+    });
+  });
+
+  test("prefers a book being read over one only looked at", () => {
+    const db = localCopy();
+    addBook(db, "b1", "Being Read", [{ id: "e1", format: "epub" }]);
+    addBook(db, "b2", "Just Looking", [{ id: "e2", format: "epub" }]);
+    recordDownload(db, {
+      fileId: "e1",
+      bookId: "b1",
+      format: "epub",
+      size: 1000,
+      how: "hand",
+    });
+    recordDownload(db, {
+      fileId: "e2",
+      bookId: "b2",
+      format: "epub",
+      size: 1000,
+      how: "hand",
+    });
+    savePosition(db, "e1", { locator: "loc1", fraction: 0.2 }, 100);
+    savePosition(db, "e2", { locator: "loc2", fraction: 0.3 }, 300);
+    addReading(db, "r1", "b1", "me", "reading");
+
+    expect(quickActionTargets(db, "me").reading).toEqual({
+      bookId: "b1",
+      fileId: "e1",
+      title: "Being Read",
+    });
+  });
+
+  test("ignores books another person is reading and falls back to the newest e-book", () => {
+    const db = localCopy();
+    addBook(db, "b1", "Older", [{ id: "e1", format: "epub" }]);
+    addBook(db, "b2", "Newer, Read By Someone Else", [
+      { id: "e2", format: "epub" },
+    ]);
+    for (const fileId of ["e1", "e2"]) {
+      recordDownload(db, {
+        fileId,
+        bookId: fileId === "e1" ? "b1" : "b2",
+        format: "epub",
+        size: 1000,
+        how: "hand",
+      });
+    }
+    savePosition(db, "e1", { locator: "loc1", fraction: 0.2 }, 100);
+    savePosition(db, "e2", { locator: "loc2", fraction: 0.3 }, 300);
+    addReading(db, "r1", "b2", "someone-else", "reading");
+    addReading(db, "r2", "b1", "me", "want");
+
+    expect(quickActionTargets(db, "me").reading).toEqual({
+      bookId: "b2",
+      fileId: "e2",
+      title: "Newer, Read By Someone Else",
     });
   });
 
@@ -171,10 +252,13 @@ describe("quickActionTargets", () => {
       how: "hand",
     });
     savePosition(db, "a1", { locator: "500", fraction: 0.1 }, 100);
-    expect(quickActionTargets(db).listening?.title).toBe("Dune");
+    expect(quickActionTargets(db, "me").listening?.title).toBe("Dune");
 
     wipe(db);
-    expect(quickActionTargets(db)).toEqual({ listening: null, reading: null });
+    expect(quickActionTargets(db, "me")).toEqual({
+      listening: null,
+      reading: null,
+    });
   });
 });
 

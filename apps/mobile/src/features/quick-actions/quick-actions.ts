@@ -31,8 +31,11 @@ let lastItems: QuickActionItem[] | null = null;
  * removes the dynamic items and leaves only "Scan a book".
  */
 export function syncQuickActions(): void {
-  const signedIn = isSignedIn(getSession());
-  const targets = signedIn ? quickActionTargets(localDb) : null;
+  const session = getSession();
+  const signedIn = isSignedIn(session);
+  const targets = signedIn
+    ? quickActionTargets(localDb, session.user?.id ?? "")
+    : null;
   const items = buildQuickActions(targets, {
     scan: i18n.t("shortcuts:scan"),
     continueListening: i18n.t("shortcuts:continueListening"),
