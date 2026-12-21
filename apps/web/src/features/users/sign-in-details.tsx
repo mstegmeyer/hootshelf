@@ -21,8 +21,25 @@ export function PasswordField({
   onValueChange: (value: string) => void;
 }) {
   const { t } = useTranslation(["users", "common"]);
+  const toast = useToast();
   const id = useId();
   const [shown, setShown] = useState(false);
+
+  // A generated password is shown at once, so the admin can read and copy it.
+  const generate = () => {
+    onValueChange(generatePassword((bytes) => crypto.getRandomValues(bytes)));
+    setShown(true);
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast({ message: t("passwordCopied") });
+    } catch {
+      // No clipboard outside a secure context; the password is in the field.
+      toast({ message: t("passwordCopyFailed") });
+    }
+  };
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className="font-semibold text-[13px] leading-[18px]">
@@ -63,12 +80,13 @@ export function PasswordField({
         <Button
           variant="secondary"
           className="shrink-0"
-          onClick={() =>
-            onValueChange(
-              generatePassword((bytes) => crypto.getRandomValues(bytes)),
-            )
-          }
+          disabled={value === ""}
+          onClick={copy}
         >
+          <Copy aria-hidden size={16} />
+          {t("copyPassword")}
+        </Button>
+        <Button variant="secondary" className="shrink-0" onClick={generate}>
           <WandSparkles aria-hidden size={16} />
           {t("generate")}
         </Button>

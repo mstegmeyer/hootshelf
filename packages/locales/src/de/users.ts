@@ -15,6 +15,10 @@ export default {
   newPassword: "Neues Passwort",
   showPassword: "Passwort anzeigen",
   generate: "Erzeugen",
+  copyPassword: "Passwort kopieren",
+  passwordCopied: "Passwort kopiert",
+  passwordCopyFailed:
+    "Das Passwort konnte nicht kopiert werden. Es steht im Feld, kopiere es selbst.",
   detailsTitle: "Anmeldedaten für {{name}}",
   detailsIntro:
     "Gib sie weiter. Das Passwort wird nur jetzt angezeigt und nirgends gespeichert.",

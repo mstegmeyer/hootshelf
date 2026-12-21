@@ -13,6 +13,10 @@ const users = {
   newPassword: "New password",
   showPassword: "Show password",
   generate: "Generate",
+  copyPassword: "Copy password",
+  passwordCopied: "Password copied",
+  passwordCopyFailed:
+    "The password could not be copied. It is in the field, so copy it yourself.",
   detailsTitle: "Sign-in details for {{name}}",
   detailsIntro:
     "Send these to them. The password is shown only now and is not kept anywhere.",
