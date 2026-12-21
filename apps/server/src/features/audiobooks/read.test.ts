@@ -166,7 +166,7 @@ describe("file names", () => {
 });
 
 describe("corrupt audio", () => {
-  it("rejects unreadable audio files with 400 unsupported_file", async () => {
+  it("rejects unreadable audio files with 400 unreadable_file", async () => {
     const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
@@ -184,7 +184,7 @@ describe("corrupt audio", () => {
       expect(caught).toBeInstanceOf(ApiError);
       expect((caught as InstanceType<typeof ApiError>).status).toBe(400);
       expect((caught as InstanceType<typeof ApiError>).code).toBe(
-        "unsupported_file",
+        "unreadable_file",
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });

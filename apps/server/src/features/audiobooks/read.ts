@@ -60,7 +60,7 @@ export async function readTrack(
   } catch {
     throw new ApiError(
       400,
-      "unsupported_file",
+      "unreadable_file",
       `Audio file ${path} could not be read`,
     );
   }

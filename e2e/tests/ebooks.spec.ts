@@ -50,6 +50,19 @@ test("uploading an EPUB through the add dialog", async ({ page, ebookDir }) => {
   ).toBe(true);
 });
 
+test("a damaged e-book says it could not be read", async ({ page }) => {
+  await setupAdmin(page);
+  const dialog = await uploadInDialog(page, {
+    name: "broken.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from("not an e-book at all"),
+  });
+  await expect(
+    dialog.getByText("This file could not be read. It may be damaged."),
+  ).toBeVisible();
+  await expect(dialog.getByText(/Only EPUB and PDF/)).toBeHidden();
+});
+
 test("the book page shows the file and downloads it", async ({ page }) => {
   await setupAdmin(page);
   const created = await createBook(page, {

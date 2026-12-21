@@ -70,12 +70,16 @@ async function startsWithPdf(path: string) {
   }
 }
 
-const unsupported = () =>
-  new ApiError(400, "unsupported_file", "Only EPUB and PDF files can be added");
+/**
+ * Callers name only files with an e-book extension, so a file that is no
+ * readable EPUB or PDF is a damaged one, not a wrong type.
+ */
+const unreadable = () =>
+  new ApiError(400, "unreadable_file", "The e-book file could not be read");
 
 /**
  * Reads an e-book file: a PDF only as a stream, an EPUB whole. Refuses
- * anything but EPUB and PDF.
+ * anything but a readable EPUB or PDF with 400 `unreadable_file`.
  */
 export async function readEbookFile(path: string): Promise<Staged> {
   let staged: Staged;
@@ -88,12 +92,12 @@ export async function readEbookFile(path: string): Promise<Staged> {
     };
   } else {
     const bytes = new Uint8Array(await readFile(path));
-    if (!isEpub(bytes)) throw unsupported();
+    if (!isEpub(bytes)) throw unreadable();
     let epub: EpubMetadata;
     try {
       epub = readEpub(bytes);
     } catch (error) {
-      if (error instanceof EpubError) throw unsupported();
+      if (error instanceof EpubError) throw unreadable();
       throw error;
     }
     staged = {

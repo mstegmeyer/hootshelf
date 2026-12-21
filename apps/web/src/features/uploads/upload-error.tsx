@@ -42,13 +42,15 @@ export function UploadError({
     <FormError>
       {code === "unsupported_file"
         ? t(`${kind}.unsupported`)
-        : code === "file_too_large"
-          ? t(`${kind}.tooLarge`)
-          : code === "upload_incomplete"
-            ? t("incomplete")
-            : code === "beyond_end"
-              ? t("beyondEnd")
-              : errorMessage(error)}
+        : code === "unreadable_file"
+          ? t(`${kind}.unreadable`)
+          : code === "file_too_large"
+            ? t(`${kind}.tooLarge`)
+            : code === "upload_incomplete"
+              ? t("incomplete")
+              : code === "beyond_end"
+                ? t("beyondEnd")
+                : errorMessage(error)}
     </FormError>
   );
 }

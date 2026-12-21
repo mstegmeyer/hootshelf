@@ -43,6 +43,7 @@ export const errorCodes = [
   "metadata_unavailable",
   "cover_not_found",
   "unsupported_file",
+  "unreadable_file",
   "unsupported_import_format",
   "duplicate_file",
   "format_exists",

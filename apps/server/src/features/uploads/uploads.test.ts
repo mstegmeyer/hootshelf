@@ -199,6 +199,25 @@ describe("receiving pieces", () => {
     expect(res.body.error?.code).toBe("unsupported_file");
   });
 
+  it("tells a damaged file from a wrong type when it is read", async () => {
+    const { create, put, state } = await setup();
+    const damaged = async (name: string, bytes: Uint8Array<ArrayBuffer>) => {
+      const id = await create();
+      expect((await put(id, name, 0, bytes.length, bytes)).status).toBe(200);
+      return (await state(id)).body.error?.code;
+    };
+    const m4b = fixture("book.m4b");
+    expect(await damaged("book.m4b", m4b.subarray(0, 200))).toBe(
+      "unreadable_file",
+    );
+    expect(
+      await damaged("book.epub", new TextEncoder().encode("not an e-book")),
+    ).toBe("unreadable_file");
+    const id = await create();
+    const res = await put(id, "notes.txt", 0, 3, Buffer.from("abc"));
+    expect(res.body.error?.code).toBe("unsupported_file");
+  });
+
   it("refuses a file of no bytes", async () => {
     const { create, put } = await setup();
     const id = await create();

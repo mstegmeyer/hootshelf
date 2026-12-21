@@ -368,7 +368,7 @@ describe("the e-book batch of the import folder", () => {
     expect(broken).toMatchObject({
       proposal: "skip",
       files: [{ path: "Broken.epub", format: null }],
-      problem: { code: "unsupported_file" },
+      problem: { code: "unreadable_file" },
     });
 
     const results = await app.apply([
@@ -379,7 +379,7 @@ describe("the e-book batch of the import folder", () => {
     ]);
     expect(results.map((r) => [r.key, r.error?.code ?? null])).toEqual([
       ["Copy of owned.epub", "duplicate_file"],
-      ["Broken.epub", "unsupported_file"],
+      ["Broken.epub", "unreadable_file"],
       ["Gone.epub", "not_found"],
       ["Manual.pdf", null],
     ]);

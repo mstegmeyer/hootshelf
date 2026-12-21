@@ -274,11 +274,11 @@ describe("uploading an EPUB", () => {
     expect((await stage(stored)).body.error).toMatchObject(duplicate);
   });
 
-  it("refuses files that are neither EPUB nor PDF", async () => {
+  it("refuses a file that is no readable EPUB or PDF", async () => {
     const { stage } = await setup();
     const res = await stage(new TextEncoder().encode("hello"));
     expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe("unsupported_file");
+    expect(res.body.error.code).toBe("unreadable_file");
   });
 });
 

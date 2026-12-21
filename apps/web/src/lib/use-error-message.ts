@@ -49,6 +49,7 @@ export const errorHandling = {
   metadata_unavailable: "screen",
   cover_not_found: "screen",
   unsupported_file: "screen",
+  unreadable_file: "screen",
   unsupported_import_format: "screen",
   duplicate_file: "screen",
   format_exists: "screen",

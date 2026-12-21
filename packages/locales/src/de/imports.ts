@@ -29,7 +29,8 @@ export default {
   problems: {
     duplicate_file: "Schon in der Bibliothek",
     format_exists: "Das passende Buch hat schon eine Datei in diesem Format",
-    unsupported_file: "Kein lesbares EPUB oder PDF",
+    unsupported_file: "Kein EPUB oder PDF",
+    unreadable_file: "Die Datei konnte nicht gelesen werden",
     file_too_large: "Zu groß",
     isbn_taken: "Ein anderes Buch hat diese ISBN",
     not_found: "Nicht mehr im Importordner",
