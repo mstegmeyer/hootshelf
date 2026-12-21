@@ -1,3 +1,4 @@
+import { percent } from "./percent.ts";
 /** A contents entry as Readium gives it (`Link`). */
 export type TocLink = { href: string; title?: string; children?: TocLink[] };
 /** One of Readium's positions: its file and its total progression. */
@@ -56,7 +57,18 @@ export function pageAt(fraction: number, pageCount: number): number {
   );
 }
 
-export function percentAt(fraction: number): number {
+/**
+ * The whole percent of the book at a place. With a page count it is the page
+ * reached over the count, as the book page measures a logged page; without
+ * one, the place itself.
+ */
+export function percentAt(
+  fraction: number,
+  pageCount: number | null = null,
+): number {
+  if (pageCount !== null && pageCount > 0) {
+    return percent(pageAt(fraction, pageCount), pageCount);
+  }
   return Math.min(100, Math.max(0, Math.round(fraction * 100)));
 }
 

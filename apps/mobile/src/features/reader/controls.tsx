@@ -105,7 +105,9 @@ export function ScrubPanel({
 
   const index = chapterAt(chapters, f);
   const chapter = index === null ? title : (chapters[index]?.title ?? title);
-  const percent = t("percent", { percent: number(percentAt(f)) });
+  const percent = t("percent", {
+    percent: number(percentAt(f, pageCount)),
+  });
   const left =
     pageCount !== null && chapters.length > 0
       ? pagesLeftInChapter(chapters, f, pageCount)
