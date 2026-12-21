@@ -3,6 +3,7 @@ import DateTimePicker, {
   DateTimePickerAndroid,
 } from "@react-native-community/datetimepicker";
 import { type ReactNode, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Keyboard,
   Pressable,
@@ -109,6 +110,7 @@ export function DateField({
   const colors = useColors();
   const styles = useThemed(themedStyles);
   const format = useFormat();
+  const { i18n } = useTranslation();
   const minimum = minimumDate ? fromIsoDate(minimumDate) : undefined;
   const maximum = maximumDate ? fromIsoDate(maximumDate) : undefined;
   const choose = (date: Date) => onChange(toIsoDate(date));
@@ -141,6 +143,7 @@ export function DateField({
           accessibilityLabel={label}
           mode="date"
           display="compact"
+          locale={i18n.resolvedLanguage}
           value={fromIsoDate(value)}
           minimumDate={minimum}
           maximumDate={maximum}
