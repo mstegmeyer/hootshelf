@@ -116,6 +116,9 @@ function LibraryGrid() {
         textColor={process.env.EXPO_OS === "android" ? colors.ink : undefined}
         hintTextColor={colors.inkMuted}
         headerIconColor={colors.inkMuted}
+        // Android: no prop colours the magnifier drawn into the hint, which
+        // stays near-white on the light field.
+        shouldShowHintSearchIcon={false}
         // iOS: keep the field shown under the large title instead of
         // hiding it until the list is pulled down. "stacked" stops iOS 26
         // from folding it into the toolbar, which would crowd the buttons.
