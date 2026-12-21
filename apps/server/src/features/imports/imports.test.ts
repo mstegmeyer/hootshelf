@@ -501,3 +501,121 @@ describe("POST /api/v1/imports/reading & apply", () => {
     expect(failed.body.error.code).toBe("metadata_unavailable");
   });
 });
+
+describe("imported history and the current status", () => {
+  type State = {
+    current: { status: string; endedOn: string | null } | null;
+    earlier: { status: string; endedOn: string | null }[];
+  };
+
+  async function withDune() {
+    const ctx = await setup();
+    const created = await ctx.call("/books", "POST", {
+      title: "Dune",
+      authors: ["Frank Herbert"],
+      isbns: ["9780441013593"],
+      copy: {},
+    });
+    const dune = created.body as { id: string };
+    const state = async () =>
+      (await ctx.call(`/reading/books/${dune.id}`)).body as State;
+    // Imports the finished dates, in the order of the file, as read rows.
+    const importRead = async (dates: (string | null)[], shelf = "read") => {
+      const csv = [
+        goodreadsHeader,
+        ...dates.map(
+          (date) =>
+            `1,"Dune",Frank Herbert,"Herbert, Frank",,="",="9780441013593",0,4.25,,Paperback,688,1990,1965,${date ?? ""},2024/04/01,,,${shelf},,,,,1,0`,
+        ),
+      ].join("\n");
+      const preview = (await ctx.call("/imports/reading", "POST", { csv }))
+        .body as ReadingImportPreview;
+      const applied = await ctx.call(
+        `/imports/reading/${preview.id}/apply`,
+        "POST",
+        {
+          rows: preview.rows.map((r) => ({
+            index: r.index,
+            action: "match",
+            bookId: dune.id,
+          })),
+        },
+      );
+      expect(applied.status).toBe(200);
+      return applied.body as ApplyResult;
+    };
+    return { ...ctx, dune, state, importRead };
+  }
+
+  it("keeps a book that is being read reading when an older read row is imported", async () => {
+    const { call, dune, state, importRead } = await withDune();
+    await call(`/reading/books/${dune.id}`, "PUT", {
+      status: "reading",
+      date: "2026-11-20",
+    });
+
+    const result = await importRead(["2020/03/04"]);
+    expect(result.createdReadings).toBe(1);
+
+    const after = await state();
+    expect(after.current).toMatchObject({ status: "reading" });
+    expect(after.earlier).toEqual([
+      expect.objectContaining({ status: "read", endedOn: "2020-03-04" }),
+    ]);
+  });
+
+  it("keeps a wishlisted book wanted when a read row is imported", async () => {
+    const { call, dune, state, importRead } = await withDune();
+    await call(`/reading/books/${dune.id}`, "PUT", {
+      status: "want",
+      date: "2026-11-20",
+    });
+    await importRead(["2024/01/02"]);
+    expect((await state()).current).toMatchObject({ status: "want" });
+  });
+
+  it("makes the later of two imported read rows the latest, whatever the file's order", async () => {
+    for (const dates of [
+      ["2019/05/01", "2021/06/02"],
+      ["2021/06/02", "2019/05/01"],
+    ]) {
+      const { state, importRead } = await withDune();
+      const result = await importRead(dates);
+      expect(result.createdReadings).toBe(2);
+      const after = await state();
+      expect(after.current).toMatchObject({ endedOn: "2021-06-02" });
+      expect(after.earlier).toEqual([
+        expect.objectContaining({ endedOn: "2019-05-01" }),
+      ]);
+    }
+  });
+
+  it("puts imported rows in date order among existing finished reads", async () => {
+    const { call, dune, state, importRead } = await withDune();
+    await call(`/reading/books/${dune.id}/finish`, "POST", {
+      date: "2023-02-01",
+    });
+    await importRead(["2025/01/01", "2021/01/01", "2022/01/01"]);
+
+    const after = await state();
+    expect(after.current).toMatchObject({ endedOn: "2025-01-01" });
+    expect(after.earlier.map((r) => r.endedOn)).toEqual([
+      "2023-02-01",
+      "2022-01-01",
+      "2021-01-01",
+    ]);
+  });
+
+  it("puts a row without dates below the current row", async () => {
+    const { call, dune, state, importRead } = await withDune();
+    await call(`/reading/books/${dune.id}`, "PUT", {
+      status: "reading",
+      date: "2026-11-20",
+    });
+    const result = await importRead([null]);
+    expect(result.createdReadings).toBe(1);
+    const after = await state();
+    expect(after.current).toMatchObject({ status: "reading" });
+    expect(after.earlier).toHaveLength(1);
+  });
+});

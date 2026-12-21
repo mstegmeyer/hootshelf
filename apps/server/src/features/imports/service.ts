@@ -8,7 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Catalogues, Paths } from "../../config.ts";
@@ -446,19 +446,70 @@ export async function lookupReadingImportBatch(
   };
 }
 
-function nextCreatedAt(
+/**
+ * Picks the `createdAt` of an imported reading row, which decides where it
+ * sits in the book's history (the latest row is the book's status). The row
+ * goes below every earlier row of the book whose own date (`endedOn`, else
+ * `startedOn`) is the same or later, and never above the book's `reading` or
+ * `want` row, so an old "read" row cannot take a book out of Currently
+ * reading. A row without dates goes below the current row, the latest one.
+ * Rows of the same import (`importedIds`) only count as later when their date
+ * is strictly later, so rows keep the CSV's order. Making room moves the rows
+ * from that place up by one millisecond, which keeps their order.
+ */
+function importedCreatedAt(
   db: DbOrTx,
   clock: Clock,
   userId: string,
   bookId: string,
+  row: { startedOn: string | null; endedOn: string | null },
+  importedIds: ReadonlySet<string>,
 ) {
-  const latest = db
-    .select({ createdAt: reading.createdAt })
+  const ownDate = row.endedOn ?? row.startedOn;
+  const existing = db
+    .select({
+      id: reading.id,
+      status: reading.status,
+      date: sql<
+        string | null
+      >`coalesce(${reading.endedOn}, ${reading.startedOn})`,
+      createdAt: reading.createdAt,
+    })
     .from(reading)
     .where(and(eq(reading.userId, userId), eq(reading.bookId, bookId)))
-    .orderBy(desc(reading.createdAt), desc(reading.id))
-    .get();
-  return Math.max(clock.now(), (latest?.createdAt ?? 0) + 1);
+    .orderBy(asc(reading.createdAt), asc(reading.id))
+    .all();
+
+  const before = existing.filter((r) => !importedIds.has(r.id));
+  const current = (r: (typeof existing)[number]) =>
+    r.status === "reading" || r.status === "want";
+  const latestBefore = before.at(-1);
+  const first = existing.find((r) => {
+    if (!importedIds.has(r.id) && current(r)) return true;
+    if (ownDate === null) return r === latestBefore;
+    if (r.date === null) return false;
+    return importedIds.has(r.id) ? r.date > ownDate : r.date >= ownDate;
+  });
+  if (!first) {
+    const latest = existing.at(-1);
+    return Math.max(clock.now(), (latest?.createdAt ?? 0) + 1);
+  }
+
+  db.update(reading)
+    .set({
+      createdAt: sql`${reading.createdAt} + 1`,
+      // Moving a row in the history is not an edit of it.
+      updatedAt: sql`${reading.updatedAt}`,
+    })
+    .where(
+      and(
+        eq(reading.userId, userId),
+        eq(reading.bookId, bookId),
+        gte(reading.createdAt, first.createdAt),
+      ),
+    )
+    .run();
+  return first.createdAt;
 }
 
 function findExistingBookByIsbns(
@@ -508,6 +559,8 @@ function applyInTransaction(
 
   let createdBooks = 0;
   let createdReadings = 0;
+  // Rows this import created, so that they keep the order of the file.
+  const importedIds = new Set<string>();
   let skipped = 0;
   const coversToFetch: Array<{ bookId: string; coverUrl: string }> = [];
 
@@ -609,7 +662,16 @@ function applyInTransaction(
       }
 
       const canReview = row.status === "read" || row.status === "abandoned";
-      db.insert(reading)
+      const createdAt = importedCreatedAt(
+        db,
+        clock,
+        userId,
+        bookId,
+        row,
+        importedIds,
+      );
+      const inserted = db
+        .insert(reading)
         .values({
           userId,
           bookId,
@@ -618,10 +680,12 @@ function applyInTransaction(
           endedOn: row.endedOn,
           rating: canReview ? row.rating : null,
           note: canReview ? row.note : null,
-          createdAt: nextCreatedAt(db, clock, userId, bookId),
+          createdAt,
           updatedAt: clock.now(),
         })
-        .run();
+        .returning({ id: reading.id })
+        .get();
+      importedIds.add(inserted.id);
       createdReadings += 1;
     }
   });
