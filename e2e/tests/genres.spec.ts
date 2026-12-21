@@ -73,7 +73,9 @@ test("adding, renaming and deleting genres", async ({ page }) => {
   await expect(confirm).toContainText(
     "1 book has this genre. It will then have none.",
   );
-  await confirm.getByRole("button", { name: "Delete" }).click();
+  const submit = confirm.getByRole("button", { name: "Delete" });
+  await expect(submit).toHaveClass(/bg-danger/);
+  await submit.click();
   await expect(confirm).toBeHidden();
   await expect(list.getByRole("button", { name: /^Krimi/ })).toHaveCount(0);
 
