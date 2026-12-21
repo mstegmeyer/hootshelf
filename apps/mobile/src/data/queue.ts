@@ -8,6 +8,7 @@
 
 import {
   dayEntry,
+  finishesBook,
   maxBookBatch,
   maxContactName,
   maxDuration,
@@ -28,7 +29,6 @@ import {
   currentReading,
   endsBeforeStart,
   findBook,
-  highestPage,
   isBeyondEnd,
   isReviewable,
   lentAmong,
@@ -172,17 +172,20 @@ const changesReading: Record<ChangeKind, boolean> = {
   editLoan: false,
 };
 
+/** Whether a change sets a read-through's status: a progress entry does when it finishes the book. */
+const setsStatus = (c: Change) =>
+  changesReading[c.kind] || (c.kind === "progress" && c.refs.finishes === true);
+
 /**
  * The waiting change a change of the book's reading builds on: the newest
- * status, finish or reopen of that book, which made the read-through what the
- * change expects.
+ * status, finish, reopen or finishing entry of that book, which made the
+ * read-through what the change expects.
  */
 const readingParent = (db: LocalDb, userId: string, bookId: string) =>
   lastWaiting(
     db,
     userId,
-    (c) =>
-      changesReading[c.kind] && "bookId" in c.refs && c.refs.bookId === bookId,
+    (c) => setsStatus(c) && "bookId" in c.refs && c.refs.bookId === bookId,
   );
 
 /** Stores a prepared change and applies it to the copy; returns its `seq`. */
@@ -294,8 +297,9 @@ type ProgressInput = {
 
 /**
  * Records the page or the time reached in the book the user is reading.
- * `pageCount` and `duration` are saved on a book that has none. Returns the
- * entry's id.
+ * `pageCount` and `duration` are saved on a book that has none. The last
+ * page finishes the book on `date`, as the server does (`finishesBook`).
+ * Returns the entry's id.
  */
 export function logProgress(db: LocalDb, actor: Actor, input: ProgressInput) {
   checkProgress(input);
@@ -334,6 +338,10 @@ function prepareProgress(
       page === undefined ? "beyond_end" : "beyond_last_page",
     );
   }
+  const finishes = finishesBook(page, totals.pageCount);
+  if (finishes && endsBeforeStart(current.startedOn, input.date)) {
+    throw new LocalRefusal("ends_before_start");
+  }
   const added = {
     ...(found.pageCount === null && input.pageCount
       ? { pageCount: input.pageCount }
@@ -355,60 +363,18 @@ function prepareProgress(
       readingId: current.id,
       ...added,
     },
-    tables: tablesWith(["readingProgress"], added),
+    tables: tablesWith(
+      finishes ? ["readingProgress", "reading"] : ["readingProgress"],
+      added,
+    ),
     refs: {
       bookId: found.id,
       title: found.title,
       readingId: current.id,
       progressId: id,
+      ...(finishes ? { finishes: true as const } : {}),
     },
     dependsOn: progressParent(tx, actor.userId, found.id),
-  };
-}
-
-/**
- * The page the user reached is beyond the book's page count because their
- * edition is longer: makes `page` the book's page count, then records it as
- * `logProgress` does, all or nothing. The entry builds on the page count's
- * change, so it reaches the server after it. Returns the entry's id.
- */
-export function logProgressInEdition(
-  db: LocalDb,
-  actor: Actor,
-  input: { bookId: string; date: string; page: number },
-) {
-  check(isPage(input.page, 1));
-  checkProgress(input);
-  const id = db.transaction((tx) => {
-    insertChange(tx, actor, preparePageCount(tx, input.bookId, input.page));
-    const progress = prepareProgress(tx, actor, input);
-    insertChange(tx, actor, progress);
-    return progress.refs.progressId;
-  });
-  dataChanged();
-  return id;
-}
-
-/**
- * A change of the book's page count, as the book's edit on the server makes
- * it: refused below a page already logged.
- */
-function preparePageCount(
-  tx: LocalDb,
-  bookId: string,
-  pageCount: number,
-): Extract<NewChange, { kind: "pageCount" }> {
-  const found = requireBook(tx, bookId);
-  const highest = highestPage(tx, found.id);
-  if (highest !== null && pageCount < highest) {
-    throw new LocalRefusal("beyond_last_page");
-  }
-  return {
-    kind: "pageCount",
-    intent: { bookId: found.id, pageCount },
-    tables: ["book"],
-    refs: { bookId: found.id, title: found.title },
-    dependsOn: null,
   };
 }
 
@@ -823,7 +789,8 @@ export function setReview(
         tx,
         actor.userId,
         (c) =>
-          (c.kind === "status" || c.kind === "finish" || c.kind === "reopen") &&
+          setsStatus(c) &&
+          "readingId" in c.refs &&
           c.refs.readingId === input.readingId,
       ),
     };
