@@ -36,6 +36,7 @@ import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { BookCover } from "./book-cover.tsx";
+import { isbnText, shownRows } from "./book-details.ts";
 import { Copies } from "./copies-section.tsx";
 import { useDescription } from "./description.tsx";
 import { type EbookUpload, useEbookUpload } from "./ebook-section.tsx";
@@ -422,12 +423,9 @@ function Details({ book }: { book: BookDetail }) {
   const genreName = useGenreName();
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale > largeTextScale;
-  const rows = [
-    [t("genres:genre"), book.genre ? genreName(book.genre) : t("genres:none")],
-    [
-      t("details.isbn"),
-      book.isbns.length > 0 ? book.isbns.join(" · ") : t("details.none"),
-    ],
+  const rows = shownRows([
+    [t("genres:genre"), book.genre ? genreName(book.genre) : null],
+    [t("details.isbn"), isbnText(book.isbns)],
     [
       t("details.added"),
       book.createdBy
@@ -445,7 +443,7 @@ function Details({ book }: { book: BookDetail }) {
           )
         : t("details.manual"),
     ],
-  ];
+  ]);
 
   return (
     <Section title={t("details.title")}>
