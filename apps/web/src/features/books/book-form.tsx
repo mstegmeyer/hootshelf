@@ -1,7 +1,14 @@
 import { languageOptions, latestPublishedYear } from "@hootshelf/core";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import {
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { Field } from "../../components/ui/field";
+import { Field, FormError } from "../../components/ui/field";
 import { SelectField } from "../../components/ui/select";
 import { TextareaField } from "../../components/ui/textarea-field";
 import { TimeField } from "../../components/ui/time-field";
@@ -12,6 +19,7 @@ import { GenreSelect } from "../genres/genre-select";
 import type { SeriesChoice } from "../series/queries";
 import { SeriesField, type SeriesSuggestion } from "../series/series-picker";
 import { BookCover } from "./book-cover";
+import { isUsableCover } from "./cover-file";
 
 export type BookFormValues = {
   title: string;
@@ -82,6 +90,8 @@ export function BookForm({
   const format = useFormat();
   const [cover, setCover] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [coverRefused, setCoverRefused] = useState(false);
+  const latestChoice = useRef(0);
   const [duration, setDuration] = useState(initialValues.duration ?? null);
   const [askLength, setAskLength] = useState(initialValues.duration != null);
   const [language, setLanguage] = useState(initialValues.language ?? "");
@@ -103,6 +113,23 @@ export function BookForm({
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [cover]);
+
+  const chooseCover = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0] ?? null;
+    const choice = ++latestChoice.current;
+    if (!file) {
+      setCoverRefused(false);
+      setCover(null);
+      return;
+    }
+    const usable = await isUsableCover(file);
+    if (choice !== latestChoice.current) return;
+    setCoverRefused(!usable);
+    if (usable) setCover(file);
+    // The refused file stays out of the field, so the old cover stays chosen.
+    else input.value = "";
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -263,13 +290,17 @@ export function BookForm({
           imageUrl={preview ?? coverUrl}
           size="small"
         />
-        <Field
-          label={t("form.cover")}
-          type="file"
-          accept="image/*"
-          onChange={(event) => setCover(event.target.files?.[0] ?? null)}
-          className="h-auto border-0 px-0 py-1 text-[13px]"
-        />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Field
+            label={t("form.cover")}
+            type="file"
+            accept="image/*"
+            onChange={chooseCover}
+            aria-invalid={coverRefused || undefined}
+            className="h-auto border-0 px-0 py-1 text-[13px]"
+          />
+          {coverRefused && <FormError>{t("form.imageInvalid")}</FormError>}
+        </div>
       </div>
       {children}
     </form>
