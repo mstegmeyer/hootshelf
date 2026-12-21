@@ -180,3 +180,33 @@ test("creating and revoking an OPDS app password", async ({
   await expect(toasts(page)).toContainText("App password revoked");
   await expect(opds).toContainText("No app passwords yet.");
 });
+
+test("a long address wraps whole in the phone app and OPDS fields", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/account");
+
+  const longAddress = `https://books.example.com/${"shelf/".repeat(12)}opds`;
+  const addresses = [
+    page.getByRole("textbox", { name: "In the app, enter this address:" }),
+    page.getByRole("textbox", { name: "OPDS catalogue address:" }),
+  ];
+  for (const address of addresses) {
+    await address.evaluate((element, value) => {
+      (element as HTMLTextAreaElement).value = value;
+    }, longAddress);
+    await expect(address).toHaveValue(longAddress);
+
+    const size = await address.evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      scrollHeight: element.scrollHeight,
+      clientHeight: element.clientHeight,
+    }));
+    expect(size.scrollWidth).toBeLessThanOrEqual(size.clientWidth);
+    expect(size.scrollHeight).toBeLessThanOrEqual(size.clientHeight);
+    // A single line is 40 px tall, so the box must have grown to hold the wrap.
+    expect(size.clientHeight).toBeGreaterThan(40);
+  }
+});
