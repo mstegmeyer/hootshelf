@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { membersQuery } from "../../features/statistics/queries";
 import { buttonVariants } from "../ui/button";
 import { AccountMenu } from "./account-menu";
 import { Logo } from "./logo";
@@ -8,6 +10,11 @@ import { navItems } from "./nav";
 
 export function Sidebar() {
   const { t } = useTranslation();
+  const { data: members } = useQuery(membersQuery);
+  const hasHousehold = (members?.length ?? 0) > 1;
+  const visibleItems = navItems.filter(
+    ({ key }) => key !== "household" || hasHousehold,
+  );
   return (
     <nav
       aria-label={t("nav.main")}
@@ -25,7 +32,7 @@ export function Sidebar() {
         {t("nav.addBook")}
       </Link>
       <ul className="flex flex-col gap-0.5">
-        {navItems.map(({ key, to, icon: Icon }) => (
+        {visibleItems.map(({ key, to, icon: Icon }) => (
           <li key={key}>
             <Link
               to={to}

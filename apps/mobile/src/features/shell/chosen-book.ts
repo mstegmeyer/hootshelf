@@ -3,11 +3,12 @@ import { useSyncExternalStore } from "react";
 import { bookHref } from "../books/book-href.ts";
 import { onSessionReset } from "../session/session.ts";
 
-export type BookTab = "library" | "reading" | "loans";
+export type BookTab = "library" | "reading" | "household" | "loans";
 
 const chosen: Record<BookTab, string | null> = {
   library: null,
   reading: null,
+  household: null,
   loans: null,
 };
 const listeners = new Set<() => void>();
@@ -16,6 +17,7 @@ let paneShown = false;
 /** The tab that a pathname is in, as `bookHref` decides it. */
 export function tabOfPath(pathname: string): BookTab {
   if (pathname.startsWith("/reading")) return "reading";
+  if (pathname.startsWith("/household")) return "household";
   if (pathname.startsWith("/loans")) return "loans";
   return "library";
 }
@@ -39,7 +41,7 @@ export function chooseBook(tab: BookTab, id: string | null) {
 
 // The books chosen belong to the copy that is about to be emptied.
 onSessionReset(() => {
-  for (const tab of ["library", "reading", "loans"] as const) {
+  for (const tab of ["library", "reading", "household", "loans"] as const) {
     chooseBook(tab, null);
   }
 });

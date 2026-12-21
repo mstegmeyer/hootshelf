@@ -5,6 +5,7 @@ const common = {
     main: "Main",
     library: "Library",
     reading: "Reading",
+    household: "Household",
     statistics: "Statistics",
     loans: "Loans",
     locations: "Locations",

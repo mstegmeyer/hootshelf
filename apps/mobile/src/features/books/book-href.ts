@@ -6,6 +6,9 @@ export function bookHref(from: string, id: string) {
   if (from.startsWith("/reading")) {
     return { pathname: "/reading/books/[id]", params: { id } } as const;
   }
+  if (from.startsWith("/household")) {
+    return { pathname: "/household/books/[id]", params: { id } } as const;
+  }
   if (from.startsWith("/loans")) {
     return { pathname: "/loans/books/[id]", params: { id } } as const;
   }

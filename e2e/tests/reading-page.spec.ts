@@ -1,7 +1,20 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
-import { addProgress, finishBook, setStatus, today } from "../reading.ts";
+import {
+  createMember,
+  expect,
+  openAccountMenu,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
+import {
+  addProgress,
+  finishBook,
+  rateBook,
+  setStatus,
+  signIn,
+  today,
+} from "../reading.ts";
 import { toasts } from "../toast.ts";
 
 /** On the phone the sections are tabs; on the desktop they are all shown. */
@@ -218,4 +231,61 @@ test("a failed finish says so", async ({ page }) => {
     "Something went wrong. Please try again.",
   );
   await expect(reading).toContainText("Middlemarch");
+});
+
+test("the Household page shows what other members are reading and finished", async ({
+  page,
+  isMobile,
+  playwright,
+  baseURL,
+}) => {
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  const hobbit = await createBook(page, { title: "The Hobbit", copy: {} });
+
+  // Navigation entry is hidden in a one-person household
+  await page.goto("/reading");
+  await expect(
+    page.getByRole("region", { name: "Currently reading" }),
+  ).toBeVisible();
+  if (isMobile) {
+    await openAccountMenu(page);
+    await expect(page.getByRole("menuitem", { name: "Household" })).toHaveCount(
+      0,
+    );
+    await page.keyboard.press("Escape");
+  } else {
+    await expect(
+      page.getByRole("link", { name: "Household" }),
+    ).not.toBeVisible();
+  }
+
+  // Once another member exists and reads, Household appears in navigation
+  const member = await createMember(page);
+  const ben = await playwright.request.newContext({ baseURL });
+  await signIn(ben, member);
+  await setStatus(ben, hobbit.id, "reading");
+  await finishBook(ben, dune.id, today());
+  await rateBook(ben, dune.id, 5, "Unforgettable desert epic.");
+  await ben.dispose();
+
+  await page.reload();
+  if (isMobile) {
+    await openAccountMenu(page);
+    await page.getByRole("menuitem", { name: "Household" }).click();
+  } else {
+    await page.getByRole("link", { name: "Household" }).click();
+  }
+  await expect(page).toHaveURL(/\/household$/);
+  await expect(page.getByRole("heading", { name: "Household" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Reading now" })).toContainText(
+    "The Hobbit",
+  );
+  const activity = page.getByRole("list", { name: "Recent activity" });
+  await expect(activity).toContainText("Ben finished Dune");
+  await expect(
+    activity.getByRole("img", { name: "5 of 5 stars" }),
+  ).toBeVisible();
+  await expect(activity).toContainText("Unforgettable desert epic.");
+  await expect(activity).toContainText(/You added .* and .*/);
 });

@@ -7,6 +7,7 @@ export default {
     main: "Hauptnavigation",
     library: "Bibliothek",
     reading: "Lesen",
+    household: "Haushalt",
     statistics: "Statistik",
     loans: "Ausleihen",
     locations: "Orte",

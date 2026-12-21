@@ -1,4 +1,8 @@
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ChevronsUpDown,
@@ -14,6 +18,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePlayer } from "../../features/audiobooks/player";
+import { membersQuery } from "../../features/statistics/queries";
 import { type Language, languages } from "../../i18n";
 import { api } from "../../lib/api";
 import { sessionQuery } from "../../lib/session";
@@ -62,6 +67,8 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
     "support",
   ]);
   const { data: session } = useSuspenseQuery(sessionQuery);
+  const { data: members } = useQuery(membersQuery);
+  const hasHousehold = (members?.length ?? 0) > 1;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
@@ -144,7 +151,15 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        {/* The tab bar has no room for Locations, so on phones it is here. */}
+        {/* The tab bar has no room for Household or Locations, so on phones they are here. */}
+        {variant === "avatar" && hasHousehold && (
+          <DropdownMenuItem asChild>
+            <Link to="/household">
+              <Users aria-hidden size={16} />
+              {t("nav.household")}
+            </Link>
+          </DropdownMenuItem>
+        )}
         {variant === "avatar" && (
           <DropdownMenuItem asChild>
             <Link to="/locations">

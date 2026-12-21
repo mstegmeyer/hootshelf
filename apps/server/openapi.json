@@ -1322,6 +1322,168 @@
         "required": ["target", "current", "pace"],
         "type": "object"
       },
+      "HouseholdActivityEvent": {
+        "properties": {
+          "at": {
+            "description": "Timestamp in milliseconds for `added` events so the client can show its own day; null for reading events",
+            "nullable": true,
+            "type": "integer"
+          },
+          "book": {
+            "properties": {
+              "authors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "thumbnailUrl": {
+                "nullable": true,
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "title", "authors", "thumbnailUrl"],
+            "type": "object"
+          },
+          "bookCount": {
+            "description": "How many books this event covers (1 for reading events, or the total added by this user on this day)",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "books": {
+            "description": "For `added` events, up to 4 books added by this user on this day (newest first); for other kinds, the single book",
+            "items": {
+              "properties": {
+                "authors": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "thumbnailUrl": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "title", "authors", "thumbnailUrl"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "day": {
+            "description": "`YYYY-MM-DD` in the reader's calendar for reading events, or UTC date for `added`",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": ["started", "finished", "abandoned", "added"],
+            "type": "string"
+          },
+          "note": {
+            "description": "Review note on a `finished` or `abandoned` read-through; null otherwise",
+            "nullable": true,
+            "type": "string"
+          },
+          "own": {
+            "description": "True when the event belongs to the signed-in user",
+            "type": "boolean"
+          },
+          "rating": {
+            "description": "Stars (1 to 5) on a `finished` or `abandoned` read-through; null otherwise",
+            "maximum": 5,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "user": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "day",
+          "at",
+          "own",
+          "user",
+          "book",
+          "books",
+          "bookCount",
+          "rating",
+          "note"
+        ],
+        "type": "object"
+      },
+      "HouseholdCurrentItem": {
+        "properties": {
+          "book": {
+            "properties": {
+              "authors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "thumbnailUrl": {
+                "nullable": true,
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "title", "authors", "thumbnailUrl"],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "startedOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "user": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "type": "object"
+          }
+        },
+        "required": ["id", "startedOn", "user", "book"],
+        "type": "object"
+      },
       "HouseholdReading": {
         "properties": {
           "endedOn": {
@@ -10284,6 +10446,192 @@
           }
         },
         "summary": "Books the signed-in user finished",
+        "tags": ["Reading"]
+      }
+    },
+    "/api/v1/reading/household/activity": {
+      "get": {
+        "description": "Started, finished, abandoned and added events across the household, newest first. Includes the signed-in user's own events (`own: true`).",
+        "parameters": [
+          {
+            "description": "Opaque cursor from the previous page's `nextCursor`.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "Opaque cursor from the previous page's `nextCursor`.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/HouseholdActivityEvent"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "total": {
+                      "description": "How many items the whole list has, on every page",
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["items", "nextCursor", "total"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Newest first"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Recent household reading activity",
+        "tags": ["Reading"]
+      }
+    },
+    "/api/v1/reading/household/current": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/HouseholdCurrentItem"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Most recently started first"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Books other household members are reading now",
         "tags": ["Reading"]
       }
     },

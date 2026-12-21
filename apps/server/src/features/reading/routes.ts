@@ -6,6 +6,7 @@ import { createRouter } from "../../api/router.ts";
 import { readingStatuses } from "../../db/schema.ts";
 import { listPositions, readPosition, savePosition } from "./positions.ts";
 import {
+  activityKinds,
   addProgress,
   clearStatus,
   finish,
@@ -14,6 +15,8 @@ import {
   listAbandoned,
   listCurrent,
   listFinished,
+  listHouseholdActivity,
+  listHouseholdCurrent,
   listWanted,
   reopen,
   setReview,
@@ -95,6 +98,60 @@ const HouseholdReading = z
     note: Note,
   })
   .openapi("HouseholdReading");
+
+const HouseholdBook = z.object({
+  id: z.string(),
+  title: z.string(),
+  authors: z.array(z.string()),
+  thumbnailUrl: z.string().nullable(),
+});
+
+const HouseholdActivityEvent = z
+  .object({
+    id: z.string(),
+    kind: z.enum(activityKinds),
+    day: z.string().openapi({
+      description:
+        "`YYYY-MM-DD` in the reader's calendar for reading events, or UTC date for `added`",
+    }),
+    at: z.number().int().nullable().openapi({
+      description:
+        "Timestamp in milliseconds for `added` events so the client can show its own day; null for reading events",
+    }),
+    own: z.boolean().openapi({
+      description: "True when the event belongs to the signed-in user",
+    }),
+    user: z.object({ id: z.string(), name: z.string() }),
+    book: HouseholdBook,
+    books: z.array(HouseholdBook).openapi({
+      description:
+        "For `added` events, up to 4 books added by this user on this day (newest first); for other kinds, the single book",
+    }),
+    bookCount: z.number().int().min(1).openapi({
+      description:
+        "How many books this event covers (1 for reading events, or the total added by this user on this day)",
+    }),
+    rating: Rating.openapi({
+      description:
+        "Stars (1 to 5) on a `finished` or `abandoned` read-through; null otherwise",
+    }),
+    note: Note.openapi({
+      description:
+        "Review note on a `finished` or `abandoned` read-through; null otherwise",
+    }),
+  })
+  .openapi("HouseholdActivityEvent");
+
+const HouseholdActivityPage = page(HouseholdActivityEvent);
+
+const HouseholdCurrentItem = z
+  .object({
+    id: z.string(),
+    startedOn: z.string().nullable(),
+    user: z.object({ id: z.string(), name: z.string() }),
+    book: HouseholdBook,
+  })
+  .openapi("HouseholdCurrentItem");
 
 const ReadingItem = ReadThrough.extend({
   page: z.number().int().nullable(),
@@ -474,6 +531,43 @@ export const readingRoutes = createRouter()
       setStartDate(c.var.db, id, bookId, c.req.valid("json").date);
       return c.json(getMyReading(c.var.db, id, bookId), 200);
     },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/household/activity",
+      tags: ["Reading"],
+      summary: "Recent household reading activity",
+      description:
+        "Started, finished, abandoned and added events across the household, newest first. Includes the signed-in user's own events (`own: true`).",
+      request: { query: PaginationQuery },
+      responses: {
+        200: json(HouseholdActivityPage, "Newest first"),
+        ...errors,
+      },
+    }),
+    (c) =>
+      c.json(
+        listHouseholdActivity(c.var.db, c.var.user.id, c.req.valid("query")),
+        200,
+      ),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/household/current",
+      tags: ["Reading"],
+      summary: "Books other household members are reading now",
+      responses: {
+        200: json(
+          z.object({ items: z.array(HouseholdCurrentItem) }),
+          "Most recently started first",
+        ),
+        ...errors,
+      },
+    }),
+    (c) =>
+      c.json({ items: listHouseholdCurrent(c.var.db, c.var.user.id) }, 200),
   )
   .openapi(
     createRoute({
