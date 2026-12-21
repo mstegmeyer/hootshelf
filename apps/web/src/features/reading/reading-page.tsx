@@ -124,6 +124,7 @@ export function ReadingPage() {
                   format.number,
                 );
                 const paceText = formatGoalPace(
+                  kind,
                   item.pace,
                   tStats,
                   format.number,
