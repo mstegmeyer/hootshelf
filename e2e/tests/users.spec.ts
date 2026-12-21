@@ -48,11 +48,14 @@ test("the admin adds a member who can sign in but not manage users", async ({
   await expect(password).toHaveValue("");
   await dialog.getByRole("button", { name: "Generate" }).click();
   await expect(password).toHaveValue(/^[^-]{4}-[^-]{4}-[^-]{4}$/);
-  await expect(password).toHaveAttribute("type", "password");
+  // A generated password is shown at once.
+  await expect(password).toHaveAttribute("type", "text");
   const show = dialog.getByRole("button", { name: "Show password" });
-  await expect(show).toHaveAttribute("aria-pressed", "false");
-  await show.click();
   await expect(show).toHaveAttribute("aria-pressed", "true");
+  await show.click();
+  await expect(show).toHaveAttribute("aria-pressed", "false");
+  await expect(password).toHaveAttribute("type", "password");
+  await show.click();
   await expect(password).toHaveAttribute("type", "text");
   const generated = await password.inputValue();
   await dialog.getByRole("button", { name: "Add user" }).click();
@@ -120,7 +123,6 @@ test("resetting a member's password signs the member out", async ({
   const password = dialog.getByLabel("New password", { exact: true });
   await expect(password).toBeFocused();
   await dialog.getByRole("button", { name: "Generate" }).click();
-  await dialog.getByRole("button", { name: "Show password" }).click();
   await expect(password).toHaveAttribute("type", "text");
   const generated = await password.inputValue();
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -167,6 +169,36 @@ test("resetting a member's password signs the member out", async ({
   await memberPage.getByRole("button", { name: "Sign in" }).click();
   await expect(memberPage).toHaveURL(/\/library$/);
   await memberContext.close();
+});
+
+test("a generated password is shown and can be copied before saving", async ({
+  page,
+}) => {
+  await stubClipboard(page);
+  await setupAdmin(page);
+  const member = await createMember(page);
+  await page.goto("/users");
+  await row(page, member.email)
+    .getByRole("button", { name: "Reset password" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New password for Ben" });
+  const password = dialog.getByLabel("New password", { exact: true });
+  await expect(password).toHaveValue("");
+  const copy = dialog.getByRole("button", { name: "Copy password" });
+  await expect(copy).toBeDisabled();
+
+  await dialog.getByRole("button", { name: "Generate" }).click();
+  await expect(password).toHaveValue(/^[^-]{4}-[^-]{4}-[^-]{4}$/);
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(
+    dialog.getByRole("button", { name: "Show password" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const generated = await password.inputValue();
+
+  await expect(copy).toBeEnabled();
+  await copy.click();
+  await expect(toasts(page)).toContainText("Password copied");
+  expect(await copied(page)).toBe(generated);
 });
 
 test("the admin makes a member an admin and takes the role away again", async ({
