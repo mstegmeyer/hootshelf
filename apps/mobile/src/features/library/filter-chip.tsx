@@ -50,9 +50,9 @@ export function FilterChip({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    target: { height: 44, justifyContent: "center" },
+    target: { minHeight: 44, justifyContent: "center" },
     chip: {
-      height: 34,
+      minHeight: 34,
       paddingHorizontal: 12,
       borderRadius: 17,
       borderWidth: 1,
