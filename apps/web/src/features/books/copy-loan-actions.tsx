@@ -32,6 +32,8 @@ export function CopyLoanActions({
   return (
     <ReturnDialog
       startedOn={copy.loan.startedOn}
+      book={book.title}
+      who={t("lentToName", { name: copy.loan.contactName })}
       loanId={async () => {
         const loan = await fetchCopyLoan(copy.id);
         if (!loan) throw new Error("The copy is not lent out any more");
@@ -40,7 +42,7 @@ export function CopyLoanActions({
       trigger={
         <Button
           variant="secondary"
-          aria-label={t("markReturned")}
+          aria-label={t("returnedFor", { title: book.title })}
           className={rowButton}
         >
           <span className="md:hidden">{t("returnedShort")}</span>

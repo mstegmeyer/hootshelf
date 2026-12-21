@@ -274,14 +274,17 @@ function BookTitle({ loan, className }: { loan: Loan; className?: string }) {
 
 function MarkReturned({ loan, className }: { loan: Loan; className: string }) {
   const { t } = useTranslation("loans");
+  const text = useLoanText();
   return (
     <ReturnDialog
       loanId={async () => loan.id}
       startedOn={loan.startedOn}
+      book={loan.book.title}
+      who={text.who(loan)}
       trigger={
         <Button
           variant="secondary"
-          aria-label={t("markReturned")}
+          aria-label={t("returnedFor", { title: loan.book.title })}
           className={cn("whitespace-nowrap", className)}
         >
           <span className="md:hidden">{t("returnedShort")}</span>

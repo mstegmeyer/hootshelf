@@ -102,8 +102,9 @@ test("marking a lent copy returned from the book page", async ({
   await page.goto(`/books/${book.id}`);
 
   const copies = page.getByRole("region", { name: "Copies" });
-  await copies.getByRole("button", { name: "Mark returned" }).click();
+  await copies.getByRole("button", { name: "Mark Dune as returned" }).click();
   const dialog = page.getByRole("dialog", { name: "Mark as returned" });
+  await expect(dialog).toContainText("Dune · Lent to Lena K.");
   await dialog.getByLabel("Returned on").fill("2026-11-01");
   await dialog.getByRole("button", { name: "Mark returned" }).click();
   await expect(dialog).toBeHidden();
@@ -115,6 +116,28 @@ test("marking a lent copy returned from the book page", async ({
   await showReturned(page, isMobile);
   const returned = section(page, /^Returned/);
   await expect(returned.getByRole("link", { name: "Dune" })).toBeVisible();
+});
+
+test("each Mark returned button names its book, and the dialog shows the book and the person", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const lena = await createContact(page, "Lena K.");
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  const momo = await createBook(page, { title: "Momo", copy: {} });
+  await lendCopy(page, dune.copies[0]?.id ?? "", { id: lena.id });
+  await lendCopy(page, momo.copies[0]?.id ?? "", { id: lena.id });
+
+  await page.goto("/loans");
+  const lent = section(page, /^Lent out/);
+  await expect(
+    lent.getByRole("button", { name: /Mark .* as returned/ }),
+  ).toHaveCount(2);
+  await lent.getByRole("button", { name: "Mark Momo as returned" }).click();
+  const dialog = page.getByRole("dialog", { name: "Mark as returned" });
+  await expect(dialog).toContainText("Momo · Lent to Lena K.");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 });
 
 test("the loans page lists lent, borrowed and returned books", async ({
@@ -376,8 +399,13 @@ test("a borrowed book is listed under borrowed and can be returned", async ({
   await expect(
     borrowed.getByRole("link", { name: "Klara and the Sun" }),
   ).toBeVisible();
-  await borrowed.getByRole("button", { name: "Mark returned" }).click();
+  await borrowed
+    .getByRole("button", { name: "Mark Klara and the Sun as returned" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "Mark as returned" });
+  await expect(dialog).toContainText(
+    "Klara and the Sun · Borrowed from Sophie",
+  );
   await dialog.getByRole("button", { name: "Mark returned" }).click();
   await expect(dialog).toBeHidden();
 
@@ -475,7 +503,7 @@ test("the loans page in German", async ({ page }) => {
   const lent = section(page, /^Verliehen/);
   await expect(lent.getByRole("link", { name: "Momo" })).toBeVisible();
   await expect(
-    lent.getByRole("button", { name: "Als zurückgegeben markieren" }),
+    lent.getByRole("button", { name: "Momo als zurückgegeben markieren" }),
   ).toBeVisible();
   await expect(
     page
