@@ -18,7 +18,7 @@ test("the library and a book page in German", async ({ page }) => {
   await expect(page.getByText("1 Buch an 1 Ort")).toBeVisible();
   await expect(
     page.getByRole("searchbox", { name: "Bibliothek durchsuchen" }),
-  ).toHaveAttribute("placeholder", "Titel, Autor oder ISBN");
+  ).toHaveAttribute("placeholder", "Titel, Autor, ISBN");
   await expect(page.getByText("1 von 1 angezeigt")).toBeVisible();
 
   await page.getByRole("link", { name: /Momo/ }).click();
