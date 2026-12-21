@@ -300,10 +300,13 @@ function SignInForm({ server, firstField, email, onEmailChange }: FormProps) {
   // where nothing is filled in yet (an e-mail from a scanned code is).
   const emailFilled = useRef(email !== "");
   emailFilled.current = email !== "";
+  // Deferred a frame: a field that was just enabled refuses focus before.
   useEffect(() => {
-    if (!disabled) {
+    if (disabled) return;
+    const frame = requestAnimationFrame(() => {
       (emailFilled.current ? passwordField : firstField).current?.focus();
-    }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [disabled, firstField]);
   const submit = () => {
     if (server && complete) {
