@@ -186,8 +186,11 @@ export function createOpdsRoutes(rateLimiter: BasicAuthRateLimiter) {
   });
 
   app.get("/authors", (c) => {
-    const authors = listAuthorsWithEbooks(c.var.db);
-    const entries = authors.map((author) => ({
+    const cursor = c.req.query("cursor");
+    const limitParam = c.req.query("limit");
+    const limit = parseLimit(limitParam);
+    const page = listAuthorsWithEbooks(c.var.db, { cursor, limit });
+    const entries = page.items.map((author) => ({
       id: `urn:hootshelf:opds:author:${encodeURIComponent(author.name)}`,
       title: author.name,
       updated: new Date(author.updatedAt).toISOString(),
@@ -199,7 +202,13 @@ export function createOpdsRoutes(rateLimiter: BasicAuthRateLimiter) {
       id: "urn:hootshelf:opds:authors",
       title: "Authors",
       updated: feedUpdated(entries, c.var.clock.now()),
-      selfHref: "/opds/authors",
+      selfHref: buildHref("/opds/authors", { cursor, limit: limitParam }),
+      nextHref: page.nextCursor
+        ? buildHref("/opds/authors", {
+            cursor: page.nextCursor,
+            limit: limitParam,
+          })
+        : null,
       entries,
     });
     return c.body(xml, 200, { "content-type": NAV_CONTENT_TYPE });

@@ -401,6 +401,65 @@ describe("OPDS 1.2 catalogue", () => {
     ).toBeUndefined();
   });
 
+  it("pages the authors feed by folded name and lists each author once with its count", async () => {
+    const { app, auth, addEbook } = await setup();
+
+    await addEbook({ title: "A1", authors: ["Zoë Zed", "Anna Adams"] });
+    await addEbook({ title: "A2", authors: ["Anna Adams", "Bob Brown"] });
+    await addEbook({ title: "A3", authors: ["Émile Zola"] });
+    await addEbook({ title: "A4", authors: ["Édouard Manet", "Anna Adams"] });
+    await addEbook({ title: "A5", authors: ["Zoë Zed"] });
+
+    const fetchPage = async (href: string) => {
+      const doc = parseXmlStrict(
+        await (
+          await app.request(href, { headers: { authorization: auth } })
+        ).text(),
+      );
+      const next = byTag(doc, ATOM_NS, "link")
+        .find((l) => l.getAttribute("rel") === "next")
+        ?.getAttribute("href");
+      return {
+        next,
+        entries: byTag(doc, ATOM_NS, "entry").map((e) => [
+          textOf(e, ATOM_NS, "title"),
+          textOf(e, ATOM_NS, "content"),
+        ]),
+      };
+    };
+
+    const pages: (string | null)[][][] = [];
+    let href: string | null | undefined = "/opds/authors?limit=2";
+    while (href) {
+      const result = await fetchPage(href);
+      pages.push(result.entries);
+      href = result.next;
+    }
+
+    // Accented names sort among the plain ones, not after "Z".
+    expect(pages).toEqual([
+      [
+        ["Anna Adams", "3 books"],
+        ["Bob Brown", "1 book"],
+      ],
+      [
+        ["Édouard Manet", "1 book"],
+        ["Émile Zola", "1 book"],
+      ],
+      [["Zoë Zed", "2 books"]],
+    ]);
+
+    // Without a limit everything fits on one page.
+    const all = await fetchPage("/opds/authors");
+    expect(all.next).toBeUndefined();
+    expect(all.entries).toHaveLength(5);
+
+    const badCursor = await app.request("/opds/authors?cursor=nope", {
+      headers: { authorization: auth },
+    });
+    expect(badCursor.status).toBe(400);
+  });
+
   it("searches e-books using the library search", async () => {
     const { app, auth, addEbook } = await setup();
     await addEbook({ title: "Die Verwandlung", authors: ["Franz Kafka"] });
