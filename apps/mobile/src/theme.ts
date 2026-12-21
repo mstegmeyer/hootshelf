@@ -28,6 +28,10 @@ export type Colors = {
   chip: string;
   /** The segmented control's track behind its segments. */
   segmentTrack: string;
+  /** The chosen segment's fill. */
+  segmentSelected: string;
+  /** Text and marks on the chosen segment's fill. */
+  onSegmentSelected: string;
   /** The black behind the scanners and the camera's empty frame. */
   scanner: string;
   /** Light text and marks on a dark surface, such as the scanner's hint. */
@@ -61,6 +65,8 @@ export const lightColors: Colors = {
   onInkMuted: "#d5d9d4",
   chip: "#e6e9e3",
   segmentTrack: "#eceee9",
+  segmentSelected: "#ffffff",
+  onSegmentSelected: "#1b1e1c",
   scanner: "#0e1110",
   onDarkMuted: "#d5d9d4",
   scanHighlight: "#7fd1ae",
@@ -94,6 +100,10 @@ export const darkColors: Colors = {
   onInkMuted: "#4f5651",
   chip: "#2a2f2c",
   segmentTrack: "#232724",
+  // Lighter than the track, so the chosen segment reads at 3 to 1 (WCAG 1.4.11);
+  // its label turns white, as the ink would fall short of 4.5 to 1 on that fill.
+  segmentSelected: "#6d756b",
+  onSegmentSelected: "#ffffff",
 };
 
 /**

@@ -251,7 +251,7 @@ export function SegmentedControl<T extends string>({
                   disabled
                     ? colors.control
                     : selected
-                      ? colors.ink
+                      ? colors.onSegmentSelected
                       : colors.inkNav
                 }
                 contain
@@ -300,7 +300,7 @@ const themedStyles = themed((colors) =>
     surface: {
       ...StyleSheet.absoluteFill,
       borderRadius: 8,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.segmentSelected,
       boxShadow: "0 1px 3px rgba(0, 0, 0, 0.12)",
     },
     lens: { ...StyleSheet.absoluteFill, borderRadius: 8 },
@@ -325,7 +325,7 @@ const themedStyles = themed((colors) =>
       color: colors.inkNav,
       textAlign: "center",
     },
-    labelSelected: { fontWeight: "600", color: colors.ink },
+    labelSelected: { fontWeight: "600", color: colors.onSegmentSelected },
     labelDisabled: { color: colors.control },
   }),
 );
