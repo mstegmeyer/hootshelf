@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
@@ -232,6 +232,8 @@ function DeleteGenreDialog({
   genre: ListedGenre;
   onDeleted: () => void;
 }) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  const textId = useId();
   const { t } = useTranslation(["genres", "common"]);
   const [open, setOpen] = useState(false);
   const refresh = useRefresh();
@@ -259,15 +261,23 @@ function DeleteGenreDialog({
           {t("delete")}
         </Button>
       </DialogTrigger>
-      <DialogContent title={t("deleteTitle", { name: genre.label })}>
-        <p className="text-sm">{t("deleteText", { count: genre.bookCount })}</p>
+      <DialogContent
+        title={t("deleteTitle", { name: genre.label })}
+        describedBy={textId}
+        initialFocus={cancel}
+      >
+        <p id={textId} className="text-sm">
+          {t("deleteText", { count: genre.bookCount })}
+        </p>
         <FormError>{remove.error && errorMessage(remove.error)}</FormError>
         <DialogFooter>
           <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("deleteSubmit")}
           </Button>
           <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
+            <Button ref={cancel} variant="secondary">
+              {t("common:form.cancel")}
+            </Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>

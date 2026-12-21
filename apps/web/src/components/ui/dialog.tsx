@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { Button } from "./button";
@@ -27,6 +27,7 @@ const layouts = {
 export function DialogContent({
   title,
   layout = "center",
+  describedBy,
   initialFocus,
   dirty = false,
   returnFocus,
@@ -35,6 +36,11 @@ export function DialogContent({
 }: {
   title: string;
   layout?: keyof typeof layouts;
+  /**
+   * The `id` of the text that describes the dialog, read out after its title.
+   * A confirmation gives its warning.
+   */
+  describedBy?: string;
   /**
    * The field that takes the cursor when the dialog opens. Unlike a field's
    * `autoFocus` it also holds in a dialog opened from another one, whose
@@ -58,6 +64,8 @@ export function DialogContent({
 }) {
   const { t } = useTranslation("common");
   const closeButton = useRef<HTMLButtonElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  const discardText = useId();
   const discarding = useRef(false);
   const opener = useRef<Element | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -71,7 +79,7 @@ export function DialogContent({
     <Primitive.Portal>
       <Primitive.Overlay className="fixed inset-0 z-50 bg-scrim/40" />
       <Primitive.Content
-        aria-describedby={undefined}
+        aria-describedby={describedBy}
         onEscapeKeyDown={(event) => {
           // Radix hears Escape before the field does: an open list (a
           // combobox) closes first, and a second Escape closes the dialog.
@@ -148,13 +156,17 @@ export function DialogContent({
         {children}
         {dirty && (
           <Dialog open={confirming} onOpenChange={setConfirming}>
-            <DialogContent title={t("discard.title")}>
-              <p className="text-ink-nav text-sm leading-5">
+            <DialogContent
+              title={t("discard.title")}
+              describedBy={discardText}
+              initialFocus={keep}
+            >
+              <p id={discardText} className="text-ink-nav text-sm leading-5">
                 {t("discard.text")}
               </p>
               <DialogFooter>
                 <DialogClose asChild>
-                  <Button>{t("discard.keep")}</Button>
+                  <Button ref={keep}>{t("discard.keep")}</Button>
                 </DialogClose>
                 <Button variant="dangerSolid" onClick={discard}>
                   {t("discard.confirm")}

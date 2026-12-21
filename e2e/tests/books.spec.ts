@@ -348,6 +348,11 @@ test("a cover file that is not an image is refused when chosen", async ({
     dialog.getByText("This file is not an image we can read."),
   ).toBeVisible();
   await expect(dialog.getByLabel("Cover image")).toHaveValue("");
+  await expect(dialog.getByLabel("Cover image")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(dialog.getByText("No file chosen")).toBeVisible();
 });
 
 test("a chosen cover image is previewed in the form", async ({ page }) => {
@@ -367,6 +372,7 @@ test("a chosen cover image is previewed in the form", async ({ page }) => {
     buffer: png,
   });
   await expect(dialog.locator('img[src^="blob:"]')).toBeVisible();
+  await expect(dialog.getByText("cover.png")).toBeVisible();
   await expect(
     dialog.getByText("This file is not an image we can read."),
   ).toHaveCount(0);

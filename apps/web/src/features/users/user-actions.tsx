@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -40,6 +40,8 @@ function ConfirmDialog({
   action: () => Promise<unknown>;
 }) {
   const { t } = useTranslation(["users", "common"]);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const textId = useId();
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
   const confirm = useMutation({
@@ -58,8 +60,14 @@ function ConfirmDialog({
         confirm.reset();
       }}
     >
-      <DialogContent title={title}>
-        <p className="text-sm">{text}</p>
+      <DialogContent
+        title={title}
+        describedBy={textId}
+        initialFocus={danger ? cancel : undefined}
+      >
+        <p id={textId} className="text-sm">
+          {text}
+        </p>
         <FormError>
           {confirm.error &&
             (confirm.error instanceof ApiError &&
@@ -76,7 +84,9 @@ function ConfirmDialog({
             {confirmLabel}
           </Button>
           <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
+            <Button ref={cancel} variant="secondary">
+              {t("common:form.cancel")}
+            </Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>
