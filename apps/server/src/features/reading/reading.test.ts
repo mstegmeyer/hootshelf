@@ -443,6 +443,122 @@ describe("reading status", () => {
   });
 });
 
+describe("deleting progress", () => {
+  const entryIds = (state: State) =>
+    (state.current as unknown as { entries: { id: string }[] }).entries.map(
+      (entry) => entry.id,
+    );
+
+  it("lists the entries latest first and follows the ones left", async () => {
+    const { addBook, setStatus, progress, call, state } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading", "2026-11-01");
+    await progress(book, "2026-11-01", 50);
+    await progress(book, "2026-11-02", 120);
+    // A mistyped page on the same day is the latest: it is the furthest.
+    await progress(book, "2026-11-02", 412);
+    const [typo, second, first] = entryIds(await state(book));
+    expect((await state(book)).current).toMatchObject({
+      page: 412,
+      entries: [
+        { id: typo, date: "2026-11-02", page: 412, time: null },
+        { id: second, date: "2026-11-02", page: 120, time: null },
+        { id: first, date: "2026-11-01", page: 50, time: null },
+      ],
+    });
+
+    const res = await call(`/reading/books/${book}/progress/${typo}`, "DELETE");
+    expect(res.status).toBe(200);
+    expect(res.body.current).toMatchObject({ status: "reading", page: 120 });
+    expect(entryIds(res.body)).toEqual([second, first]);
+  });
+
+  it("reads the book again when its final entry goes", async () => {
+    const { addBook, setStatus, progress, call, state } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading", "2026-11-01");
+    await progress(book, "2026-11-01", 120);
+    // The last page finishes the book.
+    await progress(book, "2026-11-03", 600);
+    await call(`/reading/books/${book}/review`, "PUT", { rating: 4 });
+    const [final] = entryIds(await state(book));
+    expect((await state(book)).current).toMatchObject({ status: "read" });
+
+    await call(`/reading/books/${book}/progress/${final}`, "DELETE");
+    expect((await state(book)).current).toMatchObject({
+      status: "reading",
+      startedOn: "2026-11-01",
+      endedOn: null,
+      rating: null,
+      page: 120,
+    });
+  });
+
+  it("keeps the status when an entry other than the final one goes", async () => {
+    const { addBook, setStatus, progress, finish, call, state } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading", "2026-11-01");
+    await progress(book, "2026-11-01", 120);
+    await finish(book, "2026-11-04");
+    const [final, earlier] = entryIds(await state(book));
+
+    await call(`/reading/books/${book}/progress/${earlier}`, "DELETE");
+    expect((await state(book)).current).toMatchObject({
+      status: "read",
+      endedOn: "2026-11-04",
+      page: 600,
+    });
+    expect(entryIds(await state(book))).toEqual([final]);
+  });
+
+  it("is 404 for another user's entry and an unknown one", async () => {
+    const { addBook, setStatus, progress, addMember, call, state } =
+      await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading");
+    await progress(book, "2026-11-01", 120);
+    const [entry] = entryIds(await state(book));
+    const ben = await addMember("Ben", "ben@example.com");
+    const other = await addBook({ title: "Momo", copy: {} });
+
+    for (const [bookId, id] of [
+      [book, entry],
+      [book, crypto.randomUUID()],
+    ]) {
+      const res = await ben.call(
+        `/reading/books/${bookId}/progress/${id}`,
+        "DELETE",
+      );
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe("not_found");
+    }
+    // Under another book, the entry is not found either.
+    const { status } = await call(
+      `/reading/books/${other}/progress/${entry}`,
+      "DELETE",
+    );
+    expect(status).toBe(404);
+    expect((await state(book)).current).toMatchObject({ page: 120 });
+  });
+
+  it("changes nothing when the deletion is sent again", async () => {
+    const { addBook, setStatus, progress, call, state } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading");
+    await progress(book, "2026-11-01", 50);
+    await progress(book, "2026-11-02", 120);
+    const [latest] = entryIds(await state(book));
+    const remove = () =>
+      call(`/reading/books/${book}/progress/${latest}`, "DELETE");
+
+    expect((await remove()).status).toBe(200);
+    const again = await remove();
+    expect(again.status).toBe(404);
+    expect(again.body.error.code).toBe("not_found");
+    expect((await state(book)).current).toMatchObject({ page: 50 });
+  });
+});
+
 describe("requests sent again or late", () => {
   it("records a progress entry once when it is sent twice", async () => {
     const { addBook, setStatus, call, db } = await setup();

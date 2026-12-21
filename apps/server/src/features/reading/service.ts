@@ -35,7 +35,7 @@ import {
   updateBook,
 } from "../books/service.ts";
 import { addedDay } from "./added-day.ts";
-import { latestEntry } from "./share.ts";
+import { latestEntry, latestFirst } from "./share.ts";
 
 /** The statuses a user picks directly; "read" is set by finishing. */
 export type ActiveStatus = "want" | "reading" | "abandoned";
@@ -131,6 +131,23 @@ const epubFileId = sql<
   string | null
 >`(select "book_file"."id" from "book_file" where "book_file"."book_id" = "reading"."book_id" and "book_file"."format" = 'epub' and "book_file"."is_protected" = 0)`;
 
+/** A read-through's progress entries, latest first. */
+function entriesOf(db: Db | Tx, readingId: string) {
+  return db
+    .select({
+      id: readingProgress.id,
+      date: readingProgress.date,
+      page: readingProgress.page,
+      time: readingProgress.time,
+    })
+    .from(readingProgress)
+    .innerJoin(reading, eq(reading.id, readingProgress.readingId))
+    .innerJoin(book, eq(book.id, reading.bookId))
+    .where(eq(readingProgress.readingId, readingId))
+    .orderBy(latestFirst, desc(readingProgress.id))
+    .all();
+}
+
 /** The signed-in user's reading of a book with their earlier read-throughs. */
 export function getMyReading(db: Db, userId: string, bookId: string) {
   findBook(db, bookId);
@@ -161,6 +178,7 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
           createdAt: current.createdAt,
           page: latest?.page ?? null,
           time: latest?.time ?? null,
+          entries: entriesOf(db, current.id),
         }
       : null,
     earlier: earlier.map((r) => ({
@@ -336,6 +354,21 @@ function assertWithinBook({ page, time }: Reach, totals: Totals) {
     throw new ApiError(400, "beyond_last_page", "The book has fewer pages");
   }
 }
+
+/**
+ * Whether an entry is the one finishing gave a read-through, as
+ * `deleteFinalEntry` finds it: dated its finish date, at or beyond the last
+ * page or the end of the audio.
+ */
+const isFinalEntry = (
+  entry: { date: string; page: number | null; time: number | null },
+  readThrough: { endedOn: string | null },
+  { pageCount, duration }: Totals,
+) =>
+  readThrough.endedOn !== null &&
+  entry.date === readThrough.endedOn &&
+  ((!!pageCount && entry.page !== null && entry.page >= pageCount) ||
+    (!!duration && entry.time !== null && entry.time >= duration));
 
 /**
  * Deletes the entry finishing added to a read-through: dated its finish date,
@@ -682,6 +715,45 @@ function raiseAutomaticProgress(
       .values({ id: input.id, readingId, date, ...own })
       .run();
   }
+}
+
+/**
+ * Deletes one of the user's progress entries of the book. The read-through's
+ * page and time follow the entries left; when the entry was the final one of
+ * the current read-through, which marked it as read, it is being read again
+ * and loses its end and its review. An entry that is not one of the user's
+ * for this book, or no longer exists, is 404.
+ */
+export function deleteProgress(
+  db: Db,
+  userId: string,
+  bookId: string,
+  progressId: string,
+) {
+  db.transaction((tx) => {
+    const found = findBook(tx, bookId);
+    if (!belongsTo(progressOwner(tx, progressId), userId, bookId)) {
+      throw new ApiError(404, "not_found", "No such progress entry");
+    }
+    const entry = tx
+      .select()
+      .from(readingProgress)
+      .where(eq(readingProgress.id, progressId))
+      .get();
+    if (!entry) return;
+    tx.delete(readingProgress).where(eq(readingProgress.id, progressId)).run();
+    const [current] = readThroughs(tx, userId, bookId);
+    if (
+      current?.id === entry.readingId &&
+      current.status === "read" &&
+      isFinalEntry(entry, current, found)
+    ) {
+      tx.update(reading)
+        .set({ status: "reading", endedOn: null, ...noReview })
+        .where(eq(reading.id, current.id))
+        .run();
+    }
+  });
 }
 
 /**
