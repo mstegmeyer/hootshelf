@@ -40,14 +40,22 @@ export function listPaneWidth(windowWidth: number): number {
 
 const phoneCoverWidth = 112;
 
-/** Three covers in a row on a phone, more where covers of that size fit. */
+/** From this font scale, text no longer fits beside a fixed-width column. */
+export const largeTextScale = 1.2;
+
+/**
+ * Three covers in a row on a phone, more where covers of that size fit. At
+ * large text covers are asked for half again the width, so a phone gets two
+ * and the titles under them keep their words whole.
+ */
 export function coverColumns(
   width: number,
   margin: number,
   gap: number,
+  fontScale = 1,
 ): number {
-  const fitting = Math.floor(
-    (width - 2 * margin + gap) / (phoneCoverWidth + gap),
-  );
-  return Math.max(3, fitting);
+  const large = fontScale > largeTextScale;
+  const cover = large ? phoneCoverWidth * 1.5 : phoneCoverWidth;
+  const fitting = Math.floor((width - 2 * margin + gap) / (cover + gap));
+  return Math.max(large ? 2 : 3, fitting);
 }

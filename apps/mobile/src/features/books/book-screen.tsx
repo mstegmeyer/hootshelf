@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { missingItems } from "../../data/book-actions.ts";
@@ -25,7 +26,11 @@ import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
-import { readableColumn, twoColumnMinWidth } from "../shell/layout.ts";
+import {
+  largeTextScale,
+  readableColumn,
+  twoColumnMinWidth,
+} from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
@@ -415,6 +420,8 @@ function Details({ book }: { book: BookDetail }) {
   const { t } = useTranslation(["books", "genres"]);
   const format = useFormat();
   const genreName = useGenreName();
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale > largeTextScale;
   const rows = [
     [t("genres:genre"), book.genre ? genreName(book.genre) : t("genres:none")],
     [
@@ -444,9 +451,20 @@ function Details({ book }: { book: BookDetail }) {
     <Section title={t("details.title")}>
       <View style={styles.details}>
         {rows.map(([label, value]) => (
-          <View key={label} style={styles.detail}>
-            <Text style={styles.detailLabel}>{label}</Text>
-            <Text style={styles.detailValue}>{value}</Text>
+          <View
+            key={label}
+            style={stacked ? styles.detailStacked : styles.detail}
+          >
+            <Text
+              style={stacked ? styles.detailLabelStacked : styles.detailLabel}
+            >
+              {label}
+            </Text>
+            <Text
+              style={[styles.detailValue, stacked && styles.detailValueStacked]}
+            >
+              {value}
+            </Text>
           </View>
         ))}
       </View>
@@ -568,6 +586,13 @@ const themedStyles = themed((colors) =>
       lineHeight: 20,
       color: colors.inkMuted,
     },
+    detailStacked: { gap: 2 },
+    detailLabelStacked: {
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.inkMuted,
+    },
+    detailValueStacked: { flex: 0 },
     detailValue: {
       flex: 1,
       fontSize: 14,

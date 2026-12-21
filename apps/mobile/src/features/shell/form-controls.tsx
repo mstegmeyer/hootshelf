@@ -135,10 +135,7 @@ export function RowButton({
       ]}
     >
       {icon}
-      <Text
-        style={[styles.rowButtonLabel, primary && styles.rowPrimaryLabel]}
-        numberOfLines={1}
-      >
+      <Text style={[styles.rowButtonLabel, primary && styles.rowPrimaryLabel]}>
         {label}
       </Text>
     </Pressable>
@@ -218,7 +215,8 @@ const themedStyles = themed((colors) =>
     secondaryPressed: { backgroundColor: colors.ground },
     secondaryLabel: { fontWeight: "500", color: colors.ink },
     rowButton: {
-      height: 44,
+      minHeight: 44,
+      paddingVertical: 6,
       paddingHorizontal: 14,
       borderRadius: 10,
       flexDirection: "row",
@@ -227,7 +225,13 @@ const themedStyles = themed((colors) =>
       gap: 8,
     },
     rowPrimary: { backgroundColor: colors.accent },
-    rowButtonLabel: { fontSize: 15, fontWeight: "500", color: colors.ink },
+    rowButtonLabel: {
+      flexShrink: 1,
+      textAlign: "center",
+      fontSize: 15,
+      fontWeight: "500",
+      color: colors.ink,
+    },
     rowPrimaryLabel: { fontWeight: "600", color: colors.onAccent },
     textButton: {
       minHeight: 44,

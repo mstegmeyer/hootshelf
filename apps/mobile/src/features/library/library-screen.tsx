@@ -4,7 +4,14 @@ import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
 import {
   type LibrarySummary,
@@ -67,7 +74,8 @@ function LibraryGrid() {
   );
   const summary = useLocalData(librarySummary);
   const width = usePaneWidth();
-  const columns = coverColumns(width, margin, gap);
+  const { fontScale } = useWindowDimensions();
+  const columns = coverColumns(width, margin, gap, fontScale);
   const coverWidth = (width - 2 * margin + gap) / columns - gap;
   const searchBar = useRef<SearchBarCommands>(null);
   const { refreshing, onRefresh } = usePullToRefresh();

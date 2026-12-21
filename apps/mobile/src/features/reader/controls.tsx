@@ -6,6 +6,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type ViewProps,
 } from "react-native";
@@ -18,7 +19,7 @@ import {
 } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
-import { readableColumn } from "../shell/layout.ts";
+import { largeTextScale, readableColumn } from "../shell/layout.ts";
 import type { Palette } from "../shell/palette.ts";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
@@ -284,6 +285,7 @@ export function TopBar({
 }) {
   const { t } = useTranslation("reader");
   const insets = useSafeAreaInsets();
+  const largeText = useWindowDimensions().fontScale > largeTextScale;
   return (
     <View
       style={[
@@ -305,14 +307,16 @@ export function TopBar({
         />
       </Glass>
       <View style={styles.titleSlot} pointerEvents="none">
-        <Glass palette={palette} style={styles.titlePill}>
-          <Text
-            numberOfLines={1}
-            style={[styles.title, { color: palette.ink }]}
-          >
-            {title}
-          </Text>
-        </Glass>
+        {!largeText && (
+          <Glass palette={palette} style={styles.titlePill}>
+            <Text
+              numberOfLines={1}
+              style={[styles.title, { color: palette.ink }]}
+            >
+              {title}
+            </Text>
+          </Glass>
+        )}
       </View>
       {children ? (
         <Glass palette={palette} style={styles.capsule}>
@@ -338,7 +342,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
   },
   capsule: {
-    height: 44,
+    minHeight: 44,
     minWidth: 44,
     borderRadius: 22,
     flexDirection: "row",
@@ -348,7 +352,7 @@ const styles = StyleSheet.create({
   titleSlot: { flex: 1, alignItems: "center" },
   titlePill: {
     maxWidth: "100%",
-    height: 36,
+    minHeight: 36,
     borderRadius: 18,
     paddingHorizontal: 16,
     justifyContent: "center",
@@ -378,7 +382,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "baseline",
-    gap: 12,
+    flexWrap: "wrap",
+    columnGap: 12,
   },
   chapter: { flex: 1, fontSize: 15, fontWeight: "600" },
   small: { fontSize: 13, fontVariant: ["tabular-nums"] },
@@ -390,7 +395,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  back: { height: 36, borderRadius: 18 },
-  backPress: { height: 36, paddingHorizontal: 16, justifyContent: "center" },
+  back: { minHeight: 36, borderRadius: 18 },
+  backPress: {
+    minHeight: 36,
+    paddingHorizontal: 16,
+    justifyContent: "center",
+  },
   backText: { fontSize: 14, fontWeight: "600" },
 });
