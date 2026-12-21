@@ -1,12 +1,15 @@
 import {
   and,
+  asc,
   desc,
   eq,
+  gt,
   isNotNull,
   isNull,
   lt,
   or,
   type SQL,
+  sql,
 } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
@@ -27,6 +30,7 @@ export type LoanList = "lent" | "borrowed" | "returned";
 export type LoanInput = {
   contact: ContactInput;
   startedOn: string;
+  dueOn?: string | null;
   note?: string | null;
 };
 
@@ -35,25 +39,26 @@ export type LoanChanges = {
   startedOn?: string;
   /** null reopens a loan that was marked returned. */
   endedOn?: string | null;
+  /** null takes the due day away. */
+  dueOn?: string | null;
   note?: string | null;
 };
 
 const notFound = () => new ApiError(404, "not_found", "Loan not found");
 
-const lists: Record<
-  LoanList,
-  { where: SQL | undefined; date: typeof loan.startedOn | typeof loan.endedOn }
-> = {
-  lent: {
-    where: and(eq(loan.direction, "lent"), isNull(loan.endedOn)),
-    date: loan.startedOn,
-  },
-  borrowed: {
-    where: and(eq(loan.direction, "borrowed"), isNull(loan.endedOn)),
-    date: loan.startedOn,
-  },
-  returned: { where: isNotNull(loan.endedOn), date: loan.endedOn },
+const lists: Record<LoanList, SQL | undefined> = {
+  lent: and(eq(loan.direction, "lent"), isNull(loan.endedOn)),
+  borrowed: and(eq(loan.direction, "borrowed"), isNull(loan.endedOn)),
+  returned: isNotNull(loan.endedOn),
 };
+
+/**
+ * 0 for an open loan that is overdue by `today` (see `isOverdue` in
+ * `@hootshelf/core`), 1 for any other; without a `today` every loan is 1,
+ * since no day lies before "".
+ */
+const overdueRank = (today = "") =>
+  sql<number>`case when ${loan.dueOn} is not null and ${loan.dueOn} < ${today} then 0 else 1 end`;
 
 const selectLoans = (db: Db) =>
   db
@@ -62,6 +67,7 @@ const selectLoans = (db: Db) =>
       direction: loan.direction,
       startedOn: loan.startedOn,
       endedOn: loan.endedOn,
+      dueOn: loan.dueOn,
       note: loan.note,
       bookId: book.id,
       title: book.title,
@@ -87,6 +93,7 @@ function toLoans(db: Db, rows: LoanRow[]) {
     direction: row.direction,
     startedOn: row.startedOn,
     endedOn: row.endedOn,
+    dueOn: row.dueOn,
     note: row.note,
     book: {
       id: row.bookId,
@@ -106,38 +113,86 @@ function toLoans(db: Db, rows: LoanRow[]) {
 }
 
 /**
- * Active lent or borrowed loans, newest first, or finished loans of both
- * directions, most recently returned first. `total` counts the whole list.
+ * Active lent or borrowed loans, or finished loans of both directions, most
+ * recently returned first. With the client's `today`, active loans that are
+ * overdue come first, the longest overdue first; the others follow newest
+ * first. `total` counts the whole list.
  */
 export function listLoans(
   db: Db,
   list: LoanList,
-  query: { copyId?: string; cursor?: string; limit: number },
+  query: { copyId?: string; today?: string; cursor?: string; limit: number },
 ) {
-  const { where, date } = lists[list];
   const conditions = [
-    where,
+    lists[list],
     query.copyId ? eq(loan.copyId, query.copyId) : undefined,
   ];
   const total = countRows(db, loan, and(...conditions));
-  if (query.cursor) {
-    const [day, id] = decodeCursor(query.cursor, ["string", "string"]);
-    conditions.push(or(lt(date, day), and(eq(date, day), lt(loan.id, id))));
+  const select = selectLoans(db);
+
+  if (list === "returned") {
+    if (query.cursor) {
+      const [day, id] = decodeCursor(query.cursor, ["string", "string"]);
+      conditions.push(
+        or(lt(loan.endedOn, day), and(eq(loan.endedOn, day), lt(loan.id, id))),
+      );
+    }
+    const rows = select
+      .where(and(...conditions))
+      .orderBy(desc(loan.endedOn), desc(loan.id))
+      .limit(query.limit + 1)
+      .all();
+    const page = toPage(rows, query.limit, (row) => [
+      row.endedOn ?? "",
+      row.id,
+    ]);
+    return {
+      items: toLoans(db, page.items),
+      nextCursor: page.nextCursor,
+      total,
+    };
   }
-  const rows = selectLoans(db)
+
+  // Overdue loans (rank 0) by due day, then the rest (rank 1) newest first.
+  const rank = overdueRank(query.today);
+  if (query.cursor) {
+    const [after, day, id] = decodeCursor(query.cursor, [
+      "number",
+      "string",
+      "string",
+    ]);
+    conditions.push(
+      after === 0
+        ? or(
+            sql`${rank} > 0`,
+            gt(loan.dueOn, day),
+            and(eq(loan.dueOn, day), lt(loan.id, id)),
+          )
+        : and(
+            sql`${rank} = 1`,
+            or(
+              lt(loan.startedOn, day),
+              and(eq(loan.startedOn, day), lt(loan.id, id)),
+            ),
+          ),
+    );
+  }
+  const rows = select
     .where(and(...conditions))
-    .orderBy(desc(date), desc(loan.id))
+    .orderBy(
+      asc(rank),
+      sql`case when ${rank} = 0 then ${loan.dueOn} end asc`,
+      sql`case when ${rank} = 1 then ${loan.startedOn} end desc`,
+      desc(loan.id),
+    )
     .limit(query.limit + 1)
     .all();
-  const page = toPage(rows, query.limit, (row) => [
-    (list === "returned" ? row.endedOn : row.startedOn) ?? "",
-    row.id,
-  ]);
-  return {
-    items: toLoans(db, page.items),
-    nextCursor: page.nextCursor,
-    total,
-  };
+  const overdue = (row: LoanRow) =>
+    !!query.today && row.dueOn !== null && row.dueOn < query.today;
+  const page = toPage(rows, query.limit, (row) =>
+    overdue(row) ? [0, row.dueOn ?? "", row.id] : [1, row.startedOn, row.id],
+  );
+  return { items: toLoans(db, page.items), nextCursor: page.nextCursor, total };
 }
 
 export function getLoan(db: Db, id: string) {
@@ -147,12 +202,23 @@ export function getLoan(db: Db, id: string) {
   return found as NonNullable<typeof found>;
 }
 
-function assertOrder(startedOn: string, endedOn: string | null) {
+function assertOrder(
+  startedOn: string,
+  endedOn: string | null,
+  dueOn: string | null = null,
+) {
   if (endedOn !== null && endedOn < startedOn) {
     throw new ApiError(
       400,
       "ends_before_start",
       "A loan cannot end before it starts",
+    );
+  }
+  if (dueOn !== null && dueOn < startedOn) {
+    throw new ApiError(
+      400,
+      "due_before_start",
+      "A loan cannot be due before it starts",
     );
   }
 }
@@ -206,6 +272,7 @@ export function lendCopy(
       throw new ApiError(409, "copy_lent", "The copy is lent out");
     }
     assertContact(db, input.contact);
+    assertOrder(input.startedOn, null, input.dueOn ?? null);
     return tx
       .insert(loan)
       .values({
@@ -215,6 +282,7 @@ export function lendCopy(
         copyId,
         contactId: contactIdOf(tx, input.contact),
         startedOn: input.startedOn,
+        dueOn: input.dueOn,
         note: input.note,
       })
       .returning({ id: loan.id })
@@ -253,6 +321,7 @@ export function borrowBook(
       .get();
     if (!found) throw new ApiError(404, "not_found", "Book not found");
     assertContact(tx, input.contact);
+    assertOrder(input.startedOn, null, input.dueOn ?? null);
     return tx
       .insert(loan)
       .values({
@@ -261,6 +330,7 @@ export function borrowBook(
         bookId,
         contactId: contactIdOf(tx, input.contact),
         startedOn: input.startedOn,
+        dueOn: input.dueOn,
         note: input.note,
       })
       .returning({ id: loan.id })
@@ -288,7 +358,7 @@ export function returnLoan(db: Db, id: string, endedOn: string) {
 }
 
 /**
- * Corrects the person, dates or note of a loan, active or finished. An
+ * Corrects the person, dates, due day or note of a loan, active or finished. An
  * `endedOn` of null reopens a returned loan; a lent one only while its copy is
  * still there and not lent out again.
  */
@@ -298,6 +368,7 @@ export function updateLoan(db: Db, id: string, changes: LoanChanges) {
     assertOrder(
       changes.startedOn ?? found.startedOn,
       changes.endedOn === undefined ? found.endedOn : changes.endedOn,
+      changes.dueOn === undefined ? found.dueOn : changes.dueOn,
     );
     if (changes.contact) assertContact(tx, changes.contact);
     if (

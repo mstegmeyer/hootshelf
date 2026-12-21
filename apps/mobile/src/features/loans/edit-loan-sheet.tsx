@@ -1,21 +1,29 @@
-import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type LoanItem, listLoans } from "../../data/loans.ts";
+import { editLoan, type RefusalCode } from "../../data/queue.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import {
   type PersonChoice,
   PersonPicker,
   useChosenName,
 } from "../contacts/person-picker.tsx";
-import { callServer, useErrorMessage } from "../server/call.ts";
-import { NeedsServerHint } from "../server/needs-server.tsx";
 import { Field, PrimaryButton, TextButton } from "../shell/form-controls.tsx";
-import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
-import { refresh, useServerReachable } from "../sync/refresh.ts";
+import {
+  DateField,
+  OptionalDateField,
+  RefusalText,
+  SheetContent,
+} from "../shell/sheet.tsx";
+import { saveChange } from "../sync/save-change.ts";
+import { useLoanRefusal } from "./refusal.ts";
+import { offerLoanReminders } from "./reminders.ts";
 
-/** "Edit loan": the person, dates and note of a loan, as the web's dialog. */
+/**
+ * "Edit loan": the person, dates, due day and note of a loan, as the web's
+ * dialog. Saved offline too, through the queue.
+ */
 export function EditLoanSheet() {
   const { loanId } = useLocalSearchParams<{ loanId: string }>();
   const loan = useLocalData((db) =>
@@ -28,33 +36,41 @@ export function EditLoanSheet() {
 
 function EditLoanForm({ loan }: { loan: LoanItem }) {
   const { t } = useTranslation(["loans", "contacts", "common"]);
-  const errorMessage = useErrorMessage();
-  const reachable = useServerReachable();
+  const refusalMessage = useLoanRefusal("edit");
   const [person, setPerson] = useState<PersonChoice | null>({
     id: loan.contact.id,
   });
   const [startedOn, setStartedOn] = useState(loan.startedOn);
   const [endedOn, setEndedOn] = useState(loan.endedOn);
+  const [dueOn, setDueOn] = useState(loan.dueOn);
   const [note, setNote] = useState(loan.note ?? "");
+  const [refusal, setRefusal] = useState<RefusalCode | null>(null);
   const name = useChosenName(person);
 
-  const save = useMutation({
-    mutationFn: async () => {
-      await callServer((api) =>
-        api.loans[":id"].$patch({
-          param: { id: loan.id },
-          json: {
-            contact: person ?? undefined,
-            startedOn,
-            endedOn: endedOn ?? undefined,
-            note,
-          },
-        }),
-      );
-      await refresh();
-    },
-    onSuccess: () => router.back(),
-  });
+  const changeStartedOn = (day: string) => {
+    setStartedOn(day);
+    setDueOn((due) => (due && due < day ? day : due));
+  };
+
+  const save = () => {
+    if (!person || !name) return;
+    const refused = saveChange((db, actor) =>
+      editLoan(db, actor, {
+        loanId: loan.id,
+        contact: person,
+        startedOn,
+        endedOn: endedOn ?? undefined,
+        dueOn,
+        note,
+      }),
+    );
+    if (refused) {
+      setRefusal(refused);
+      return;
+    }
+    router.back();
+    if (dueOn !== loan.dueOn) void offerLoanReminders(dueOn);
+  };
 
   return (
     <SheetContent
@@ -62,13 +78,11 @@ function EditLoanForm({ loan }: { loan: LoanItem }) {
       subtitle={loan.book.title}
       footer={
         <>
-          {!reachable && <NeedsServerHint />}
-          <RefusalText message={save.error ? errorMessage(save.error) : null} />
+          <RefusalText message={refusal && refusalMessage(refusal)} />
           <PrimaryButton
             label={t("edit.save")}
-            busy={save.isPending}
-            disabled={!name || !reachable}
-            onPress={() => save.mutate()}
+            disabled={!name}
+            onPress={save}
           />
           <TextButton
             label={t("common:form.cancel")}
@@ -85,7 +99,7 @@ function EditLoanForm({ loan }: { loan: LoanItem }) {
       <DateField
         label={t("edit.startedOn")}
         value={startedOn}
-        onChange={setStartedOn}
+        onChange={changeStartedOn}
         maximumDate={endedOn ?? undefined}
       />
       {endedOn && (
@@ -94,6 +108,16 @@ function EditLoanForm({ loan }: { loan: LoanItem }) {
           value={endedOn}
           onChange={setEndedOn}
           minimumDate={startedOn}
+        />
+      )}
+      {!loan.endedOn && (
+        <OptionalDateField
+          label={t("edit.dueOn")}
+          value={dueOn}
+          onChange={setDueOn}
+          minimumDate={startedOn}
+          noneLabel={t("lend.noDueOn")}
+          clearLabel={t("lend.removeDueOn")}
         />
       )}
       <Field

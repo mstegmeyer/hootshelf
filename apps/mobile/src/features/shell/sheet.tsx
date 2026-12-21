@@ -153,6 +153,75 @@ export function DateField({
   );
 }
 
+/**
+ * A day that may be left out: `noneLabel` until one is chosen, which starts
+ * from today (or `minimumDate`, if later); `clearLabel` takes it away again.
+ */
+export function OptionalDateField({
+  label,
+  value,
+  onChange,
+  minimumDate,
+  noneLabel,
+  clearLabel,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (value: string | null) => void;
+  minimumDate?: string;
+  noneLabel: string;
+  clearLabel: string;
+}) {
+  const styles = useThemed(themedStyles);
+  if (value !== null) {
+    return (
+      <View style={styles.optional}>
+        <DateField
+          label={label}
+          value={value}
+          onChange={onChange}
+          minimumDate={minimumDate}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${clearLabel}, ${label}`}
+          onPress={() => onChange(null)}
+          style={styles.clear}
+        >
+          <Text style={styles.clearText}>{clearLabel}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  const today = toIsoDate(new Date());
+  const start = minimumDate && minimumDate > today ? minimumDate : today;
+  return (
+    <View style={styles.date}>
+      <Text style={styles.dateLabel}>{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityValue={{ text: noneLabel }}
+        onPress={() => {
+          if (process.env.EXPO_OS === "android") {
+            DateTimePickerAndroid.open({
+              mode: "date",
+              value: fromIsoDate(start),
+              minimumDate: minimumDate ? fromIsoDate(minimumDate) : undefined,
+              onValueChange: (_, date) => onChange(toIsoDate(date)),
+            });
+          } else {
+            onChange(start);
+          }
+        }}
+        style={styles.dateButton}
+      >
+        <Text style={styles.dateValue}>{noneLabel}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     scroll: { flexGrow: 0 },
@@ -197,6 +266,19 @@ const themedStyles = themed((colors) =>
       backgroundColor: colors.border,
     },
     dateValue: { fontSize: 15, lineHeight: 20, color: colors.ink },
+    optional: { gap: 4 },
+    clear: {
+      alignSelf: "flex-end",
+      minHeight: 44,
+      justifyContent: "center",
+      paddingHorizontal: 4,
+    },
+    clearText: {
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.accent,
+    },
     dateLabel: {
       flexShrink: 1,
       fontSize: 15,

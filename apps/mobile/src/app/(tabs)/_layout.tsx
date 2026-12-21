@@ -2,6 +2,7 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
+import { useLoanReminders } from "../../features/loans/reminders.ts";
 import {
   hasTabBarAccessory,
   MiniPlayerBar,
@@ -22,6 +23,7 @@ export default function TabsLayout() {
   const { t } = useTranslation();
   useRefreshTriggers();
   useQuickActionNavigation();
+  useLoanReminders();
   // Bring back, paused, what was playing before the system ended the app.
   useEffect(() => {
     void restorePlayer();

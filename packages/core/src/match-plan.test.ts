@@ -118,7 +118,7 @@ describe("planAddToMatch", () => {
     });
   });
 
-  it("keeps the original borrowedOn day from an offline scan", () => {
+  it("keeps the original borrowedOn day from an offline scan, and the due day", () => {
     expect(
       planAddToMatch(baseMatch(), {
         ownership: {
@@ -126,6 +126,7 @@ describe("planAddToMatch", () => {
           kind: "borrowed",
           person: { name: " Lena " },
           borrowedOn: "2026-10-30",
+          dueOn: "2026-11-30",
         },
         isbn13: "9783257229530",
         today,
@@ -137,6 +138,7 @@ describe("planAddToMatch", () => {
         bookId: "b1",
         contact: { name: "Lena" },
         startedOn: "2026-10-30",
+        dueOn: "2026-11-30",
       },
     });
   });

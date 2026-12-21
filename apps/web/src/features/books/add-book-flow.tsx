@@ -111,6 +111,7 @@ export function useAddBook({
     locationId: localStorage.getItem(lastLocationKey) ?? "",
     format: "",
     person: null,
+    dueOn: "",
   }));
   const [personMissing, setPersonMissing] = useState(false);
   const personName = useChosenName(ownership.person);
@@ -180,6 +181,7 @@ export function useAddBook({
           ...current,
           locationId: current.locationId || null,
           format: copyFormat(current.format),
+          dueOn: current.dueOn || null,
         },
         isbn13: request.isbn13,
         today: todayIso(),
@@ -225,6 +227,7 @@ export function useAddBook({
               bookId: action.bookId,
               contact: action.contact,
               startedOn: action.startedOn,
+              dueOn: action.dueOn,
             },
           }),
         );

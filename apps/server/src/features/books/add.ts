@@ -29,6 +29,8 @@ type Ownership = {
   borrowedFrom?: ContactInput;
   /** The day the borrowed loan starts, in the client's calendar; needed with `borrowedFrom`. */
   borrowedOn?: string;
+  /** The day the borrowed book should go back by, if one was agreed. */
+  borrowedDueOn?: string | null;
   wantToRead?: boolean;
   /** An upload's id: its e-book or audiobook becomes the book's file. */
   upload?: string;
@@ -101,6 +103,7 @@ export async function addBook(
       borrowBook(db, id, {
         contact: input.borrowedFrom,
         startedOn: input.borrowedOn,
+        dueOn: input.borrowedDueOn,
       });
     }
     if (input.wantToRead) setStatus(db, clock, userId, id, "want", null);

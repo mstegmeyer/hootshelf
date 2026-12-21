@@ -97,6 +97,7 @@ describe("ownership", () => {
       ...rose,
       borrowedFrom: { name: "Lena" },
       borrowedOn: "2026-11-02",
+      borrowedDueOn: "2026-12-01",
     });
     expect(res.body).toMatchObject({ copies: [] });
     const borrowed = (await call("/loans/borrowed")).body.items;
@@ -105,10 +106,19 @@ describe("ownership", () => {
         book: { id: res.body.id },
         contact: { name: "Lena" },
         startedOn: "2026-11-02",
+        dueOn: "2026-12-01",
         copy: null,
       },
     ]);
     expect((await call("/books")).body.total).toBe(0);
+
+    const early = await add({
+      title: "Momo",
+      borrowedFrom: { name: "Lena" },
+      borrowedOn: "2026-11-02",
+      borrowedDueOn: "2026-11-01",
+    });
+    expect(early.body.error.code).toBe("due_before_start");
   });
 
   it("needs the day a borrowed book was borrowed", async () => {

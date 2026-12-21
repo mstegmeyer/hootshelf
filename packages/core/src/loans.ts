@@ -1,9 +1,10 @@
-import { daysBetween } from "./dates.ts";
-
-/** After this many days a loan stands out as a long one. */
-export const longLoanDays = 60;
-
-/** Whether a loan that started on `startedOn` has run for `longLoanDays` or more by `today`. */
-export function isLongLoan(startedOn: string, today: string): boolean {
-  return daysBetween(startedOn, today) >= longLoanDays;
+/**
+ * Whether a loan is overdue on the client's `today`: it is still open and its
+ * due day lies before today. A loan due today is not overdue yet.
+ */
+export function isOverdue(
+  loan: { dueOn: string | null; endedOn: string | null },
+  today: string,
+): boolean {
+  return loan.endedOn === null && loan.dueOn !== null && loan.dueOn < today;
 }

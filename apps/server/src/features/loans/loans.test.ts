@@ -339,4 +339,112 @@ describe("loans", () => {
       "2026-01-05",
     ]);
   });
+
+  it("keeps a due day on both kinds of loan, never before the start", async () => {
+    const { call, addBook } = await setup();
+    const dune = await addBook("Dune");
+    const momo = await addBook("Momo", undefined);
+
+    const early = await call("/loans/lent", "POST", {
+      copyId: dune.copies[0]?.id,
+      contact: { name: "Lena" },
+      startedOn: "2026-10-02",
+      dueOn: "2026-10-01",
+    });
+    expect(early.status).toBe(400);
+    expect(early.body.error.code).toBe("due_before_start");
+
+    const lent = await call("/loans/lent", "POST", {
+      copyId: dune.copies[0]?.id,
+      contact: { name: "Lena" },
+      startedOn: "2026-10-02",
+      dueOn: "2026-10-31",
+    });
+    expect(lent.body.dueOn).toBe("2026-10-31");
+    const borrowed = await call("/loans/borrowed", "POST", {
+      bookId: momo.id,
+      contact: { name: "Jonas" },
+      startedOn: "2026-10-02",
+      dueOn: "2026-10-02",
+    });
+    expect(borrowed.body.dueOn).toBe("2026-10-02");
+    const plain = await call("/loans/borrowed", "POST", {
+      bookId: dune.id,
+      contact: { name: "Jonas" },
+      startedOn: "2026-10-02",
+    });
+    expect(plain.body.dueOn).toBeNull();
+
+    const later = await call(`/loans/${lent.body.id}`, "PATCH", {
+      startedOn: "2026-11-01",
+    });
+    expect(later.body.error.code).toBe("due_before_start");
+    const moved = await call(`/loans/${lent.body.id}`, "PATCH", {
+      dueOn: "2026-11-15",
+    });
+    expect(moved.body).toMatchObject({
+      startedOn: "2026-10-02",
+      dueOn: "2026-11-15",
+    });
+    const cleared = await call(`/loans/${lent.body.id}`, "PATCH", {
+      dueOn: null,
+    });
+    expect(cleared.body.dueOn).toBeNull();
+    const kept = await call(`/loans/${borrowed.body.id}`, "PATCH", {
+      note: "Signed",
+    });
+    expect(kept.body.dueOn).toBe("2026-10-02");
+  });
+
+  it("puts overdue loans first, longest overdue first, with the client's today", async () => {
+    const { call, addBook } = await setup();
+    const loans = [
+      { startedOn: "2026-01-05", dueOn: "2026-03-01" }, // overdue
+      { startedOn: "2026-03-01", dueOn: null },
+      { startedOn: "2026-02-10", dueOn: "2026-02-20" }, // overdue, longest
+      { startedOn: "2026-02-15", dueOn: "2026-03-10" }, // due today
+      { startedOn: "2026-01-20", dueOn: "2026-03-05" }, // overdue
+      { startedOn: "2026-02-01", dueOn: null },
+    ];
+    for (const [i, loan] of loans.entries()) {
+      const book = await addBook(`Book ${i}`);
+      await call("/loans/lent", "POST", {
+        copyId: book.copies[0]?.id,
+        contact: { name: "Lena" },
+        ...loan,
+      });
+    }
+    const list = async (query: string) => {
+      const seen: string[] = [];
+      let cursor = "";
+      do {
+        const { body } = await call(
+          `/loans/lent?limit=2${query}${cursor ? `&cursor=${cursor}` : ""}`,
+        );
+        expect(body.total).toBe(6);
+        seen.push(
+          ...body.items.map((l: { book: { title: string } }) => l.book.title),
+        );
+        cursor = body.nextCursor ?? "";
+      } while (cursor);
+      return seen;
+    };
+
+    expect(await list("&today=2026-03-10")).toEqual([
+      "Book 2",
+      "Book 0",
+      "Book 4",
+      "Book 1",
+      "Book 3",
+      "Book 5",
+    ]);
+    expect(await list("")).toEqual([
+      "Book 1",
+      "Book 3",
+      "Book 2",
+      "Book 5",
+      "Book 4",
+      "Book 0",
+    ]);
+  });
 });

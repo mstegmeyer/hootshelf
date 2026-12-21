@@ -11,10 +11,16 @@ import {
   useChosenName,
 } from "../contacts/person-picker.tsx";
 import { Field, PrimaryButton, TextButton } from "../shell/form-controls.tsx";
-import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
+import {
+  DateField,
+  OptionalDateField,
+  RefusalText,
+  SheetContent,
+} from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { HouseholdNote } from "./household-note.tsx";
 import { useLoanRefusal } from "./refusal.ts";
+import { offerLoanReminders } from "./reminders.ts";
 
 /** Lends one copy; follows the web's lend dialog. */
 export function LendSheet() {
@@ -27,18 +33,28 @@ export function LendSheet() {
   const book = useLocalData((db) => getBook(db, bookId));
   const [person, setPerson] = useState<PersonChoice | null>(null);
   const [startedOn, setStartedOn] = useState(() => toIsoDate(new Date()));
+  const [dueOn, setDueOn] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
   const name = useChosenName(person);
   const copy = book?.copies.find((c) => c.id === copyId);
 
+  const changeStartedOn = (day: string) => {
+    setStartedOn(day);
+    setDueOn((due) => (due && due < day ? day : due));
+  };
+
   const lend = () => {
     if (!person || !name) return;
     const refused = saveChange((db, actor) =>
-      lendCopy(db, actor, { copyId, contact: person, startedOn, note }),
+      lendCopy(db, actor, { copyId, contact: person, startedOn, dueOn, note }),
     );
-    if (refused) setRefusal(refused);
-    else router.back();
+    if (refused) {
+      setRefusal(refused);
+      return;
+    }
+    router.back();
+    void offerLoanReminders(dueOn);
   };
 
   return (
@@ -73,7 +89,15 @@ export function LendSheet() {
       <DateField
         label={t("lend.lentOn")}
         value={startedOn}
-        onChange={setStartedOn}
+        onChange={changeStartedOn}
+      />
+      <OptionalDateField
+        label={t("edit.dueOn")}
+        value={dueOn}
+        onChange={setDueOn}
+        minimumDate={startedOn}
+        noneLabel={t("lend.noDueOn")}
+        clearLabel={t("lend.removeDueOn")}
       />
       <Field
         label={t("lend.note")}

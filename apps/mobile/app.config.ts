@@ -906,6 +906,16 @@ const config: ExpoConfig = {
   plugins: [
     "expo-router",
     "expo-iap",
+    // Only local notifications, for loans due back: no push, so iOS builds
+    // need no push entitlement. Android's status bar draws the owl in white.
+    [
+      "expo-notifications",
+      {
+        enableRemoteNotifications: false,
+        icon: "./assets/notification-icon.png",
+        color: lightColors.accent,
+      },
+    ],
     [
       "expo-font",
       {

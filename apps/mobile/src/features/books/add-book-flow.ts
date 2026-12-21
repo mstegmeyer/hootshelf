@@ -9,6 +9,7 @@ import { lastingContact } from "../../data/queue.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useChosenName } from "../contacts/person-picker.tsx";
+import { offerLoanReminders } from "../loans/reminders.ts";
 import {
   type Api,
   ApiError,
@@ -220,6 +221,7 @@ export function useAddBook({
               bookId: action.bookId,
               contact: action.contact,
               startedOn: action.startedOn,
+              dueOn: action.dueOn,
             },
           }),
         );
@@ -247,10 +249,14 @@ export function useAddBook({
       }
       return { title: request.match.book.title, statusKept: true };
     },
-    onSuccess: ({ title, statusKept }) =>
+    onSuccess: ({ title, statusKept }) => {
       finish(
         statusKept ? t("add.statusKept", { title }) : t("add.added", { title }),
-      ),
+      );
+      if (!ebook && current.kind === "borrowed") {
+        void offerLoanReminders(current.dueOn ?? null);
+      }
+    },
   });
 
   return {

@@ -492,13 +492,18 @@ export const abandoned: { member: Member; book: string; on: string }[] = [
   { member: "mara", book: "davinci", on: "2026-02-02" },
 ];
 
-/** Copies lent out: the book, who has it and since when. */
-export const lent: { book: string; to: string; on: string }[] = [
-  { book: "martian", to: "Jonas", on: "2026-10-18" },
-  { book: "schwarm", to: "Lena", on: "2026-09-03" },
+/** Copies lent out: the book, who has it, since when and until when. */
+export const lent: { book: string; to: string; on: string; due: string }[] = [
+  { book: "martian", to: "Jonas", on: "2026-10-18", due: "2026-12-01" },
+  // Overdue, so the Loans page shows one.
+  { book: "schwarm", to: "Lena", on: "2026-09-03", due: "2026-11-01" },
 ];
 
-export const borrowedFrom = { name: "Aylin", on: "2026-10-28" };
+export const borrowedFrom = {
+  name: "Aylin",
+  on: "2026-10-28",
+  due: "2026-12-15",
+};
 
 /** E-books of the demo instance: files in `apps/server/demo`. */
 export const ebooks: {

@@ -181,6 +181,8 @@ function attempt(
         name: change.contactName,
         date: day(change.date),
       });
+    case "editLoan":
+      return t("notSent.attempts.editLoan", { name: change.contactName });
     case "pageCount":
       return t("notSent.attempts.pageCount", { count: change.pageCount });
     case "remove":
@@ -197,7 +199,7 @@ function attempt(
   }
 }
 
-// The codes the server answers these eight requests with. Where one code has
+// The codes the server answers these requests with. Where one code has
 // several causes, the kind of change tells which it was. `conflict` and
 // `bad_request` stand for several rules on servers before 1.0.
 function reason(
@@ -222,13 +224,14 @@ function reason(
     case "not_finished":
       return t("reading:refused.notFinished");
     case "ends_before_start":
-      return change.kind === "return"
+      return change.kind === "return" || change.kind === "editLoan"
         ? t("notSent.reasons.badRequest.returnDate")
         : t("reading:refused.endsBeforeStart");
     case "copy_lent":
       return change.kind === "remove"
         ? t("notSent.reasons.removeLent", { count: change.count })
         : t("notSent.reasons.copy_lent");
+    case "due_before_start":
     case "reading_changed":
     case "conflict":
     case "demo_locked":
@@ -240,7 +243,7 @@ function reason(
       return t(
         change.kind === "lend"
           ? "notSent.reasons.notFound.copy"
-          : change.kind === "return"
+          : change.kind === "return" || change.kind === "editLoan"
             ? "notSent.reasons.notFound.loan"
             : "notSent.reasons.notFound.book",
       );
@@ -248,7 +251,7 @@ function reason(
       return t(
         change.kind === "progress"
           ? "notSent.reasons.badRequest.pages"
-          : change.kind === "lend"
+          : change.kind === "lend" || change.kind === "editLoan"
             ? "notSent.reasons.badRequest.person"
             : change.kind === "return"
               ? "notSent.reasons.badRequest.returnDate"

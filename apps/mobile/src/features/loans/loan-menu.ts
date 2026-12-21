@@ -16,8 +16,8 @@ export function useLoanWho() {
 }
 
 /**
- * The menu of a loan card: share a reminder for an active lent loan (works
- * offline), and edit or delete the loan (both need the server, so they are
+ * The menu of a loan card: share a reminder for an active lent loan and edit
+ * the loan (both work offline), and delete it (needs the server, so it is
  * disabled, with the reason, while it is out of reach).
  */
 export function useLoanMenu() {
@@ -77,7 +77,6 @@ export function useLoanMenu() {
           : []),
         {
           label: t("menu.edit"),
-          disabled: !reachable,
           onPress: () =>
             router.push({
               pathname: "/edit-loan",

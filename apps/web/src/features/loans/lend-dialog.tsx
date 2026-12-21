@@ -16,12 +16,12 @@ import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { queryKeys } from "../../lib/query-keys";
-import { useErrorMessage } from "../../lib/use-error-message";
 import { type BookDetail, bookQuery, type CopyDetail } from "../books/queries";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { formatPath } from "../locations/queries";
 import { householdQuery, myReadingQuery } from "../reading/queries";
+import { useLoanErrorMessage } from "./loan-dialogs";
 import { refreshLoans } from "./queries";
 
 function useCopyName() {
@@ -79,10 +79,11 @@ function LendForm({
   onDone: () => void;
 }) {
   const { t } = useTranslation(["loans", "common"]);
-  const errorMessage = useErrorMessage();
+  const errorMessage = useLoanErrorMessage();
   const queryClient = useQueryClient();
   const [person, setPerson] = useState<ContactChoice | null>(null);
   const [startedOn, setStartedOn] = useState(() => todayIso());
+  const [dueOn, setDueOn] = useState("");
   const [note, setNote] = useState("");
   const name = useChosenName(person);
   const toast = useToast();
@@ -91,7 +92,7 @@ function LendForm({
     mutationFn: (contact: ContactChoice) =>
       unwrap(
         api.loans.lent.$post({
-          json: { copyId, contact, startedOn, note },
+          json: { copyId, contact, startedOn, dueOn: dueOn || null, note },
         }),
       ),
     onSuccess: async () => {
@@ -116,6 +117,13 @@ function LendForm({
         value={startedOn}
         onChange={(event) => setStartedOn(event.target.value)}
         required
+      />
+      <Field
+        label={t("lend.dueOn")}
+        type="date"
+        value={dueOn}
+        min={startedOn}
+        onChange={(event) => setDueOn(event.target.value)}
       />
       <Field
         label={t("lend.note")}

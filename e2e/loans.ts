@@ -27,15 +27,16 @@ export async function lendCopy(
   copyId: string,
   contact: Person,
   startedOn = "2026-10-02",
+  dueOn: string | null = null,
 ): Promise<SeededLoan> {
   const res = await page.request.post("/api/v1/loans/lent", {
-    data: { copyId, contact, startedOn },
+    data: { copyId, contact, startedOn, dueOn },
   });
   expect(res.status()).toBe(201);
   return res.json();
 }
 
-/** The day `days` days before today, in the browser's calendar. */
+/** The day `days` days before today (after it, if negative), in the browser's calendar. */
 export const daysAgo = (page: Page, days: number) =>
   page.evaluate((days) => {
     const day = new Date();

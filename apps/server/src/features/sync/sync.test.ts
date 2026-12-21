@@ -502,9 +502,31 @@ describe("sync", () => {
     });
   });
 
+  describe("format 7", () => {
+    it("sends the loan's due day and leaves earlier formats without it", async () => {
+      const { call, pull, addBook } = await setup();
+      const book = await addBook({ title: "Dune", copy: {} });
+      await call("/loans/lent", "POST", {
+        copyId: book.copies[0]?.id,
+        contact: { name: "Lena" },
+        startedOn: "2026-10-02",
+        dueOn: "2026-10-31",
+      });
+
+      const { format, tables } = await pull(undefined, 7);
+      expect(format).toBe(7);
+      expect(records(tables.loan)).toMatchObject([{ dueOn: "2026-10-31" }]);
+
+      for (const older of [3, 4, 5, 6]) {
+        const pulled = await pull(undefined, older);
+        expect(pulled.tables.loan?.columns).not.toContain("dueOn");
+      }
+    });
+  });
+
   it("refuses formats 1, 2 and any other format it does not know", async () => {
     const { call } = await setup();
-    for (const format of [1, 2, 7]) {
+    for (const format of [1, 2, 8]) {
       const res = await call("/sync/pull", "POST", { format });
       expect(res.status, `format ${format}`).toBe(400);
       expect(res.body).toMatchObject({

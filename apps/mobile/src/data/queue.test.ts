@@ -5,6 +5,7 @@ import { listContacts } from "./contacts.ts";
 import { getBook, listLibrary } from "./library.ts";
 import { listLoans } from "./loans.ts";
 import {
+  editLoan,
   finishBook,
   LocalRefusal,
   lendCopy,
@@ -557,6 +558,89 @@ describe("chains made offline", () => {
     await expectSynced(h);
     expect(listLoans(h.db, "returned").items[0]).toEqual(
       expect.objectContaining({ id: loanId, endedOn: "2026-11-12" }),
+    );
+  });
+
+  test("lending until a due day and editing the loan offline", async () => {
+    const h = await setup();
+    const loanId = lendCopy(h.db, h.actor, {
+      copyId: h.copies.dune,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-10",
+      dueOn: "2026-11-30",
+    });
+    editLoan(h.db, h.actor, {
+      loanId,
+      contact: { name: "Olga" },
+      startedOn: "2026-11-09",
+      dueOn: "2026-12-15",
+      note: " Signed ",
+    });
+    const loan = () =>
+      listLoans(h.db, "lent").items.find((item) => item.id === loanId);
+    const edited = expect.objectContaining({
+      startedOn: "2026-11-09",
+      dueOn: "2026-12-15",
+      note: "Signed",
+      contact: expect.objectContaining({ name: "Olga" }),
+    });
+    await offline(h);
+    expect(loan()).toEqual(edited);
+    const [lend, edit] = h.db.select().from(queuedChange).all();
+    expect(edit?.dependsOn).toBe(lend?.seq);
+
+    await expectSynced(h);
+    expect(loan()).toEqual(edited);
+
+    editLoan(h.db, h.actor, {
+      loanId,
+      contact: { id: loan()?.contact.id ?? "" },
+      startedOn: "2026-11-09",
+      dueOn: null,
+      note: "",
+    });
+    await expectSynced(h);
+    expect(loan()).toEqual(
+      expect.objectContaining({ dueOn: null, note: null }),
+    );
+  });
+
+  test("a due day before the start is refused on the phone", async () => {
+    const h = await setup();
+    expect(() =>
+      lendCopy(h.db, h.actor, {
+        copyId: h.copies.dune,
+        contact: { name: "Nina" },
+        startedOn: "2026-11-10",
+        dueOn: "2026-11-09",
+      }),
+    ).toThrow(new LocalRefusal("due_before_start"));
+    expect(() =>
+      editLoan(h.db, h.actor, {
+        loanId: h.hobbitLoan,
+        contact: { id: h.lena },
+        startedOn: "2026-11-10",
+        dueOn: "2026-11-09",
+        note: "",
+      }),
+    ).toThrow(new LocalRefusal("due_before_start"));
+    expect(waitingCount(h.db)).toBe(0);
+  });
+
+  test("editing a returned loan keeps it returned", async () => {
+    const h = await setup();
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
+    editLoan(h.db, h.actor, {
+      loanId: h.hobbitLoan,
+      contact: { id: h.lena },
+      startedOn: "2026-11-01",
+      endedOn: "2026-11-14",
+      dueOn: null,
+      note: "",
+    });
+    await expectSynced(h);
+    expect(listLoans(h.db, "returned").items[0]).toEqual(
+      expect.objectContaining({ id: h.hobbitLoan, endedOn: "2026-11-14" }),
     );
   });
 
