@@ -6,6 +6,7 @@ import deCatalogues from "./de/catalogues.ts";
 import deCommon from "./de/common.ts";
 import deContacts from "./de/contacts.ts";
 import deDemo from "./de/demo.ts";
+import deExport from "./de/export.ts";
 import deGenres from "./de/genres.ts";
 import deImports from "./de/imports.ts";
 import deLibrary from "./de/library.ts";
@@ -27,6 +28,7 @@ import catalogues from "./en/catalogues.ts";
 import common from "./en/common.ts";
 import contacts from "./en/contacts.ts";
 import demo from "./en/demo.ts";
+import exportStrings from "./en/export.ts";
 import genres from "./en/genres.ts";
 import imports from "./en/imports.ts";
 import library from "./en/library.ts";
@@ -56,6 +58,7 @@ export const resources = {
     common,
     contacts,
     demo,
+    export: exportStrings,
     genres,
     imports,
     library,
@@ -79,6 +82,7 @@ export const resources = {
     common: deCommon,
     contacts: deContacts,
     demo: deDemo,
+    export: deExport,
     genres: deGenres,
     imports: deImports,
     library: deLibrary,
