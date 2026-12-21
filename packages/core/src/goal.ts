@@ -63,6 +63,27 @@ export function goalPace(
   return { status: "on_track" };
 }
 
+/**
+ * What the plan expects by today, in the target's own unit (books or pages):
+ * the count on the linear pace through the year. Null when no plan applies
+ * (goal reached, past year, upcoming year).
+ */
+export function plannedCount(
+  target: Pick<GoalTarget, "current" | "pace">,
+): number | null {
+  const { current, pace } = target;
+  switch (pace.status) {
+    case "ahead":
+      return current - pace.by;
+    case "behind":
+      return current + pace.by;
+    case "on_track":
+      return current;
+    default:
+      return null;
+  }
+}
+
 /** Progress and pace for one target (books or pages). */
 export function goalTarget(
   current: number,

@@ -40,6 +40,7 @@ export {
   goalProgress,
   goalTarget,
   isLeapYear,
+  plannedCount,
 } from "./goal.ts";
 export { extractIsbn, extractIsbns, normalizeIsbn } from "./isbn.ts";
 export {
