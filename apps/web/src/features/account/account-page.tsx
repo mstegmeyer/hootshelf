@@ -4,7 +4,7 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Copy, TriangleAlert, Upload } from "lucide-react";
+import { Copy, Download, TriangleAlert, Upload } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
@@ -268,20 +268,54 @@ function PhoneApp() {
   );
 }
 
-function ReadingHistoryImport() {
-  const { t } = useTranslation("account");
+function ImportAndExport() {
+  const { t } = useTranslation(["account", "export"]);
   return (
-    <Section title={t("readingImportTitle")} intro={t("readingImportIntro")}>
-      <Link
-        to="/reading-import"
-        className={buttonVariants({
-          variant: "secondary",
-          className: "self-start",
-        })}
-      >
-        <Upload aria-hidden size={16} />
-        {t("readingImportAction")}
-      </Link>
+    <Section title={t("dataTitle")}>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h3 className="font-semibold text-base text-ink">
+            {t("readingImportTitle")}
+          </h3>
+          <p className="text-ink-muted text-sm">{t("readingImportIntro")}</p>
+        </div>
+        <Link
+          to="/reading-import"
+          className={buttonVariants({
+            variant: "secondary",
+            className: "self-start",
+          })}
+        >
+          <Upload aria-hidden size={16} />
+          {t("readingImportAction")}
+        </Link>
+      </div>
+      <div className="flex flex-col gap-3 border-border border-t pt-4">
+        <div className="flex flex-col gap-1">
+          <h3 className="font-semibold text-base text-ink">
+            {t("export:title")}
+          </h3>
+          <p className="text-ink-muted text-sm">{t("export:description")}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href="/api/v1/export/library.csv"
+            download
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            <Download aria-hidden size={16} />
+            {t("export:library.download")}
+          </a>
+          <a
+            href="/api/v1/export/reading.csv"
+            download
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            <Download aria-hidden size={16} />
+            {t("export:reading.download")}
+          </a>
+        </div>
+      </div>
     </Section>
   );
 }
@@ -295,7 +329,7 @@ export function AccountPage() {
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <NameForm />
         <PasswordForm />
-        <ReadingHistoryImport />
+        <ImportAndExport />
         <PhoneApp />
       </div>
     </>
