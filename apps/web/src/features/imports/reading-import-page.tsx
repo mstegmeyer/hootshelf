@@ -1,7 +1,14 @@
 import { firstLine } from "@hootshelf/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, LoaderCircle, Search, Star, Upload } from "lucide-react";
+import {
+  CheckCircle2,
+  LoaderCircle,
+  Search,
+  Star,
+  TriangleAlert,
+  Upload,
+} from "lucide-react";
 import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
@@ -21,8 +28,10 @@ import {
   mergeLookupBatch,
   type RowAction,
   type RowFilter,
+  repeatedRows,
   resolvedAction,
   selectedImportCount,
+  unreadableCount,
 } from "./reading-choices";
 import {
   applyReadingImport,
@@ -221,7 +230,19 @@ export function ReadingImportPage() {
   };
 
   const counts = preview ? filterCounts(preview.rows) : null;
+  const repeats = preview
+    ? repeatedRows(preview.rows)
+    : new Map<number, number>();
   const visibleRows = preview ? filterRows(preview.rows, filter) : [];
+  const notices = preview
+    ? (
+        [
+          { key: "skipped", count: preview.skippedRows },
+          { key: "repeated", count: repeats.size },
+          { key: "unreadable", count: unreadableCount(preview.rows) },
+        ] as const
+      ).filter((notice) => notice.count > 0)
+    : [];
   const chosenCount = preview
     ? selectedImportCount(preview.rows, overrides)
     : 0;
@@ -330,6 +351,17 @@ export function ReadingImportPage() {
                       count: preview.rows.length,
                     })}
               </p>
+              {notices.map((notice) => (
+                <p
+                  key={notice.key}
+                  className="flex items-center gap-1.5 text-lent text-sm"
+                >
+                  <TriangleAlert aria-hidden size={14} className="shrink-0" />
+                  {t(`readingHistory.notices.${notice.key}`, {
+                    count: notice.count,
+                  })}
+                </p>
+              ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -457,15 +489,6 @@ export function ReadingImportPage() {
                         {t("readingHistory.columns.book")}
                       </th>
                       <th className="px-4 py-3 font-medium">
-                        {t("readingHistory.columns.status")}
-                      </th>
-                      <th className="px-4 py-3 font-medium">
-                        {t("readingHistory.columns.dates")}
-                      </th>
-                      <th className="px-4 py-3 font-medium">
-                        {t("readingHistory.columns.rating")}
-                      </th>
-                      <th className="px-4 py-3 font-medium">
                         {t("readingHistory.columns.match")}
                       </th>
                       <th className="px-4 py-3 font-medium">
@@ -482,12 +505,35 @@ export function ReadingImportPage() {
                           ? row.candidate.authors
                           : row.authors;
                       const reviewPreview = row.note ? firstLine(row.note) : "";
+                      const dates =
+                        row.startedOn && row.endedOn
+                          ? `${format.date(parseIsoDay(row.startedOn))} – ${format.date(parseIsoDay(row.endedOn))}`
+                          : (row.endedOn ?? row.startedOn)
+                            ? format.date(
+                                parseIsoDay(
+                                  (row.endedOn ?? row.startedOn) as string,
+                                ),
+                              )
+                            : "";
+                      const repeatedLine = repeats.get(row.index);
+                      const hints = [
+                        ...(repeatedLine === undefined
+                          ? []
+                          : [
+                              t("readingHistory.hints.repeated", {
+                                line: repeatedLine,
+                              }),
+                            ]),
+                        ...row.unreadable.map((field) =>
+                          t(`readingHistory.hints.${field}`),
+                        ),
+                      ];
                       return (
                         <tr
                           key={row.index}
                           className={cn(action === "skip" && "opacity-60")}
                         >
-                          <td className="max-w-[300px] px-4 py-3 align-top">
+                          <td className="min-w-0 px-4 py-3 align-top">
                             <p className="font-medium text-ink">
                               {displayTitle}
                             </p>
@@ -496,36 +542,39 @@ export function ReadingImportPage() {
                                 {format.list(displayAuthors)}
                               </p>
                             )}
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-ink-muted text-xs">
+                              <span>
+                                {t(`readingHistory.statuses.${row.status}`)}
+                              </span>
+                              {dates && <span>{dates}</span>}
+                              {row.rating ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <Star
+                                    aria-hidden
+                                    size={12}
+                                    className="fill-current text-accent"
+                                  />
+                                  {row.rating}
+                                </span>
+                              ) : null}
+                            </p>
+                            {hints.map((hint) => (
+                              <p
+                                key={hint}
+                                className="mt-1 flex items-center gap-1.5 text-lent text-xs"
+                              >
+                                <TriangleAlert
+                                  aria-hidden
+                                  size={12}
+                                  className="shrink-0"
+                                />
+                                {hint}
+                              </p>
+                            ))}
                             {reviewPreview && (
                               <p className="mt-1 line-clamp-1 text-ink-muted text-xs italic">
                                 “{reviewPreview}”
                               </p>
-                            )}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 align-top">
-                            {t(`readingHistory.statuses.${row.status}`)}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 align-top text-ink-muted">
-                            {row.startedOn && row.endedOn
-                              ? `${format.date(parseIsoDay(row.startedOn))} – ${format.date(parseIsoDay(row.endedOn))}`
-                              : row.endedOn
-                                ? format.date(parseIsoDay(row.endedOn))
-                                : row.startedOn
-                                  ? format.date(parseIsoDay(row.startedOn))
-                                  : "—"}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 align-top">
-                            {row.rating ? (
-                              <span className="inline-flex items-center gap-1">
-                                <Star
-                                  aria-hidden
-                                  size={14}
-                                  className="fill-current text-accent"
-                                />
-                                {row.rating}
-                              </span>
-                            ) : (
-                              <span className="text-ink-muted">—</span>
                             )}
                           </td>
                           <td className="px-4 py-3 align-top">
@@ -544,7 +593,7 @@ export function ReadingImportPage() {
                                   event.target.value as RowAction,
                                 )
                               }
-                              className="h-9 max-w-[240px] text-xs"
+                              className="h-9 w-full min-w-40 max-w-[220px] text-xs"
                             >
                               {row.match && (
                                 <option value="match">

@@ -85,6 +85,7 @@ type StoredSession = {
   source: ImportSource;
   createdAt: number;
   rows: ReadingImportRow[];
+  skippedRows?: number;
 };
 
 export type ReadingImportPreview = {
@@ -92,6 +93,7 @@ export type ReadingImportPreview = {
   source: ImportSource;
   createdAt: number;
   rows: ReadingImportRow[];
+  skippedRows: number;
   pendingLookups: number;
 };
 
@@ -174,7 +176,11 @@ function toPreview(session: StoredSession): ReadingImportPreview {
     id: session.id,
     source: session.source,
     createdAt: session.createdAt,
-    rows: session.rows,
+    rows: session.rows.map((row) => ({
+      ...row,
+      unreadable: row.unreadable ?? [],
+    })),
+    skippedRows: session.skippedRows ?? 0,
     pendingLookups: session.rows.filter((r) => r.lookupState === "pending")
       .length,
   };
@@ -272,6 +278,7 @@ export async function createReadingImport(
     source: parsed.source,
     createdAt: clock.now(),
     rows,
+    skippedRows: parsed.skippedRows,
   };
   await pruneExpiredSessions(paths, clock.now());
   await writeSession(paths, session);

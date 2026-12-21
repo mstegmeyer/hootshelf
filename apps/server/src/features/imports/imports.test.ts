@@ -159,6 +159,30 @@ describe("CSV parsing (Goodreads & StoryGraph)", () => {
     });
   });
 
+  it("counts rows without a title and lists cells it could not read", () => {
+    const csv = [
+      goodreadsHeader,
+      `1,"Dune",Frank Herbert,,,="",="",abc,4,,,many,,,31/02/2024,,,,read,"",,,,1,0`,
+      `2,"",Nobody,,,="",="",0,4,,,10,,,2024/01/01,,,,read,"",,,,1,0`,
+      `3,"Piranesi",Susanna Clarke,,,="",="",0,4,,,0,,,,,,,to-read,"",,,,0,0`,
+      ",,,,,,,,,,,,,,,,,,,,,,,",
+    ].join("\n");
+    const parsed = parseReadingCsv(csv);
+    expect(parsed.skippedRows).toBe(1);
+    expect(parsed.rows.map((row) => row.unreadable)).toEqual([
+      ["dates", "pages", "rating"],
+      [],
+    ]);
+
+    const storygraph = parseReadingCsv(
+      [
+        storygraphHeader,
+        `Dune,Frank Herbert,,,,read,,,sometime,,,,,,,,,3.5x,,,,`,
+      ].join("\n"),
+    );
+    expect(storygraph.rows[0]?.unreadable).toEqual(["dates", "rating"]);
+  });
+
   it("rejects an unrecognised CSV with unsupported_import_format", () => {
     expect(() => parseReadingCsv("ColA,ColB\n1,2")).toThrowError(
       /not a recognised/i,

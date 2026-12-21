@@ -2305,12 +2305,22 @@
             },
             "type": "array"
           },
+          "skippedRows": {
+            "type": "integer"
+          },
           "source": {
             "enum": ["goodreads", "storygraph"],
             "type": "string"
           }
         },
-        "required": ["id", "source", "createdAt", "rows", "pendingLookups"],
+        "required": [
+          "id",
+          "source",
+          "createdAt",
+          "rows",
+          "skippedRows",
+          "pendingLookups"
+        ],
         "type": "object"
       },
       "ReadingImportRow": {
@@ -2373,6 +2383,13 @@
           },
           "title": {
             "type": "string"
+          },
+          "unreadable": {
+            "items": {
+              "enum": ["dates", "pages", "rating"],
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -2388,6 +2405,7 @@
           "endedOn",
           "rating",
           "note",
+          "unreadable",
           "match",
           "candidate",
           "lookupState"
@@ -7080,7 +7098,7 @@
     },
     "/api/v1/imports/reading": {
       "post": {
-        "description": "Parses a Goodreads or StoryGraph CSV export and matches rows against the library without writing. An unrecognised file gives 400 `unsupported_import_format`.",
+        "description": "Parses a Goodreads or StoryGraph CSV export and matches rows against the library without writing. Rows without a title are left out and counted in `skippedRows`; a row lists in `unreadable` the cells (`dates`, `pages`, `rating`) that had text which could not be read. An unrecognised file gives 400 `unsupported_import_format`.",
         "requestBody": {
           "content": {
             "application/json": {
