@@ -76,7 +76,9 @@ test("the book page shows the file and downloads it", async ({ page }) => {
 
   const section = page.getByRole("region", { name: "E-book" });
   await expect(section.getByText(/^EPUB · /)).toBeVisible();
-  await expect(section.getByText("Herbert, Frank/Dune.epub")).toBeVisible();
+  const name = section.getByText("Dune.epub", { exact: true });
+  await expect(name).toBeVisible();
+  await expect(name).toHaveAttribute("title", "Herbert, Frank/Dune.epub");
   const downloading = page.waitForEvent("download");
   await section.getByRole("link", { name: "Download" }).click();
   const download = await downloading;
@@ -127,7 +129,7 @@ test("renaming a book moves its file", async ({ page, ebookDir }) => {
   await page.goto(`/books/${book.id}`);
   const section = page.getByRole("region", { name: "E-book" });
   await expect(
-    section.getByText("Eco, Umberto/Name of the Rose.pdf"),
+    section.getByTitle("Eco, Umberto/Name of the Rose.pdf"),
   ).toBeVisible();
 
   await openBookAction(page, "Edit details");
@@ -137,7 +139,7 @@ test("renaming a book moves its file", async ({ page, ebookDir }) => {
   await expect(dialog).toBeHidden();
 
   await expect(
-    section.getByText("Eco, Umberto/Der Name der Rose.pdf"),
+    section.getByTitle("Eco, Umberto/Der Name der Rose.pdf"),
   ).toBeVisible();
   expect(existsSync(join(ebookDir, "Eco, Umberto/Der Name der Rose.pdf"))).toBe(
     true,
@@ -162,7 +164,7 @@ test("attaching a PDF to a book on its page", async ({ page }) => {
   await page.getByRole("button", { name: "Add e-book" }).click();
   await (await choosing).setFiles(pdf());
   await expect(
-    section.getByText("Eliot, George/Middlemarch.pdf"),
+    section.getByTitle("Eliot, George/Middlemarch.pdf"),
   ).toBeVisible();
   await expect(section.getByText(/^PDF · /)).toBeVisible();
 
@@ -238,7 +240,7 @@ test("the e-book section in German", async ({ page }) => {
   await page.goto(`/books/${book.id}`);
 
   const section = page.getByRole("region", { name: "E-Book" });
-  await expect(section.getByText("Ende, Michael/Momo.epub")).toBeVisible();
+  await expect(section.getByTitle("Ende, Michael/Momo.epub")).toBeVisible();
   await expect(section.getByText(/^Kopiergeschützt/)).toBeVisible();
   await expect(
     section.getByRole("link", { name: "Herunterladen" }),

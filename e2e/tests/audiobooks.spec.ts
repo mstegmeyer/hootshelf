@@ -30,6 +30,13 @@ test("an audiobook shows on its book's page", async ({
   ).toBeInViewport();
   const section = page.getByRole("region", { name: "Audiobook" });
   await expect(section.getByText("2 files")).toBeVisible();
+  const { files } = await page.request
+    .get(`/api/v1/books/${book.id}`)
+    .then((res) => res.json() as Promise<{ files: { path: string }[] }>);
+  const path = files[0]?.path ?? "";
+  await expect(section.getByTitle(path, { exact: true })).toHaveText(
+    path.split("/").at(-1) ?? "",
+  );
   await expect(section.getByText(/\d+ min/)).toBeVisible();
   await expect(section.getByText(/\d+(\.\d+)? kB/)).toBeVisible();
   await expect(
