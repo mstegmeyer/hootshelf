@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   daysBetween,
   fromIsoDate,
+  isSameDay,
   latestDay,
   todayIso,
   toIsoDate,
@@ -34,6 +35,12 @@ it("counts whole days across the change to summer time", () => {
   expect(daysBetween("2026-03-28", "2026-03-30")).toBe(2);
   expect(daysBetween("2026-10-24", "2026-10-26")).toBe(2);
   expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
+});
+
+it("tells a loan that starts and ends on one day", () => {
+  expect(isSameDay("2026-12-21", "2026-12-21")).toBe(true);
+  expect(isSameDay("2026-12-21", "2026-12-22")).toBe(false);
+  expect(isSameDay("2026-12-21", "")).toBe(false);
 });
 
 it("counts backwards for a date in the past", () => {

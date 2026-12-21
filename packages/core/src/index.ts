@@ -16,6 +16,7 @@ export { coverFit, squareCoverRatio } from "./cover-fit.ts";
 export {
   daysBetween,
   fromIsoDate,
+  isSameDay,
   latestDay,
   todayIso,
   toIsoDate,

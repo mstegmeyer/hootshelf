@@ -24,6 +24,14 @@ export function daysBetween(from: string, to: string): number {
 }
 
 /**
+ * Whether two `YYYY-MM-DD` dates are the same day. A loan that starts and
+ * ends on one day is shown as a single date, not as a span of zero days.
+ */
+export function isSameDay(from: string, to: string): boolean {
+  return from === to;
+}
+
+/**
  * The latest day a client may send as its today: the UTC date of `now` plus
  * one day, since the earliest time zone, UTC+14, is already in the next UTC day.
  */

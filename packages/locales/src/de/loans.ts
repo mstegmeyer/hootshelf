@@ -36,6 +36,7 @@ export default {
   },
   days_one: "{{count}} Tag",
   days_other: "{{count}} Tage",
+  sameDay: "Am selben Tag",
   today: "heute",
   dueOn: "Zurück bis {{date}}",
   overdue: "Überfällig, zurück bis {{date}}",
