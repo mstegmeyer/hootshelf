@@ -23,6 +23,9 @@ const reading = {
     undo: "Undo",
     rate: "Rate",
   },
+  abandonedToast: {
+    marked: "Gave up “{{title}}”",
+  },
   review: {
     title: "Rate “{{title}}”",
     rating: "Your rating",

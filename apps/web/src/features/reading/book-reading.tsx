@@ -4,6 +4,7 @@ import {
   fromIsoDate,
   reachedPercent,
   todayIso,
+  undoFinish,
 } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -21,6 +22,7 @@ import {
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { Segmented } from "../../components/ui/segmented";
+import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
@@ -62,25 +64,70 @@ export function YourReading({ book }: { book: BookDetail }) {
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const toast = useToast();
   const { data } = useQuery(myReadingQuery(book.id));
   const current = data?.current ?? null;
   const param = { bookId: book.id };
 
+  const clearStatus = async () => {
+    const { bookKept } = await unwrap(
+      api.reading.books[":bookId"].$delete({ param }),
+    );
+    if (!bookKept) await navigate({ to: "/reading", replace: true });
+  };
+  const putStatus = (status: Exclude<Status, "read">) =>
+    unwrap(
+      api.reading.books[":bookId"].$put({
+        param,
+        json: { status, date: todayIso() },
+      }),
+    );
+
+  /** Offers to take back giving up the book, as finishing one does. */
+  const offerUndoAbandon = (
+    before: Pick<CurrentReading, "status"> | null,
+    abandonedId: string | undefined,
+  ) => {
+    const plan = undoFinish(before);
+    if (!plan || !abandonedId) return;
+    toast({
+      message: t("abandonedToast.marked", { title: book.title }),
+      actions: [
+        {
+          label: t("finishedToast.undo"),
+          onClick: () =>
+            void (async () => {
+              try {
+                if (plan.kind === "reopen") {
+                  await unwrap(
+                    api.reading.books[":bookId"].$put({
+                      param,
+                      json: {
+                        status: plan.status,
+                        date: todayIso(),
+                        ifCurrent: { id: abandonedId, status: "abandoned" },
+                      },
+                    }),
+                  );
+                } else {
+                  await clearStatus();
+                }
+              } catch (error) {
+                toast({ message: errorMessage(error as Error) });
+              }
+              await refreshReading(queryClient);
+            })(),
+        },
+      ],
+    });
+  };
+
   const change = useMutation({
     mutationFn: async (status: Exclude<Status, "read"> | null) => {
-      if (status === null) {
-        const { bookKept } = await unwrap(
-          api.reading.books[":bookId"].$delete({ param }),
-        );
-        if (!bookKept) await navigate({ to: "/reading", replace: true });
-        return;
-      }
-      await unwrap(
-        api.reading.books[":bookId"].$put({
-          param,
-          json: { status, date: todayIso() },
-        }),
-      );
+      if (status === null) return void (await clearStatus());
+      const before = current;
+      const state = await putStatus(status);
+      if (status === "abandoned") offerUndoAbandon(before, state.current?.id);
     },
     onSuccess: () => refreshReading(queryClient),
   });
@@ -246,6 +293,7 @@ function ClearStatus({
         </div>
         <DialogFooter>
           <Button
+            variant="dangerSolid"
             onClick={() => {
               setOpen(false);
               onClear();

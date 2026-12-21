@@ -26,6 +26,9 @@ export default {
     undo: "Rückgängig",
     rate: "Bewerten",
   },
+  abandonedToast: {
+    marked: "„{{title}}“ abgebrochen",
+  },
   review: {
     title: "„{{title}}“ bewerten",
     rating: "Deine Bewertung",
