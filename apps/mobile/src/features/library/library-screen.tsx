@@ -1,10 +1,11 @@
 import { normalizeIsbn } from "@hootshelf/core";
 import { FlashList } from "@shopify/flash-list";
-import { router, Stack } from "expo-router";
+import { router, Stack, useFocusEffect } from "expo-router";
 import type { TFunction } from "i18next";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -90,6 +91,24 @@ function LibraryGrid() {
   useEffect(() => {
     if (query.q === undefined) searchBar.current?.clearText();
   }, [query.q]);
+
+  // Android's Back does not close the search field, which would leave the
+  // query applied with no field to show it: Back ends the search first.
+  const searching = query.q !== undefined;
+  useFocusEffect(
+    useCallback(() => {
+      if (process.env.EXPO_OS !== "android" || !searching) return;
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          searchBar.current?.cancelSearch();
+          changeLibraryQuery({ q: undefined });
+          return true;
+        },
+      );
+      return () => subscription.remove();
+    }, [searching]),
+  );
 
   const clearSearchAndFilters = () => {
     searchBar.current?.clearText();
