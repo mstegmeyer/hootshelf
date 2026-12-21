@@ -15,11 +15,7 @@ export type CameraAccess = {
  * - "granted": the camera may be used.
  */
 export type CameraStep =
-  | "loading"
-  | "ask"
-  | "denied-retry"
-  | "denied-settings"
-  | "granted";
+  "loading" | "ask" | "denied-retry" | "denied-settings" | "granted";
 
 export function cameraStep(access: CameraAccess | null): CameraStep {
   if (access === null) return "loading";

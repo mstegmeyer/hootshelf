@@ -9,12 +9,7 @@ import {
 } from "lucide-react";
 
 export type NavKey =
-  | "library"
-  | "reading"
-  | "household"
-  | "statistics"
-  | "loans"
-  | "locations";
+  "library" | "reading" | "household" | "statistics" | "loans" | "locations";
 
 export const navItems: { key: NavKey; to: `/${NavKey}`; icon: LucideIcon }[] = [
   { key: "library", to: "/library", icon: Library },

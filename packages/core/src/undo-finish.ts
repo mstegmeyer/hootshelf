@@ -7,9 +7,7 @@ type Before = { status: "want" | "reading" | "read" | "abandoned" } | null;
  * cannot come back, since finishing overwrote the day it was stopped.
  */
 export type UndoFinish =
-  | { kind: "reopen"; status: "want" | "reading" }
-  | { kind: "clear" }
-  | null;
+  { kind: "reopen"; status: "want" | "reading" } | { kind: "clear" } | null;
 
 export function undoFinish(before: Before): UndoFinish {
   if (before === null) return { kind: "clear" };

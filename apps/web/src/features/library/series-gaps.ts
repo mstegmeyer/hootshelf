@@ -1,8 +1,7 @@
 import type { LibraryItem } from "./queries";
 
 export type SeriesEntry =
-  | { kind: "book"; item: LibraryItem }
-  | { kind: "gap"; position: number };
+  { kind: "book"; item: LibraryItem } | { kind: "gap"; position: number };
 
 const maxGaps = 100;
 
