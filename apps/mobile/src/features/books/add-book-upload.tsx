@@ -72,9 +72,11 @@ export function UploadError({
       message={
         code === "unsupported_file"
           ? t("ebook.unsupported")
-          : code === "file_too_large"
-            ? t("ebook.tooLarge")
-            : errorMessage(error)
+          : code === "unreadable_file"
+            ? t("ebook.unreadable")
+            : code === "file_too_large"
+              ? t("ebook.tooLarge")
+              : errorMessage(error)
       }
     />
   );

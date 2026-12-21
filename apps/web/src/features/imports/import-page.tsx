@@ -35,6 +35,7 @@ const knownProblems = [
   "duplicate_file",
   "format_exists",
   "unsupported_file",
+  "unreadable_file",
   "file_too_large",
   "isbn_taken",
   "not_found",

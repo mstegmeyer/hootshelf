@@ -26,7 +26,8 @@ const imports = {
   problems: {
     duplicate_file: "Already in the library",
     format_exists: "The matching book has a file of this format already",
-    unsupported_file: "Not a readable EPUB or PDF",
+    unsupported_file: "Not an EPUB or PDF",
+    unreadable_file: "The file could not be read",
     file_too_large: "Too large",
     isbn_taken: "Another book has this ISBN",
     not_found: "No longer in the import folder",

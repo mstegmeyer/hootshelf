@@ -13,6 +13,8 @@ export default {
     stopped:
       "Der Upload wurde unterbrochen. Wähle dieselbe Datei noch einmal aus, um fortzufahren.",
     unsupported: "Nur EPUB- und PDF-Dateien können hinzugefügt werden.",
+    unreadable:
+      "Diese Datei konnte nicht gelesen werden. Sie ist möglicherweise beschädigt.",
     tooLarge: "Diese Datei ist zu groß.",
     duplicate: "Diese Datei ist schon in der Bibliothek.",
   },
@@ -20,6 +22,8 @@ export default {
     stopped:
       "Der Upload wurde unterbrochen. Wähle dieselben Dateien noch einmal aus, um fortzufahren.",
     unsupported: "Nur MP3-, M4A- und M4B-Dateien können hinzugefügt werden.",
+    unreadable:
+      "Eine Datei konnte nicht gelesen werden. Sie ist möglicherweise beschädigt.",
     tooLarge: "Eine Datei ist zu groß.",
     duplicate: "Dieses Hörbuch ist schon in der Bibliothek.",
   },
