@@ -205,6 +205,7 @@ export function useErrorMessage() {
     const code = errorCode(error);
     if (code === "demo_locked") return t("demo:locked");
     if (code === "demo_full") return t("demo:full");
+    if (code === "password_too_short") return t("form.passwordHint");
     return t("errors.generic");
   };
 }

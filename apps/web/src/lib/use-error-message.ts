@@ -63,7 +63,7 @@ export const errorHandling = {
   sync_format_unsupported: "generic",
   invalid_credentials: "screen",
   wrong_password: "screen",
-  password_too_short: "generic",
+  password_too_short: "common",
   too_many_requests: "generic",
   demo_locked: "common",
   demo_full: "common",
@@ -76,6 +76,7 @@ export function useErrorMessage() {
     if (error instanceof ApiError) {
       if (error.code === "demo_locked") return t("demo:locked");
       if (error.code === "demo_full") return t("demo:full");
+      if (error.code === "password_too_short") return t("form.passwordHint");
       return t("errors.generic");
     }
     return t("errors.network");
