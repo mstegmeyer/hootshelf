@@ -6,6 +6,9 @@ import { parseCsv } from "./csv.ts";
 export const importSources = ["goodreads", "storygraph"] as const;
 export type ImportSource = (typeof importSources)[number];
 
+export const unreadableFields = ["dates", "pages", "rating"] as const;
+export type UnreadableField = (typeof unreadableFields)[number];
+
 export type ParsedRow = {
   /** 1-based data row index in the CSV (first book row is 1). */
   line: number;
@@ -19,11 +22,15 @@ export type ParsedRow = {
   endedOn: string | null;
   rating: number | null;
   note: string | null;
+  /** Cells that had text in the file but could not be read. */
+  unreadable: UnreadableField[];
 };
 
 export type ParsedImport = {
   source: ImportSource;
   rows: ParsedRow[];
+  /** Rows with other cells but no title, which are left out of `rows`. */
+  skippedRows: number;
 };
 
 const DATE_PATTERN = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/;
@@ -72,6 +79,22 @@ function parseRating(raw: string | undefined): number | null {
   const value = Number(trimmed);
   if (!Number.isFinite(value) || value <= 0) return null;
   return Math.min(5, Math.max(1, Math.round(value)));
+}
+
+function hasText(raw: string | undefined): boolean {
+  return raw !== undefined && raw.trim() !== "";
+}
+
+function unreadableRating(raw: string | undefined): boolean {
+  return hasText(raw) && !Number.isFinite(Number(raw?.trim()));
+}
+
+function unreadablePages(raw: string | undefined): boolean {
+  return hasText(raw) && raw?.trim() !== "0" && parsePositiveInt(raw) === null;
+}
+
+function unreadableFieldsOf(flags: Record<UnreadableField, boolean>) {
+  return unreadableFields.filter((field) => flags[field]);
 }
 
 function parseNote(raw: string | undefined): string | null {
@@ -231,13 +254,17 @@ export function parseReadingCsv(csv: string): ParsedImport {
   };
 
   const rows: ParsedRow[] = [];
+  let skippedRows = 0;
 
   for (let i = 1; i < grid.length; i++) {
     const row = grid[i];
     if (!row || row.every((value) => value.trim() === "")) continue;
 
     const title = cell(row, "title")?.trim() ?? "";
-    if (!title) continue;
+    if (!title) {
+      skippedRows += 1;
+      continue;
+    }
 
     if (source === "goodreads") {
       const primary = cell(row, "author")?.trim() ?? "";
@@ -274,6 +301,14 @@ export function parseReadingCsv(csv: string): ParsedImport {
         endedOn: status === "want" ? null : endedOn,
         rating: canReview ? parseRating(cell(row, "my rating")) : null,
         note: canReview ? parseNote(cell(row, "my review")) : null,
+        unreadable: unreadableFieldsOf({
+          dates:
+            status !== "want" &&
+            hasText(cell(row, "date read")) &&
+            endedOn === null,
+          pages: unreadablePages(cell(row, "number of pages")),
+          rating: canReview && unreadableRating(cell(row, "my rating")),
+        }),
       });
     } else {
       const authors = uniqueStrings(
@@ -302,9 +337,19 @@ export function parseReadingCsv(csv: string): ParsedImport {
         endedOn: status === "want" || status === "reading" ? null : endedOn,
         rating: canReview ? parseRating(cell(row, "star rating")) : null,
         note: canReview ? parseNote(cell(row, "review")) : null,
+        unreadable: unreadableFieldsOf({
+          dates:
+            status !== "want" &&
+            (hasText(cell(row, "dates read")) ||
+              hasText(cell(row, "last date read"))) &&
+            startedOn === null &&
+            endedOn === null,
+          pages: false,
+          rating: canReview && unreadableRating(cell(row, "star rating")),
+        }),
       });
     }
   }
 
-  return { source, rows };
+  return { source, rows, skippedRows };
 }

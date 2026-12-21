@@ -3,7 +3,7 @@ import { catalogueErrors, errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { readingStatuses } from "../../db/schema.ts";
 import { sourceNames } from "../metadata/source.ts";
-import { importSources } from "./parse.ts";
+import { importSources, unreadableFields } from "./parse.ts";
 import {
   applyReadingImport,
   createReadingImport,
@@ -64,6 +64,7 @@ const ReadingImportRow = z
     endedOn: z.string().nullable(),
     rating: z.number().int().nullable(),
     note: z.string().nullable(),
+    unreadable: z.array(z.enum(unreadableFields)),
     match: ImportMatch.nullable(),
     candidate: ImportCandidate.nullable(),
     lookupState: z.enum(lookupStates),
@@ -76,6 +77,7 @@ const ReadingImportPreview = z
     source: z.enum(importSources),
     createdAt: z.number().int(),
     rows: z.array(ReadingImportRow),
+    skippedRows: z.number().int(),
     pendingLookups: z.number().int(),
   })
   .openapi("ReadingImportPreview");
@@ -112,7 +114,7 @@ export const importsRoutes = createRouter()
       tags: ["Imports"],
       summary: "Preview a reading history CSV import",
       description:
-        "Parses a Goodreads or StoryGraph CSV export and matches rows against the library without writing. An unrecognised file gives 400 `unsupported_import_format`.",
+        "Parses a Goodreads or StoryGraph CSV export and matches rows against the library without writing. Rows without a title are left out and counted in `skippedRows`; a row lists in `unreadable` the cells (`dates`, `pages`, `rating`) that had text which could not be read. An unrecognised file gives 400 `unsupported_import_format`.",
       request: {
         body: {
           required: true,
