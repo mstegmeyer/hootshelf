@@ -1380,6 +1380,21 @@ export function waitingCount(db: LocalDb) {
   );
 }
 
+/** The oldest waiting change, which decides when a run can send anything. */
+export function firstWaiting(db: LocalDb) {
+  const row = db
+    .select({
+      failures: queuedChange.failures,
+      lastAttemptAt: queuedChange.lastAttemptAt,
+    })
+    .from(queuedChange)
+    .where(eq(queuedChange.state, "waiting"))
+    .orderBy(asc(queuedChange.seq))
+    .limit(1)
+    .get();
+  return row ?? null;
+}
+
 /**
  * The read-throughs, progress entries and loans whose rows in the copy the
  * server has not confirmed: changes still waiting to be sent create or change

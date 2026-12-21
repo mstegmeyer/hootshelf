@@ -1,7 +1,10 @@
+import { addNetworkStateListener } from "expo-network";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { syncPositions } from "../../data/positions.ts";
 import { hasLoaded } from "../../data/pull.ts";
+import { firstWaiting } from "../../data/queue.ts";
+import { retryDelayMs } from "../../data/retry.ts";
 import { type SyncState, sync, syncState } from "../../data/sync.ts";
 import { subscribe as subscribeToData } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
@@ -167,15 +170,42 @@ export function usePullToRefresh() {
   return { refreshing, onRefresh };
 }
 
-/** Refreshes when the signed-in app starts and whenever it comes back to the foreground. */
+/**
+ * Refreshes when the signed-in app starts, whenever it comes back to the
+ * foreground and when the connection returns. While changes wait, a timer in
+ * the foreground retries them: a network does not mean a reachable server.
+ */
 export function useRefreshTriggers() {
   useEffect(() => {
     const userId = getSession().user?.id;
     if (userId) prepareDownloads(userId);
     refresh();
-    const subscription = AppState.addEventListener("change", (state) => {
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // One timer at most, and none while a run is in progress: the run's end
+    // arms the next one.
+    const arm = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      if (AppState.currentState !== "active" || running > 0) return;
+      const delay = retryDelayMs(firstWaiting(localDb), Date.now());
+      if (delay !== null) timer = setTimeout(() => refresh(), delay);
+    };
+    const unsubscribers = [subscribeToData(arm), subscribe(arm)];
+    arm();
+
+    const appState = AppState.addEventListener("change", (state) => {
       if (state === "active") refresh();
+      else arm();
     });
-    return () => subscription.remove();
+    const network = addNetworkStateListener((state) => {
+      if (state.isConnected) refresh();
+    });
+    return () => {
+      clearTimeout(timer);
+      for (const unsubscribe of unsubscribers) unsubscribe();
+      appState.remove();
+      network.remove();
+    };
   }, []);
 }
