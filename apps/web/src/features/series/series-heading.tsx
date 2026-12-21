@@ -1,5 +1,5 @@
 import { MoreHorizontal } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -136,6 +136,7 @@ function DeleteDialog({
   onDeleted: () => void;
 }) {
   const { t } = useTranslation(["series", "common"]);
+  const cancel = useRef<HTMLButtonElement>(null);
   const errorMessage = useErrorMessage();
   const remove = useDeleteSeries(series.id, () => {
     onClose();
@@ -150,7 +151,10 @@ function DeleteDialog({
         remove.reset();
       }}
     >
-      <DialogContent title={t("deleteTitle", { name: series.name })}>
+      <DialogContent
+        title={t("deleteTitle", { name: series.name })}
+        initialFocus={cancel}
+      >
         <FormError>
           {remove.error &&
             (remove.error instanceof ApiError &&
@@ -163,7 +167,9 @@ function DeleteDialog({
             {t("deleteSubmit")}
           </Button>
           <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
+            <Button ref={cancel} variant="secondary">
+              {t("common:form.cancel")}
+            </Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>

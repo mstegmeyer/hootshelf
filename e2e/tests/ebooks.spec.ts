@@ -265,6 +265,25 @@ test("removing a file", async ({ page, ebookDir }) => {
   expect(existsSync(join(ebookDir, files[0]?.path ?? ""))).toBe(false);
 });
 
+test("the delete dialog says what it deletes and starts on Cancel", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await addFile(page, book.id, pdf());
+  await page.goto(`/books/${book.id}`);
+
+  await page
+    .getByRole("region", { name: "E-book" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Delete this file?" });
+  await expect(dialog).toHaveAccessibleDescription(
+    "The file is deleted from the library folder.",
+  );
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+});
+
 test("the e-book section in German", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("language", "de"));
   await setupAdmin(page);

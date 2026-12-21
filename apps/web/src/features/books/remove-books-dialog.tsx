@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -33,6 +34,8 @@ export function RemoveBooksDialog({
   onRemoved: () => void | Promise<void>;
 }) {
   const { t } = useTranslation(["books", "common"]);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const textId = useId();
   const format = useFormat();
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
@@ -80,8 +83,12 @@ export function RemoveBooksDialog({
         remove.reset();
       }}
     >
-      <DialogContent title={t("remove.title", { count: removal.books })}>
-        <div className="flex flex-col gap-2 text-sm">
+      <DialogContent
+        title={t("remove.title", { count: removal.books })}
+        describedBy={textId}
+        initialFocus={cancel}
+      >
+        <div id={textId} className="flex flex-col gap-2 text-sm">
           <p>
             {t("remove.summary", { count: removal.books })}
             {what.length > 0 &&
@@ -106,7 +113,9 @@ export function RemoveBooksDialog({
             {t("remove.submit")}
           </Button>
           <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
+            <Button ref={cancel} variant="secondary">
+              {t("common:form.cancel")}
+            </Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>
