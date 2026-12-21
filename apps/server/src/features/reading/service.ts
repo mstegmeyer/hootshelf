@@ -1,4 +1,8 @@
-import { raisesProgress, startsNewReadThrough } from "@hootshelf/core";
+import {
+  finishesBook,
+  raisesProgress,
+  startsNewReadThrough,
+} from "@hootshelf/core";
 import {
   and,
   asc,
@@ -541,6 +545,7 @@ export function addProgress(
     if (input.id && isReplay(progressOwner(tx, input.id), userId, bookId)) {
       return;
     }
+    const [current] = readThroughs(tx, userId, bookId);
     let readingId = input.readingId;
     if (readingId) {
       // A late entry still belongs to its read-through when that was finished
@@ -549,13 +554,20 @@ export function addProgress(
         throw readingChanged();
       }
     } else {
-      const [current] = readThroughs(tx, userId, bookId);
       if (current?.status !== "reading") {
         throw new ApiError(409, "not_reading", "You are not reading this book");
       }
       readingId = current.id;
     }
-    assertWithinBook(input, totalsFor(found, input));
+    const totals = totalsFor(found, input);
+    assertWithinBook(input, totals);
+    // The last page finishes the book as `finish` does, with this entry as
+    // its final one, which undoing the finish deletes.
+    const finishes =
+      current?.id === readingId &&
+      current.status === "reading" &&
+      finishesBook(input.page, totals.pageCount);
+    if (finishes) assertDateOrder(current?.startedOn ?? null, input.date);
     completePageCount(db, found, input.pageCount);
     completeDuration(db, found, input.duration);
     tx.insert(readingProgress)
@@ -567,6 +579,12 @@ export function addProgress(
         time: input.time,
       })
       .run();
+    if (finishes) {
+      tx.update(reading)
+        .set({ status: "read", endedOn: input.date })
+        .where(eq(reading.id, readingId))
+        .run();
+    }
   });
 }
 
