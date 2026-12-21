@@ -512,3 +512,19 @@ export const readingGoal = sqliteTable(
     ),
   ],
 );
+
+/** App passwords for HTTP Basic authentication on OPDS feeds; phones never get it. */
+export const appPassword = sqliteTable(
+  "app_password",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    hash: text("hash").notNull(),
+    createdAt: timestamp("created_at"),
+    lastUsedAt: integer("last_used_at"),
+  },
+  (t) => [index("app_password_user_id_idx").on(t.userId)],
+);

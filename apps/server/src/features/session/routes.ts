@@ -2,6 +2,7 @@ import type { HttpBindings } from "@hono/node-server";
 import { createRoute, z } from "@hono/zod-openapi";
 import { errors, json } from "../../api/openapi.ts";
 import { createPublicRouter, createRouter } from "../../api/router.ts";
+import { appPasswordsRoutes } from "../app-passwords/routes.ts";
 import {
   changeAccountPassword,
   signInWithEmail,
@@ -190,4 +191,5 @@ export const accountRoutes = createRouter()
       }
       return c.json(result.token ? { token: result.token } : {}, 200);
     },
-  );
+  )
+  .route("/app-passwords", appPasswordsRoutes);
