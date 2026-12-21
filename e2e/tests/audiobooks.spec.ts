@@ -334,6 +334,31 @@ test("uploading an audiobook", async ({ page }) => {
   await expect(section.getByText("2 files")).toBeVisible();
 });
 
+test("adding the next audiobook stays on the upload tab, and a bad file shows no old success", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dialog = await openUploadTab(page);
+  const uploadTab = dialog.getByRole("tab", { name: "Upload file" });
+
+  await dialog.getByLabel("Choose files").setInputFiles(fixturePaths);
+  await expect(dialog).toContainText(/With the audiobook Two Files/);
+  await dialog.getByRole("button", { name: "Add and enter next" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("“Two Files” was added.");
+  await expect(uploadTab).toHaveAttribute("aria-selected", "true");
+  await expect(dialog).not.toContainText("With the audiobook");
+
+  await dialog.getByLabel("Choose files").setInputFiles({
+    name: "broken.m4b",
+    mimeType: "audio/mp4",
+    buffer: Buffer.from("not audio at all"),
+  });
+  await expect(
+    dialog.getByText("A file could not be read. It may be damaged."),
+  ).toBeVisible();
+  await expect(dialog.getByRole("status")).toBeHidden();
+});
+
 test("an interrupted upload continues", async ({ page }) => {
   await setupAdmin(page);
   const id = await startAudiobookUpload(page, twoFiles);

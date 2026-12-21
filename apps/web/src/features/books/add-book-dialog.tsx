@@ -395,6 +395,8 @@ function AddBook({
             {tAudiobooks("add.title")}
           </h3>
           <AddAudiobook
+            key={uploadKey}
+            onChoose={() => setAdded(undefined)}
             onStaged={(staged) => {
               flow.reset();
               replaceFile(staged);
