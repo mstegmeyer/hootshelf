@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Fragment, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { AccountMenu } from "../../components/shell/account-menu";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState } from "../../components/shell/page-header";
 import { Button, buttonVariants, rowButton } from "../../components/ui/button";
@@ -103,22 +104,25 @@ export function BookPage() {
           <ChevronLeft aria-hidden size={24} />
           {t("page.library")}
         </Link>
-        <DropdownMenu>
-          <DropdownMenuTrigger className="h-11 min-w-11 cursor-pointer px-2 font-medium text-accent text-base">
-            {t("page.edit")}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setDialog("edit")}>
-              {t("page.editDetails")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => setDialog("remove")}
-              className="text-danger data-[highlighted]:text-danger"
-            >
-              {t("remove.action")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center gap-1">
+          <DropdownMenu>
+            <DropdownMenuTrigger className="h-11 min-w-11 cursor-pointer px-2 font-medium text-accent text-base">
+              {t("page.edit")}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setDialog("edit")}>
+                {t("page.editDetails")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => setDialog("remove")}
+                className="text-danger data-[highlighted]:text-danger"
+              >
+                {t("remove.action")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <AccountMenu variant="avatar" />
+        </div>
       </div>
       <nav
         aria-label={t("page.breadcrumb")}
