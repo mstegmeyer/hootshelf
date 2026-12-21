@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     include: [
       "src/data/**/*.test.ts",
+      "modules/home-widget/plugin.test.ts",
       "src/features/books/share-file.test.ts",
       "src/features/connect/server.test.ts",
       "src/features/demo/demo.test.ts",
