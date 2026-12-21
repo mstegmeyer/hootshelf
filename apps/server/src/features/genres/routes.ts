@@ -52,7 +52,7 @@ export const genresRoutes = createRouter()
       tags: ["Genres"],
       summary: "Add a genre",
       description:
-        "A name another added or renamed genre has, ignoring case and accents, gives 409 `genre_exists`.",
+        "A name another added or renamed genre has, or a built-in genre that was not renamed has in any language (English or German), ignoring case and accents, gives 409 `genre_exists`.",
       request: { body: NameBody },
       responses: { 201: json(Genre, "The new genre"), ...errors },
     }),
@@ -65,7 +65,7 @@ export const genresRoutes = createRouter()
       tags: ["Genres"],
       summary: "Rename a genre",
       description:
-        "A renamed built-in genre keeps its `key`. A name another added or renamed genre has, ignoring case and accents, gives 409 `genre_exists`.",
+        "A renamed built-in genre keeps its `key`. A name another added or renamed genre has, or a built-in genre that was not renamed has in any language (English or German), ignoring case and accents, gives 409 `genre_exists`.",
       request: { params: GenreParams, body: NameBody },
       responses: { 200: json(Genre, "The renamed genre"), ...errors },
     }),

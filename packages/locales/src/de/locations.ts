@@ -40,6 +40,7 @@ export default {
   booksMoved_one: "{{count}} Exemplar verschoben.",
   booksMoved_other: "{{count}} Exemplare verschoben.",
   cycle: "Ein Ort kann nicht in sich selbst verschoben werden.",
+  exists: "Am selben Ort gibt es schon einen Ort mit diesem Namen.",
   notFound: "Der Ort wurde nicht gefunden.",
   empty:
     "Noch keine Orte. Beginne mit einem Ort wie deiner Wohnung und füge dann Räume und Regale darin hinzu.",

@@ -38,6 +38,7 @@ const locations = {
   booksMoved_one: "{{count}} copy moved.",
   booksMoved_other: "{{count}} copies moved.",
   cycle: "A location cannot be moved inside itself.",
+  exists: "There is already a location with this name in the same place.",
   notFound: "The location could not be found.",
   empty:
     "No locations yet. Start with a place, such as your home, then add rooms and shelves inside it.",

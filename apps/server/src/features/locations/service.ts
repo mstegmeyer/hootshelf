@@ -1,3 +1,4 @@
+import { fold } from "@hootshelf/core";
 import {
   asc,
   countDistinct,
@@ -151,6 +152,32 @@ function nextPosition(db: DbOrTx, parentId: string | null) {
   return (row?.last ?? -1) + 1;
 }
 
+/**
+ * A name is free under a parent when no other location there has it, ignoring
+ * case and accents. The same name under another parent is fine.
+ */
+function assertNameFree(
+  db: DbOrTx,
+  parentId: string | null,
+  name: string,
+  except: string[] = [],
+) {
+  const folded = fold(name);
+  const taken = db
+    .select({ id: location.id, name: location.name })
+    .from(location)
+    .where(childrenOf(parentId))
+    .all()
+    .some((row) => !except.includes(row.id) && fold(row.name) === folded);
+  if (taken) {
+    throw new ApiError(
+      409,
+      "location_exists",
+      "A location with this name exists in the same place",
+    );
+  }
+}
+
 function assertExists(db: DbOrTx, id: string) {
   const row = db
     .select({ id: location.id })
@@ -176,6 +203,7 @@ export function createLocation(
 ) {
   const parentId = input.parentId ?? null;
   if (parentId) assertParentExists(db, parentId);
+  assertNameFree(db, parentId, input.name);
   const row = db
     .insert(location)
     .values({
@@ -203,8 +231,10 @@ export function updateLocation(
   if (!current) throw notFound();
 
   const changes: Partial<LocationRow> = {};
+  const parentChanges =
+    input.parentId !== undefined && input.parentId !== current.parentId;
   if (input.name !== undefined) changes.name = input.name;
-  if (input.parentId !== undefined && input.parentId !== current.parentId) {
+  if (parentChanges && input.parentId !== undefined) {
     if (input.parentId) {
       assertParentExists(db, input.parentId);
       if (locationWithDescendants(db, id).includes(input.parentId)) {
@@ -217,6 +247,14 @@ export function updateLocation(
     }
     changes.parentId = input.parentId;
     changes.position = nextPosition(db, input.parentId);
+  }
+  if (changes.name !== undefined || parentChanges) {
+    assertNameFree(
+      db,
+      parentChanges ? (input.parentId ?? null) : current.parentId,
+      changes.name ?? current.name,
+      [id],
+    );
   }
   if (Object.keys(changes).length > 0) {
     db.update(location).set(changes).where(eq(location.id, id)).run();
@@ -269,11 +307,13 @@ function moveContentsIn(
     .run().changes;
   if (locations) {
     const children = tx
-      .select({ id: location.id })
+      .select({ id: location.id, name: location.name })
       .from(location)
       .where(childrenOf(id))
       .orderBy(asc(location.position), asc(location.name))
       .all();
+    // The location itself goes away, so its own name does not count.
+    for (const child of children) assertNameFree(tx, to, child.name, [id]);
     const first = nextPosition(tx, to);
     children.forEach((child, i) => {
       tx.update(location)

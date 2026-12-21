@@ -76,11 +76,6 @@ describe("genres", () => {
     const accented = await call("/genres", "POST", { name: "Cozy mystéry" });
     expect(accented.status).toBe(409);
 
-    // Only custom names count: a built-in shown as "Thriller" does not.
-    expect((await call("/genres", "POST", { name: "Thriller" })).status).toBe(
-      201,
-    );
-
     const thriller = await builtIn("thriller");
     const taken = await call(`/genres/${thriller.id}`, "PATCH", {
       name: "Cozy Mystery",
@@ -97,6 +92,41 @@ describe("genres", () => {
       name: "Cozy Mystery",
     });
     expect(recased.body).toMatchObject({ name: "Cozy Mystery" });
+  });
+
+  it("refuses the names of built-in genres in every language", async () => {
+    const { call, builtIn } = await setup();
+    for (const name of [
+      "Thriller",
+      "krimi",
+      "SCIENCE FICTION",
+      "reiseführer",
+      "Reisefuhrer",
+      "Children's book",
+    ]) {
+      const res = await call("/genres", "POST", { name });
+      expect(res.status, name).toBe(409);
+      expect(res.body).toMatchObject({ error: { code: "genre_exists" } });
+    }
+
+    const novel = await builtIn("novel");
+    const crime = await builtIn("crime");
+    const other = await call(`/genres/${novel.id}`, "PATCH", { name: "Krimi" });
+    expect(other.status).toBe(409);
+
+    // A built-in may be renamed to its own name in the other language.
+    const own = await call(`/genres/${crime.id}`, "PATCH", { name: "Krimi" });
+    expect(own.status).toBe(200);
+    expect(own.body).toMatchObject({ key: "crime", name: "Krimi" });
+  });
+
+  it("frees a built-in's names once it is renamed", async () => {
+    const { call, builtIn } = await setup();
+    const crime = await builtIn("crime");
+    await call(`/genres/${crime.id}`, "PATCH", { name: "Whodunit" });
+    // "Crime" and "Krimi" are no longer shown anywhere.
+    expect((await call("/genres", "POST", { name: "Crime" })).status).toBe(201);
+    expect((await call("/genres", "POST", { name: "Krimi" })).status).toBe(201);
   });
 
   it("rejects empty names and unknown genres", async () => {

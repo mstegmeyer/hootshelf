@@ -1,4 +1,5 @@
 import { fold } from "@hootshelf/core";
+import { builtInGenreNamesOf } from "@hootshelf/locales/built-in-genres";
 import { asc, count, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
@@ -48,14 +49,23 @@ function getGenre(db: Db, id: string) {
   return found;
 }
 
-/** Names that differ only in case or accents are the same name. */
+/**
+ * Names that differ only in case or accents are the same name. A built-in genre
+ * that was not renamed is shown under its name in every language, so those
+ * count too.
+ */
 function assertNameFree(db: Db, name: string, id?: string) {
   const folded = fold(name);
   const taken = db
-    .select({ id: genre.id, name: genre.name })
+    .select({ id: genre.id, key: genre.key, name: genre.name })
     .from(genre)
     .all()
-    .some((g) => g.id !== id && g.name !== null && fold(g.name) === folded);
+    .some((g) => {
+      if (g.id === id) return false;
+      const shown =
+        g.name ?? (g.key !== null ? builtInGenreNamesOf(g.key) : []);
+      return [shown].flat().some((n) => fold(n) === folded);
+    });
   if (taken) {
     throw new ApiError(409, "genre_exists", "A genre with this name exists");
   }

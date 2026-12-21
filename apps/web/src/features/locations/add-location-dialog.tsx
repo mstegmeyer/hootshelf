@@ -11,7 +11,7 @@ import {
 import { Field, FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
-import { useErrorMessage } from "../../lib/use-error-message";
+import { useLocationErrorMessage } from "./location-error-message";
 import { LocationSelect } from "./location-select";
 import type { LocationNode } from "./queries";
 
@@ -33,7 +33,7 @@ export function AddLocationDialog({
   const [parentId, setParentId] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
-  const errorMessage = useErrorMessage();
+  const errorMessage = useLocationErrorMessage();
 
   const create = useMutation({
     mutationFn: (name: string) =>

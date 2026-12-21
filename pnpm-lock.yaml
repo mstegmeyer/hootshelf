@@ -333,6 +333,9 @@ importers:
       '@hootshelf/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@hootshelf/locales':
+        specifier: workspace:*
+        version: link:../../packages/locales
       '@types/better-sqlite3':
         specifier: 9.6.0
         version: 9.6.0

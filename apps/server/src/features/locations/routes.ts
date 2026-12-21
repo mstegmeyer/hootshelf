@@ -44,7 +44,8 @@ export const locationsRoutes = createRouter()
       path: "/",
       tags: ["Locations"],
       summary: "Create a location",
-      description: "An unknown `parentId` gives 400 `bad_request`.",
+      description:
+        "An unknown `parentId` gives 400 `bad_request`; a name another location under the same parent has, ignoring case and accents, 409 `location_exists`.",
       request: {
         body: {
           required: true,
@@ -69,7 +70,7 @@ export const locationsRoutes = createRouter()
       tags: ["Locations"],
       summary: "Rename or move a location",
       description:
-        "An unknown `parentId` gives 400 `bad_request`; moving a location inside itself 409 `location_cycle`.",
+        "An unknown `parentId` gives 400 `bad_request`; moving a location inside itself 409 `location_cycle`. A name another location under the (new) parent has, ignoring case and accents, gives 409 `location_exists`, so renaming into a taken name and moving under a parent that has a child of the same name are both refused.",
       request: {
         params: LocationParams,
         body: {
@@ -99,7 +100,7 @@ export const locationsRoutes = createRouter()
       tags: ["Locations"],
       summary: "Delete a location",
       description:
-        "Without `moveContentsTo` the location must be empty: 409 `location_not_empty` while copies or other locations are inside. With it, the copies (lent ones too) and the locations directly inside move there first, in the same step: to another location, or with `nowhere` the copies become unplaced and the locations top-level. An unknown target gives 404 `not_found`, the location itself or one inside it 409 `location_cycle`.",
+        "Without `moveContentsTo` the location must be empty: 409 `location_not_empty` while copies or other locations are inside. With it, the copies (lent ones too) and the locations directly inside move there first, in the same step: to another location, or with `nowhere` the copies become unplaced and the locations top-level. An unknown target gives 404 `not_found`, the location itself or one inside it 409 `location_cycle`. A location inside that has the name of one already in the target gives 409 `location_exists`.",
       request: {
         params: LocationParams,
         query: z.object({

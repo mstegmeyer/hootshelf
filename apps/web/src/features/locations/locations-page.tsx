@@ -15,13 +15,13 @@ import {
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
-import { ApiError, api, unwrap } from "../../lib/api";
+import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { invalidate } from "../../lib/query-keys";
-import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
 import { AddLocationDialog } from "./add-location-dialog";
+import { useLocationErrorMessage } from "./location-error-message";
 import { LocationSelect } from "./location-select";
 import { formatPath, type LocationNode, locationsQuery } from "./queries";
 
@@ -138,7 +138,7 @@ function LocationPanel({
 }) {
   const { t } = useTranslation(["locations", "common"]);
   const queryClient = useQueryClient();
-  const errorMessage = useErrorMessage();
+  const errorMessage = useLocationErrorMessage();
   const [parentId, setParentId] = useState(node.parentId ?? "");
 
   const refresh = () => invalidate(queryClient, "locations");
@@ -205,12 +205,7 @@ function LocationPanel({
           value={parentId}
           onChange={(event) => setParentId(event.target.value)}
         />
-        <FormError>
-          {error &&
-            (error instanceof ApiError && error.code === "location_cycle"
-              ? t("cycle")
-              : errorMessage(error))}
-        </FormError>
+        <FormError>{error && errorMessage(error)}</FormError>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={save.isPending}>
             {t("save")}
@@ -253,7 +248,7 @@ function DeleteLocationDialog({
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState(node.parentId ?? "");
   const targetRef = useRef<HTMLSelectElement>(null);
-  const errorMessage = useErrorMessage();
+  const errorMessage = useLocationErrorMessage();
   const toast = useToast();
   const holds = node.bookCount > 0 || childCount > 0;
   const remove = useMutation({
@@ -310,13 +305,7 @@ function DeleteLocationDialog({
         ) : (
           <p className="text-sm">{t("deleteText")}</p>
         )}
-        <FormError>
-          {remove.error &&
-            (remove.error instanceof ApiError &&
-            remove.error.code === "location_cycle"
-              ? t("cycle")
-              : errorMessage(remove.error))}
-        </FormError>
+        <FormError>{remove.error && errorMessage(remove.error)}</FormError>
         <DialogFooter>
           <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
             {t("deleteSubmit")}
@@ -344,7 +333,7 @@ function MoveBooksDialog({
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState(node.parentId ?? "");
   const targetRef = useRef<HTMLSelectElement>(null);
-  const errorMessage = useErrorMessage();
+  const errorMessage = useLocationErrorMessage();
   const toast = useToast();
   const move = useMutation({
     mutationFn: () =>
@@ -397,13 +386,7 @@ function MoveBooksDialog({
               {t("moveBooksChildren")}
             </p>
           )}
-          <FormError>
-            {move.error &&
-              (move.error instanceof ApiError &&
-              move.error.code === "location_cycle"
-                ? t("cycle")
-                : errorMessage(move.error))}
-          </FormError>
+          <FormError>{move.error && errorMessage(move.error)}</FormError>
           <DialogFooter>
             <Button type="submit" disabled={move.isPending}>
               {t("moveBooksSubmit")}

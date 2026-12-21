@@ -8,6 +8,7 @@ export function useLocationError() {
   return (error: Error) => {
     const code = errorCode(error);
     if (code === "location_cycle") return t("cycle");
+    if (code === "location_exists") return t("exists");
     if (code === "not_found") return t("notFound");
     return errorMessage(error);
   };
