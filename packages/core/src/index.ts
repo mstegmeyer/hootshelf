@@ -13,6 +13,7 @@ export {
 export { closeMatches } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
+export { coverTitleScale, minCoverTitleScale } from "./cover-title.ts";
 export {
   daysBetween,
   fromIsoDate,
