@@ -47,6 +47,7 @@ export default {
   noLocation: "Kein Ort",
   loadMore: "Mehr laden",
   markReturned: "Als zurückgegeben markieren",
+  returnedFor: "{{title}} als zurückgegeben markieren",
   returnedShort: "Zurück",
   return: {
     title: "Als zurückgegeben markieren",

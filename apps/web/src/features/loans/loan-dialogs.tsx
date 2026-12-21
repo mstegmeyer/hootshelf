@@ -44,10 +44,16 @@ export function useLoanErrorMessage() {
 export function ReturnDialog({
   loanId,
   startedOn,
+  book,
+  who,
   trigger,
 }: {
   loanId: () => Promise<string>;
   startedOn: string;
+  /** The book's title, shown under the dialog's title. */
+  book: string;
+  /** Who has the book, as "Lent to …" or "Borrowed from …". */
+  who: string;
   trigger: ReactNode;
 }) {
   const { t } = useTranslation(["loans", "common"]);
@@ -88,6 +94,9 @@ export function ReturnDialog({
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent title={t("return.title")} layout="sheet">
+        <p className="text-sm">
+          <span className="font-semibold">{book}</span> · {who}
+        </p>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field
             label={t("return.returnedOn")}
