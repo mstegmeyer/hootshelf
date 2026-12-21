@@ -231,7 +231,7 @@ export async function seedDemo(
       return Math.round(listened * listening.duration);
     };
     for (const [day, reached] of r.progress) {
-      addProgress(db, people[r.member], idOf(r.book), {
+      addProgress(db, clock, people[r.member], idOf(r.book), {
         date: date(day),
         ...("page" in reached
           ? { page: reached.page }

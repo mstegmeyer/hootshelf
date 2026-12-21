@@ -13,7 +13,13 @@ export {
 export { closeMatches } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
-export { daysBetween, fromIsoDate, todayIso, toIsoDate } from "./dates.ts";
+export {
+  daysBetween,
+  fromIsoDate,
+  latestDay,
+  todayIso,
+  toIsoDate,
+} from "./dates.ts";
 export { clock, fromParts, toParts } from "./duration.ts";
 export { type Facet, facetOf, listedOptions, offersChoice } from "./facets.ts";
 export { fold } from "./fold.ts";

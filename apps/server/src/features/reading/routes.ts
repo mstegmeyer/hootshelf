@@ -334,7 +334,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Set the reading status",
       description:
-        "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409 `already_finished`. Use `finish` to mark a book as read. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
+        "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409 `already_finished`. Use `finish` to mark a book as read. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and has `status`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`. A `date` is not checked for `want`.",
       request: {
         params: BookParams,
         ...jsonBody(
@@ -387,7 +387,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Record the page or time reached",
       description:
-        "Without `readingId` only while the status is `reading`, otherwise 409 `not_reading`. `readingId` adds the entry to that read-through whatever its status; when it is not one of the user's for this book (any more), the request is refused with 409 `reading_changed`. `id` names the entry, by the rules for sending a change again. With `automatic` the entry is the day's entry the app logs while reading: sending its `id` again raises its page, and the request changes nothing unless `page` or `time` is further into the book than every entry of the read-through (compared by value within a unit, by share of the book across units) and none of its entries is dated after the entry's date. Exactly one of `page` and `time` is sent; a `time` needs the book's duration or `duration`, 400 `no_duration` otherwise. An entry past the book's end gives 400 `beyond_last_page` or `beyond_end`. Without `automatic`, a `page` equal to the book's page count on the current read-through while it is `reading` finishes the book on `date`, as `finish` does, with this entry as its final one (which `reopen` deletes); a `date` before the start date is then refused with 400 `ends_before_start`.",
+        "Without `readingId` only while the status is `reading`, otherwise 409 `not_reading`. `readingId` adds the entry to that read-through whatever its status; when it is not one of the user's for this book (any more), the request is refused with 409 `reading_changed`. `id` names the entry, by the rules for sending a change again. With `automatic` the entry is the day's entry the app logs while reading: sending its `id` again raises its page, and the request changes nothing unless `page` or `time` is further into the book than every entry of the read-through (compared by value within a unit, by share of the book across units) and none of its entries is dated after the entry's date. Exactly one of `page` and `time` is sent; a `time` needs the book's duration or `duration`, 400 `no_duration` otherwise. An entry past the book's end gives 400 `beyond_last_page` or `beyond_end`. Without `automatic`, a `page` equal to the book's page count on the current read-through while it is `reading` finishes the book on `date`, as `finish` does, with this entry as its final one (which `reopen` deletes); a `date` before the start date is then refused with 400 `ends_before_start`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`.",
       request: {
         params: BookParams,
         ...jsonBody(
@@ -415,7 +415,7 @@ export const readingRoutes = createRouter()
     (c) => {
       const { bookId } = c.req.valid("param");
       const { id } = c.var.user;
-      addProgress(c.var.db, id, bookId, c.req.valid("json"));
+      addProgress(c.var.db, c.var.clock, id, bookId, c.req.valid("json"));
       return c.json(getMyReading(c.var.db, id, bookId), 200);
     },
   )
@@ -426,7 +426,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Mark the book as read",
       description:
-        "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count or a duration the read-through gets a final progress entry at the end of the book, on the last page or at the end of the audio, in the unit of its latest entry. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and read on `date`.",
+        "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count or a duration the read-through gets a final progress entry at the end of the book, on the last page or at the end of the audio, in the unit of its latest entry. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and read on `date`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`.",
       request: {
         params: BookParams,
         ...jsonBody(
@@ -518,7 +518,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Change the start date",
       description:
-        "Of the current read-through; `date` null means the user does not remember.",
+        "Of the current read-through; `date` null means the user does not remember. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`.",
       request: {
         params: BookParams,
         ...jsonBody(z.object({ date: IsoDate.nullable() })),
@@ -528,7 +528,7 @@ export const readingRoutes = createRouter()
     (c) => {
       const { bookId } = c.req.valid("param");
       const { id } = c.var.user;
-      setStartDate(c.var.db, id, bookId, c.req.valid("json").date);
+      setStartDate(c.var.db, c.var.clock, id, bookId, c.req.valid("json").date);
       return c.json(getMyReading(c.var.db, id, bookId), 200);
     },
   )
