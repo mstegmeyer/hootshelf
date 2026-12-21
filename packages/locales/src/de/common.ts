@@ -34,6 +34,8 @@ export default {
     cancel: "Abbrechen",
     save: "Speichern",
     close: "Schließen",
+    chooseFile: "Datei wählen",
+    noFileChosen: "Keine Datei gewählt",
   },
   discard: {
     title: "Eingaben verwerfen?",

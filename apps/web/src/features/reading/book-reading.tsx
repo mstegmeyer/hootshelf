@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { Bookmark, BookOpen, CircleCheck, CircleStop } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -189,6 +189,8 @@ function ClearStatus({
 }) {
   const { t } = useTranslation("reading");
   const { t: tCommon } = useTranslation("common");
+  const cancel = useRef<HTMLButtonElement>(null);
+  const textId = useId();
   const format = useFormat();
   const [open, setOpen] = useState(false);
   const date = (value: string) => format.date(fromIsoDate(value));
@@ -229,8 +231,12 @@ function ClearStatus({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{button()}</DialogTrigger>
-      <DialogContent title={t("book.clearTitle")}>
-        <div className="flex flex-col gap-2 text-sm">
+      <DialogContent
+        title={t("book.clearTitle")}
+        describedBy={textId}
+        initialFocus={cancel}
+      >
+        <div id={textId} className="flex flex-col gap-2 text-sm">
           <p>{t("book.clearText")}</p>
           <ul className="list-disc pl-5">
             {removed.map((item) => (
@@ -248,7 +254,9 @@ function ClearStatus({
             {t("book.clear")}
           </Button>
           <DialogClose asChild>
-            <Button variant="secondary">{tCommon("form.cancel")}</Button>
+            <Button ref={cancel} variant="secondary">
+              {tCommon("form.cancel")}
+            </Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>

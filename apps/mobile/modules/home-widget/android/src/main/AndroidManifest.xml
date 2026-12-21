@@ -16,7 +16,7 @@
     <receiver
       android:name="expo.modules.homewidget.MediumReadingWidget"
       android:exported="false"
-      android:label="@string/hootshelf_widget_name">
+      android:label="@string/hootshelf_widget_wide_name">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>

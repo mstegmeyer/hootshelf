@@ -14,6 +14,7 @@ describe("the widget's native texts", () => {
       name: `Tom's "books" & <more>`,
       description: "a\\b",
       signedOut: "x",
+      wideName: "w",
       preview: { title: "t", reading: "r", listening: "l" },
     });
     expect(xml).toContain(
@@ -27,6 +28,31 @@ describe("the widget's native texts", () => {
     );
     expect(xml).toContain(
       `<string name="hootshelf_widget_preview_listening">l</string>`,
+    );
+  });
+
+  test("the wide widget's name is its own in both languages", () => {
+    expect(widgetTexts.en.wideName).toBe("Reading now, wide");
+    expect(widgetTexts.de.wideName).toBe(`${widgetTexts.de.name}, breit`);
+    expect(androidStrings(widgetTexts.de)).toContain(
+      `<string name="hootshelf_widget_wide_name">Gerade dabei, breit</string>`,
+    );
+  });
+
+  test("the 4x2 receiver is labelled with the wide name", () => {
+    const manifest = readFileSync(
+      new URL("./android/src/main/AndroidManifest.xml", import.meta.url),
+      "utf8",
+    );
+    const receiver = (name: string) =>
+      manifest
+        .split("<receiver")
+        .find((block) => block.includes(`.${name}"`)) ?? "";
+    expect(receiver("SmallReadingWidget")).toContain(
+      `android:label="@string/hootshelf_widget_name"`,
+    );
+    expect(receiver("MediumReadingWidget")).toContain(
+      `android:label="@string/hootshelf_widget_wide_name"`,
     );
   });
 

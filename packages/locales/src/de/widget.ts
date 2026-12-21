@@ -2,6 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   name: "Gerade dabei",
+  wideName: "Gerade dabei, breit",
   description: "Die Bücher, die du gerade liest oder hörst.",
   signedOut: "Öffne Hootshelf, um zu sehen, was du liest.",
   empty: "Gerade kein Buch. Fang eins in Hootshelf an.",

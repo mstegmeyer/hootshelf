@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -46,6 +46,8 @@ export function RemoveFileDialog({
   const navigate = useNavigate();
   const toast = useToast();
   const [open, setOpen] = useState(false);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const textId = useId();
   const remove = useMutation({
     mutationFn: () => removeFile(file.id),
     onSuccess: async ({ bookKept }) => {
@@ -68,8 +70,10 @@ export function RemoveFileDialog({
           {trigger}
         </Button>
       </DialogTrigger>
-      <DialogContent title={title}>
-        <p className="text-sm">{text}</p>
+      <DialogContent title={title} describedBy={textId} initialFocus={cancel}>
+        <p id={textId} className="text-sm">
+          {text}
+        </p>
         <FormError>
           {remove.error ? errorMessage(remove.error) : undefined}
         </FormError>
@@ -82,7 +86,9 @@ export function RemoveFileDialog({
             {submit}
           </Button>
           <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
+            <Button ref={cancel} variant="secondary">
+              {t("common:form.cancel")}
+            </Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>

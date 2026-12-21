@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="hootshelf_widget_name">Reading now</string>
+  <string name="hootshelf_widget_wide_name">Reading now, wide</string>
   <string name="hootshelf_widget_description">The books you are reading or listening to.</string>
   <string name="hootshelf_widget_signed_out">Open Hootshelf to see what you are reading.</string>
   <string name="hootshelf_widget_preview_title">Your book</string>

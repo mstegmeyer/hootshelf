@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Clock } from "../../clock.ts";
 import {
   book,
@@ -1949,6 +1949,38 @@ describe("household activity", () => {
     );
     expect(unknown.status).toBe(400);
     expect(unknown.body.error.code).toBe("validation_failed");
+  });
+
+  it("runs the same number of statements however many added events a page holds", async () => {
+    const clock = testClock(Date.UTC(2026, 0, 1, 12));
+    const app = createTestApp({}, { clock });
+    const token = await app.setupAdmin();
+    const prepare = vi.spyOn(app.db.$client, "prepare");
+    const statements = async (days: number, limit: number) => {
+      for (let day = 0; day < days; day += 1) {
+        clock.set(Date.UTC(2026, 0, 1 + day, 12));
+        for (const n of [1, 2]) {
+          await app.request("/api/v1/books", {
+            method: "POST",
+            token,
+            body: { title: `Book ${day}-${n}`, copy: {} },
+          });
+        }
+      }
+      prepare.mockClear();
+      const res = await app.request(
+        `/api/v1/reading/household/activity?limit=${limit}&timeZone=Atlantic/Azores`,
+        { token },
+      );
+      const body = await res.json();
+      expect(body.items).toHaveLength(Math.min(days, limit));
+      expect(body.total).toBe(days);
+      expect(body.items[0].books).toHaveLength(2);
+      return prepare.mock.calls.length;
+    };
+    const few = await statements(2, 50);
+    const many = await statements(30, 50);
+    expect(many).toBe(few);
   });
 
   it("lists other household members' currently reading books", async () => {

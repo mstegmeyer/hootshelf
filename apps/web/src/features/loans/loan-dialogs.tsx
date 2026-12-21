@@ -346,6 +346,8 @@ function EditLoanForm({ loan, onDone }: { loan: Loan; onDone: () => void }) {
 
 function DeleteLoanDialog({ loan, open, onOpenChange }: DialogProps) {
   const { t } = useTranslation(["loans", "common"]);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const textId = useId();
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const remove = useMutation({
@@ -359,14 +361,20 @@ function DeleteLoanDialog({ loan, open, onOpenChange }: DialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={t("delete.title")}>
-        <p className="text-sm">
-          <span className="font-semibold">{loan.book.title}</span> ·{" "}
-          {loan.direction === "lent"
-            ? t("lentToName", { name: loan.contact.name })
-            : t("borrowedFromName", { name: loan.contact.name })}
-        </p>
-        <p className="text-sm">{t("delete.text")}</p>
+      <DialogContent
+        title={t("delete.title")}
+        describedBy={textId}
+        initialFocus={cancel}
+      >
+        <div id={textId} className="flex flex-col gap-5 text-sm">
+          <p>
+            <span className="font-semibold">{loan.book.title}</span> ·{" "}
+            {loan.direction === "lent"
+              ? t("lentToName", { name: loan.contact.name })
+              : t("borrowedFromName", { name: loan.contact.name })}
+          </p>
+          <p>{t("delete.text")}</p>
+        </div>
         <FormError>
           {remove.error ? errorMessage(remove.error) : undefined}
         </FormError>
@@ -375,7 +383,9 @@ function DeleteLoanDialog({ loan, open, onOpenChange }: DialogProps) {
             {t("delete.submit")}
           </Button>
           <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
+            <Button ref={cancel} variant="secondary">
+              {t("common:form.cancel")}
+            </Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>

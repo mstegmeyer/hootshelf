@@ -4,6 +4,8 @@ import {
   type ComponentProps,
   type FormEvent,
   type ReactNode,
+  useId,
+  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -213,6 +215,8 @@ export function RemoveCopyDialog({
   trigger: ReactNode;
 }) {
   const { t } = useTranslation(["books", "common"]);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const textId = useId();
   const errorMessage = useErrorMessage();
   const dialog = useCopyDialog();
   const navigate = useNavigate();
@@ -244,8 +248,12 @@ export function RemoveCopyDialog({
   return (
     <Dialog open={dialog.open} onOpenChange={openChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent title={t("copies.removeTitle")}>
-        <p className="text-sm">
+      <DialogContent
+        title={t("copies.removeTitle")}
+        describedBy={textId}
+        initialFocus={cancel}
+      >
+        <p id={textId} className="text-sm">
           {book.copies.length === 1 && book.files.length === 0
             ? t("copies.removeLast")
             : t("copies.removeOne")}
@@ -262,7 +270,9 @@ export function RemoveCopyDialog({
             {t("copies.removeSubmit")}
           </Button>
           <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
+            <Button ref={cancel} variant="secondary">
+              {t("common:form.cancel")}
+            </Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>

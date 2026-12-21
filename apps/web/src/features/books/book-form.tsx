@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Field, FormError } from "../../components/ui/field";
+import { FileButton } from "../../components/ui/file-button";
 import { SelectField } from "../../components/ui/select";
 import { TextareaField } from "../../components/ui/textarea-field";
 import { TimeField } from "../../components/ui/time-field";
@@ -299,13 +300,12 @@ export function BookForm({
           size="small"
         />
         <div className="flex min-w-0 flex-col gap-1.5">
-          <Field
+          <FileButton
             label={t("form.cover")}
-            type="file"
             accept="image/*"
             onChange={chooseCover}
-            aria-invalid={coverRefused || undefined}
-            className="h-auto border-0 px-0 py-1 text-[13px]"
+            fileName={cover?.name}
+            invalid={coverRefused}
           />
           {coverRefused && <FormError>{t("form.imageInvalid")}</FormError>}
         </div>

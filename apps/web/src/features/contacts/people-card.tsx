@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -224,6 +224,8 @@ function DeleteDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation(["contacts", "common"]);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const textId = useId();
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const remove = useMutation({
@@ -243,8 +245,14 @@ function DeleteDialog({
         remove.reset();
       }}
     >
-      <DialogContent title={t("deleteTitle", { name: contact.name })}>
-        <p className="text-sm">{t("deleteText")}</p>
+      <DialogContent
+        title={t("deleteTitle", { name: contact.name })}
+        describedBy={textId}
+        initialFocus={cancel}
+      >
+        <p id={textId} className="text-sm">
+          {t("deleteText")}
+        </p>
         <FormError>
           {remove.error &&
             (remove.error instanceof ApiError &&
@@ -257,7 +265,9 @@ function DeleteDialog({
             {t("delete")}
           </Button>
           <DialogClose asChild>
-            <Button variant="secondary">{t("common:form.cancel")}</Button>
+            <Button ref={cancel} variant="secondary">
+              {t("common:form.cancel")}
+            </Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>
