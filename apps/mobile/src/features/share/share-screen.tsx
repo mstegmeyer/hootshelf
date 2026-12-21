@@ -3,12 +3,19 @@ import { useMutation } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { getBook } from "../../data/library.ts";
 import { bookIdForIsbn, keepToAdd } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { fonts } from "../../theme.ts";
-import { themed, useThemed } from "../../use-colors.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import {
   type AddBookFlow,
@@ -240,7 +247,7 @@ function ShareContent({
       </>
     );
   } else if (mode.kind === "resolving") {
-    content = <Text style={styles.muted}>{t("checkingLink")}</Text>;
+    content = <Waiting text={t("checkingLink")} />;
   } else if (mode.kind === "isbn") {
     if (isbnLookup.data) {
       content = (
@@ -268,10 +275,10 @@ function ShareContent({
         </FoundCard>
       );
     } else if (isbnLookup.isPending) {
-      content = <Text style={styles.muted}>{t("books:lookup.searching")}</Text>;
+      content = <Waiting text={t("books:lookup.searching")} />;
     } else if (isbnCode === "metadata_not_found") {
       content = (
-        <Problem text={t("books:lookup.notFound")}>
+        <Problem text={t("isbnNotFound", { isbn: mode.isbn13 })}>
           {parsed.query && (
             <SecondaryButton
               label={t("searchInstead")}
@@ -358,7 +365,7 @@ function ShareContent({
             />
           </View>
           {titleSearch.isPending && (
-            <Text style={styles.muted}>{t("books:lookup.searching")}</Text>
+            <Waiting text={t("books:lookup.searching")} />
           )}
           {searchCode === "metadata_unavailable" && (
             <Problem text={t("books:lookup.unavailable")}>
@@ -437,6 +444,17 @@ function ShareContent({
         {content}
       </ScrollView>
     </>
+  );
+}
+
+function Waiting({ text }: { text: string }) {
+  const styles = useThemed(themedStyles);
+  const colors = useColors();
+  return (
+    <View style={styles.waiting}>
+      <ActivityIndicator size="small" color={colors.inkMuted} />
+      <Text style={styles.muted}>{text}</Text>
+    </View>
   );
 }
 
@@ -541,7 +559,13 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 14 },
     text: { fontSize: 14, lineHeight: 20, color: colors.ink },
-    muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    muted: {
+      flexShrink: 1,
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.inkMuted,
+    },
+    waiting: { flexDirection: "row", alignItems: "center", gap: 10 },
     problem: { gap: 6 },
     isbn: {
       fontSize: 16,

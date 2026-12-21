@@ -3,6 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   title: "Geteiltes Buch hinzufügen",
   checkingLink: "Link wird geprüft…",
+  isbnNotFound: "Keiner der Kataloge kennt die ISBN {{isbn}}.",
   backToResults: "Zurück zu den Ergebnissen",
   searchInstead: "Nach Titel suchen",
   nothingUsable: "Im geteilten Inhalt wurde kein Buch und kein Link gefunden.",
