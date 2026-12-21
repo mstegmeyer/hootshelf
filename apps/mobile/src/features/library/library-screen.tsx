@@ -12,7 +12,7 @@ import {
   listLibrary,
   suggestBooks,
 } from "../../data/library.ts";
-import { themed, useThemed } from "../../use-colors.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -59,6 +59,7 @@ export function LibraryScreen() {
 
 function LibraryGrid() {
   const styles = useThemed(themedStyles);
+  const colors = useColors();
   const { t } = useTranslation(["library", "common"]);
   const user = useSession().user;
   const query = useLibraryQuery();
@@ -101,6 +102,12 @@ function LibraryGrid() {
       <Stack.SearchBar
         ref={searchBar}
         placeholder={t("searchPlaceholder")}
+        // Android paints the field in its own colours: white typed text that
+        // vanishes on the light field, and a dim hint and icons. iOS already
+        // reads its own text colour in both appearances, so it keeps that.
+        textColor={process.env.EXPO_OS === "android" ? colors.ink : undefined}
+        hintTextColor={colors.inkMuted}
+        headerIconColor={colors.inkMuted}
         // iOS: keep the field shown under the large title instead of
         // hiding it until the list is pulled down. "stacked" stops iOS 26
         // from folding it into the toolbar, which would crowd the buttons.
