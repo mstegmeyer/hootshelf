@@ -64,6 +64,7 @@ export function StartDateSheet() {
         label={t("startDate.date")}
         value={date}
         onChange={setDate}
+        maximumDate={toIsoDate(new Date())}
         disabled={unknown}
       />
       <View style={styles.unknown}>

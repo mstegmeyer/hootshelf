@@ -9,6 +9,7 @@
 import {
   dayEntry,
   finishesBook,
+  latestDay,
   maxBookBatch,
   maxContactName,
   maxDuration,
@@ -83,7 +84,9 @@ export type RefusalCode =
   | "copy_lent"
   | "returned"
   | "ends_before_start"
-  | "due_before_start";
+  | "due_before_start"
+  /** A day later than any time zone has reached. */
+  | "day_in_future";
 
 /** A change the server would certainly refuse; nothing was queued. */
 export class LocalRefusal extends Error {
@@ -105,6 +108,13 @@ const isDay = (value: string) => {
   const time = Date.parse(value);
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 };
+
+/** The server refuses a day that not even UTC+14 has reached. */
+const inFuture = (day: string) => day > latestDay(Date.now());
+
+function checkNotInFuture(day: string | null) {
+  if (day !== null && inFuture(day)) throw new LocalRefusal("day_in_future");
+}
 
 const isPage = (value: number, min: number) =>
   Number.isInteger(value) && value >= min && value <= maxPages;
@@ -224,6 +234,7 @@ export function setReadingStatus(
   input: { bookId: string; status: ActiveStatus; date: string },
 ) {
   check(isDay(input.date));
+  if (input.status !== "want") checkNotInFuture(input.date);
   return enqueue(db, actor, (tx) => {
     const found = requireBook(tx, input.bookId);
     const current = currentReading(tx, actor.userId, found.id);
@@ -317,6 +328,7 @@ function checkProgress(input: ProgressInput) {
       (input.pageCount === undefined || isPage(input.pageCount, 1)) &&
       (input.duration === undefined || isLength(input.duration)),
   );
+  checkNotInFuture(input.date);
 }
 
 function prepareProgress(
@@ -399,6 +411,7 @@ export function logPageReached(
   const { bookId, date, page } = input;
   if (
     !isDay(date) ||
+    inFuture(date) ||
     !isPage(page, 1) ||
     (input.pageCount !== undefined && !isPage(input.pageCount, 1))
   ) {
@@ -439,7 +452,9 @@ export function logTimeReached(
   input: { bookId: string; date: string; time: number },
 ) {
   const { bookId, date } = input;
-  if (!isDay(date) || !isTime(input.time) || input.time < 1) return null;
+  if (!isDay(date) || inFuture(date) || !isTime(input.time) || input.time < 1) {
+    return null;
+  }
   return db.transaction((tx) => {
     const found = findBook(tx, bookId);
     if (!found?.duration) return null;
@@ -550,6 +565,7 @@ export function finishBook(
     (input.date === null || isDay(input.date)) &&
       (input.pageCount === undefined || isPage(input.pageCount, 1)),
   );
+  checkNotInFuture(input.date);
   return enqueue(db, actor, (tx) => {
     const found = requireBook(tx, input.bookId);
     const current = currentReading(tx, actor.userId, found.id);

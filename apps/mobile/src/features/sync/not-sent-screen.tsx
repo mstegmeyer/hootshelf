@@ -79,7 +79,7 @@ export function NotSentScreen() {
 }
 
 function Refused({ change }: { change: RefusedChange }) {
-  const { t } = useTranslation(["sync", "reading"]);
+  const { t } = useTranslation(["sync", "reading", "common"]);
   const format = useFormat();
   const duration = useLocalData((db) =>
     change.book ? getBook(db, change.book.id)?.duration : undefined,
@@ -153,7 +153,7 @@ function ChangeCard({
 }
 
 function attempt(
-  t: TFunction<["sync", "reading"]>,
+  t: TFunction<["sync", "reading", "common"]>,
   day: (value: string) => string,
   change: RefusedChange,
 ): string {
@@ -203,7 +203,7 @@ function attempt(
 // several causes, the kind of change tells which it was. `conflict` and
 // `bad_request` stand for several rules on servers before 1.0.
 function reason(
-  t: TFunction<["sync", "reading"]>,
+  t: TFunction<["sync", "reading", "common"]>,
   change: RefusedChange,
   length: string,
 ) {
@@ -217,6 +217,8 @@ function reason(
           ? "notSent.reasons.badRequest.pageCount"
           : "notSent.reasons.badRequest.pages",
       );
+    case "day_in_future":
+      return t("common:errors.dayInFuture");
     case "not_reading":
       return t("reading:refused.notReading");
     case "already_finished":

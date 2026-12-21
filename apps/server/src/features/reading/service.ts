@@ -1,5 +1,6 @@
 import {
   finishesBook,
+  latestDay,
   raisesProgress,
   startsNewReadThrough,
 } from "@hootshelf/core";
@@ -188,6 +189,16 @@ function assertDateOrder(startedOn: string | null, endedOn: string | null) {
 }
 
 /**
+ * Days come from the client's calendar, so the server cannot know today; it
+ * refuses what no time zone has reached yet (UTC+14 is the furthest ahead).
+ */
+function assertNotInFuture(clock: Clock, date: string | null) {
+  if (date !== null && date > latestDay(clock.now())) {
+    throw new ApiError(400, "day_in_future", "A day cannot be in the future");
+  }
+}
+
+/**
  * `date` is the day of the change in the reader's calendar, which starting to
  * read and abandoning record; `want` records none.
  */
@@ -200,6 +211,7 @@ export function setStatus(
   date: string | null,
   { id, ifCurrent }: Replay = {},
 ) {
+  if (status !== "want") assertNotInFuture(clock, date);
   db.transaction((tx) => {
     findBook(tx, bookId);
     if (id && isReplay(readThroughOwner(tx, id), userId, bookId)) return;
@@ -254,10 +266,12 @@ export function setStatus(
 /** Changes the start date of the current read-through; null forgets it. */
 export function setStartDate(
   db: Db,
+  clock: Clock,
   userId: string,
   bookId: string,
   date: string | null,
 ) {
+  assertNotInFuture(clock, date);
   findBook(db, bookId);
   const [current] = readThroughs(db, userId, bookId);
   if (!current) throw new ApiError(404, "not_found", "No reading status");
@@ -364,6 +378,7 @@ export function finish(
     duration?: number;
   } & Replay,
 ) {
+  assertNotInFuture(clock, input.date);
   db.transaction((tx) => {
     const found = findBook(tx, bookId);
     if (input.id && isReplay(readThroughOwner(tx, input.id), userId, bookId)) {
@@ -523,6 +538,7 @@ export function setReview(
 
 export function addProgress(
   db: Db,
+  clock: Clock,
   userId: string,
   bookId: string,
   input: {
@@ -536,6 +552,7 @@ export function addProgress(
     automatic?: boolean;
   },
 ) {
+  assertNotInFuture(clock, input.date);
   db.transaction((tx) => {
     const found = findBook(tx, bookId);
     if (input.automatic) {

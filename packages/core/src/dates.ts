@@ -22,3 +22,11 @@ export function daysBetween(from: string, to: string): number {
     (fromIsoDate(to).getTime() - fromIsoDate(from).getTime()) / 86_400_000,
   );
 }
+
+/**
+ * The latest day a client may send as its today: the UTC date of `now` plus
+ * one day, since the earliest time zone, UTC+14, is already in the next UTC day.
+ */
+export function latestDay(now: number): string {
+  return new Date(now + 86_400_000).toISOString().slice(0, 10);
+}

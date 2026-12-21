@@ -29,6 +29,7 @@ export const errorHandling = {
   contact_exists: "screen",
   contact_has_loans: "screen",
   ends_before_start: "screen",
+  day_in_future: "common",
   due_before_start: "screen",
   reading_changed: "screen",
   not_reading: "generic",
@@ -78,6 +79,7 @@ export function useErrorMessage() {
       if (error.code === "demo_locked") return t("demo:locked");
       if (error.code === "demo_full") return t("demo:full");
       if (error.code === "password_too_short") return t("form.passwordHint");
+      if (error.code === "day_in_future") return t("errors.dayInFuture");
       return t("errors.generic");
     }
     return t("errors.network");

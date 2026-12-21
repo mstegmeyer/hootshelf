@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import type { Clock } from "../../clock.ts";
 import {
   book,
   bookFile,
@@ -10,6 +11,7 @@ import {
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { bareBook } from "../../test/books.ts";
+import { testClock } from "../../test/clock.ts";
 import { clientToday as today } from "../../test/dates.ts";
 import type { BookInput } from "../books/service.ts";
 
@@ -25,8 +27,8 @@ type State = {
   onWishlist: boolean;
 };
 
-async function setup() {
-  const app = createTestApp();
+async function setup(clock?: Clock) {
+  const app = createTestApp(undefined, { clock });
   const adminToken = await app.setupAdmin();
   const as = (token: string) => {
     const call = async (path: string, method = "GET", body?: unknown) => {
@@ -1520,6 +1522,47 @@ describe("edge cases", () => {
     expect(lateStart.body.error.code).toBe("ends_before_start");
   });
 
+  it("refuses a day no time zone has reached yet", async () => {
+    // 2026-06-10 23:30 UTC is already 2026-06-11 in UTC+14.
+    const clock = testClock(Date.UTC(2026, 5, 10, 23, 30));
+    const { addBook, setStatus, finish, progress, call } = await setup(clock);
+    const book = await addBook({ title: "Soon", pageCount: 600, copy: {} });
+    const refused = (res: { status: number; body: unknown }) => {
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({ error: { code: "day_in_future" } });
+    };
+
+    refused(await setStatus(book, "reading", "2026-06-12"));
+    expect((await setStatus(book, "reading", "2026-06-11")).status).toBe(200);
+
+    refused(await progress(book, "2026-06-13", 10));
+    expect((await progress(book, "2026-06-11", 10)).status).toBe(200);
+    refused(
+      await call(`/reading/books/${book}/progress`, "POST", {
+        date: "2030-01-01",
+        page: 20,
+        automatic: true,
+      }),
+    );
+
+    refused(
+      await call(`/reading/books/${book}/start-date`, "PUT", {
+        date: "2026-06-12",
+      }),
+    );
+    expect(
+      (
+        await call(`/reading/books/${book}/start-date`, "PUT", {
+          date: "2026-06-11",
+        })
+      ).status,
+    ).toBe(200);
+
+    refused(await finish(book, "2026-06-13"));
+    expect((await finish(book, "2026-06-11")).status).toBe(200);
+    expect((await finish(book, null)).status).toBe(200);
+  });
+
   it("matches zero-padded years below 1000 in listFinished", async () => {
     const { addBook, finish, call } = await setup();
     const book = await addBook({ title: "Ancient", copy: {} });
@@ -1534,10 +1577,8 @@ describe("edge cases", () => {
 
 describe("household activity", () => {
   it("lists started, finished, abandoned and added events across members newest first", async () => {
-    const app = createTestApp(
-      {},
-      { clock: { now: () => Date.UTC(2026, 2, 1, 14, 30) } },
-    );
+    const clock = testClock(Date.UTC(2026, 2, 1, 14, 30));
+    const app = createTestApp({}, { clock });
     const adminToken = await app.setupAdmin();
     const as = (token: string) => ({
       call: async (path: string, method = "GET", body?: unknown) => {
@@ -1582,6 +1623,9 @@ describe("household activity", () => {
       .set({ createdBy: null })
       .where(eq(book.id, orphanId))
       .run();
+
+    // The readers log days after the books were added
+    clock.set(Date.UTC(2026, 2, 5, 14, 30));
 
     // Ben starts and finishes Dune on 2026-03-03 and leaves a review
     await ben.call(`/reading/books/${duneId}`, "PUT", {

@@ -190,7 +190,12 @@ export function ProgressSheet() {
           </Text>
         </View>
       ) : null}
-      <DateField label={t("progress.date")} value={date} onChange={setDate} />
+      <DateField
+        label={t("progress.date")}
+        value={date}
+        onChange={setDate}
+        maximumDate={toIsoDate(new Date())}
+      />
     </SheetContent>
   );
 }

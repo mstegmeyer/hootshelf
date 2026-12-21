@@ -206,6 +206,7 @@ export function useErrorMessage() {
     if (code === "demo_locked") return t("demo:locked");
     if (code === "demo_full") return t("demo:full");
     if (code === "password_too_short") return t("form.passwordHint");
+    if (code === "day_in_future") return t("errors.dayInFuture");
     return t("errors.generic");
   };
 }
