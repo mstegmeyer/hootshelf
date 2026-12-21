@@ -58,7 +58,7 @@ export function AudiobookRow({
     Alert.alert(t("remove.title"), last ? t("remove.last") : t("remove.text"), [
       { text: t("common:form.cancel"), style: "cancel" },
       {
-        text: t("remove.submit"),
+        text: t("remove.fromLibrary"),
         style: "destructive",
         onPress: () => remove.mutate(),
       },
@@ -82,7 +82,7 @@ export function AudiobookRow({
               onPress: () => void download(),
             },
         {
-          label: t("remove.submit"),
+          label: t("remove.fromLibrary"),
           destructive: true,
           disabled: !reachable || remove.isPending,
           onPress: confirmRemove,
@@ -126,7 +126,7 @@ export function AudiobookRow({
       >
         <MoreButton
           label={t("downloads:fileMenu", {
-            format: file.format.toUpperCase(),
+            format: t("books:audiobook.title"),
           })}
           onPress={openMenu}
         />
