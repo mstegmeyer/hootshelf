@@ -33,6 +33,10 @@ export default {
     refusedTitle: "Abgelehnt",
     done: "Fertig",
     discard: "Verwerfen",
+    discardTitle: "Diese Änderung verwerfen?",
+    discardMessage:
+      "{{change}}\n\nSie wird nicht gesendet und lässt sich nicht zurückholen.",
+    tryAgain: "Erneut versuchen",
     madeToday: "Erstellt heute um {{time}}",
     madeOn: "Erstellt am {{date}}",
     attempts: {
