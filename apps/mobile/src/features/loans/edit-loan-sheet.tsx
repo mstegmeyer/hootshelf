@@ -47,6 +47,11 @@ function EditLoanForm({ loan }: { loan: LoanItem }) {
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
   const name = useChosenName(person);
 
+  const changeStartedOn = (day: string) => {
+    setStartedOn(day);
+    setDueOn((due) => (due && due < day ? day : due));
+  };
+
   const save = () => {
     if (!person || !name) return;
     const refused = saveChange((db, actor) =>
@@ -94,7 +99,7 @@ function EditLoanForm({ loan }: { loan: LoanItem }) {
       <DateField
         label={t("edit.startedOn")}
         value={startedOn}
-        onChange={setStartedOn}
+        onChange={changeStartedOn}
         maximumDate={endedOn ?? undefined}
       />
       {endedOn && (

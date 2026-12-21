@@ -39,6 +39,11 @@ export function LendSheet() {
   const name = useChosenName(person);
   const copy = book?.copies.find((c) => c.id === copyId);
 
+  const changeStartedOn = (day: string) => {
+    setStartedOn(day);
+    setDueOn((due) => (due && due < day ? day : due));
+  };
+
   const lend = () => {
     if (!person || !name) return;
     const refused = saveChange((db, actor) =>
@@ -84,7 +89,7 @@ export function LendSheet() {
       <DateField
         label={t("lend.lentOn")}
         value={startedOn}
-        onChange={setStartedOn}
+        onChange={changeStartedOn}
       />
       <OptionalDateField
         label={t("edit.dueOn")}
