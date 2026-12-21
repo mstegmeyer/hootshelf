@@ -67,6 +67,7 @@ const audiobooks = {
     pickUp: "Pick up again",
     justLooking: "Just looking",
     sleep: "Sleep timer",
+    sleepPill: "Sleep timer",
     sleepOff: "Off",
     sleepMinutes: "{{count}} minutes",
     sleepChapter: "End of chapter",

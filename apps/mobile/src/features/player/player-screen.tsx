@@ -112,7 +112,7 @@ export function PlayerScreen() {
   // shows just the time left; its accessibility label is the whole sentence.
   const sleepPill = () => {
     const { sleep } = session;
-    if (!sleep) return t("player.sleep");
+    if (!sleep) return t("player.sleepPill");
     return sleep.kind === "chapter"
       ? t("player.sleepChapter")
       : timeLeft(sleep.until);
