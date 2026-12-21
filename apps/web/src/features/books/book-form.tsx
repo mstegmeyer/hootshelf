@@ -19,7 +19,7 @@ import { GenreSelect } from "../genres/genre-select";
 import type { SeriesChoice } from "../series/queries";
 import { SeriesField, type SeriesSuggestion } from "../series/series-picker";
 import { BookCover } from "./book-cover";
-import { isUsableCover } from "./cover-file";
+import { coverPreview } from "./cover-file";
 
 export type BookFormValues = {
   title: string;
@@ -107,12 +107,13 @@ export function BookForm({
     i18n.resolvedLanguage,
   );
 
-  useEffect(() => {
-    if (!cover) return;
-    const url = URL.createObjectURL(cover);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [cover]);
+  // Each preview address is freed when the next replaces it, and on closing.
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
 
   const chooseCover = async (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.target;
@@ -121,12 +122,19 @@ export function BookForm({
     if (!file) {
       setCoverRefused(false);
       setCover(null);
+      setPreview(null);
       return;
     }
-    const usable = await isUsableCover(file);
-    if (choice !== latestChoice.current) return;
-    setCoverRefused(!usable);
-    if (usable) setCover(file);
+    const shown = await coverPreview(file);
+    if (choice !== latestChoice.current) {
+      if (shown) URL.revokeObjectURL(shown);
+      return;
+    }
+    setCoverRefused(!shown);
+    if (shown) {
+      setCover(file);
+      setPreview(shown);
+    }
     // The refused file stays out of the field, so the old cover stays chosen.
     else input.value = "";
   };
