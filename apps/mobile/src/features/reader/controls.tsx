@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   chapterAt,
+  hitChapter,
   pageAt,
   pagesLeftInChapter,
   percentAt,
@@ -29,9 +30,10 @@ import { jumpInReader, type ReaderSession } from "./reader-session.ts";
 const scrubPanelHeight = 112;
 
 /**
- * System glass where it exists; elsewhere a plain view in the palette's glass
- * colour. The glass also carries that colour as a backing, because its tint
- * alone leaves a page's text readable through it.
+ * System glass where it exists; elsewhere a plain view in the theme's own page
+ * colour, opaque because nothing blurs what lies behind it. The glass carries
+ * the palette's glass colour as a backing, because its tint alone leaves a
+ * page's text readable through it.
  */
 function Glass({
   palette,
@@ -69,7 +71,7 @@ function Glass({
       style={[
         style,
         {
-          backgroundColor: palette.glass,
+          backgroundColor: palette.page,
           borderColor: palette.line,
           borderWidth: StyleSheet.hairlineWidth,
         },
@@ -104,7 +106,12 @@ export function ScrubPanel({
   const f = dragged ?? place.fraction;
 
   const index = chapterAt(chapters, f);
-  const chapter = index === null ? title : (chapters[index]?.title ?? title);
+  const chapter =
+    hitChapter(
+      index === null ? null : (chapters[index]?.title ?? null),
+      chapters,
+      f,
+    ) ?? title;
   const percent = t("percent", {
     percent: number(percentAt(f, pageCount)),
   });
