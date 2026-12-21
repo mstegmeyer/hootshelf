@@ -163,7 +163,11 @@ function DeleteDialog({
               : errorMessage(remove.error))}
         </FormError>
         <DialogFooter>
-          <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <Button
+            variant="dangerSolid"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate()}
+          >
             {t("deleteSubmit")}
           </Button>
           <DialogClose asChild>

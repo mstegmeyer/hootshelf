@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogFooter,
 } from "../../components/ui/dialog";
+import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
 import { fileName } from "../../lib/file-name";
 import { useFormat } from "../../lib/format";
@@ -47,6 +48,7 @@ export type EbookUpload = ReturnType<typeof useEbookUpload>;
 export function useEbookUpload(book: BookDetail) {
   const { t } = useTranslation(["books", "common"]);
   const queryClient = useQueryClient();
+  const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [replacing, setReplacing] = useState<File>();
   const files = ebookFilesOf(book);
@@ -58,9 +60,14 @@ export function useEbookUpload(book: BookDetail) {
       await attachUpload(book.id, id, replace);
       return id;
     },
-    onSuccess: async (id) => {
+    onSuccess: async (id, { file, replace }) => {
       forgetUpload(id);
       setReplacing(undefined);
+      toast({
+        message: t(replace ? "upload.replaced" : "upload.added", {
+          format: formatOf(file).toUpperCase(),
+        }),
+      });
       await refreshCatalogue(queryClient);
     },
   });

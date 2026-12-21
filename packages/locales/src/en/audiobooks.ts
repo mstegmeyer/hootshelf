@@ -30,6 +30,8 @@ const audiobooks = {
     replaceTitle: "Replace the audiobook?",
     replaceText:
       "This book already has an audiobook. Replacing it deletes its files; your place is kept.",
+    added: "Added the audiobook",
+    replaced: "Replaced the audiobook",
   },
   downloads: {
     row: "Audiobook · {{size}}",

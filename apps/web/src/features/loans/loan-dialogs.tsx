@@ -379,7 +379,11 @@ function DeleteLoanDialog({ loan, open, onOpenChange }: DialogProps) {
           {remove.error ? errorMessage(remove.error) : undefined}
         </FormError>
         <DialogFooter>
-          <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <Button
+            variant="dangerSolid"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate()}
+          >
             {t("delete.submit")}
           </Button>
           <DialogClose asChild>

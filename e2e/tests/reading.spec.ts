@@ -284,6 +284,26 @@ test("undoing a finish without a status before clears it", async ({ page }) => {
   await expectNoStatus(page);
 });
 
+test("abandoning a book can be undone", async ({ page }) => {
+  await openBook(page);
+  await statusButton(page, "Reading").click();
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await statusButton(page, "Abandoned").click();
+  await expect(toasts(page)).toContainText("Gave up “Dune”");
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(statusButton(page, "Abandoned")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+});
+
 test("a finish after abandoning offers no undo", async ({ page }) => {
   const book = await openBook(page);
   await setStatus(page.request, book.id, "abandoned");

@@ -102,6 +102,8 @@ export default {
     replaceTitle: "Dieses Buch hat schon eine {{format}}-Datei",
     replaceText: "Die neue Datei ersetzt sie, die alte wird gelöscht.",
     replace: "Datei ersetzen",
+    added: "{{format}}-Datei hinzugefügt",
+    replaced: "{{format}}-Datei ersetzt",
     replaceEbook: "E-Book ersetzen",
     replaceAudiobook: "Hörbuch ersetzen",
     replaceDetail:

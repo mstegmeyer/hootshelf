@@ -12,7 +12,7 @@ import {
   startAudiobookUpload,
 } from "../catalogue.ts";
 import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
-import { dismissToast } from "../toast.ts";
+import { dismissToast, toasts } from "../toast.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
 
@@ -318,6 +318,7 @@ test("adding an audiobook to a book from its page", async ({
   await expect(dialog).toBeHidden();
   const section = page.getByRole("region", { name: "Audiobook" });
   await expect(section.getByText("2 files")).toBeVisible();
+  await expect(toasts(page)).toContainText("Added the audiobook");
   await expect(page.getByRole("button", { name: "Add audiobook" })).toHaveCount(
     0,
   );
@@ -336,6 +337,7 @@ test("replacing the audiobook asks first", async ({ page, audiobookDir }) => {
   await dialog.getByRole("button", { name: "Replace" }).click();
   await expect(dialog).toBeHidden();
   await expect(section.getByText("1 file")).toBeVisible();
+  await expect(toasts(page)).toContainText("Replaced the audiobook");
 });
 
 test("an empty import folder says what to do", async ({ page }) => {
