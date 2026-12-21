@@ -200,7 +200,7 @@ export function BookGrid({
               <span
                 title={item.title}
                 className={cn(
-                  "line-clamp-2 break-words font-semibold text-[13px] leading-4 md:text-sm md:leading-5",
+                  "line-clamp-2 break-words font-semibold text-[13px] leading-4 [overflow-wrap:anywhere] md:text-sm md:leading-5",
                   showSeriesPosition && item.series?.position != null
                     ? "mt-0.5"
                     : "mt-1.5 md:mt-2.5",
