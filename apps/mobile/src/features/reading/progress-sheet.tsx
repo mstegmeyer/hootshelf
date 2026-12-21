@@ -11,7 +11,6 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { getBook } from "../../data/library.ts";
 import {
-  finishBook,
   isRemovableEntry,
   logProgress,
   removeProgress,
@@ -35,6 +34,7 @@ import { ProgressBar } from "./book-reading.tsx";
 import { canSaveProgress, beyondEnd as pastEnd } from "./progress-form.ts";
 import { useReadingRefusal } from "./refusal.ts";
 import { TimeFields } from "./time-fields.tsx";
+import { useFinish } from "./use-finish.ts";
 
 /**
  * Follows the web's progress dialog: the last page finishes the book too,
@@ -47,6 +47,7 @@ export function ProgressSheet() {
   const { t } = useTranslation(["reading", "common"]);
   const format = useFormat();
   const refusalMessage = useReadingRefusal();
+  const finish = useFinish();
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, bookId));
   const current = useLocalData((db) =>
@@ -93,19 +94,22 @@ export function ProgressSheet() {
     : canSaveProgress({ inTime, page: newPage });
 
   const save = (mode: "save" | "finish") => {
-    const refused = saveChange((db, actor) => {
-      if (mode === "finish") {
-        return finishBook(db, actor, { bookId, date, pageCount: added });
-      }
-      return inTime
-        ? logProgress(db, actor, { bookId, date, time: newTime ?? 0 })
-        : logProgress(db, actor, {
-            bookId,
+    const refused =
+      mode === "finish"
+        ? finish(book, current ? { status: current.status } : null, {
             date,
-            page: reached,
             pageCount: added,
-          });
-    });
+          })
+        : saveChange((db, actor) =>
+            inTime
+              ? logProgress(db, actor, { bookId, date, time: newTime ?? 0 })
+              : logProgress(db, actor, {
+                  bookId,
+                  date,
+                  page: reached,
+                  pageCount: added,
+                }),
+          );
     if (refused) setRefusal(refusalMessage(refused, pageCount, duration));
     else router.back();
   };
