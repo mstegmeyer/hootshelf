@@ -6,6 +6,8 @@ const books = {
     authorsHint: "Separate several authors with commas",
     pages: "Pages",
     year: "Year",
+    pagesInvalid: "Enter between 1 and 100,000 pages",
+    yearInvalid: "The year can be at most next year",
     language: "Language",
     languageNone: "Not specified",
     languageOther: "Other…",

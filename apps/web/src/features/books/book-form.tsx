@@ -1,4 +1,4 @@
-import { languageOptions } from "@hootshelf/core";
+import { languageOptions, latestPublishedYear } from "@hootshelf/core";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
@@ -179,7 +179,7 @@ export function BookForm({
           type="number"
           inputMode="numeric"
           min={0}
-          max={9999}
+          max={latestPublishedYear()}
           defaultValue={initialValues.publishedYear ?? ""}
           className="w-full min-w-0"
         />

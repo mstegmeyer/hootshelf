@@ -10,6 +10,12 @@ export {
   type SharedBookInput,
   titleFromUrl,
 } from "./book-link.ts";
+export {
+  digitsOnly,
+  isValidPageCount,
+  isValidPublishedYear,
+  latestPublishedYear,
+} from "./book-numbers.ts";
 export { closeMatches } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
