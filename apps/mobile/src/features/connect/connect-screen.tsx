@@ -127,8 +127,10 @@ export function ConnectScreen() {
     !current.found &&
     current.problem === "unreachable";
 
+  const signInServer = found?.setupRequired ? undefined : found;
+
   const connect = () => {
-    if (found) firstField.current?.focus();
+    if (signInServer) firstField.current?.focus();
     else startCheck(address, setCheck, setAddress);
   };
 
@@ -193,9 +195,10 @@ export function ConnectScreen() {
             server={found}
             onCheckAgain={() => startCheck(address, setCheck, setAddress)}
           />
-        ) : (
+        ) : null}
+        {!scanning && !found?.setupRequired && (
           <SignInForm
-            server={found}
+            server={signInServer}
             firstField={firstField}
             email={email}
             onEmailChange={setEmail}
@@ -239,13 +242,13 @@ function Status({ check }: { check: Check["result"] | undefined }) {
   );
 }
 
-function useStartSession(server: Found) {
+function useStartSession() {
   const { t } = useTranslation(["auth", "common"]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const confirmSignOut = useConfirmSignOut();
 
-  const start = async (request: () => Promise<SignInResult>) => {
+  const start = async (server: Found, request: () => Promise<SignInResult>) => {
     setBusy(true);
     setError(undefined);
     const result = await request();
@@ -279,7 +282,7 @@ function useStartSession(server: Found) {
 }
 
 type FormProps = {
-  server: Found;
+  server: Found | undefined;
   firstField: RefObject<TextInputInstance | null>;
   email: string;
   onEmailChange: (email: string) => void;
@@ -290,15 +293,25 @@ function SignInForm({ server, firstField, email, onEmailChange }: FormProps) {
   const { t } = useTranslation(["auth", "common"]);
   const [password, setPassword] = useState("");
   const passwordField = useRef<TextInputInstance>(null);
-  const { busy, error, start } = useStartSession(server);
-  const complete = email.trim() !== "" && password !== "";
-  // An e-mail from a scanned code is filled in: only the password is left.
-  const prefilled = useRef(email !== "");
+  const { busy, error, start } = useStartSession();
+  const disabled = server === undefined;
+  const complete = !disabled && email.trim() !== "" && password !== "";
+  // The fields wait for the server; once it is found, the person goes on
+  // where nothing is filled in yet (an e-mail from a scanned code is).
+  const emailFilled = useRef(email !== "");
+  emailFilled.current = email !== "";
+  // Deferred a frame: a field that was just enabled refuses focus before.
   useEffect(() => {
-    if (prefilled.current) passwordField.current?.focus();
-  }, []);
+    if (disabled) return;
+    const frame = requestAnimationFrame(() => {
+      (emailFilled.current ? passwordField : firstField).current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [disabled, firstField]);
   const submit = () => {
-    if (complete) start(() => signIn(server.origin, email.trim(), password));
+    if (server && complete) {
+      start(server, () => signIn(server.origin, email.trim(), password));
+    }
   };
 
   return (
@@ -306,6 +319,7 @@ function SignInForm({ server, firstField, email, onEmailChange }: FormProps) {
       <Field
         ref={firstField}
         label={t("common:form.email")}
+        disabled={disabled}
         value={email}
         onChangeText={onEmailChange}
         keyboardType="email-address"
@@ -320,6 +334,7 @@ function SignInForm({ server, firstField, email, onEmailChange }: FormProps) {
       <Field
         ref={passwordField}
         label={t("common:form.password")}
+        disabled={disabled}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
@@ -341,12 +356,12 @@ function SignInForm({ server, firstField, email, onEmailChange }: FormProps) {
       />
       {/* A household server sends no emails: an admin resets passwords. */}
       <Text style={styles.forgot}>{t("login.forgot")}</Text>
-      {server.demo && (
+      {server?.demo && (
         <DemoAccounts
           demo={server.demo}
           disabled={busy}
           onSignIn={(demoEmail, demoPassword) =>
-            start(() => signIn(server.origin, demoEmail, demoPassword))
+            start(server, () => signIn(server.origin, demoEmail, demoPassword))
           }
         />
       )}

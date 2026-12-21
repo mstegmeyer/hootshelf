@@ -16,12 +16,14 @@ export function Field({
   label,
   hint,
   required = false,
+  disabled = false,
   ref,
   ...input
 }: TextInputProps & {
   label: string;
   hint?: string;
   required?: boolean;
+  disabled?: boolean;
   ref?: Ref<TextInputInstance>;
 }) {
   const colors = useColors();
@@ -29,7 +31,7 @@ export function Field({
   const { t } = useTranslation("common");
   const requiredText = t("form.required");
   return (
-    <View style={styles.field}>
+    <View style={[styles.field, disabled && styles.disabled]}>
       <Text style={styles.label}>
         {label}
         {required && (
@@ -41,6 +43,7 @@ export function Field({
         accessibilityLabel={required ? `${label}, ${requiredText}` : label}
         placeholderTextColor={colors.control}
         style={styles.input}
+        editable={!disabled}
         {...input}
       />
       {hint && <Text style={styles.hint}>{hint}</Text>}
@@ -189,6 +192,7 @@ export function TextButton({
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     field: { gap: 6 },
+    disabled: { opacity: 0.5 },
     label: {
       fontSize: 13,
       lineHeight: 18,
