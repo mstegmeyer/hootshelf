@@ -196,7 +196,7 @@ export function ConnectScreen() {
             onCheckAgain={() => startCheck(address, setCheck, setAddress)}
           />
         ) : null}
-        {!scanning && (
+        {!scanning && !found?.setupRequired && (
           <SignInForm
             server={signInServer}
             firstField={firstField}
