@@ -189,6 +189,26 @@ test("entering a taken ISBN by hand refuses it and links to that book", async ({
   await expect(page).toHaveURL(new RegExp(`/books/${book.id}$`));
 });
 
+test("a publication year beyond next year is not accepted by hand", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Add book" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+  await dialog.getByLabel("Title", { exact: true }).fill("Far future");
+  const year = dialog.getByLabel("Year");
+  await year.fill("9999");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+
+  await expect(year).toHaveJSProperty("validity.rangeOverflow", true);
+  await expect(dialog).toBeVisible();
+});
+
 test("a matched book can be skipped while adding several", async ({ page }) => {
   await setupAdmin(page);
   await createBook(page, {
