@@ -83,7 +83,7 @@ describe("verifySameServer", () => {
     expect(calls).toBe(1);
   });
 
-  it("rejects an uninitialized Hootshelf server as differentServer", async () => {
+  it("rejects an uninitialized Hootshelf server as needsSetup", async () => {
     let sessionCalled = false;
     const fakeFetch: typeof fetch = async (input) => {
       const url = String(input);
@@ -108,11 +108,11 @@ describe("verifySameServer", () => {
       fakeFetch,
     );
 
-    expect(result).toEqual({ ok: false, problem: "differentServer" });
+    expect(result).toEqual({ ok: false, problem: "needsSetup" });
     expect(sessionCalled).toBe(false);
   });
 
-  it("rejects when get-session returns null or 401", async () => {
+  it("reports expired when get-session returns null or 401", async () => {
     for (const sessionResponse of [
       () => new Response("null", { status: 200 }),
       () => new Response("{}", { status: 401 }),
@@ -128,8 +128,34 @@ describe("verifySameServer", () => {
         "user-1",
         fakeFetch,
       );
-      expect(result).toEqual({ ok: false, problem: "differentServer" });
+      expect(result).toEqual({ ok: false, problem: "expired" });
     }
+  });
+
+  it("reports expired without a token or user, and asks the server nothing", async () => {
+    let calls = 0;
+    const fakeFetch: typeof fetch = async () => {
+      calls += 1;
+      return instanceOk();
+    };
+
+    expect(
+      await verifySameServer(
+        "https://books.example.net",
+        null,
+        "user-1",
+        fakeFetch,
+      ),
+    ).toEqual({ ok: false, problem: "expired" });
+    expect(
+      await verifySameServer(
+        "https://books.example.net",
+        "tok",
+        null,
+        fakeFetch,
+      ),
+    ).toEqual({ ok: false, problem: "expired" });
+    expect(calls).toBe(0);
   });
 
   it("rejects when get-session returns a different user id", async () => {
