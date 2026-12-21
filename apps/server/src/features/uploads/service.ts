@@ -77,8 +77,7 @@ function pathsOf(paths: Paths, id: string) {
 }
 
 type Found =
-  | { kind: "sent"; folder: string }
-  | { kind: "import"; name: string };
+  { kind: "sent"; folder: string } | { kind: "import"; name: string };
 
 async function find(paths: Paths, id: string): Promise<Found> {
   const { folder, reference } = pathsOf(paths, id);

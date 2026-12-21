@@ -5,11 +5,7 @@ import type {
 } from "./reading-queries";
 
 export type RowFilter =
-  | "all"
-  | "matched"
-  | "looked_up"
-  | "not_found"
-  | "already_imported";
+  "all" | "matched" | "looked_up" | "not_found" | "already_imported";
 
 export type RowAction = "match" | "create" | "skip";
 

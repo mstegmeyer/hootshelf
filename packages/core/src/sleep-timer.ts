@@ -1,9 +1,7 @@
 export type SleepChoice = "off" | 15 | 30 | 60 | "chapter";
 
 export type SleepTimer =
-  | { kind: "time"; until: number }
-  | { kind: "chapter"; end: number }
-  | null;
+  { kind: "time"; until: number } | { kind: "chapter"; end: number } | null;
 
 /** The part of a player's timeline the sleep timer needs. */
 type Line = { duration: number; chapters: { start: number }[] };

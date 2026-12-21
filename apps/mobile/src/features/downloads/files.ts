@@ -39,10 +39,7 @@ import {
 import { excludeFromBackup } from "./backup";
 
 export type DownloadResult =
-  | "downloaded"
-  | "cancelled"
-  | "unreachable"
-  | "refused";
+  "downloaded" | "cancelled" | "unreachable" | "refused";
 
 type Transfer = {
   file: DownloadTarget;
