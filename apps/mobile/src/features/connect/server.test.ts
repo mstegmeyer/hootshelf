@@ -132,6 +132,25 @@ describe("verifySameServer", () => {
     }
   });
 
+  it("reports a server error from get-session as unreachable, not expired", async () => {
+    const fakeFetch: typeof fetch = async (input) => {
+      if (String(input).endsWith("/api/v1/instance")) return instanceOk();
+      return new Response("{}", { status: 503 });
+    };
+
+    const result = await verifySameServer(
+      "https://books.example.net",
+      "tok",
+      "user-1",
+      fakeFetch,
+    );
+    expect(result).toEqual({
+      ok: false,
+      problem: "unreachable",
+      reason: "HTTP 503",
+    });
+  });
+
   it("reports expired without a token or user, and asks the server nothing", async () => {
     let calls = 0;
     const fakeFetch: typeof fetch = async () => {
