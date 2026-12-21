@@ -302,7 +302,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9
              return EpubReaderFragment()
          }
 diff --git a/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt
-index 0ac00150b2b77f857627319f1ea40d6e87cd140f..7e86f4a278e17076fa44eb4980bb474c8d886d2e 100644
+index 0ac00150b2b77f857627319f1ea40d6e87cd140f..61efb822ad05c491315cead50bdb397a73957b9b 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt
 @@ -16,6 +16,10 @@ import org.readium.adapter.pdfium.navigator.PdfiumPreferences
@@ -330,10 +330,11 @@ index 0ac00150b2b77f857627319f1ea40d6e87cd140f..7e86f4a278e17076fa44eb4980bb474c
    private lateinit var userPreferences: PdfiumPreferences
  
    @OptIn(ExperimentalReadiumApi::class)
-@@ -103,11 +114,46 @@ class PdfReaderFragment : VisualReaderFragment() {
+@@ -103,11 +114,47 @@ class PdfReaderFragment : VisualReaderFragment() {
      }
  
      navigator = childFragmentManager.findFragmentByTag(navigatorFragmentTag) as Navigator
++    applySafeArea()
 +
 +    // Hootshelf: as in the EPUB reader, the edges turn pages and the middle is reported, so the
 +    // app can show its controls. The center listener is added after the edges' adapter, so it
@@ -395,7 +396,7 @@ index 3c746db78c1aff6a8fa61746a889df82bb93f42d..ad13898018d64209313c6995abef5d4d
  
      /**
 diff --git a/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt
-index 5c97294f296c85e08a5296147d552cb594a19463..6991b1beb9eb19214a72cf50dd11ec2e7ee2fa3f 100644
+index 5c97294f296c85e08a5296147d552cb594a19463..ebfba21bb5c4f9e817b556c8fd7f76df7e5037af 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/VisualReaderFragment.kt
 @@ -12,6 +12,8 @@ import android.view.LayoutInflater
@@ -407,15 +408,23 @@ index 5c97294f296c85e08a5296147d552cb594a19463..6991b1beb9eb19214a72cf50dd11ec2e
  import androidx.fragment.app.Fragment
  import androidx.lifecycle.lifecycleScope
  import com.reactnativereadium.R
-@@ -92,7 +94,18 @@ abstract class VisualReaderFragment : BaseReaderFragment() {
+@@ -91,8 +93,25 @@ abstract class VisualReaderFragment : BaseReaderFragment() {
+      * margin.
       */
      protected fun applyReadingMargin(@DimenRes dimen: Int) {
-         val padding = resources.getDimensionPixelSize(dimen)
+-        val padding = resources.getDimensionPixelSize(dimen)
 -        binding.fragmentReaderContainer.setPadding(0, padding, 0, padding)
++        applySafeArea(resources.getDimensionPixelSize(dimen))
++    }
++
++    /**
++     * Hootshelf: the page begins beyond the system bars, as iOS's begins beyond the safe area
++     * (sides and display cutout too), and whether they are shown or not, so hiding the status
++     * bar moves and refits nothing. [padding] is the reading margin added beyond them.
++     */
++    protected fun applySafeArea(padding: Int = 0) {
 +        val container = binding.fragmentReaderContainer
 +        container.setPadding(0, padding, 0, padding)
-+        // Hootshelf: the margin begins beyond the system bars, as iOS's begins beyond the
-+        // safe area (sides and display cutout too), and whether they are shown or not, so hiding the status bar moves no text.
 +        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
 +            val bars = insets.getInsetsIgnoringVisibility(
 +                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
