@@ -387,3 +387,17 @@ test("other files are refused", async ({ page }) => {
     dialog.getByText("Only MP3, M4A and M4B files can be added."),
   ).toBeVisible();
 });
+
+test("a damaged audio file says it could not be read", async ({ page }) => {
+  await setupAdmin(page);
+  const dialog = await openUploadTab(page);
+  await dialog.getByLabel("Choose files").setInputFiles({
+    name: "broken.m4b",
+    mimeType: "audio/mp4",
+    buffer: Buffer.from("not audio at all"),
+  });
+  await expect(
+    dialog.getByText("A file could not be read. It may be damaged."),
+  ).toBeVisible();
+  await expect(dialog.getByText(/Only MP3, M4A and M4B/)).toBeHidden();
+});
