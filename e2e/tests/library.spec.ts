@@ -381,6 +381,39 @@ test("more books load while scrolling and come back after visiting one", async (
   await expect(last).toBeInViewport();
 });
 
+test("the library loads fully with the keyboard", async ({ page }) => {
+  await setupAdmin(page);
+  for (let i = 1; i <= 45; i++) {
+    await createBook(page, {
+      title: `Book ${String(i).padStart(2, "0")}`,
+      copy: {},
+    });
+  }
+  // Scrolling must not load anything: only the button can.
+  await page.addInitScript(() => {
+    window.IntersectionObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    } as unknown as typeof IntersectionObserver;
+  });
+  await page.goto("/library");
+  const shown = page.getByText("30 of 45 shown");
+  await expect(shown).toBeVisible();
+  await expect(shown).toHaveAttribute("aria-live", "polite");
+
+  const loadMore = page.getByRole("button", { name: "Load more" });
+  await loadMore.focus();
+  await expect(loadMore).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByText("45 of 45 shown")).toBeVisible();
+  await expect(loadMore).toHaveCount(0);
+});
+
 test("several books move to another place and take a genre in one go", async ({
   page,
   isMobile,

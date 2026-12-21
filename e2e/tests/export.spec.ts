@@ -29,7 +29,7 @@ test("exporting the library and reading history as CSV from the account page", a
   expect([...libraryBytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
   const libraryLines = libraryBytes.subarray(3).toString("utf8").split("\r\n");
   expect(libraryLines[0]).toBe(
-    "Title,Subtitle,Authors,ISBNs,Year,Pages,Language,Genre,Format,Location,Lent to,Added",
+    "Title,Subtitle,Authors,Series,Series position,ISBNs,Year,Pages,Language,Genre,Reading status,Format,Location,Lent to,Added",
   );
   expect(libraryLines[1]).toContain("Über die Brücke");
 
@@ -43,6 +43,6 @@ test("exporting the library and reading history as CSV from the account page", a
   expect([...readingBytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
   const readingLines = readingBytes.subarray(3).toString("utf8").split("\r\n");
   expect(readingLines[0]).toBe(
-    "Title,Authors,Status,Started,Finished,Pages,Last progress",
+    "Title,Authors,Status,Started,Finished,Pages,Last page,Last time",
   );
 });

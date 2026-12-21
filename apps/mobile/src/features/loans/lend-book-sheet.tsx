@@ -159,32 +159,38 @@ function CopyChoice({
         <TextButton label={t("pick.change")} onPress={onChange} />
       </View>
       <HouseholdNote bookId={book.id} />
-      <Text style={styles.label}>{t("lend.copy")}</Text>
-      <View style={styles.results}>
-        {copies.map((copy, index) => {
-          const name = copy.format
-            ? t(`books:copies.formats.${copy.format}`)
-            : t("books:copies.copy");
-          const label = copy.location
-            ? `${name} · ${formatPath(copy.location.path)}`
-            : name;
-          return (
-            <Pressable
-              key={copy.id}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              onPress={() => onChoose(copy.id)}
-              style={({ pressed }) => [
-                styles.result,
-                index > 0 && styles.line,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.title}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {copies.length === 0 ? (
+        <NoneBox text={t("pick.noCopy")} />
+      ) : (
+        <>
+          <Text style={styles.label}>{t("lend.copy")}</Text>
+          <View style={styles.results}>
+            {copies.map((copy, index) => {
+              const name = copy.format
+                ? t(`books:copies.formats.${copy.format}`)
+                : t("books:copies.copy");
+              const label = copy.location
+                ? `${name} · ${formatPath(copy.location.path)}`
+                : name;
+              return (
+                <Pressable
+                  key={copy.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  onPress={() => onChoose(copy.id)}
+                  style={({ pressed }) => [
+                    styles.result,
+                    index > 0 && styles.line,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.title}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      )}
     </View>
   );
 }

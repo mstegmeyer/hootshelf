@@ -28,14 +28,17 @@ import {
   activeLoan,
   type Current,
   currentReading,
+  deleteEntry,
   endsBeforeStart,
   findBook,
   isBeyondEnd,
   isReviewable,
   lentAmong,
   noReview,
+  ownEntry,
   progressOf,
   readingOwner,
+  reopensWithout,
   totalsFor,
 } from "./queue-lookups.ts";
 import {
@@ -180,11 +183,17 @@ const changesReading: Record<ChangeKind, boolean> = {
   remove: false,
   goal: false,
   editLoan: false,
+  removeProgress: false,
 };
 
-/** Whether a change sets a read-through's status: a progress entry does when it finishes the book. */
+/**
+ * Whether a change sets a read-through's status: a progress entry does when
+ * it finishes the book, removing one when that reads the book again.
+ */
 const setsStatus = (c: Change) =>
-  changesReading[c.kind] || (c.kind === "progress" && c.refs.finishes === true);
+  changesReading[c.kind] ||
+  (c.kind === "progress" && c.refs.finishes === true) ||
+  (c.kind === "removeProgress" && c.refs.reopens === true);
 
 /**
  * The waiting change a change of the book's reading builds on: the newest
@@ -284,6 +293,7 @@ const affectsProgress: Record<ChangeKind, boolean> = {
   remove: false,
   goal: false,
   editLoan: false,
+  removeProgress: false,
 };
 
 /**
@@ -429,10 +439,12 @@ export function logPageReached(
     if (!raisesProgress(entries, { date, page, time: null }, totals)) {
       return null;
     }
+    const existing = dayEntry(entries, date);
     return queueAutomaticEntry(tx, actor, {
       found,
       current,
-      id: dayEntry(entries, date)?.id ?? actor.newId(),
+      id: existing?.id ?? actor.newId(),
+      creates: !existing,
       date,
       reached: { page },
       added: added ? { pageCount: added } : {},
@@ -466,10 +478,12 @@ export function logTimeReached(
     if (!raisesProgress(entries, { date, page: null, time }, totals)) {
       return null;
     }
+    const existing = dayEntry(entries, date, "time");
     return queueAutomaticEntry(tx, actor, {
       found,
       current,
-      id: dayEntry(entries, date, "time")?.id ?? actor.newId(),
+      id: existing?.id ?? actor.newId(),
+      creates: !existing,
       date,
       reached: { time },
       added: {},
@@ -509,12 +523,14 @@ function queueAutomaticEntry(
     found: { title: string };
     current: { id: string; bookId: string };
     id: string;
+    /** The entry is not in the copy yet. */
+    creates: boolean;
     date: string;
     reached: { page: number } | { time: number };
     added: { pageCount?: number };
   },
 ) {
-  const { found, current, id, date, reached, added } = entry;
+  const { found, current, id, creates, date, reached, added } = entry;
   const bookId = current.bookId;
   const waitingEntry = waitingAutomatic(tx, id).find((c) => !c.sending);
   if (waitingEntry) {
@@ -545,11 +561,135 @@ function queueAutomaticEntry(
       readingId: current.id,
       progressId: id,
       automatic: true,
+      ...(creates ? { creates: true as const } : {}),
     },
     dependsOn: progressParent(tx, actor.userId, bookId),
   });
   return id;
 }
+
+/** What removing an entry did. */
+export type EntryRemoved =
+  /** The entry was only on this phone: the changes that made it are gone. */
+  | "dropped"
+  /** A removal is queued and shown. */
+  | "queued";
+
+/** The waiting changes that make or raise an entry, oldest first. */
+const waitingEntryChanges = (db: LocalDb, userId: string, progressId: string) =>
+  waiting(db).filter(
+    (change): change is Of<"progress"> =>
+      change.kind === "progress" &&
+      change.userId === userId &&
+      change.refs.progressId === progressId,
+  );
+
+/** Whether the entry is the final entry of a finish still waiting, whose id the server never sees. */
+const madeByWaitingFinish = (db: LocalDb, userId: string, progressId: string) =>
+  lastWaiting(
+    db,
+    userId,
+    (c) => c.kind === "finish" && c.refs.progressId === progressId,
+  ) !== null;
+
+/**
+ * Whether forgetting the changes that make an entry takes it back without a
+ * trace on the server: one of them adds it (by hand, or the reader's first
+ * entry of the day), none was sent or tried, and nothing else builds on them.
+ */
+function isOnlyHere(db: LocalDb, made: Of<"progress">[]) {
+  const seqs = new Set(made.map((c) => c.seq));
+  return (
+    made.some((c) => c.refs.automatic !== true || c.refs.creates === true) &&
+    made.every((c) => !c.sending && c.attempts === 0) &&
+    made.every((c) => dependants(db, c.seq).every((d) => seqs.has(d.seq)))
+  );
+}
+
+/**
+ * Removes one of the user's progress entries of a book, as the server's
+ * `deleteProgress`: the page and time follow the entries left, and the final
+ * entry of the finished read-through reads it again. An entry only on this
+ * phone goes with the waiting changes that made it, and nothing is sent;
+ * otherwise a removal is queued. The final entry of a finish still waiting
+ * cannot be removed: undo the finish instead.
+ */
+export function removeProgress(
+  db: LocalDb,
+  actor: Actor,
+  input: { bookId: string; progressId: string },
+): EntryRemoved {
+  const done = db.transaction((tx): EntryRemoved => {
+    const found = requireBook(tx, input.bookId);
+    const entry = ownEntry(tx, actor.userId, found.id, input.progressId);
+    if (!entry || madeByWaitingFinish(tx, actor.userId, entry.id)) {
+      throw new LocalRefusal("not_found");
+    }
+    const made = waitingEntryChanges(tx, actor.userId, entry.id);
+    if (isOnlyHere(tx, made)) {
+      tx.delete(queuedChange)
+        .where(
+          inArray(
+            queuedChange.seq,
+            made.map((c) => c.seq),
+          ),
+        )
+        .run();
+      deleteEntry(tx, actor.userId, found, entry);
+      // A total the entry saved on the book goes with it.
+      for (const { intent } of made) {
+        if (intent.pageCount !== undefined) {
+          tx.update(book)
+            .set({ pageCount: null })
+            .where(
+              and(eq(book.id, found.id), eq(book.pageCount, intent.pageCount)),
+            )
+            .run();
+        }
+        if (intent.duration !== undefined) {
+          tx.update(book)
+            .set({ duration: null })
+            .where(
+              and(eq(book.id, found.id), eq(book.duration, intent.duration)),
+            )
+            .run();
+        }
+      }
+      reapplyWaiting(tx);
+      return "dropped";
+    }
+    const reopens = reopensWithout(tx, actor.userId, found, entry);
+    insertChange(tx, actor, {
+      kind: "removeProgress",
+      intent: { bookId: found.id, id: entry.id },
+      tables: ["readingProgress", "reading"],
+      refs: {
+        bookId: found.id,
+        title: found.title,
+        readingId: entry.readingId,
+        progressId: entry.id,
+        date: entry.date,
+        page: entry.page,
+        time: entry.time,
+        ...(reopens ? { reopens: true as const } : {}),
+      },
+      dependsOn: made.at(-1)?.seq ?? null,
+    });
+    return "queued";
+  });
+  dataChanged();
+  return done;
+}
+
+/**
+ * Whether the entry can be removed on this phone: everything but the final
+ * entry of a finish still waiting, whose id only this phone knows.
+ */
+export const isRemovableEntry = (
+  db: LocalDb,
+  userId: string,
+  progressId: string,
+) => !madeByWaitingFinish(db, userId, progressId);
 
 /**
  * Marks the book as read on `date`, null when the user does not remember;
@@ -1202,11 +1342,17 @@ export function removeReadingGoal(
   }));
 }
 
-/** Whether a refusal drops the change instead of listing it under "Not sent": automatic progress. */
-function droppedWhenRefused(change: Change): boolean {
+/**
+ * Whether a refusal drops the change instead of listing it under "Not sent":
+ * automatic progress, and removing an entry whose making was not accepted,
+ * which the server then does not have.
+ */
+function droppedWhenRefused(change: Change, code: string): boolean {
   switch (change.kind) {
     case "progress":
       return change.refs.automatic === true;
+    case "removeProgress":
+      return code === dependsOnRefused;
     case "status":
     case "finish":
     case "reopen":
@@ -1328,7 +1474,7 @@ function takeOut(
     const { change: next, error: refusal } = item;
     tx.delete(syncHash).where(inArray(syncHash.tableName, next.tables)).run();
     const row = eq(queuedChange.seq, next.seq);
-    if (refusal && !droppedWhenRefused(next)) {
+    if (refusal && !droppedWhenRefused(next, refusal.code)) {
       tx.update(queuedChange)
         .set({
           state: "refused",
@@ -1473,6 +1619,9 @@ export function waitingIds(db: LocalDb) {
         ids.readings.add(change.refs.readingId);
         ids.progress.add(change.refs.progressId);
         break;
+      case "removeProgress":
+        ids.readings.add(change.refs.readingId);
+        break;
       default: {
         const unhandled: never = change;
         return unhandled;
@@ -1493,7 +1642,13 @@ type Attempt =
   | { kind: "pageCount"; pageCount: number }
   /** `count`: how many books, the one named among them. */
   | { kind: "remove"; count: number }
-  | { kind: "goal"; year: number; removed: boolean };
+  | { kind: "goal"; year: number; removed: boolean }
+  | {
+      kind: "removeProgress";
+      page: number | null;
+      time: number | null;
+      date: string;
+    };
 
 /** A change the server refused, as the "Not sent" list shows it. */
 export type RefusedChange = Attempt & {
@@ -1551,6 +1706,13 @@ function attemptOf(change: Change): Attempt {
         kind: "goal",
         year: change.intent.year,
         removed: change.intent.books === null && change.intent.pages === null,
+      };
+    case "removeProgress":
+      return {
+        kind: "removeProgress",
+        page: change.refs.page,
+        time: change.refs.time,
+        date: change.refs.date,
       };
   }
 }

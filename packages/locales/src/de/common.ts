@@ -12,6 +12,7 @@ export default {
     loans: "Ausleihen",
     locations: "Orte",
     addBook: "Buch hinzufügen",
+    skipToContent: "Zum Inhalt springen",
   },
   account: {
     menu: "Konto: {{name}}",
@@ -36,6 +37,7 @@ export default {
     close: "Schließen",
     chooseFile: "Datei wählen",
     noFileChosen: "Keine Datei gewählt",
+    required: "Pflichtfeld",
   },
   discard: {
     title: "Eingaben verwerfen?",

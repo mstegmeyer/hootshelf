@@ -79,6 +79,7 @@ const loans = {
     search: "Search the library",
     placeholder: "Title, author or ISBN",
     noMatches: "No book on the shelf matches.",
+    noCopy: "This book has no copy to lend.",
     change: "Choose another book",
   },
   menu: {

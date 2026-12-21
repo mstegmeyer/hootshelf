@@ -9,6 +9,7 @@ import {
   activityKinds,
   addProgress,
   clearStatus,
+  deleteProgress,
   finish,
   getMyReading,
   householdReading,
@@ -66,6 +67,17 @@ const ReadThrough = z.object({
   note: Note,
 });
 
+const ProgressEntry = z
+  .object({
+    id: z.string(),
+    date: z.string(),
+    page: z.number().int().nullable(),
+    time: z.number().int().nullable().openapi({
+      description: "In milliseconds; an entry holds a page or a time",
+    }),
+  })
+  .openapi("ProgressEntry");
+
 const MyReading = z
   .object({
     current: ReadThrough.extend({
@@ -76,6 +88,10 @@ const MyReading = z
       time: z.number().int().nullable().openapi({
         description:
           "The time into the audio of the latest progress entry, in milliseconds",
+      }),
+      entries: z.array(ProgressEntry).openapi({
+        description:
+          "The read-through's progress entries, latest first, as `page` and `time` pick the latest",
       }),
     }).nullable(),
     earlier: z.array(ReadThrough).openapi({
@@ -416,6 +432,24 @@ export const readingRoutes = createRouter()
       const { bookId } = c.req.valid("param");
       const { id } = c.var.user;
       addProgress(c.var.db, c.var.clock, id, bookId, c.req.valid("json"));
+      return c.json(getMyReading(c.var.db, id, bookId), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "delete",
+      path: "/books/{bookId}/progress/{id}",
+      tags: ["Reading"],
+      summary: "Delete a progress entry",
+      description:
+        "One of the signed-in user's entries of the book, of any read-through; correcting an entry is deleting it and recording the right one. The read-through's `page` and `time` then follow the entries left. Deleting the final entry of the current read-through while it is `read` (dated its finish date, on the last page or at the end of the audio) gives it `reading` again, without its finish date and review. An entry that is not one of the user's for this book, or that is gone, is 404 `not_found`: by the rules for sending a change again, a client that sends the deletion twice takes that as done.",
+      request: { params: BookParams.extend({ id: z.string() }) },
+      responses: { 200: json(MyReading, "The new state"), ...errors },
+    }),
+    (c) => {
+      const { bookId, id: progressId } = c.req.valid("param");
+      const { id } = c.var.user;
+      deleteProgress(c.var.db, id, bookId, progressId);
       return c.json(getMyReading(c.var.db, id, bookId), 200);
     },
   )

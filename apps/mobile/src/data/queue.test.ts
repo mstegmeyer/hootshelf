@@ -7,6 +7,7 @@ import { listLoans } from "./loans.ts";
 import {
   editLoan,
   finishBook,
+  isRemovableEntry,
   LocalRefusal,
   lendCopy,
   listRefused,
@@ -15,6 +16,7 @@ import {
   logTimeReached,
   reapplyWaiting,
   removeBooks,
+  removeProgress,
   reopenLoan,
   returnLoan,
   setReadingStatus,
@@ -526,6 +528,15 @@ describe("chains made offline", () => {
         note: null,
         page: 300,
         time: null,
+        // The final entry's id is the phone's until the pull brings the
+        // server's.
+        entries: [
+          { date: "2026-11-20", page: 300 },
+          { date: "2026-11-15", page: 150 },
+          { date: "2026-11-12", page: 80 },
+        ].map((entry) =>
+          expect.objectContaining({ ...entry, id: expect.any(String) }),
+        ),
       },
       earlier: [],
       onWishlist: false,
@@ -2231,5 +2242,178 @@ describe("rating and a note", () => {
       }),
     );
     expect(waitingCount(db)).toBe(2);
+  });
+});
+
+describe("removing a progress entry", () => {
+  const current = (h: Household) =>
+    getMyReading(h.db, h.admin.id, h.books.dune)?.current;
+  const entryOn = (h: Household, page: number) =>
+    current(h)?.entries.find((entry) => entry.page === page)?.id ?? "";
+  const remove = (h: Household, page: number) =>
+    removeProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      progressId: entryOn(h, page),
+    });
+  const kinds = (h: Household) =>
+    h.db
+      .select({ kind: queuedChange.kind, dependsOn: queuedChange.dependsOn })
+      .from(queuedChange)
+      .all();
+
+  test("the server has is queued, and the page follows the entry before", async () => {
+    const h = await setup();
+    logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 520,
+    });
+    await expectSynced(h);
+    expect(current(h)?.page).toBe(520);
+
+    expect(remove(h, 520)).toBe("queued");
+    h.net.reached.length = 0;
+    await offline(h);
+    expect(current(h)).toEqual(
+      expect.objectContaining({ status: "reading", page: 100 }),
+    );
+    expect(current(h)?.entries.map((entry) => entry.page)).toEqual([100]);
+    expect(waitingCount(h.db)).toBe(1);
+
+    await expectSynced(h);
+    expect(current(h)?.page).toBe(100);
+  });
+
+  test("still waiting in the queue drops the change and sends nothing", async () => {
+    const h = await setup();
+    logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 520,
+    });
+    expect(remove(h, 520)).toBe("dropped");
+    expect(waitingCount(h.db)).toBe(0);
+    expect(current(h)?.page).toBe(100);
+    await expectSynced(h);
+    expect(h.net.reached.some((url) => url.includes("/progress"))).toBe(false);
+  });
+
+  test("the reader logged today goes with its waiting change, and reading on starts a new one", async () => {
+    const h = await setup();
+    logPageReached(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 120,
+    });
+    expect(remove(h, 120)).toBe("dropped");
+    expect(waitingCount(h.db)).toBe(0);
+    const id = logPageReached(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 110,
+    });
+    expect(id).not.toBeNull();
+    expect(current(h)?.page).toBe(110);
+    await expectSynced(h);
+    expect(current(h)?.page).toBe(110);
+  });
+
+  test("a raise of an entry the server has is sent before its removal", async () => {
+    const h = await setup();
+    const reached = (page: number) =>
+      logPageReached(h.db, h.actor, {
+        bookId: h.books.dune,
+        date: "2026-11-20",
+        page,
+      });
+    reached(120);
+    await expectSynced(h);
+    reached(140);
+    expect(remove(h, 140)).toBe("queued");
+    const [raise, removal] = kinds(h);
+    expect(raise?.kind).toBe("progress");
+    expect(removal?.kind).toBe("removeProgress");
+    expect(current(h)?.page).toBe(100);
+
+    await expectSynced(h);
+    expect(current(h)?.entries.map((entry) => entry.page)).toEqual([100]);
+  });
+
+  test("tried and maybe received is queued as a removal building on it", async () => {
+    const h = await setup();
+    logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 520,
+    });
+    // The answer was lost: the server has the entry, the phone does not know.
+    h.net.fault = (request) =>
+      request.url.endsWith("/progress") ? "fail" : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    expect(remove(h, 520)).toBe("queued");
+    const [made, removal] = h.db.select().from(queuedChange).all();
+    expect(removal?.dependsOn).toBe(made?.seq);
+
+    await expectSynced(h);
+    expect(current(h)?.page).toBe(100);
+  });
+
+  test("the last page reads the book again, waiting or sent", async () => {
+    for (const sent of [false, true]) {
+      const h = await setup();
+      logProgress(h.db, h.actor, {
+        bookId: h.books.dune,
+        date: "2026-11-20",
+        page: 600,
+      });
+      if (sent) await expectSynced(h);
+      expect(current(h)?.status).toBe("read");
+      expect(remove(h, 600)).toBe(sent ? "queued" : "dropped");
+      const reading = expect.objectContaining({
+        status: "reading",
+        endedOn: null,
+        page: 100,
+      });
+      expect(current(h)).toEqual(reading);
+      await expectSynced(h);
+      expect(current(h)).toEqual(reading);
+    }
+  });
+
+  test("already gone on the server counts as done", async () => {
+    const h = await setup();
+    const id = entryOn(h, 100);
+    expect(remove(h, 100)).toBe("queued");
+    await offline(h);
+    await ok(
+      h.admin.api.reading.books[":bookId"].progress[":id"].$delete({
+        param: { bookId: h.books.dune, id },
+      }),
+    );
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([]);
+    expect(current(h)?.entries).toEqual([]);
+  });
+
+  test("is refused for the final entry of a waiting finish and another user's entry", async () => {
+    const h = await setup();
+    finishBook(h.db, h.actor, { bookId: h.books.dune, date: "2026-11-21" });
+    const final = entryOn(h, 600);
+    expect(isRemovableEntry(h.db, h.admin.id, final)).toBe(false);
+    expect(isRemovableEntry(h.db, h.admin.id, entryOn(h, 100))).toBe(true);
+    expect(() =>
+      removeProgress(h.db, h.actor, {
+        bookId: h.books.dune,
+        progressId: final,
+      }),
+    ).toThrow(expect.objectContaining({ code: "not_found" }));
+    expect(() =>
+      removeProgress(
+        h.db,
+        { ...h.actor, userId: h.member.id },
+        { bookId: h.books.dune, progressId: entryOn(h, 100) },
+      ),
+    ).toThrow(expect.objectContaining({ code: "not_found" }));
+    expect(waitingCount(h.db)).toBe(1);
   });
 });

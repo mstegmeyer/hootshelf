@@ -2,7 +2,7 @@ import { useInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
-import { Button } from "../../components/ui/button";
+import { LoadMore } from "../../components/ui/load-more";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
@@ -61,16 +61,9 @@ export function UsersPage() {
             ))}
         </ul>
       )}
-      {users.hasNextPage && (
-        <Button
-          variant="secondary"
-          className="mx-auto mt-4 flex"
-          disabled={users.isFetchingNextPage}
-          onClick={() => users.fetchNextPage()}
-        >
-          {t("loadMore")}
-        </Button>
-      )}
+      <LoadMore list={users} className="mx-auto mt-4 flex">
+        {t("loadMore")}
+      </LoadMore>
     </>
   );
 }

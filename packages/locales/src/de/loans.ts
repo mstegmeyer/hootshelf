@@ -85,6 +85,7 @@ export default {
     search: "Bibliothek durchsuchen",
     placeholder: "Titel, Autor oder ISBN",
     noMatches: "Kein Buch im Regal passt dazu.",
+    noCopy: "Dieses Buch hat kein Exemplar zum Verleihen.",
     change: "Anderes Buch wählen",
   },
   menu: {

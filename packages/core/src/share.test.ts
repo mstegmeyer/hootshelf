@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { latestOf, shareOf } from "./share.ts";
+import { latestOf, outrankedBy, shareOf } from "./share.ts";
 
 it("measures an entry against the total of its own unit", () => {
   expect(
@@ -38,4 +38,22 @@ it("picks the latest entry by date, then share, then value", () => {
       { pageCount: 400, duration: null },
     ),
   ).toEqual({ date: "2026-11-02", page: 10, time: null });
+});
+
+it("names the entry that stays the latest over a new one", () => {
+  const totals = { pageCount: 400, duration: null };
+  const logged = [
+    { id: "a", date: "2026-11-01", page: 50, time: null },
+    { id: "b", date: "2026-11-02", page: 24, time: null },
+  ];
+  const on = (date: string, page: number) => ({ date, page, time: null });
+  // A lower page on the same day, or any page on an earlier one, stays behind.
+  expect(outrankedBy(logged, on("2026-11-02", 22), totals)?.id).toBe("b");
+  expect(outrankedBy(logged, on("2026-11-01", 300), totals)?.id).toBe("b");
+  // Further on the same day, or a later day, is the new latest.
+  expect(outrankedBy(logged, on("2026-11-02", 30), totals)).toBeUndefined();
+  expect(outrankedBy(logged, on("2026-11-03", 1), totals)).toBeUndefined();
+  // Logging the latest again changes nothing to warn about.
+  expect(outrankedBy(logged, on("2026-11-02", 24), totals)).toBeUndefined();
+  expect(outrankedBy([], on("2026-11-02", 24), totals)).toBeUndefined();
 });

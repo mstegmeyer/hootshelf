@@ -2,7 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   download: "Herunterladen",
-  remove: "Download entfernen",
+  remove: "Von diesem Gerät entfernen",
   share: "Teilen …",
   openWith: "Öffnen mit …",
   fileMenu: "Mehr für die {{format}}-Datei",
