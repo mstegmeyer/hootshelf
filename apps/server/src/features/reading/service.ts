@@ -1013,25 +1013,81 @@ type ActivityRow = {
   note: string | null;
 };
 
-function addedBooksFor(db: Db, userId: string, day: string, dayOf: SQL) {
-  return db
-    .select({
-      id: book.id,
-      title: book.title,
-      authors: book.authors,
-      coverPath: book.coverPath,
-    })
-    .from(book)
-    .where(and(eq(book.createdBy, userId), sql`${dayOf} = ${day}`))
-    .orderBy(desc(book.createdAt), desc(book.id))
-    .limit(addedPreviewLimit)
-    .all()
-    .map((b) => ({
-      id: b.id,
-      title: b.title,
-      authors: b.authors,
-      thumbnailUrl: coverUrls(b.id, b.coverPath).thumbnailUrl,
-    }));
+type AddedPreviewRow = {
+  userId: string;
+  day: string;
+  id: string;
+  title: string;
+  authors: string;
+  coverPath: string | null;
+};
+
+/**
+ * The preview books of the given `added` events in one statement, at most
+ * `addedPreviewLimit` each, newest first, keyed by `userId:day`.
+ */
+function addedBooksFor(
+  db: Db,
+  events: { userId: string; day: string }[],
+  dayOf: SQL,
+) {
+  const previews = new Map<
+    string,
+    {
+      id: string;
+      title: string;
+      authors: string[];
+      thumbnailUrl: string | null;
+    }[]
+  >();
+  if (events.length === 0) return previews;
+  const pairs = sql.join(
+    events.map(({ userId, day }) => sql`(${userId}, ${day})`),
+    sql`, `,
+  );
+  const rows = db.all<AddedPreviewRow>(sql`
+    with ranked as (
+      select
+        "book"."created_by" as "userId",
+        ${dayOf} as "day",
+        "book"."id" as "id",
+        "book"."title" as "title",
+        "book"."authors" as "authors",
+        "book"."cover_path" as "coverPath",
+        row_number() over (
+          partition by "book"."created_by", ${dayOf}
+          order by "book"."created_at" desc, "book"."id" desc
+        ) as "rn"
+      from "book"
+      where "book"."created_by" is not null
+        and ("book"."created_by", ${dayOf}) in (values ${pairs})
+    )
+    select "userId", "day", "id", "title", "authors", "coverPath"
+    from ranked
+    where "rn" <= ${addedPreviewLimit}
+    order by "userId", "day", "rn"
+  `);
+  for (const row of rows) {
+    const key = `${row.userId}:${row.day}`;
+    const list = previews.get(key) ?? [];
+    list.push({
+      id: row.id,
+      title: row.title,
+      authors: JSON.parse(row.authors) as string[],
+      thumbnailUrl: coverUrls(row.id, row.coverPath).thumbnailUrl,
+    });
+    previews.set(key, list);
+  }
+  return previews;
+}
+
+/** The total only needs its own statement when a cursor leaves no row to carry it. */
+function countActivity(db: Db, dayOf: SQL) {
+  return (
+    db.get<{ n: number }>(
+      sql`${activityCte(dayOf)} select count(*) as "n" from activity`,
+    )?.n ?? 0
+  );
 }
 
 /**
@@ -1058,11 +1114,7 @@ export function listHouseholdActivity(
     const rank = kindRank[kind];
     after = sql`where ("a"."day", "a"."kind_rank", "a"."id") < (${day}, ${rank}, ${id})`;
   }
-  const total =
-    db.get<{ n: number }>(
-      sql`${activityCte(day)} select count(*) as "n" from activity`,
-    )?.n ?? 0;
-  const rows = db.all<ActivityRow>(sql`
+  const rows = db.all<ActivityRow & { total: number }>(sql`
     ${activityCte(day)}
     select
       "a"."id" as "id",
@@ -1077,7 +1129,8 @@ export function listHouseholdActivity(
       "book"."cover_path" as "coverPath",
       "a"."book_count" as "bookCount",
       "a"."rating" as "rating",
-      "a"."note" as "note"
+      "a"."note" as "note",
+      (select count(*) from activity) as "total"
     from activity as "a"
     inner join "user" on "user"."id" = "a"."user_id"
     left join "book" on "book"."id" = "a"."book_id"
@@ -1086,11 +1139,16 @@ export function listHouseholdActivity(
     limit ${limit + 1}
   `);
   const page = toPage(rows, limit, (row) => [row.day, row.kind, row.id]);
+  const previews = addedBooksFor(
+    db,
+    page.items.filter((row) => row.kind === "added"),
+    day,
+  );
   return {
     items: page.items.map((row) => {
       const books =
         row.kind === "added"
-          ? addedBooksFor(db, row.userId, row.day, day)
+          ? (previews.get(`${row.userId}:${row.day}`) ?? [])
           : [
               {
                 id: row.bookId ?? "",
@@ -1121,7 +1179,7 @@ export function listHouseholdActivity(
       };
     }),
     nextCursor: page.nextCursor,
-    total,
+    total: rows[0]?.total ?? countActivity(db, day),
   };
 }
 
