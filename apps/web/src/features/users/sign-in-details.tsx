@@ -79,12 +79,13 @@ export function PasswordField({
         </div>
         <Button
           variant="secondary"
-          className="shrink-0"
+          aria-label={t("copyPassword")}
+          title={t("copyPassword")}
+          className="w-10 shrink-0 px-0"
           disabled={value === ""}
           onClick={copy}
         >
           <Copy aria-hidden size={16} />
-          {t("copyPassword")}
         </Button>
         <Button variant="secondary" className="shrink-0" onClick={generate}>
           <WandSparkles aria-hidden size={16} />
