@@ -53,6 +53,7 @@ export function FinishDateSheet() {
         label={t("finishDate.date")}
         value={date}
         onChange={setDate}
+        maximumDate={toIsoDate(new Date())}
         disabled={unknown}
       />
       <View style={styles.unknown}>

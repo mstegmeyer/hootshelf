@@ -27,6 +27,8 @@ export function useReadingRefusal() {
         return t("refused.notFinished");
       case "ends_before_start":
         return t("refused.endsBeforeStart");
+      case "day_in_future":
+        return t("common:errors.dayInFuture");
       case "invalid":
         return t("refused.invalid");
       default:

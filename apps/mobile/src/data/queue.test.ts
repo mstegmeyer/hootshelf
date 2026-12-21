@@ -1293,6 +1293,69 @@ describe("refused on the phone", () => {
 
     await expectSynced(h);
   });
+
+  test("refuses a day in the future like the server, and accepts tomorrow in UTC+14", async () => {
+    const h = await setup();
+    const { db, actor, books } = h;
+    const before = tablesOf(db);
+    const refusedCode = (change: () => unknown) => {
+      try {
+        change();
+      } catch (error) {
+        expect(error).toBeInstanceOf(LocalRefusal);
+        return (error as LocalRefusal).code;
+      }
+      return null;
+    };
+    const future = "2099-01-01";
+
+    const res = await h.admin.api.reading.books[":bookId"].progress.$post({
+      param: { bookId: books.dune },
+      json: { date: future, page: 10 },
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      error: { code: "day_in_future" },
+    });
+    expect(
+      refusedCode(() =>
+        logProgress(db, actor, { bookId: books.dune, date: future, page: 10 }),
+      ),
+    ).toBe("day_in_future");
+    expect(
+      refusedCode(() =>
+        finishBook(db, actor, { bookId: books.dune, date: future }),
+      ),
+    ).toBe("day_in_future");
+    expect(
+      refusedCode(() =>
+        setReadingStatus(db, actor, {
+          bookId: books.dune,
+          status: "abandoned",
+          date: future,
+        }),
+      ),
+    ).toBe("day_in_future");
+    expect(
+      logPageReached(db, actor, {
+        bookId: books.dune,
+        date: future,
+        page: 10,
+      }),
+    ).toBeNull();
+    expect(tablesOf(db)).toEqual(before);
+
+    // The earliest time zone is a day ahead of UTC.
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+    expect(
+      refusedCode(() =>
+        finishBook(db, actor, {
+          bookId: books.dune,
+          date: tomorrow.slice(0, 10),
+        }),
+      ),
+    ).toBeNull();
+  });
 });
 
 describe("listening time", () => {
