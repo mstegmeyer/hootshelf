@@ -164,7 +164,7 @@ function CopyRow({
       <View style={rowStyles.actions}>
         {lentLoan ? (
           <RowButton
-            label={t("loans:returnedShort")}
+            label={t("loans:markReturnedShort")}
             accessibilityLabel={t("loans:markReturned")}
             onPress={() =>
               router.push({

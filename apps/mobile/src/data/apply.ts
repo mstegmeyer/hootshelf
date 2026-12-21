@@ -386,12 +386,14 @@ function applyLend(db: LocalDb, { intent, refs }: Of<"lend">) {
  */
 function applyEditLoan(db: LocalDb, { intent, refs }: Of<"editLoan">) {
   const found = db
-    .select({ endedOn: loan.endedOn })
+    .select({ endedOn: loan.endedOn, copyId: loan.copyId })
     .from(loan)
     .where(eq(loan.id, intent.loanId))
     .get();
   if (!found) return;
-  const endedOn = intent.endedOn ?? found.endedOn;
+  const endedOn = intent.endedOn === undefined ? found.endedOn : intent.endedOn;
+  const reopens = found.endedOn !== null && endedOn === null;
+  if (reopens && found.copyId && activeLoan(db, found.copyId)) return;
   if (
     (endedOn !== null && endedOn < intent.startedOn) ||
     (intent.dueOn !== null && intent.dueOn < intent.startedOn)

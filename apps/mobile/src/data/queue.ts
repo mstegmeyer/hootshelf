@@ -1132,7 +1132,8 @@ export function returnLoan(
 
 /**
  * Corrects the person, dates, due day and note of a loan, active or returned,
- * as the web's "Edit loan"; it never reopens a returned loan.
+ * as the web's "Edit loan"; it reopens a returned loan only for an
+ * `endedOn` of null (`reopenLoan`).
  */
 export function editLoan(
   db: LocalDb,
@@ -1141,7 +1142,7 @@ export function editLoan(
     loanId: string;
     contact: ContactInput;
     startedOn: string;
-    endedOn?: string;
+    endedOn?: string | null;
     dueOn: string | null;
     note: string;
   },
@@ -1150,21 +1151,29 @@ export function editLoan(
   const name = "name" in input.contact ? input.contact.name.trim() : null;
   check(
     isDay(input.startedOn) &&
-      (input.endedOn === undefined || isDay(input.endedOn)) &&
+      (input.endedOn == null || isDay(input.endedOn)) &&
       (input.dueOn === null || isDay(input.dueOn)) &&
       (note?.length ?? 0) <= maxLoanNote &&
       (name === null || (name.length > 0 && name.length <= maxContactName)),
   );
   enqueue(db, actor, (tx) => {
     const found = tx
-      .select({ endedOn: loan.endedOn, bookId: book.id, title: book.title })
+      .select({
+        endedOn: loan.endedOn,
+        copyId: loan.copyId,
+        bookId: book.id,
+        title: book.title,
+      })
       .from(loan)
       .innerJoin(book, eq(book.id, loan.bookId))
       .where(eq(loan.id, input.loanId))
       .get();
     if (!found) throw new LocalRefusal("not_found");
     const endedOn = found.endedOn === null ? undefined : input.endedOn;
-    if (endedOn !== undefined && endedOn < input.startedOn) {
+    if (endedOn === null && found.copyId && activeLoan(tx, found.copyId)) {
+      throw new LocalRefusal("copy_lent");
+    }
+    if (endedOn && endedOn < input.startedOn) {
       throw new LocalRefusal("ends_before_start");
     }
     if (input.dueOn !== null && input.dueOn < input.startedOn) {
@@ -1215,6 +1224,24 @@ export function editLoan(
           c.refs.loanId === input.loanId,
       ),
     };
+  });
+}
+
+/** Takes a loan marked returned back to lent out or borrowed, as the web's "Edit loan" clearing the return day. */
+export function reopenLoan(
+  db: LocalDb,
+  actor: Actor,
+  input: { loanId: string },
+) {
+  const found = db.select().from(loan).where(eq(loan.id, input.loanId)).get();
+  if (!found) throw new LocalRefusal("not_found");
+  editLoan(db, actor, {
+    loanId: found.id,
+    contact: { id: found.contactId },
+    startedOn: found.startedOn,
+    endedOn: null,
+    dueOn: found.dueOn,
+    note: found.note ?? "",
   });
 }
 

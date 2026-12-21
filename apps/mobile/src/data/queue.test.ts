@@ -17,6 +17,7 @@ import {
   reapplyWaiting,
   removeBooks,
   removeProgress,
+  reopenLoan,
   returnLoan,
   setReadingStatus,
   setReview,
@@ -32,7 +33,7 @@ import {
   listCurrent,
   listFinished,
 } from "./reading.ts";
-import { queuedChange } from "./schema.ts";
+import { loan, queuedChange } from "./schema.ts";
 import { sync } from "./sync.ts";
 import {
   addAudiobooks,
@@ -650,6 +651,33 @@ describe("chains made offline", () => {
     await expectSynced(h);
     expect(listLoans(h.db, "returned").items[0]).toEqual(
       expect.objectContaining({ id: h.hobbitLoan, endedOn: "2026-11-14" }),
+    );
+  });
+
+  test("a returned loan is reopened, unless its copy was lent out again", async () => {
+    const h = await setup();
+    const open = () =>
+      listLoans(h.db, "lent").items.some((item) => item.id === h.hobbitLoan);
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
+    expect(open()).toBe(false);
+    reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan });
+    expect(open()).toBe(true);
+    await expectSynced(h);
+    expect(open()).toBe(true);
+
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-16" });
+    const hobbitCopy = h.db
+      .select({ copyId: loan.copyId })
+      .from(loan)
+      .where(eq(loan.id, h.hobbitLoan))
+      .get()?.copyId;
+    lendCopy(h.db, h.actor, {
+      copyId: hobbitCopy ?? "",
+      contact: { name: "Nina" },
+      startedOn: "2026-11-17",
+    });
+    expect(() => reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan })).toThrow(
+      new LocalRefusal("copy_lent"),
     );
   });
 
