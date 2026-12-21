@@ -63,6 +63,18 @@ export type AcquisitionFeed = {
 
 const XML_HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n';
 
+// Characters XML 1.0 forbids, plus lone UTF-16 surrogates, which cannot be
+// encoded as UTF-8. Tab, line feed and carriage return are allowed and kept.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching these is the point
+const FORBIDDEN_XML_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g;
+const LONE_SURROGATE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/** Removes what XML 1.0 forbids from a text node or attribute value. */
+export function xmlSafe(value: string): string {
+  return value.replace(FORBIDDEN_XML_CHARS, "").replace(LONE_SURROGATE, "");
+}
+
 function createAtomDoc(withDc: boolean): { doc: Document; root: Element } {
   const impl = new DOMImplementation();
   const doc = impl.createDocument(ATOM_NS, "feed", null);
@@ -84,10 +96,10 @@ function appendText(
   const el = doc.createElementNS(ns, tagName);
   if (attrs) {
     for (const [k, v] of Object.entries(attrs)) {
-      el.setAttribute(k, v);
+      el.setAttribute(k, xmlSafe(v));
     }
   }
-  el.appendChild(doc.createTextNode(value));
+  el.appendChild(doc.createTextNode(xmlSafe(value)));
   parent.appendChild(el);
   return el;
 }
@@ -99,7 +111,7 @@ function appendLink(
 ): Element {
   const link = doc.createElementNS(ATOM_NS, "link");
   for (const [k, v] of Object.entries(attrs)) {
-    link.setAttribute(k, v);
+    link.setAttribute(k, xmlSafe(v));
   }
   parent.appendChild(link);
   return link;
@@ -247,8 +259,8 @@ export function serializeOpenSearch(): string {
   appendText(doc, root, OPENSEARCH_NS, "OutputEncoding", "UTF-8");
 
   const url = doc.createElementNS(OPENSEARCH_NS, "Url");
-  url.setAttribute("type", OPDS_ACQ_TYPE);
-  url.setAttribute("template", "/opds/search?q={searchTerms}");
+  url.setAttribute("type", xmlSafe(OPDS_ACQ_TYPE));
+  url.setAttribute("template", xmlSafe("/opds/search?q={searchTerms}"));
   root.appendChild(url);
 
   return serialize(doc);
