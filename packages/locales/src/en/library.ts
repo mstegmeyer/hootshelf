@@ -65,7 +65,7 @@ const library = {
   noLocation: "No location",
   readingProgress: "Reading · {{progress}}%",
   shown: "{{shown}} of {{total}} shown",
-  moreOnScroll: "more load as you scroll",
+  loadMore: "Load more",
   empty: "Your library is empty.",
   emptyHow:
     "Type an ISBN, search by title, or scan barcodes with the phone app.",
