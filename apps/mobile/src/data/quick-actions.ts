@@ -78,7 +78,7 @@ export function quickActionTargets(db: LocalDb): QuickActionTargets {
   return { listening, reading };
 }
 
-function fileRouteUrl(
+export function fileRouteUrl(
   route: "player" | "read",
   target: Pick<QuickActionTarget, "bookId" | "fileId">,
 ) {

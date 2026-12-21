@@ -19,6 +19,7 @@ import {
   withSettingsGradle,
   withXcodeProject,
 } from "expo/config-plugins";
+import { withHomeWidget } from "./modules/home-widget/plugin.ts";
 import { darkColors, lightColors } from "./src/theme.ts";
 
 /**
@@ -987,18 +988,20 @@ const config: ExpoConfig = {
 
 const accent = { light: lightColors.accent, dark: darkColors.accent };
 
-export default withShareExtensionIOS(
-  withShareTargetAndroid(
-    withAndroidAuto(
-      withCarPlay(
-        withReadiumPods(
-          withReadiumAndroid(
-            withPhonePortraitLock(
-              withAccentTheme(
-                withCleartextTraffic(
-                  withDownloadsOutOfBackup(withAccentColor(config, accent)),
+export default withHomeWidget(
+  withShareExtensionIOS(
+    withShareTargetAndroid(
+      withAndroidAuto(
+        withCarPlay(
+          withReadiumPods(
+            withReadiumAndroid(
+              withPhonePortraitLock(
+                withAccentTheme(
+                  withCleartextTraffic(
+                    withDownloadsOutOfBackup(withAccentColor(config, accent)),
+                  ),
+                  accent,
                 ),
-                accent,
               ),
             ),
           ),

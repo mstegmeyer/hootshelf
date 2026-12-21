@@ -18,6 +18,7 @@ import { syncQuickActions } from "../quick-actions/quick-actions.ts";
 import { sendPositions } from "../reading/tracking.ts";
 import { readerColumns } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
+import { syncWidget } from "../widget/widget.ts";
 import {
   BackTo,
   CapsuleRow,
@@ -108,6 +109,7 @@ export function ReaderScreen() {
       if (sessionId.current) closeReaderSession(sessionId.current);
       sendPositions();
       syncQuickActions();
+      syncWidget();
     };
   }, [opened]);
   useEffect(() => {
@@ -115,6 +117,7 @@ export function ReaderScreen() {
       if (state === "background") {
         sendPositions();
         syncQuickActions();
+        syncWidget();
       }
     });
     return () => listener.remove();

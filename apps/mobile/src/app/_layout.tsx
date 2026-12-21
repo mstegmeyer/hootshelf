@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import "../i18n.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -15,6 +16,7 @@ import {
   useSession,
 } from "../features/session/session.ts";
 import { ActionMenuHost } from "../features/shell/action-menu-host";
+import { syncWidget } from "../features/widget/widget.ts";
 import { darkColors, fonts } from "../theme.ts";
 import { themed, useIsDark, useThemed } from "../use-colors.ts";
 
@@ -96,6 +98,12 @@ export const unstable_settings = {
 export default function RootLayout() {
   const signedIn = isSignedIn(useSession());
   useQuickActionsSync(signedIn);
+  // On launch, so that the widget follows an update of the app or its
+  // language and is empty while signed out; signing in and out reach it
+  // through the session.
+  useEffect(() => {
+    syncWidget();
+  }, []);
   const dark = useIsDark();
   const { navigation, changeSheet, modal, playerSheet, screen, surface } =
     useThemed(themedOptions);

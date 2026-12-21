@@ -36,6 +36,7 @@ import {
   onSessionChange,
   onSessionReset,
 } from "../session/session.ts";
+import { syncWidget } from "../widget/widget.ts";
 import {
   createEngine,
   type Engine,
@@ -119,6 +120,7 @@ function flush(s: PlayerSession, time: number) {
   sendLogged();
   sendPositions();
   syncQuickActions();
+  syncWidget();
 }
 
 function loadTrack(time: number, play: boolean) {
@@ -335,6 +337,7 @@ export function closePlayer() {
   stopPlayer(true);
   forgetOpenPlayer(localDb);
   syncQuickActions();
+  syncWidget();
 }
 
 function stopPlayer(keepPlace: boolean) {

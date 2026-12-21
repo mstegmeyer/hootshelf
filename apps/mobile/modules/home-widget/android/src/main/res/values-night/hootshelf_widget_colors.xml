@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="hootshelf_widget_ground">#121413</color>
+  <color name="hootshelf_widget_ink">#ecefec</color>
+  <color name="hootshelf_widget_ink_muted">#a3aba5</color>
+  <color name="hootshelf_widget_accent">#5fbf9b</color>
+  <color name="hootshelf_widget_track">#2b302d</color>
+  <color name="hootshelf_widget_placeholder">#1f3a30</color>
+</resources>

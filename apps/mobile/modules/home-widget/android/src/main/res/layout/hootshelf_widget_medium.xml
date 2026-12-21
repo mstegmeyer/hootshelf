@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ids are shared with the other size: ReadingWidget.kt draws both. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/hootshelf_widget_background"
+  android:padding="12dp">
+  <LinearLayout
+    android:id="@+id/hootshelf_widget_books"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+    <LinearLayout
+      android:id="@+id/hootshelf_widget_row0"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+      <FrameLayout
+        android:layout_width="28dp"
+        android:layout_height="42dp">
+        <ImageView
+          android:id="@+id/hootshelf_widget_cover0"
+          android:layout_width="match_parent"
+          android:layout_height="match_parent"
+          android:importantForAccessibility="no"
+          android:scaleType="centerCrop"
+          android:visibility="gone" />
+        <ImageView
+          android:id="@+id/hootshelf_widget_placeholder0"
+          android:importantForAccessibility="no"
+          android:layout_width="match_parent"
+          android:layout_height="match_parent"
+          android:background="@drawable/hootshelf_widget_placeholder" />
+      </FrameLayout>
+      <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+          android:id="@+id/hootshelf_widget_title0"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:fontFamily="serif"
+          android:maxLines="1"
+          android:textColor="@color/hootshelf_widget_ink"
+          android:textSize="14sp"
+          android:textStyle="bold" />
+        <TextView
+          android:id="@+id/hootshelf_widget_progress0"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="1dp"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/hootshelf_widget_ink_muted"
+          android:textSize="12sp" />
+        <ProgressBar
+          android:id="@+id/hootshelf_widget_bar0"
+          style="@android:style/Widget.ProgressBar.Horizontal"
+          android:layout_width="match_parent"
+          android:layout_height="4dp"
+          android:layout_marginTop="4dp"
+          android:max="1000"
+          android:progressDrawable="@drawable/hootshelf_widget_bar" />
+      </LinearLayout>
+    </LinearLayout>
+    <LinearLayout
+      android:id="@+id/hootshelf_widget_row1"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+      <FrameLayout
+        android:layout_width="28dp"
+        android:layout_height="42dp">
+        <ImageView
+          android:id="@+id/hootshelf_widget_cover1"
+          android:layout_width="match_parent"
+          android:layout_height="match_parent"
+          android:importantForAccessibility="no"
+          android:scaleType="centerCrop"
+          android:visibility="gone" />
+        <ImageView
+          android:id="@+id/hootshelf_widget_placeholder1"
+          android:importantForAccessibility="no"
+          android:layout_width="match_parent"
+          android:layout_height="match_parent"
+          android:background="@drawable/hootshelf_widget_placeholder" />
+      </FrameLayout>
+      <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+          android:id="@+id/hootshelf_widget_title1"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:fontFamily="serif"
+          android:maxLines="1"
+          android:textColor="@color/hootshelf_widget_ink"
+          android:textSize="14sp"
+          android:textStyle="bold" />
+        <TextView
+          android:id="@+id/hootshelf_widget_progress1"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="1dp"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/hootshelf_widget_ink_muted"
+          android:textSize="12sp" />
+        <ProgressBar
+          android:id="@+id/hootshelf_widget_bar1"
+          style="@android:style/Widget.ProgressBar.Horizontal"
+          android:layout_width="match_parent"
+          android:layout_height="4dp"
+          android:layout_marginTop="4dp"
+          android:max="1000"
+          android:progressDrawable="@drawable/hootshelf_widget_bar" />
+      </LinearLayout>
+    </LinearLayout>
+    <LinearLayout
+      android:id="@+id/hootshelf_widget_row2"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+      <FrameLayout
+        android:layout_width="28dp"
+        android:layout_height="42dp">
+        <ImageView
+          android:id="@+id/hootshelf_widget_cover2"
+          android:layout_width="match_parent"
+          android:layout_height="match_parent"
+          android:importantForAccessibility="no"
+          android:scaleType="centerCrop"
+          android:visibility="gone" />
+        <ImageView
+          android:id="@+id/hootshelf_widget_placeholder2"
+          android:importantForAccessibility="no"
+          android:layout_width="match_parent"
+          android:layout_height="match_parent"
+          android:background="@drawable/hootshelf_widget_placeholder" />
+      </FrameLayout>
+      <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+          android:id="@+id/hootshelf_widget_title2"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:fontFamily="serif"
+          android:maxLines="1"
+          android:textColor="@color/hootshelf_widget_ink"
+          android:textSize="14sp"
+          android:textStyle="bold" />
+        <TextView
+          android:id="@+id/hootshelf_widget_progress2"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="1dp"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/hootshelf_widget_ink_muted"
+          android:textSize="12sp" />
+        <ProgressBar
+          android:id="@+id/hootshelf_widget_bar2"
+          style="@android:style/Widget.ProgressBar.Horizontal"
+          android:layout_width="match_parent"
+          android:layout_height="4dp"
+          android:layout_marginTop="4dp"
+          android:max="1000"
+          android:progressDrawable="@drawable/hootshelf_widget_bar" />
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+  <TextView
+    android:id="@+id/hootshelf_widget_empty"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:text="@string/hootshelf_widget_signed_out"
+    android:textColor="@color/hootshelf_widget_ink_muted"
+    android:textSize="14sp"
+    android:visibility="gone" />
+</FrameLayout>
