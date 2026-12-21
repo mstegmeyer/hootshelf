@@ -199,7 +199,7 @@ function ActivityHeadline({ event }: { event: HouseholdActivityEvent }) {
           ? "household.activity.ownAddedMany"
           : "household.activity.addedMany";
     return (
-      <Text style={styles.headline}>
+      <Text numberOfLines={3} ellipsizeMode="tail" style={styles.headline}>
         <Trans
           ns="reading"
           i18nKey={i18nKey}
@@ -221,7 +221,7 @@ function ActivityHeadline({ event }: { event: HouseholdActivityEvent }) {
 
   const i18nKey = singleKeys[event.kind][event.own ? "own" : "other"];
   return (
-    <Text style={styles.headline}>
+    <Text numberOfLines={3} ellipsizeMode="tail" style={styles.headline}>
       <Trans
         ns="reading"
         i18nKey={i18nKey}
@@ -414,7 +414,7 @@ const themedStyles = themed((colors) =>
     headerLeft: {
       flex: 1,
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "flex-start",
       gap: 10,
       minWidth: 0,
     },
