@@ -103,6 +103,14 @@ export {
   sleepFor,
 } from "./sleep-timer.ts";
 export {
+  dayIn,
+  isTimeZone,
+  localTimeZone,
+  type ZoneShift,
+  zoneOffset,
+  zoneShifts,
+} from "./time-zone.ts";
+export {
   chapterAt,
   opensAt,
   type Timeline,

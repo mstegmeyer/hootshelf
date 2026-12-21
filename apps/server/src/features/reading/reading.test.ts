@@ -1774,6 +1774,67 @@ describe("household activity", () => {
     expect(bad.status).toBe(400);
   });
 
+  it("groups added books by the day in the client's time zone", async () => {
+    const clock = testClock(Date.UTC(2026, 0, 10, 0, 30));
+    const app = createTestApp({}, { clock });
+    const token = await app.setupAdmin();
+    const call = async (path: string, body?: unknown) => {
+      const res = await app.request(`/api/v1${path}`, {
+        method: body ? "POST" : "GET",
+        token,
+        body,
+      });
+      return { status: res.status, body: await res.json() };
+    };
+    // 23:30 on 9 January in the Azores (UTC-1 in winter).
+    await call("/books", { title: "Late", copy: {} });
+    // 01:30 on 10 January there.
+    clock.set(Date.UTC(2026, 0, 10, 2, 30));
+    await call("/books", { title: "Early", copy: {} });
+    // 00:30 on 10 July there, in summer time (UTC+0): a fixed winter
+    // offset would put it on 9 July.
+    clock.set(Date.UTC(2026, 6, 10, 0, 30));
+    await call("/books", { title: "Summer", copy: {} });
+
+    const added = (query: string) =>
+      call(`/reading/household/activity${query}`).then(({ body }) =>
+        (
+          body.items as Array<{
+            id: string;
+            day: string;
+            books: { title: string }[];
+          }>
+        ).map((e) => [e.day, e.books.map((b) => b.title)]),
+      );
+
+    expect(await added("")).toEqual([
+      ["2026-07-10", ["Summer"]],
+      ["2026-01-10", ["Early", "Late"]],
+    ]);
+    expect(await added("?timeZone=Atlantic/Azores")).toEqual([
+      ["2026-07-10", ["Summer"]],
+      ["2026-01-10", ["Early"]],
+      ["2026-01-09", ["Late"]],
+    ]);
+
+    const paged = await call(
+      "/reading/household/activity?timeZone=Atlantic/Azores&limit=2",
+    );
+    expect(paged.body.total).toBe(3);
+    const rest = await call(
+      `/reading/household/activity?timeZone=Atlantic/Azores&limit=2&cursor=${paged.body.nextCursor}`,
+    );
+    expect(rest.body.items.map((e: { day: string }) => e.day)).toEqual([
+      "2026-01-09",
+    ]);
+
+    const unknown = await call(
+      "/reading/household/activity?timeZone=Mars/Base",
+    );
+    expect(unknown.status).toBe(400);
+    expect(unknown.body.error.code).toBe("validation_failed");
+  });
+
   it("lists other household members' currently reading books", async () => {
     const { addBook, addMember, setStatus, call } = await setup();
     const ben = await addMember("Ben", "ben@example.com");

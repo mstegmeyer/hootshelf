@@ -1,3 +1,4 @@
+import { localTimeZone } from "@hootshelf/core";
 import {
   useMutation,
   useQuery,
@@ -301,7 +302,9 @@ function ImportAndExport() {
         </div>
         <div className="flex flex-wrap gap-2">
           <a
-            href="/api/v1/export/library.csv"
+            href={api.export["library.csv"].$path({
+              query: { timeZone: localTimeZone() },
+            })}
             download
             className={buttonVariants({ variant: "secondary" })}
           >
@@ -309,7 +312,9 @@ function ImportAndExport() {
             {t("export:library.download")}
           </a>
           <a
-            href="/api/v1/export/reading.csv"
+            href={api.export["reading.csv"].$path({
+              query: { timeZone: localTimeZone() },
+            })}
             download
             className={buttonVariants({ variant: "secondary" })}
           >

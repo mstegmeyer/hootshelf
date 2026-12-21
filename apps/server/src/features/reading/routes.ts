@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { maxDuration, maxPages, maxReviewNote } from "@hootshelf/core";
-import { errors, json } from "../../api/openapi.ts";
+import { errors, json, TimeZone } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
 import { readingStatuses } from "../../db/schema.ts";
@@ -539,8 +539,10 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Recent household reading activity",
       description:
-        "Started, finished, abandoned and added events across the household, newest first. Includes the signed-in user's own events (`own: true`).",
-      request: { query: PaginationQuery },
+        "Started, finished, abandoned and added events across the household, newest first. Includes the signed-in user's own events (`own: true`). Books one person added are grouped by the day they were added in `timeZone` (UTC without it); an unknown zone is 400 `validation_failed`.",
+      request: {
+        query: PaginationQuery.extend({ timeZone: TimeZone.optional() }),
+      },
       responses: {
         200: json(HouseholdActivityPage, "Newest first"),
         ...errors,

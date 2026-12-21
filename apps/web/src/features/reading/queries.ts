@@ -1,3 +1,4 @@
+import { localTimeZone } from "@hootshelf/core";
 import {
   infiniteQueryOptions,
   type QueryClient,
@@ -82,7 +83,11 @@ export const householdActivityQuery = pages(
   (cursor) =>
     unwrap(
       api.reading.household.activity.$get({
-        query: { cursor, limit: String(activityPageSize) },
+        query: {
+          cursor,
+          limit: String(activityPageSize),
+          timeZone: localTimeZone(),
+        },
       }),
     ),
 );

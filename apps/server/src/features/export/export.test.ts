@@ -248,6 +248,68 @@ describe("export", () => {
     ]);
   });
 
+  it("dates the Added column and the file names in the client's time zone", async () => {
+    // 23:30 on 31 December 2025 in the Azores (UTC-1 in winter).
+    const clock = testClock(Date.UTC(2026, 0, 1, 0, 30));
+    const { db, request, setupAdmin } = createTestApp(undefined, { clock });
+    const token = await setupAdmin();
+    const add = (title: string, createdAt: number) => {
+      const row = db
+        .insert(book)
+        .values({
+          title,
+          foldedTitle: title.toLowerCase(),
+          createdAt,
+          updatedAt: createdAt,
+        })
+        .returning()
+        .get();
+      db.insert(copy)
+        .values({ bookId: row.id, format: "paperback", createdAt })
+        .run();
+    };
+    // 23:30 on 9 January there.
+    add("A winter evening", Date.UTC(2026, 0, 10, 0, 30));
+    // 00:30 on 10 July there, in summer time (UTC+0).
+    add("B summer night", Date.UTC(2026, 6, 10, 0, 30));
+
+    const added = async (query: string) => {
+      const res = await request(`/api/v1/export/library.csv${query}`, {
+        token,
+      });
+      expect(res.status).toBe(200);
+      const rows = parseCsv((await readCsvResponse(res)).text);
+      return {
+        file: res.headers.get("content-disposition"),
+        days: rows.slice(1).map((row) => row.at(-1)),
+      };
+    };
+
+    expect(await added("")).toEqual({
+      file: 'attachment; filename="hootshelf-library-2026-01-01.csv"',
+      days: ["2026-01-10", "2026-07-10"],
+    });
+    expect(await added("?timeZone=Atlantic/Azores")).toEqual({
+      file: 'attachment; filename="hootshelf-library-2025-12-31.csv"',
+      days: ["2026-01-09", "2026-07-10"],
+    });
+
+    const readingRes = await request(
+      "/api/v1/export/reading.csv?timeZone=Atlantic/Azores",
+      { token },
+    );
+    expect(readingRes.headers.get("content-disposition")).toBe(
+      'attachment; filename="hootshelf-reading-2025-12-31.csv"',
+    );
+
+    const unknown = await request(
+      "/api/v1/export/library.csv?timeZone=Mars/Base",
+      { token },
+    );
+    expect(unknown.status).toBe(400);
+    expect((await unknown.json()).error.code).toBe("validation_failed");
+  });
+
   it("quotes commas, double quotes, and line breaks per RFC 4180", async () => {
     const { db, request, setupAdmin } = createTestApp();
     const token = await setupAdmin();

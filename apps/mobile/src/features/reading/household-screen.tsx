@@ -1,4 +1,4 @@
-import { fromIsoDate } from "@hootshelf/core";
+import { fromIsoDate, localTimeZone } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -77,7 +77,7 @@ function HouseholdFeed() {
     listHouseholdCurrent(db, userId),
   );
   const { items: allEvents } = useLocalData((db) =>
-    listHouseholdActivity(db, userId),
+    listHouseholdActivity(db, userId, localTimeZone()),
   );
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const { refreshing, onRefresh } = usePullToRefresh();

@@ -1,4 +1,4 @@
-import { clock as formatClock } from "@hootshelf/core";
+import { dayIn, clock as formatClock } from "@hootshelf/core";
 import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Clock } from "../../clock.ts";
 import type { Db } from "../../db/client.ts";
@@ -64,19 +64,17 @@ function toCsv(header: readonly string[], rows: string[][]): string {
   return `${UTF8_BOM}${lines.join("\r\n")}\r\n`;
 }
 
-function isoDateFromMs(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
-}
-
-export function exportDate(clock: Clock): string {
-  return isoDateFromMs(clock.now());
+/** Today in the client's time zone (UTC without one), for the file name. */
+export function exportDate(clock: Clock, timeZone?: string): string {
+  return dayIn(clock.now(), timeZone);
 }
 
 /**
  * Exports the household's catalogue as UTF-8 CSV with BOM: one row per
- * physical copy and one row per e-book or audiobook file.
+ * physical copy and one row per e-book or audiobook file, dated in the
+ * client's time zone (UTC without one).
  */
-export function exportLibraryCsv(db: Db): string {
+export function exportLibraryCsv(db: Db, timeZone?: string): string {
   const paths = locationPaths(db);
 
   const genresById = new Map<string, string>(
@@ -180,7 +178,7 @@ export function exportLibraryCsv(db: Db): string {
     neutralFormula(
       item.kind === 0 ? (lentToByCopy.get(item.itemId) ?? "") : "",
     ),
-    isoDateFromMs(item.createdAt),
+    dayIn(item.createdAt, timeZone),
   ]);
 
   return toCsv(libraryHeader, rows);

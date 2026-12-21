@@ -291,6 +291,18 @@ describe("reading parity", () => {
     const server = createTestApp();
     const library = await buildLibrary(server);
     await addReadingCases(server, library);
+    // Books added around midnight in the Azores (UTC-1 in winter, UTC+0 in
+    // summer): 23:30 on 9 January, 00:30 on 10 January and 00:30 on 10 July.
+    server.db.$client
+      .prepare(
+        `update "book" set "created_at" = case "rowid" % 3
+          when 0 then ? when 1 then ? else ? end`,
+      )
+      .run(
+        Date.UTC(2026, 0, 10, 0, 30),
+        Date.UTC(2026, 0, 10, 1, 30),
+        Date.UTC(2026, 6, 10, 0, 30),
+      );
     const db = localCopy();
     await pullInto(db, library.admin.api);
     const { admin, member } = library;
@@ -303,6 +315,17 @@ describe("reading parity", () => {
       expect(listHouseholdActivity(db, user.id)).toEqual(
         await allPages((cursor) =>
           ok(reading.household.activity.$get({ query: { cursor, limit } })),
+        ),
+      );
+      // Atlantic/Azores is UTC-1 in winter and UTC+0 in summer.
+      const timeZone = "Atlantic/Azores";
+      expect(listHouseholdActivity(db, user.id, timeZone)).toEqual(
+        await allPages((cursor) =>
+          ok(
+            reading.household.activity.$get({
+              query: { cursor, limit, timeZone },
+            }),
+          ),
         ),
       );
     }
@@ -335,6 +358,7 @@ describe("reading at the size of a real household", () => {
       (db: LocalDb) => getMyReading(db, "user-1", "book-3"),
       (db: LocalDb) => householdReading(db, "user-1", "book-3"),
       (db: LocalDb) => listHouseholdActivity(db, "user-1"),
+      (db: LocalDb) => listHouseholdActivity(db, "user-1", "Europe/Berlin"),
       (db: LocalDb) => listHouseholdCurrent(db, "user-1"),
     ];
     for (const query of queries) {

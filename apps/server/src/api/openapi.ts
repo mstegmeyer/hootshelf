@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { isTimeZone } from "@hootshelf/core";
 import { maxBodyBytes } from "./body-limit.ts";
 import { errorCodes } from "./errors.ts";
 
@@ -62,6 +63,16 @@ export const catalogueErrors = {
   502: json(ErrorSchema, "No metadata source could be reached"),
 } as const;
 
+/** The client's IANA time zone, for routes that date timestamps in its calendar. */
+export const TimeZone = z
+  .string()
+  .refine(isTimeZone, "Unknown time zone")
+  .openapi({
+    description:
+      "The client's IANA time zone, such as `Europe/Berlin`, to date timestamps in its calendar; UTC without it",
+    example: "Europe/Berlin",
+  });
+
 /** The conventions every route follows, as the description of `openapi.json`. */
 export const apiDescription = `## Errors
 
@@ -69,7 +80,7 @@ Every error is \`{ "error": { "code": …, "message": … } }\`. \`code\` is one
 
 ## Days
 
-Timestamps are integer milliseconds. A day is \`YYYY-MM-DD\` in the calendar of the person making the change. The server keeps no "today" of its own, since it may run in another time zone than the household: a request that records a day sends it, and the statistics take the client's \`today\`.
+Timestamps are integer milliseconds. A day is \`YYYY-MM-DD\` in the calendar of the person making the change. The server keeps no "today" of its own, since it may run in another time zone than the household: a request that records a day sends it, and the statistics take the client's \`today\`. Where the server dates a timestamp itself (books added in the household activity, the CSV export), the client sends its IANA \`timeZone\`; without it the day is UTC's.
 
 ## Adding books
 
