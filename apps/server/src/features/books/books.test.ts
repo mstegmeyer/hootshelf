@@ -971,7 +971,8 @@ describe("changing several books at once", () => {
 
   it("sets and clears the genre of several books", async () => {
     const { call, addBook, titles } = await setup();
-    const crime = (await call("/genres", "POST", { name: "Crime" })).body as {
+    const crime = (await call("/genres", "POST", { name: "Whodunit" }))
+      .body as {
       id: string;
     };
     const one = await addBook({ title: "One" });
@@ -998,7 +999,8 @@ describe("changing several books at once", () => {
 
   it("answers 404 for an unknown book or genre and changes nothing", async () => {
     const { call, addBook, titles } = await setup();
-    const crime = (await call("/genres", "POST", { name: "Crime" })).body as {
+    const crime = (await call("/genres", "POST", { name: "Whodunit" }))
+      .body as {
       id: string;
     };
     const one = await addBook({ title: "One" });
