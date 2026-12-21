@@ -189,6 +189,7 @@ function FilterList({
           placeholderTextColor={colors.control}
           value={text}
           onChangeText={setText}
+          autoCapitalize="none"
           autoCorrect={false}
           style={styles.search}
         />

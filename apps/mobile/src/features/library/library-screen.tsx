@@ -129,6 +129,7 @@ function LibraryGrid() {
       <Stack.SearchBar
         ref={searchBar}
         placeholder={t("searchPlaceholder")}
+        autoCapitalize="none"
         // Android paints the field in its own colours: white typed text that
         // vanishes on the light field, and a dim hint and icons. iOS already
         // reads its own text colour in both appearances, so it keeps that.
