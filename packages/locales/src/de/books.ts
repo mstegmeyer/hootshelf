@@ -8,7 +8,7 @@ export default {
     authorsHint: "Mehrere durch Kommas trennen",
     pages: "Seiten",
     year: "Jahr",
-    pagesInvalid: "Mindestens 1 Seite",
+    pagesInvalid: "Zwischen 1 und 100.000 Seiten eingeben",
     yearInvalid: "Das Jahr darf höchstens das nächste Jahr sein",
     language: "Sprache",
     languageNone: "Keine Angabe",
