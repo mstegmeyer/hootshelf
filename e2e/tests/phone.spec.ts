@@ -1,6 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
-import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
+import {
+  createMember,
+  expect,
+  openAccountMenu,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 import { setStatus } from "../reading.ts";
 
 // What the iPhone needs from the layout, as far as a browser shows it. The
@@ -157,6 +163,20 @@ test("the account menu leads to the locations", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/locations$/);
   await expect(page.getByRole("heading", { name: "Locations" })).toBeVisible();
+});
+
+test("the account menu on a book page leads to the household", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createMember(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Household" }).click();
+
+  await expect(page).toHaveURL(/\/household$/);
 });
 
 test("the genres page and the genre and format selects fit in German", async ({
