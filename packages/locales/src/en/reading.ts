@@ -65,8 +65,33 @@ const reading = {
   },
   household: {
     title: "Household",
+    subtitle: "What everyone in the household has been reading",
     readOn: "Read, finished {{month}}",
     readingSince: "Reading since {{date}}",
+    readingNow: "Reading now",
+    recentActivity: "Recent activity",
+    empty: "No household reading activity yet.",
+    showMore: "Show more",
+    activity: {
+      started: "{{name}} started <1>{{title}}</1>",
+      finished: "{{name}} finished <1>{{title}}</1>",
+      abandoned: "{{name}} abandoned <1>{{title}}</1>",
+      added: "{{name}} added <1>{{title}}</1>",
+      addedTwo: "{{name}} added <1>{{first}}</1> and <2>{{second}}</2>",
+      addedMany_one:
+        "{{name}} added <1>{{first}}</1>, <2>{{second}}</2> and {{count}} more book",
+      addedMany_other:
+        "{{name}} added <1>{{first}}</1>, <2>{{second}}</2> and {{count}} more books",
+      ownStarted: "You started <1>{{title}}</1>",
+      ownFinished: "You finished <1>{{title}}</1>",
+      ownAbandoned: "You abandoned <1>{{title}}</1>",
+      ownAdded: "You added <1>{{title}}</1>",
+      ownAddedTwo: "You added <1>{{first}}</1> and <2>{{second}}</2>",
+      ownAddedMany_one:
+        "You added <1>{{first}}</1>, <2>{{second}}</2> and {{count}} more book",
+      ownAddedMany_other:
+        "You added <1>{{first}}</1>, <2>{{second}}</2> and {{count}} more books",
+    },
   },
   progress: {
     title: "Update progress",

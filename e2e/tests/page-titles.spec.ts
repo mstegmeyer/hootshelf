@@ -10,6 +10,7 @@ test("each signed-in page names itself in the document title", async ({
 
   for (const [path, title] of [
     ["/reading", "Reading · Hootshelf"],
+    ["/household", "Household · Hootshelf"],
     ["/statistics", "Statistics · Hootshelf"],
     ["/loans", "Loans · Hootshelf"],
     ["/locations", "Locations · Hootshelf"],

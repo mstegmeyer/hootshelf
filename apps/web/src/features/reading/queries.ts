@@ -75,6 +75,27 @@ export const abandonedQuery = pages(queryKeys.reading.abandoned(), (cursor) =>
   ),
 );
 
+const activityPageSize = 10;
+
+export const householdActivityQuery = pages(
+  queryKeys.reading.householdActivity(),
+  (cursor) =>
+    unwrap(
+      api.reading.household.activity.$get({
+        query: { cursor, limit: String(activityPageSize) },
+      }),
+    ),
+);
+
+export const householdCurrentQuery = queryOptions({
+  queryKey: queryKeys.reading.householdCurrent(),
+  queryFn: () => unwrap(api.reading.household.current.$get()),
+});
+
+export type HouseholdActivityEvent = Awaited<
+  ReturnType<NonNullable<typeof householdActivityQuery.queryFn>>
+>["items"][number];
+
 /** Refreshes everything that shows reading status, progress or figures. */
 export const refreshReading = (queryClient: QueryClient) =>
   invalidate(queryClient, "reading");

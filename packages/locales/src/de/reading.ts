@@ -67,8 +67,34 @@ export default {
   },
   household: {
     title: "Haushalt",
+    subtitle: "Was alle im Haushalt lesen und gelesen haben",
     readOn: "Gelesen, beendet im {{month}}",
     readingSince: "Liest seit {{date}}",
+    readingNow: "Gerade am Lesen",
+    recentActivity: "Letzte Aktivitäten",
+    empty: "Noch keine Leseaktivität im Haushalt.",
+    showMore: "Mehr anzeigen",
+    activity: {
+      started: "{{name}} hat <1>{{title}}</1> begonnen",
+      finished: "{{name}} hat <1>{{title}}</1> beendet",
+      abandoned: "{{name}} hat <1>{{title}}</1> abgebrochen",
+      added: "{{name}} hat <1>{{title}}</1> hinzugefügt",
+      addedTwo:
+        "{{name}} hat <1>{{first}}</1> und <2>{{second}}</2> hinzugefügt",
+      addedMany_one:
+        "{{name}} hat <1>{{first}}</1>, <2>{{second}}</2> und {{count}} weiteres Buch hinzugefügt",
+      addedMany_other:
+        "{{name}} hat <1>{{first}}</1>, <2>{{second}}</2> und {{count}} weitere Bücher hinzugefügt",
+      ownStarted: "Du hast <1>{{title}}</1> begonnen",
+      ownFinished: "Du hast <1>{{title}}</1> beendet",
+      ownAbandoned: "Du hast <1>{{title}}</1> abgebrochen",
+      ownAdded: "Du hast <1>{{title}}</1> hinzugefügt",
+      ownAddedTwo: "Du hast <1>{{first}}</1> und <2>{{second}}</2> hinzugefügt",
+      ownAddedMany_one:
+        "Du hast <1>{{first}}</1>, <2>{{second}}</2> und {{count}} weiteres Buch hinzugefügt",
+      ownAddedMany_other:
+        "Du hast <1>{{first}}</1>, <2>{{second}}</2> und {{count}} weitere Bücher hinzugefügt",
+    },
   },
   progress: {
     title: "Fortschritt eintragen",
