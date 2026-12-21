@@ -1,6 +1,6 @@
 import { listeningChart, perDayDisplay, toIsoDate } from "@hootshelf/core";
-import { router, Stack } from "expo-router";
-import { useState } from "react";
+import { router, Stack, useFocusEffect, useNavigation } from "expo-router";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pressable,
@@ -58,6 +58,19 @@ function StatisticsPage() {
   const todayIso = toIsoDate(today);
   const thisYear = today.getFullYear();
   const [year, setYear] = useState(thisYear);
+  // The tab stays mounted, so a year picked here would otherwise outlive the
+  // visit. Only leaving the tab ends it: a sheet or a pushed page blurs this
+  // screen too, but the tab stays the chosen one.
+  const navigation = useNavigation();
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        const tabs = navigation.getParent()?.getState();
+        if (tabs?.routes[tabs.index]?.name !== "statistics") setYear(thisYear);
+      },
+      [navigation, thisYear],
+    ),
+  );
   const [chosen, setChosen] = useState<string>();
   const members = useLocalData(listMembers).items;
   const who = chosen ?? userId ?? household;
