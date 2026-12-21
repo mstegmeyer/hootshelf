@@ -14,6 +14,7 @@ const audiobooks = {
     text: "Its files are deleted from the audiobook folder.",
     last: "Its files are deleted from the audiobook folder. It is the book's last copy or file, so the book leaves the library; if nobody has read or borrowed it, it is deleted.",
     submit: "Remove",
+    fromLibrary: "Delete from library",
   },
   add: {
     title: "Add an audiobook",

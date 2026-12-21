@@ -180,7 +180,7 @@ export function EbookRow({
       [
         { text: t("common:form.cancel"), style: "cancel" },
         {
-          text: t("ebook.removeSubmit"),
+          text: t("ebook.removeFromLibrary"),
           style: "destructive",
           onPress: () => remove.mutate(),
         },
@@ -225,7 +225,7 @@ export function EbookRow({
           onPress: upload.choose,
         },
         {
-          label: t("ebook.removeSubmit"),
+          label: t("ebook.removeFromLibrary"),
           destructive: true,
           disabled: !reachable || remove.isPending,
           onPress: confirmRemove,

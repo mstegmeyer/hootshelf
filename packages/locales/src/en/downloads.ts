@@ -1,6 +1,6 @@
 const downloads = {
   download: "Download",
-  remove: "Remove download",
+  remove: "Remove from this device",
   share: "Share…",
   openWith: "Open with…",
   fileMenu: "More for the {{format}} file",
