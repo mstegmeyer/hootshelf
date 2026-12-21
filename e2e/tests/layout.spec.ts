@@ -1,6 +1,13 @@
 import type { Page } from "@playwright/test";
-import { createBook } from "../catalogue.ts";
-import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
+import { createBook, importAudiobook } from "../catalogue.ts";
+import {
+  createMember,
+  expect,
+  openAccountMenu,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
+import { createContact, daysAgo, lendCopy, returnLoan } from "../loans.ts";
 import { finishBook, signIn, today } from "../reading.ts";
 
 test("the tab bar replaces the sidebar at phone size", async ({
@@ -63,4 +70,86 @@ test("a long unbroken title does not make pages scroll sideways", async ({
   await page.goto(`/books/${book.id}`);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   if (isMobile) await expectNoSidewaysScroll(page);
+});
+
+test.describe("at tablet width (768 px)", () => {
+  test.use({ viewport: { width: 768, height: 1024 } });
+
+  for (const language of ["English", "Deutsch"] as const) {
+    test(`nothing is cut or overflows in ${language}`, async ({
+      page,
+      audiobookDir,
+    }) => {
+      await setupAdmin(page);
+      if (language !== "English") {
+        await page.goto("/library");
+        await openAccountMenu(page);
+        await page.getByRole("menuitemradio", { name: language }).click();
+      }
+
+      const lena = await createContact(page, "Lena Kowalski-Brandenburg");
+      const today = await daysAgo(page, 0);
+      const dune = await createBook(page, {
+        title: "The Long Way to a Small Angry Planet",
+        copy: {},
+      });
+      const momo = await createBook(page, { title: "Momo", copy: {} });
+      const past = await lendCopy(
+        page,
+        momo.copies[0]?.id ?? "",
+        { id: lena.id },
+        await daysAgo(page, 20),
+      );
+      await returnLoan(page, past.id, today);
+      await lendCopy(
+        page,
+        dune.copies[0]?.id ?? "",
+        { id: lena.id },
+        await daysAgo(page, 10),
+        await daysAgo(page, -4),
+      );
+
+      await page.goto("/loans");
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: dune.title }).first(),
+      ).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      // Cards, not a table, whose actions would be cut at this width.
+      await expect(page.getByRole("table")).toHaveCount(0);
+
+      await page.goto("/statistics");
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expectNoSidewaysScroll(page);
+
+      const book = await importAudiobook(page, audiobookDir, "Two Files", [
+        "01 one.mp3",
+        "02 two.mp3",
+      ]);
+      await page.goto(`/books/${book.id}`);
+      await page
+        .getByRole("region", { name: /^(Audiobook|Hörbuch)$/ })
+        .getByRole("button", {
+          name: /^(Listen|Continue listening|Anhören|Weiterhören)$/,
+        })
+        .click();
+      const looking = page.getByRole("button", {
+        name: /^(Just looking|Nur reinschauen)$/,
+      });
+      const player = page.getByRole("region", {
+        name: /^(Audiobook player|Hörbuch-Player)$/,
+      });
+      await expect(player.or(looking)).toBeVisible();
+      if (await looking.isVisible()) await looking.click();
+      await expect(player).toBeVisible();
+      await expectNoSidewaysScroll(page);
+
+      // The title keeps room to be read.
+      const title = player
+        .getByText("Two Files", { exact: true })
+        .locator("visible=true");
+      await expect(title).toBeVisible();
+      expect((await title.boundingBox())?.width).toBeGreaterThan(100);
+    });
+  }
 });
