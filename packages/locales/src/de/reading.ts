@@ -111,9 +111,10 @@ export default {
     sinceTime: "{{amount}} seit dem letzten Mal",
     since_one: "{{count}} Seite seit dem letzten Mal",
     since_other: "{{count}} Seiten seit dem letzten Mal",
-    beyondLastPage_one: "Das Buch hat {{count}} Seite.",
-    beyondLastPage_other: "Das Buch hat {{count}} Seiten.",
-    myEdition: "Meine Ausgabe hat {{page}} Seiten",
+    beyondLastPage_one:
+      "Das Buch hat {{count}} Seite. Hat deine Ausgabe mehr, ändere die Seitenzahl unter „Angaben bearbeiten“.",
+    beyondLastPage_other:
+      "Das Buch hat {{count}} Seiten. Hat deine Ausgabe mehr, ändere die Seitenzahl unter „Angaben bearbeiten“.",
     date: "Gelesen am",
     finished: "Ich habe das Buch beendet",
   },
@@ -129,8 +130,10 @@ export default {
   },
   refused: {
     notReading: "Du liest dieses Buch nicht mehr.",
-    beyondLastPage_one: "Das Buch hat nur {{count}} Seite.",
-    beyondLastPage_other: "Das Buch hat nur {{count}} Seiten.",
+    beyondLastPage_one:
+      "Das Buch hat nur {{count}} Seite. Hat deine Ausgabe mehr, ändere die Seitenzahl unter „Angaben bearbeiten“.",
+    beyondLastPage_other:
+      "Das Buch hat nur {{count}} Seiten. Hat deine Ausgabe mehr, ändere die Seitenzahl unter „Angaben bearbeiten“.",
     finished: "Ein beendetes Buch kann nicht abgebrochen werden.",
     beyondEnd: "Das Hörbuch ist nur {{total}} lang.",
     invalid: "Prüf die Seitenzahlen.",

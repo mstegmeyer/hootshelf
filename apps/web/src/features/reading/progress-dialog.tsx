@@ -15,14 +15,14 @@ import { TimeField } from "../../components/ui/time-field";
 import { api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { refreshCatalogue } from "../books/queries";
 import { ProgressBar } from "./progress-bar";
 import { refreshReading } from "./queries";
 import { useConfirmFinished } from "./use-finish";
 
 /**
- * Logs progress on a book, or finishes it. Offered only while the book is
- * being read, so a finish from here can always go back to reading.
+ * Logs progress on a book, or finishes it: with "I finished the book" or by
+ * entering its last page. Offered only while the book is being read, so a
+ * finish from here can always go back to reading.
  */
 export function ProgressDialog({
   book,
@@ -63,18 +63,8 @@ export function ProgressDialog({
 
   const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
   const save = useMutation({
-    mutationFn: async (mode: "save" | "finish" | "correct") => {
+    mutationFn: (mode: "save" | "finish") => {
       const finished = mode === "finish";
-      // The typed number is the edition's page count: save it first.
-      if (mode === "correct") {
-        await unwrap(
-          api.books[":id"].$patch({
-            param: { id: book.id },
-            json: { pageCount: reached },
-          }),
-        );
-        await refreshCatalogue(queryClient);
-      }
       const param = { bookId: book.id };
       const added = book.pageCount ? undefined : pageCount;
       return unwrap(
@@ -92,10 +82,11 @@ export function ProgressDialog({
             }),
       );
     },
-    onSuccess: async (state, mode) => {
+    onSuccess: async (state) => {
       await refreshReading(queryClient);
       setOpen(false);
-      if (mode === "finish") {
+      // "I finished the book", or the last page, which finishes it too.
+      if (state.current?.status === "read") {
         confirmFinished({
           book,
           before: { status: "reading" },
@@ -210,22 +201,9 @@ export function ProgressDialog({
                 )}
               </div>
               {beyondLastPage && (
-                <div
-                  id={errorId}
-                  className="flex flex-wrap items-baseline gap-x-3 text-sm"
-                >
-                  <p role="alert" className="text-danger">
-                    {t("progress.beyondLastPage", { count: book.pageCount })}
-                  </p>
-                  <Button
-                    variant="ghost"
-                    className="h-auto px-0 text-accent hover:bg-transparent hover:underline"
-                    disabled={save.isPending}
-                    onClick={() => save.mutate("correct")}
-                  >
-                    {t("progress.myEdition", { page: reached })}
-                  </Button>
-                </div>
+                <p id={errorId} role="alert" className="text-danger text-sm">
+                  {t("progress.beyondLastPage", { count: book.pageCount })}
+                </p>
               )}
             </div>
           )}
@@ -253,7 +231,7 @@ export function ProgressDialog({
               </span>
             </div>
           )}
-          {!inTime && pageCount && newPage !== "" && (
+          {!inTime && pageCount && newPage !== "" && !beyondLastPage && (
             <div className="flex flex-col gap-2">
               <ProgressBar value={percent(reached, pageCount)} />
               <span className="text-ink-muted text-sm leading-5">
@@ -283,7 +261,9 @@ export function ProgressDialog({
           <DialogFooter>
             <Button
               type="submit"
-              disabled={save.isPending || beyondEnd || unfilled}
+              disabled={
+                save.isPending || beyondEnd || unfilled || beyondLastPage
+              }
             >
               {t("common:form.save")}
             </Button>
