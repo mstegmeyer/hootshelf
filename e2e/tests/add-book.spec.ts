@@ -531,3 +531,30 @@ test("a refused cover leaves the added book and says so", async ({ page }) => {
   const res = await page.request.get("/api/v1/books?q=Cover Trouble");
   expect((await res.json()).items).toHaveLength(1);
 });
+
+test("closing the dialog opened through the address returns focus to the Add book control", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("link", { name: "Add book", exact: true }),
+  ).toBeFocused();
+});
+
+test("discarding typed input also returns focus to the Add book control", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await dialog.getByRole("textbox", { name: "ISBN" }).fill("978");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("link", { name: "Add book", exact: true }),
+  ).toBeFocused();
+});

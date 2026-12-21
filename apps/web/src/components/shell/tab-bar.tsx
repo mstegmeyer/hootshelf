@@ -33,6 +33,7 @@ export function TabBar() {
         to="."
         search={(prev) => ({ ...prev, add: true })}
         aria-label={t("nav.addBook")}
+        data-add-book
         className="mx-2.5 flex size-[46px] shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:bg-accent-hover hover:text-on-accent"
       >
         <Plus aria-hidden size={24} strokeWidth={2} />

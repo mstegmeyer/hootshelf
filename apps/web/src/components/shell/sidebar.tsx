@@ -26,6 +26,7 @@ export function Sidebar() {
       <Link
         to="."
         search={(prev) => ({ ...prev, add: true })}
+        data-add-book
         className={buttonVariants()}
       >
         <Plus aria-hidden size={16} strokeWidth={2.25} />
