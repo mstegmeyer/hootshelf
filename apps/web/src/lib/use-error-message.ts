@@ -41,6 +41,7 @@ export const errorHandling = {
   duration_from_audiobook: "generic",
   location_not_empty: "generic",
   location_cycle: "screen",
+  location_exists: "screen",
   genre_exists: "screen",
   series_exists: "screen",
   series_not_empty: "screen",
