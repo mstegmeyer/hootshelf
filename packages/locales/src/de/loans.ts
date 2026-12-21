@@ -5,14 +5,14 @@ export default {
   summary: {
     lent_one: "{{count}} Buch verliehen",
     lent_other: "{{count}} Bücher verliehen",
-    borrowed: "{{count}} ausgeliehen",
+    borrowed: "{{count}} von anderen geliehen",
   },
   lendBook: "Buch verleihen",
   addBorrowed: "Geliehenes Buch hinzufügen",
   add: "Hinzufügen",
   sections: {
-    lent: "Verliehen",
-    borrowed: "Ausgeliehen",
+    lent: "Verliehen an andere",
+    borrowed: "Von anderen geliehen",
     returned: "Zurückgegeben",
   },
   showReturned: "Zurückgegebene Ausleihen",
@@ -49,7 +49,7 @@ export default {
   loadMore: "Mehr laden",
   markReturned: "Als zurückgegeben markieren",
   returnedFor: "{{title}} als zurückgegeben markieren",
-  returnedShort: "Zurück",
+  returnedShort: "Zurückgegeben",
   return: {
     title: "Als zurückgegeben markieren",
     returnedOn: "Zurückgegeben am",
