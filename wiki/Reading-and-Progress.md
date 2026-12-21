@@ -16,6 +16,12 @@ Reading an e-book in the phone app or listening to an audiobook logs your
 progress by itself; see [Reading e-books](Reading-E-books.md) and
 [Listening](Listening.md).
 
+Your progress is the latest entry: the one on the last day, and on that day
+the one furthest into the book. "Update progress" lists the entries of the
+current read-through. To correct a wrong one, remove it there and log the
+right one. Removing the last page of a finished book makes it a book you are
+reading again.
+
 A book on your wishlist links to a page on stegmeyer.dev with links to several
 bookshops; purchases through some of them earn the developer a commission.
 `BUY_LINK=off` removes the link (see [Configuration](Configuration.md)).

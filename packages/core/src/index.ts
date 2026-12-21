@@ -49,7 +49,7 @@ export {
   type LanguageOption,
   languageOptions,
 } from "./languages.ts";
-export { finishesBook } from "./last-page.ts";
+export { finishesBook, isFinalEntry } from "./last-page.ts";
 export { type LendNote, lendNote } from "./lend-note.ts";
 export {
   maxBookBatch,
@@ -99,6 +99,7 @@ export { averageRating, firstLine, maxReviewNote } from "./review.ts";
 export {
   latestOf,
   maxDuration,
+  outrankedBy,
   type Reached,
   shareOf,
   type Totals,

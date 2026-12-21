@@ -1,6 +1,7 @@
 // Lookups on the local copy shared by queue.ts (making a change) and apply.ts
 // (applying it).
 
+import { isFinalEntry } from "@hootshelf/core";
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { Seen } from "./queue-types.ts";
 import {
@@ -135,6 +136,60 @@ export const progressOf = (db: LocalDb, readingId: string) =>
     .from(readingProgress)
     .where(eq(readingProgress.readingId, readingId))
     .all();
+
+/** One of the user's progress entries of the book, as it is in the copy. */
+export function ownEntry(
+  db: LocalDb,
+  userId: string,
+  bookId: string,
+  progressId: string,
+) {
+  const entry = db
+    .select()
+    .from(readingProgress)
+    .where(eq(readingProgress.id, progressId))
+    .get();
+  const owner = entry && readingOwner(db, entry.readingId);
+  return owner?.userId === userId && owner.bookId === bookId
+    ? entry
+    : undefined;
+}
+
+/**
+ * Whether deleting the entry reads the book again, as on the server's
+ * `deleteProgress`: it is the final entry of the current read-through, which
+ * is read.
+ */
+export function reopensWithout(
+  db: LocalDb,
+  userId: string,
+  found: { id: string; pageCount: number | null; duration: number | null },
+  entry: typeof readingProgress.$inferSelect,
+) {
+  const current = currentReading(db, userId, found.id);
+  return (
+    current?.id === entry.readingId &&
+    current.status === "read" &&
+    isFinalEntry(entry, current, found)
+  );
+}
+
+/** Deletes an entry from the copy as the server's `deleteProgress` does. */
+export function deleteEntry(
+  db: LocalDb,
+  userId: string,
+  found: { id: string; pageCount: number | null; duration: number | null },
+  entry: typeof readingProgress.$inferSelect,
+) {
+  const reopens = reopensWithout(db, userId, found, entry);
+  db.delete(readingProgress).where(eq(readingProgress.id, entry.id)).run();
+  if (reopens) {
+    db.update(reading)
+      .set({ status: "reading", endedOn: null, ...noReview })
+      .where(eq(reading.id, entry.readingId))
+      .run();
+  }
+}
 
 /** Whether the read-through is finished or abandoned, so may have a review. */
 export const isReviewable = (db: LocalDb, readingId: string) => {

@@ -267,6 +267,12 @@ function send(
     }
     case "remove":
       return api.books.remove.$post({ json: change.intent });
+    case "removeProgress": {
+      const { bookId, id } = change.intent;
+      return api.reading.books[":bookId"].progress[":id"].$delete({
+        param: { bookId, id },
+      });
+    }
     case "goal": {
       const { year, books, pages } = change.intent;
       return books === null && pages === null
@@ -300,15 +306,22 @@ async function errorOf(res: {
  * What the server's answer to a change means: accepted, refused for good
  * with its error, or an error that may pass. A 403 is a refusal only when the
  * API says why, as `demo_locked`: a proxy in front of the server may answer
- * 403 for a while too.
+ * 403 for a while too. Removing an entry the server no longer has is done,
+ * as the API's rules for sending a change again say.
  */
-async function outcomeOf(res: {
-  ok: boolean;
-  status: number;
-  statusText: string;
-  json(): Promise<unknown>;
-}) {
+async function outcomeOf(
+  res: {
+    ok: boolean;
+    status: number;
+    statusText: string;
+    json(): Promise<unknown>;
+  },
+  change: QueuedChange,
+) {
   if (res.ok) return { accepted: true } as const;
+  if (res.status === 404 && change.kind === "removeProgress") {
+    return { accepted: true } as const;
+  }
   if (res.status === 403) {
     const error = await errorOf(res);
     return error.code === "demo_locked"
@@ -436,7 +449,10 @@ async function sendAndPull(
     takeForSending(db, change, now);
     const sent = await reach(server, async (fetchLimited) => {
       const res = await send(db, apiOver(fetchLimited), change);
-      return { status: res.status as number, outcome: await outcomeOf(res) };
+      return {
+        status: res.status as number,
+        outcome: await outcomeOf(res, change),
+      };
     });
     if (wiped()) return signedOut;
     if (!sent) {

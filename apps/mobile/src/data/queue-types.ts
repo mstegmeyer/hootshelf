@@ -21,6 +21,11 @@ export type ApiBodies = {
   remove: InferRequestType<Api["books"]["remove"]["$post"]>["json"];
   goal: InferRequestType<Api["statistics"]["goals"][":year"]["$put"]>["json"];
 };
+export type ApiParams = {
+  removeProgress: InferRequestType<
+    ReadingBook["progress"][":id"]["$delete"]
+  >["param"];
+};
 
 export type ReadingStatus = (typeof reading.$inferSelect)["status"];
 export type ActiveStatus = Exclude<ReadingStatus, "read">;
@@ -107,6 +112,8 @@ export type Intents = {
     pages: number | null;
     id: string;
   } & ApiBodies["goal"];
+  /** `id` names the progress entry. */
+  removeProgress: { bookId: string; id: string } & ApiParams["removeProgress"];
 };
 
 export type About = { bookId: string; title: string };
@@ -115,12 +122,16 @@ export type Refs = {
   status: About & { readingId: string };
   /**
    * `automatic`: the day's entry the reader raises; a refusal drops it.
-   * `finishes`: the entry is on the last page and marks the book as read.
+   * `creates`: an automatic entry that did not exist before it, so that the
+   * server has it only once this is sent (missing in entries queued before
+   * entries could be removed). `finishes`: the entry is on the last page and
+   * marks the book as read.
    */
   progress: About & {
     readingId: string;
     progressId: string;
     automatic?: true;
+    creates?: true;
     finishes?: true;
   };
   /**
@@ -144,6 +155,18 @@ export type Refs = {
   /** The first of the books, and how many there are. */
   remove: About & { count: number };
   goal: { year: number };
+  /**
+   * The entry as it was, for the "Not sent" list. `reopens`: it is the final
+   * entry of the finished read-through, which is then being read again.
+   */
+  removeProgress: About & {
+    readingId: string;
+    progressId: string;
+    date: string;
+    page: number | null;
+    time: number | null;
+    reopens?: true;
+  };
 };
 
 export type NewChange = {

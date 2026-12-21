@@ -88,8 +88,9 @@ A client learns what the library has before it adds: the ISBN lookup, the catalo
 
 ## Sending a change again
 
-Apps that work offline keep changes in a queue and send them once they reach the server, which can mean sending one twice. Five requests are made for this: setting the reading status, recording progress, finishing a book, lending a copy and marking a loan returned. They follow the same rules:
+Apps that work offline keep changes in a queue and send them once they reach the server, which can mean sending one twice. Six requests are made for this: setting the reading status, recording progress, deleting a progress entry, finishing a book, lending a copy and marking a loan returned. They follow the same rules:
 
 - \`id\`: a request that creates a row (a read-through, a progress entry, a loan) may name it with a UUID the client made. When the user already has that row where the request would put it, the request changes nothing and answers with the current state. An id that anything else has is refused with 409 \`id_taken\`.
 - \`ifCurrent\`: the user's current read-through of the book as the client saw it when the change was made (\`{ id, status }\`, or null for none). When the change is already applied the request changes nothing; otherwise, when that read-through is no longer current or its status differs, it is refused with 409 \`reading_changed\`. Progress names its read-through with \`readingId\` instead, because an entry may arrive after the read-through it belongs to was finished.
-- Marking a loan returned again changes nothing.`;
+- Marking a loan returned again changes nothing.
+- Deleting a progress entry again answers 404 \`not_found\` and changes nothing; a client takes that as done.`;
