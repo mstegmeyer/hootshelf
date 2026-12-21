@@ -13,6 +13,7 @@ import { useFormat } from "../../lib/format";
 import { Card } from "./card";
 import {
   formatGoalPace,
+  formatGoalPlan,
   formatGoalProgress,
   goalActualPercent,
   goalPercent,
@@ -97,7 +98,8 @@ function TargetRow({
   const { t } = useTranslation("statistics");
   const format = useFormat();
   const progress = formatGoalProgress(kind, item, t, format.number);
-  const paceText = formatGoalPace(item.pace, t, format.number);
+  const paceText = formatGoalPace(kind, item.pace, t, format.number);
+  const planText = formatGoalPlan(kind, item, t, format.number);
   const actualPercent = goalActualPercent(item);
   const barWidth = goalPercent(item);
 
@@ -133,6 +135,9 @@ function TargetRow({
           style={{ width: `${barWidth}%` }}
         />
       </div>
+      {planText && (
+        <p className="text-ink-muted text-xs leading-4">{planText}</p>
+      )}
     </div>
   );
 }

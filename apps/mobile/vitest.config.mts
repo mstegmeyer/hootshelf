@@ -14,6 +14,7 @@ export default defineConfig({
       "src/features/locations/location-handover.test.ts",
       "src/features/locations/targets.test.ts",
       "src/features/shell/layout.test.ts",
+      "src/features/statistics/goal-text.test.ts",
       "src/features/reader/footer-bottom.test.ts",
       "src/features/reader/anchor.test.ts",
       "src/features/reader/moves.test.ts",
