@@ -512,6 +512,7 @@ function applyInTransaction(
   const coversToFetch: Array<{ bookId: string; coverUrl: string }> = [];
 
   db.transaction(() => {
+    const matchLibrary = createMatcher(db, userId);
     const createdByIsbn = new Map<string, string>();
     const createdByTitleAuthor: Array<{
       title: string;
@@ -553,12 +554,15 @@ function applyInTransaction(
         const fromBatchTitle = createdByTitleAuthor.find((entry) =>
           sameTitleAndAuthor(entry, { title, authors }),
         )?.bookId;
-        const fromLibraryIsbn = findExistingBookByIsbns(db, allIsbns);
+        // A row without any ISBN is matched by title and author, so applying
+        // the same file again does not create its book twice.
+        const fromLibrary =
+          allIsbns.length > 0
+            ? findExistingBookByIsbns(db, allIsbns)
+            : matchLibrary({ isbns: [], title, authors })[0]?.book.id;
 
-        if (fromBatchIsbn ?? fromBatchTitle ?? fromLibraryIsbn) {
-          bookId = (fromBatchIsbn ??
-            fromBatchTitle ??
-            fromLibraryIsbn) as string;
+        if (fromBatchIsbn ?? fromBatchTitle ?? fromLibrary) {
+          bookId = (fromBatchIsbn ?? fromBatchTitle ?? fromLibrary) as string;
         } else {
           const seriesInput = candidate?.series
             ? candidate.series.id
@@ -651,7 +655,7 @@ async function storeCoverBestEffort(
 
 /**
  * Applies the user's confirmed row decisions in a single database transaction
- * (never creating copies), then downloads covers for newly created books.
+ * (never creating copies), removes the preview, then downloads covers for newly created books.
  */
 export async function applyReadingImport(
   { db, paths, clock, config }: Pick<Deps, "db" | "paths" | "clock" | "config">,
@@ -667,6 +671,8 @@ export async function applyReadingImport(
     session,
     decisions,
   );
+  // A preview can be applied once: a second apply answers 404.
+  await rm(sessionPath(paths, id), { force: true });
 
   if (coversToFetch.length > 0) {
     const catalogues = resolveCatalogues(db, config.catalogues);

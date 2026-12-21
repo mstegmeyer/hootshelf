@@ -359,6 +359,57 @@ describe("POST /api/v1/imports/reading & apply", () => {
     });
   });
 
+  it("applies a preview once and matches rows without an ISBN against the library", async () => {
+    const { db, call } = await setup();
+    const csv = [
+      goodreadsHeader,
+      `1,"The Left Hand of Darkness",Ursula K. Le Guin,"Le Guin, Ursula K.",,="",="",4,4.09,,Paperback,304,1969,1969,2024/05/12,2024/05/01,,,read,"Thoughtful",,,,1,0`,
+    ].join("\n");
+    const create = { rows: [{ index: 0, action: "create" }] };
+
+    const preview = (await call("/imports/reading", "POST", { csv }))
+      .body as ReadingImportPreview;
+    const first = await call(
+      `/imports/reading/${preview.id}/apply`,
+      "POST",
+      create,
+    );
+    expect(first.status).toBe(200);
+    expect(first.body as ApplyResult).toEqual({
+      createdBooks: 1,
+      createdReadings: 1,
+      skipped: 0,
+    });
+
+    // The same session cannot be applied again.
+    const again = await call(
+      `/imports/reading/${preview.id}/apply`,
+      "POST",
+      create,
+    );
+    expect(again.status).toBe(404);
+    expect(again.body.error.code).toBe("not_found");
+    expect(db.select().from(book).all()).toHaveLength(1);
+    expect(db.select().from(reading).all()).toHaveLength(1);
+
+    // A second session from the same CSV creates no book for the row.
+    const secondPreview = (await call("/imports/reading", "POST", { csv }))
+      .body as ReadingImportPreview;
+    const second = await call(
+      `/imports/reading/${secondPreview.id}/apply`,
+      "POST",
+      create,
+    );
+    expect(second.status).toBe(200);
+    expect(second.body as ApplyResult).toEqual({
+      createdBooks: 0,
+      createdReadings: 0,
+      skipped: 1,
+    });
+    expect(db.select().from(book).all()).toHaveLength(1);
+    expect(db.select().from(reading).all()).toHaveLength(1);
+  });
+
   it("supports batched, resumable catalogue lookups and reports 502 metadata_unavailable", async () => {
     const { call } = await setup();
 
