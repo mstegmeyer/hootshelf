@@ -29,6 +29,7 @@ export function DialogContent({
   layout = "center",
   initialFocus,
   dirty = false,
+  returnFocus,
   className,
   children,
 }: {
@@ -46,12 +47,19 @@ export function DialogContent({
    * first.
    */
   dirty?: boolean;
+  /**
+   * Where focus goes when the dialog closes and it has no element to give it
+   * back to: one that opens from the address (a link followed, a page
+   * loaded) was opened from nothing, so focus would fall to the page's body.
+   */
+  returnFocus?: () => HTMLElement | null | undefined;
   className?: string;
   children: ReactNode;
 }) {
   const { t } = useTranslation("common");
   const closeButton = useRef<HTMLButtonElement>(null);
   const discarding = useRef(false);
+  const opener = useRef<Element | null>(null);
   const [confirming, setConfirming] = useState(false);
   const discard = () => {
     discarding.current = true;
@@ -90,9 +98,27 @@ export function DialogContent({
           if (dirty) event.preventDefault();
         }}
         onOpenAutoFocus={(event) => {
+          opener.current = document.activeElement;
           if (!initialFocus?.current) return;
           event.preventDefault();
           initialFocus.current.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          // Radix gives focus back to whatever had it before the dialog
+          // opened, which is the body when nothing did.
+          const from = opener.current;
+          opener.current = null;
+          if (
+            from instanceof HTMLElement &&
+            from !== document.body &&
+            from.isConnected
+          ) {
+            return;
+          }
+          const target = returnFocus?.();
+          if (!target) return;
+          event.preventDefault();
+          target.focus();
         }}
         className={cn(
           "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2*max(16px,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-[calc(100vw-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-2xl bg-surface px-6 py-6 sm:px-8 sm:py-7",

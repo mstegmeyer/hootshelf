@@ -62,6 +62,17 @@ const withGenre = (payload: BookPayload, form: HTMLFormElement) => ({
   genreId: String(new FormData(form).get("genreId") ?? "") || null,
 });
 
+/** The "Add book" control that shows at this width, else the page's heading. */
+function addBookControl() {
+  const control = [
+    ...document.querySelectorAll<HTMLElement>("[data-add-book]"),
+  ].find((element) => element.checkVisibility());
+  if (control) return control;
+  const heading = document.querySelector<HTMLElement>("main h1");
+  heading?.setAttribute("tabindex", "-1");
+  return heading;
+}
+
 /** "Add a book": by ISBN, by a title search, by hand or from a file. */
 export function AddBookDialog({
   open,
@@ -98,6 +109,7 @@ export function AddBookDialog({
         title={t("add.title")}
         layout="screen"
         dirty={typed}
+        returnFocus={addBookControl}
         className="max-w-[640px]"
       >
         <div onInput={() => setTyped(true)} className="contents">
