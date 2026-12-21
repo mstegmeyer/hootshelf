@@ -201,13 +201,15 @@ function BookHeader({
         )}
       </div>
       <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1 break-words pt-1 md:gap-2.5 md:pt-0">
-        <h1 className="font-semibold font-serif text-2xl leading-[29px] md:text-[34px] md:leading-10">
+        <h1 className="font-semibold font-serif text-2xl leading-[29px] [overflow-wrap:anywhere] md:text-[34px] md:leading-10">
           {book.title}
         </h1>
         {book.subtitle && (
-          <p className="text-base text-ink-muted leading-6">{book.subtitle}</p>
+          <p className="text-base text-ink-muted leading-6 [overflow-wrap:anywhere]">
+            {book.subtitle}
+          </p>
         )}
-        <p className="text-base leading-[22px] md:text-[17px] md:leading-6">
+        <p className="text-base leading-[22px] [overflow-wrap:anywhere] md:text-[17px] md:leading-6">
           {book.authors.join(", ")}
         </p>
         {book.series && (

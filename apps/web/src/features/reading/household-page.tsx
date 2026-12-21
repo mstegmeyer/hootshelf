@@ -40,7 +40,7 @@ const singleKeys = {
 } as const;
 
 const inlineBookLink =
-  "font-semibold text-ink no-underline hover:text-ink hover:underline";
+  "font-semibold text-ink [overflow-wrap:anywhere] no-underline hover:text-ink hover:underline";
 
 function eventDate(event: HouseholdActivityEvent) {
   return event.at !== null ? new Date(event.at) : fromIsoDate(event.day);
@@ -205,12 +205,12 @@ function FeedCard({
             <Link
               to="/books/$bookId"
               params={{ bookId: event.book.id }}
-              className="font-semibold font-serif text-base text-ink leading-snug no-underline hover:text-ink hover:underline"
+              className="font-semibold font-serif text-base text-ink leading-snug [overflow-wrap:anywhere] no-underline hover:text-ink hover:underline"
             >
               {event.book.title}
             </Link>
             {event.book.authors.length > 0 && (
-              <p className="text-ink-muted text-xs leading-4">
+              <p className="text-ink-muted text-xs leading-4 [overflow-wrap:anywhere]">
                 {event.book.authors.join(", ")}
               </p>
             )}

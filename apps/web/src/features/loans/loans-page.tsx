@@ -263,7 +263,7 @@ function BookTitle({ loan, className }: { loan: Loan; className?: string }) {
       to="/books/$bookId"
       params={{ bookId: loan.book.id }}
       className={cn(
-        "font-semibold text-ink no-underline hover:underline",
+        "font-semibold text-ink [overflow-wrap:anywhere] no-underline hover:underline",
         className,
       )}
     >

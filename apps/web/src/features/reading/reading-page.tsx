@@ -495,7 +495,7 @@ function WantSection({
               />
               <span
                 title={item.book.title}
-                className="mt-2 line-clamp-2 break-words font-semibold text-[13px] leading-[18px]"
+                className="mt-2 line-clamp-2 break-words font-semibold text-[13px] leading-[18px] [overflow-wrap:anywhere]"
               >
                 {item.book.title}
               </span>
