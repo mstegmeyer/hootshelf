@@ -187,6 +187,15 @@ const failed = (res: { status: number }): SyncResult =>
 export const holdBackMs = (failures: number) =>
   Math.min(30_000 * 2 ** (failures - 1), 30 * 60_000);
 
+/** When a change the server failed on may be sent again; 0 if it never failed. */
+export const heldUntil = (change: {
+  failures: number;
+  lastAttemptAt: number | null;
+}) =>
+  change.failures > 0
+    ? (change.lastAttemptAt ?? 0) + holdBackMs(change.failures)
+    : 0;
+
 /** The API call that makes the change on the server. */
 function send(
   db: LocalDb,
@@ -420,10 +429,7 @@ async function sendAndPull(
       continue;
     }
     const now = Date.now();
-    if (
-      change.failures > 0 &&
-      now < (change.lastAttemptAt ?? 0) + holdBackMs(change.failures)
-    ) {
+    if (now < heldUntil(change)) {
       held = true;
       break;
     }
