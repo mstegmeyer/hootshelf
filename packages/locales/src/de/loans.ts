@@ -50,7 +50,7 @@ export default {
   markReturned: "Als zurückgegeben markieren",
   returnedFor: "{{title}} als zurückgegeben markieren",
   returnedShort: "Zurückgegeben",
-  markReturnedShort: "Als zurück markieren",
+  markReturnedShort: "Zurückgeben",
   return: {
     title: "Als zurückgegeben markieren",
     returnedOn: "Zurückgegeben am",
