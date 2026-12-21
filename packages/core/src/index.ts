@@ -98,6 +98,7 @@ export { averageRating, firstLine, maxReviewNote } from "./review.ts";
 export {
   latestOf,
   maxDuration,
+  outrankedBy,
   type Reached,
   shareOf,
   type Totals,
