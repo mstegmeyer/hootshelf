@@ -189,16 +189,16 @@ const plainLine: Timeline = {
 };
 
 describe("nextPlaybackRate", () => {
-  test("steps through rates and wraps to 0.75", () => {
-    expect(CAR_SPEED_STEPS).toEqual([1, 1.25, 1.5, 1.75, 2, 0.75]);
+  test("steps through every phone speed and wraps to 0.5", () => {
+    expect(CAR_SPEED_STEPS).toEqual([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
     expect(nextPlaybackRate(0.5)).toBe(0.75);
     expect(nextPlaybackRate(0.75)).toBe(1);
     expect(nextPlaybackRate(1)).toBe(1.25);
     expect(nextPlaybackRate(1.25)).toBe(1.5);
     expect(nextPlaybackRate(1.5)).toBe(1.75);
     expect(nextPlaybackRate(1.75)).toBe(2);
-    expect(nextPlaybackRate(2)).toBe(0.75);
-    expect(nextPlaybackRate(2.5)).toBe(0.75);
+    expect(nextPlaybackRate(2)).toBe(0.5);
+    expect(nextPlaybackRate(2.5)).toBe(0.5);
   });
 });
 
