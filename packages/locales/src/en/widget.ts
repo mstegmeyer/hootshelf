@@ -1,8 +1,9 @@
-// The home-screen widget. `name`, `description`, `signedOut` and `preview`
-// are also in the native projects (modules/home-widget/plugin.ts), since the
-// system shows them before the app has run.
+// The home-screen widget. `name`, `wideName`, `description`, `signedOut` and
+// `preview` are also in the native projects (modules/home-widget/plugin.ts),
+// since the system shows them before the app has run.
 const widget = {
   name: "Reading now",
+  wideName: "Reading now, wide",
   description: "The books you are reading or listening to.",
   signedOut: "Open Hootshelf to see what you are reading.",
   empty: "Nothing on the go. Start a book in Hootshelf.",

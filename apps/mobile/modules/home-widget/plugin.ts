@@ -20,8 +20,8 @@ const extensionName = "HootshelfWidget";
 /** The texts the widget has of its own, by language. */
 export const widgetTexts = { en, de } as const;
 
-type Key = "name" | "description" | "signedOut";
-const keys: Key[] = ["name", "description", "signedOut"];
+type Key = "name" | "wideName" | "description" | "signedOut";
+const keys: Key[] = ["name", "wideName", "description", "signedOut"];
 
 /** The theme colours the widget uses, under its own names. */
 export const widgetColors = (colors: Colors) => ({
