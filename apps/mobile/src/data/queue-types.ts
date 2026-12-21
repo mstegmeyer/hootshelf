@@ -113,11 +113,15 @@ export type About = { bookId: string; title: string };
 export type Refs = {
   /** `readingId`: the read-through the change creates or changes. */
   status: About & { readingId: string };
-  /** `automatic`: the day's entry the reader raises; a refusal drops it. */
+  /**
+   * `automatic`: the day's entry the reader raises; a refusal drops it.
+   * `finishes`: the entry is on the last page and marks the book as read.
+   */
   progress: About & {
     readingId: string;
     progressId: string;
     automatic?: true;
+    finishes?: true;
   };
   /**
    * `progressId` names the final entry on the phone only: the server makes

@@ -3,6 +3,7 @@
 
 import {
   audiobookOnly,
+  finishesBook,
   fold,
   raisesProgress,
   startsNewReadThrough,
@@ -111,7 +112,17 @@ function applyProgress(db: LocalDb, change: Of<"progress">) {
   if (recorded) return;
   const owner = readingOwner(db, intent.readingId);
   if (owner?.userId !== userId || owner.bookId !== refs.bookId) return;
-  if (isInvalidEntry(intent, totalsFor(found, intent))) return;
+  const totals = totalsFor(found, intent);
+  if (isInvalidEntry(intent, totals)) return;
+  // The last page finishes the book, as the server's `addProgress` does.
+  const current = currentReading(db, userId, refs.bookId);
+  const finishes =
+    current?.id === intent.readingId &&
+    current.status === "reading" &&
+    finishesBook(intent.page, totals.pageCount);
+  if (finishes && endsBeforeStart(current?.startedOn ?? null, intent.date)) {
+    return;
+  }
   completePageCount(db, found, intent.pageCount);
   completeDuration(db, found, intent.duration);
   db.insert(readingProgress)
@@ -123,6 +134,12 @@ function applyProgress(db: LocalDb, change: Of<"progress">) {
       time: intent.time ?? null,
     })
     .run();
+  if (finishes) {
+    db.update(reading)
+      .set({ status: "read", endedOn: intent.date })
+      .where(eq(reading.id, intent.readingId))
+      .run();
+  }
 }
 
 /** Whether the server would refuse the entry: beyond the end, or a time on a book with no length. */

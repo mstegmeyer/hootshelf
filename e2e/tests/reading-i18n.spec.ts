@@ -39,9 +39,12 @@ test("a page beyond the book's length in German", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Fortschritt eintragen" });
   await dialog.getByLabel("Ich bin auf Seite").fill("9999");
   await page.keyboard.press("Enter");
-  await expect(dialog.getByText("Das Buch hat 896 Seiten.")).toBeVisible();
-  await dialog
-    .getByRole("button", { name: "Meine Ausgabe hat 9999 Seiten" })
-    .click();
-  await expect(card).toContainText("Seite 9999 von 9999");
+  await expect(
+    dialog.getByText(
+      "Das Buch hat 896 Seiten. Hat deine Ausgabe mehr, ändere die Seitenzahl unter „Angaben bearbeiten“.",
+    ),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Speichern" }),
+  ).toBeDisabled();
 });

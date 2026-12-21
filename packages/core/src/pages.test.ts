@@ -77,7 +77,10 @@ test("turns a fraction into a page of the library's page count", () => {
     pageAt(0.9999, 480),
     pageAt(1, 480),
     pageAt(0.5, 1),
-  ]).toEqual([1, 212, 480, 480, 1]);
+    // Never beyond the page count, even past the end or with few pages.
+    pageAt(1.2, 12),
+    pageAt(1, 2),
+  ]).toEqual([1, 212, 480, 480, 1, 12, 2]);
   expect([percentAt(0), percentAt(0.444), percentAt(1)]).toEqual([0, 44, 100]);
 });
 test("finds the chapter by its start", () => {

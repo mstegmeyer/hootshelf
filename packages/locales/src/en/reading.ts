@@ -107,9 +107,10 @@ const reading = {
     sinceTime: "{{amount}} since last time",
     since_one: "{{count}} page since last time",
     since_other: "{{count}} pages since last time",
-    beyondLastPage_one: "This book has {{count}} page.",
-    beyondLastPage_other: "This book has {{count}} pages.",
-    myEdition: "My edition has {{page}} pages",
+    beyondLastPage_one:
+      "This book has {{count}} page. If your edition has more, change the page count under Edit details.",
+    beyondLastPage_other:
+      "This book has {{count}} pages. If your edition has more, change the page count under Edit details.",
     date: "Read on",
     finished: "I finished the book",
   },
@@ -125,8 +126,10 @@ const reading = {
   },
   refused: {
     notReading: "You are not reading this book any more.",
-    beyondLastPage_one: "The book has only {{count}} page.",
-    beyondLastPage_other: "The book has only {{count}} pages.",
+    beyondLastPage_one:
+      "The book has only {{count}} page. If your edition has more, change the page count under Edit details.",
+    beyondLastPage_other:
+      "The book has only {{count}} pages. If your edition has more, change the page count under Edit details.",
     finished: "A finished book cannot be abandoned.",
     beyondEnd: "The audiobook is only {{total}} long.",
     invalid: "Check the page numbers.",

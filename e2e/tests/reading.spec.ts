@@ -89,7 +89,7 @@ test("updating progress and finishing from the dialog", async ({ page }) => {
   await expect(card).toContainText("Finished on Jan 20, 2026");
 });
 
-test("a page beyond the book's length is explained and can correct the page count", async ({
+test("a page beyond the book's length is refused and points to Edit details", async ({
   page,
 }) => {
   const book = await openBook(page, { pageCount: 896 });
@@ -103,17 +103,46 @@ test("a page beyond the book's length is explained and can correct the page coun
   await field.fill("9999");
   await page.keyboard.press("Enter");
   // No native bubble: the form stays open with its own message.
-  await expect(dialog.getByText("This book has 896 pages.")).toBeVisible();
+  await expect(
+    dialog.getByText(
+      "This book has 896 pages. If your edition has more, change the page count under Edit details.",
+    ),
+  ).toBeVisible();
   await expect(field).toHaveAttribute("aria-invalid", "true");
-  await expect(dialog.getByRole("button", { name: "Save" })).toBeVisible();
-  await expect(dialog.getByText("100%")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(dialog.getByText("100%")).toBeHidden();
+  await expect(dialog.getByRole("button", { name: /edition/ })).toHaveCount(0);
 
-  await dialog
-    .getByRole("button", { name: "My edition has 9999 pages" })
-    .click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
-  await expect(card).toContainText("Page 9999 of 9999");
-  await expect(card).toContainText("100%");
+  await expect(card).toContainText("No progress recorded yet");
+});
+
+test("entering the last page finishes the book and can be undone", async ({
+  page,
+}) => {
+  const book = await openBook(page, { pageCount: 300 });
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
+  await addProgress(page.request, book.id, "2026-01-10", 60);
+  await page.reload();
+  const card = yourReading(page);
+
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByLabel("I am on page").fill("300");
+  await expect(dialog).toContainText("100% · 240 pages since last time");
+  await dialog.getByLabel("Read on").fill("2026-01-20");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText("Finished on Jan 20, 2026");
+  await expect(toasts(page)).toContainText("Marked “Dune” as read");
+
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(card).toContainText("Page 60 of 300");
 });
 
 test("finishing with a date and without one", async ({ page }) => {

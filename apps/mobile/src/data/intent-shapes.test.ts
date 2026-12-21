@@ -8,7 +8,6 @@ import {
   lendCopy,
   logPageReached,
   logProgress,
-  logProgressInEdition,
   removeBooks,
   removeReadingGoal,
   returnLoan,
@@ -114,8 +113,26 @@ const samples: Record<keyof Intents, (h: Household) => Promise<void>> = {
   return: async (h) => {
     returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
   },
+  // No queue function makes one any more ("My edition has N pages" is gone),
+  // but a phone may still hold one an earlier app version queued, with the
+  // page logged on top of it.
   pageCount: async (h) => {
-    logProgressInEdition(h.db, h.actor, {
+    h.db
+      .insert(queuedChange)
+      .values({
+        kind: "pageCount",
+        intent: { bookId: h.books.momo, pageCount: 50 },
+        tables: ["book"],
+        refs: { bookId: h.books.momo, title: "Momo" },
+        userId: h.admin.id,
+        state: "waiting",
+        queuedAt: Date.now(),
+        attempts: 0,
+        failures: 0,
+        sending: false,
+      })
+      .run();
+    logProgress(h.db, h.actor, {
       bookId: h.books.momo,
       date: "2026-11-20",
       page: 50,

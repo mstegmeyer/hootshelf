@@ -330,6 +330,115 @@ describe("reading status", () => {
     });
     expect((await call(`/books/${unknown}`)).body.pageCount).toBe(250);
   });
+
+  it("refuses a page above the page count and keeps the page count", async () => {
+    const { addBook, setStatus, progress, call, state } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading", "2026-11-01");
+    await progress(book, "2026-11-01", 120);
+
+    const refused = await progress(book, "2026-11-02", 99999);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.code).toBe("beyond_last_page");
+    expect((await call(`/books/${book}`)).body.pageCount).toBe(600);
+    expect((await state(book)).current).toMatchObject({
+      status: "reading",
+      page: 120,
+    });
+  });
+
+  it("finishes the book on the last page, as finishing does", async () => {
+    const { addBook, setStatus, progress, call, state, db } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    const readingId = (await setStatus(book, "reading", "2026-11-01")).body
+      .current.id;
+    await progress(book, "2026-11-01", 120);
+
+    const res = await progress(book, "2026-11-10", 600);
+    expect(res.status).toBe(200);
+    expect(res.body.current).toMatchObject({
+      id: readingId,
+      status: "read",
+      startedOn: "2026-11-01",
+      endedOn: "2026-11-10",
+      page: 600,
+    });
+    expect(
+      db
+        .select({ date: readingProgress.date, page: readingProgress.page })
+        .from(readingProgress)
+        .orderBy(readingProgress.page)
+        .all(),
+    ).toEqual([
+      { date: "2026-11-01", page: 120 },
+      { date: "2026-11-10", page: 600 },
+    ]);
+
+    // Undoing it takes the final entry back, as after "I finished the book".
+    await call(`/reading/books/${book}/reopen`, "POST", {
+      status: "reading",
+      ifCurrent: { id: readingId, status: "read" },
+    });
+    expect((await state(book)).current).toMatchObject({
+      status: "reading",
+      endedOn: null,
+      page: 120,
+    });
+  });
+
+  it("finishes on the page count sent with the last page", async () => {
+    const { addBook, setStatus, call, state } = await setup();
+    const book = await addBook({ title: "No pages", copy: {} });
+    await setStatus(book, "reading", "2026-11-01");
+    await call(`/reading/books/${book}/progress`, "POST", {
+      date: "2026-11-05",
+      page: 250,
+      pageCount: 250,
+    });
+    expect((await state(book)).current).toMatchObject({
+      status: "read",
+      endedOn: "2026-11-05",
+    });
+  });
+
+  it("refuses the last page dated before the start", async () => {
+    const { addBook, setStatus, progress, state } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading", "2026-11-05");
+    const res = await progress(book, "2026-11-01", 600);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("ends_before_start");
+    expect((await state(book)).current).toMatchObject({
+      status: "reading",
+      page: null,
+    });
+  });
+
+  it("does not finish with the last page of an automatic entry or a late one", async () => {
+    const { addBook, setStatus, call, state } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading", "2026-11-01");
+    await call(`/reading/books/${book}/progress`, "POST", {
+      date: "2026-11-02",
+      page: 600,
+      automatic: true,
+    });
+    expect((await state(book)).current).toMatchObject({
+      status: "reading",
+      page: 600,
+    });
+
+    const abandoned = (await setStatus(book, "abandoned", "2026-11-03")).body
+      .current.id;
+    await call(`/reading/books/${book}/progress`, "POST", {
+      date: "2026-11-03",
+      page: 600,
+      readingId: abandoned,
+    });
+    expect((await state(book)).current).toMatchObject({
+      status: "abandoned",
+    });
+  });
 });
 
 describe("requests sent again or late", () => {

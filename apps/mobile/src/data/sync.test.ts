@@ -17,7 +17,6 @@ import {
   listStuck,
   logPageReached,
   logProgress,
-  logProgressInEdition,
   removeBooks,
   returnLoan,
   setReadingStatus,
@@ -122,15 +121,11 @@ describe("a lost answer", () => {
       date: "2026-11-12",
       page: 150,
     });
-    logProgressInEdition(db, actor, {
+    // The last page finishes Dune.
+    logProgress(db, actor, {
       bookId: books.dune,
       date: "2026-11-13",
-      page: 720,
-    });
-    setReadingStatus(db, actor, {
-      bookId: books.dune,
-      status: "abandoned",
-      date: "2026-11-12",
+      page: 600,
     });
     const loanId = lendCopy(db, actor, {
       copyId: h.copies.dune,
@@ -176,11 +171,8 @@ describe("a lost answer", () => {
     expect(of("reading", "book_id", books.momo)).toEqual([
       expect.objectContaining({ rating: 4, note: "Time thieves" }),
     ]);
-    expect(of("book", "id", books.dune)).toEqual([
-      expect.objectContaining({ page_count: 720 }),
-    ]);
     expect(of("reading", "book_id", books.dune)).toEqual([
-      expect.objectContaining({ status: "abandoned" }),
+      expect.objectContaining({ status: "read", ended_on: "2026-11-13" }),
     ]);
     expect(of("loan", "copy_id", h.copies.dune)).toHaveLength(1);
     expect(of("contact", "name", "Nina")).toHaveLength(1);
@@ -394,40 +386,6 @@ describe("a refused removal", () => {
 });
 
 describe("what a refusal takes along", () => {
-  test("a refused page count takes the page logged on top of it along", async () => {
-    const h = await setup();
-    const { db, actor } = h;
-    logProgressInEdition(db, actor, {
-      bookId: h.books.dune,
-      date: "2026-11-20",
-      page: 720,
-    });
-    h.net.fault = (request) =>
-      request.method === "PATCH"
-        ? Response.json(
-            { error: { code: "demo_locked", message: "Demo" } },
-            { status: 403 },
-          )
-        : undefined;
-    expect(await sync(db, h.server)).toEqual({ status: "synced" });
-    // The page count was answered without reaching the server; the page
-    // was never sent.
-    expect(queuedReached(h)).toEqual([]);
-    expect(listRefused(db)).toEqual([
-      expect.objectContaining({
-        kind: "pageCount",
-        pageCount: 720,
-        error: expect.objectContaining({ code: "demo_locked" }),
-      }),
-      expect.objectContaining({
-        kind: "progress",
-        page: 720,
-        error: expect.objectContaining({ code: dependsOnRefused }),
-      }),
-    ]);
-    expect(tablesOf(db)).toEqual(await h.serverTables());
-  });
-
   test("changes that build on a refused one are refused without being sent", async () => {
     const h = await setup();
     const { db, actor } = h;
