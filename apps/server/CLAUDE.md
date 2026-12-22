@@ -14,6 +14,7 @@ Paths are relative to this folder unless they start with `apps/` or `packages/`.
 - The phone answers read routes from its own copy, with the queries in `apps/mobile/src/data/` or `packages/queries`, and parity tests compare them with this server. When a rule behind such a route changes, change both sides in the same commit.
 - `apps/mobile/src/data/apply.ts` applies offline changes as the services here would, and `apps/mobile/src/data/share.ts` is a copy of `src/features/reading/share.ts`: change them together too.
 - A new table or column fails `src/features/sync/sync.test.ts` until you decide whether phones get it (`formats` or `neverExported` in `src/features/sync/service.ts`).
+- From 1.0.0 on, every 1.x app works with every 1.x server. `formats` in `src/features/sync/service.ts` keeps every format since the one of 1.0.0. A new sync format is only for new tables or columns; that the server understands something new in a request is a flag in `capabilities` of `GET /instance`. The app's side is under "Older servers" in `apps/mobile/CLAUDE.md`.
 
 ## Features and routes
 
