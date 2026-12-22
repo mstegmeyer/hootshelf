@@ -6,13 +6,9 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  backMs,
-  forwardMs,
-  PlayerProvider,
-  usePlayer,
-} from "../../features/audiobooks/player";
+import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
+import { backMs, forwardMs } from "../../features/audiobooks/player-controller";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
 import { ReviewProvider } from "../../features/reading/review";
 import { cn } from "../../lib/cn";
