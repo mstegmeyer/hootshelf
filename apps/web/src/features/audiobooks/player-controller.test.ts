@@ -368,6 +368,16 @@ describe("pausing", () => {
     expect(player.state.get().isPlaying).toBe(false);
   });
 
+  it("right after the start holds when the browser reports the start late", async () => {
+    const { audio, player, openAndLoad } = setup();
+    await openAndLoad();
+
+    player.pause();
+    audio.emit("play");
+
+    expect(player.state.get().isPlaying).toBe(false);
+  });
+
   it("plays on where it was", async () => {
     const { audio, player } = await setupPaused();
 

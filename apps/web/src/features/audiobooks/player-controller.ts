@@ -530,7 +530,8 @@ export function createPlayer({
 
   // Whatever the element does itself, such as a media key pausing it.
   const onPlay = () => {
-    if (!state.get().loaded) return;
+    // Paused again before the browser reported the start.
+    if (!state.get().loaded || audio?.paused) return;
     untouched = false;
     setPlaying(true);
   };
