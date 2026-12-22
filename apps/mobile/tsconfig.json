@@ -10,5 +10,5 @@
     "resolveJsonModule": true
   },
   "include": ["src", "app.config.ts", ".expo/types/**/*.ts", "expo-env.d.ts"],
-  "exclude": ["src/**/*.test.ts"]
+  "exclude": ["src/**/*.test.ts", "src/data/test/queue-setup.ts"]
 }

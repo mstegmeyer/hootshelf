@@ -7,28 +7,30 @@ import { listLoans } from "./loans.ts";
 import { savePosition } from "./positions.ts";
 import { hasLoaded, pullRequest, syncFormat } from "./pull.ts";
 import {
-  dependsOnRefused,
-  discardRefused,
-  discardStuck,
   editLoan,
   finishBook,
   isRemovableEntry,
   lendCopy,
-  listRefused,
-  listStuck,
   logPageReached,
   logProgress,
   removeBooks,
   removeProgress,
-  retryStuck,
   returnLoan,
   setReadingStatus,
   setReview,
-  stuckAfter,
   undoFinishBook,
+} from "./queue.ts";
+import {
+  discardRefused,
+  discardStuck,
+  listRefused,
+  listStuck,
+  retryStuck,
+  stuckAfter,
   waitingCount,
   waitingIds,
-} from "./queue.ts";
+} from "./queue-list.ts";
+import { dependsOnRefused } from "./queue-send.ts";
 import { getMyReading, householdReading } from "./reading.ts";
 import {
   book,

@@ -10,23 +10,19 @@ import {
   isRemovableEntry,
   LocalRefusal,
   lendCopy,
-  listRefused,
   logPageReached,
   logProgress,
   logTimeReached,
-  reapplyWaiting,
   removeBooks,
   removeProgress,
   reopenLoan,
   returnLoan,
-  setReadingGoal,
   setReadingStatus,
   setReview,
-  takeForSending,
   undoFinishBook,
-  waitingCount,
-  waitingIds,
 } from "./queue.ts";
+import { listRefused, waitingCount, waitingIds } from "./queue-list.ts";
+import { reapplyWaiting, takeForSending } from "./queue-send.ts";
 import { asChange } from "./queue-types.ts";
 import {
   getMyReading,
@@ -43,25 +39,15 @@ import {
   queueHousehold,
   tablesOf,
 } from "./test/fixture.ts";
+import { expectSynced, type Household, setup } from "./test/queue-setup.ts";
 import { getToAdd, keepToAdd } from "./to-add.ts";
 import { subscribe } from "./version.ts";
-
-const setup = () => queueHousehold(createTestApp());
-type Household = Awaited<ReturnType<typeof setup>>;
 
 /** Makes the changes offline: a run reaches nothing and keeps them. */
 async function offline(h: Household) {
   h.net.fault = () => "fail";
   expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
   expect(h.net.reached).toEqual([]);
-}
-
-/** Back online: a run leaves the copy equal to the server's, nothing waiting. */
-async function expectSynced(h: Household) {
-  h.net.fault = () => undefined;
-  expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
-  expect(tablesOf(h.db)).toEqual(await h.serverTables());
-  expect(waitingCount(h.db)).toBe(0);
 }
 
 const bookIds = (list: { items: { book: { id: string } }[] }) =>
@@ -1586,122 +1572,6 @@ describe("listening time", () => {
 });
 
 describe("what screens need", () => {
-  test("marks what waits to be sent until it is sent", async () => {
-    const h = await setup();
-    const started = setReadingStatus(h.db, h.actor, {
-      bookId: h.books.momo,
-      status: "want",
-      date: "2026-11-20",
-    });
-    const progress = logProgress(h.db, h.actor, {
-      bookId: h.books.dune,
-      date: "2026-11-20",
-      page: 200,
-    });
-    const lent = lendCopy(h.db, h.actor, {
-      copyId: h.copies.letters,
-      contact: { id: h.lena },
-      startedOn: "2026-11-20",
-    });
-    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-20" });
-    const duneReading = getMyReading(h.db, h.admin.id, h.books.dune)?.current;
-
-    expect(waitingIds(h.db)).toEqual({
-      readings: new Set([started, duneReading?.id]),
-      progress: new Set([progress]),
-      loans: new Set([lent, h.hobbitLoan]),
-    });
-    await expectSynced(h);
-    expect(waitingIds(h.db)).toEqual({
-      readings: new Set(),
-      progress: new Set(),
-      loans: new Set(),
-    });
-  });
-
-  test("lists a refused change with what was typed into it", async () => {
-    const h = await setup();
-    const bookId = h.books.momo;
-    const loanId = h.hobbitLoan;
-    const readingId = finishBook(h.db, h.actor, {
-      bookId,
-      date: "2026-11-20",
-      pageCount: 300,
-    });
-    setReview(h.db, h.actor, {
-      bookId,
-      readingId,
-      rating: 4,
-      note: "Time thieves",
-    });
-    lendCopy(h.db, h.actor, {
-      copyId: h.copies.dune,
-      contact: { name: "Nina" },
-      startedOn: "2026-11-20",
-      dueOn: "2026-12-20",
-      note: "With the bookmark",
-    });
-    editLoan(h.db, h.actor, {
-      loanId,
-      contact: { id: h.lena },
-      startedOn: "2026-10-30",
-      dueOn: "2026-12-24",
-      note: "Signed copy",
-    });
-    await ok(
-      h.admin.api.reading.books[":bookId"].$put({
-        param: { bookId },
-        json: { status: "reading", date: "2026-11-19" },
-      }),
-    );
-    await ok(
-      h.member.api.loans.lent.$post({
-        json: {
-          copyId: h.copies.dune,
-          contact: { name: "Tom" },
-          startedOn: "2026-11-19",
-        },
-      }),
-    );
-    await ok(h.member.api.loans[":id"].$delete({ param: { id: loanId } }));
-    await expectSynced(h);
-
-    // No rule of the server refuses these two; a demo account's would.
-    logProgress(h.db, h.actor, {
-      bookId,
-      date: "2026-11-20",
-      page: 40,
-      pageCount: 300,
-    });
-    setReadingGoal(h.db, h.actor, { year: 2027, books: 24, pages: null });
-    h.net.fault = (request) =>
-      /progress|goals/.test(request.url) ? 400 : undefined;
-    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
-
-    expect(listRefused(h.db)).toEqual([
-      expect.objectContaining({ kind: "finish", pageCount: 300 }),
-      expect.objectContaining({
-        kind: "review",
-        rating: 4,
-        note: "Time thieves",
-      }),
-      expect.objectContaining({
-        kind: "lend",
-        dueOn: "2026-12-20",
-        note: "With the bookmark",
-      }),
-      expect.objectContaining({
-        kind: "editLoan",
-        startedOn: "2026-10-30",
-        endedOn: null,
-        dueOn: "2026-12-24",
-        note: "Signed copy",
-      }),
-      expect.objectContaining({ kind: "progress", pageCount: 300 }),
-      expect.objectContaining({ kind: "goal", books: 24, pages: null }),
-    ]);
-  });
-
   test("tells subscribers once per queued change, and not for a refused one", async () => {
     const h = await setup();
     const listener = vi.fn();

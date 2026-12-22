@@ -1,5 +1,5 @@
-// Applies a queued change to the local copy as the server would; queue.ts
-// calls it when a change is made and again after a pull.
+// Applies a queued change to the local copy as the server would; queue.ts calls
+// it when a change is made and queue-send.ts again after a pull.
 
 import {
   audiobookOnly,

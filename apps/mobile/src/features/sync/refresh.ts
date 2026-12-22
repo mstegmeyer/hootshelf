@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { syncPositions } from "../../data/positions.ts";
 import { hasLoaded } from "../../data/pull.ts";
-import { firstWaiting } from "../../data/queue.ts";
+import { firstWaiting } from "../../data/queue-send.ts";
 import { retryDelayMs } from "../../data/retry.ts";
 import { type SyncState, sync, syncState } from "../../data/sync.ts";
 import { subscribe as subscribeToData } from "../../data/version.ts";
