@@ -1601,6 +1601,12 @@
           "copyCount": {
             "type": "integer"
           },
+          "copyIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "coverUrl": {
             "nullable": true,
             "type": "string"
@@ -1613,6 +1619,13 @@
           "ebook": {
             "description": "The book has an EPUB or PDF",
             "type": "boolean"
+          },
+          "fileIds": {
+            "description": "The book's e-books and audiobook, one per format",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "genre": {
             "allOf": [
@@ -1679,6 +1692,8 @@
           "coverUrl",
           "thumbnailUrl",
           "copyCount",
+          "copyIds",
+          "fileIds",
           "ebook",
           "audiobook",
           "genre",
@@ -4104,7 +4119,7 @@
     },
     "/api/v1/books/remove": {
       "post": {
-        "description": "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds.",
+        "description": "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds. With `only`, just those copies and files are removed; a book that has others by then stays in the library with them, listed in `kept` too.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4117,6 +4132,25 @@
                     "maxItems": 500,
                     "minItems": 1,
                     "type": "array"
+                  },
+                  "only": {
+                    "description": "The copies and files the person was asked about, so that what someone added since is not lost",
+                    "properties": {
+                      "copyIds": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "fileIds": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": ["copyIds", "fileIds"],
+                    "type": "object"
                   }
                 },
                 "required": ["bookIds"],

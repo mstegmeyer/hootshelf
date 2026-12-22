@@ -513,6 +513,12 @@ function toLibraryItems(
 ) {
   const ids = rows.map((row) => row.id);
   const copies = copiesWithLoans(db, ids);
+  const files = db
+    .select({ id: bookFile.id, bookId: bookFile.bookId })
+    .from(bookFile)
+    .where(inArray(bookFile.bookId, ids))
+    .orderBy(asc(bookFile.format))
+    .all();
   const readings = currentReadings(db, userId, ids);
   const paths = locationPaths(db);
 
@@ -529,6 +535,8 @@ function toLibraryItems(
       duration: row.duration,
       ...coverUrls(row.id, row.coverPath),
       copyCount: own.length,
+      copyIds: own.map((c) => c.id),
+      fileIds: files.filter((f) => f.bookId === row.id).map((f) => f.id),
       ebook: row.ebook,
       audiobook: row.audiobook,
       genre: row.genre,

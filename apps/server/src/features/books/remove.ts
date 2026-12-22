@@ -12,9 +12,15 @@ import { deleteBookIfUnreferenced } from "./service.ts";
  * A file that cannot be removed leaves its book and the file's row in place;
  * the other books are still removed and the first error is thrown at the end.
  * A lent copy refuses the whole request before anything is removed. An id
- * that no longer exists counts as removed.
+ * that no longer exists counts as removed. With `only`, whatever else the
+ * books have stays, and so does its book.
  */
-export async function removeBooks(db: Db, paths: Paths, bookIds: string[]) {
+export async function removeBooks(
+  db: Db,
+  paths: Paths,
+  bookIds: string[],
+  only?: { copyIds: string[]; fileIds: string[] },
+) {
   const requested = new Set(bookIds).size;
   let ids = [...new Set(bookIds)];
   const files = db.transaction((tx) => {
@@ -37,6 +43,7 @@ export async function removeBooks(db: Db, paths: Paths, bookIds: string[]) {
           isNull(loan.endedOn),
           // A lent copy; a borrowed book has no copy of ours.
           isNotNull(loan.copyId),
+          only && inArray(loan.copyId, only.copyIds),
         ),
       )
       .get();
@@ -45,11 +52,20 @@ export async function removeBooks(db: Db, paths: Paths, bookIds: string[]) {
         bookId: lent.bookId,
       });
     }
-    tx.delete(copy).where(inArray(copy.bookId, ids)).run();
+    tx.delete(copy)
+      .where(
+        and(inArray(copy.bookId, ids), only && inArray(copy.id, only.copyIds)),
+      )
+      .run();
     return tx
       .select({ id: bookFile.id, bookId: bookFile.bookId })
       .from(bookFile)
-      .where(inArray(bookFile.bookId, ids))
+      .where(
+        and(
+          inArray(bookFile.bookId, ids),
+          only && inArray(bookFile.id, only.fileIds),
+        ),
+      )
       .all();
   });
   // One failing delete must not leave the other books without copy and file,

@@ -1056,6 +1056,77 @@ describe("removing books", () => {
     expect((await call(`/books/${other.id}`)).status).toBe(200);
   });
 
+  it("keeps the copies and files that are not among the confirmed ones, and their book", async () => {
+    const { db, paths, call, addBook, lend, titles } = await setup();
+    const book = await addBook({ title: "Dune" });
+    const confirmed = {
+      copyIds: book.copies.map((c: { id: string }) => c.id),
+      fileIds: [],
+    };
+    // Added since, and even lent out: it does not hold the others back.
+    const added = await call(`/books/${book.id}/copies`, "POST", {});
+    const addedId = added.body.copies.find(
+      (c: { id: string }) => !confirmed.copyIds.includes(c.id),
+    ).id;
+    lend(book.id, addedId);
+    const { id: fileId } = db
+      .insert(bookFile)
+      .values({
+        bookId: book.id,
+        format: "epub",
+        path: "Dune.epub",
+        size: 1,
+        sha256: "dune",
+        uploadSha256: "dune",
+      })
+      .returning({ id: bookFile.id })
+      .get();
+    writeFileSync(join(paths.ebookDir, "Dune.epub"), "x");
+
+    const res = await call("/books/remove", "POST", {
+      bookIds: [book.id],
+      only: confirmed,
+    });
+    expect(res).toEqual({
+      status: 200,
+      body: { removed: 0, kept: [book.id] },
+    });
+    const kept = (await call(`/books/${book.id}`)).body;
+    expect(kept.copies).toEqual([expect.objectContaining({ id: addedId })]);
+    expect(kept.files).toEqual([expect.objectContaining({ id: fileId })]);
+    expect(existsSync(join(paths.ebookDir, "Dune.epub"))).toBe(true);
+    expect(await titles()).toEqual(["Dune"]);
+  });
+
+  it("removes a book whose copies and files were all confirmed, unless one is lent out", async () => {
+    const { call, addBook, lend, titles } = await setup();
+    const free = await addBook({ title: "Free" });
+    const lent = await addBook({ title: "Lent" });
+    lend(lent.id, lent.copies[0]?.id ?? "");
+    const only = {
+      copyIds: [free.copies[0]?.id, lent.copies[0]?.id],
+      fileIds: [],
+    };
+
+    const refused = await call("/books/remove", "POST", {
+      bookIds: [free.id, lent.id],
+      only,
+    });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toMatchObject({
+      code: "copy_lent",
+      bookId: lent.id,
+    });
+    expect(await titles("sort=title")).toEqual(["Free", "Lent"]);
+
+    const res = await call("/books/remove", "POST", {
+      bookIds: [free.id],
+      only,
+    });
+    expect(res.body).toEqual({ removed: 1, kept: [] });
+    expect(await titles()).toEqual(["Lent"]);
+  });
+
   it("keeps a book that somebody has read", async () => {
     const { call, addBook, read, titles } = await setup();
     const book = await addBook({ title: "Dune" });
