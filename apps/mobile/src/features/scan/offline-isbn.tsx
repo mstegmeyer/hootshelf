@@ -10,6 +10,7 @@ import { type AddBookFlow, rememberLocation } from "../books/add-book-flow.ts";
 import { KnownBook } from "../books/add-question.tsx";
 import { reportMessage } from "../books/added.ts";
 import { OwnershipFields } from "../books/ownership.tsx";
+import { AlertText } from "../shell/announce.tsx";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { toDestination } from "./destination.ts";
@@ -61,7 +62,7 @@ export function KeepForLater({
     <>
       <View style={styles.problem}>
         <Text style={styles.isbn}>{t("offline.isbn", { isbn: isbn13 })}</Text>
-        <Text style={styles.text}>{t("offline.unknown")}</Text>
+        <AlertText style={styles.text}>{t("offline.unknown")}</AlertText>
       </View>
       <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
       <RefusalText
