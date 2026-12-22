@@ -13,15 +13,18 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.coroutines.coroutineContext
 
 /**
  * Fetches a job's pieces one after another as a foreground service, so that
@@ -35,6 +38,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     const val TOTAL = "total"
     const val ERROR = "error"
     private const val CHANNEL = "downloads"
+    private val runs = ConcurrentHashMap<String, Mutex>()
   }
 
   private val notificationId get() = id.hashCode()
@@ -48,7 +52,10 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     } catch (_: Exception) {
       // Android 12 and later refuse a foreground service started from the background; the work runs without one.
     }
-    return withContext(Dispatchers.IO) { fetch(job) }
+    // A run that was stopped or replaced may still wait for the server, and both write the same file.
+    return runs.getOrPut(jobId) { Mutex() }.withLock {
+      withContext(Dispatchers.IO) { fetch(job) }
+    }
   }
 
   private suspend fun fetch(job: Job): Result {
@@ -70,7 +77,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             FileOutputStream(partial).use { output ->
               val buffer = ByteArray(64 * 1024)
               while (true) {
-                coroutineContext.ensureActive()
+                currentCoroutineContext().ensureActive()
                 val count = input.read(buffer)
                 if (count < 0) break
                 output.write(buffer, 0, count)

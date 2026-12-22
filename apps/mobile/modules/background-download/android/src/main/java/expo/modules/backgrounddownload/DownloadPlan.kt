@@ -2,6 +2,12 @@ package expo.modules.backgrounddownload
 
 import java.io.File
 
+/**
+ * Whether a job still running goes on for a call with this limit. Otherwise a
+ * new one takes its place and keeps the pieces already there.
+ */
+internal fun goesOn(running: Job?, cellular: Boolean) = running?.cellular == cellular
+
 /** What a run of the worker does with the pieces of its job. */
 internal data class DownloadPlan(val keep: List<JobPiece>, val start: List<JobPiece>)
 

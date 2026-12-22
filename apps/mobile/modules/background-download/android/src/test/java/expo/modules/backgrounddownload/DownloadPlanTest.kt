@@ -14,6 +14,21 @@ class DownloadPlanTest {
 
   private fun planWith(vararg inPlace: String) = planDownload(pieces) { it.path in inPlace }
 
+  private fun job(cellular: Boolean) = Job("book", pieces, emptyMap(), cellular, "", "", "")
+
+  @Test
+  fun goesOnOnlyWithTheSameLimit() {
+    assertTrue(goesOn(job(cellular = true), cellular = true))
+    assertTrue(goesOn(job(cellular = false), cellular = false))
+    assertFalse(goesOn(job(cellular = false), cellular = true))
+    assertFalse(goesOn(job(cellular = true), cellular = false))
+  }
+
+  @Test
+  fun replacesAJobThatCannotBeReadAnyMore() {
+    assertFalse(goesOn(null, cellular = true))
+  }
+
   @Test
   fun startsEveryPieceWhenNoneIsInPlace() {
     assertEquals(DownloadPlan(keep = emptyList(), start = pieces), planWith())

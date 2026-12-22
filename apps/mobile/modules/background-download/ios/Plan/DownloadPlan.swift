@@ -1,10 +1,11 @@
 import Foundation
 
-/// A task the URLSession still has, with the job and the file it was started for.
+/// A task the URLSession still has, with the job, the file and the limit it was started for.
 struct SessionTask {
   let id: Int
   let job: String
   let destination: String
+  let cellular: Bool
   let state: URLSessionTask.State
 }
 
@@ -14,16 +15,21 @@ struct DownloadPlan: Equatable {
   var keep: [Int: Int] = [:]
   /// Indexes of the files that need a new task.
   var start: [Int] = []
-  /// Tasks left from an earlier launch for files no longer asked for.
+  /// Tasks left from an earlier launch for files no longer asked for, or with another limit.
   var cancel: Set<Int> = []
 }
 
-func planDownload(job: String, destinations: [String], tasks: [SessionTask]) -> DownloadPlan {
+/// `cellular` is whether mobile data may be used; a task's own limit cannot be changed once it runs.
+func planDownload(job: String, destinations: [String], cellular: Bool, tasks: [SessionTask]) -> DownloadPlan {
+  var plan = DownloadPlan()
   var running: [String: Int] = [:]
   for task in tasks where task.job == job && (task.state == .running || task.state == .suspended) {
-    running[task.destination] = task.id
+    if task.cellular == cellular {
+      running[task.destination] = task.id
+    } else {
+      plan.cancel.insert(task.id)
+    }
   }
-  var plan = DownloadPlan()
   for (index, destination) in destinations.enumerated() {
     if let task = running.removeValue(forKey: destination) {
       plan.keep[task] = index
@@ -31,6 +37,6 @@ func planDownload(job: String, destinations: [String], tasks: [SessionTask]) -> 
       plan.start.append(index)
     }
   }
-  plan.cancel = Set(running.values)
+  plan.cancel.formUnion(running.values)
   return plan
 }

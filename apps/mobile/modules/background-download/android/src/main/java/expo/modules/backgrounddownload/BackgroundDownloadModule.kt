@@ -99,7 +99,7 @@ class BackgroundDownloadModule : Module() {
     }
     val running = workManager.getWorkInfosForUniqueWork(uniqueName(id)).get()
       .firstOrNull { !it.state.isFinished }
-    val workId = if (running != null) {
+    val workId = if (running != null && goesOn(Jobs.read(context, id), options.cellular)) {
       running.id
     } else {
       Jobs.write(
