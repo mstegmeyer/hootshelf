@@ -19,7 +19,7 @@ import {
   type RefusedChange,
   retryStuck,
   type StuckChange,
-} from "../../data/queue.ts";
+} from "../../data/queue-list.ts";
 import { isToday, useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { fonts } from "../../theme.ts";

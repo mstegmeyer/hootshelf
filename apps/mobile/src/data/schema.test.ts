@@ -6,7 +6,9 @@ import { listContacts } from "./contacts.ts";
 import { librarySummary } from "./library.ts";
 import { listLoans } from "./loans.ts";
 import { hasLoaded, pullRequest, syncFormat } from "./pull.ts";
-import { reapplyWaiting, setReadingStatus, waitingCount } from "./queue.ts";
+import { setReadingStatus } from "./queue.ts";
+import { waitingCount } from "./queue-list.ts";
+import { reapplyWaiting } from "./queue-send.ts";
 import { getMyReading } from "./reading.ts";
 import {
   book,

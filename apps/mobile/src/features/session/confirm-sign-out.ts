@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Alert } from "react-native";
 import { unsentPositionCount } from "../../data/positions.ts";
-import { listRefused, waitingCount } from "../../data/queue.ts";
+import { listRefused, waitingCount } from "../../data/queue-list.ts";
 import { toAddCount } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 

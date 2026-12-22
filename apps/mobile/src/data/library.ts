@@ -1,6 +1,6 @@
 // The Library and Book screens' answers from the local copy, equal to what
 // GET /books, /books/suggestions, /books/summary and /books/{id} answer for
-// the same data. The rules mirror apps/server/src/features/books/service.ts;
+// the same data. The rules mirror apps/server/src/features/books/;
 // the parity tests in library.test.ts compare the two.
 
 import {
