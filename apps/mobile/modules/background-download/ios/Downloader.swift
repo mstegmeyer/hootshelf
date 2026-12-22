@@ -6,7 +6,6 @@ import Foundation
 final class Downloader: NSObject, URLSessionDownloadDelegate {
   static let shared = Downloader()
   static let identifier = (Bundle.main.bundleIdentifier ?? "hootshelf") + ".downloads"
-  private static let jobsKey = "hootshelf.backgroundDownloads"
 
   struct Request {
     let url: URL
@@ -41,6 +40,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
 
   var onProgress: ((String, Double, Double) -> Void)?
 
+  let notes = JobNotes(defaults: .standard)
   private let state = DispatchQueue(label: "dev.stegmeyer.hootshelf.downloads")
   private var jobs: [String: Job] = [:]
   /// Why a finished task's file was not kept, by task, until it completes.
@@ -65,18 +65,6 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
     return URL(fileURLWithPath: uri)
   }
 
-  // MARK: Stored jobs
-
-  func storedJobs() -> [String: String] {
-    UserDefaults.standard.dictionary(forKey: Self.jobsKey) as? [String: String] ?? [:]
-  }
-
-  private func store(_ id: String, meta: String?) {
-    var stored = storedJobs()
-    stored[id] = meta
-    UserDefaults.standard.set(stored, forKey: Self.jobsKey)
-  }
-
   // MARK: Commands
 
   func download(
@@ -88,11 +76,11 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
     done: @escaping (String?) -> Void
   ) {
     state.async {
+      self.notes.set(meta, for: id)
       if let job = self.jobs[id] {
         job.waiters.append(done)
         return
       }
-      self.store(id, meta: meta)
       let job = Job(id: id)
       job.waiters.append(done)
       job.total = requests.reduce(0) { $0 + $1.size }
@@ -137,12 +125,18 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
     }
   }
 
+  func setMeta(id: String, meta: String) {
+    state.async {
+      self.notes.replace(meta, for: id)
+    }
+  }
+
   func cancel(id: String) {
     state.async {
       if let job = self.jobs[id] {
         self.finish(job, failure: "cancelled")
       }
-      self.store(id, meta: nil)
+      self.notes.set(nil, for: id)
       self.cancelLeftTasks { $0 == id }
     }
   }
@@ -152,7 +146,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
       for job in Array(self.jobs.values) {
         self.finish(job, failure: "cancelled")
       }
-      UserDefaults.standard.removeObject(forKey: Self.jobsKey)
+      self.notes.forgetAll()
       self.cancelLeftTasks { _ in true }
     }
   }
@@ -217,7 +211,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
       }
     }
     if !job.waiters.isEmpty {
-      store(job.id, meta: nil)
+      notes.set(nil, for: job.id)
     }
     for waiter in job.waiters {
       waiter(failure)
