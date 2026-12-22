@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { appVersion } from "./app-version.mjs";
 import { checkDockerfileSync } from "./check-dockerfile-sync.mjs";
+import { releaseBlocker } from "./release-gate.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 
@@ -51,6 +52,47 @@ describe("appVersion", () => {
 
   it("refuses a tag that is not a release", () => {
     assert.throws(() => appVersion("refs/tags/v1.2", []), /not a release tag/);
+  });
+});
+
+describe("releaseBlocker", () => {
+  const run = { html_url: "https://github.com/example/actions/runs/1" };
+  const passed = ["lint", "test", "docker", "migrations", "e2e"].map(
+    (name) => ({ name, status: "completed", conclusion: "success" }),
+  );
+  const onMain = [
+    ...passed,
+    { name: "api", status: "completed", conclusion: "skipped" },
+  ];
+
+  it("lets a commit through when CI passed on main", () => {
+    assert.equal(releaseBlocker(run, onMain), undefined);
+  });
+
+  for (const [state, job] of [
+    ["queued", { status: "queued", conclusion: null }],
+    ["in_progress", { status: "in_progress", conclusion: null }],
+    ["cancelled", { status: "completed", conclusion: "cancelled" }],
+    ["skipped", { status: "completed", conclusion: "skipped" }],
+    ["failure", { status: "completed", conclusion: "failure" }],
+  ]) {
+    it(`names a check that is ${state}`, () => {
+      const jobs = onMain.map((it) =>
+        it.name === "e2e" ? { name: "e2e", ...job } : it,
+      );
+      const blocker = releaseBlocker(run, jobs);
+      assert.ok(blocker.includes(`on this commit: e2e (${state}). Once`));
+      assert.ok(blocker.includes(run.html_url));
+    });
+  }
+
+  it("names a check that has not started", () => {
+    const jobs = onMain.filter(({ name }) => name !== "migrations");
+    assert.match(releaseBlocker(run, jobs), /: migrations \(missing\)\./);
+  });
+
+  it("refuses a commit without a CI run on main", () => {
+    assert.match(releaseBlocker(undefined, []), /has not run on main/);
   });
 });
 
