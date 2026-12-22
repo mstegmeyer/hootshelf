@@ -689,7 +689,9 @@ export function removeProgress(
         time: entry.time,
         ...(reopens ? { reopens: true as const } : {}),
       },
-      dependsOn: made.at(-1)?.seq ?? null,
+      // Not on the changes that made or raised the entry: when they are
+      // refused, the server may still have it, and answers 404 if not.
+      dependsOn: null,
     });
     return "queued";
   });
@@ -1360,8 +1362,8 @@ export function removeReadingGoal(
 
 /**
  * Whether a refusal drops the change instead of listing it under "Not sent":
- * automatic progress, and removing an entry whose making was not accepted,
- * which the server then does not have.
+ * automatic progress, and a removal an earlier app version queued as building
+ * on the change that made the entry.
  */
 function droppedWhenRefused(change: Change, code: string): boolean {
   switch (change.kind) {

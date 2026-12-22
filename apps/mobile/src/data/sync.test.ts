@@ -723,6 +723,35 @@ describe("removing a progress entry", () => {
     expect(getBook(h.db, bookId)?.pageCount).toBe(300);
     expect(pagesOf(h, bookId)).toEqual([300]);
   });
+
+  test("is sent although the server refuses the reader's raise of it", async () => {
+    for (const lostAnswer of [false, true]) {
+      const h = await setup();
+      const bookId = h.books.dune;
+      const reached = (page: number) =>
+        logPageReached(h.db, h.actor, { bookId, date: "2026-11-20", page });
+      reached(120);
+      if (lostAnswer) {
+        h.net.fault = (request) => (isQueued(request) ? "drop" : undefined);
+        expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+      } else {
+        await expectSynced(h);
+      }
+      const progressId = reached(140) ?? "";
+      expect(removeProgress(h.db, h.actor, { bookId, progressId })).toBe(
+        "queued",
+      );
+      await ok(
+        h.admin.api.books[":id"].$patch({
+          param: { id: bookId },
+          json: { pageCount: 130 },
+        }),
+      );
+
+      await expectSynced(h);
+      expect(pagesOf(h, bookId)).toEqual([100]);
+    }
+  });
 });
 
 describe("a pull while changes wait", () => {

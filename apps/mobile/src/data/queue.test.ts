@@ -2339,7 +2339,7 @@ describe("removing a progress entry", () => {
     expect(current(h)?.entries.map((entry) => entry.page)).toEqual([100]);
   });
 
-  test("tried and maybe received is queued as a removal building on it", async () => {
+  test("tried and maybe received is queued as a removal sent after it", async () => {
     const h = await setup();
     logProgress(h.db, h.actor, {
       bookId: h.books.dune,
@@ -2351,8 +2351,10 @@ describe("removing a progress entry", () => {
       request.url.endsWith("/progress") ? "fail" : undefined;
     expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
     expect(remove(h, 520)).toBe("queued");
-    const [made, removal] = h.db.select().from(queuedChange).all();
-    expect(removal?.dependsOn).toBe(made?.seq);
+    expect(kinds(h).map((change) => change.kind)).toEqual([
+      "progress",
+      "removeProgress",
+    ]);
 
     await expectSynced(h);
     expect(current(h)?.page).toBe(100);
