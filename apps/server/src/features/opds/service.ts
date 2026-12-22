@@ -1,4 +1,5 @@
 import { fold } from "@hootshelf/core";
+import { builtInGenreNameEn } from "@hootshelf/locales/built-in-genres";
 import {
   and,
   asc,
@@ -37,35 +38,8 @@ const hasEbook = exists(
 const currentReadingStatus = (userId: string) =>
   sql`(select ${reading.status} from ${reading} where ${reading.userId} = ${userId} and ${reading.bookId} = ${book.id} order by ${reading.createdAt} desc, ${reading.id} desc limit 1)`;
 
-const builtInGenreNames: Record<string, string> = {
-  novel: "Novel",
-  crime: "Crime",
-  thriller: "Thriller",
-  fantasy: "Fantasy",
-  "science-fiction": "Science fiction",
-  "historical-novel": "Historical novel",
-  romance: "Romance",
-  horror: "Horror",
-  humour: "Humour",
-  classic: "Classic",
-  "childrens-book": "Children's book",
-  "young-adult": "Young adult",
-  comic: "Comic & graphic novel",
-  "poetry-drama": "Poetry & drama",
-  "non-fiction": "Non-fiction",
-  biography: "Biography",
-  history: "History",
-  "politics-society": "Politics & society",
-  "science-nature": "Science & nature",
-  guide: "Guide & self-help",
-  cookbook: "Cookbook",
-  "travel-guide": "Travel guide",
-  "art-photography": "Art & photography",
-  reference: "Reference",
-};
-
 const genreDisplayName = (row: { key: string | null; name: string | null }) =>
-  row.name ?? (row.key ? (builtInGenreNames[row.key] ?? row.key) : "Genre");
+  row.name ?? (row.key ? builtInGenreNameEn(row.key) : "Genre");
 
 const ebookSelect = {
   id: book.id,
@@ -229,9 +203,9 @@ type AuthorRow = {
 /**
  * One page of the authors with e-books, by folded name and then name. Each
  * distinct spelling is one entry, counting the e-books that list it (once per
- * book) with the newest update among them. SQLite cannot fold accents itself,
- * so the connection's `fold` function (db/client.ts) gives the same order as
- * the folded columns; the folded name and the name are the cursor.
+ * book) with the newest update among them. The connection's `fold` function
+ * (db/client.ts) gives the same order as the folded columns; the folded name
+ * and the name are the cursor.
  */
 export function listAuthorsWithEbooks(db: Db, options: PageOptions) {
   const after = options.cursor
