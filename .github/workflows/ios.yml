@@ -15,14 +15,6 @@ on:
       - pnpm-lock.yaml
       - .github/workflows/ios.yml
   pull_request:
-    paths:
-      - apps/mobile/**
-      - packages/locales/**
-      - packages/core/**
-      - patches/**
-      - package.json
-      - pnpm-lock.yaml
-      - .github/workflows/ios.yml
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
@@ -37,7 +29,34 @@ env:
   LANG: en_US.UTF-8
 
 jobs:
-  build:
+  # Runs on every pull request, so that the two checks can be required: a
+  # skipped job counts as passed, a skipped workflow stays pending. Require
+  # this one too, or its failure would skip the build and let the merge pass.
+  ios-changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.diff.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+      # A pull request is checked out as its merge commit, whose first parent
+      # is the base. The list matches the push paths above, which have already
+      # filtered a push to main; a tag always builds.
+      - id: diff
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
+              apps/mobile packages/locales packages/core patches \
+              package.json pnpm-lock.yaml .github/workflows/ios.yml)
+            [ -n "$changed" ] || exit 0
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+  ios:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.build == 'true'
     # The Xcode that the TestFlight build uses.
     runs-on: xcode-27
     timeout-minutes: 45

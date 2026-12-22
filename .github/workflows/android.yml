@@ -17,14 +17,6 @@ on:
       - pnpm-lock.yaml
       - .github/workflows/android.yml
   pull_request:
-    paths:
-      - apps/mobile/**
-      - packages/locales/**
-      - packages/core/**
-      - patches/**
-      - package.json
-      - pnpm-lock.yaml
-      - .github/workflows/android.yml
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
@@ -34,7 +26,34 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  # Runs on every pull request, so that the two checks can be required: a
+  # skipped job counts as passed, a skipped workflow stays pending. Require
+  # this one too, or its failure would skip the build and let the merge pass.
+  android-changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.diff.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+      # A pull request is checked out as its merge commit, whose first parent
+      # is the base. The list matches the push paths above, which have already
+      # filtered a push to main; a tag always builds.
+      - id: diff
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
+              apps/mobile packages/locales packages/core patches \
+              package.json pnpm-lock.yaml .github/workflows/android.yml)
+            [ -n "$changed" ] || exit 0
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: android-changes
+    if: needs.android-changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -78,7 +97,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
