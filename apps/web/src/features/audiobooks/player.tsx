@@ -508,6 +508,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const onError = () => {
     if (!loadedRef.current) return;
+    // The element keeps the error: the next play or seek loads the track again.
+    // Paused, so that a late time update is not counted without a track.
+    audioRef.current?.pause();
+    trackRef.current = -1;
     setFailed(true);
     setPlayingNow(false);
   };
