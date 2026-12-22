@@ -16,6 +16,8 @@ data class Job(
   val title: String,
   val channel: String,
   val meta: String,
+  /** Connections lost since the last complete piece. */
+  val lost: Int = 0,
 ) {
   val total: Long get() = pieces.sumOf { it.size }
 }
@@ -26,6 +28,7 @@ object Jobs {
 
   private fun fileOf(context: Context, id: String) = File(folder(context), "$id.json")
 
+  @Synchronized
   fun write(context: Context, job: Job) {
     val pieces = JSONArray()
     for (piece in job.pieces) {
@@ -44,6 +47,7 @@ object Jobs {
       .put("title", job.title)
       .put("channel", job.channel)
       .put("meta", job.meta)
+      .put("lost", job.lost)
     folder(context).mkdirs()
     val file = fileOf(context, job.id)
     val partial = File(file.path + ".new")
@@ -64,10 +68,21 @@ object Jobs {
     }
   }
 
+  /** Counts the event and returns the connections lost; a job deleted meanwhile stays deleted. */
+  @Synchronized
+  internal fun count(context: Context, id: String, event: RunEvent): Int {
+    val job = read(context, id) ?: return 0
+    val lost = lostAfter(job.lost, event)
+    if (lost != job.lost) write(context, job.copy(lost = lost))
+    return lost
+  }
+
+  @Synchronized
   fun delete(context: Context, id: String) {
     fileOf(context, id).delete()
   }
 
+  @Synchronized
   fun deleteAll(context: Context) {
     folder(context).deleteRecursively()
   }
@@ -97,6 +112,7 @@ object Jobs {
       title = json.getString("title"),
       channel = json.getString("channel"),
       meta = json.getString("meta"),
+      lost = json.optInt("lost"),
     )
   }
 }

@@ -1,5 +1,8 @@
 package expo.modules.backgrounddownload
 
+import expo.modules.backgrounddownload.RunEvent.CONNECTION_LOST
+import expo.modules.backgrounddownload.RunEvent.PIECE_COMPLETE
+import expo.modules.backgrounddownload.RunEvent.STOPPED
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,12 +43,25 @@ class DownloadPlanTest {
     )
   }
 
+  private fun repeatsAfter(vararg events: RunEvent) = repeatsAfterLostConnection(events.fold(0, ::lostAfter))
+
   @Test
-  fun repeatsTwiceAfterALostConnectionThenGivesUp() {
-    assertTrue(repeatsAfterLostConnection(0))
-    assertTrue(repeatsAfterLostConnection(1))
-    assertFalse(repeatsAfterLostConnection(2))
-    assertFalse(repeatsAfterLostConnection(3))
+  fun givesUpAfterThreeLostConnectionsInARow() {
+    assertTrue(repeatsAfter(CONNECTION_LOST))
+    assertTrue(repeatsAfter(CONNECTION_LOST, CONNECTION_LOST))
+    assertFalse(repeatsAfter(CONNECTION_LOST, CONNECTION_LOST, CONNECTION_LOST))
+  }
+
+  @Test
+  fun doesNotCountRunsTheSystemStopped() {
+    assertTrue(repeatsAfter(STOPPED, STOPPED, STOPPED, CONNECTION_LOST))
+    assertTrue(repeatsAfter(CONNECTION_LOST, STOPPED, CONNECTION_LOST, STOPPED))
+    assertFalse(repeatsAfter(CONNECTION_LOST, STOPPED, CONNECTION_LOST, STOPPED, CONNECTION_LOST))
+  }
+
+  @Test
+  fun countsAgainFromACompletePiece() {
+    assertTrue(repeatsAfter(CONNECTION_LOST, CONNECTION_LOST, PIECE_COMPLETE, CONNECTION_LOST, CONNECTION_LOST))
   }
 
   @Test
