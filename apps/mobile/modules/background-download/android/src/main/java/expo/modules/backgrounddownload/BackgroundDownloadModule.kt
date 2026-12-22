@@ -2,12 +2,14 @@ package expo.modules.backgrounddownload
 
 import android.content.Context
 import android.net.Uri
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import androidx.work.workDataOf
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
@@ -23,6 +25,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 class Piece : Record {
   @Field val url: String = ""
@@ -117,6 +120,12 @@ class BackgroundDownloadModule : Module() {
           Constraints.Builder()
             .setRequiredNetworkType(if (options.cellular) NetworkType.CONNECTED else NetworkType.UNMETERED)
             .build(),
+        )
+        // The wait before a repeat grows with every run, also one the system stopped; doubling it would soon reach hours.
+        .setBackoffCriteria(
+          BackoffPolicy.LINEAR,
+          WorkRequest.DEFAULT_BACKOFF_DELAY_MILLIS,
+          TimeUnit.MILLISECONDS,
         )
         .addTag(TAG)
         .build()

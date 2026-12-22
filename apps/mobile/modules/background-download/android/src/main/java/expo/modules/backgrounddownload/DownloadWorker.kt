@@ -90,12 +90,15 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             return Result.failure(workDataOf(ERROR to "storage"))
           }
         }
+        Jobs.count(applicationContext, job.id, RunEvent.PIECE_COMPLETE)
       } catch (error: CancellationException) {
         partial.delete()
         throw error
       } catch (error: IOException) {
         partial.delete()
-        return if (repeatsAfterLostConnection(runAttemptCount)) {
+        // The connection also breaks when the system stops the run.
+        val event = if (isStopped) RunEvent.STOPPED else RunEvent.CONNECTION_LOST
+        return if (repeatsAfterLostConnection(Jobs.count(applicationContext, job.id, event))) {
           Result.retry()
         } else {
           Result.failure(workDataOf(ERROR to "network: ${error.message}"))

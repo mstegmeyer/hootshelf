@@ -13,8 +13,20 @@ internal fun planDownload(pieces: List<JobPiece>, inPlace: (File) -> Boolean): D
 
 private const val ATTEMPTS = 3
 
-/** Whether a run that lost the connection is repeated; `attempt` counts from 0. */
-internal fun repeatsAfterLostConnection(attempt: Int) = attempt + 1 < ATTEMPTS
+/** What a run of the worker meets that decides how long its job goes on. */
+internal enum class RunEvent { PIECE_COMPLETE, CONNECTION_LOST, STOPPED }
+
+/**
+ * The connections a job lost since its last complete piece. WorkManager's own
+ * count would not do: it also counts the runs that the system stopped.
+ */
+internal fun lostAfter(lost: Int, event: RunEvent) = when (event) {
+  RunEvent.PIECE_COMPLETE -> 0
+  RunEvent.CONNECTION_LOST -> lost + 1
+  RunEvent.STOPPED -> lost
+}
+
+internal fun repeatsAfterLostConnection(lost: Int) = lost < ATTEMPTS
 
 /** Whether the server's answer ends the job at once, without a repeat. */
 internal fun isRefused(status: Int) = status !in 200..299
