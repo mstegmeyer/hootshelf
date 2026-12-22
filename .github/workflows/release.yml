@@ -1,0 +1,67 @@
+name: Release
+
+# A tag v* releases the commit it points to, if CI passed on that commit: first
+# the server's image, then the phone apps, the wiki last. Each of them is a
+# workflow of its own, called here so that a failure stops what comes after it.
+#
+# A called workflow gets this run's `github` context (`github.workflow` is
+# "Release" there), only the secrets passed to it, and at most the permissions
+# granted to its job here: one that needs more needs it here too.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check that CI passed on the tagged commit
+        run: node scripts/release-gate.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  image:
+    needs: gate
+    uses: ./.github/workflows/docker.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  android:
+    needs: image
+    uses: ./.github/workflows/android.yml
+    permissions:
+      contents: write
+    secrets:
+      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
+  testflight:
+    needs: image
+    uses: ./.github/workflows/testflight.yml
+    permissions:
+      actions: read
+      contents: read
+    secrets:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+
+  wiki:
+    needs: [android, testflight]
+    uses: ./.github/workflows/wiki.yml
+    permissions:
+      actions: read
+      contents: write

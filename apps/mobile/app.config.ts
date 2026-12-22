@@ -39,7 +39,7 @@ const config: ExpoConfig = {
     supportsTablet: true,
     bundleIdentifier: "dev.stegmeyer.hootshelf",
     // App Store Connect takes an upload only with a higher build number than
-    // the ones before; the TestFlight workflow passes its run number.
+    // the ones before; the TestFlight workflow passes the time.
     buildNumber: process.env.IOS_BUILD_NUMBER ?? "1",
     // The team belongs to whoever builds, not to the repository: set it in
     // .env.local, which git ignores.

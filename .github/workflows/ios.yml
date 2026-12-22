@@ -1,11 +1,11 @@
 name: iOS
 
 # Tests the plain Swift of the background downloads and builds the app for the
-# simulator. ci.yml already typechecks and tests the JavaScript.
+# simulator. ci.yml already typechecks and tests the JavaScript. A tag needs no
+# build here: testflight.yml builds the same commit.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
     paths:
       - apps/mobile/**
       - packages/locales/**
@@ -43,7 +43,7 @@ jobs:
           fetch-depth: 2
       # A pull request is checked out as its merge commit, whose first parent
       # is the base. The list matches the push paths above, which have already
-      # filtered a push to main; a tag always builds.
+      # filtered a push to main.
       - id: diff
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then

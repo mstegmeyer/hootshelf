@@ -127,15 +127,30 @@ That APK is signed with Android's debug key.
 
 ## Releases
 
-Publish a release on GitHub with a new tag such as `v0.5.3` (Releases → Draft
-a new release, or `gh release create v0.5.3 --generate-notes`). The tag is the
-version; no file in the repository holds one. Its push starts the release
-builds:
+Pick a commit of `main` that CI has passed on. This command tells you, and
+needs the GitHub CLI signed in:
 
-- `docker.yml` publishes the server's image to the GitHub Container Registry
-  and Docker Hub.
-- `android.yml` signs the APK and attaches it to the release.
-- `testflight.yml` uploads the iPhone app to App Store Connect.
+```sh
+pnpm exec node scripts/release-gate.mjs origin/main
+```
+
+Then publish a release on GitHub with a new tag such as `v0.5.3` on that commit
+(Releases → Draft a new release, or
+`gh release create v0.5.3 --target <full commit SHA> --generate-notes`). The tag
+is the version; no file in the repository holds one. Its push starts
+`release.yml`, which asks for CI's result once more and then calls these, each
+only when the one before succeeded:
+
+1. `docker.yml` publishes the server's image to the GitHub Container Registry
+   and Docker Hub.
+2. `android.yml` signs the APK and attaches it to the release, while
+   `testflight.yml` uploads the iPhone app to App Store Connect.
+3. `wiki.yml` publishes the wiki.
+
+If CI has not passed on the tagged commit, only the release page that you made
+yourself is out. When CI only has to finish or run again, wait until it is green
+and choose "Re-run failed jobs" in the release's run. When the commit needs a
+fix, delete the release and its tag, and tag the fixed commit.
 
 A server built from the source reports the version `dev`, an app built
 locally `0.0.0`. Other app builds in CI get the patch after the newest
@@ -151,9 +166,10 @@ the same key.
 ### App Store
 
 `testflight.yml` archives the app and has Xcode sign and upload it with an App
-Store Connect API key. The build's number is the workflow's run number, so
-upload only through it. Started by hand on a branch, it uploads a build for
-TestFlight's internal testers only. It needs four repository secrets:
+Store Connect API key. The build's number is the time of the build, because App
+Store Connect takes only a higher one than the last, so upload only through it.
+Started by hand on a branch, it uploads a build for TestFlight's internal
+testers only. It needs four repository secrets:
 
 - `APP_STORE_CONNECT_KEY`: the contents of the key's `.p8` file. Create the
   key in App Store Connect under Users and Access → Integrations with the

@@ -1,11 +1,14 @@
 name: Docker image
 
-# A tag v* publishes the image for x86 and ARM servers to the GitHub Container
-# Registry and Docker Hub, with provenance and SBOM attestations. The tag is
-# the version: the image gets it as HOOTSHELF_VERSION.
+# Called by release.yml for a tag v*: publishes the image for x86 and ARM
+# servers to the GitHub Container Registry and Docker Hub, with provenance and
+# SBOM attestations. The tag is the version: the image gets it as
+# HOOTSHELF_VERSION.
 on:
-  push:
-    tags: ["v*"]
+  workflow_call:
+    secrets:
+      DOCKERHUB_TOKEN:
+        required: true
 
 permissions:
   contents: read

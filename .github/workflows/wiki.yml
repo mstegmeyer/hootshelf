@@ -1,15 +1,14 @@
 name: Wiki
 
-# Publishes wiki/ to the GitHub wiki when a version is tagged, so the wiki
-# describes the released version. A tag rather than a release event, because
-# android.yml creates releases with the workflow token, which starts no
-# workflows. The wiki must have one page, created by hand, before the first run.
+# Publishes wiki/ to the GitHub wiki. release.yml calls it when everything else
+# of a version is out, so the wiki describes the released version. The wiki must
+# have one page, created by hand, before the first run.
 on:
-  push:
-    tags: ["v*"]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
@@ -22,6 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # In a release, release.yml has checked it.
+      - name: Check that CI passed on a tag chosen by hand
+        if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag'
+        run: node scripts/release-gate.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: Andrew-Chen-Wang/github-wiki-action@1bbb4280446f9630e8e21a18012cbacf3b0f992e # v5.0.6
         with:
           strategy: clone

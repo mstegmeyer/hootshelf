@@ -1,24 +1,35 @@
 name: TestFlight
 
 # Builds the app for the App Store and uploads it to App Store Connect, where
-# TestFlight's internal testers get it once Apple has processed it. A tag v*
-# is a release, and its version. A run started by hand on a branch is for
-# internal testers only, as the patch after the newest release: App Store
-# Connect never lets that build reach external testers or the store.
+# TestFlight's internal testers get it once Apple has processed it. Called by
+# release.yml for a tag v*, which is the version. A run started by hand on a
+# branch is for internal testers only, as the patch after the newest release:
+# App Store Connect never lets that build reach external testers or the store.
 #
-# The build number is this workflow's run number, so each upload has a higher
-# one. Xcode signs at upload with its cloud-managed certificate, through an
-# App Store Connect API key; no certificate or profile is kept here.
+# The build number is the time of the build, so each upload has a higher one.
+# The run number would not do: releases and runs by hand count separately.
+# Xcode signs at upload with its cloud-managed certificate, through an App
+# Store Connect API key; no certificate or profile is kept here.
 on:
-  push:
-    tags: ["v*"]
+  workflow_call:
+    secrets:
+      APPLE_TEAM_ID:
+        required: true
+      APP_STORE_CONNECT_KEY:
+        required: true
+      APP_STORE_CONNECT_KEY_ID:
+        required: true
+      APP_STORE_CONNECT_ISSUER_ID:
+        required: true
   workflow_dispatch:
 
+# Named here, because github.workflow is the caller's name in a release.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: testflight-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
+  actions: read
   contents: read
 
 # CocoaPods needs a UTF-8 locale. Native commands run through pnpm exec, which
@@ -41,9 +52,17 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
+      # In a release, release.yml has checked it.
+      - name: Check that CI passed on a tag chosen by hand
+        if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag'
+        run: node scripts/release-gate.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Work out the version
         id: version
-        run: echo "version=$(node scripts/app-version.mjs)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node scripts/app-version.mjs)" >> "$GITHUB_OUTPUT"
+          echo "build=$(date -u +%Y%m%d%H%M)" >> "$GITHUB_OUTPUT"
       - name: Cache CocoaPods and React Native
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
@@ -56,7 +75,7 @@ jobs:
       - run: pnpm --filter @hootshelf/mobile exec expo prebuild --platform ios
         env:
           HOOTSHELF_VERSION: ${{ steps.version.outputs.version }}
-          IOS_BUILD_NUMBER: ${{ github.run_number }}
+          IOS_BUILD_NUMBER: ${{ steps.version.outputs.build }}
       # Unsigned, so the runner needs no development certificate; the export
       # below signs for distribution.
       - name: Archive
@@ -68,7 +87,7 @@ jobs:
           -destination 'generic/platform=iOS'
           -archivePath "$RUNNER_TEMP/Hootshelf.xcarchive"
           CODE_SIGNING_ALLOWED=NO
-      # manageAppVersionAndBuildNumber off, so Xcode uploads the run number
+      # manageAppVersionAndBuildNumber off, so Xcode uploads that build number
       # instead of choosing its own.
       - name: Sign and upload to App Store Connect
         env:
