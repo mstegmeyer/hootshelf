@@ -172,7 +172,7 @@ export function ImportPage() {
         }
       />
       {run.state === "choosing" ? (
-        isError ? (
+        items.isLoadingError ? (
           <QueryError error={items.error} onRetry={checkAgain} />
         ) : items.isPending ? (
           <p className="text-ink-muted text-sm">{t("reading")}</p>
@@ -190,9 +190,16 @@ export function ImportPage() {
           </EmptyState>
         ) : (
           <>
-            {hasNextPage && (
-              <p className="mb-3 text-ink-muted text-sm">{t("reading")}</p>
-            )}
+            {hasNextPage &&
+              (isError ? (
+                <QueryError
+                  error={items.error}
+                  onRetry={() => void fetchNextPage()}
+                  className="mb-3"
+                />
+              ) : (
+                <p className="mb-3 text-ink-muted text-sm">{t("reading")}</p>
+              ))}
             <ul className="overflow-hidden rounded-xl border border-border bg-surface">
               {list.map((item) => (
                 <ItemRow

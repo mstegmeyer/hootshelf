@@ -1171,29 +1171,28 @@ export function returnLoan(
 
 /**
  * Corrects the person, dates, due day and note of a loan, active or returned,
- * as the web's "Edit loan"; it reopens a returned loan only for an
- * `endedOn` of null (`reopenLoan`). Only what differs from the copy is queued,
- * so that the rest stays as others have changed it meanwhile.
+ * as the web's "Edit loan"; an `endedOn` of null reopens a returned loan. Only
+ * what is given changes, the rest stays as others have changed it meanwhile.
  */
 export function editLoan(
   db: LocalDb,
   actor: Actor,
   input: {
     loanId: string;
-    contact: ContactInput;
-    startedOn: string;
+    contact?: ContactInput;
+    startedOn?: string;
     endedOn?: string | null;
-    dueOn: string | null;
-    note: string;
+    dueOn?: string | null;
+    note?: string | null;
   },
 ) {
-  const note = input.note.trim() || null;
-  const name = "name" in input.contact ? input.contact.name.trim() : null;
+  const { loanId, contact: chosen, ...changes } = input;
+  const name = chosen && "name" in chosen ? chosen.name.trim() : null;
   check(
-    isDay(input.startedOn) &&
-      (input.endedOn == null || isDay(input.endedOn)) &&
-      (input.dueOn === null || isDay(input.dueOn)) &&
-      (note?.length ?? 0) <= maxLoanNote &&
+    [changes.startedOn, changes.endedOn, changes.dueOn].every(
+      (day) => day == null || isDay(day),
+    ) &&
+      (changes.note?.length ?? 0) <= maxLoanNote &&
       (name === null || (name.length > 0 && name.length <= maxContactName)),
   );
   enqueue(db, actor, (tx) => {
@@ -1203,33 +1202,34 @@ export function editLoan(
         startedOn: loan.startedOn,
         endedOn: loan.endedOn,
         dueOn: loan.dueOn,
-        note: loan.note,
         copyId: loan.copyId,
         bookId: book.id,
         title: book.title,
       })
       .from(loan)
       .innerJoin(book, eq(book.id, loan.bookId))
-      .where(eq(loan.id, input.loanId))
+      .where(eq(loan.id, loanId))
       .get();
     if (!found) throw new LocalRefusal("not_found");
-    const endedOn = found.endedOn === null ? undefined : input.endedOn;
-    if (endedOn === null && found.copyId && activeLoan(tx, found.copyId)) {
+    const { startedOn, endedOn, dueOn } = { ...found, ...changes };
+    const reopens = found.endedOn !== null && endedOn === null;
+    if (reopens && found.copyId && activeLoan(tx, found.copyId)) {
       throw new LocalRefusal("copy_lent");
     }
-    if (endedOn && endedOn < input.startedOn) {
+    if (endedOn !== null && endedOn < startedOn) {
       throw new LocalRefusal("ends_before_start");
     }
-    if (input.dueOn !== null && input.dueOn < input.startedOn) {
+    if (dueOn !== null && dueOn < startedOn) {
       throw new LocalRefusal("due_before_start");
     }
+    const who = chosen ?? { id: found.contactId };
     let person: ContactInput | undefined;
     let contactName: string;
-    if ("id" in input.contact) {
+    if ("id" in who) {
       const known = tx
         .select()
         .from(contact)
-        .where(eq(contact.id, input.contact.id))
+        .where(eq(contact.id, who.id))
         .get();
       if (!known) throw new LocalRefusal("not_found");
       if (known.id !== found.contactId) {
@@ -1245,21 +1245,12 @@ export function editLoan(
     }
     return {
       kind: "editLoan",
-      intent: {
-        loanId: input.loanId,
-        ...(person && { contact: person }),
-        ...(input.startedOn !== found.startedOn && {
-          startedOn: input.startedOn,
-        }),
-        ...(endedOn !== undefined && endedOn !== found.endedOn && { endedOn }),
-        ...(input.dueOn !== found.dueOn && { dueOn: input.dueOn }),
-        ...(note !== found.note && { note }),
-      },
+      intent: { loanId, ...(person && { contact: person }), ...changes },
       tables: person && "name" in person ? ["loan", "contact"] : ["loan"],
       refs: {
         bookId: found.bookId,
         title: found.title,
-        loanId: input.loanId,
+        loanId,
         contactName,
         ...(person && "name" in person ? { contactId: actor.newId() } : {}),
       },
@@ -1269,7 +1260,7 @@ export function editLoan(
         actor.userId,
         (c) =>
           (c.kind === "lend" || c.kind === "return" || c.kind === "editLoan") &&
-          c.refs.loanId === input.loanId,
+          c.refs.loanId === loanId,
       ),
     };
   });
@@ -1281,16 +1272,7 @@ export function reopenLoan(
   actor: Actor,
   input: { loanId: string },
 ) {
-  const found = db.select().from(loan).where(eq(loan.id, input.loanId)).get();
-  if (!found) throw new LocalRefusal("not_found");
-  editLoan(db, actor, {
-    loanId: found.id,
-    contact: { id: found.contactId },
-    startedOn: found.startedOn,
-    endedOn: null,
-    dueOn: found.dueOn,
-    note: found.note ?? "",
-  });
+  editLoan(db, actor, { ...input, endedOn: null });
 }
 
 /** The tables removing books writes to. */

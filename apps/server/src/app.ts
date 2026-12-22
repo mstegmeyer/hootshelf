@@ -118,6 +118,7 @@ export function createApp(deps: Deps) {
     c.set("clock", deps.clock);
     c.set("db", deps.db);
     c.set("auth", auth);
+    c.set("startId", deps.startId);
     await next();
   });
 

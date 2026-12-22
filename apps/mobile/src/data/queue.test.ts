@@ -571,7 +571,7 @@ describe("chains made offline", () => {
       contact: { name: "Olga" },
       startedOn: "2026-11-09",
       dueOn: "2026-12-15",
-      note: " Signed ",
+      note: "Signed",
     });
     const loan = () =>
       listLoans(h.db, "lent").items.find((item) => item.id === loanId);
@@ -589,13 +589,7 @@ describe("chains made offline", () => {
     await expectSynced(h);
     expect(loan()).toEqual(edited);
 
-    editLoan(h.db, h.actor, {
-      loanId,
-      contact: { id: loan()?.contact.id ?? "" },
-      startedOn: "2026-11-09",
-      dueOn: null,
-      note: "",
-    });
+    editLoan(h.db, h.actor, { loanId, dueOn: null, note: null });
     await expectSynced(h);
     expect(loan()).toEqual(
       expect.objectContaining({ dueOn: null, note: null }),
@@ -615,10 +609,7 @@ describe("chains made offline", () => {
     expect(() =>
       editLoan(h.db, h.actor, {
         loanId: h.hobbitLoan,
-        contact: { id: h.lena },
-        startedOn: "2026-11-10",
-        dueOn: "2026-11-09",
-        note: "",
+        dueOn: "2026-10-31",
       }),
     ).toThrow(new LocalRefusal("due_before_start"));
     expect(waitingCount(h.db)).toBe(0);
@@ -627,14 +618,7 @@ describe("chains made offline", () => {
   test("editing a returned loan keeps it returned", async () => {
     const h = await setup();
     returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
-    editLoan(h.db, h.actor, {
-      loanId: h.hobbitLoan,
-      contact: { id: h.lena },
-      startedOn: "2026-11-01",
-      endedOn: "2026-11-14",
-      dueOn: null,
-      note: "",
-    });
+    editLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-14" });
     await expectSynced(h);
     expect(listLoans(h.db, "returned").items[0]).toEqual(
       expect.objectContaining({ id: h.hobbitLoan, endedOn: "2026-11-14" }),
@@ -681,9 +665,6 @@ describe("chains made offline", () => {
     const h = await setup();
     editLoan(h.db, h.actor, {
       loanId: h.hobbitLoan,
-      contact: { id: h.lena },
-      startedOn: "2026-11-01",
-      dueOn: null,
       note: "With the bookmark",
     });
     await correctedElsewhere(h);

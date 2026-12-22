@@ -244,12 +244,14 @@ export function createPlayer({
             revision: last?.revision ?? 0,
           };
     ownPlace = own;
+    const body = placeBody(at, line.duration, own.reachedAt);
     saving = calls
-      .savePlace({ fileId, body: placeBody(at, line.duration, own.reachedAt) })
+      .savePlace({ fileId, body })
       .then((stored) => {
         if (!stored) return;
         own.sent = true;
-        own.revision = stored.revision;
+        // The server may have kept a newer place from another device instead.
+        if (stored.locator === body.locator) own.revision = stored.revision;
       })
       .catch(() => {});
     return saving;
@@ -528,7 +530,8 @@ export function createPlayer({
 
   // Whatever the element does itself, such as a media key pausing it.
   const onPlay = () => {
-    if (!state.get().loaded) return;
+    // Paused again before the browser reported the start.
+    if (!state.get().loaded || audio?.paused) return;
     untouched = false;
     setPlaying(true);
   };

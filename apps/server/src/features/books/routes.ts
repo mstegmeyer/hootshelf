@@ -130,6 +130,9 @@ const ReadingSummary = z.object({
   progress: z.number().int().nullable(),
 });
 
+/** Which file a person saw: one stored in its place keeps the id. */
+const SeenFile = z.object({ id: z.string(), createdAt: z.number().int() });
+
 const LibraryItem = z
   .object({
     id: z.string(),
@@ -145,7 +148,7 @@ const LibraryItem = z
     thumbnailUrl: z.string().nullable(),
     copyCount: z.number().int(),
     copyIds: z.array(z.string()),
-    fileIds: z.array(z.string()).openapi({
+    files: z.array(SeenFile).openapi({
       description: "The book's e-books and audiobook, one per format",
     }),
     ebook: z.boolean().openapi({ description: "The book has an EPUB or PDF" }),
@@ -252,6 +255,10 @@ const BookFile = z
     }),
     tracks: z.number().int().nullable().openapi({
       description: "Number of tracks of an audiobook; null for e-books",
+    }),
+    createdAt: z.number().int().openapi({
+      description:
+        "When the file was stored; a file that replaces it keeps the id and gets a new `createdAt`",
     }),
   })
   .openapi("BookFile");
@@ -582,7 +589,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       tags: ["Books"],
       summary: "Remove several books from the library",
       description:
-        "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds. With `only`, just those copies and files are removed; a book that has others by then stays in the library with them, listed in `kept` too. `inLibrary` lists the books of `kept` that still have a copy or a file, and not only histories.",
+        "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds. With `only`, just those copies and files are removed, a file only while its `createdAt` is still the one sent; a book that has others by then stays in the library with them, listed in `kept` too. `inLibrary` lists the books of `kept` that still have a copy or a file, and not only histories.",
       request: {
         body: {
           required: true,
@@ -593,12 +600,12 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
                 only: z
                   .object({
                     copyIds: z.array(z.string()),
-                    fileIds: z.array(z.string()),
+                    files: z.array(SeenFile),
                   })
                   .optional()
                   .openapi({
                     description:
-                      "The copies and files the person was asked about, so that what someone added since is not lost",
+                      "The copies and files the person was asked about, so that what someone added or replaced since is not lost",
                   }),
               }),
             },

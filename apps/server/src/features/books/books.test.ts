@@ -463,7 +463,7 @@ describe("removing books", () => {
     const book = await addBook({ title: "Dune" });
     const confirmed = {
       copyIds: book.copies.map((c: { id: string }) => c.id),
-      fileIds: [],
+      files: [],
     };
     // Added since, and even lent out: it does not hold the others back.
     const added = await call(`/books/${book.id}/copies`, "POST", {});
@@ -507,7 +507,7 @@ describe("removing books", () => {
     lend(lent.id, lent.copies[0]?.id ?? "");
     const only = {
       copyIds: [free.copies[0]?.id, lent.copies[0]?.id],
-      fileIds: [],
+      files: [],
     };
 
     const refused = await call("/books/remove", "POST", {

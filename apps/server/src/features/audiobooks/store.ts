@@ -212,14 +212,19 @@ export async function moveAudiobook(
   await removeEmptyParent(audiobookDir, file.path);
 }
 
-/** Deletes the folder with everything in it, then the rows. */
+/**
+ * Deletes the folder with everything in it, then the rows. With `createdAt`,
+ * an audiobook that was replaced since then stays.
+ */
 export async function removeAudiobook(
   db: Db,
   audiobookDir: string,
   bookId: string,
   fileId: string,
+  createdAt?: number,
 ) {
   const file = findFile(db, bookId, fileId);
+  if (createdAt !== undefined && file.createdAt !== createdAt) return;
   await rm(join(audiobookDir, file.path), { recursive: true, force: true });
   await removeEmptyParent(audiobookDir, file.path);
   db.delete(bookFile).where(eq(bookFile.id, file.id)).run();

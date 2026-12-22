@@ -91,6 +91,7 @@ export type LibrarySource = LocationSource & {
       path: string;
       size: number;
       isProtected: boolean;
+      createdAt: number;
     }
   >;
   audioTrack: TableWith<
@@ -501,7 +502,11 @@ export function libraryItems(
   const copies = groupBy(copiesWithLoans(db, source, ids), (c) => c.bookId);
   const files = groupBy(
     db
-      .select({ id: bookFile.id, bookId: bookFile.bookId })
+      .select({
+        id: bookFile.id,
+        bookId: bookFile.bookId,
+        createdAt: bookFile.createdAt,
+      })
       .from(bookFile)
       .where(ofRows(bookFile.bookId))
       .orderBy(asc(bookFile.format))
@@ -553,7 +558,10 @@ export function libraryItems(
       ...coverUrls(row.id, row.coverPath),
       copyCount: own.length,
       copyIds: own.map((c) => c.id),
-      fileIds: (files.get(row.id) ?? []).map((file) => file.id),
+      files: (files.get(row.id) ?? []).map(({ id, createdAt }) => ({
+        id,
+        createdAt,
+      })),
       ebook: row.ebook,
       audiobook: row.audiobook,
       genre: row.genre,

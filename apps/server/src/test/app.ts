@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,7 +40,7 @@ export function createTestApp(
   const config = loadConfig(paths, env);
   const db = openDatabase(paths.dataDir);
   const auth = createAuth(db, config);
-  const deps = { config, paths, clock, db, auth };
+  const deps = { config, paths, clock, db, auth, startId: randomUUID() };
   const app = createApp(deps);
 
   const request = (

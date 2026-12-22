@@ -106,7 +106,6 @@ const samples: Record<keyof Intents, (h: Household) => Promise<void>> = {
     editLoan(h.db, h.actor, {
       loanId: h.hobbitLoan,
       contact: { name: "Nina" },
-      startedOn: "2026-11-01",
       dueOn: "2026-12-01",
       note: "Signed copy",
     });
@@ -142,7 +141,10 @@ const samples: Record<keyof Intents, (h: Household) => Promise<void>> = {
   remove: async (h) => {
     removeBooks(h.db, h.actor, {
       bookIds: [h.extra.spare],
-      only: { copyIds: [h.extra.spareCopy], fileIds: [] },
+      only: {
+        copyIds: [h.extra.spareCopy],
+        files: [{ id: "spare-file", createdAt: 1 }],
+      },
     });
   },
   goal: async (h) => {

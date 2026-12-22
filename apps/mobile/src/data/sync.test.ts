@@ -404,7 +404,7 @@ describe("a removal that meets a copy and a file added since", () => {
     const { letters } = h.books;
     removeBooks(h.db, h.actor, {
       bookIds: [letters],
-      only: { copyIds: [h.copies.letters], fileIds: [] },
+      only: { copyIds: [h.copies.letters], files: [] },
     });
     expect(getBook(h.db, letters)).toBeNull();
     const fileId = await addPdf(h.member.api, letters);
@@ -433,7 +433,7 @@ describe("a removal that meets a copy and a file added since", () => {
     };
     removeBooks(h.db, h.actor, {
       bookIds: [letters],
-      only: { copyIds: [h.copies.letters], fileIds: [] },
+      only: { copyIds: [h.copies.letters], files: [] },
     });
     await addPdf(h.member.api, letters);
     h.net.fault = (request) => (isQueued(request) ? "drop" : undefined);
@@ -451,18 +451,18 @@ describe("a removal that meets a copy and a file added since", () => {
 
     // Dune has a file nobody was asked about, Letters goes for good.
     await addPdf(h.member.api, dune);
-    const files = getBook(h.db, letters)?.files.map((file) => file.id) ?? [];
+    const files = getBook(h.db, letters)?.files ?? [];
     removeBooks(h.db, h.actor, {
       bookIds: [letters, dune],
-      only: { copyIds: [h.copies.dune], fileIds: files },
+      only: { copyIds: [h.copies.dune], files },
     });
     expect(await sync(h.db, server)).toEqual({ status: "synced" });
     expect(told).toEqual([["Letters"], [undefined]]);
   });
 
-  test("tells nothing of a book kept in the histories, or when an older server does not say", async () => {
+  test("tells nothing of a book kept in the histories", async () => {
     const h = await setup();
-    const { letters, momo } = h.books;
+    const { momo } = h.books;
     const told: unknown[] = [];
     const server = {
       ...h.server,
@@ -476,16 +476,6 @@ describe("a removal that meets a copy and a file added since", () => {
     removeBooks(h.db, h.actor, { bookIds: [momo] });
     expect(await sync(h.db, server)).toEqual({ status: "synced" });
     expect(getBook(h.db, momo)).toMatchObject({ copies: [], files: [] });
-
-    removeBooks(h.db, h.actor, {
-      bookIds: [letters],
-      only: { copyIds: [h.copies.letters], fileIds: [] },
-    });
-    h.net.fault = (request) =>
-      isQueued(request)
-        ? Response.json({ removed: 0, kept: [letters] })
-        : undefined;
-    expect(await sync(h.db, server)).toEqual({ status: "synced" });
     expect(told).toEqual([]);
   });
 
@@ -496,13 +486,63 @@ describe("a removal that meets a copy and a file added since", () => {
     await pullInto(h.db, h.admin.api);
     removeBooks(h.db, h.actor, {
       bookIds: [letters],
-      only: { copyIds: [h.copies.letters], fileIds: [] },
+      only: { copyIds: [h.copies.letters], files: [] },
     });
     expect(getBook(h.db, letters)).toMatchObject({
       copies: [],
       files: [{ id: fileId }],
     });
     await expectSynced(h);
+  });
+
+  test("keeps a file that was replaced since", async () => {
+    const h = await setup();
+    const { letters } = h.books;
+    const fileId = await addPdf(h.member.api, letters);
+    await pullInto(h.db, h.admin.api);
+    const confirmed = {
+      bookIds: [letters],
+      only: {
+        copyIds: [h.copies.letters],
+        files: getBook(h.db, letters)?.files ?? [],
+      },
+    };
+    await addPdf(h.member.api, letters);
+
+    removeBooks(h.db, h.actor, confirmed);
+    expect(getBook(h.db, letters)).toBeNull();
+    await expectSynced(h);
+    const kept = { copies: [], files: [{ id: fileId }] };
+    expect(getBook(h.db, letters)).toMatchObject(kept);
+
+    // From a dialog opened before the replacement was pulled.
+    removeBooks(h.db, h.actor, confirmed);
+    expect(getBook(h.db, letters)).toMatchObject(kept);
+    await expectSynced(h);
+  });
+
+  test("is not sent to a 0.6 server, which would remove everything", async () => {
+    const h = await setup();
+    const { letters } = h.books;
+    removeBooks(h.db, h.actor, {
+      bookIds: [letters],
+      only: { copyIds: [h.copies.letters], files: [] },
+    });
+    h.net.fault = (request) =>
+      pathOf(request) === "/api/v1/instance"
+        ? Response.json({
+            setupRequired: false,
+            version: "0.6.1",
+            syncFormats: [3, 4, 5, 6, 7],
+            capabilities: { buyLink: true },
+          })
+        : undefined;
+    expect(await sync(h.db, h.server)).toEqual({
+      status: "unsupported",
+      update: "server",
+    });
+    expect(h.net.reached).toEqual([]);
+    expect(waitingCount(h.db)).toBe(1);
   });
 
   test("a removal queued by an app version without the ids still takes everything", async () => {
@@ -1642,84 +1682,22 @@ describe("what the runs found", () => {
     wipe(h.db);
     expect(syncState(h.db)).toEqual(unknown);
   });
-  test("reads the buy link from capabilities of a server without the top-level field", async () => {
-    const h = await setup();
-    const withoutTopLevel = {
-      ...h.server,
-      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
-        const request = new Request(input, init);
-        const res = await h.net.fetch(request);
-        if (pathOf(request) !== "/api/v1/instance") return res;
-        const { buyLink: _top, ...info } = (await res.json()) as {
-          buyLink?: boolean;
-        };
-        return Response.json(info);
-      },
-    };
-    await sync(h.db, withoutTopLevel);
-    expect(syncState(h.db).buyLink).toBe(true);
-  });
   test("leaves the buy link off when the server does not offer it", async () => {
     const h = await setup();
-    const answering = (change: (info: object) => object) => ({
+    await expectSynced(h);
+    expect(syncState(h.db).buyLink).toBe(true);
+
+    const withoutBuyLink = {
       ...h.server,
       fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         const res = await h.net.fetch(request);
         if (pathOf(request) !== "/api/v1/instance") return res;
-        return Response.json(change(await res.json()));
+        const info = (await res.json()) as object;
+        return Response.json({ ...info, capabilities: { buyLink: false } });
       },
-    });
-    await expectSynced(h);
-    expect(syncState(h.db).buyLink).toBe(true);
-
-    await sync(
-      h.db,
-      answering((info) => ({
-        ...info,
-        buyLink: false,
-        capabilities: {
-          ...(info as { capabilities?: object }).capabilities,
-          buyLink: false,
-        },
-      })),
-    );
-    expect(syncState(h.db).buyLink).toBe(false);
-
-    await expectSynced(h);
-    // Servers from before capabilities report only the top-level field.
-    await sync(
-      h.db,
-      answering(({ capabilities: _c, ...info }: { capabilities?: object }) => ({
-        ...info,
-        buyLink: false,
-      })),
-    );
-    expect(syncState(h.db).buyLink).toBe(false);
-    await sync(
-      h.db,
-      answering(({ capabilities: _c, ...info }: { capabilities?: object }) => ({
-        ...info,
-        buyLink: true,
-      })),
-    );
-    expect(syncState(h.db).buyLink).toBe(true);
-
-    await expectSynced(h);
-    // Servers from before the buy link and capabilities do not report either.
-    await sync(
-      h.db,
-      answering(
-        ({
-          buyLink: _b,
-          capabilities: _c,
-          ...info
-        }: {
-          buyLink?: boolean;
-          capabilities?: object;
-        }) => info,
-      ),
-    );
+    };
+    await sync(h.db, withoutBuyLink);
     expect(syncState(h.db).buyLink).toBe(false);
   });
 });

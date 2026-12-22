@@ -60,7 +60,7 @@ export {
   maxPages,
 } from "./limits.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
-export { isOverdue } from "./loans.ts";
+export { isOverdue, loanChanges } from "./loans.ts";
 export {
   type AddToMatchPlan,
   extraIsbns,

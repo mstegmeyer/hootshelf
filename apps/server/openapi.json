@@ -552,6 +552,10 @@
       },
       "BookFile": {
         "properties": {
+          "createdAt": {
+            "description": "When the file was stored; a file that replaces it keeps the id and gets a new `createdAt`",
+            "type": "integer"
+          },
           "duration": {
             "description": "Length of an audiobook in milliseconds; null for e-books",
             "nullable": true,
@@ -599,7 +603,8 @@
           "isProtected",
           "missing",
           "duration",
-          "tracks"
+          "tracks",
+          "createdAt"
         ],
         "type": "object"
       },
@@ -1620,10 +1625,19 @@
             "description": "The book has an EPUB or PDF",
             "type": "boolean"
           },
-          "fileIds": {
+          "files": {
             "description": "The book's e-books and audiobook, one per format",
             "items": {
-              "type": "string"
+              "properties": {
+                "createdAt": {
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "createdAt"],
+              "type": "object"
             },
             "type": "array"
           },
@@ -1693,7 +1707,7 @@
           "thumbnailUrl",
           "copyCount",
           "copyIds",
-          "fileIds",
+          "files",
           "ebook",
           "audiobook",
           "genre",
@@ -4119,7 +4133,7 @@
     },
     "/api/v1/books/remove": {
       "post": {
-        "description": "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds. With `only`, just those copies and files are removed; a book that has others by then stays in the library with them, listed in `kept` too. `inLibrary` lists the books of `kept` that still have a copy or a file, and not only histories.",
+        "description": "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds. With `only`, just those copies and files are removed, a file only while its `createdAt` is still the one sent; a book that has others by then stays in the library with them, listed in `kept` too. `inLibrary` lists the books of `kept` that still have a copy or a file, and not only histories.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4134,7 +4148,7 @@
                     "type": "array"
                   },
                   "only": {
-                    "description": "The copies and files the person was asked about, so that what someone added since is not lost",
+                    "description": "The copies and files the person was asked about, so that what someone added or replaced since is not lost",
                     "properties": {
                       "copyIds": {
                         "items": {
@@ -4142,14 +4156,23 @@
                         },
                         "type": "array"
                       },
-                      "fileIds": {
+                      "files": {
                         "items": {
-                          "type": "string"
+                          "properties": {
+                            "createdAt": {
+                              "type": "integer"
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["id", "createdAt"],
+                          "type": "object"
                         },
                         "type": "array"
                       }
                     },
-                    "required": ["copyIds", "fileIds"],
+                    "required": ["copyIds", "files"],
                     "type": "object"
                   }
                 },
@@ -10862,7 +10885,7 @@
     },
     "/api/v1/reading/positions": {
       "get": {
-        "description": "Newest `reachedAt` first, or with `since` only what changed after that revision. A device that keeps the highest `revision` it has seen and sends it as `since` gets every later change, also one made while it pages. A position goes when its file does, which `since` does not show. When the list's own `revision` is lower than one the device has seen, the server was restored from a backup: list everything again, and save the device's own positions again.",
+        "description": "Newest `reachedAt` first, or with `since` only what changed after that revision. A device that keeps the highest `revision` it has seen and sends it as `since` gets every later change, also one made while it pages. A position goes when its file does, which `since` does not show. When `startId` is not the one of the last list, a backup may have been restored: list everything again, and save the device's own positions again that the list lacks or has with an earlier `reachedAt`.",
         "parameters": [
           {
             "description": "Opaque cursor from the previous page's `nextCursor`.",
@@ -10914,13 +10937,13 @@
                       "nullable": true,
                       "type": "string"
                     },
-                    "revision": {
-                      "description": "The highest `revision` the server gave so far, to anyone. It only goes back when a backup is restored",
-                      "type": "integer"
-                    },
                     "serverTime": {
                       "description": "The server's now, in milliseconds, for a device to tell how far its own clock is off",
                       "type": "integer"
+                    },
+                    "startId": {
+                      "description": "Another one after every start of the server, which may have been on a restored backup",
+                      "type": "string"
                     },
                     "total": {
                       "description": "How many items the whole list has, on every page",
@@ -10932,13 +10955,13 @@
                     "nextCursor",
                     "total",
                     "serverTime",
-                    "revision"
+                    "startId"
                   ],
                   "type": "object"
                 }
               }
             },
-            "description": "The positions, and the server's now and latest revision"
+            "description": "The positions, and the server's now and start"
           },
           "400": {
             "content": {

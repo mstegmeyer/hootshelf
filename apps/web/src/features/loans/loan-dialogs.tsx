@@ -1,4 +1,4 @@
-import { todayIso } from "@hootshelf/core";
+import { loanChanges, todayIso } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
@@ -261,25 +261,29 @@ function EditLoanForm({ loan, onDone }: { loan: Loan; onDone: () => void }) {
   const { t } = useTranslation(["loans", "contacts"]);
   const errorMessage = useLoanErrorMessage();
   const queryClient = useQueryClient();
-  const [person, setPerson] = useState<ContactChoice>({ id: loan.contact.id });
-  const [startedOn, setStartedOn] = useState(loan.startedOn);
-  const [endedOn, setEndedOn] = useState(loan.endedOn ?? "");
-  const [dueOn, setDueOn] = useState(loan.dueOn ?? "");
-  const [note, setNote] = useState(loan.note ?? "");
+  // The list behind the form may load a newer loan meanwhile.
+  const [opened] = useState(loan);
+  const [person, setPerson] = useState<ContactChoice>({
+    id: opened.contact.id,
+  });
+  const [startedOn, setStartedOn] = useState(opened.startedOn);
+  const [endedOn, setEndedOn] = useState(opened.endedOn ?? "");
+  const [dueOn, setDueOn] = useState(opened.dueOn ?? "");
+  const [note, setNote] = useState(opened.note ?? "");
   const name = useChosenName(person);
 
   const save = useMutation({
     mutationFn: () =>
       unwrap(
         api.loans[":id"].$patch({
-          param: { id: loan.id },
-          json: {
+          param: { id: opened.id },
+          json: loanChanges(opened, {
             contact: person,
             startedOn,
-            endedOn: endedOn || undefined,
+            endedOn: endedOn || null,
             dueOn: dueOn || null,
             note,
-          },
+          }),
         }),
       ),
     onSuccess: async () => {
@@ -309,7 +313,7 @@ function EditLoanForm({ loan, onDone }: { loan: Loan; onDone: () => void }) {
         onChange={(event) => setStartedOn(event.target.value)}
         required
       />
-      {loan.endedOn && (
+      {opened.endedOn && (
         <Field
           label={t("edit.endedOn")}
           type="date"
@@ -319,7 +323,7 @@ function EditLoanForm({ loan, onDone }: { loan: Loan; onDone: () => void }) {
           required
         />
       )}
-      {!loan.endedOn && (
+      {!opened.endedOn && (
         <Field
           label={t("edit.dueOn")}
           type="date"

@@ -155,6 +155,7 @@ export function getBook(
             ? tracks.reduce((sum, t) => sum + t.duration, 0)
             : null,
         tracks: f.format === "audio" ? tracks.length : null,
+        createdAt: f.createdAt,
       };
     }),
   };

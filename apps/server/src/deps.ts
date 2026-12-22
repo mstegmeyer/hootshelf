@@ -13,4 +13,6 @@ export type Deps = {
   clock: Clock;
   db: Db;
   auth: Auth;
+  /** Another one at every start: it tells phones that a backup may have been restored. */
+  startId: string;
 };

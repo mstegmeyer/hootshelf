@@ -3,8 +3,9 @@ name: iOS retry
 # GitHub sometimes finds no hosted macOS runner for the iOS build and cancels
 # it after about 15 minutes ("The job was not acquired by Runner of type
 # hosted even after multiple attempts"). That says nothing about the change,
-# so such a build is started again, at most twice. One that failed, or was
-# cancelled for a newer push, is left alone.
+# so such a build is started again, at most twice. One that failed or was
+# cancelled for a newer push is left alone, and so is one whose branch has a
+# newer run: started again, it would push that one out of the queue.
 #
 # Only that job runs again, with the jobs that wait for it: in a release, the
 # upload to TestFlight and the wiki. The image and the APK, which are out by
@@ -34,7 +35,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN: ${{ github.event.workflow_run.id }}
+          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
+          newest=$(gh run list --repo "$REPO" --workflow "$WORKFLOW" --branch "$BRANCH" \
+            --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ "$newest" != "$RUN" ]; then
+            echo "Run $newest on $BRANCH is newer than run $RUN; leaving it."
+            exit 0
+          fi
           checks=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" \
             --jq '.jobs[] | select(.conclusion == "cancelled") | .check_run_url | split("/") | last')
           for check in $checks; do
