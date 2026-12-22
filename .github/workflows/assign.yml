@@ -1,0 +1,25 @@
+name: Assign
+
+# Assigns a new pull request to the maintainer. One from a fork stays
+# unassigned, because its token may only read.
+on:
+  pull_request:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  maintainer:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Assign the repository's owner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          MAINTAINER: ${{ github.repository_owner }}
+        run: gh api "repos/$REPO/issues/$PULL_REQUEST/assignees" -f "assignees[]=$MAINTAINER" --silent
