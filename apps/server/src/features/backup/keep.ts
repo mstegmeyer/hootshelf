@@ -12,9 +12,8 @@ const mondayOf = (day: string) => {
 const monthOf = (day: string) => day.slice(0, 7);
 
 /**
- * One day can fill several slots: the newest backup, the newest of its week and
- * the newest of its month are each counted, so a single day can be a daily, a
- * weekly and a monthly backup at once.
+ * Only weeks and months that have a backup count, so a server that was off for
+ * a while keeps its old ones. One day can count for several rules.
  */
 export function backupsToKeep(
   days: readonly string[],

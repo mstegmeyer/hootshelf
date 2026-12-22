@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -6,12 +7,12 @@ import {
   readdirSync,
   rmSync,
   statSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { link } from "node:fs/promises";
+import { copyFile, link, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { afterEach, expect, it, vi } from "vitest";
 import { createTestApp } from "../../test/app.ts";
 import { bareBook } from "../../test/books.ts";
@@ -22,14 +23,20 @@ import { backUpIfDue } from "./service.ts";
 
 vi.mock("node:fs/promises", async (original) => {
   const fs = await original<typeof import("node:fs/promises")>();
-  return { ...fs, link: vi.fn(fs.link) };
+  return {
+    ...fs,
+    copyFile: vi.fn(fs.copyFile),
+    link: vi.fn(fs.link),
+    rm: vi.fn(fs.rm),
+  };
 });
 
 const day = 24 * 60 * 60 * 1000;
 const dirs: string[] = [];
 
 afterEach(() => {
-  vi.mocked(link).mockReset();
+  for (const mocked of [copyFile, link, rm]) vi.mocked(mocked).mockReset();
+  vi.restoreAllMocks();
   for (const dir of dirs.splice(0))
     rmSync(dir, { recursive: true, force: true });
 });
@@ -61,6 +68,56 @@ function library(env: Record<string, string> = {}) {
 
 type Library = ReturnType<typeof library>;
 
+const actualFs = () =>
+  vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+
+const fsError = (code: string) => Object.assign(new Error(code), { code });
+
+async function failDeletingOnce(isTarget: (path: string) => boolean) {
+  const fs = await actualFs();
+  let failed = false;
+  vi.mocked(rm).mockImplementation(async (path, options) => {
+    if (!failed && isTarget(String(path))) {
+      failed = true;
+      throw fsError("EBUSY");
+    }
+    await fs.rm(path, options);
+  });
+}
+
+const quietWarnings = () =>
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+
+const onlyToday = {
+  BACKUP_KEEP_DAILY: "1",
+  BACKUP_KEEP_WEEKLY: "0",
+  BACKUP_KEEP_MONTHLY: "0",
+};
+
+/** Writes books for as long as SQLite copies, and counts them. */
+async function writeWhileCopying(t: Library, running: Promise<unknown>) {
+  let done = false;
+  let copying = false;
+  let written = 0;
+  const sqlite = t.db.$client;
+  const copy = sqlite.backup.bind(sqlite);
+  vi.spyOn(sqlite, "backup").mockImplementation((file) => {
+    copying = true;
+    return copy(file).finally(() => {
+      copying = false;
+    });
+  });
+  const settled = running.finally(() => {
+    done = true;
+  });
+  while (!done) {
+    if (copying) bareBook(t.db, { title: `Later ${written++}` });
+    await nextTurn();
+  }
+  await settled;
+  return written;
+}
+
 async function withCover(t: Library) {
   const token = await t.setupAdmin();
   const id = bareBook(t.db, { title: "Covered" });
@@ -81,8 +138,12 @@ async function backUpTwoDays(t: Library, between: () => void = () => {}) {
 it("restores books, covers and sign-ins from a backup made while writing", async () => {
   const t = library();
   const { token, id } = await withCover(t);
+  // More than the 100 pages that SQLite copies per turn of the event loop.
+  for (let n = 0; n < 300; n++) {
+    bareBook(t.db, { title: `Early ${n}`, description: "x".repeat(4000) });
+  }
   const running = t.backUp();
-  for (let n = 0; n < 50; n++) bareBook(t.db, { title: `Later ${n}` });
+  expect(await writeWhileCopying(t, running)).toBeGreaterThan(0);
   const folder = await running;
   expect(folder).toBe(join(t.backupDir, "2026-12-22"));
   expect(statSync(folder as string).mode & 0o777).toBe(0o700);
@@ -210,10 +271,90 @@ it("replaces a cover that the last backup caught half written", async () => {
 
 it("leaves out a cover removed meanwhile", async () => {
   const t = library();
-  await withCover(t);
-  symlinkSync("missing", join(t.paths.coversDir, "gone.jpg"));
+  const { cover } = await withCover(t);
+  const fs = await actualFs();
+  vi.mocked(copyFile).mockImplementation(async (source, target, mode) => {
+    if (String(source) === join(t.paths.coversDir, cover)) rmSync(source);
+    await fs.copyFile(source, target, mode);
+  });
   await t.backUp();
   expect(readdirSync(join(t.backupDir, "2026-12-22", "covers"))).not.toContain(
-    "gone.jpg",
+    cover,
   );
+});
+
+it("fails when a cover cannot be written, though it still exists", async () => {
+  const t = library();
+  const { cover } = await withCover(t);
+  const fs = await actualFs();
+  vi.mocked(copyFile).mockImplementation(async (source, target, mode) => {
+    if (String(source) === join(t.paths.coversDir, cover)) {
+      throw fsError("ENOENT"); // the share is away for a moment
+    }
+    await fs.copyFile(source, target, mode);
+  });
+  await expect(t.backUp()).rejects.toThrow("ENOENT");
+  expect(readdirSync(t.backupDir)).toEqual([]);
+});
+
+it("goes on when an old backup cannot be deleted, and deletes it later", async () => {
+  const t = library(onlyToday);
+  t.older("2026-12-19", "2026-12-20", "2026-12-21");
+  const warn = quietWarnings();
+  await failDeletingOnce((path) => /12-(19|20|21)\.partial$/.test(path));
+  expect(await t.backUp()).toBe(join(t.backupDir, "2026-12-22"));
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining("not deleted"));
+  const left = readdirSync(t.backupDir).sort();
+  expect(left).toEqual([
+    expect.stringMatching(/^\.2026-12-\d\d\.partial$/),
+    "2026-12-22",
+  ]);
+
+  t.clock.advance(day);
+  await t.backUp();
+  expect(readdirSync(t.backupDir)).toEqual(["2026-12-23"]);
+});
+
+it("makes the backup when a leftover cannot be deleted", async () => {
+  const t = library();
+  mkdirSync(join(t.backupDir, ".2026-12-21.partial"));
+  const warn = quietWarnings();
+  await failDeletingOnce((path) => path.endsWith(".2026-12-21.partial"));
+  expect(await t.backUp()).toBe(join(t.backupDir, "2026-12-22"));
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining("Old backup .2026-12-21.partial not deleted"),
+  );
+});
+
+it("leaves alone a dated folder that it cannot read", async () => {
+  const t = library(onlyToday);
+  t.older("2019-07-14"); // someone else's
+  const foreign = join(t.backupDir, "2019-07-14");
+  chmodSync(foreign, 0o000);
+  try {
+    expect(await t.backUp()).toBe(join(t.backupDir, "2026-12-22"));
+    expect(existsSync(foreign)).toBe(true);
+  } finally {
+    chmodSync(foreign, 0o700);
+  }
+});
+
+it("copies no folders among the covers", async () => {
+  const t = library();
+  const { cover } = await withCover(t);
+  mkdirSync(join(t.paths.coversDir, "@eaDir"));
+  await t.backUp();
+  const copied = readdirSync(join(t.backupDir, "2026-12-22", "covers"));
+  expect(copied).toContain(cover);
+  expect(copied).not.toContain("@eaDir");
+});
+
+it("reports why it failed even when cleaning up fails too", async () => {
+  const t = library();
+  vi.mocked(copyFile).mockRejectedValue(new Error("disk full"));
+  await failDeletingOnce(
+    (path) => path === t.paths.backupWorkDir && existsSync(path),
+  );
+  await expect(t.backUp()).rejects.toThrow("disk full");
+  expect(readdirSync(t.backupDir)).toEqual([]);
 });

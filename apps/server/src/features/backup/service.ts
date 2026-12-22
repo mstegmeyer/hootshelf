@@ -36,27 +36,28 @@ export async function backUpIfDue(deps: BackupDeps): Promise<string | null> {
 /** The folder gets the day as its name only once everything is in it. */
 async function writeBackup(deps: BackupDeps, backupDir: string, today: string) {
   const { backupWorkDir } = deps.paths;
-  const partial = join(backupDir, `.${today}.partial`);
+  const partial = partialFolder(backupDir, today);
   await removeLeftovers(backupDir, backupWorkDir);
   try {
     const liveCopy = await copyLiveDatabase(deps.db, backupWorkDir);
     await mkdir(partial, { mode: 0o700 });
     await copyDurably(liveCopy, join(partial, databaseName));
-    await unlessMissing(
-      copyFile(join(deps.paths.dataDir, secretName), join(partial, secretName)),
-    );
+    const secret = join(deps.paths.dataDir, secretName);
+    await unlessGone(secret, copyDurably(secret, join(partial, secretName)));
     await copyCovers(deps.paths.coversDir, backupDir, join(partial, "covers"));
     await rename(partial, join(backupDir, today));
   } finally {
-    await removeFolder(backupWorkDir);
-    await removeFolder(partial);
+    // The next run removes what stays, and the error that led here matters more.
+    await removeFolder(backupWorkDir).catch(() => {});
+    await removeFolder(partial).catch(() => {});
   }
 }
 
 async function removeLeftovers(backupDir: string, backupWorkDir: string) {
   await removeFolder(backupWorkDir);
   for (const name of await folderNames(backupDir)) {
-    if (isPartialName(name)) await removeFolder(join(backupDir, name));
+    if (!isPartialName(name)) continue;
+    await warnIfNotDeleted(name, removeFolder(join(backupDir, name)));
   }
 }
 
@@ -88,16 +89,12 @@ async function copyCovers(
   target: string,
 ) {
   await mkdir(target);
-  const names = (await unlessMissing(readdir(coversDir))) ?? [];
+  const names = (await unlessGone(coversDir, fileNames(coversDir))) ?? [];
   const [newest] = (await backupDays(backupDir)).sort().reverse();
   for (const name of names) {
-    await unlessMissing(
-      copyCover(
-        join(coversDir, name),
-        newest && join(backupDir, newest, "covers", name),
-        join(target, name),
-      ),
-    );
+    const live = join(coversDir, name);
+    const previous = newest && join(backupDir, newest, "covers", name);
+    await unlessGone(live, copyCover(live, previous, join(target, name)));
   }
 }
 
@@ -130,7 +127,28 @@ async function prune(backupDir: string, today: string, keep: BackupKeep) {
   const days = await backupDays(backupDir);
   const kept = backupsToKeep(days, keep).add(today);
   for (const day of days) {
-    if (!kept.has(day)) await removeFolder(join(backupDir, day));
+    if (!kept.has(day)) {
+      await warnIfNotDeleted(day, deleteBackup(backupDir, day));
+    }
+  }
+}
+
+/**
+ * Renamed first: a deletion cut short then leaves a leftover that the next run
+ * removes, not a dated folder without a database, which none would.
+ */
+async function deleteBackup(backupDir: string, day: string) {
+  const partial = partialFolder(backupDir, day);
+  await rename(join(backupDir, day), partial);
+  await removeFolder(partial);
+}
+
+/** A folder that cannot be deleted is no reason to have no backup. */
+async function warnIfNotDeleted(name: string, deletion: Promise<void>) {
+  try {
+    await deletion;
+  } catch (error) {
+    console.warn(`Old backup ${name} not deleted: ${error}`);
   }
 }
 
@@ -145,15 +163,15 @@ async function backupDays(backupDir: string) {
   return days;
 }
 
-async function isBackup(folder: string) {
-  try {
-    return (await stat(join(folder, databaseName))).isFile();
-  } catch (error) {
-    const code = fsErrorCode(error);
-    if (code === "ENOENT" || code === "ENOTDIR") return false;
-    throw error;
-  }
-}
+/** A folder that cannot be checked, such as someone else's, is not ours. */
+const isBackup = (folder: string) =>
+  stat(join(folder, databaseName)).then(
+    (database) => database.isFile(),
+    () => false,
+  );
+
+const partialFolder = (backupDir: string, day: string) =>
+  join(backupDir, `.${day}.partial`);
 
 /** Whether `name` is a real date: `2026-13-01` and `2026-02-30` are none. */
 function isDay(name: string) {
@@ -173,14 +191,35 @@ async function folderNames(dir: string) {
     .map((entry) => entry.name);
 }
 
+async function fileNames(dir: string) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  return entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+}
+
 const removeFolder = (folder: string) =>
   rm(folder, { recursive: true, force: true });
 
-/** For a file that need not exist, or that may be removed meanwhile. */
-async function unlessMissing<T>(work: Promise<T>): Promise<T | undefined> {
+/**
+ * For a source that need not exist, or that may be removed meanwhile. A missing
+ * target fails too with ENOENT, and must not pass as a complete backup.
+ */
+async function unlessGone<T>(
+  source: string,
+  work: Promise<T>,
+): Promise<T | undefined> {
   try {
     return await work;
   } catch (error) {
-    if (fsErrorCode(error) !== "ENOENT") throw error;
+    if (fsErrorCode(error) !== "ENOENT" || (await exists(source))) throw error;
+  }
+}
+
+async function exists(path: string) {
+  try {
+    await stat(path);
+    return true;
+  } catch (error) {
+    if (fsErrorCode(error) === "ENOENT") return false;
+    throw error;
   }
 }
