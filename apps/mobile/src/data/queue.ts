@@ -1133,7 +1133,8 @@ export function returnLoan(
 /**
  * Corrects the person, dates, due day and note of a loan, active or returned,
  * as the web's "Edit loan"; it reopens a returned loan only for an
- * `endedOn` of null (`reopenLoan`).
+ * `endedOn` of null (`reopenLoan`). Only what differs from the copy is queued,
+ * so that the rest stays as others have changed it meanwhile.
  */
 export function editLoan(
   db: LocalDb,
@@ -1159,7 +1160,11 @@ export function editLoan(
   enqueue(db, actor, (tx) => {
     const found = tx
       .select({
+        contactId: loan.contactId,
+        startedOn: loan.startedOn,
         endedOn: loan.endedOn,
+        dueOn: loan.dueOn,
+        note: loan.note,
         copyId: loan.copyId,
         bookId: book.id,
         title: book.title,
@@ -1179,7 +1184,7 @@ export function editLoan(
     if (input.dueOn !== null && input.dueOn < input.startedOn) {
       throw new LocalRefusal("due_before_start");
     }
-    let person: ContactInput;
+    let person: ContactInput | undefined;
     let contactName: string;
     if ("id" in input.contact) {
       const known = tx
@@ -1188,10 +1193,12 @@ export function editLoan(
         .where(eq(contact.id, input.contact.id))
         .get();
       if (!known) throw new LocalRefusal("not_found");
-      // The server may never have seen that id; it finds the person by name.
-      person = isUnconfirmedContact(tx, known.id)
-        ? { name: known.name }
-        : { id: known.id };
+      if (known.id !== found.contactId) {
+        // The server may never have seen that id; it finds the person by name.
+        person = isUnconfirmedContact(tx, known.id)
+          ? { name: known.name }
+          : { id: known.id };
+      }
       contactName = known.name;
     } else {
       contactName = name ?? "";
@@ -1201,19 +1208,21 @@ export function editLoan(
       kind: "editLoan",
       intent: {
         loanId: input.loanId,
-        contact: person,
-        startedOn: input.startedOn,
-        ...(endedOn === undefined ? {} : { endedOn }),
-        dueOn: input.dueOn,
-        note,
+        ...(person && { contact: person }),
+        ...(input.startedOn !== found.startedOn && {
+          startedOn: input.startedOn,
+        }),
+        ...(endedOn !== undefined && endedOn !== found.endedOn && { endedOn }),
+        ...(input.dueOn !== found.dueOn && { dueOn: input.dueOn }),
+        ...(note !== found.note && { note }),
       },
-      tables: "name" in person ? ["loan", "contact"] : ["loan"],
+      tables: person && "name" in person ? ["loan", "contact"] : ["loan"],
       refs: {
         bookId: found.bookId,
         title: found.title,
         loanId: input.loanId,
         contactName,
-        ...("name" in person ? { contactId: actor.newId() } : {}),
+        ...(person && "name" in person ? { contactId: actor.newId() } : {}),
       },
       // The lend that made the loan, or the change of it this one follows.
       dependsOn: lastWaiting(
@@ -1631,18 +1640,48 @@ export function waitingIds(db: LocalDb) {
   return ids;
 }
 
+/**
+ * What a change was to do, with everything typed into it: discarding a change
+ * must not delete what was never shown.
+ */
 type Attempt =
   | { kind: "status"; status: ActiveStatus; date: string }
-  | { kind: "progress"; page: number | null; time: number | null; date: string }
-  | { kind: "finish"; date: string | null }
+  | {
+      kind: "progress";
+      page: number | null;
+      time: number | null;
+      date: string;
+      pageCount: number | null;
+    }
+  | { kind: "finish"; date: string | null; pageCount: number | null }
   | { kind: "reopen"; status: Reopened }
-  | { kind: "review" }
-  | { kind: "lend" | "return"; contactName: string; date: string }
-  | { kind: "editLoan"; contactName: string }
+  | { kind: "review"; rating: number | null; note: string | null }
+  | {
+      kind: "lend";
+      contactName: string;
+      date: string;
+      dueOn: string | null;
+      note: string | null;
+    }
+  | { kind: "return"; contactName: string; date: string }
+  | {
+      kind: "editLoan";
+      contactName: string;
+      startedOn: string | null;
+      endedOn: string | null;
+      dueOn: string | null;
+      note: string | null;
+    }
   | { kind: "pageCount"; pageCount: number }
   /** `count`: how many books, the one named among them. */
   | { kind: "remove"; count: number }
-  | { kind: "goal"; year: number; removed: boolean }
+  | {
+      kind: "goal";
+      year: number;
+      removed: boolean;
+      books: number | null;
+      pages: number | null;
+    }
   | {
       kind: "removeProgress";
       page: number | null;
@@ -1676,18 +1715,29 @@ function attemptOf(change: Change): Attempt {
         page: change.intent.page ?? null,
         time: change.intent.time ?? null,
         date: change.intent.date,
+        pageCount: change.intent.pageCount ?? null,
       };
     case "finish":
-      return { kind: "finish", date: change.intent.date };
+      return {
+        kind: "finish",
+        date: change.intent.date,
+        pageCount: change.intent.pageCount ?? null,
+      };
     case "reopen":
       return { kind: "reopen", status: change.intent.status };
     case "review":
-      return { kind: "review" };
+      return {
+        kind: "review",
+        rating: change.intent.rating ?? null,
+        note: change.intent.note ?? null,
+      };
     case "lend":
       return {
         kind: "lend",
         contactName: change.refs.contactName,
         date: change.intent.startedOn,
+        dueOn: change.intent.dueOn ?? null,
+        note: change.intent.note,
       };
     case "return":
       return {
@@ -1696,7 +1746,14 @@ function attemptOf(change: Change): Attempt {
         date: change.intent.endedOn,
       };
     case "editLoan":
-      return { kind: "editLoan", contactName: change.refs.contactName };
+      return {
+        kind: "editLoan",
+        contactName: change.refs.contactName,
+        startedOn: change.intent.startedOn ?? null,
+        endedOn: change.intent.endedOn ?? null,
+        dueOn: change.intent.dueOn ?? null,
+        note: change.intent.note ?? null,
+      };
     case "pageCount":
       return { kind: "pageCount", pageCount: change.intent.pageCount };
     case "remove":
@@ -1706,6 +1763,8 @@ function attemptOf(change: Change): Attempt {
         kind: "goal",
         year: change.intent.year,
         removed: change.intent.books === null && change.intent.pages === null,
+        books: change.intent.books,
+        pages: change.intent.pages,
       };
     case "removeProgress":
       return {

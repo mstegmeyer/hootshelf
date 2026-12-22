@@ -9,7 +9,6 @@ import {
 } from "../../test/epub.ts";
 import {
   EpubError,
-  isEpub,
   maxEntries,
   maxUnpackedBytes,
   readEpub,
@@ -182,28 +181,27 @@ it("recognises copy protection and refuses to write", async () => {
   expect(() => writeEpub(epub, { title: "X", authors: [] })).toThrow(EpubError);
 });
 
-it("tells EPUBs from other files", () => {
-  expect(isEpub(buildEpub({ title: "A" }))).toBe(true);
-  expect(isEpub(new TextEncoder().encode("%PDF-1.4"))).toBe(false);
+it("refuses a file that is no EPUB", () => {
+  expect(() => readEpub(new TextEncoder().encode("%PDF-1.4"))).toThrow(
+    EpubError,
+  );
 });
 
 describe("ZIP bombs", () => {
   it("reads an EPUB within the limits", () => {
-    expect(isEpub(epubWithEntries("Fine", 10))).toBe(true);
+    expect(readEpub(epubWithEntries("Fine", 10)).title).toBe("Fine");
     const unpacksWithin = zipBombEpub("Fine", 8 * 1024 * 1024);
     expect(readEpub(unpacksWithin).title).toBe("Fine");
   });
 
   it("refuses an EPUB with too many entries", () => {
     const epub = epubWithEntries("Many", maxEntries);
-    expect(isEpub(epub)).toBe(false);
     expect(() => readEpub(epub)).toThrow(`More than ${maxEntries} entries`);
   });
 
   it("refuses an EPUB that unpacks to too many bytes, before inflating it", () => {
     const epub = zipBombEpub("Bomb", maxUnpackedBytes + 1024 * 1024);
     expect(epub.length).toBeLessThan(1024 * 1024);
-    expect(isEpub(epub)).toBe(false);
     expect(() => readEpub(epub)).toThrow("Too large when unpacked");
   });
 });
@@ -224,6 +222,14 @@ it("counts text that is not well-formed XHTML", () => {
   ).toBe(13);
 });
 
+it("counts a chapter whose head is not closed", () => {
+  const files = unzipSync(buildEpub());
+  files["OEBPS/text/chapter.xhtml"] = strToU8(
+    "<html><head><title>One</title><body><p>Hello</p></body></html>",
+  );
+  expect(readEpub(zipSync(files)).characters).toBe(5);
+});
+
 it("skips spine entries that have no file", () => {
   expect(readEpub(buildEpub({ spine: ["missing"] })).characters).toBe(17);
 });
@@ -238,6 +244,31 @@ it("leaves out scripts and styles", () => {
   const text =
     "<script>var x = 1;</script><p>Hello</p><style>p { color: red }</style>";
   expect(readEpub(buildEpub({ text })).characters).toBe(5);
+});
+
+it("counts the text after a script that closes itself", () => {
+  const text = '<script src="a.js"/><p>Hello</p><script>var x = 1;</script>';
+  expect(readEpub(buildEpub({ text })).characters).toBe(5);
+});
+
+it.each([
+  ["<", 100_005],
+  ["<script>", 5],
+])(
+  "is not held up by a chapter with a long run of '%s'",
+  { timeout: 1000 },
+  (run, characters) => {
+    const files = unzipSync(buildEpub());
+    files["OEBPS/text/chapter.xhtml"] = strToU8(`Hello${run.repeat(100_000)}`);
+    expect(readEpub(zipSync(files)).characters).toBe(characters);
+  },
+);
+
+it("is not held up by a description with a long run of '<'", {
+  timeout: 1000,
+}, () => {
+  const description = "<".repeat(100_000);
+  expect(readEpub(buildEpub({ description })).description).toBe(description);
 });
 
 it("throws EpubError instead of URIError for a malformed cover href", () => {

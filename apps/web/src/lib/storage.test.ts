@@ -24,6 +24,7 @@ describe("clearUserStorage", () => {
     const storage = memoryStorage({
       "player.entry.b1.2026-12-13": "e1",
       "player.looking.b2": "r1:read",
+      "reader.entry.b1.2026-12-13": "e2",
       "player.open": '{"book":{"id":"b1"},"fileId":"f1"}',
       "uploads.upload": '{"id":"u0"}',
       "uploads.upload.1234abcd": '{"id":"u1","fingerprint":"a.epub\\t10"}',

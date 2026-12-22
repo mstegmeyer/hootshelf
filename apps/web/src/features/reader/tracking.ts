@@ -1,9 +1,11 @@
+import { userPrefixes } from "../../lib/storage";
+
 type StorageReadWrite = Pick<
   Storage,
   "length" | "key" | "getItem" | "setItem" | "removeItem"
 >;
 
-const entryPrefix = "reader.entry.";
+const entryPrefix = userPrefixes.readerEntry;
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
 export const readerEntryKey = (bookId: string, date: string) =>

@@ -249,6 +249,12 @@ export function HouseholdPage() {
         subtitle={t("household.subtitle")}
       />
       <div className="flex flex-col gap-7">
+        {current.isError && !current.data && (
+          <QueryError
+            error={current.error}
+            onRetry={() => void current.refetch()}
+          />
+        )}
         {readingNow.length > 0 && (
           <section
             aria-labelledby="household-reading-now"

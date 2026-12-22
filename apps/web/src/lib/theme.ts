@@ -30,7 +30,7 @@ type ThemeDocument = {
   ): { setAttribute(n: string, v: string): void } | null;
 };
 
-/** Puts a choice on the page. `index.html` repeats this before React renders. */
+/** Puts a choice on the page. `public/theme.js` repeats this before React renders. */
 export function applyTheme(choice: ThemeChoice, doc: ThemeDocument = document) {
   const attribute = themeAttribute(choice);
   if (attribute) {

@@ -1,92 +1,158 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import dns, { type LookupAddress } from "node:dns";
+import { createServer, get, type RequestListener } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
+import {
+  type AddressInfo,
+  createServer as createTcpServer,
+  type LookupFunction,
+  type Server,
+} from "node:net";
+import { gzipSync } from "node:zlib";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createTestApp } from "../../test/app.ts";
 import { isPublicIp, resolveBookUrl } from "./url.ts";
 
-const publicResolve = async () => [{ address: "93.184.216.34" }];
+async function listen(server: Server): Promise<number> {
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  onTestFinished(() => {
+    server.close();
+  });
+  return (server.address() as AddressInfo).port;
+}
+
+/** A shop on this computer, reached with the lookup `toThisComputer`. */
+const openShop = async (answer: RequestListener) =>
+  `http://shop.example.test:${await listen(createServer(answer))}`;
+
+const toThisComputer: LookupFunction = (_hostname, _options, callback) =>
+  callback(null, [{ address: "127.0.0.1", family: 4 }]);
+
+/** A service on this computer that no link may reach. */
+async function openPrivateService() {
+  const service = { port: 0, connections: 0 };
+  const server = createTcpServer((socket) => {
+    service.connections += 1;
+    socket.destroy();
+  });
+  service.port = await listen(server);
+  return service;
+}
+
+const privateAddress = { address: "127.0.0.1", family: 4 };
+// The wrong family makes connecting to it fail at once, without a network.
+const publicAddress = { address: "203.0.113.10", family: 6 };
+
+/** Stands in for the name server: gives these answers in turn, whoever asks. */
+function answerLookupsWith(...answers: (LookupAddress[] | Error)[]) {
+  const next = () => (answers.length > 1 ? answers.shift() : answers[0]);
+  vi.spyOn(dns, "lookup").mockImplementation(((
+    _hostname: string,
+    _options: dns.LookupAllOptions,
+    callback: (error: Error | null, addresses?: LookupAddress[]) => void,
+  ) => {
+    const answer = next();
+    if (answer instanceof Error) callback(answer);
+    else callback(null, answer);
+  }) as typeof dns.lookup);
+  vi.spyOn(dns.promises, "lookup").mockImplementation((async () => {
+    const answer = next();
+    if (answer instanceof Error) throw answer;
+    return answer;
+  }) as unknown as typeof dns.promises.lookup);
+  // For modules that import the functions by name.
+  syncBuiltinESMExports();
+}
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  syncBuiltinESMExports();
 });
 
 describe("isPublicIp", () => {
   it("allows public IPv4 and IPv6 addresses and rejects private/loopback ones", () => {
     expect(isPublicIp("93.184.216.34")).toBe(true);
     expect(isPublicIp("2606:2800:220:1:248:1893:25c8:1946")).toBe(true);
+    expect(isPublicIp("2001:4860:4860::8888")).toBe(true);
     expect(isPublicIp("127.0.0.1")).toBe(false);
     expect(isPublicIp("10.0.0.1")).toBe(false);
     expect(isPublicIp("172.16.5.1")).toBe(false);
     expect(isPublicIp("192.168.1.10")).toBe(false);
     expect(isPublicIp("169.254.169.254")).toBe(false);
+    expect(isPublicIp("168.63.129.16")).toBe(false);
     expect(isPublicIp("::1")).toBe(false);
+    expect(isPublicIp("0:0:0:0:0:0:0:1")).toBe(false);
     expect(isPublicIp("fc00::1")).toBe(false);
     expect(isPublicIp("fe80::1")).toBe(false);
+    expect(isPublicIp("fec0::1")).toBe(false);
+    expect(isPublicIp("ff02::1")).toBe(false);
+  });
+
+  it("judges an IPv6 address that stands for an IPv4 one by that one", () => {
     expect(isPublicIp("::ffff:127.0.0.1")).toBe(false);
     expect(isPublicIp("::ffff:192.168.1.1")).toBe(false);
+    expect(isPublicIp("::ffff:5db8:d822")).toBe(true);
+    expect(isPublicIp("64:ff9b::a00:1")).toBe(false);
+    expect(isPublicIp("64:ff9b::5db8:d822")).toBe(true);
+  });
+
+  it("rejects the outdated ways to write an IPv4 address as an IPv6 one", () => {
+    expect(isPublicIp("::a00:1")).toBe(false);
+    expect(isPublicIp("2002:a00:1::")).toBe(false);
+    expect(isPublicIp("2001:0:a00:1::")).toBe(false);
   });
 });
 
 describe("resolveBookUrl", () => {
-  it("returns an ISBN directly from the URL without fetching", async () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal("fetch", fetchSpy);
+  it("returns an ISBN directly from the URL without opening it", async () => {
+    const lookup = vi.fn(toThisComputer);
 
     const result = await resolveBookUrl(
       "https://www.amazon.de/Der-Vorleser-Bernhard-Schlink/dp/3257229534/ref=sr_1_1",
-      publicResolve,
+      lookup,
     );
     expect(result).toEqual({
       isbn13: "9783257229530",
       query: "Der Vorleser Bernhard Schlink",
     });
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it("follows short-link redirects and stops as soon as the target URL has an ISBN", async () => {
-    const fetchSpy = vi.fn(async () => {
-      return new Response(null, {
-        status: 302,
-        headers: {
-          location:
-            "https://www.amazon.de/Der-Vorleser/dp/3257229534/ref=cm_sw_r",
-        },
+    const lookup = vi.fn(toThisComputer);
+    const shop = await openShop((_req, res) => {
+      res.writeHead(302, {
+        location:
+          "https://www.amazon.de/Der-Vorleser/dp/3257229534/ref=cm_sw_r",
       });
+      res.end();
     });
-    vi.stubGlobal("fetch", fetchSpy);
 
-    const result = await resolveBookUrl(
-      "https://amzn.eu/d/abc123",
-      publicResolve,
-    );
+    const result = await resolveBookUrl(`${shop}/d/abc123`, lookup);
     expect(result).toEqual({
       isbn13: "9783257229530",
       query: "Der Vorleser",
     });
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(lookup).toHaveBeenCalledTimes(1);
   });
 
   it("fetches a Thalia-style page and extracts ISBN and title from JSON-LD", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        return new Response(
-          `<html><head>
-            <title>Der Vorleser | Thalia</title>
-            <script type="application/ld+json">
-              {"@type":"Book","name":"Der Vorleser","author":{"name":"Bernhard Schlink"},"isbn":"978-3-257-22953-0"}
-            </script>
-          </head></html>`,
-          {
-            status: 200,
-            headers: { "content-type": "text/html; charset=utf-8" },
-          },
-        );
-      }),
-    );
+    const shop = await openShop((_req, res) => {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(
+        `<html><head>
+          <title>Der Vorleser | Thalia</title>
+          <script type="application/ld+json">
+            {"@type":"Book","name":"Der Vorleser","author":{"name":"Bernhard Schlink"},"isbn":"978-3-257-22953-0"}
+          </script>
+        </head></html>`,
+      );
+    });
 
     const result = await resolveBookUrl(
-      "https://www.thalia.de/shop/home/artikeldetails/A1063195462",
-      publicResolve,
+      `${shop}/shop/home/artikeldetails/A1063195462`,
+      toThisComputer,
     );
     expect(result).toEqual({
       isbn13: "9783257229530",
@@ -94,47 +160,230 @@ describe("resolveBookUrl", () => {
     });
   });
 
+  it("asks for compressed pages, as Amazon sends others a bot check", async () => {
+    const shop = await openShop((req, res) => {
+      const isBrowser = req.headers["accept-encoding"]?.includes("gzip");
+      res.writeHead(200, {
+        "content-type": "text/html",
+        ...(isBrowser && { "content-encoding": "gzip" }),
+      });
+      res.end(
+        isBrowser
+          ? gzipSync("<title>Der Vorleser</title>")
+          : "<title>Amazon.de</title>",
+      );
+    });
+
+    const result = await resolveBookUrl(`${shop}/dp/B00X`, toThisComputer);
+    expect(result).toEqual({ isbn13: null, query: "Der Vorleser" });
+  });
+
+  const packedPage = gzipSync("<title>Der Vorleser</title>");
+  it.each([
+    ["the old name of gzip", "x-gzip", packedPage],
+    ["gzip in capitals", "GZIP", packedPage],
+    ["no end", "gzip", packedPage.subarray(0, -8)],
+  ])("reads a compressed page with %s", async (_what, encoding, body) => {
+    const shop = await openShop((_req, res) => {
+      res.writeHead(200, {
+        "content-type": "text/html",
+        "content-encoding": encoding,
+      });
+      res.end(body);
+    });
+
+    const result = await resolveBookUrl(`${shop}/dp/B00X`, toThisComputer);
+    expect(result).toEqual({ isbn13: null, query: "Der Vorleser" });
+  });
+
+  it("reads a page that comes with long headers", async () => {
+    const shop = await openShop((_req, res) => {
+      res.writeHead(200, {
+        "content-type": "text/html",
+        "content-security-policy": "x".repeat(30_000),
+      });
+      res.end("<title>Der Vorleser</title>");
+    });
+
+    const result = await resolveBookUrl(`${shop}/A1063195462`, toThisComputer);
+    expect(result.query).toBe("Der Vorleser");
+  });
+
+  it.each([200, 302, 404])(
+    "hangs up on an answer with status %i that does not end",
+    async (status) => {
+      const hungUp = Promise.withResolvers<void>();
+      const shop = await openShop((_req, res) => {
+        const writeOn = () => {
+          while (!res.destroyed && res.write(" ".repeat(65_536)));
+        };
+        res.on("drain", writeOn).on("close", hungUp.resolve);
+        res.writeHead(status, {
+          "content-type": "text/html",
+          ...(status === 302 && {
+            location: "https://example.org/Der-Vorleser/9783257229530",
+          }),
+        });
+        res.write("<title>Der Vorleser</title>");
+        writeOn();
+      });
+
+      const result = await resolveBookUrl(
+        `${shop}/Der-Vorleser`,
+        toThisComputer,
+      );
+      expect(result.query).toBe("Der Vorleser");
+      await hungUp.promise;
+    },
+  );
+
+  it.each<[string, RequestListener]>([
+    ["does not answer", () => {}],
+    [
+      "stops within the page",
+      (_req, res) => {
+        res.writeHead(200, { "content-type": "text/html" });
+        res.write("<title>Shop</title>");
+      },
+    ],
+  ])("gives up on a shop that %s", async (_what, answer) => {
+    const soon = AbortSignal.timeout(50);
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(soon);
+    const shop = await openShop(answer);
+
+    const result = await resolveBookUrl(`${shop}/Der-Vorleser`, toThisComputer);
+    expect(result).toEqual({ isbn13: null, query: "Der Vorleser" });
+  });
+
+  it("gives up on a shop that wants to switch to another protocol", async () => {
+    const server = createTcpServer((socket) => {
+      socket.once("data", () => {
+        socket.end(
+          "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n",
+        );
+      });
+    });
+
+    const result = await resolveBookUrl(
+      `http://shop.example.test:${await listen(server)}/Der-Vorleser`,
+      toThisComputer,
+    );
+    expect(result).toEqual({ isbn13: null, query: "Der Vorleser" });
+  });
+
   it("rejects private hosts, non-http schemes, and redirects to private hosts", async () => {
     await expect(
-      resolveBookUrl("http://127.0.0.1:3000/secret", publicResolve),
+      resolveBookUrl("http://127.0.0.1:3000/secret", toThisComputer),
     ).rejects.toMatchObject({ status: 400 });
 
     await expect(
-      resolveBookUrl("http://localhost/secret", publicResolve),
+      resolveBookUrl("http://localhost/secret", toThisComputer),
     ).rejects.toMatchObject({ status: 400 });
 
     await expect(
-      resolveBookUrl("file:///etc/passwd", publicResolve),
+      resolveBookUrl("file:///etc/passwd", toThisComputer),
     ).rejects.toMatchObject({ status: 400 });
 
+    const shop = await openShop((_req, res) => {
+      res.writeHead(302, {
+        location: "http://169.254.169.254/latest/meta-data/",
+      });
+      res.end();
+    });
     await expect(
-      resolveBookUrl("https://evil.example.org/book", async () => [
-        { address: "10.0.0.5" },
-      ]),
-    ).rejects.toMatchObject({ status: 400 });
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        return new Response(null, {
-          status: 302,
-          headers: { location: "http://169.254.169.254/latest/meta-data/" },
-        });
-      }),
-    );
-    await expect(
-      resolveBookUrl("https://short.example.org/x", publicResolve),
+      resolveBookUrl(`${shop}/x`, toThisComputer),
     ).rejects.toMatchObject({ status: 400 });
   });
 
+  it("leaves the ports of other services alone", async () => {
+    const lookup = vi.fn(toThisComputer);
+
+    await expect(
+      resolveBookUrl("http://mail.example.test:25/", lookup),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  describe.each(["http", "https"])("over %s", (scheme) => {
+    it("refuses a name that leads to a private address", async () => {
+      const service = await openPrivateService();
+      answerLookupsWith([privateAddress]);
+
+      await expect(
+        resolveBookUrl(`${scheme}://shop.example.test:${service.port}/x`),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(service.connections).toBe(0);
+    });
+
+    it("refuses a name that has a private address besides a public one", async () => {
+      const service = await openPrivateService();
+      answerLookupsWith([publicAddress, privateAddress]);
+
+      await expect(
+        resolveBookUrl(`${scheme}://shop.example.test:${service.port}/x`),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(service.connections).toBe(0);
+    });
+
+    it("connects only to the address it checked", async () => {
+      const service = await openPrivateService();
+      answerLookupsWith([publicAddress], [privateAddress]);
+
+      await resolveBookUrl(`${scheme}://shop.example.test:${service.port}/x`);
+      expect(service.connections).toBe(0);
+    });
+
+    it("does not open a page when looking up its name fails", async () => {
+      const service = await openPrivateService();
+      answerLookupsWith(new Error("SERVFAIL"), [privateAddress]);
+
+      const result = await resolveBookUrl(
+        `${scheme}://shop.example.test:${service.port}/Der-Vorleser`,
+      );
+      expect(result).toEqual({ isbn13: null, query: "Der Vorleser" });
+      expect(service.connections).toBe(0);
+    });
+  });
+
+  it("does not use a connection that was opened without the check", async () => {
+    const shop = await openShop((_req, res) => res.end());
+    const { promise: isIdle, resolve } = Promise.withResolvers<void>();
+    get(shop, { lookup: toThisComputer }, (res) => {
+      res.resume().on("close", () => setImmediate(resolve));
+    });
+    await isIdle;
+    answerLookupsWith([privateAddress]);
+
+    await expect(resolveBookUrl(`${shop}/x`)).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
   it("falls back gracefully when the remote page fails or blocks scraping", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("Blocked", { status: 403 })),
-    );
+    const shop = await openShop((_req, res) => {
+      res.writeHead(403, { "content-type": "text/html" });
+      res.end("<title>Blocked</title>");
+    });
+
     const result = await resolveBookUrl(
-      "https://www.amazon.de/Klara-und-die-Sonne/dp/B08XYZ1234",
-      publicResolve,
+      `${shop}/Klara-und-die-Sonne/dp/B08XYZ1234`,
+      toThisComputer,
+    );
+    expect(result).toEqual({
+      isbn13: null,
+      query: "Klara und die Sonne",
+    });
+  });
+
+  it("falls back gracefully when the connection breaks off within the page", async () => {
+    const shop = await openShop((req, res) => {
+      res.writeHead(200, { "content-type": "text/html" });
+      res.write("<title>Shop</title>", () => req.socket.resetAndDestroy());
+    });
+
+    const result = await resolveBookUrl(
+      `${shop}/Klara-und-die-Sonne/dp/B08XYZ1234`,
+      toThisComputer,
     );
     expect(result).toEqual({
       isbn13: null,

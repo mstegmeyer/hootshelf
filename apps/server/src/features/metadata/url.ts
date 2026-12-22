@@ -1,5 +1,9 @@
-import { lookup as dnsLookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { lookup as dnsLookup } from "node:dns";
+import http, { type IncomingMessage } from "node:http";
+import https from "node:https";
+import { isIP, type LookupFunction } from "node:net";
+import { pipeline } from "node:stream";
+import { constants, createGunzip } from "node:zlib";
 import {
   type ExtractedPageBook,
   extractBookFromHtml,
@@ -35,6 +39,7 @@ function isPublicIpv4(ip: string): boolean {
   if (a === 0 || a === 10 || a === 127) return false;
   if (a === 100 && b >= 64 && b <= 127) return false; // CGNAT
   if (a === 169 && b === 254) return false; // link-local / cloud metadata
+  if (ip === "168.63.129.16") return false; // Azure's services for its servers
   if (a === 172 && b >= 16 && b <= 31) return false;
   if (a === 192 && b === 0 && (c === 0 || c === 2)) return false;
   if (a === 192 && b === 168) return false;
@@ -49,10 +54,10 @@ export function isPublicIp(raw: string): boolean {
   if (version === 4) return isPublicIpv4(ip);
   if (version !== 6) return false;
 
-  if (ip === "::" || ip === "::1") return false;
-  // IPv4-mapped IPv6 (::ffff:127.0.0.1 or ::ffff:7f00:1)
-  if (ip.startsWith("::ffff:")) {
-    const tail = ip.slice("::ffff:".length);
+  // IPv4 inside IPv6: mapped (::ffff:127.0.0.1 or ::ffff:7f00:1) or NAT64
+  const prefix = ["::ffff:", "64:ff9b::"].find((start) => ip.startsWith(start));
+  if (prefix) {
+    const tail = ip.slice(prefix.length);
     if (isIP(tail) === 4) return isPublicIpv4(tail);
     const hexMatch = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(tail);
     if (hexMatch) {
@@ -64,11 +69,12 @@ export function isPublicIp(raw: string): boolean {
     }
     return false;
   }
-  const firstGroup = Number.parseInt(ip.split(":")[0] || "0", 16);
-  if ((firstGroup & 0xfe00) === 0xfc00) return false; // fc00::/7 unique local
-  if ((firstGroup & 0xffc0) === 0xfe80) return false; // fe80::/10 link-local
-  if ((firstGroup & 0xff00) === 0xff00) return false; // ff00::/8 multicast
-  return true;
+  const [first = 0, second = 0] = ip
+    .split(":")
+    .map((group) => Number.parseInt(group || "0", 16));
+  if (first === 0x2001 && second < 0x200) return false; // protocols like Teredo
+  if (first === 0x2002) return false; // 6to4, stands for an IPv4 address
+  return (first & 0xe000) === 0x2000; // 2000::/3, all public addresses
 }
 
 function isBlockedHostname(hostname: string): boolean {
@@ -79,37 +85,37 @@ function isBlockedHostname(hostname: string): boolean {
   return blockedSuffixes.some((suffix) => lower.endsWith(suffix));
 }
 
-export type HostResolver = (
-  hostname: string,
-) => Promise<Array<{ address: string }>>;
+const hostNotAllowed = () =>
+  new ApiError(400, "bad_request", "URL host is not allowed");
 
-const defaultResolve: HostResolver = (hostname) =>
-  dnsLookup(hostname, { all: true });
-
-async function assertPublicHost(
-  hostname: string,
-  resolve: HostResolver,
-): Promise<void> {
-  if (isBlockedHostname(hostname)) {
-    throw new ApiError(400, "bad_request", "URL host is not allowed");
-  }
+function assertAllowedHost({ hostname, port }: URL): void {
   const bare = hostname.replace(/^\[|\]$/g, "");
-  if (isIP(bare)) {
-    if (!isPublicIp(bare)) {
-      throw new ApiError(400, "bad_request", "URL host is not allowed");
-    }
-    return;
-  }
-  let addresses: Array<{ address: string }>;
-  try {
-    addresses = await resolve(bare);
-  } catch {
-    return;
-  }
-  if (addresses.length > 0 && !addresses.every((a) => isPublicIp(a.address))) {
-    throw new ApiError(400, "bad_request", "URL host is not allowed");
+  // Such as mail. `port` is empty for the scheme's own port.
+  const isOtherService = port !== "" && Number(port) < 1024;
+  if (
+    isBlockedHostname(hostname) ||
+    (isIP(bare) && !isPublicIp(bare)) ||
+    isOtherService
+  ) {
+    throw hostNotAllowed();
   }
 }
+
+/**
+ * Looks a name up for a connection and refuses private addresses. A check
+ * before the request would not do: the connection looks the name up again and
+ * may get another answer.
+ */
+const lookupPublic: LookupFunction = (hostname, options, callback) => {
+  dnsLookup(hostname, options, (error, address, family) => {
+    const found = Array.isArray(address) ? address : [{ address }];
+    if (!error && !found.every((a) => isPublicIp(a.address))) {
+      callback(hostNotAllowed(), []);
+      return;
+    }
+    callback(error, address, family);
+  });
+};
 
 function parseHttpUrl(raw: string): URL {
   let url: URL;
@@ -136,25 +142,53 @@ function safeDecode(value: string): string {
   }
 }
 
+/** Asks with `node:http`, as `fetch` cannot be given a lookup of our own. */
+function openPage(url: URL, lookup: LookupFunction): Promise<IncomingMessage> {
+  const { get } = url.protocol === "https:" ? https : http;
+  return new Promise((resolve, reject) => {
+    get(
+      url.href,
+      {
+        agent: false, // an open connection of another request skips the lookup
+        lookup,
+        maxHeaderSize: 64 * 1024, // a browser takes more than Node's 16 KB
+        headers: {
+          "user-agent": userAgent,
+          accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+          "accept-language": "de-DE,de;q=0.9,en;q=0.8",
+          // Amazon answers with a bot check without this.
+          "accept-encoding": "gzip",
+        },
+        signal: AbortSignal.timeout(pageTimeoutMs),
+      },
+      resolve,
+    )
+      .on("error", reject)
+      // A shop that switches protocols ends the request without an error.
+      .on("close", reject);
+  });
+}
+
 async function readTextLimited(
-  body: ReadableStream<Uint8Array>,
+  res: IncomingMessage,
   maxBytes: number,
 ): Promise<string> {
+  const isPacked = /^(x-)?gzip$/i.test(res.headers["content-encoding"] ?? "");
+  const body = isPacked
+    ? pipeline(
+        res,
+        // Like a browser, reads a page that was packed without a proper end.
+        createGunzip({ finishFlush: constants.Z_SYNC_FLUSH }),
+        // The loop below throws what goes wrong.
+        () => {},
+      )
+    : res;
   const chunks: Uint8Array[] = [];
   let total = 0;
-  const reader = body.getReader();
-  try {
-    while (total < maxBytes) {
-      const { done, value } = await reader.read();
-      if (done || !value) break;
-      const remaining = maxBytes - total;
-      const slice =
-        value.byteLength > remaining ? value.subarray(0, remaining) : value;
-      chunks.push(slice);
-      total += slice.byteLength;
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
+  for await (const chunk of body) {
+    chunks.push(chunk);
+    total += chunk.byteLength;
+    if (total >= maxBytes) break;
   }
   return Buffer.concat(chunks).toString("utf8");
 }
@@ -167,7 +201,7 @@ async function readTextLimited(
  */
 export async function resolveBookUrl(
   rawUrl: string,
-  resolve: HostResolver = defaultResolve,
+  lookup: LookupFunction = lookupPublic,
 ): Promise<ExtractedPageBook> {
   let url = parseHttpUrl(rawUrl);
 
@@ -177,25 +211,20 @@ export async function resolveBookUrl(
   }
 
   for (let redirects = 0; redirects <= maxRedirects; redirects++) {
-    await assertPublicHost(url.hostname, resolve);
+    assertAllowedHost(url);
 
-    let res: Response;
+    let res: IncomingMessage;
     try {
-      res = await fetch(url, {
-        headers: {
-          "user-agent": userAgent,
-          accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-          "accept-language": "de-DE,de;q=0.9,en;q=0.8",
-        },
-        redirect: "manual",
-        signal: AbortSignal.timeout(pageTimeoutMs),
-      });
-    } catch {
+      res = await openPage(url, lookup);
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
       return { isbn13: null, query: titleFromUrl(url.href) };
     }
 
-    const location = res.headers.get("location");
-    if (res.status >= 300 && res.status < 400 && location) {
+    const { statusCode = 0 } = res;
+    const { location } = res.headers;
+    if (statusCode >= 300 && statusCode < 400 && location) {
+      res.destroy();
       if (redirects >= maxRedirects) {
         return { isbn13: null, query: titleFromUrl(url.href) };
       }
@@ -207,17 +236,19 @@ export async function resolveBookUrl(
       continue;
     }
 
-    const contentType =
-      res.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ??
-      "";
+    const contentType = res.headers["content-type"]
+      ?.split(";")[0]
+      ?.trim()
+      .toLowerCase();
     const isHtml =
       contentType === "text/html" || contentType === "application/xhtml+xml";
-    if (!res.ok || !res.body || !isHtml) {
+    if (statusCode < 200 || statusCode >= 300 || !isHtml) {
+      res.destroy();
       return { isbn13: null, query: titleFromUrl(url.href) };
     }
 
     try {
-      const html = await readTextLimited(res.body, maxHtmlBytes);
+      const html = await readTextLimited(res, maxHtmlBytes);
       return extractBookFromHtml(html, url.href);
     } catch {
       return { isbn13: null, query: titleFromUrl(url.href) };

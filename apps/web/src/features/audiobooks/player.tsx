@@ -2,6 +2,7 @@ import {
   type Timeline as CoreTimeline,
   chapterAt,
   opensAt,
+  parseOpenPlayer,
   type SleepChoice,
   type SleepTimer,
   sleepAfterMove,
@@ -31,7 +32,6 @@ import {
   ignoreUnlessUnauthorized,
   openKey,
   type PlayerBook,
-  parseOpenPlayer,
   placeBody,
   pruneEntryKeys,
   seekTimeToMs,
@@ -74,6 +74,8 @@ type Player = {
   ): Promise<void>;
   /** `save: false` drops the unsaved place, for a book that is gone. */
   close(options?: { save?: boolean }): Promise<void>;
+  /** Saves the place and today's progress, and waits for both. */
+  flush(): Promise<void>;
   toggle(): void;
   /** Moves to a time; `save: false` while a scrubber is still being dragged. */
   seek(time: number, options?: { save?: boolean }): void;
@@ -508,6 +510,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const onError = () => {
     if (!loadedRef.current) return;
+    // The element keeps the error: the next play or seek loads the track again.
+    // Paused, so that a late time update is not counted without a track.
+    audioRef.current?.pause();
+    trackRef.current = -1;
     setFailed(true);
     setPlayingNow(false);
   };
@@ -543,13 +549,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // Bring back what was open before a reload, paused: playing needs a gesture.
   useEffect(() => {
-    const stored = parseOpenPlayer(localStorage.getItem(openKey));
+    const stored = parseOpenPlayer(localStorage.getItem(openKey), "coverUrl");
     if (!stored) {
       localStorage.removeItem(openKey);
       return;
     }
     const forget = () => {
-      const now = parseOpenPlayer(localStorage.getItem(openKey));
+      const now = parseOpenPlayer(localStorage.getItem(openKey), "coverUrl");
       if (!loadedRef.current && now?.fileId === stored.fileId) {
         localStorage.removeItem(openKey);
       }
@@ -668,6 +674,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       open: (book, fileId, options) =>
         latest.current.open(book, fileId, options),
       close: (options) => latest.current.close(options),
+      flush: () => latest.current.flush(),
       toggle: () =>
         playingRef.current ? latest.current.pause() : latest.current.play(),
       seek: (target, options) => latest.current.seek(target, options),

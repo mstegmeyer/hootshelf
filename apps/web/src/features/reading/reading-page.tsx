@@ -1,5 +1,10 @@
 import { fromIsoDate, todayIso } from "@hootshelf/core";
 import {
+  formatGoalPace,
+  formatGoalProgress,
+  goalActualPercent,
+} from "@hootshelf/locales/goal-text";
+import {
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -28,11 +33,6 @@ import { BookCover } from "../books/book-cover";
 import { ReadButton } from "../reader/read-button";
 import { PaceIcon } from "../statistics/goal-card";
 import { GoalDialog } from "../statistics/goal-dialog";
-import {
-  formatGoalPace,
-  formatGoalProgress,
-  goalActualPercent,
-} from "../statistics/goal-text";
 import { statisticsQuery } from "../statistics/queries";
 import { placeTranslate, Reached } from "./book-reading";
 import { ProgressDialog } from "./progress-dialog";

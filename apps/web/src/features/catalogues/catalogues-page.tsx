@@ -300,7 +300,7 @@ function DnbCoversSection({
   const errorMessage = useErrorMessage();
   const update = useUpdateCatalogues();
   const { enabled, source } = settings.dnbCovers;
-  const disabled = readOnly || source === "env" || update.isPending;
+  const disabled = readOnly || source === "env";
 
   return (
     <Section title={t("dnbCoversTitle")}>
@@ -323,7 +323,10 @@ function DnbCoversSection({
           aria-label={t("dnbCoversToggle")}
           checked={enabled}
           disabled={disabled}
-          onCheckedChange={(checked) => update.mutate({ dnbCovers: checked })}
+          onCheckedChange={(checked) => {
+            // Ignored while saving: disabling would drop the keyboard focus.
+            if (!update.isPending) update.mutate({ dnbCovers: checked });
+          }}
         />
       </div>
       <FormError>
@@ -381,14 +384,21 @@ export function CataloguesPage() {
     (testMutation.variables === undefined ||
       testMutation.variables === "googlebooks");
 
+  // The controls stay enabled while saving, so that the keyboard focus stays on
+  // them; until then another change is ignored.
+  const save = (body: PatchBody) => {
+    if (!update.isPending) update.mutate(body);
+  };
+
   const reorder = (fromIndex: number, toIndex: number) => {
     if (!settings || readOnly || fromIndex === toIndex) return;
+    if (toIndex < 0 || toIndex >= settings.catalogues.length) return;
     const nextOrder = moveItem(
       settings.catalogues.map((c) => c.id),
       fromIndex,
       toIndex,
     );
-    update.mutate({ order: nextOrder });
+    save({ order: nextOrder });
   };
 
   return (
@@ -518,21 +528,20 @@ export function CataloguesPage() {
                           <button
                             type="button"
                             aria-label={t("moveUp", { name })}
-                            disabled={index === 0 || update.isPending}
+                            aria-disabled={index === 0}
                             onClick={() => reorder(index, index - 1)}
-                            className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink disabled:cursor-default disabled:opacity-30"
+                            className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted"
                           >
                             <ArrowUp aria-hidden size={16} />
                           </button>
                           <button
                             type="button"
                             aria-label={t("moveDown", { name })}
-                            disabled={
-                              index === settings.catalogues.length - 1 ||
-                              update.isPending
+                            aria-disabled={
+                              index === settings.catalogues.length - 1
                             }
                             onClick={() => reorder(index, index + 1)}
-                            className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink disabled:cursor-default disabled:opacity-30"
+                            className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted"
                           >
                             <ArrowDown aria-hidden size={16} />
                           </button>
@@ -541,9 +550,9 @@ export function CataloguesPage() {
                       <Switch
                         aria-label={t("toggleCatalogue", { name })}
                         checked={entry.enabled}
-                        disabled={readOnly || update.isPending}
+                        disabled={readOnly}
                         onCheckedChange={(checked) =>
-                          update.mutate({ enabled: { [entry.id]: checked } })
+                          save({ enabled: { [entry.id]: checked } })
                         }
                       />
                     </div>
@@ -564,9 +573,9 @@ export function CataloguesPage() {
               <Switch
                 aria-label={t("dnbFirstLabel")}
                 checked={settings.dnbFirstForGerman}
-                disabled={readOnly || update.isPending}
+                disabled={readOnly}
                 onCheckedChange={(checked) =>
-                  update.mutate({ dnbFirstForGerman: checked })
+                  save({ dnbFirstForGerman: checked })
                 }
               />
             </div>

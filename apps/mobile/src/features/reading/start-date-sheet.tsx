@@ -1,6 +1,6 @@
 import { toIsoDate } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Switch, Text, View } from "react-native";
@@ -11,6 +11,7 @@ import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { PrimaryButton } from "../shell/form-controls.tsx";
+import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 
@@ -31,6 +32,7 @@ export function StartDateSheet() {
       ?.startedOn ?? null;
   const [date, setDate] = useState(() => startedOn ?? toIsoDate(new Date()));
   const [unknown, setUnknown] = useState(startedOn === null);
+  const close = useCloseWhileOpen();
   const save = useMutation({
     mutationFn: async () => {
       await callServer((api) =>
@@ -41,7 +43,7 @@ export function StartDateSheet() {
       );
       await refresh();
     },
-    onSuccess: () => router.back(),
+    onSuccess: close,
   });
 
   return (

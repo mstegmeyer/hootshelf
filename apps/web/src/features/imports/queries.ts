@@ -1,19 +1,24 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
 import type { Choice } from "./choices";
 
+const fetchBatchPage = (cursor?: string) =>
+  unwrap(api.uploads["import-batch"].$get({ query: { cursor, limit: "20" } }));
+
+export type BatchItem = Awaited<
+  ReturnType<typeof fetchBatchPage>
+>["items"][number];
+
 /** The e-books of the import folder, as the books they would become; read afresh each time. */
-export const batchQuery = queryOptions({
+export const batchQuery = infiniteQueryOptions({
   queryKey: queryKeys.uploads.batch(),
-  queryFn: async () => (await unwrap(api.uploads["import-batch"].$get())).items,
+  queryFn: ({ pageParam }) => fetchBatchPage(pageParam),
+  initialPageParam: undefined as string | undefined,
+  getNextPageParam: (page) => page.nextCursor ?? undefined,
   gcTime: 0,
   staleTime: 0,
 });
-
-export type BatchItem = Awaited<
-  ReturnType<NonNullable<typeof batchQuery.queryFn>>
->[number];
 
 /** Adds the chosen items; each result says what became of one. */
 export const importItems = async (items: Choice[]) =>

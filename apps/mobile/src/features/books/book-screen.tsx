@@ -31,6 +31,7 @@ import {
   readableColumn,
   twoColumnMinWidth,
 } from "../shell/layout.ts";
+import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
@@ -57,7 +58,9 @@ type Source = keyof typeof resources.en.books.sources;
  */
 export function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <BookPage id={id} onLeave={() => router.back()} />;
+  // Removing a copy or a file may answer after the page was left.
+  const close = useCloseWhileOpen();
+  return <BookPage id={id} onLeave={close} />;
 }
 
 /**

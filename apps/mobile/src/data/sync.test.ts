@@ -218,6 +218,8 @@ describe("a refused change", () => {
         book: { id: h.books.dune, title: "Dune" },
         contactName: "Nina",
         date: "2026-11-20",
+        dueOn: null,
+        note: null,
         queuedAt: expect.any(Number),
         error: { code: "copy_lent", message: "The copy is lent out" },
       },

@@ -1,4 +1,4 @@
-import { rm } from "node:fs/promises";
+import { rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { createBook, importAudiobook } from "../catalogue.ts";
@@ -116,6 +116,46 @@ test("chapters", async ({ page, audiobookDir }) => {
   await expect(shown(player, "Two")).toBeVisible();
   await player.getByRole("button", { name: "Back 15 seconds" }).click();
   await expect(shown(player, "One")).toBeVisible();
+});
+
+test("Play works again after a track failed to load", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, [
+    "01 one.mp3",
+    "long.mp3",
+  ]);
+  await page.goto(`/books/${book.id}`);
+  await listen(page);
+  const player = await controls(page);
+  await player.getByRole("button", { name: "Pause" }).click();
+
+  // Out of reach on the server rather than a routed request: WebKit does not
+  // let Playwright intercept what an audio element loads.
+  const folder = await audiobookFolder(page, audiobookDir, book.id);
+  await rename(folder, `${folder}.away`);
+  await player.getByRole("button", { name: "Chapters" }).click();
+  await page
+    .getByRole("dialog", { name: "Chapters" })
+    .getByRole("button", { name: /^long/ })
+    .click();
+  const message = player.getByText(
+    "This audiobook cannot be played right now.",
+  );
+  await expect(message).toBeVisible();
+  await rename(`${folder}.away`, folder);
+
+  await player.getByRole("button", { name: "Play", exact: true }).click();
+
+  const seek = player.getByRole("slider", { name: "Position in the chapter" });
+  // The slider counts in the book's time: the chapter starts at its minimum.
+  const start = Number(await seek.getAttribute("aria-valuemin"));
+  await expect
+    .poll(async () => Number(await seek.getAttribute("aria-valuenow")))
+    .toBeGreaterThan(start + 500);
+  await expect(message).toBeHidden();
 });
 
 test("the seek slider moves ten seconds per arrow key", async ({
@@ -436,7 +476,7 @@ test("the end offers to finish", async ({ page, audiobookDir }) => {
     .toBe("reading");
 });
 
-async function deleteAudiobookFolder(
+async function audiobookFolder(
   page: Page,
   audiobookDir: string,
   bookId: string,
@@ -449,7 +489,16 @@ async function deleteAudiobookFolder(
         detail.files.find((file) => file.format === "audio")?.path ?? "",
     );
   expect(folder).not.toBe("");
-  await rm(join(audiobookDir, folder), { recursive: true, force: true });
+  return join(audiobookDir, folder);
+}
+
+async function deleteAudiobookFolder(
+  page: Page,
+  audiobookDir: string,
+  bookId: string,
+) {
+  const folder = await audiobookFolder(page, audiobookDir, bookId);
+  await rm(folder, { recursive: true, force: true });
 }
 
 test("missing audiobook on Reading shows a toast and no player bar", async ({

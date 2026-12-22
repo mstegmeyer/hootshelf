@@ -1,5 +1,6 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { listCurrent } from "./reading.ts";
+import { isTransient } from "./run-slot.ts";
 import {
   book,
   bookFile,
@@ -441,11 +442,12 @@ export function classifyDownloadError(
 ): "cancelled" | "refused" | "unreachable" {
   const match = /status (\d+)/.exec(String(error));
   if (!match) return "unreachable";
-  if (Number(match[1]) === 401) {
+  const status = Number(match[1]);
+  if (status === 401) {
     onUnauthorized();
     return "cancelled";
   }
-  return "refused";
+  return isTransient(status) ? "unreachable" : "refused";
 }
 
 /** What a background download keeps so that a later launch can take it up again. */
