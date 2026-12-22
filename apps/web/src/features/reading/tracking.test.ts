@@ -7,6 +7,7 @@ import {
   lookingKey,
   lookingState,
   pruneEntryKeys,
+  questionFor,
   shouldLogProgress,
   stillLooking,
 } from "./tracking";
@@ -71,6 +72,27 @@ describe("stillLooking", () => {
   it("does not hold before anything was answered", () => {
     expect(stillLooking(null, null)).toBe(false);
     expect(stillLooking(null, current)).toBe(false);
+  });
+});
+
+describe("questionFor", () => {
+  const readThrough = (status: string) => ({ id: "r1", status });
+
+  it("asks nothing while the book is being read", () => {
+    expect(questionFor(readThrough("reading"), null)).toBeNull();
+  });
+
+  it("asks nothing while only looking", () => {
+    const read = readThrough("read");
+    expect(questionFor(read, lookingState(read))).toBeNull();
+    expect(questionFor(null, lookingState(null))).toBeNull();
+  });
+
+  it("asks by the status", () => {
+    expect(questionFor(readThrough("read"), null)).toBe("again");
+    expect(questionFor(readThrough("abandoned"), null)).toBe("pickUp");
+    expect(questionFor(readThrough("want"), null)).toBe("start");
+    expect(questionFor(null, null)).toBe("start");
   });
 });
 
