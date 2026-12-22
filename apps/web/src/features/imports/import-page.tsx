@@ -76,10 +76,13 @@ export function ImportPage() {
   const [error, setError] = useState<Error | null>(null);
   const stop = useRef(false);
 
-  // The start takes the whole folder, so its pages follow by themselves.
+  // The start takes the whole folder, so its pages follow by themselves. The
+  // cursor differs with every page; `isFetching` alone may not be seen to
+  // change when an answer comes quickly.
+  const nextCursor = items.data?.pages.at(-1)?.nextCursor;
   useEffect(() => {
-    if (hasNextPage && !isFetching && !isError) void fetchNextPage();
-  }, [hasNextPage, isFetching, isError, fetchNextPage]);
+    if (nextCursor && !isFetching && !isError) void fetchNextPage();
+  }, [nextCursor, isFetching, isError, fetchNextPage]);
 
   const list = items.data?.pages.flatMap((page) => page.items) ?? [];
   const choices = choicesOf(

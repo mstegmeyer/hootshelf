@@ -69,6 +69,13 @@ test("a large import folder is offered as a whole", async ({
       `%PDF-1.4\n% book ${i}\n%%EOF\n`,
     );
   }
+  // A busy browser runs timers late, so an answer can come before the page
+  // has drawn that it asked.
+  await page.addInitScript(() => {
+    const setTimer = window.setTimeout;
+    window.setTimeout = ((run: TimerHandler, delay = 0, ...args: unknown[]) =>
+      setTimer(run, delay + 400, ...args)) as typeof window.setTimeout;
+  });
 
   await page.goto("/import");
   const start = page.getByRole("button", { name: "Import 45 books" }).first();
