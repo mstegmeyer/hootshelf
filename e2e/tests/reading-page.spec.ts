@@ -233,6 +233,21 @@ test("a failed finish says so", async ({ page }) => {
   await expect(reading).toContainText("Middlemarch");
 });
 
+test("Reading now says when it cannot be loaded", async ({ page }) => {
+  await setupAdmin(page);
+  const current = "**/api/v1/reading/household/current";
+  await page.route(current, (route) => route.fulfill({ status: 503 }));
+  await page.goto("/household");
+
+  const retry = page.getByRole("button", { name: "Try again" });
+  // The request is retried a few times before it counts as failed.
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+
+  await page.unroute(current);
+  await retry.click();
+  await expect(retry).toBeHidden();
+});
+
 test("the Household page shows what other members are reading and finished", async ({
   page,
   isMobile,

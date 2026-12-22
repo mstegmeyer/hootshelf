@@ -21,6 +21,7 @@ const common = {
     appearanceDark: "Dark",
     users: "Users",
     signOut: "Sign out",
+    signOutFailed: "Signing out failed. You are still signed in.",
   },
   pages: {
     empty: "Nothing here yet.",

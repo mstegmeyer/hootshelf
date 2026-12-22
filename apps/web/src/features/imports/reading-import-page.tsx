@@ -9,8 +9,16 @@ import {
   TriangleAlert,
   Upload,
 } from "lucide-react";
-import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { FormError } from "../../components/ui/field";
@@ -106,32 +114,37 @@ export function ReadingImportPage() {
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resumeError, setResumeError] = useState<Error | null>(null);
   const [done, setDone] = useState<ReadingImportApplyResult | null>(null);
 
   // Resume an in-progress preview after a page reload if one is stored.
-  useEffect(() => {
+  const resume = useCallback(async () => {
     const savedId = sessionStorage.getItem(storageKey);
     if (!savedId) return;
-    let cancelled = false;
+    setResumeError(null);
     setResuming(true);
-    getReadingImport(savedId)
-      .then((loaded) => {
-        if (!cancelled) setPreview(loaded);
-      })
-      .catch(() => {
+    try {
+      setPreview(await getReadingImport(savedId));
+    } catch (err) {
+      // Only an import the server no longer has is forgotten.
+      if (err instanceof ApiError && err.status === 404) {
         sessionStorage.removeItem(storageKey);
-      })
-      .finally(() => {
-        if (!cancelled) setResuming(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+      } else {
+        setResumeError(err as Error);
+      }
+    } finally {
+      setResuming(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void resume();
+  }, [resume]);
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    setResumeError(null);
     setError(null);
     setLookupError(null);
     setDone(null);
@@ -286,6 +299,14 @@ export function ReadingImportPage() {
             </Button>
           </div>
         </section>
+      )}
+
+      {resumeError && !preview && (
+        <QueryError
+          error={resumeError}
+          onRetry={() => void resume()}
+          className="mb-5"
+        />
       )}
 
       {!done && !preview && (

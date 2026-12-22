@@ -23,6 +23,7 @@ export default {
     appearanceDark: "Dunkel",
     users: "Benutzer",
     signOut: "Abmelden",
+    signOutFailed: "Abmelden fehlgeschlagen. Du bist noch angemeldet.",
   },
   pages: {
     empty: "Hier ist noch nichts.",
