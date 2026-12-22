@@ -12,6 +12,7 @@ import type { TFunction } from "i18next";
 import { Bookmark, BookOpen, CircleCheck, CircleStop } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -65,7 +66,7 @@ export function YourReading({ book }: { book: BookDetail }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
-  const { data } = useQuery(myReadingQuery(book.id));
+  const { data, error, refetch } = useQuery(myReadingQuery(book.id));
   const current = data?.current ?? null;
   const param = { bookId: book.id };
 
@@ -133,7 +134,9 @@ export function YourReading({ book }: { book: BookDetail }) {
   });
   const finish = useFinish();
 
-  if (!data) return null;
+  if (!data) {
+    return error && <QueryError error={error} onRetry={() => void refetch()} />;
+  }
   const pending = change.isPending || finish.isPending;
   const choose = (status: Status) => {
     if (status === current?.status) return;

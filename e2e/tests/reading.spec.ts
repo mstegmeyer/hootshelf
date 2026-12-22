@@ -60,6 +60,24 @@ test("setting each status on the book page", async ({ page }) => {
   await expect(statusButton(page, "Abandoned")).toBeDisabled();
 });
 
+test("a reading card that cannot be loaded offers a retry", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const reading = `**/api/v1/reading/books/${book.id}`;
+  await page.route(reading, (route) => route.fulfill({ status: 503 }));
+  await page.goto(`/books/${book.id}`);
+
+  const retry = page.getByRole("button", { name: "Try again" });
+  // The request is retried a few times before it counts as failed.
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+
+  await page.unroute(reading);
+  await retry.click();
+  await expect(statusButton(page, "Reading")).toBeVisible();
+});
+
 test("updating progress and finishing from the dialog", async ({ page }) => {
   const book = await openBook(page, { pageCount: 300 });
   await setStatus(page.request, book.id, "reading", "2026-01-01");
