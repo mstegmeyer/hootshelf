@@ -2,6 +2,7 @@ import {
   type Timeline as CoreTimeline,
   chapterAt,
   opensAt,
+  parseOpenPlayer,
   type SleepChoice,
   type SleepTimer,
   sleepAfterMove,
@@ -31,7 +32,6 @@ import {
   ignoreUnlessUnauthorized,
   openKey,
   type PlayerBook,
-  parseOpenPlayer,
   placeBody,
   pruneEntryKeys,
   seekTimeToMs,
@@ -543,13 +543,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // Bring back what was open before a reload, paused: playing needs a gesture.
   useEffect(() => {
-    const stored = parseOpenPlayer(localStorage.getItem(openKey));
+    const stored = parseOpenPlayer(localStorage.getItem(openKey), "coverUrl");
     if (!stored) {
       localStorage.removeItem(openKey);
       return;
     }
     const forget = () => {
-      const now = parseOpenPlayer(localStorage.getItem(openKey));
+      const now = parseOpenPlayer(localStorage.getItem(openKey), "coverUrl");
       if (!loadedRef.current && now?.fileId === stored.fileId) {
         localStorage.removeItem(openKey);
       }

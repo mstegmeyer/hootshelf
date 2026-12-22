@@ -1,3 +1,7 @@
+import type {
+  PlayerBook as StoredBook,
+  OpenPlayer as StoredPlayer,
+} from "@hootshelf/core";
 import { isUnauthorizedError } from "../../lib/query-client";
 
 type StorageReadWrite = Pick<
@@ -10,44 +14,10 @@ const entryPrefix = "player.entry.";
 /** What the player has open, kept so that it comes back after a reload. */
 export const openKey = "player.open";
 
-export type PlayerBook = {
-  id: string;
-  title: string;
-  authors: string[];
-  coverUrl: string | null;
-};
+export type PlayerBook = StoredBook<"coverUrl">;
 
-export type OpenPlayer = { book: PlayerBook; fileId: string };
+export type OpenPlayer = StoredPlayer<"coverUrl">;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** Reads the stored `player.open` value; `null` when there is none or it is malformed. */
-export function parseOpenPlayer(stored: string | null): OpenPlayer | null {
-  if (stored === null) return null;
-  let value: unknown;
-  try {
-    value = JSON.parse(stored);
-  } catch {
-    return null;
-  }
-  if (!isRecord(value) || !isRecord(value.book)) return null;
-  const { fileId } = value;
-  const { id, title, authors, coverUrl } = value.book;
-  if (
-    typeof fileId !== "string" ||
-    fileId === "" ||
-    typeof id !== "string" ||
-    id === "" ||
-    typeof title !== "string" ||
-    !Array.isArray(authors) ||
-    !authors.every((author) => typeof author === "string") ||
-    (coverUrl !== null && typeof coverUrl !== "string")
-  ) {
-    return null;
-  }
-  return { book: { id, title, authors, coverUrl }, fileId };
-}
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The body of the place saved for an audiobook, `time` in milliseconds on the book's line. */

@@ -1,50 +1,20 @@
+import {
+  parseOpenPlayer,
+  type PlayerBook as StoredBook,
+  type OpenPlayer as StoredPlayer,
+} from "@hootshelf/core";
 import { and, eq } from "drizzle-orm";
 import { isDownloaded } from "./downloads.ts";
 import { book, bookFile, type LocalDb, setting } from "./schema.ts";
 
 /** What the mini player needs to draw itself. */
-export type PlayerBook = {
-  id: string;
-  title: string;
-  authors: string[];
-  thumbnailUrl: string | null;
-};
+export type PlayerBook = StoredBook<"thumbnailUrl">;
 
 /** The audiobook the player has open, kept so that it comes back after the app was ended. */
-export type OpenPlayer = { book: PlayerBook; fileId: string };
+export type OpenPlayer = StoredPlayer<"thumbnailUrl">;
 
 /** The `setting` row holding the open audiobook; signing out empties it with the table. */
 const OPEN_PLAYER = "player.open";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** Reads a stored open audiobook; `null` when there is none or it is malformed. */
-export function parseOpenPlayer(stored: string | null): OpenPlayer | null {
-  if (stored === null) return null;
-  let value: unknown;
-  try {
-    value = JSON.parse(stored);
-  } catch {
-    return null;
-  }
-  if (!isRecord(value) || !isRecord(value.book)) return null;
-  const { fileId } = value;
-  const { id, title, authors, thumbnailUrl } = value.book;
-  if (
-    typeof fileId !== "string" ||
-    fileId === "" ||
-    typeof id !== "string" ||
-    id === "" ||
-    typeof title !== "string" ||
-    !Array.isArray(authors) ||
-    !authors.every((author) => typeof author === "string") ||
-    (thumbnailUrl !== null && typeof thumbnailUrl !== "string")
-  ) {
-    return null;
-  }
-  return { book: { id, title, authors, thumbnailUrl }, fileId };
-}
 
 /** Keeps the open audiobook. Nothing on screen reads it, so subscribers are not told. */
 export function rememberOpenPlayer(db: LocalDb, open: OpenPlayer) {
@@ -67,7 +37,7 @@ export function storedOpenPlayer(db: LocalDb): OpenPlayer | null {
     .from(setting)
     .where(eq(setting.key, OPEN_PLAYER))
     .get();
-  return parseOpenPlayer(row?.value ?? null);
+  return parseOpenPlayer(row?.value ?? null, "thumbnailUrl");
 }
 
 /**
