@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import { maxBodyBytes } from "./api/body-limit.ts";
 import { createTestApp } from "./test/app.ts";
@@ -18,6 +19,10 @@ function webApp() {
   mkdirSync(join(dir, "assets"));
   writeFileSync(join(dir, "index.html"), "<!doctype html><title>Hootshelf");
   writeFileSync(join(dir, "assets", "index-abc123.js"), "console.log(1)");
+  writeFileSync(
+    join(dir, "assets", "index-abc123.js.gz"),
+    gzipSync("console.log(1)"),
+  );
   writeFileSync(join(dir, "favicon.svg"), "<svg/>");
   writeFileSync(join(dir, "manifest.webmanifest"), "{}");
   writeFileSync(join(dir, "apple-touch-icon.png"), "png");
@@ -118,6 +123,25 @@ describe("the web app", () => {
     const icon = await app.request("/favicon.svg");
     expect(icon.status).toBe(200);
     expect(icon.headers.get("cache-control")).toBe("public, max-age=86400");
+  });
+
+  it("sends an asset compressed to clients that accept it", async () => {
+    const { app } = production();
+    const get = (headers: Record<string, string>) =>
+      app.request("/assets/index-abc123.js", { headers });
+
+    const zipped = await get({ "accept-encoding": "gzip, deflate, br" });
+    expect(zipped.headers.get("content-encoding")).toBe("gzip");
+    expect(zipped.headers.get("vary")).toBe("Accept-Encoding");
+    expect(zipped.headers.get("content-type")).toContain("text/javascript");
+    expect(zipped.headers.get("cache-control")).toContain("immutable");
+    expect(gunzipSync(await zipped.arrayBuffer()).toString()).toBe(
+      "console.log(1)",
+    );
+
+    const plain = await get({});
+    expect(plain.headers.get("content-encoding")).toBeNull();
+    expect(await plain.text()).toBe("console.log(1)");
   });
 
   it("serves the manifest and icons without sign-in, for a day", async () => {
