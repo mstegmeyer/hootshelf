@@ -18,6 +18,7 @@ import {
   logPageReached,
   logProgress,
   removeBooks,
+  removeProgress,
   retryStuck,
   returnLoan,
   setReadingStatus,
@@ -869,6 +870,71 @@ describe("a run that stops", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe.each<[string, () => Response]>([
+    [
+      "a plain-text 404",
+      () => new Response("404 page not found\n", { status: 404 }),
+    ],
+    [
+      "an HTML 200",
+      () =>
+        new Response("<!doctype html><title>Sign in</title>", {
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    ],
+  ])("on %s from a proxy keeps", (_, answer) => {
+    test.each<[string, (h: Household) => unknown]>([
+      [
+        "a change made by hand",
+        (h) =>
+          finishBook(h.db, h.actor, {
+            bookId: h.books.dune,
+            date: "2026-11-20",
+          }),
+      ],
+      [
+        "the removal of an entry",
+        (h) =>
+          removeProgress(h.db, h.actor, {
+            bookId: h.books.dune,
+            progressId:
+              getMyReading(h.db, h.admin.id, h.books.dune)?.current?.entries[0]
+                ?.id ?? "",
+          }),
+      ],
+      [
+        "the reader's progress",
+        (h) =>
+          logPageReached(h.db, h.actor, {
+            bookId: h.books.dune,
+            date: "2026-11-20",
+            page: 200,
+          }),
+      ],
+    ])("%s, and sends it later", async (_, make) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(Date.parse("2026-11-20T10:00:00Z"));
+        const h = await setup();
+        make(h);
+        const waiting = queue(h);
+        const shown = tablesOf(h.db);
+
+        h.net.fault = (request) => (isQueued(request) ? answer() : undefined);
+        expect(await sync(h.db, h.server)).toEqual({ status: "held" });
+        expect(queue(h)).toEqual(waiting);
+        expect(tablesOf(h.db)).toEqual(shown);
+
+        vi.setSystemTime(Date.now() + holdBackMs(1));
+        await expectSynced(h);
+        expect(listRefused(h.db)).toEqual([]);
+        expect(queuedReached(h)).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   test("a stuck change can be tried again by hand", async () => {
