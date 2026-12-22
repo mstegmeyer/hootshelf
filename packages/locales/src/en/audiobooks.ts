@@ -38,6 +38,7 @@ const audiobooks = {
   },
   listen: "Listen",
   continue: "Continue listening",
+  continueShort: "Continue",
   player: {
     play: "Play",
     pause: "Pause",
