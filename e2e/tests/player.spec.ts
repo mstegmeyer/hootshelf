@@ -295,23 +295,26 @@ const savedPlace = (page: Page) =>
     })
     .toBeDefined();
 
-/** Jumps to the second chapter and pauses. */
-async function jumpToTwoAndPause(page: Page) {
+/**
+ * Pauses and jumps to the second chapter. In this order, because playing on
+ * from there soon reaches the last three seconds, from which a book starts over.
+ */
+async function pauseAndJumpToTwo(page: Page) {
   const player = await controls(page);
+  await player.getByRole("button", { name: "Pause" }).click();
   await player.getByRole("button", { name: "Chapters" }).click();
   await page
     .getByRole("dialog", { name: "Chapters" })
     .getByRole("button", { name: /^Two/ })
     .click();
   await expect(shown(player, "Two")).toBeVisible();
-  await player.getByRole("button", { name: "Pause" }).click();
   return player;
 }
 
 test("the place is kept", async ({ page, audiobookDir }) => {
   await setUp(page, audiobookDir);
   await listen(page);
-  await jumpToTwoAndPause(page);
+  await pauseAndJumpToTwo(page);
   await savedPlace(page);
 
   await page.reload();
@@ -340,14 +343,13 @@ test("the bar comes back paused after a reload", async ({
 }) => {
   const book = await setUp(page, audiobookDir);
   await listen(page);
-  let player = await jumpToTwoAndPause(page);
+  let player = await pauseAndJumpToTwo(page);
   const slider = (where: Locator) =>
     where.getByRole("slider", { name: "Position in the chapter" });
   const at = await slider(player).getAttribute("aria-valuenow");
   await placeSavedAt(page, Number(at));
 
   await page.goto("/library");
-  await page.reload();
   await expect(bar(page)).toContainText(title);
   await expect(
     bar(page).getByRole("button", { name: "Play", exact: true }),
@@ -469,7 +471,7 @@ test("signing out forgets the open audiobook", async ({
   await setUp(page, audiobookDir);
   const member = await createMember(page);
   await listen(page);
-  await jumpToTwoAndPause(page);
+  await pauseAndJumpToTwo(page);
   await page.keyboard.press("Escape");
   await page.goto("/library");
   await expect(bar(page)).toBeVisible();
@@ -498,7 +500,9 @@ test("listening logs progress while reading", async ({
   await setStatus(page.request, book.id, "reading");
   await page.goto(`/books/${book.id}`);
   await listen(page);
-  await jumpToTwoAndPause(page);
+  const player = await pauseAndJumpToTwo(page);
+  await player.getByRole("button", { name: "Play", exact: true }).click();
+  await player.getByRole("button", { name: "Pause" }).click();
   await expect
     .poll(async () => (await reading(page, book.id))?.time ?? 0)
     .toBeGreaterThanOrEqual(2000);
@@ -527,7 +531,7 @@ test("the Reading page resumes the audiobook", async ({
   await card.getByRole("button", { name: "Listen", exact: true }).click();
   await expect(page.getByRole("button", { name: "Just looking" })).toBeHidden();
   await expect(bar(page)).toContainText(title);
-  await jumpToTwoAndPause(page);
+  await pauseAndJumpToTwo(page);
   await savedPlace(page);
 
   await page.reload();
@@ -541,7 +545,7 @@ test("just looking logs nothing", async ({ page, audiobookDir }) => {
   await setStatus(page.request, book.id, "want");
   await page.goto(`/books/${book.id}`);
   await listen(page);
-  await jumpToTwoAndPause(page);
+  await pauseAndJumpToTwo(page);
   await savedPlace(page);
 
   expect((await reading(page, book.id))?.time).toBeNull();
@@ -550,11 +554,12 @@ test("just looking logs nothing", async ({ page, audiobookDir }) => {
 });
 
 test("the end offers to finish", async ({ page, audiobookDir }) => {
-  const book = await setUp(page, audiobookDir);
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, twoFiles);
   await setStatus(page.request, book.id, "reading");
-  await page.reload();
+  await page.goto(`/books/${book.id}`);
   await listen(page);
-  const player = await jumpToTwoAndPause(page);
+  const player = await pauseAndJumpToTwo(page);
   await player
     .getByRole("slider", { name: "Position in the chapter" })
     .press("End");
@@ -662,7 +667,6 @@ test("a reload forgets a missing audiobook instead of showing the bar", async ({
   await deleteAudiobookFolder(page, audiobookDir, book.id);
 
   await page.goto("/library");
-  await page.reload();
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("player.open")))

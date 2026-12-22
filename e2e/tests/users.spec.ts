@@ -79,7 +79,9 @@ test("the admin adds a member who can sign in but not manage users", async ({
 
   await page.getByRole("button", { name: "Add user" }).click();
   await expect(dialog.getByLabel("Password", { exact: true })).toHaveValue("");
-  await page.keyboard.press("Escape");
+  // Not with Escape: pressed the moment a dialog appears, it still goes to what lies below.
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
 
   await openAccountMenu(page);
   await page.getByRole("menuitem", { name: "Sign out" }).click();

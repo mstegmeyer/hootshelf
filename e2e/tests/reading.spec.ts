@@ -10,7 +10,7 @@ import {
   signIn,
   today,
 } from "../reading.ts";
-import { toasts } from "../toast.ts";
+import { dismissToast, toasts } from "../toast.ts";
 
 const formatDate = (date: Date) =>
   new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
@@ -594,6 +594,7 @@ test("rating a finished book from the toast, then editing the note", async ({
   await expect(toasts(page).getByRole("button", { name: "Rate" })).toHaveCount(
     0,
   );
+  await dismissToast(page);
 
   await card.getByRole("button", { name: "Edit note" }).click();
   const edit = page.getByRole("dialog", { name: "Rate “Dune”" });
