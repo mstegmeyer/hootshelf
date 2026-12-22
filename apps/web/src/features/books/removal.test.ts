@@ -1,17 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { lentTitle, removableBook, removableItem, removalOf } from "./removal";
+import {
+  lentTitle,
+  removableBook,
+  removableItem,
+  removalOf,
+  removalRequest,
+} from "./removal";
 
 describe("removal", () => {
   const dune = removableBook({
     id: "dune",
     title: "Dune",
-    copies: [{}, {}],
-    files: [{ format: "epub" }, { format: "pdf" }, { format: "audio" }],
+    copies: [{ id: "c1" }, { id: "c2" }],
+    files: [
+      { id: "f1", format: "epub" },
+      { id: "f2", format: "pdf" },
+      { id: "f3", format: "audio" },
+    ],
   });
   const emma = removableItem({
     id: "emma",
     title: "Emma",
-    copyCount: 1,
+    copyIds: ["c3"],
+    fileIds: ["f4"],
     ebook: true,
     audiobook: false,
   });
@@ -20,9 +31,20 @@ describe("removal", () => {
     expect(dune).toEqual({
       id: "dune",
       title: "Dune",
-      copies: 2,
+      copyIds: ["c1", "c2"],
+      fileIds: ["f1", "f2", "f3"],
       ebook: true,
       audiobook: true,
+    });
+  });
+
+  it("asks for the copies and files of all the books", () => {
+    expect(removalRequest([dune, emma])).toEqual({
+      bookIds: ["dune", "emma"],
+      only: {
+        copyIds: ["c1", "c2", "c3"],
+        fileIds: ["f1", "f2", "f3", "f4"],
+      },
     });
   });
 

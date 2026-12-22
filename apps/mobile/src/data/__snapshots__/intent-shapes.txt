@@ -260,7 +260,13 @@ remove
   "intent": {
     "bookIds": [
       "<spare>"
-    ]
+    ],
+    "only": {
+      "copyIds": [
+        "<copy-spare>"
+      ],
+      "fileIds": []
+    }
   },
   "refs": {
     "bookId": "<spare>",

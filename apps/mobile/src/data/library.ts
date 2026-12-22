@@ -411,6 +411,14 @@ function toLibraryItems(
     if (own) own.push(c);
     else copies.set(c.bookId, [c]);
   }
+  const files = new Map<string, string[]>();
+  for (const f of db
+    .select({ id: bookFile.id, bookId: bookFile.bookId })
+    .from(bookFile)
+    .orderBy(asc(bookFile.format))
+    .all()) {
+    files.set(f.bookId, [...(files.get(f.bookId) ?? []), f.id]);
+  }
   const readings = currentReadings(db, userId);
   const paths = pathsOf(locations);
   return rows.map((row) => {
@@ -426,6 +434,8 @@ function toLibraryItems(
       duration: row.duration,
       ...coverUrls(row.id, row.coverPath),
       copyCount: own.length,
+      copyIds: own.map((c) => c.id),
+      fileIds: files.get(row.id) ?? [],
       ebook: row.ebook,
       audiobook: row.audiobook,
       genre: row.genre,

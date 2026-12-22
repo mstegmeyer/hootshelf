@@ -522,3 +522,22 @@ test("a book leaves the library with all its copies in one step", async ({
   await expect(books).toHaveCount(1);
   await expect(books).toContainText(["Emma"]);
 });
+
+test("a copy added while the removal is confirmed keeps the book", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${dune.id}`);
+  await openBookAction(page, "Remove from library…");
+  const dialog = page.getByRole("dialog", {
+    name: "Remove this book from the library?",
+  });
+  await expect(dialog).toContainText("Also removed: 1 copy.");
+  await createCopy(page, dune.id);
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page).toHaveURL(/\/library/);
+  await expect(
+    page.getByRole("list", { name: "Books" }).getByRole("listitem"),
+  ).toContainText(["Dune"]);
+});

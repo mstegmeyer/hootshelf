@@ -25,7 +25,7 @@ import { ok, pullInto, queueHousehold } from "./test/fixture.ts";
 type Household = Omit<Awaited<ReturnType<typeof queueHousehold>>, "actor"> & {
   actor: Actor;
   /** Books made on the server before the samples: a finished one, a spare. */
-  extra: { emma: string; spare: string };
+  extra: { emma: string; spare: string; spareCopy: string };
 };
 
 // A change is stored as its intent and refs JSON and may wait through an app
@@ -140,7 +140,10 @@ const samples: Record<keyof Intents, (h: Household) => Promise<void>> = {
     });
   },
   remove: async (h) => {
-    removeBooks(h.db, h.actor, { bookIds: [h.extra.spare] });
+    removeBooks(h.db, h.actor, {
+      bookIds: [h.extra.spare],
+      only: { copyIds: [h.extra.spareCopy], fileIds: [] },
+    });
   },
   goal: async (h) => {
     setReadingGoal(h.db, h.actor, { year: 2027, books: 24, pages: 8000 });
@@ -194,7 +197,15 @@ test("every kind of queued change keeps the shape the last app version stored", 
     }),
   );
   await pullInto(h.db, api);
-  const run = { ...h, actor, extra: { emma: emma.id, spare: spare.id } };
+  const run = {
+    ...h,
+    actor,
+    extra: {
+      emma: emma.id,
+      spare: spare.id,
+      spareCopy: spare.copies[0]?.id ?? "",
+    },
+  };
 
   for (const kind of Object.keys(samples) as (keyof Intents)[]) {
     await samples[kind](run);
@@ -216,6 +227,7 @@ test("every kind of queued change keeps the shape the last app version stored", 
     [h.hobbitLoan, "hobbit-loan"],
     [run.extra.emma, "emma"],
     [run.extra.spare, "spare"],
+    [run.extra.spareCopy, "copy-spare"],
     ...Object.entries(h.books).map(([n, id]): [string, string] => [id, n]),
     ...Object.entries(h.copies).map(([n, id]): [string, string] => [
       id,

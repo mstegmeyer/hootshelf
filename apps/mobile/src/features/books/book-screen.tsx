@@ -505,7 +505,13 @@ function RemoveBook({
 
   const remove = () => {
     const refused = saveChange((db, actor) =>
-      removeBooks(db, actor, { bookIds: [book.id] }),
+      removeBooks(db, actor, {
+        bookIds: [book.id],
+        only: {
+          copyIds: book.copies.map((copy) => copy.id),
+          fileIds: book.files.map((file) => file.id),
+        },
+      }),
     );
     if (refused === "copy_lent") {
       Alert.alert(t("remove.lent", { title: book.title }));

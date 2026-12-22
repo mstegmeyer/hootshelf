@@ -147,6 +147,10 @@ const LibraryItem = z
     coverUrl: z.string().nullable(),
     thumbnailUrl: z.string().nullable(),
     copyCount: z.number().int(),
+    copyIds: z.array(z.string()),
+    fileIds: z.array(z.string()).openapi({
+      description: "The book's e-books and audiobook, one per format",
+    }),
     ebook: z.boolean().openapi({ description: "The book has an EPUB or PDF" }),
     audiobook: z
       .boolean()
@@ -581,13 +585,25 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       tags: ["Books"],
       summary: "Remove several books from the library",
       description:
-        "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds.",
+        "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds. With `only`, just those copies and files are removed; a book that has others by then stays in the library with them, listed in `kept` too.",
       request: {
         body: {
           required: true,
           content: {
             "application/json": {
-              schema: z.object({ bookIds: BookIds }),
+              schema: z.object({
+                bookIds: BookIds,
+                only: z
+                  .object({
+                    copyIds: z.array(z.string()),
+                    fileIds: z.array(z.string()),
+                  })
+                  .optional()
+                  .openapi({
+                    description:
+                      "The copies and files the person was asked about, so that what someone added since is not lost",
+                  }),
+              }),
             },
           },
         },
@@ -603,11 +619,13 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
         ...errors,
       },
     }),
-    async (c) =>
-      c.json(
-        await removeBooks(c.var.db, c.var.paths, c.req.valid("json").bookIds),
+    async (c) => {
+      const { bookIds, only } = c.req.valid("json");
+      return c.json(
+        await removeBooks(c.var.db, c.var.paths, bookIds, only),
         200,
-      ),
+      );
+    },
   )
   .openapi(
     createRoute({

@@ -49,7 +49,13 @@ import {
   syncState,
   wipe,
 } from "./sync.ts";
-import { ok, queueHousehold, tablesOf } from "./test/fixture.ts";
+import {
+  addPdf,
+  ok,
+  pullInto,
+  queueHousehold,
+  tablesOf,
+} from "./test/fixture.ts";
 import { subscribe } from "./version.ts";
 
 const setup = () => queueHousehold(createTestApp());
@@ -387,6 +393,57 @@ describe("a refused removal", () => {
     expect(getBook(h.db, h.books.letters)?.copies).toHaveLength(1);
     expect(getBook(h.db, h.books.momo)?.copies).toHaveLength(1);
     expect(queue(h)).toEqual([{ kind: "remove", state: "refused" }]);
+  });
+});
+
+describe("a removal that meets a copy and a file added since", () => {
+  test("removes only what the person confirmed, and shows the book again", async () => {
+    const h = await setup();
+    const { letters } = h.books;
+    removeBooks(h.db, h.actor, {
+      bookIds: [letters],
+      only: { copyIds: [h.copies.letters], fileIds: [] },
+    });
+    expect(getBook(h.db, letters)).toBeNull();
+    const fileId = await addPdf(h.member.api, letters);
+    await ok(
+      h.member.api.books[":id"].copies.$post({
+        param: { id: letters },
+        json: {},
+      }),
+    );
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([]);
+    const book = getBook(h.db, letters);
+    expect(book?.files.map((file) => file.id)).toEqual([fileId]);
+    expect(book?.copies).toHaveLength(1);
+    expect(book?.copies[0]?.id).not.toBe(h.copies.letters);
+  });
+
+  test("keeps a file the phone has but the dialog did not count", async () => {
+    const h = await setup();
+    const { letters } = h.books;
+    const fileId = await addPdf(h.member.api, letters);
+    await pullInto(h.db, h.admin.api);
+    removeBooks(h.db, h.actor, {
+      bookIds: [letters],
+      only: { copyIds: [h.copies.letters], fileIds: [] },
+    });
+    expect(getBook(h.db, letters)).toMatchObject({
+      copies: [],
+      files: [{ id: fileId }],
+    });
+    await expectSynced(h);
+  });
+
+  test("a removal queued by an app version without the ids still takes everything", async () => {
+    const h = await setup();
+    const { letters } = h.books;
+    removeBooks(h.db, h.actor, { bookIds: [letters] });
+    await addPdf(h.member.api, letters);
+    await expectSynced(h);
+    expect(getBook(h.db, letters)).toBeNull();
   });
 });
 
