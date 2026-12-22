@@ -221,6 +221,28 @@ test("a new window size is not saved as a new place", async ({ page }) => {
   expect(saves).toBe(0);
 });
 
+test("a request that fails in the background leaves the book open", async ({
+  page,
+}) => {
+  const { fileId } = await bookBeingRead(page);
+  await page.goto(`/read/${fileId}`);
+  const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText("Page 1 of 100");
+
+  const info = `**/api/v1/files/${fileId}/info`;
+  await page.route(info, (route) => route.fulfill({ status: 429 }));
+  const failed = page.waitForResponse(info);
+  // Coming back to the tab asks the server again.
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+  await failed;
+
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(progress).not.toHaveText("Page 1 of 100");
+});
+
 test("opening a position saved through the API with a Readium locator", async ({
   page,
 }) => {

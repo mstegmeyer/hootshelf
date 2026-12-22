@@ -278,7 +278,7 @@ export function ReaderPage() {
     }
   };
 
-  if (infoQuery.isError) {
+  if (infoQuery.isError && !infoQuery.data) {
     const notFound =
       infoQuery.error instanceof ApiError && infoQuery.error.status === 404;
     return (
