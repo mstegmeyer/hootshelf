@@ -72,6 +72,7 @@ export async function downloadInBackground(
     /** Kept with the job and answered by `backgroundJobs`. */
     meta: string;
     signal: AbortSignal;
+    /** Counts only the pieces of this call, not those complete before it. */
     onProgress: (bytesWritten: number) => void;
   },
 ): Promise<void> {

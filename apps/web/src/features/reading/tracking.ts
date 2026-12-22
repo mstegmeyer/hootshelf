@@ -1,7 +1,7 @@
 import { isUnauthorizedError } from "../../lib/query-client";
 import { userPrefixes } from "../../lib/storage";
 
-type StorageReadWrite = Pick<
+export type StorageReadWrite = Pick<
   Storage,
   "length" | "key" | "getItem" | "setItem" | "removeItem"
 >;

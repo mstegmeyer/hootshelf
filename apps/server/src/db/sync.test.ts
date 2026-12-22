@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { removeCopy } from "../features/books/copies.ts";
 import { createBook } from "../features/books/service.ts";
 import { borrowBook, deleteLoan } from "../features/loans/service.ts";
-import { clearStatus, setStatus } from "../features/reading/service.ts";
+import { clearStatus, setStatus } from "../features/reading/status.ts";
 import { createUser, removeUser } from "../features/users/service.ts";
 import { createTestApp } from "../test/app.ts";
 import { countRows } from "./client.ts";

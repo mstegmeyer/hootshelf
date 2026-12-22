@@ -17,7 +17,7 @@ import {
 } from "../../db/schema.ts";
 import { coverUrls } from "../books/covers.ts";
 import type { GenreRef } from "../books/library.ts";
-import { audiobookOnly, owned } from "../reading/service.ts";
+import { audiobookOnly, owned } from "../reading/status.ts";
 
 /** Everyone in the household, for choosing whose statistics to show. */
 export function listMembers(db: Db) {

@@ -10,8 +10,9 @@ import { bookQuery } from "../books/queries";
 import { myReadingQuery } from "../reading/queries";
 import { type Answer, useTrackingQuestion } from "../reading/tracking-question";
 import { ListenQuestion } from "./listen-question";
-import { type PlayerBook, usePlayer } from "./player";
+import { usePlayer } from "./player";
 import { isAudioFileMissing, positionQuery } from "./queries";
+import type { PlayerBook } from "./tracking";
 
 /** Plays the audiobook, asking first whether this counts as reading the book. */
 export function ListenButton({

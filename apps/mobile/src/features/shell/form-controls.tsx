@@ -55,11 +55,13 @@ export function PrimaryButton({
   label,
   busy = false,
   disabled = false,
+  danger = false,
   onPress,
 }: {
   label: string;
   busy?: boolean;
   disabled?: boolean;
+  danger?: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
@@ -73,7 +75,8 @@ export function PrimaryButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        pressed && styles.buttonPressed,
+        danger && styles.danger,
+        pressed && (danger ? styles.pressedDanger : styles.buttonPressed),
         disabled && styles.buttonDisabled,
       ]}
     >
@@ -220,6 +223,8 @@ const themedStyles = themed((colors) =>
       justifyContent: "center",
     },
     buttonPressed: { backgroundColor: colors.accentHover },
+    danger: { backgroundColor: colors.danger },
+    pressedDanger: { opacity: 0.85 },
     buttonDisabled: { opacity: 0.6 },
     buttonLabel: { fontSize: 16, fontWeight: "600", color: colors.onAccent },
     secondary: {

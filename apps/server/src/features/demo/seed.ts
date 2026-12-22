@@ -11,12 +11,8 @@ import { listGenres } from "../genres/service.ts";
 import { lendCopy } from "../loans/service.ts";
 import { createLocation } from "../locations/service.ts";
 import { savePosition } from "../reading/positions.ts";
-import {
-  addProgress,
-  finish,
-  setReview,
-  setStatus,
-} from "../reading/service.ts";
+import { addProgress } from "../reading/progress.ts";
+import { finish, setReview, setStatus } from "../reading/status.ts";
 import {
   createUpload,
   createUploadOf,

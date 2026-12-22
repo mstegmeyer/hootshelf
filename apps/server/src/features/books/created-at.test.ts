@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { book, copy, reading, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { testClock } from "../../test/clock.ts";
-import { finish } from "../reading/service.ts";
+import { finish } from "../reading/status.ts";
 import { addCopy } from "./copies.ts";
 import { createBook } from "./service.ts";
 
