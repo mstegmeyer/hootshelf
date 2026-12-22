@@ -30,7 +30,7 @@ jobs:
       - name: Check Dockerfile sync
         run: |
           node scripts/check-dockerfile-sync.mjs
-          node --test scripts/checks.test.mjs scripts/openapi-breaking.test.mjs
+          node --test scripts/checks.test.mjs
 
   # Unit and integration tests of every package: the server's API on a real
   # database, the phone's queries against the real server, the web app's logic,
@@ -57,16 +57,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+      # The program alone, not its GitHub Action: that one uploads the documents
+      # to oasdiff.com by default and builds on an image that is not pinned.
+      - name: Install oasdiff
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/oasdiff.tar.gz" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v$VERSION/oasdiff_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/oasdiff.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$RUNNER_TEMP" oasdiff
+        env:
+          VERSION: 1.46.0
+          SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
+      # New error codes are allowed: the apps show a general message for a code
+      # they do not know. oasdiff-severity.txt raises what oasdiff calls harmless,
+      # but would break an app that is older than the server.
       - name: Check OpenAPI compatibility against base
         run: |
-          if ! git cat-file -e "$BASE:apps/server/openapi.json" 2>/dev/null; then
-            echo "Base commit $BASE has no apps/server/openapi.json yet; skipping compatibility check."
-            exit 0
-          fi
-          base_spec=$(mktemp)
-          trap 'rm -f "$base_spec"' EXIT
-          git show "$BASE:apps/server/openapi.json" > "$base_spec"
-          node scripts/check-openapi-breaking.mjs "$base_spec" apps/server/openapi.json
+          any_code='del(.components.schemas.Error.properties.error.properties.code.enum)'
+          git show "$BASE:apps/server/openapi.json" > "$RUNNER_TEMP/base.json"
+          jq "$any_code" "$RUNNER_TEMP/base.json" > "$RUNNER_TEMP/old.json"
+          jq "$any_code" apps/server/openapi.json > "$RUNNER_TEMP/new.json"
+          "$RUNNER_TEMP/oasdiff" breaking "$RUNNER_TEMP/old.json" "$RUNNER_TEMP/new.json" \
+            --fail-on WARN --severity-levels .github/oasdiff-severity.txt --format githubactions
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
 
