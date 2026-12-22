@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../test/app.ts";
@@ -6,9 +7,14 @@ import { copyFixture } from "../../test/audio.ts";
 import { bareBook } from "../../test/books.ts";
 import { buildEpub, image } from "../../test/epub.ts";
 
+vi.mock("node:fs/promises", { spy: true });
+
 const pdf = new TextEncoder().encode(
   "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
 );
+
+const pdfAbout = (text: string) =>
+  new TextEncoder().encode(`%PDF-1.4\n% ${text}\n%%EOF\n`);
 
 const calibreOpf = `<?xml version='1.0' encoding='utf-8'?>
 <package xmlns="http://www.idpf.org/2007/opf" unique-identifier="uuid_id" version="2.0">
@@ -217,6 +223,125 @@ describe("the e-book batch of the import folder", () => {
     });
     expect(cover.status).toBe(200);
     expect(cover.headers.get("content-type")).toBe("image/jpeg");
+  });
+
+  it("lists the proposals page by page", async () => {
+    const app = await setup();
+    await fill(app);
+    // Sorts before the files of `Loose`, although `Loose` itself comes first.
+    app.put("Loose ends/Notes.pdf", pdfAbout("notes"));
+    const page = async (query: Record<string, string>) => {
+      const res = await app.request(
+        `/api/v1/uploads/import-batch?${new URLSearchParams(query)}`,
+        { token: app.token },
+      );
+      return {
+        status: res.status,
+        body: (await res.json()) as {
+          items: Item[];
+          nextCursor?: string | null;
+        },
+      };
+    };
+
+    const { body: all } = await page({});
+    expect(all).toEqual({ items: expect.any(Array) });
+    expect(all.items.map((item) => item.key)).toEqual([
+      "Calibre/J. R. R. Tolkien/The Two Towers (3)/The Two Towers - J. R. R. Tolkien.epub",
+      "Copy of owned.epub",
+      "Loose ends/Notes.pdf",
+      "Loose/Dune.epub",
+      "Manual.pdf",
+    ]);
+
+    const { body: first } = await page({ limit: "3" });
+    expect(first.items).toEqual(all.items.slice(0, 3));
+    // The first page's files may have left the folder in the meantime.
+    await app.apply([{ key: "Loose ends/Notes.pdf", action: "new" }]);
+    const { body: second } = await page({
+      limit: "3",
+      cursor: first.nextCursor ?? "",
+    });
+    expect(second.items).toEqual(all.items.slice(3));
+    expect(second.nextCursor).toBeNull();
+
+    // The folders after the page stay unread.
+    vi.mocked(readdir).mockClear();
+    await page({ limit: "1" });
+    expect(readdir).not.toHaveBeenCalledWith(
+      join(app.importDir, "Loose"),
+      expect.anything(),
+    );
+
+    expect((await page({ limit: "0" })).status).toBe(400);
+    expect((await page({ limit: "3", cursor: "x" })).status).toBe(400);
+  });
+
+  it("finds an item in its own folder, without reading the others", async () => {
+    const app = await setup();
+    for (let i = 0; i < 20; i++) {
+      app.put(`Authors/Author ${i}/Book/Book ${i}.pdf`, pdfAbout(`book ${i}`));
+    }
+    vi.mocked(readdir).mockClear();
+
+    const [result] = await app.apply([
+      { key: "Authors/Author 7/Book/Book 7.pdf", action: "new" },
+    ]);
+
+    expect(result?.error).toBeNull();
+    const read = vi.mocked(readdir).mock.calls.map(([path]) => String(path));
+    expect(read.filter((path) => path.startsWith(app.importDir))).toEqual(
+      ["Authors", "Authors/Author 7", "Authors/Author 7/Book"].map((path) =>
+        join(app.importDir, path),
+      ),
+    );
+  });
+
+  it("takes only what it proposes: nothing of an audiobook, hidden or outside", async () => {
+    const app = await setup();
+    copyFixture("01 one.mp3", join(app.importDir, "Talking/01 one.mp3"));
+    app.put("Talking/booklet.pdf", pdf);
+    app.put("Talking/Extras/map.pdf", pdf);
+    app.put(".hidden/secret.pdf", pdf);
+    app.put("Loose/Dune.pdf", pdf);
+    app.put("../Someone/Outside.pdf", pdf);
+    symlinkSync(
+      join(app.audiobookDir, "Someone"),
+      join(app.importDir, "Linked"),
+    );
+    const keys = [
+      "Talking/booklet.pdf",
+      "Talking/Extras/map.pdf",
+      ".hidden/secret.pdf",
+      "../Someone/Outside.pdf",
+      "Loose/../../Someone/Outside.pdf",
+      "Loose/../Loose/Dune.pdf",
+      "./Loose/Dune.pdf",
+      "/Loose/Dune.pdf",
+      "Loose//Dune.pdf",
+      join(app.audiobookDir, "Someone/Outside.pdf"),
+      "Linked/Outside.pdf",
+      "Loose\0/Dune.pdf",
+      "Loose/Dune.pdf/x.pdf",
+      "Loose",
+    ];
+
+    const results = await app.apply(
+      keys.map((key) => ({ key, action: "new" })),
+    );
+    expect(results.map((r) => [r.key, r.error?.code])).toEqual(
+      keys.map((key) => [key, "not_found"]),
+    );
+    for (const key of keys) {
+      const cover = await app.request(
+        `/api/v1/uploads/import-batch/cover?key=${encodeURIComponent(key)}`,
+        { token: app.token },
+      );
+      expect(cover.status).toBe(404);
+    }
+    expect(existsSync(join(app.audiobookDir, "Someone/Outside.pdf"))).toBe(
+      true,
+    );
   });
 
   it("proposes to attach files to the book they match", async () => {

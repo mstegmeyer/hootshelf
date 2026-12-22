@@ -12775,7 +12775,29 @@
     },
     "/api/v1/uploads/import-batch": {
       "get": {
-        "description": "Admins only. Every EPUB and PDF below `_import` inside the audiobook folder, hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup of its ISBN.",
+        "description": "Admins only. Every EPUB and PDF below `_import` inside the audiobook folder, hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup of its ISBN. Every file of an answer is read first, so ask for a large folder page by page, with `limit`; without it, the answer has all items and no `nextCursor`.",
+        "parameters": [
+          {
+            "description": "Opaque cursor from the previous page's `nextCursor`.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "Opaque cursor from the previous page's `nextCursor`.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -12787,6 +12809,11 @@
                         "$ref": "#/components/schemas/BatchItem"
                       },
                       "type": "array"
+                    },
+                    "nextCursor": {
+                      "description": "With `limit`: the next page's `cursor`",
+                      "nullable": true,
+                      "type": "string"
                     }
                   },
                   "required": ["items"],
