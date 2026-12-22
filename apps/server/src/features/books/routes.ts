@@ -25,23 +25,20 @@ import { sourceNames } from "../metadata/source.ts";
 import { SeriesRef } from "../series/routes.ts";
 import { attachUpload } from "../uploads/service.ts";
 import { addBook } from "./add.ts";
+import { addCopy, moveCopies, removeCopy, updateCopy } from "./copies.ts";
 import { readCover, removeCover } from "./covers.ts";
+import { getBook } from "./detail.ts";
 import { editBook, replaceCover } from "./edit.ts";
-import { lookUpCover, refreshFromCatalogue } from "./refresh.ts";
-import { removeBooks } from "./remove.ts";
 import {
-  addCopy,
-  getBook,
   libraryFacets,
   librarySummary,
   listLibrary,
   maxSuggestions,
-  moveCopies,
-  removeCopy,
-  setGenre,
   suggestBooks,
-  updateCopy,
-} from "./service.ts";
+} from "./library.ts";
+import { lookUpCover, refreshFromCatalogue } from "./refresh.ts";
+import { removeBooks } from "./remove.ts";
+import { setGenre } from "./service.ts";
 
 const maxCoverBytes = 10 * 1024 * 1024;
 /** Room in a cover's request for the multipart boundaries and headers. */
