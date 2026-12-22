@@ -13,6 +13,7 @@ import { sync } from "./sync.ts";
 import {
   type Api,
   addListeningCases,
+  addPdf,
   buildLibrary,
   type Library,
   largeLibrary,
@@ -21,6 +22,7 @@ import {
   pullInto,
   queueHousehold,
   signInAdmin,
+  stageAudiobook,
 } from "./test/fixture.ts";
 
 /**
@@ -293,6 +295,50 @@ describe("statistics parity with listening time", () => {
         ).toEqual(remote);
       }
     }
+  });
+
+  test("counts a book finished before its audiobook came as time when that is its only form", async () => {
+    const server = createTestApp();
+    const { admin } = await signInAdmin(server);
+    const { api } = admin;
+    const finishThenAdd = async (title: string, file: string) => {
+      const { id } = await ok(
+        api.books.$post({ json: { title, authors: [], wantToRead: true } }),
+      );
+      await ok(
+        api.reading.books[":bookId"].finish.$post({
+          param: { bookId: id },
+          json: { date: "2026-04-10" },
+        }),
+      );
+      const upload = await stageAudiobook(server, api, title, [file]);
+      await ok(
+        api.books[":id"].files.$post({ param: { id }, json: { upload } }),
+      );
+      return ok(
+        api.books[":id"].$patch({ param: { id }, json: { pageCount: 300 } }),
+      );
+    };
+    const heard = await finishThenAdd("Heard", "01 one.mp3");
+    const both = await finishThenAdd("Heard And Read", "chaptered.mp3");
+    await addPdf(api, both.id);
+    const db = localCopy();
+    await pullInto(db, api);
+
+    const local = statistics(db, admin.id, 2026, today);
+    expect(local).toEqual(
+      await ok(
+        api.statistics.$get({
+          query: { year: "2026", userId: admin.id, today },
+        }),
+      ),
+    );
+    expect(heard.duration).toBeGreaterThan(0);
+    expect(local).toMatchObject({
+      booksFinished: 2,
+      pagesRead: 300,
+      timeListened: heard.duration,
+    });
   });
 
   test("counts each entry's stretch in its own unit", async () => {

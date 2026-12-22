@@ -4,11 +4,10 @@
 // parity tests in statistics.test.ts compare the answers.
 
 import * as queries from "@hootshelf/queries";
-import { sql } from "drizzle-orm";
 import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
 import { coverUrls } from "./library.ts";
-import { owned } from "./reading.ts";
+import { audiobookOnly, owned } from "./reading.ts";
 import {
   book,
   genre,
@@ -35,9 +34,7 @@ const source: queries.StatisticsSource = {
   readingProgress,
   readingGoal,
   owned,
-  // Unlike the server, the phone counts a finished audiobook that has no
-  // progress entries in pages as soon as its book has a page count.
-  audiobookOnly: sql`0`,
+  audiobookOnly,
   thumbnailUrl: (bookId, coverPath) =>
     coverUrls(bookId, coverPath).thumbnailUrl,
 };

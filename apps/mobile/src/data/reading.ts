@@ -71,7 +71,7 @@ const activeBorrow = and(
   isNull(loan.endedOn),
 );
 /** The server's `audiobookOnly`, for the read book. */
-const audiobookOnly = sql<number>`(exists (select 1 from ${bookFile} where ${bookFile.bookId} = ${reading.bookId}) and not exists (select 1 from ${bookFile} where ${bookFile.bookId} = ${reading.bookId} and ${bookFile.format} <> 'audio') and not exists (select 1 from ${copy} where ${copy.bookId} = ${reading.bookId}))`;
+export const audiobookOnly = sql<number>`(exists (select 1 from ${bookFile} where ${bookFile.bookId} = ${reading.bookId}) and not exists (select 1 from ${bookFile} where ${bookFile.bookId} = ${reading.bookId} and ${bookFile.format} <> 'audio') and not exists (select 1 from ${copy} where ${copy.bookId} = ${reading.bookId}))`;
 const borrowed = sql`exists (select 1 from ${loan} where ${activeBorrow})`;
 const borrowedFrom = sql<
   string | null
