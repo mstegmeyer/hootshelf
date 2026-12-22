@@ -2,9 +2,69 @@
 
 ## Backups
 
-Back up all three volumes, with the server stopped: while it runs, the newest
-changes are not in `library.db` yet. In the folder of your
-`docker-compose.yml`:
+The server can write a backup of the library every day while it runs. Mount a
+folder at `/backup`, ideally one on another disk or a NAS. In
+`docker-compose.yml`, or in your `docker-compose.override.yml`:
+
+```yaml
+services:
+  hootshelf:
+    volumes:
+      - ./backup:/backup
+```
+
+Then run `docker compose up -d`. If the server cannot write to the folder, it
+does not start, and `docker compose logs` says why.
+
+### What a backup holds
+
+Each backup is a folder named after its day (in UTC), such as `2026-12-22`,
+with `library.db`, the covers and the sign-in secret `auth-secret` (not if you
+set `AUTH_SECRET`). It contains the password hashes of your household and that
+secret, so keep it where others cannot read it.
+
+E-books and audiobooks are not in it. Copy `/ebook` and `/audiobook`
+separately.
+
+### What is kept
+
+The server keeps the 3 newest backups, the newest one of each of 4 weeks and
+the newest one of each of 6 months. It deletes the others. To change the numbers, set
+`BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` and `BACKUP_KEEP_MONTHLY` (see
+[Configuration](Configuration.md)). If you lower one, the backups that are too
+many are deleted after the next backup.
+
+If a backup fails, for example because the NAS is away, the library goes on
+working. The server tries again every hour, and `docker compose logs` shows
+each failure.
+
+### Restoring a backup
+
+Everything entered since the day of the backup is lost.
+
+1. Stop the server with `docker compose stop`.
+2. Open a shell in the volumes with
+   `docker compose run --rm --entrypoint sh hootshelf`, and pick a day from
+   `ls /backup`.
+3. Replace the library with that day's:
+
+   ```sh
+   cd /data && rm -rf library.db library.db-wal library.db-shm covers
+   cp -r /backup/2026-12-22/. /data/
+   chown -R "$(stat -c %u:%g /data)" /data
+   exit
+   ```
+
+4. Start the server with `docker compose up -d`.
+
+E-books and audiobooks added since that day are still on disk, but not in the
+library.
+
+### By hand
+
+Without a folder at `/backup`, back up all three volumes, with the server
+stopped: while it runs, the newest changes are not in `library.db` yet. In the
+folder of your `docker-compose.yml`:
 
 ```sh
 docker compose stop

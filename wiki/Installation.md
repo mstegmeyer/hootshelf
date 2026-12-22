@@ -31,6 +31,9 @@ The container has three volumes:
 | `/ebook`     | E-book files, as `<author>/<title>.epub` (or `.pdf`)      |
 | `/audiobook` | Audiobooks, as `<author>/<title>/` with the tracks inside |
 
+A folder mounted at `/backup` turns on
+[daily backups](Backups-and-Updates.md#backups).
+
 The author in a folder name is written surname first, as the book's "Sort as"
 value.
 
