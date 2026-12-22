@@ -12,6 +12,7 @@ import {
   discardStuck,
   editLoan,
   finishBook,
+  isRemovableEntry,
   lendCopy,
   listRefused,
   listStuck,
@@ -667,6 +668,134 @@ describe("a person made up before a failed pull", () => {
       })
       .run();
     await expectBothLoansToNina(h);
+  });
+});
+
+describe("removing a progress entry", () => {
+  const current = (h: Household, bookId: string) =>
+    getMyReading(h.db, h.admin.id, bookId)?.current;
+  const pagesOf = (h: Household, bookId: string) =>
+    current(h, bookId)?.entries.map((entry) => entry.page);
+
+  test("that saved the book's length keeps it for the entry logged after it", async () => {
+    const h = await setup();
+    const bookId = h.books.momo;
+    setReadingStatus(h.db, h.actor, {
+      bookId,
+      status: "reading",
+      date: "2026-11-10",
+    });
+    await expectSynced(h);
+    const progressId = logProgress(h.db, h.actor, {
+      bookId,
+      date: "2026-11-11",
+      time: 3_600_000,
+      duration: 36_000_000,
+    });
+    logProgress(h.db, h.actor, { bookId, date: "2026-11-12", time: 7_200_000 });
+    removeProgress(h.db, h.actor, { bookId, progressId });
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([]);
+    expect(getBook(h.db, bookId)?.duration).toBe(36_000_000);
+    expect(current(h, bookId)?.entries.map((entry) => entry.time)).toEqual([
+      7_200_000,
+    ]);
+  });
+
+  test("that saved the page count keeps it for a finish made after it", async () => {
+    const h = await setup();
+    const bookId = h.books.momo;
+    setReadingStatus(h.db, h.actor, {
+      bookId,
+      status: "reading",
+      date: "2026-11-10",
+    });
+    await expectSynced(h);
+    const progressId = logProgress(h.db, h.actor, {
+      bookId,
+      date: "2026-11-11",
+      page: 40,
+      pageCount: 300,
+    });
+    finishBook(h.db, h.actor, { bookId, date: "2026-11-12" });
+    removeProgress(h.db, h.actor, { bookId, progressId });
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([]);
+    expect(getBook(h.db, bookId)?.pageCount).toBe(300);
+    expect(pagesOf(h, bookId)).toEqual([300]);
+  });
+
+  test("is sent although the server refuses the reader's raise of it", async () => {
+    for (const lostAnswer of [false, true]) {
+      const h = await setup();
+      const bookId = h.books.dune;
+      const reached = (page: number) =>
+        logPageReached(h.db, h.actor, { bookId, date: "2026-11-20", page });
+      reached(120);
+      if (lostAnswer) {
+        h.net.fault = (request) => (isQueued(request) ? "drop" : undefined);
+        expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+      } else {
+        await expectSynced(h);
+      }
+      const progressId = reached(140) ?? "";
+      expect(removeProgress(h.db, h.actor, { bookId, progressId })).toBe(
+        "queued",
+      );
+      await ok(
+        h.admin.api.books[":id"].$patch({
+          param: { id: bookId },
+          json: { pageCount: 130 },
+        }),
+      );
+
+      await expectSynced(h);
+      expect(pagesOf(h, bookId)).toEqual([100]);
+    }
+  });
+
+  test("is not offered for a finish until a pull has brought the server's entry", async () => {
+    const h = await setup();
+    const bookId = h.books.dune;
+    const finalEntry = () =>
+      current(h, bookId)?.entries.find((entry) => entry.page === 600)?.id ?? "";
+    finishBook(h.db, h.actor, { bookId, date: "2026-11-20" });
+    h.net.fault = (request) =>
+      pathOf(request) === "/api/v1/sync/pull" ? "fail" : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    expect(waitingCount(h.db)).toBe(0);
+    expect(isRemovableEntry(h.db, h.admin.id, finalEntry())).toBe(false);
+    expect(() =>
+      removeProgress(h.db, h.actor, { bookId, progressId: finalEntry() }),
+    ).toThrow(expect.objectContaining({ code: "not_found" }));
+
+    await expectSynced(h);
+    expect(isRemovableEntry(h.db, h.admin.id, finalEntry())).toBe(true);
+    removeProgress(h.db, h.actor, { bookId, progressId: finalEntry() });
+    await expectSynced(h);
+    expect(current(h, bookId)).toEqual(
+      expect.objectContaining({ status: "reading", page: 100 }),
+    );
+  });
+
+  test("is offered for a last page logged by hand after a failed pull", async () => {
+    const h = await setup();
+    const bookId = h.books.dune;
+    logProgress(h.db, h.actor, { bookId, date: "2026-11-19", page: 200 });
+    h.net.fault = (request) =>
+      pathOf(request) === "/api/v1/sync/pull" ? "fail" : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    const progressId = logProgress(h.db, h.actor, {
+      bookId,
+      date: "2026-11-20",
+      page: 600,
+    });
+    expect(isRemovableEntry(h.db, h.admin.id, progressId)).toBe(true);
+    removeProgress(h.db, h.actor, { bookId, progressId });
+    await expectSynced(h);
+    expect(pagesOf(h, bookId)).toEqual(expect.arrayContaining([100, 200]));
   });
 });
 
