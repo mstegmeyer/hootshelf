@@ -10816,7 +10816,7 @@
     },
     "/api/v1/reading/positions": {
       "get": {
-        "description": "Newest `reachedAt` first, or with `since` only what changed after that revision. A device that keeps the highest `revision` it has seen and sends it as `since` gets every later change, also one made while it pages. A position goes when its file does, which `since` does not show.",
+        "description": "Newest `reachedAt` first, or with `since` only what changed after that revision. A device that keeps the highest `revision` it has seen and sends it as `since` gets every later change, also one made while it pages. A position goes when its file does, which `since` does not show. When the list's own `revision` is lower than one the device has seen, the server was restored from a backup: list everything again, and save the device's own positions again.",
         "parameters": [
           {
             "description": "Opaque cursor from the previous page's `nextCursor`.",
@@ -10868,6 +10868,10 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "revision": {
+                      "description": "The highest `revision` the server gave so far, to anyone. It only goes back when a backup is restored",
+                      "type": "integer"
+                    },
                     "serverTime": {
                       "description": "The server's now, in milliseconds, for a device to tell how far its own clock is off",
                       "type": "integer"
@@ -10877,12 +10881,18 @@
                       "type": "integer"
                     }
                   },
-                  "required": ["items", "nextCursor", "total", "serverTime"],
+                  "required": [
+                    "items",
+                    "nextCursor",
+                    "total",
+                    "serverTime",
+                    "revision"
+                  ],
                   "type": "object"
                 }
               }
             },
-            "description": "The positions and the server's now"
+            "description": "The positions, and the server's now and latest revision"
           },
           "400": {
             "content": {
