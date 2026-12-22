@@ -37,7 +37,7 @@ public class BackgroundDownloadModule: Module {
     // The jobs started and not yet answered to JavaScript, such as those the
     // system finished while the app was not running.
     Function("jobs") { () -> [[String: String]] in
-      Downloader.shared.storedJobs().map { ["id": $0.key, "meta": $0.value] }
+      Downloader.shared.notes.all.map { ["id": $0.key, "meta": $0.value] }
     }
 
     AsyncFunction("download") { (id: String, pieces: [Piece], options: DownloadOptions, promise: Promise) in
@@ -64,6 +64,11 @@ public class BackgroundDownloadModule: Module {
           promise.resolve(nil)
         }
       }
+    }
+
+    // Replaces what `jobs` answers for a job; one that is gone stays gone.
+    Function("setMeta") { (id: String, meta: String) in
+      Downloader.shared.setMeta(id: id, meta: meta)
     }
 
     Function("cancel") { (id: String) in

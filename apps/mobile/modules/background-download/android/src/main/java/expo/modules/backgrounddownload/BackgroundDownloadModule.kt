@@ -75,6 +75,11 @@ class BackgroundDownloadModule : Module() {
       download(id, pieces, options, promise)
     }
 
+    // Replaces what `jobs` answers for a job; one that is gone stays gone.
+    Function("setMeta") { id: String, meta: String ->
+      Jobs.setMeta(context, id, meta)
+    }
+
     Function("cancel") { id: String ->
       workManager.cancelUniqueWork(uniqueName(id))
       Jobs.delete(context, id)
@@ -100,6 +105,7 @@ class BackgroundDownloadModule : Module() {
     val running = workManager.getWorkInfosForUniqueWork(uniqueName(id)).get()
       .firstOrNull { !it.state.isFinished }
     val workId = if (running != null && goesOn(Jobs.read(context, id), options.cellular)) {
+      Jobs.setMeta(context, id, options.meta)
       running.id
     } else {
       Jobs.write(

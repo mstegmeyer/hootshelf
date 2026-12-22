@@ -36,6 +36,7 @@ import {
   cancelBackgroundJob,
   downloadInBackground,
   type Piece,
+  setBackgroundJobMeta,
 } from "./background.ts";
 import { excludeFromBackup } from "./backup";
 
@@ -272,7 +273,10 @@ export async function fetchFile(
     running = transfers.get(file.fileId);
   }
   if (running) {
-    if (how === "hand") running.how = "hand";
+    if (how === "hand" && running.how === "auto") {
+      running.how = "hand";
+      setBackgroundJobMeta(file.fileId, jobMeta(running));
+    }
     return running.done;
   }
   // The person may have tapped Download and then Cancel while the pass checked the network.
@@ -313,6 +317,9 @@ export async function fetchFile(
   return transfer.done;
 }
 
+const jobMeta = ({ file, how, part }: Transfer) =>
+  encodeJobMeta({ target: file, how, part });
+
 /** Hands the pieces to the system, which goes on while the app is in the background. */
 function fetchPieces(
   file: DownloadTarget,
@@ -329,11 +336,7 @@ function fetchPieces(
       ? t("downloads:notification", { title })
       : t("downloads:notificationUntitled"),
     channel: t("downloads:title"),
-    meta: encodeJobMeta({
-      target: file,
-      how: transfer.how,
-      part: transfer.part,
-    }),
+    meta: jobMeta(transfer),
     signal: transfer.controller.signal,
     onProgress,
   });

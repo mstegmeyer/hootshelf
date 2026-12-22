@@ -23,6 +23,7 @@ type BackgroundDownloadModule = NativeModuleType<{
       meta: string;
     },
   ): Promise<void>;
+  setMeta(id: string, meta: string): void;
   cancel(id: string): void;
   cancelAll(): void;
 };
@@ -53,7 +54,8 @@ function listen(id: string, listener: (bytesWritten: number) => void) {
 /**
  * Downloads the pieces under the system's care (a background URLSession on
  * iOS, WorkManager on Android), so that they go on while the app is in the
- * background. A second call with the same id while one runs joins it.
+ * background. A second call with the same id while one runs joins it, and its
+ * `meta` replaces the first one's.
  * Rejects with a message holding "status <code>" for an answer the server
  * refused. Aborting the signal cancels it; with no pieces it only forgets the
  * job.
@@ -100,6 +102,11 @@ export function backgroundJobs(): BackgroundJob[] {
   } catch {
     return [];
   }
+}
+
+/** Replaces what is kept with a job; nothing happens when it is answered already. */
+export function setBackgroundJobMeta(id: string, meta: string) {
+  native().setMeta(id, meta);
 }
 
 export function cancelBackgroundJob(id: string) {

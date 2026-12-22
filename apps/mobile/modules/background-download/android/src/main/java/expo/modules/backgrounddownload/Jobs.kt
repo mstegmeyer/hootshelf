@@ -77,6 +77,13 @@ object Jobs {
     return lost
   }
 
+  /** Replaces what JavaScript gave the job; a job deleted meanwhile stays deleted. */
+  @Synchronized
+  fun setMeta(context: Context, id: String, meta: String) {
+    val job = read(context, id) ?: return
+    write(context, job.copy(meta = meta))
+  }
+
   @Synchronized
   fun delete(context: Context, id: String) {
     fileOf(context, id).delete()
