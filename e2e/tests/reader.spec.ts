@@ -203,6 +203,24 @@ async function openEpub(
   return section(page);
 }
 
+test("a page opened from a link in a book cannot reach the reader's tab", async ({
+  page,
+  context,
+}) => {
+  await context.route("http://elsewhere.test/", (route) =>
+    route.fulfill({ contentType: "text/html", body: "Elsewhere" }),
+  );
+  const first = await openEpub(page, "The Way Out", {
+    text: '<p><a href="http://elsewhere.test/">Elsewhere</a></p>',
+  });
+
+  const opened = context.waitForEvent("page");
+  await first.getByRole("link").click();
+  const tab = await opened;
+  await expect(tab.getByText("Elsewhere")).toBeVisible();
+  expect(await tab.evaluate(() => window.opener)).toBeNull();
+});
+
 test.describe("a hostile EPUB", () => {
   test.use({ breaksPolicy: true });
 
