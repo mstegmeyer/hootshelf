@@ -29,6 +29,12 @@ export function AccountScreen() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("account");
   const reachable = useServerReachable();
+  // Whenever the keyboard's frame changes, which iOS also reports as the app
+  // comes back to the front, automaticallyAdjustKeyboardInsets scrolls to at
+  // least 0, which is under the title bar. Not limited while the page is above
+  // that; further down, the limit takes it back to its end as the keyboard
+  // closes.
+  const [aboveZero, setAboveZero] = useState(true);
 
   return (
     <>
@@ -37,6 +43,11 @@ export function AccountScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         automaticallyAdjustKeyboardInsets
+        scrollToOverflowEnabled={aboveZero}
+        onScroll={(event) =>
+          setAboveZero(event.nativeEvent.contentOffset.y < 0)
+        }
+        scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
