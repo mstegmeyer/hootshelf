@@ -15,41 +15,28 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { getBook } from "../../data/library.ts";
-import { bookIdForIsbn, keepToAdd, toAddCount } from "../../data/to-add.ts";
+import { bookIdForIsbn, toAddCount } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import {
-  type AddBookFlow,
-  lookupIsbn,
-  rememberLocation,
-  useAddBook,
-} from "../books/add-book-flow.ts";
-import { KnownBook } from "../books/add-question.tsx";
+import { lookupIsbn, useAddBook } from "../books/add-book-flow.ts";
 import {
   reportAdded,
   reportMessage,
   startSession,
   useAdded,
 } from "../books/added.ts";
-import { OwnershipFields } from "../books/ownership.tsx";
 import { useCameraAccess } from "../camera/use-camera-access.ts";
 import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { AlertText, useAnnounce } from "../shell/announce.tsx";
-import {
-  PrimaryButton,
-  SecondaryButton,
-  TextButton,
-} from "../shell/form-controls.tsx";
+import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { Problem } from "../shell/problem.tsx";
-import { RefusalText } from "../shell/sheet.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
-import { toDestination } from "./destination.ts";
 import { FoundCard } from "./found-card.tsx";
+import { KeepForLater, KnownOffline } from "./offline-isbn.tsx";
 
 type Camera = "asking" | "running" | "denied" | "unavailable";
 
@@ -248,8 +235,14 @@ export function ScanScreen() {
           <KeepForLater
             isbn13={offline.isbn13}
             flow={flow}
+            keepLabel={t("offline.keep")}
             onDone={() => setOffline(undefined)}
-          />
+          >
+            <TextButton
+              label={t("books:duplicate.skip")}
+              onPress={() => setOffline(undefined)}
+            />
+          </KeepForLater>
         )}
         {addWithoutScanningWithHint}
       </>
@@ -413,60 +406,6 @@ export function ScanScreen() {
   );
 }
 
-/** A scanned book the phone's copy knows, with where its copies are. */
-function KnownOffline({ bookId }: { bookId: string }) {
-  const { t } = useTranslation("books");
-  const owned = useLocalData(
-    (db) => (getBook(db, bookId)?.copies.length ?? 0) > 0,
-  );
-  return (
-    <KnownBook
-      bookId={bookId}
-      title={owned ? t("duplicate.title") : undefined}
-    />
-  );
-}
-
-/** Where an ISBN the phone does not know goes, kept on the "To add" list. */
-function KeepForLater({
-  isbn13,
-  flow,
-  onDone,
-}: {
-  isbn13: string;
-  flow: AddBookFlow;
-  onDone: () => void;
-}) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["scan", "books"]);
-  const keep = () => {
-    if (!flow.ready()) return;
-    keepToAdd(localDb, {
-      isbn13,
-      destination: toDestination(flow.ownership),
-      scannedAt: Date.now(),
-    });
-    rememberLocation(flow.ownership.locationId);
-    reportMessage(t("offline.kept", { isbn: isbn13 }));
-    onDone();
-  };
-
-  return (
-    <>
-      <View style={styles.problem}>
-        <Text style={styles.isbn}>{t("offline.isbn", { isbn: isbn13 })}</Text>
-        <Text style={styles.text}>{t("offline.unknown")}</Text>
-      </View>
-      <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
-      <RefusalText
-        message={flow.personMissing ? t("books:add.choosePerson") : null}
-      />
-      <PrimaryButton label={t("offline.keep")} onPress={keep} />
-      <TextButton label={t("books:duplicate.skip")} onPress={onDone} />
-    </>
-  );
-}
-
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.scanner },
@@ -539,14 +478,6 @@ const themedStyles = themed((colors) =>
     text: { fontSize: 14, lineHeight: 20, color: colors.ink },
     muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     status: { fontSize: 14, lineHeight: 20, color: colors.accent },
-    problem: { gap: 6 },
-    isbn: {
-      fontSize: 16,
-      lineHeight: 22,
-      fontWeight: "600",
-      color: colors.ink,
-      fontVariant: ["tabular-nums"],
-    },
     waiting: {
       flexDirection: "row",
       alignItems: "center",

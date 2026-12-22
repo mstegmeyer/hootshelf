@@ -11,28 +11,24 @@ import {
   Text,
   View,
 } from "react-native";
-import { getBook } from "../../data/library.ts";
-import { bookIdForIsbn, keepToAdd } from "../../data/to-add.ts";
+import { bookIdForIsbn } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import {
-  type AddBookFlow,
   type Candidate,
   lookupIsbn,
-  rememberLocation,
   resolveBookUrl,
   searchCatalogues,
   useAddBook,
 } from "../books/add-book-flow.ts";
-import { KnownBook } from "../books/add-question.tsx";
-import { reportAdded, reportMessage } from "../books/added.ts";
+import { reportAdded } from "../books/added.ts";
 import { BookCover } from "../books/book-cover.tsx";
-import { type Ownership, OwnershipFields } from "../books/ownership.tsx";
+import type { Ownership } from "../books/ownership.tsx";
 import { checkServer } from "../connect/server.ts";
-import { toDestination } from "../scan/destination.ts";
 import { FoundCard } from "../scan/found-card.tsx";
+import { KeepForLater, KnownOffline } from "../scan/offline-isbn.tsx";
 import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { getSession } from "../session/session.ts";
@@ -250,6 +246,7 @@ function ShareContent({
           <KeepForLater
             isbn13={offline.isbn13}
             flow={flow}
+            keepLabel={t("offlineKeep")}
             onDone={closeShare}
           />
         )}
@@ -511,59 +508,6 @@ function SearchResultRow({
   );
 }
 
-function KnownOffline({ bookId }: { bookId: string }) {
-  const { t } = useTranslation("books");
-  const owned = useLocalData(
-    (db) => (getBook(db, bookId)?.copies.length ?? 0) > 0,
-  );
-  return (
-    <KnownBook
-      bookId={bookId}
-      title={owned ? t("duplicate.title") : undefined}
-    />
-  );
-}
-
-function KeepForLater({
-  isbn13,
-  flow,
-  onDone,
-}: {
-  isbn13: string;
-  flow: AddBookFlow;
-  onDone: () => void;
-}) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["share", "scan", "books"]);
-  const keep = () => {
-    if (!flow.ready()) return;
-    keepToAdd(localDb, {
-      isbn13,
-      destination: toDestination(flow.ownership),
-      scannedAt: Date.now(),
-    });
-    rememberLocation(flow.ownership.locationId);
-    reportMessage(t("scan:offline.kept", { isbn: isbn13 }));
-    onDone();
-  };
-
-  return (
-    <>
-      <View style={styles.problem}>
-        <Text style={styles.isbn}>
-          {t("scan:offline.isbn", { isbn: isbn13 })}
-        </Text>
-        <Text style={styles.text}>{t("scan:offline.unknown")}</Text>
-      </View>
-      <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
-      <RefusalText
-        message={flow.personMissing ? t("books:add.choosePerson") : null}
-      />
-      <PrimaryButton label={t("offlineKeep")} onPress={keep} />
-    </>
-  );
-}
-
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 14 },
@@ -575,14 +519,6 @@ const themedStyles = themed((colors) =>
       color: colors.inkMuted,
     },
     waiting: { flexDirection: "row", alignItems: "center", gap: 10 },
-    problem: { gap: 6 },
-    isbn: {
-      fontSize: 16,
-      lineHeight: 22,
-      fontWeight: "600",
-      color: colors.ink,
-      fontVariant: ["tabular-nums"],
-    },
     searchRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
     searchField: { flex: 1 },
     results: { gap: 10 },

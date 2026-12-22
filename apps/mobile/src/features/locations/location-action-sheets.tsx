@@ -2,9 +2,9 @@ import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { listLocations } from "../../data/locations.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { callServer } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -74,7 +74,8 @@ export function DeleteLocationSheet() {
           <RefusalText
             message={remove.error ? locationError(remove.error) : null}
           />
-          <DangerButton
+          <PrimaryButton
+            danger
             label={t("deleteSubmit")}
             busy={remove.isPending}
             disabled={!reachable || !node}
@@ -171,55 +172,9 @@ export function MoveLocationBooksSheet() {
   );
 }
 
-function DangerButton({
-  label,
-  busy = false,
-  disabled = false,
-  onPress,
-}: {
-  label: string;
-  busy?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const colors = useColors();
-  const styles = useThemed(themedStyles);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: disabled || busy, busy }}
-      disabled={disabled || busy}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.dangerButton,
-        pressed && styles.dangerPressed,
-        disabled && styles.dangerDisabled,
-      ]}
-    >
-      {busy ? (
-        <ActivityIndicator color={colors.onAccent} />
-      ) : (
-        <Text style={styles.dangerLabel}>{label}</Text>
-      )}
-    </Pressable>
-  );
-}
-
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     body: { fontSize: 15, lineHeight: 22, color: colors.ink },
     hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-    dangerButton: {
-      height: 50,
-      marginTop: 4,
-      borderRadius: 12,
-      backgroundColor: colors.danger,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    dangerPressed: { opacity: 0.85 },
-    dangerDisabled: { opacity: 0.6 },
-    dangerLabel: { fontSize: 16, fontWeight: "600", color: colors.onAccent },
   }),
 );
