@@ -8,7 +8,6 @@ import {
   Alert,
   Keyboard,
   Pressable,
-  ScrollView,
   type ScrollViewInstance,
   StyleSheet,
   Text,
@@ -31,6 +30,7 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { openBook } from "../shell/chosen-book.ts";
 import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Toolbar } from "../shell/toolbar";
@@ -200,14 +200,7 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
           {t("common:form.save")}
         </Toolbar.Button>
       </Toolbar>
-      <ScrollView
-        ref={scroll}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-      >
+      <ModalScroll ref={scroll} contentContainerStyle={styles.content}>
         <Text style={styles.title} accessibilityRole="header">
           {t("edit.title")}
         </Text>
@@ -264,7 +257,7 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
             <Text style={styles.hint}>{t("update.hint")}</Text>
           </View>
         )}
-      </ScrollView>
+      </ModalScroll>
     </>
   );
 }

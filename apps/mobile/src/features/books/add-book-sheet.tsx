@@ -9,7 +9,7 @@ import { useMutation } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { getToAdd, removeToAdd } from "../../data/to-add.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
@@ -26,6 +26,7 @@ import {
   TextButton,
 } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { Problem } from "../shell/problem.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
@@ -221,13 +222,7 @@ export function AddBookSheet() {
           {t("common:form.cancel")}
         </Toolbar.Button>
       </Toolbar>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-      >
+      <ModalScroll contentContainerStyle={styles.content}>
         <SegmentedControl
           label={t("add.title")}
           value={tab}
@@ -280,7 +275,7 @@ export function AddBookSheet() {
             {(candidate) => renderCandidateActions(candidate, fromEbook)}
           </EbookUpload>
         )}
-      </ScrollView>
+      </ModalScroll>
     </>
   );
 }

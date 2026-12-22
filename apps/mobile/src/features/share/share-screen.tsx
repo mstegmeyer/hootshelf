@@ -6,15 +6,10 @@ import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import {
-  SafeAreaInsetsContext,
-  SafeAreaProvider,
-} from "react-native-safe-area-context";
 import { bookIdForIsbn } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { fonts } from "../../theme.ts";
@@ -45,6 +40,7 @@ import {
   TextButton,
 } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { Problem } from "../shell/problem.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
@@ -444,29 +440,9 @@ function ShareContent({
           {t("common:form.cancel")}
         </Toolbar.Button>
       </Toolbar>
-      {/* Inset by this sheet's own safe area, title bar included, rather than
-        with contentInsetAdjustmentBehavior: automaticallyAdjustKeyboardInsets
-        knows only contentInset, and would scroll the content under the title
-        bar whenever the keyboard's frame changes, which iOS also reports as
-        the app comes back to the front. */}
-      <SafeAreaProvider>
-        <SafeAreaInsetsContext.Consumer>
-          {(insets) =>
-            insets && (
-              <ScrollView
-                contentInset={{ top: insets.top, bottom: insets.bottom }}
-                contentOffset={{ x: 0, y: -insets.top }}
-                contentContainerStyle={styles.content}
-                automaticallyAdjustKeyboardInsets
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="interactive"
-              >
-                {content}
-              </ScrollView>
-            )
-          }
-        </SafeAreaInsetsContext.Consumer>
-      </SafeAreaProvider>
+      <ModalScroll contentContainerStyle={styles.content}>
+        {content}
+      </ModalScroll>
     </>
   );
 }

@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { getToAdd, removeToAdd } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useThemed } from "../../use-colors.ts";
@@ -11,6 +11,7 @@ import { reportAdded } from "../books/added.ts";
 import { errorCode, useErrorMessage } from "../server/call.ts";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { Problem } from "../shell/problem.tsx";
 import { Toolbar } from "../shell/toolbar";
@@ -115,15 +116,9 @@ export function ConfirmToAddSheet() {
           {t("common:form.cancel")}
         </Toolbar.Button>
       </Toolbar>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-      >
+      <ModalScroll contentContainerStyle={styles.content}>
         {content}
-      </ScrollView>
+      </ModalScroll>
     </>
   );
 }
