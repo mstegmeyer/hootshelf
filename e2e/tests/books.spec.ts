@@ -495,7 +495,8 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
     name: "Load details from the catalogue?",
   });
   await expect(update).toContainText("will be replaced");
-  await page.keyboard.press("Escape");
+  // Not with Escape: pressed the moment a dialog appears, it still goes to what lies below.
+  await update.getByRole("button", { name: "Cancel" }).click();
   await expect(update).toBeHidden();
   // Only the confirmation closes; the form stays.
   await expect(details).toBeVisible();
