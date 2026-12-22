@@ -7342,7 +7342,7 @@
     },
     "/api/v1/imports/reading/{id}/apply": {
       "post": {
-        "description": "Writes the confirmed books (without copies) and reading entries for the signed-in user in one transaction. Existing reading entries with the same book, status and end date are skipped.",
+        "description": "Writes the confirmed books (without copies) and reading entries for the signed-in user in one transaction. Existing reading entries with the same book, status and end date are skipped. The covers of new books are downloaded after the answer.",
         "parameters": [
           {
             "in": "path",

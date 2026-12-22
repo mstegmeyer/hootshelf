@@ -1,14 +1,17 @@
 import { maxReviewNote } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { book, copy, reading } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { testClock } from "../../test/clock.ts";
+import { saveCover } from "../books/covers.ts";
 import { parseReadingCsv } from "./parse.ts";
-import type {
-  ApplyResult,
-  ReadingImportPreview,
-  ReadingImportRow,
+import {
+  type ApplyResult,
+  importCoversStored,
+  type ReadingImportPreview,
+  type ReadingImportRow,
 } from "./service.ts";
 
 const goodreadsHeader =
@@ -523,6 +526,99 @@ describe("POST /api/v1/imports/reading & apply", () => {
     });
     expect(failed.status).toBe(502);
     expect(failed.body.error.code).toBe("metadata_unavailable");
+  });
+});
+
+describe("the covers of an import", () => {
+  const image = (background: string) =>
+    sharp({ create: { width: 40, height: 60, channels: 3, background } })
+      .png()
+      .toBuffer();
+
+  it("are stored after the answer, a few at a time", async () => {
+    const { db, paths, call } = await setup();
+    const isbns = [
+      "9780000000019",
+      "9780000000026",
+      "9780000000033",
+      "9780000000040",
+      "9780000000057",
+      "9780000000064",
+      "9780000000071",
+    ];
+    const png = new Uint8Array(await image("#6e2f2a"));
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let running = 0;
+    let most = 0;
+    vi.stubGlobal("fetch", async (input: URL | string) => {
+      const url = String(input);
+      const isbn = url.match(/isbn\/(\d+)\.json/)?.[1];
+      if (isbn) {
+        const cover = { large: `http://127.0.0.1:1/b/id/${isbn}-L.jpg` };
+        const data = { title: `Book ${isbn}`, cover };
+        return Response.json({ records: { "/books/1": { data } } });
+      }
+      if (!url.includes("/b/id/")) return new Response(null, { status: 404 });
+      running++;
+      most = Math.max(most, running);
+      await released;
+      running--;
+      return url.includes(isbns[0] as string)
+        ? new Response(null, { status: 500 })
+        : new Response(png, { headers: { "content-type": "image/png" } });
+    });
+    const csv = [
+      goodreadsHeader,
+      ...isbns.map(
+        (isbn) =>
+          `1,"Book ${isbn}",A B,"B, A",,="",="${isbn}",0,4,,Paperback,100,1990,1965,,2024/04/01,,,read,,,,,1,0`,
+      ),
+    ].join("\n");
+    const preview = (await call("/imports/reading", "POST", { csv }))
+      .body as ReadingImportPreview;
+    await call(`/imports/reading/${preview.id}/lookup`, "POST", { limit: 25 });
+
+    const applied = await call(`/imports/reading/${preview.id}/apply`, "POST", {
+      rows: preview.rows.map(({ index }) => ({ index, action: "create" })),
+    });
+
+    expect(applied.status).toBe(200);
+    expect(applied.body.createdBooks).toBe(7);
+    const covers = () =>
+      db
+        .select({ title: book.title, coverPath: book.coverPath })
+        .from(book)
+        .orderBy(book.title)
+        .all();
+    expect(covers().map((row) => row.coverPath)).toEqual(isbns.map(() => null));
+
+    // A cover someone chooses meanwhile is not replaced.
+    const second = db
+      .select({ id: book.id })
+      .from(book)
+      .where(eq(book.title, `Book ${isbns[1]}`))
+      .get();
+    const chosen = await saveCover(
+      db,
+      paths,
+      second?.id ?? "",
+      await image("#1f3d5a"),
+    );
+    release();
+    await importCoversStored();
+
+    expect(covers().map((row) => row.coverPath)).toEqual([
+      null,
+      chosen,
+      ...isbns.slice(2).map(() => expect.stringMatching(/\.jpg$/)),
+    ]);
+    expect(most).toBe(4);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringMatching(/^Cover for .+ not stored/),
+    );
   });
 });
 
