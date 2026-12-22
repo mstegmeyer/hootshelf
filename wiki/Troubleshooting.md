@@ -39,8 +39,9 @@ size of a request. nginx allows 1 MB unless you set `client_max_body_size`; see
 
 ## Somebody forgot their password
 
-An admin sets a new one on the Users page. See
-[Household members](Household-Members.md).
+An admin sets a new one on the Users page. If no admin can sign in either, set
+one on the server with the `reset-password` command; see
+[Household members](Household-Members.md#forgotten-passwords).
 
 ## The phone app does not find the server
 
