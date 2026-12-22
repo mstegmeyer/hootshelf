@@ -13,15 +13,17 @@ import { deleteBookIfUnreferenced } from "./service.ts";
  * the other books are still removed and the first error is thrown at the end.
  * A lent copy refuses the whole request before anything is removed. An id
  * that no longer exists counts as removed. With `only`, whatever else the
- * books have stays, and so does its book.
+ * books have stays, and so does its book; that includes a file stored in
+ * place of a listed one, which has its id but another `createdAt`.
  */
 export async function removeBooks(
   db: Db,
   paths: Paths,
   bookIds: string[],
-  only?: { copyIds: string[]; fileIds: string[] },
+  only?: { copyIds: string[]; files: { id: string; createdAt: number }[] },
 ) {
   const requested = new Set(bookIds).size;
+  const listed = new Map(only?.files.map((file) => [file.id, file.createdAt]));
   let ids = [...new Set(bookIds)];
   const files = db.transaction((tx) => {
     const found = tx
@@ -63,7 +65,7 @@ export async function removeBooks(
       .where(
         and(
           inArray(bookFile.bookId, ids),
-          only && inArray(bookFile.id, only.fileIds),
+          only && inArray(bookFile.id, [...listed.keys()]),
         ),
       )
       .all();
@@ -77,7 +79,7 @@ export async function removeBooks(
   for (const id of ids) {
     for (const file of files.filter((f) => f.bookId === id)) {
       try {
-        await removeFile(db, paths, file.bookId, file.id);
+        await removeFile(db, paths, file.bookId, file.id, listed.get(file.id));
       } catch (error) {
         failures.push(error);
       }

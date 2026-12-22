@@ -424,15 +424,20 @@ async function syncInTurn(
   }
 }
 
-/** Deletes the e-book file from disk, then its row. */
+/**
+ * Deletes the e-book file from disk, then its row. With `createdAt`, a file
+ * that was replaced since then, even while this waited its turn, stays.
+ */
 export function removeEbook(
   db: Db,
   ebookDir: string,
   bookId: string,
   fileId: string,
+  createdAt?: number,
 ) {
   return inTurn(bookId, async () => {
     const file = findFile(db, bookId, fileId);
+    if (createdAt !== undefined && file.createdAt !== createdAt) return;
     await rm(join(ebookDir, file.path), { force: true });
     await removeEmptyParent(ebookDir, file.path);
     db.delete(bookFile).where(eq(bookFile.id, file.id)).run();

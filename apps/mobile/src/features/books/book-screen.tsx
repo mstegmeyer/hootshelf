@@ -514,7 +514,7 @@ function RemoveBook({
         bookIds: [book.id],
         only: {
           copyIds: book.copies.map((copy) => copy.id),
-          fileIds: book.files.map((file) => file.id),
+          files: book.files.map(({ id, createdAt }) => ({ id, createdAt })),
         },
       }),
     );

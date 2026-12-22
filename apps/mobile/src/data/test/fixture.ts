@@ -9,7 +9,12 @@ import { type DrizzleConfig, type SQL, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { createApi } from "../api.ts";
-import { applyPull, type PullResponse, pullRequest } from "../pull.ts";
+import {
+  applyPull,
+  type PullResponse,
+  pullRequest,
+  syncFormat,
+} from "../pull.ts";
 import { type LocalDb, prepareLocalDb, syncedTables } from "../schema.ts";
 
 export type Api = ReturnType<typeof createApi>;
@@ -279,12 +284,12 @@ async function uploadPdf(api: Api) {
   return id;
 }
 
-/** Uploads a PDF as the book's file and returns the file's id. */
+/** Uploads a PDF as the book's file, in place of one it has, and returns the file's id. */
 export async function addPdf(api: Api, bookId: string) {
   const book = await ok(
     api.books[":id"].files.$post({
       param: { id: bookId },
-      json: { upload: await uploadPdf(api) },
+      json: { upload: await uploadPdf(api), replace: true },
     }),
   );
   return book.files.find((file) => file.format === "pdf")?.id ?? "";
@@ -756,7 +761,7 @@ export function largeLibrary(size: number): PullResponse {
     }
   }
   return {
-    format: 7,
+    format: syncFormat,
     tables: {
       member: tableOf(users.map((id, i) => ({ id, name: `Member ${i}` }))),
       genre: tableOf(genres),

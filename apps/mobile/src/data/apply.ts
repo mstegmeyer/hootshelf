@@ -457,8 +457,8 @@ const isOwned = (db: LocalDb, bookId: string) =>
 /**
  * The server's rule for removing books: nothing when one is unknown or has a
  * copy to remove lent out; otherwise their copies and files go, or those in
- * `only`, and each book left with none that nobody has read or borrowed goes
- * with its ISBNs.
+ * `only` that were not replaced since, and each book left with none that
+ * nobody has read or borrowed goes with its ISBNs.
  */
 function applyRemove(db: LocalDb, { intent }: Of<"remove">) {
   const { bookIds: ids, only } = intent;
@@ -471,15 +471,15 @@ function applyRemove(db: LocalDb, { intent }: Of<"remove">) {
     return;
   }
   const files = db
-    .select({ id: bookFile.id })
+    .select({ id: bookFile.id, createdAt: bookFile.createdAt })
     .from(bookFile)
-    .where(
-      and(
-        inArray(bookFile.bookId, ids),
-        only && inArray(bookFile.id, only.fileIds),
-      ),
-    )
+    .where(inArray(bookFile.bookId, ids))
     .all()
+    .filter(
+      ({ id, createdAt }) =>
+        !only ||
+        only.files.some((f) => f.id === id && f.createdAt === createdAt),
+    )
     .map((file) => file.id);
   if (files.length > 0) {
     db.delete(audioTrack).where(inArray(audioTrack.fileId, files)).run();

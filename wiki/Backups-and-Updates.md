@@ -99,6 +99,10 @@ docker compose start
 such as `0.2` or `0.2.0` in place of `latest`. Run `docker compose pull` and
 `docker compose up -d` to update.
 
+Update the server before the phone apps. An app that needs a newer server says
+"Update the server" and syncs nothing until then: the library on the device
+stays usable, and your changes wait there.
+
 Make a backup before an update. The server also keeps one copy itself: when an
 update changes the database, it first writes `library.before-update.db` next to
 `library.db` in `/data`, in place of the copy from the update before. That

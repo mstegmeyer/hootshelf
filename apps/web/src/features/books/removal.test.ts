@@ -14,16 +14,16 @@ describe("removal", () => {
     title: "Dune",
     copies: [{ id: "c1" }, { id: "c2" }],
     files: [
-      { id: "f1", format: "epub" },
-      { id: "f2", format: "pdf" },
-      { id: "f3", format: "audio" },
+      { id: "f1", format: "epub", createdAt: 1 },
+      { id: "f2", format: "pdf", createdAt: 2 },
+      { id: "f3", format: "audio", createdAt: 3 },
     ],
   });
   const emma = removableItem({
     id: "emma",
     title: "Emma",
     copyIds: ["c3"],
-    fileIds: ["f4"],
+    files: [{ id: "f4", createdAt: 4 }],
     ebook: true,
     audiobook: false,
   });
@@ -33,7 +33,11 @@ describe("removal", () => {
       id: "dune",
       title: "Dune",
       copyIds: ["c1", "c2"],
-      fileIds: ["f1", "f2", "f3"],
+      files: [
+        { id: "f1", createdAt: 1 },
+        { id: "f2", createdAt: 2 },
+        { id: "f3", createdAt: 3 },
+      ],
       ebook: true,
       audiobook: true,
     });
@@ -44,7 +48,12 @@ describe("removal", () => {
       bookIds: ["dune", "emma"],
       only: {
         copyIds: ["c1", "c2", "c3"],
-        fileIds: ["f1", "f2", "f3", "f4"],
+        files: [
+          { id: "f1", createdAt: 1 },
+          { id: "f2", createdAt: 2 },
+          { id: "f3", createdAt: 3 },
+          { id: "f4", createdAt: 4 },
+        ],
       },
     });
   });

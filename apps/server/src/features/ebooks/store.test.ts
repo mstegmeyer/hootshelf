@@ -10,15 +10,17 @@ import {
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { book, bookFile } from "../../db/schema.ts";
+import { book, bookFile, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import { stopBeforeCommit } from "../../test/stop.ts";
 import { readEpub } from "../books/epub.ts";
+import { removeBooks } from "../books/remove.ts";
 import { safeName } from "../files/common.ts";
 import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
 import { inTurn } from "../files/turns.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
+import { readEbookFile, storeEbook } from "./store.ts";
 
 type BookFile = {
   id: string;
@@ -28,6 +30,7 @@ type BookFile = {
   path: string;
   isProtected: boolean;
   missing: boolean;
+  createdAt: number;
 };
 type Book = {
   id: string;
@@ -707,6 +710,50 @@ describe("replacing a file", () => {
       .where(eq(book.id, bookId))
       .get();
     expect(stored?.coverPath).toBeNull();
+  });
+
+  it("keeps the new file from a removal confirmed for the old one", async () => {
+    const { call, attach, onDisk } = await setup();
+    const { id } = (await call("/books", "POST", { title: "Dune", copy: {} }))
+      .body as Book;
+    const seen = (await attach(id, buildPdf("first"))).body;
+    const [file] = (await attach(id, buildPdf("second"), true)).body.files;
+    const remove = (copies: { id: string }[], files: BookFile[]) =>
+      call("/books/remove", "POST", {
+        bookIds: [id],
+        only: { copyIds: copies.map((copy) => copy.id), files },
+      });
+
+    expect((await remove(seen.copies, seen.files)).body).toEqual({
+      removed: 0,
+      kept: [id],
+      inLibrary: [id],
+    });
+    expect((await call(`/books/${id}`)).body).toMatchObject({
+      copies: [],
+      files: [file],
+    });
+    expect(readFileSync(onDisk(file.path), "latin1")).toContain("second");
+
+    expect((await remove([], [file])).body.removed).toBe(1);
+    expect(existsSync(onDisk(file.path))).toBe(false);
+  });
+
+  it("keeps the new file from a removal that waits until it is stored", async () => {
+    const { app, addFile, onDisk } = await setup();
+    const { id, files } = (await addFile(buildPdf("first"), { title: "Dune" }))
+      .body;
+    const path = join(app.paths.uploadsDir, "second.pdf");
+    writeFileSync(path, buildPdf("second"));
+    const staged = await readEbookFile(path);
+    const userId = app.db.select().from(user).get()?.id ?? "";
+
+    const { db, paths, clock } = app;
+    const storing = storeEbook(db, paths, clock, userId, id, staged, true);
+    const removing = removeBooks(db, paths, [id], { copyIds: [], files });
+    await storing;
+    expect(await removing).toEqual({ removed: 0, kept: [id], inLibrary: [id] });
+    expect(readFileSync(onDisk(files[0].path), "latin1")).toContain("second");
   });
 });
 
