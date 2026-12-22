@@ -60,7 +60,7 @@ React Native on Expo with Expo Router, for iPhone and Android. Every decided beh
 - One player is held by `player-session.ts` (`openPlayer`, `closePlayer`); the screens, the mini player and the car all talk to it. Only `player-engine.ts` imports `expo-audio`.
 - Its rules are in `src/data/player-rules.ts`, the speed in `src/data/player-settings.ts`.
 - A screen that scrolls under the mini player adds `useMiniPlayerInset()`.
-- CarPlay and Android Auto go through `src/features/car/` and `modules/car-audio`; what they list and how chapters skip is in `src/data/car-library.ts`. `index.js` starts the bridge before Expo Router, so that a cold launch from the car works.
+- CarPlay and Android Auto go through `src/features/car/` and `modules/car-audio`; what they list and how chapters skip is in `src/data/car-library.ts`. `index.js` starts the bridge before Expo Router, so that a cold launch from the car works. While the iPhone is locked, React Native's timers of up to a second stand still in CarPlay; what playback waits for there uses `after` from `src/features/player/after.ts`.
 
 ## Reader (`src/features/reader/`)
 

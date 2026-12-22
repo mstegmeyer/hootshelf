@@ -21,5 +21,13 @@ public final class CarAudioModule: Module {
     Function("setPlaybackState") { (json: String?) in
       CarAudioCoordinator.shared.updatePlaybackState(json: json)
     }
+
+    // Also ends while the iPhone is locked, when React Native's short timers
+    // stand still with the screen.
+    AsyncFunction("wait") { (ms: Double, promise: Promise) in
+      DispatchQueue.main.asyncAfter(deadline: .now() + ms / 1000) {
+        promise.resolve()
+      }
+    }
   }
 }

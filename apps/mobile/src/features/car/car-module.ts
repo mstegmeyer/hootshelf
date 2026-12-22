@@ -30,6 +30,8 @@ type CarAudioNativeModule = NativeModuleType<{
 }> & {
   setLibrarySnapshot(json: string): void;
   setPlaybackState(json: string | null): void;
+  /** Only on iOS. */
+  wait?(ms: number): Promise<void>;
 };
 
 // Looked up on use so a build without the native module still starts.
@@ -51,6 +53,11 @@ export function pushCarLibrarySnapshot(json: string) {
 
 export function pushCarPlaybackState(json: string | null) {
   native()?.setPlaybackState(json);
+}
+
+/** Resolves after `ms` without React Native's timers; null where the module has no such wait. */
+export function nativeWait(ms: number): Promise<void> | null {
+  return native()?.wait?.(ms) ?? null;
 }
 
 export function subscribeCarAudio(handlers: {
