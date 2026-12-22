@@ -183,6 +183,14 @@ describe("CSV parsing (Goodreads & StoryGraph)", () => {
     expect(storygraph.rows[0]?.unreadable).toEqual(["dates", "rating"]);
   });
 
+  it("is not held up by an ISBN cell with a long run of quotes", {
+    timeout: 1000,
+  }, () => {
+    const cell = `9780441013593${"'".repeat(100_000)}x`;
+    const csv = `${goodreadsHeader}\n1,Dune,Frank Herbert,,,,${cell}`;
+    expect(parseReadingCsv(csv).rows[0]?.isbns).toEqual([]);
+  });
+
   it("rejects an unrecognised CSV with unsupported_import_format", () => {
     expect(() => parseReadingCsv("ColA,ColB\n1,2")).toThrowError(
       /not a recognised/i,
