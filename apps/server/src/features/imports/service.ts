@@ -13,9 +13,9 @@ import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Catalogues, Paths } from "../../config.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
-import { book, bookIdentifier, reading } from "../../db/schema.ts";
+import { bookIdentifier, reading } from "../../db/schema.ts";
 import type { Deps } from "../../deps.ts";
-import { saveCover } from "../books/covers.ts";
+import { storeCoverFromUrl } from "../books/covers.ts";
 import { findBook } from "../books/find.ts";
 import {
   createMatcher,
@@ -26,7 +26,7 @@ import {
 import { createBook, type ReadingStatus, unique } from "../books/service.ts";
 import { resolveCatalogues } from "../catalogues/service.ts";
 import { withGuesses } from "../metadata/guesses.ts";
-import { downloadCover, lookupIsbn, searchBooks } from "../metadata/service.ts";
+import { lookupIsbn, searchBooks } from "../metadata/service.ts";
 import type { Candidate, SourceName } from "../metadata/source.ts";
 import { type ImportSource, type ParsedRow, parseReadingCsv } from "./parse.ts";
 
@@ -703,27 +703,6 @@ function applyInTransaction(
   };
 }
 
-async function storeCoverBestEffort(
-  db: Db,
-  paths: Paths,
-  catalogues: Catalogues,
-  bookId: string,
-  coverUrl: string,
-) {
-  const current = db
-    .select({ coverPath: book.coverPath })
-    .from(book)
-    .where(eq(book.id, bookId))
-    .get();
-  if (current?.coverPath) return;
-  try {
-    const { bytes } = await downloadCover(catalogues, coverUrl);
-    await saveCover(db, paths, bookId, bytes);
-  } catch (error) {
-    console.warn(`Cover for imported book ${bookId} not stored: ${error}`);
-  }
-}
-
 /**
  * Applies the user's confirmed row decisions in a single database transaction
  * (never creating copies), removes the preview, then downloads covers for newly created books.
@@ -748,7 +727,7 @@ export async function applyReadingImport(
   if (coversToFetch.length > 0) {
     const catalogues = resolveCatalogues(db, config.catalogues);
     for (const { bookId, coverUrl } of coversToFetch) {
-      await storeCoverBestEffort(db, paths, catalogues, bookId, coverUrl);
+      await storeCoverFromUrl(db, paths, catalogues, bookId, coverUrl);
     }
   }
 
