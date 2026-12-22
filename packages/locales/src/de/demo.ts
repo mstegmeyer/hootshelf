@@ -6,6 +6,11 @@ export default {
     "Melde dich mit einem dieser Konten an. Das Passwort für alle lautet {{password}}.",
   reset:
     "Diese Demo wird alle 4 Stunden zurückgesetzt; deine Änderungen bleiben nicht erhalten.",
+  hosting: {
+    note: "Gefällt dir, aber du willst keinen Server betreiben? Vielleicht gibt es bald eine gehostete Version.",
+    link: "Auf die Warteliste",
+    url: "https://stegmeyer.dev/hootshelf/#waitlist",
+  },
   signInAs: "Als {{name}} anmelden",
   roles: { admin: "Admin", member: "Mitglied" },
   locked:
