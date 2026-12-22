@@ -404,7 +404,7 @@ describe("a removal that meets a copy and a file added since", () => {
     const { letters } = h.books;
     removeBooks(h.db, h.actor, {
       bookIds: [letters],
-      only: { copyIds: [h.copies.letters], fileIds: [] },
+      only: { copyIds: [h.copies.letters], files: [] },
     });
     expect(getBook(h.db, letters)).toBeNull();
     const fileId = await addPdf(h.member.api, letters);
@@ -433,7 +433,7 @@ describe("a removal that meets a copy and a file added since", () => {
     };
     removeBooks(h.db, h.actor, {
       bookIds: [letters],
-      only: { copyIds: [h.copies.letters], fileIds: [] },
+      only: { copyIds: [h.copies.letters], files: [] },
     });
     await addPdf(h.member.api, letters);
     h.net.fault = (request) => (isQueued(request) ? "drop" : undefined);
@@ -451,10 +451,10 @@ describe("a removal that meets a copy and a file added since", () => {
 
     // Dune has a file nobody was asked about, Letters goes for good.
     await addPdf(h.member.api, dune);
-    const files = getBook(h.db, letters)?.files.map((file) => file.id) ?? [];
+    const files = getBook(h.db, letters)?.files ?? [];
     removeBooks(h.db, h.actor, {
       bookIds: [letters, dune],
-      only: { copyIds: [h.copies.dune], fileIds: files },
+      only: { copyIds: [h.copies.dune], files },
     });
     expect(await sync(h.db, server)).toEqual({ status: "synced" });
     expect(told).toEqual([["Letters"], [undefined]]);
@@ -479,7 +479,7 @@ describe("a removal that meets a copy and a file added since", () => {
 
     removeBooks(h.db, h.actor, {
       bookIds: [letters],
-      only: { copyIds: [h.copies.letters], fileIds: [] },
+      only: { copyIds: [h.copies.letters], files: [] },
     });
     h.net.fault = (request) =>
       isQueued(request)
@@ -496,12 +496,38 @@ describe("a removal that meets a copy and a file added since", () => {
     await pullInto(h.db, h.admin.api);
     removeBooks(h.db, h.actor, {
       bookIds: [letters],
-      only: { copyIds: [h.copies.letters], fileIds: [] },
+      only: { copyIds: [h.copies.letters], files: [] },
     });
     expect(getBook(h.db, letters)).toMatchObject({
       copies: [],
       files: [{ id: fileId }],
     });
+    await expectSynced(h);
+  });
+
+  test("keeps a file that was replaced since", async () => {
+    const h = await setup();
+    const { letters } = h.books;
+    const fileId = await addPdf(h.member.api, letters);
+    await pullInto(h.db, h.admin.api);
+    const confirmed = {
+      bookIds: [letters],
+      only: {
+        copyIds: [h.copies.letters],
+        files: getBook(h.db, letters)?.files ?? [],
+      },
+    };
+    await addPdf(h.member.api, letters);
+
+    removeBooks(h.db, h.actor, confirmed);
+    expect(getBook(h.db, letters)).toBeNull();
+    await expectSynced(h);
+    const kept = { copies: [], files: [{ id: fileId }] };
+    expect(getBook(h.db, letters)).toMatchObject(kept);
+
+    // From a dialog opened before the replacement was pulled.
+    removeBooks(h.db, h.actor, confirmed);
+    expect(getBook(h.db, letters)).toMatchObject(kept);
     await expectSynced(h);
   });
 

@@ -3,7 +3,7 @@ export type Removable = {
   id: string;
   title: string;
   copyIds: string[];
-  fileIds: string[];
+  files: { id: string; createdAt: number }[];
   ebook: boolean;
   audiobook: boolean;
 };
@@ -13,12 +13,12 @@ export function removableItem(item: {
   id: string;
   title: string;
   copyIds: string[];
-  fileIds: string[];
+  files: { id: string; createdAt: number }[];
   ebook: boolean;
   audiobook: boolean;
 }): Removable {
-  const { id, title, copyIds, fileIds, ebook, audiobook } = item;
-  return { id, title, copyIds, fileIds, ebook, audiobook };
+  const { id, title, copyIds, files, ebook, audiobook } = item;
+  return { id, title, copyIds, files, ebook, audiobook };
 }
 
 /** A book's detail as a `Removable`. */
@@ -26,13 +26,13 @@ export function removableBook(book: {
   id: string;
   title: string;
   copies: { id: string }[];
-  files: { id: string; format: string }[];
+  files: { id: string; format: string; createdAt: number }[];
 }): Removable {
   return {
     id: book.id,
     title: book.title,
     copyIds: book.copies.map((copy) => copy.id),
-    fileIds: book.files.map((file) => file.id),
+    files: book.files.map(({ id, createdAt }) => ({ id, createdAt })),
     ebook: book.files.some((file) => file.format !== "audio"),
     audiobook: book.files.some((file) => file.format === "audio"),
   };
@@ -50,14 +50,14 @@ export function removalOf(books: Removable[]) {
 
 /**
  * The request that removes the books with the copies and files the dialog
- * counted, and nothing somebody added since.
+ * counted, and nothing somebody added or replaced since.
  */
 export function removalRequest(books: Removable[]) {
   return {
     bookIds: books.map((book) => book.id),
     only: {
       copyIds: books.flatMap((book) => book.copyIds),
-      fileIds: books.flatMap((book) => book.fileIds),
+      files: books.flatMap((book) => book.files),
     },
   };
 }

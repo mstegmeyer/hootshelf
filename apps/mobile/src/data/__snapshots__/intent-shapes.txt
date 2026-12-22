@@ -265,7 +265,12 @@ remove
       "copyIds": [
         "<copy-spare>"
       ],
-      "fileIds": []
+      "files": [
+        {
+          "id": "spare-file",
+          "createdAt": 1
+        }
+      ]
     }
   },
   "refs": {

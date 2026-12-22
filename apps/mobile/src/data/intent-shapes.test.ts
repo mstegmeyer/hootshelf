@@ -142,7 +142,10 @@ const samples: Record<keyof Intents, (h: Household) => Promise<void>> = {
   remove: async (h) => {
     removeBooks(h.db, h.actor, {
       bookIds: [h.extra.spare],
-      only: { copyIds: [h.extra.spareCopy], fileIds: [] },
+      only: {
+        copyIds: [h.extra.spareCopy],
+        files: [{ id: "spare-file", createdAt: 1 }],
+      },
     });
   },
   goal: async (h) => {

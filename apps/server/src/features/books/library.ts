@@ -464,7 +464,11 @@ function toLibraryItems(
   const ids = rows.map((row) => row.id);
   const copies = copiesWithLoans(db, ids);
   const files = db
-    .select({ id: bookFile.id, bookId: bookFile.bookId })
+    .select({
+      id: bookFile.id,
+      bookId: bookFile.bookId,
+      createdAt: bookFile.createdAt,
+    })
     .from(bookFile)
     .where(inArray(bookFile.bookId, ids))
     .orderBy(asc(bookFile.format))
@@ -486,7 +490,9 @@ function toLibraryItems(
       ...coverUrls(row.id, row.coverPath),
       copyCount: own.length,
       copyIds: own.map((c) => c.id),
-      fileIds: files.filter((f) => f.bookId === row.id).map((f) => f.id),
+      files: files
+        .filter((f) => f.bookId === row.id)
+        .map(({ id, createdAt }) => ({ id, createdAt })),
       ebook: row.ebook,
       audiobook: row.audiobook,
       genre: row.genre,

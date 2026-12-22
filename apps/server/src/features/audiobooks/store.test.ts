@@ -206,6 +206,24 @@ describe("adding an audiobook", () => {
     ).toBe(true);
   });
 
+  it("keeps the new audiobook from a removal confirmed for the old one", async () => {
+    const { call, addTwoFiles, inImport, imported, audioPath } = await setup();
+    const { id, files } = (await addTwoFiles()).body;
+    inImport("book.m4b", "Spike Book.m4b");
+    const replaced = await call(`/books/${id}/files`, "POST", {
+      upload: await imported("Spike Book.m4b"),
+      replace: true,
+    });
+
+    const removed = await call("/books/remove", "POST", {
+      bookIds: [id],
+      only: { copyIds: [], files },
+    });
+    expect(removed.body).toEqual({ removed: 0, kept: [id], inLibrary: [id] });
+    const path = replaced.body.files[0]?.path ?? "";
+    expect(existsSync(audioPath(path, "Spike Book.m4b"))).toBe(true);
+  });
+
   it("refuses a track that is already in the library", async () => {
     const { call, addTwoFiles, twoFiles, audioPath, imported } = await setup();
     const first = await addTwoFiles();

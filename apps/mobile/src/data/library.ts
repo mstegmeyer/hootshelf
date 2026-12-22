@@ -411,13 +411,17 @@ function toLibraryItems(
     if (own) own.push(c);
     else copies.set(c.bookId, [c]);
   }
-  const files = new Map<string, string[]>();
-  for (const f of db
-    .select({ id: bookFile.id, bookId: bookFile.bookId })
+  const files = new Map<string, LibraryItem["files"]>();
+  for (const { bookId, ...file } of db
+    .select({
+      id: bookFile.id,
+      bookId: bookFile.bookId,
+      createdAt: bookFile.createdAt,
+    })
     .from(bookFile)
     .orderBy(asc(bookFile.format))
     .all()) {
-    files.set(f.bookId, [...(files.get(f.bookId) ?? []), f.id]);
+    files.set(bookId, [...(files.get(bookId) ?? []), file]);
   }
   const readings = currentReadings(db, userId);
   const paths = pathsOf(locations);
@@ -435,7 +439,7 @@ function toLibraryItems(
       ...coverUrls(row.id, row.coverPath),
       copyCount: own.length,
       copyIds: own.map((c) => c.id),
-      fileIds: files.get(row.id) ?? [],
+      files: files.get(row.id) ?? [],
       ebook: row.ebook,
       audiobook: row.audiobook,
       genre: row.genre,
@@ -595,6 +599,7 @@ export function getBook(
             ? own.reduce((sum, t) => sum + t.duration, 0)
             : null,
         tracks: f.format === "audio" ? own.length : null,
+        createdAt: f.createdAt,
       };
     }),
   };

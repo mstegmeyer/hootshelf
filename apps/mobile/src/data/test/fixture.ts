@@ -279,12 +279,12 @@ async function uploadPdf(api: Api) {
   return id;
 }
 
-/** Uploads a PDF as the book's file and returns the file's id. */
+/** Uploads a PDF as the book's file, in place of one it has, and returns the file's id. */
 export async function addPdf(api: Api, bookId: string) {
   const book = await ok(
     api.books[":id"].files.$post({
       param: { id: bookId },
-      json: { upload: await uploadPdf(api) },
+      json: { upload: await uploadPdf(api), replace: true },
     }),
   );
   return book.files.find((file) => file.format === "pdf")?.id ?? "";

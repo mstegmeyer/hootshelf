@@ -12,7 +12,7 @@ const book = (id: string, position: number | null): LibraryItem => ({
   thumbnailUrl: null,
   copyCount: 1,
   copyIds: [`copy-${id}`],
-  fileIds: [],
+  files: [],
   ebook: false,
   audiobook: false,
   genre: null,
