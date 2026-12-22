@@ -534,6 +534,23 @@ describe("the folder follows the catalogue", () => {
     expect(existsSync(onDisk("Eco, Umberto"))).toBe(false);
   });
 
+  it("writes a corrected author into the EPUB", async () => {
+    const { addFile, call, onDisk } = await setup();
+    const added = await addFile(buildEpub({ title: "Momo" }), {
+      title: "Momo",
+      authors: ["Michael End"],
+    });
+
+    const corrected = await call(`/books/${added.body.id}`, "PATCH", {
+      authors: ["Michael Ende"],
+    });
+
+    const [file] = corrected.body.files;
+    expect(readEpub(readFileSync(onDisk(file.path))).authors).toEqual([
+      "Michael Ende",
+    ]);
+  });
+
   it("numbers a name that is taken, ignoring case", async () => {
     const { addFile } = await setup();
     const first = await addFile(buildPdf("1"), {
