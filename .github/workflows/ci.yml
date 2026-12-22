@@ -143,123 +143,18 @@ jobs:
           tags: hootshelf:head
           cache-from: type=gha,scope=docker
       - name: Fill a library with the release
-        id: release
         run: |
           docker run --detach --name release --publish 3000:3000 \
             --volume data:/data --volume ebook:/ebook --volume audiobook:/audiobook \
             hootshelf:release
-          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
-            http://localhost:3000/api/v1/health
-          token=$(curl --fail --silent --show-error --dump-header - --output /dev/null \
-            --json '{"name":"Admin","email":"admin@example.com","password":"password123"}' \
-            http://localhost:3000/api/v1/setup | sed -n 's/^set-auth-token: *//Ip' | tr -d '\r')
-          auth="authorization: Bearer $token"
-
-          # Create a print book with a copy, cover, loan, and reading progress.
-          book_json=$(curl --fail --silent --show-error --header "$auth" \
-            --json '{"title":"Dune","authors":["Frank Herbert"],"copy":{}}' \
-            http://localhost:3000/api/v1/books)
-          book_id=$(printf '%s' "$book_json" | jq -r '.id')
-          copy_id=$(printf '%s' "$book_json" | jq -r '.copies[0].id')
-
-          curl --fail --silent --show-error --header "$auth" \
-            --request PUT --form "file=@apps/mobile/assets/icon.png" \
-            "http://localhost:3000/api/v1/books/$book_id/cover" >/dev/null
-
-          # Seed an e-book and an audiobook using whichever upload API the
-          # released image supports (unified /api/v1/uploads or pre-1.0 routes).
-          ebook_file="apps/server/demo/franz-kafka_die-verwandlung.epub"
-          audio_file="apps/server/src/features/audiobooks/fixtures/01 one.mp3"
-          ebook_size=$(stat -c %s "$ebook_file")
-          audio_size=$(stat -c %s "$audio_file")
-
-          probe_status=$(curl --silent --output /tmp/upload_probe.json --write-out '%{http_code}' \
-            --header "$auth" --request POST http://localhost:3000/api/v1/uploads)
-          if [ "$probe_status" = "201" ]; then
-            ebook_upload=$(jq -r '.id' /tmp/upload_probe.json)
-            curl --fail --silent --show-error --header "$auth" --request PUT \
-              --header "content-type: application/octet-stream" \
-              --data-binary "@$ebook_file" \
-              "http://localhost:3000/api/v1/uploads/$ebook_upload/files?name=dune.epub&offset=0&total=$ebook_size" >/dev/null
-            curl --fail --silent --show-error --header "$auth" \
-              --json "{\"upload\":\"$ebook_upload\"}" \
-              "http://localhost:3000/api/v1/books/$book_id/files" >/dev/null
-
-            audio_upload=$(curl --fail --silent --show-error --header "$auth" \
-              --request POST http://localhost:3000/api/v1/uploads | jq -r '.id')
-            curl --fail --silent --show-error --header "$auth" --request PUT \
-              --header "content-type: application/octet-stream" \
-              --data-binary "@$audio_file" \
-              "http://localhost:3000/api/v1/uploads/$audio_upload/files?name=01.mp3&offset=0&total=$audio_size" >/dev/null
-          else
-            curl --fail --silent --show-error --header "$auth" \
-              --form "file=@$ebook_file" \
-              "http://localhost:3000/api/v1/books/$book_id/files" >/dev/null
-
-            audio_upload=$(curl --fail --silent --show-error --header "$auth" \
-              --request POST http://localhost:3000/api/v1/audiobooks/uploads | jq -r '.id')
-            curl --fail --silent --show-error --header "$auth" --request PUT \
-              --header "content-type: application/octet-stream" \
-              --data-binary "@$audio_file" \
-              "http://localhost:3000/api/v1/audiobooks/uploads/$audio_upload/files?name=01.mp3&offset=0&total=$audio_size" >/dev/null
-          fi
-
-          audio_book_id=$(curl --fail --silent --show-error --header "$auth" \
-            --json "{\"title\":\"Audio Tale\",\"authors\":[\"Narrator\"],\"upload\":\"$audio_upload\"}" \
-            http://localhost:3000/api/v1/books | jq -r '.id')
-
-          # Seed a loan and reading progress.
-          curl --fail --silent --show-error --header "$auth" \
-            --json "{\"copyId\":\"$copy_id\",\"contact\":{\"name\":\"Alice\"},\"startedOn\":\"2026-01-10\"}" \
-            http://localhost:3000/api/v1/loans/lent >/dev/null
-          curl --fail --silent --show-error --header "$auth" --request PUT \
-            --json '{"status":"reading","date":"2026-01-10"}' \
-            "http://localhost:3000/api/v1/reading/books/$book_id" >/dev/null
-          curl --fail --silent --show-error --header "$auth" \
-            --json '{"date":"2026-01-11","page":42,"pageCount":200}' \
-            "http://localhost:3000/api/v1/reading/books/$book_id/progress" >/dev/null
-
+          node scripts/upgrade-check.mjs seed http://localhost:3000
           docker stop release
-          echo "token=$token" >> "$GITHUB_OUTPUT"
-          echo "book_id=$book_id" >> "$GITHUB_OUTPUT"
-          echo "audio_book_id=$audio_book_id" >> "$GITHUB_OUTPUT"
       - name: Open it with this version
         run: |
           docker run --detach --name head --publish 3000:3000 \
             --volume data:/data --volume ebook:/ebook --volume audiobook:/audiobook \
             hootshelf:head
-          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
-            http://localhost:3000/api/v1/health
-          auth="authorization: Bearer $TOKEN"
-
-          books=$(curl --fail --silent --show-error --header "$auth" http://localhost:3000/api/v1/books)
-          printf '%s' "$books" | grep '"title":"Dune"' >/dev/null
-          printf '%s' "$books" | grep '"title":"Audio Tale"' >/dev/null
-
-          book_detail=$(curl --fail --silent --show-error --header "$auth" "http://localhost:3000/api/v1/books/$BOOK_ID")
-          cover_url=$(printf '%s' "$book_detail" | jq -r '.coverUrl')
-          ebook_url=$(printf '%s' "$book_detail" | jq -r '.files[] | select(.format == "epub") | .url')
-          [ -n "$cover_url" ] && [ "$cover_url" != "null" ]
-          [ -n "$ebook_url" ] && [ "$ebook_url" != "null" ]
-          curl --fail --silent --show-error --header "$auth" --output /dev/null "http://localhost:3000$cover_url"
-          curl --fail --silent --show-error --header "$auth" --output /dev/null "http://localhost:3000$ebook_url"
-
-          audio_detail=$(curl --fail --silent --show-error --header "$auth" "http://localhost:3000/api/v1/books/$AUDIO_BOOK_ID")
-          audio_file_id=$(printf '%s' "$audio_detail" | jq -r '.files[] | select(.format == "audio") | .id')
-          [ -n "$audio_file_id" ] && [ "$audio_file_id" != "null" ]
-          track_url=$(curl --fail --silent --show-error --header "$auth" \
-            "http://localhost:3000/api/v1/files/$audio_file_id/tracks" | jq -r '.tracks[0].url')
-          [ -n "$track_url" ] && [ "$track_url" != "null" ]
-          curl --fail --silent --show-error --header "$auth" --output /dev/null "http://localhost:3000$track_url"
-
-          curl --fail --silent --show-error --header "$auth" \
-            http://localhost:3000/api/v1/loans/lent | grep '"Alice"' >/dev/null
-          curl --fail --silent --show-error --header "$auth" \
-            "http://localhost:3000/api/v1/reading/books/$BOOK_ID" | grep '"page":42' >/dev/null
-        env:
-          TOKEN: ${{ steps.release.outputs.token }}
-          BOOK_ID: ${{ steps.release.outputs.book_id }}
-          AUDIO_BOOK_ID: ${{ steps.release.outputs.audio_book_id }}
+          node scripts/upgrade-check.mjs check http://localhost:3000
       - name: Refuse a mount at the old e-book folder
         run: |
           if docker run --rm --volume old:/library hootshelf:head 2> refused.txt; then exit 1; fi
