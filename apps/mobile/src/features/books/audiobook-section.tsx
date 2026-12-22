@@ -36,7 +36,6 @@ export function AudiobookRow({
     "books",
     "common",
     "downloads",
-    "reader",
     "sync",
   ]);
   const format = useFormat();
@@ -119,7 +118,7 @@ export function AudiobookRow({
           label: listening
             ? t("player.pause")
             : resume
-              ? t("reader:continue")
+              ? t("continueShort")
               : t("listen"),
           onPress: () => listen(target),
         }}

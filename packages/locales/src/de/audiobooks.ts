@@ -40,6 +40,7 @@ export default {
   },
   listen: "Anhören",
   continue: "Weiterhören",
+  continueShort: "Weiterhören",
   player: {
     play: "Abspielen",
     pause: "Pause",
