@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
-import { listRefused, listStuck, waitingCount } from "../../data/queue.ts";
+import { listRefused, listStuck, waitingCount } from "../../data/queue-list.ts";
 import { toAddCount } from "../../data/to-add.ts";
 import { isToday, useFormat } from "../../format.ts";
 import { useColors } from "../../use-colors.ts";

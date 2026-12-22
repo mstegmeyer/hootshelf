@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
-import { waitingIds } from "../../data/queue.ts";
+import { waitingIds } from "../../data/queue-list.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 

@@ -7,7 +7,7 @@ import {
   syncPositions,
   unsentPositionCount,
 } from "./positions.ts";
-import { listRefused, waitingCount } from "./queue.ts";
+import { listRefused, waitingCount } from "./queue-list.ts";
 import { meta, prepareLocalDb, readingPosition } from "./schema.ts";
 import { wipe } from "./sync.ts";
 import {
