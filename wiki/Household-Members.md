@@ -17,3 +17,23 @@ Admins manage users; members cannot open the Users page. On it, an admin can
 - make a member an admin, or remove the admin role (the last admin stays one),
 - remove a user: they can no longer sign in and their reading history is
   deleted, while the books and copies they added stay in the library.
+
+## Forgotten passwords
+
+An admin resets a forgotten password on the Users page. When no admin can sign
+in any more, whoever runs the server can set a new password there. In the
+folder of your `docker-compose.yml`:
+
+```sh
+docker compose exec hootshelf reset-password mara@example.com
+```
+
+It prints a new password, shown only this once, and signs that person out on
+all devices. Sign in with it and change it under Account. This works for every
+account, not only for admins, and changes nothing else about it.
+
+If no account has the address, nothing is changed and the command lists the
+addresses that exist.
+
+While the server is stopped, use `docker compose run --rm hootshelf` in place
+of `docker compose exec hootshelf`.
