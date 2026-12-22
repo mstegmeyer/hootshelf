@@ -12,8 +12,8 @@ stored as `<author>/<title>/` with the tracks inside (see
 The player in the browser and in the phone apps keeps your place across
 devices and logs your progress as you listen. It goes back 15 seconds and
 forward 30, changes the speed, jumps between chapters and has a sleep timer.
-In the browser, Space plays and pauses, and the arrow keys skip back and
-forward.
+In the browser, Space or K plays and pauses, and the arrow keys or J and L skip
+back and forward.
 
 The phone apps download an audiobook and play it in the background; see
 [Listening](Listening.md).

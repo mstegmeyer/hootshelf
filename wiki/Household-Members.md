@@ -6,11 +6,16 @@ there is no public sign-up: an admin adds everyone else on the Users page
 password is not kept anywhere, so each person can change it under Account.
 
 Everything in the library is shared by the household: books, copies, places
-and loans. Reading status, progress and statistics are kept per person.
+and loans. Reading status, progress and statistics are kept per person, but they
+are not private: everyone in the household can see what you read, your ratings
+and notes, and your statistics.
 
 ## What only admins can do
 
-Admins manage users; members cannot open the Users page. On it, an admin can
+Admins also find **Catalogues** (see
+[Book catalogues and covers](Book-Catalogues-and-Covers.md)) and **Import
+e-books** (see [E-books](E-books.md#importing-many-e-books-at-once)) in the
+account menu of the web app, and **Users**. On the Users page, an admin can
 
 - add a user,
 - reset a user's password (that person is signed out on all devices),
