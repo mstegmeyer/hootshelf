@@ -9,8 +9,8 @@ import {
   loan,
   reading,
 } from "../../db/schema.ts";
+import { copyDetails } from "./copies.ts";
 import { coverUrls } from "./covers.ts";
-import { copyDetails } from "./service.ts";
 import { guessSortKey } from "./sort-key.ts";
 
 /** What a lookup found, as compared with the books the library has. */

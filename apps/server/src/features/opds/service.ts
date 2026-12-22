@@ -24,7 +24,7 @@ import {
   reading,
 } from "../../db/schema.ts";
 import { coverUrls } from "../books/covers.ts";
-import { searchCondition } from "../books/service.ts";
+import { searchCondition } from "../books/library.ts";
 import { mediaTypes } from "../files/service.ts";
 import type { AcquisitionEntry } from "./xml.ts";
 
