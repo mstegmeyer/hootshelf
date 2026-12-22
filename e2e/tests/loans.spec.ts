@@ -300,6 +300,45 @@ test("a due date is set when lending and changed or removed later", async ({
   await expect(lent.getByText(/Back by/)).toHaveCount(0);
 });
 
+test("editing a loan keeps what someone else corrected meanwhile", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const loan = await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena" });
+  await page.goto("/loans");
+  await section(page, /^Lent out/)
+    .getByRole("button", { name: "More for Dune" })
+    .click();
+  await page.getByRole("menuitem", { name: "Edit loan" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit loan" });
+  await expect(edit).toBeVisible();
+
+  const dueOn = await daysAgo(page, -14);
+  const corrected = await page.request.patch(`/api/v1/loans/${loan.id}`, {
+    data: { contact: { name: "Tom" }, dueOn },
+  });
+  expect(corrected.status()).toBe(200);
+  // Coming back to the tab loads the loans behind the form again.
+  const loaded = page.waitForResponse("**/api/v1/loans/lent?*");
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+  await loaded;
+
+  await edit.getByLabel("Note").fill("Signed");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toBeHidden();
+  const lent = await page.request.get("/api/v1/loans/lent");
+  expect((await lent.json()).items).toEqual([
+    expect.objectContaining({
+      contact: expect.objectContaining({ name: "Tom" }),
+      dueOn,
+      note: "Signed",
+    }),
+  ]);
+});
+
 test("copying a reminder to ask for a lent book back", async ({
   page,
   context,

@@ -1,3 +1,4 @@
+import { loanChanges } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -37,13 +38,15 @@ export function EditLoanSheet() {
 function EditLoanForm({ loan }: { loan: LoanItem }) {
   const { t } = useTranslation(["loans", "contacts", "common"]);
   const refusalMessage = useLoanRefusal("edit");
+  // A sync may bring a newer loan while the sheet is open.
+  const [opened] = useState(loan);
   const [person, setPerson] = useState<PersonChoice | null>({
-    id: loan.contact.id,
+    id: opened.contact.id,
   });
-  const [startedOn, setStartedOn] = useState(loan.startedOn);
-  const [endedOn, setEndedOn] = useState(loan.endedOn);
-  const [dueOn, setDueOn] = useState(loan.dueOn);
-  const [note, setNote] = useState(loan.note ?? "");
+  const [startedOn, setStartedOn] = useState(opened.startedOn);
+  const [endedOn, setEndedOn] = useState(opened.endedOn);
+  const [dueOn, setDueOn] = useState(opened.dueOn);
+  const [note, setNote] = useState(opened.note ?? "");
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
   const name = useChosenName(person);
 
@@ -54,14 +57,11 @@ function EditLoanForm({ loan }: { loan: LoanItem }) {
 
   const save = () => {
     if (!person || !name) return;
+    const form = { contact: person, startedOn, endedOn, dueOn, note };
     const refused = saveChange((db, actor) =>
       editLoan(db, actor, {
-        loanId: loan.id,
-        contact: person,
-        startedOn,
-        endedOn: endedOn ?? undefined,
-        dueOn,
-        note,
+        loanId: opened.id,
+        ...loanChanges(opened, form),
       }),
     );
     if (refused) {
@@ -69,13 +69,13 @@ function EditLoanForm({ loan }: { loan: LoanItem }) {
       return;
     }
     router.back();
-    if (dueOn !== loan.dueOn) void offerLoanReminders(dueOn);
+    if (dueOn !== opened.dueOn) void offerLoanReminders(dueOn);
   };
 
   return (
     <SheetContent
       title={t("edit.title")}
-      subtitle={loan.book.title}
+      subtitle={opened.book.title}
       footer={
         <>
           <RefusalText message={refusal && refusalMessage(refusal)} />
@@ -110,7 +110,7 @@ function EditLoanForm({ loan }: { loan: LoanItem }) {
           minimumDate={startedOn}
         />
       )}
-      {!loan.endedOn && (
+      {!opened.endedOn && (
         <OptionalDateField
           label={t("edit.dueOn")}
           value={dueOn}
