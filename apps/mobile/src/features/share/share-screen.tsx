@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -41,6 +40,7 @@ import {
   TextButton,
 } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { Problem } from "../shell/problem.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
@@ -440,15 +440,9 @@ function ShareContent({
           {t("common:form.cancel")}
         </Toolbar.Button>
       </Toolbar>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-      >
+      <ModalScroll contentContainerStyle={styles.content}>
         {content}
-      </ScrollView>
+      </ModalScroll>
     </>
   );
 }

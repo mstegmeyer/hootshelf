@@ -42,6 +42,7 @@ import {
   onSessionReset,
 } from "../session/session.ts";
 import { syncWidget } from "../widget/widget.ts";
+import { after } from "./after.ts";
 import {
   createEngine,
   type Engine,
@@ -405,7 +406,7 @@ export function playPlayer() {
   // The next timed save would put the old place over a newer one.
   lastSaved = lastLogged = askedAt;
   update({ playing: true });
-  if (waiting) setTimeout(own.end, newerPlaceWaitMs);
+  if (waiting) after(newerPlaceWaitMs, own.end);
   else playOn();
   void sendPositions().then(own.end);
 }
