@@ -22,6 +22,7 @@ import {
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
+import { AlertText } from "../shell/announce.tsx";
 import { SecondaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
@@ -88,9 +89,9 @@ export function UsersScreen() {
         ) : users.isPending ? (
           <ActivityIndicator />
         ) : users.error ? (
-          <Text style={styles.error} accessibilityRole="alert">
+          <AlertText style={styles.error}>
             {errorMessage(users.error)}
-          </Text>
+          </AlertText>
         ) : (
           <Rows>
             {items.map((user, index) => (

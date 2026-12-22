@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
+import { AlertText } from "./announce.tsx";
 
 /** A lookup that found nothing, with what to do instead. */
 export function Problem({
@@ -13,9 +14,7 @@ export function Problem({
   const styles = useThemed(themedStyles);
   return (
     <View style={styles.problem}>
-      <Text style={styles.text} accessibilityRole="alert">
-        {text}
-      </Text>
+      <AlertText style={styles.text}>{text}</AlertText>
       {children}
     </View>
   );

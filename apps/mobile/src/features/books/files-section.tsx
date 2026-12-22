@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { themed, useThemed } from "../../use-colors.ts";
+import { useAnnounce } from "../shell/announce.tsx";
 import { useServerReachable } from "../sync/refresh.ts";
 import { AudiobookRow } from "./audiobook-section.tsx";
 import { EbookRow, type EbookUpload } from "./ebook-section.tsx";
@@ -25,6 +26,11 @@ export function Files({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const reachable = useServerReachable();
+  useAnnounce(
+    upload.pending &&
+      book.files.some((file) => file.format !== "audio") &&
+      t("ebook.uploading"),
+  );
   if (book.files.length === 0) return null;
   const audio = book.files.filter((file) => file.format === "audio");
   const ebooks = book.files.filter((file) => file.format !== "audio");

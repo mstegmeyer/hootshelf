@@ -16,6 +16,7 @@ import {
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { AlertText } from "./announce.tsx";
 import { readableColumn } from "./layout.ts";
 
 /**
@@ -84,11 +85,7 @@ export function SheetContent({
 export function RefusalText({ message }: { message: string | null }) {
   const styles = useThemed(themedStyles);
   if (message === null) return null;
-  return (
-    <Text style={styles.error} accessibilityRole="alert">
-      {message}
-    </Text>
-  );
+  return <AlertText style={styles.error}>{message}</AlertText>;
 }
 
 /** A `YYYY-MM-DD` day chosen with the system's date picker. */

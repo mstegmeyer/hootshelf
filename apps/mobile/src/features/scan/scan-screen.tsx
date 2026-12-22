@@ -37,6 +37,7 @@ import { OwnershipFields } from "../books/ownership.tsx";
 import { useCameraAccess } from "../camera/use-camera-access.ts";
 import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { AlertText, useAnnounce } from "../shell/announce.tsx";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -148,6 +149,7 @@ export function ScanScreen() {
       : step === "denied-retry" || step === "denied-settings"
         ? "denied"
         : "asking";
+  useAnnounce(camera === "running" && notIsbn && t("notIsbn"));
 
   // A phone without a camera, such as the simulator, never gets the camera
   // ready; it lists no lenses either.
@@ -236,9 +238,9 @@ export function ScanScreen() {
     sheet = (
       <>
         {offline.unreachable && (
-          <Text style={styles.text} accessibilityRole="alert">
+          <AlertText style={styles.text}>
             {t("common:errors.network")}
-          </Text>
+          </AlertText>
         )}
         {offline.bookId ? (
           <KnownOffline bookId={offline.bookId} />
@@ -255,11 +257,11 @@ export function ScanScreen() {
   } else if (camera === "denied" || camera === "unavailable") {
     sheet = (
       <>
-        <Text style={styles.text} accessibilityRole="alert">
+        <AlertText style={styles.text}>
           {camera === "denied"
             ? t(process.env.EXPO_OS === "android" ? "deniedAndroid" : "denied")
             : t("unavailable")}
-        </Text>
+        </AlertText>
         {camera === "denied" &&
           (step === "denied-retry" ? (
             <SecondaryButton label={t("allowCamera")} onPress={request} />
@@ -300,15 +302,13 @@ export function ScanScreen() {
             />
           </Problem>
         ) : lookup.error ? (
-          <Text style={styles.text} accessibilityRole="alert">
+          <AlertText style={styles.text}>
             {code === "invalid_isbn"
               ? t("invalid")
               : errorMessage(lookup.error)}
-          </Text>
+          </AlertText>
         ) : offline ? (
-          <Text style={styles.text} accessibilityRole="alert">
-            {t("invalid")}
-          </Text>
+          <AlertText style={styles.text}>{t("invalid")}</AlertText>
         ) : (
           <>
             {message && <Text style={styles.status}>{message}</Text>}

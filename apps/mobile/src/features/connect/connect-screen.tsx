@@ -38,6 +38,7 @@ import {
   signedIn,
   useSession,
 } from "../session/session.ts";
+import { AlertText } from "../shell/announce.tsx";
 import {
   Field,
   PrimaryButton,
@@ -235,10 +236,9 @@ function Status({ check }: { check: Check["result"] | undefined }) {
         t("problems.noAnswer", { seconds: checkTimeoutSeconds }))
       : undefined;
   return (
-    <Text style={styles.problem} accessibilityRole="alert">
-      {t(`problems.${check.problem}`)}
-      {reason && `\n${reason}`}
-    </Text>
+    <AlertText style={styles.problem}>
+      {[t(`problems.${check.problem}`), reason].filter(Boolean).join("\n")}
+    </AlertText>
   );
 }
 
@@ -343,11 +343,7 @@ function SignInForm({ server, firstField, email, onEmailChange }: FormProps) {
         returnKeyType="go"
         onSubmitEditing={submit}
       />
-      {error && (
-        <Text style={styles.problem} accessibilityRole="alert">
-          {error}
-        </Text>
-      )}
+      {error && <AlertText style={styles.problem}>{error}</AlertText>}
       <PrimaryButton
         label={t("login.submit")}
         busy={busy}

@@ -34,6 +34,7 @@ import { toDestination } from "../scan/destination.ts";
 import { FoundCard } from "../scan/found-card.tsx";
 import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { announce } from "../shell/announce.tsx";
 import {
   Field,
   PrimaryButton,
@@ -148,6 +149,7 @@ function ShareContent({
     },
     onError: (error, isbn13) => {
       if (error instanceof Unreachable) {
+        announce(t("common:errors.network"));
         isbnLookup.reset();
         showOfflineIsbn(isbn13, true);
       }

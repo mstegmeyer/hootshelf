@@ -25,6 +25,7 @@ import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
+import { useAnnounce } from "../shell/announce.tsx";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import {
   largeTextScale,
@@ -316,6 +317,14 @@ function CoverLookup({
     },
   });
   const code = errorCode(lookUp.error);
+  const failure =
+    lookUp.error &&
+    (code === "cover_not_found"
+      ? t("page.coverNotFound")
+      : code === "metadata_unavailable"
+        ? t("lookup.unavailable")
+        : errorMessage(lookUp.error));
+  useAnnounce(failure);
   return (
     <>
       <Pressable
@@ -334,13 +343,9 @@ function CoverLookup({
           {t("page.lookUpCover")}
         </Text>
       </Pressable>
-      {lookUp.error && (
+      {failure && (
         <Text style={styles.lookUpStatus} accessibilityLiveRegion="polite">
-          {code === "cover_not_found"
-            ? t("page.coverNotFound")
-            : code === "metadata_unavailable"
-              ? t("lookup.unavailable")
-              : errorMessage(lookUp.error)}
+          {failure}
         </Text>
       )}
     </>

@@ -11,6 +11,7 @@ import {
   sendUpload,
   useErrorMessage,
 } from "../server/call.ts";
+import { useAnnounce } from "../shell/announce.tsx";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import type { Candidate, Staged } from "./add-book-flow.ts";
@@ -127,6 +128,7 @@ export function EbookUpload({
     },
     onSuccess: onStaged,
   });
+  useAnnounce(upload.isPending && t("upload.reading"));
   const choose = async () => {
     const file = await pickEbook();
     if (file) upload.mutate(file);

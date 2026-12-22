@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useSession } from "../session/session.ts";
+import { AlertText } from "../shell/announce.tsx";
 import { PrimaryButton, SecondaryButton } from "../shell/form-controls.tsx";
 import { SheetContent } from "../shell/sheet.tsx";
 
@@ -144,11 +145,7 @@ export function SignInDetailsSheet({
         </>
       }
     >
-      {notice && (
-        <Text style={styles.notice} accessibilityRole="alert">
-          {notice}
-        </Text>
-      )}
+      {notice && <AlertText style={styles.notice}>{notice}</AlertText>}
       <Text style={styles.intro}>{t("detailsIntro")}</Text>
       <View style={styles.card}>
         {rows.map((row) => (
