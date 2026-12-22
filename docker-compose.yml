@@ -13,6 +13,8 @@ services:
       - library-files:/ebook
       # The audiobook files, as <author>/<title>/ with the tracks inside.
       - library-audiobooks:/audiobook
+      # Turns on daily backups. Use a folder on another disk or a NAS.
+      # - ./backup:/backup
     # Set BASE_URL and TRUST_PROXY when the library is served over HTTPS through
     # a reverse proxy. Without BASE_URL, whatever address is used is accepted.
     # environment:

@@ -19,6 +19,7 @@ export type BackupDeps = Pick<Deps, "config" | "paths" | "clock" | "db">;
 
 const databaseName = "library.db";
 const secretName = "auth-secret";
+const checkEveryMs = 60 * 60 * 1000;
 
 /** Writes today's backup and returns its folder, or null when none was due. */
 export async function backUpIfDue(deps: BackupDeps): Promise<string | null> {
@@ -31,6 +32,16 @@ export async function backUpIfDue(deps: BackupDeps): Promise<string | null> {
   await writeBackup(deps, backupDir, today);
   await prune(backupDir, today, deps.config.backupKeep);
   return folder;
+}
+
+/** Checks now, then an hour after each check has ended, so two never overlap. */
+export function startBackups(deps: BackupDeps): void {
+  void backUpIfDue(deps)
+    .then(
+      (folder) => folder && console.log(`Backup written to ${folder}`),
+      (error) => console.warn(`Backup failed, next try in an hour: ${error}`),
+    )
+    .finally(() => setTimeout(() => startBackups(deps), checkEveryMs));
 }
 
 /** The folder gets the day as its name only once everything is in it. */
@@ -75,7 +86,7 @@ async function copyLiveDatabase(db: BackupDeps["db"], workDir: string) {
 
 async function copyDurably(source: string, target: string) {
   await copyFile(source, target);
-  const handle = await open(target, "r+");
+  const handle = await open(target, "r");
   try {
     await handle.sync();
   } finally {
@@ -193,7 +204,9 @@ async function folderNames(dir: string) {
 
 async function fileNames(dir: string) {
   const entries = await readdir(dir, { withFileTypes: true });
-  return entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+  return entries
+    .filter((entry) => !entry.isDirectory())
+    .map((entry) => entry.name);
 }
 
 const removeFolder = (folder: string) =>

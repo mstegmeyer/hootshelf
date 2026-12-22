@@ -113,10 +113,22 @@ jobs:
           curl --fail --silent --show-error http://localhost:3000/library | grep '<div id="root">'
           docker stop demo
           docker rm demo
+      - name: Smoke-test backups
+        run: |
+          docker run --detach --name backup --volume backup:/backup hootshelf:head
+          for _ in $(seq 30); do
+            docker exec backup sh -c 'test -f /backup/????-??-??/library.db' && break
+            sleep 1
+          done
+          docker exec backup sh -c 'test -f /backup/????-??-??/library.db'
+          docker rm --force backup
+          if docker run --rm --volume backup:/backup:ro hootshelf:head 2> refused.txt; then exit 1; fi
+          grep --fixed-strings 'Directory /backup is not writable' refused.txt
       - if: failure()
         run: |
           docker compose logs || true
           docker logs demo || true
+          docker logs backup || true
 
   migrations:
     needs: [docker]

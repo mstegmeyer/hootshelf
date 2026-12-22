@@ -5,8 +5,10 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { copyFile, link, rm } from "node:fs/promises";
@@ -19,7 +21,7 @@ import { bareBook } from "../../test/books.ts";
 import { testClock } from "../../test/clock.ts";
 import { image } from "../../test/epub.ts";
 import { saveCover } from "../books/covers.ts";
-import { backUpIfDue } from "./service.ts";
+import { backUpIfDue, startBackups } from "./service.ts";
 
 vi.mock("node:fs/promises", async (original) => {
   const fs = await original<typeof import("node:fs/promises")>();
@@ -37,6 +39,7 @@ const dirs: string[] = [];
 afterEach(() => {
   for (const mocked of [copyFile, link, rm]) vi.mocked(mocked).mockReset();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   for (const dir of dirs.splice(0))
     rmSync(dir, { recursive: true, force: true });
 });
@@ -347,6 +350,45 @@ it("copies no folders among the covers", async () => {
   const copied = readdirSync(join(t.backupDir, "2026-12-22", "covers"));
   expect(copied).toContain(cover);
   expect(copied).not.toContain("@eaDir");
+});
+
+it("copies a cover that is a symlink", async () => {
+  const t = library();
+  const { cover } = await withCover(t);
+  const live = join(t.paths.coversDir, cover);
+  const moved = join(tempDir("elsewhere"), cover);
+  renameSync(live, moved);
+  symlinkSync(moved, live);
+  await t.backUp();
+  expect(inDay(t, "2026-12-22", cover).size).toBe(statSync(moved).size);
+});
+
+it("copies a secret that only allows reading", async () => {
+  const t = library();
+  chmodSync(join(t.paths.dataDir, "auth-secret"), 0o400);
+  expect(await t.backUp()).toBe(join(t.backupDir, "2026-12-22"));
+});
+
+it("logs a failure and tries again every hour", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  const warn = quietWarnings();
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  // Better Auth warns about a missing BASE_URL, which would count below.
+  const t = library({ BASE_URL: "http://localhost" });
+  rmSync(t.backupDir, { recursive: true }); // the share is away
+  startBackups(t);
+  await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
+  expect(warn.mock.calls[0]?.[0]).toMatch(
+    /^Backup failed, next try in an hour: /,
+  );
+
+  mkdirSync(t.backupDir);
+  await vi.waitFor(() => {
+    vi.advanceTimersByTime(60 * 60 * 1000);
+    expect(log).toHaveBeenCalledWith(
+      `Backup written to ${join(t.backupDir, "2026-12-22")}`,
+    );
+  });
 });
 
 it("reports why it failed even when cleaning up fails too", async () => {
