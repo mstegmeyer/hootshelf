@@ -82,8 +82,8 @@ export function farMove(fraction: number, { older, newer }: Ranges): boolean {
 
 /**
  * A location event: whether to save it and whether it was the person turning
- * a page. `far` (see `farMove`) makes an unannounced move, such as a link, a
- * jump with a way back.
+ * a page. `far` (see `farMove`) makes an unannounced move a jump with a way
+ * back: Readium reports a followed link only as a location.
  */
 export function moved<P>(
   moves: Moves<P>,

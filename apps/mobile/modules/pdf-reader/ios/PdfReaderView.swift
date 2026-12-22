@@ -3,6 +3,7 @@ import PDFKit
 import UIKit
 
 /// The PDF reader: a page view controller of spreads (one page, or two side by side), so pages slide sideways in both layouts.
+/// PDFKit's own page view controller mode cannot show two pages.
 public final class PdfReaderView: ExpoView, UIPageViewControllerDataSource, UIPageViewControllerDelegate,
   UIGestureRecognizerDelegate
 {

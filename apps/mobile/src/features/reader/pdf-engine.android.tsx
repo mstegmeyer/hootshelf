@@ -51,7 +51,10 @@ export function PdfEngine(props: EngineProps) {
     const page = props.start
       ? parsePdfPage(props.start.locator, Number.MAX_SAFE_INTEGER)
       : null;
-    // Readium's PDF navigator reads only the position of the place it opens at.
+    // Opened at the place, because a goTo before the document has loaded is
+    // dropped. Readium's PDF navigator reads only the position of that place,
+    // the page index plus one since the 3.4.0 that the patch brings (3.3.0 was
+    // one page ahead and never reported the last page).
     const initialLocation = page
       ? {
           href: "publication.pdf",
