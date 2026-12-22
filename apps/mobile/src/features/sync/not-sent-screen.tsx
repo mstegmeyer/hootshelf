@@ -136,7 +136,13 @@ function ChangeCard({
   onTryAgain?: () => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["sync", "reading", "statistics", "common"]);
+  const { t } = useTranslation([
+    "sync",
+    "reading",
+    "loans",
+    "statistics",
+    "common",
+  ]);
   const format = useFormat();
   const made = isToday(change.queuedAt)
     ? t("notSent.madeToday", { time: format.time(change.queuedAt) })
@@ -148,6 +154,7 @@ function ChangeCard({
       : "";
 
   const what = attempt(t, format.day, change);
+  const details = typedDetails(t, format, change).filter(({ value }) => value);
   const book = change.book;
   const confirmDiscard = () =>
     Alert.alert(
@@ -179,6 +186,14 @@ function ChangeCard({
         <Text style={styles.attempt}>{what}</Text>
         <Text style={styles.made}>{made}</Text>
       </Pressable>
+      {details.map(({ label, value }) => (
+        <View key={label}>
+          <Text style={styles.detailLabel}>{label}</Text>
+          <Text selectable style={styles.detailValue}>
+            {value}
+          </Text>
+        </View>
+      ))}
       <Text style={styles.reason}>{reason}</Text>
       <View style={styles.actions}>
         {onTryAgain && (
@@ -256,6 +271,63 @@ function attempt(
             ? t("reading:page", { page: change.page })
             : clock(change.time),
       });
+  }
+}
+
+/** What was typed into the change and `attempt` does not say, with its label. */
+function typedDetails(
+  t: TFunction<["sync", "reading", "loans", "statistics", "common"]>,
+  format: ReturnType<typeof useFormat>,
+  change: RefusedChange,
+): { label: string; value: string | null }[] {
+  const number = (value: number | null) =>
+    value === null ? null : format.number(value);
+  const day = (value: string | null) => value && format.day(value);
+  switch (change.kind) {
+    case "progress":
+    case "finish":
+      return [
+        {
+          label: t("reading:progress.totalPages"),
+          value: number(change.pageCount),
+        },
+      ];
+    case "review":
+      return [
+        {
+          label: t("reading:review.rating"),
+          value:
+            change.rating === null
+              ? null
+              : t("reading:review.stars", { rating: change.rating }),
+        },
+        { label: t("reading:review.note"), value: change.note },
+      ];
+    case "lend":
+      return [
+        { label: t("loans:edit.dueOn"), value: day(change.dueOn) },
+        { label: t("loans:edit.note"), value: change.note },
+      ];
+    case "editLoan":
+      return [
+        { label: t("loans:edit.startedOn"), value: day(change.startedOn) },
+        { label: t("loans:edit.endedOn"), value: day(change.endedOn) },
+        { label: t("loans:edit.dueOn"), value: day(change.dueOn) },
+        { label: t("loans:edit.note"), value: change.note },
+      ];
+    case "goal":
+      return [
+        {
+          label: t("statistics:goal.booksLabel"),
+          value: number(change.books),
+        },
+        {
+          label: t("statistics:goal.pagesLabel"),
+          value: number(change.pages),
+        },
+      ];
+    default:
+      return [];
   }
 }
 
@@ -353,6 +425,8 @@ const themedStyles = themed((colors) =>
     },
     attempt: { fontSize: 15, lineHeight: 20, color: colors.ink },
     made: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    detailLabel: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    detailValue: { fontSize: 15, lineHeight: 20, color: colors.ink },
     reason: {
       fontSize: 14,
       lineHeight: 20,

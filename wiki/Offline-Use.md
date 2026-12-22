@@ -6,8 +6,9 @@ a book, lending and returning work offline too: they wait on the device and
 are sent once the server can be reached again. Everything else needs the
 server.
 
-A change the server refuses is listed under "Not sent", where you can discard
-it.
+A change the server refuses is listed under "Not sent" with what you entered,
+such as a rating or a note. You can copy it there before you discard the
+change.
 
 ## Downloads
 

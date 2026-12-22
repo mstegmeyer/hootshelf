@@ -19,6 +19,7 @@ import {
   removeProgress,
   reopenLoan,
   returnLoan,
+  setReadingGoal,
   setReadingStatus,
   setReview,
   takeForSending,
@@ -1616,6 +1617,89 @@ describe("what screens need", () => {
       progress: new Set(),
       loans: new Set(),
     });
+  });
+
+  test("lists a refused change with what was typed into it", async () => {
+    const h = await setup();
+    const bookId = h.books.momo;
+    const loanId = h.hobbitLoan;
+    const readingId = finishBook(h.db, h.actor, {
+      bookId,
+      date: "2026-11-20",
+      pageCount: 300,
+    });
+    setReview(h.db, h.actor, {
+      bookId,
+      readingId,
+      rating: 4,
+      note: "Time thieves",
+    });
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.dune,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-20",
+      dueOn: "2026-12-20",
+      note: "With the bookmark",
+    });
+    editLoan(h.db, h.actor, {
+      loanId,
+      contact: { id: h.lena },
+      startedOn: "2026-10-30",
+      dueOn: "2026-12-24",
+      note: "Signed copy",
+    });
+    await ok(
+      h.admin.api.reading.books[":bookId"].$put({
+        param: { bookId },
+        json: { status: "reading", date: "2026-11-19" },
+      }),
+    );
+    await ok(
+      h.member.api.loans.lent.$post({
+        json: {
+          copyId: h.copies.dune,
+          contact: { name: "Tom" },
+          startedOn: "2026-11-19",
+        },
+      }),
+    );
+    await ok(h.member.api.loans[":id"].$delete({ param: { id: loanId } }));
+    await expectSynced(h);
+
+    // No rule of the server refuses these two; a demo account's would.
+    logProgress(h.db, h.actor, {
+      bookId,
+      date: "2026-11-20",
+      page: 40,
+      pageCount: 300,
+    });
+    setReadingGoal(h.db, h.actor, { year: 2027, books: 24, pages: null });
+    h.net.fault = (request) =>
+      /progress|goals/.test(request.url) ? 400 : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({ kind: "finish", pageCount: 300 }),
+      expect.objectContaining({
+        kind: "review",
+        rating: 4,
+        note: "Time thieves",
+      }),
+      expect.objectContaining({
+        kind: "lend",
+        dueOn: "2026-12-20",
+        note: "With the bookmark",
+      }),
+      expect.objectContaining({
+        kind: "editLoan",
+        startedOn: "2026-10-30",
+        endedOn: null,
+        dueOn: "2026-12-24",
+        note: "Signed copy",
+      }),
+      expect.objectContaining({ kind: "progress", pageCount: 300 }),
+      expect.objectContaining({ kind: "goal", books: 24, pages: null }),
+    ]);
   });
 
   test("tells subscribers once per queued change, and not for a refused one", async () => {
