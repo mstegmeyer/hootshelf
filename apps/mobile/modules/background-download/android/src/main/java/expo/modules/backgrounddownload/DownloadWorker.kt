@@ -35,7 +35,6 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     const val TOTAL = "total"
     const val ERROR = "error"
     private const val CHANNEL = "downloads"
-    private const val ATTEMPTS = 3
   }
 
   private val notificationId get() = id.hashCode()
@@ -53,13 +52,9 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
   }
 
   private suspend fun fetch(job: Job): Result {
-    var done = 0L
-    for (piece in job.pieces) {
-      // Already in place from an earlier attempt of this job.
-      if (piece.destination.exists()) {
-        done += piece.size
-        continue
-      }
+    val plan = planDownload(job.pieces, File::exists)
+    var done = plan.keep.sumOf { it.size }
+    for (piece in plan.start) {
       val partial = File(piece.destination.path + ".download")
       try {
         val connection = URL(piece.url).openConnection() as HttpURLConnection
@@ -68,7 +63,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         for ((name, value) in job.headers) connection.setRequestProperty(name, value)
         try {
           val status = connection.responseCode
-          if (status !in 200..299) return Result.failure(workDataOf(ERROR to "status $status"))
+          if (isRefused(status)) return Result.failure(workDataOf(ERROR to "status $status"))
           piece.destination.parentFile?.mkdirs()
           var written = 0L
           connection.inputStream.use { input ->
@@ -100,7 +95,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         throw error
       } catch (error: IOException) {
         partial.delete()
-        return if (runAttemptCount + 1 < ATTEMPTS) {
+        return if (repeatsAfterLostConnection(runAttemptCount)) {
           Result.retry()
         } else {
           Result.failure(workDataOf(ERROR to "network: ${error.message}"))

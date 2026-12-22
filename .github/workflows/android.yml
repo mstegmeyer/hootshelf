@@ -1,8 +1,9 @@
 name: Android
 
-# Builds the app. ci.yml already typechecks and tests it. A tag v* also signs
-# the APK with the release key and attaches it to that tag's GitHub release,
-# creating the release unless it exists.
+# Tests the plain Kotlin of the background downloads and builds the app. ci.yml
+# already typechecks and tests the JavaScript. A tag v* also signs the APK with
+# the release key and attaches it to that tag's GitHub release, creating the
+# release unless it exists.
 on:
   push:
     branches: [main]
@@ -58,6 +59,9 @@ jobs:
           HOOTSHELF_VERSION: ${{ steps.version.outputs.version }}
           ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Test which background downloads go on
+        working-directory: apps/mobile/android
+        run: pnpm exec ./gradlew :background-download:testReleaseUnitTest --build-cache
       # Release, so the APK carries its JavaScript. Through pnpm exec, which
       # puts the pinned Node on the PATH for the bundling step. Release tags
       # build both 64-bit and 32-bit ARM; PRs and main build arm64 only.

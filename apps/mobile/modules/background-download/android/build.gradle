@@ -8,6 +8,8 @@ version = '1.0.0'
 
 android {
   namespace "expo.modules.backgrounddownload"
+  // Unit tests use the classes that android.yml builds for the APK anyway.
+  testBuildType "release"
   defaultConfig {
     versionCode 1
     versionName '1.0.0'
@@ -17,4 +19,5 @@ android {
 
 dependencies {
   implementation "androidx.work:work-runtime-ktx:2.10.1"
+  testImplementation "junit:junit:4.13.2"
 }
