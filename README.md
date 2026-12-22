@@ -11,7 +11,7 @@ they stand, who borrowed what, and what each of you is reading.
 </p>
 
 <p align="center">
-  <img src="wiki/images/library.webp" width="100%" alt="The library as a grid of book covers, with filters for place, genre, reading status, format and series">
+  <img src="wiki/images/library.webp" width="100%" alt="The library as a grid of book covers, with filters for place, genre, reading status and format">
 </p>
 
 > **Young project.** It is usable, but expect breaking changes between
@@ -33,8 +33,8 @@ Know where every copy is, down to the room, shelf or box.
 ### Reading and listening
 
 Each person keeps their own reading, by page or by listening time, with a
-reading list, a wishlist and statistics for each person and the whole
-household.
+reading list, a wishlist, a goal for the year and statistics for each person and
+the whole household. Bring your history along from Goodreads or StoryGraph.
 
 <p align="center">
   <img src="wiki/images/reading.webp" width="70%" alt="The Reading page with the current books, the reading list and the wishlist">
@@ -43,34 +43,16 @@ household.
 
 ### E-books and audiobooks
 
-E-books and audiobooks stay in tidy folders you can sync to an e-reader, or
-browse directly from e-reader apps over **OPDS 1.2**. Read them in the phone
-apps and listen in the browser or on the phone; your place and your progress
-follow you.
+E-books and audiobooks stay in tidy folders you can sync to an e-reader. Read
+and listen in the browser or the phone apps; your place and your progress follow
+you. KOReader and other e-reader apps
+[browse the e-books over OPDS](https://github.com/mstegmeyer/hootshelf/wiki/E-readers-and-OPDS),
+and a whole Calibre library can be imported at once.
 
 <p align="center">
   <img src="wiki/images/player.webp" width="70%" alt="A book's page with its audiobook playing in the player bar">
   <img src="wiki/images/app-ios-player.webp" width="24%" alt="The iPhone app's full player">
 </p>
-
-#### Adding Hootshelf in KOReader (OPDS)
-
-Hootshelf serves your household's EPUB and PDF e-books as an OPDS 1.2 catalogue
-at `/opds`, using HTTP Basic authentication with a dedicated app password:
-
-1. Open **Account** in the Hootshelf web app and find the **E-readers (OPDS)**
-   section.
-2. Create a new app password (for example, `KOReader`) and copy the generated
-   password — it is shown only once.
-3. In KOReader, open the top menu → **Search** (magnifying glass) → **OPDS
-   catalog** → **+** to add a catalog:
-   - **Catalog name:** `Hootshelf`
-   - **Catalog URL:** `http://<your-server>:3000/opds` (or your `https://`
-     address)
-   - **Username:** your Hootshelf e-mail address
-   - **Password:** the app password you created
-4. Save and open the catalog to browse _Recently added_, _Authors_, _Genres_,
-   _My want-to-read_, or search your e-books.
 
 ### Loans and statistics
 
@@ -83,7 +65,8 @@ household read this year.
 </p>
 
 Also: phone apps for iPhone and Android that work offline, a light and a dark
-appearance, and everything in English and German.
+appearance, CSV export, and everything in English and German. The Android app is
+an APK in each release; the iPhone app is not in the App Store yet.
 
 ## Quick start
 
@@ -114,6 +97,7 @@ server and every feature, with screenshots. To start:
   and [Configuration](https://github.com/mstegmeyer/hootshelf/wiki/Configuration)
 - [Getting the apps](https://github.com/mstegmeyer/hootshelf/wiki/Getting-the-Apps)
   for iPhone and Android
+- [Troubleshooting](https://github.com/mstegmeyer/hootshelf/wiki/Troubleshooting)
 - [Public demo](https://github.com/mstegmeyer/hootshelf/wiki/Public-Demo):
   run your own demo that resets itself
 
