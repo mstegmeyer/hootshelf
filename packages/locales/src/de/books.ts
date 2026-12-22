@@ -232,6 +232,12 @@ export default {
       "Ein Exemplar ist verliehen. Sobald es zurück ist, lässt es sich entfernen.",
     done_one: "{{count}} Buch aus der Bibliothek entfernt.",
     done_other: "{{count}} Bücher aus der Bibliothek entfernt.",
+    stays:
+      "„{{title}}“ bleibt in der Bibliothek, weil es in der Zwischenzeit geändert wurde.",
+    staysMany_one:
+      "{{count}} Buch bleibt in der Bibliothek, weil es in der Zwischenzeit geändert wurde.",
+    staysMany_other:
+      "{{count}} Bücher bleiben in der Bibliothek, weil sie in der Zwischenzeit geändert wurden.",
   },
   details: {
     title: "Angaben",

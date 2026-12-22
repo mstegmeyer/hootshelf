@@ -62,6 +62,20 @@ export function removalRequest(books: Removable[]) {
   };
 }
 
+/**
+ * What the server's answer means for the books: how many left the library,
+ * and the titles of those that stay with what somebody added since.
+ */
+export function removalOutcome(
+  books: Removable[],
+  { inLibrary }: { inLibrary: string[] },
+) {
+  const staying = books
+    .filter((book) => inLibrary.includes(book.id))
+    .map((book) => book.title);
+  return { removed: books.length - staying.length, staying };
+}
+
 /** The title of the book a lent copy held back, when it is among `books`. */
 export function lentTitle(books: Removable[], bookId: unknown) {
   return books.find((book) => book.id === bookId)?.title;

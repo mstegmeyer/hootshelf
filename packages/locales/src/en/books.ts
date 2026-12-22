@@ -226,6 +226,12 @@ const books = {
     lentUnknown: "A copy is lent out. It can be removed once it is back.",
     done_one: "Removed {{count}} book from the library.",
     done_other: "Removed {{count}} books from the library.",
+    stays:
+      "“{{title}}” stays in the library because it was modified in the meantime.",
+    staysMany_one:
+      "{{count}} book stays in the library because it was modified in the meantime.",
+    staysMany_other:
+      "{{count}} books stay in the library because they were modified in the meantime.",
   },
   details: {
     title: "Details",

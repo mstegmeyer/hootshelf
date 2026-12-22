@@ -160,6 +160,33 @@ test("removing the last copy of a book without history deletes it", async ({
   expect(res.status()).toBe(404);
 });
 
+test("removing the last copy says that the book stays when another was added since", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await setStatus(page.request, book.id, "abandoned");
+  await page.goto(`/books/${book.id}`);
+  const remove = page
+    .getByRole("region", { name: "Copies" })
+    .getByRole("button", { name: "Remove" });
+  await remove.click();
+  const dialog = page.getByRole("dialog", { name: "Remove this copy?" });
+  await expect(dialog).toContainText("It is the last copy");
+  await createCopy(page, book.id);
+  await dialog.getByRole("button", { name: "Remove copy" }).click();
+  await expect(toasts(page)).toContainText(
+    "“Dune” stays in the library because it was modified in the meantime.",
+  );
+  await expect(dialog).toBeHidden();
+  await expect(remove).toHaveCount(1);
+
+  // Now it stays in the reading history only.
+  await remove.click();
+  await dialog.getByRole("button", { name: "Remove copy" }).click();
+  await expect(toasts(page)).toContainText("Copy removed");
+});
+
 test("entering a taken ISBN by hand refuses it and links to that book", async ({
   page,
 }) => {
@@ -536,6 +563,9 @@ test("a copy added while the removal is confirmed keeps the book", async ({
   await expect(dialog).toContainText("Also removed: 1 copy.");
   await createCopy(page, dune.id);
   await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(toasts(page)).toContainText(
+    /^“Dune” stays in the library because it was modified in the meantime\./,
+  );
   await expect(page).toHaveURL(/\/library/);
   await expect(
     page.getByRole("list", { name: "Books" }).getByRole("listitem"),

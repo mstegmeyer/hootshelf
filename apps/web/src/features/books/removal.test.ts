@@ -4,6 +4,7 @@ import {
   removableBook,
   removableItem,
   removalOf,
+  removalOutcome,
   removalRequest,
 } from "./removal";
 
@@ -60,6 +61,17 @@ describe("removal", () => {
       copies: 0,
       ebooks: 0,
       audiobooks: 0,
+    });
+  });
+
+  it("counts the books that left and names those that stay", () => {
+    expect(removalOutcome([dune, emma], { inLibrary: [] })).toEqual({
+      removed: 2,
+      staying: [],
+    });
+    expect(removalOutcome([dune, emma], { inLibrary: ["emma"] })).toEqual({
+      removed: 1,
+      staying: ["Emma"],
     });
   });
 

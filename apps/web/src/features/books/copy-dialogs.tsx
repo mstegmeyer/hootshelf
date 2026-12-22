@@ -221,19 +221,22 @@ export function RemoveCopyDialog({
   const dialog = useCopyDialog();
   const navigate = useNavigate();
   const toast = useToast();
+  const last = book.copies.length === 1 && book.files.length === 0;
   const remove = useMutation({
-    mutationFn: () =>
+    mutationFn: (_: { last: boolean }) =>
       unwrap(
         api.books[":id"].copies[":copyId"].$delete({
           param: { id: book.id, copyId: copy.id },
         }),
       ),
-    onSuccess: async ({ bookKept }) => {
+    onSuccess: async ({ bookKept, bookInLibrary }, { last }) => {
       if (!bookKept) await navigate({ to: "/library", replace: true });
       toast({
-        message: bookKept
-          ? t("copies.removedCopy")
-          : t("copies.removedBook", { title: book.title }),
+        message: !bookKept
+          ? t("copies.removedBook", { title: book.title })
+          : last && bookInLibrary
+            ? t("remove.stays", { title: book.title })
+            : t("copies.removedCopy"),
       });
       await dialog.done();
     },
@@ -254,9 +257,7 @@ export function RemoveCopyDialog({
         initialFocus={cancel}
       >
         <p id={textId} className="text-sm">
-          {book.copies.length === 1 && book.files.length === 0
-            ? t("copies.removeLast")
-            : t("copies.removeOne")}
+          {last ? t("copies.removeLast") : t("copies.removeOne")}
         </p>
         <FormError>
           {remove.error ? errorMessage(remove.error) : undefined}
@@ -265,7 +266,7 @@ export function RemoveCopyDialog({
           <Button
             variant="dangerSolid"
             disabled={remove.isPending}
-            onClick={() => remove.mutate()}
+            onClick={() => remove.mutate({ last })}
           >
             {t("copies.removeSubmit")}
           </Button>
