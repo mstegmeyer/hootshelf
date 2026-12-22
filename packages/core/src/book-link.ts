@@ -71,7 +71,9 @@ export function cleanBookQuery(raw: string): string | null {
   let value = raw
     .replace(new RegExp(urlPattern.source, "gi"), " ")
     .replace(/\s+/g, " ")
-    .trim();
+    .trim()
+    // The patterns below take minutes on a very long run of dashes or quotes.
+    .slice(0, 10 * maxQueryLength);
   if (!value) return null;
 
   for (const suffix of storeSuffixes) {

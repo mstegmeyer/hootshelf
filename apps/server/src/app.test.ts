@@ -43,6 +43,9 @@ describe("security headers", () => {
       expect(res.headers.get("x-content-type-options"), path).toBe("nosniff");
       expect(res.headers.get("x-frame-options"), path).toBe("DENY");
       expect(res.headers.get("referrer-policy"), path).toBe("same-origin");
+      expect(res.headers.get("content-security-policy"), path).toBe(
+        "script-src 'self'; frame-src blob:; object-src blob:; base-uri 'none'",
+      );
     }
   });
 });

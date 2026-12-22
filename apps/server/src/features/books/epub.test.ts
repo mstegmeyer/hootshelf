@@ -224,6 +224,14 @@ it("counts text that is not well-formed XHTML", () => {
   ).toBe(13);
 });
 
+it("counts a chapter whose head is not closed", () => {
+  const files = unzipSync(buildEpub());
+  files["OEBPS/text/chapter.xhtml"] = strToU8(
+    "<html><head><title>One</title><body><p>Hello</p></body></html>",
+  );
+  expect(readEpub(zipSync(files)).characters).toBe(5);
+});
+
 it("skips spine entries that have no file", () => {
   expect(readEpub(buildEpub({ spine: ["missing"] })).characters).toBe(17);
 });
@@ -238,6 +246,31 @@ it("leaves out scripts and styles", () => {
   const text =
     "<script>var x = 1;</script><p>Hello</p><style>p { color: red }</style>";
   expect(readEpub(buildEpub({ text })).characters).toBe(5);
+});
+
+it("counts the text after a script that closes itself", () => {
+  const text = '<script src="a.js"/><p>Hello</p><script>var x = 1;</script>';
+  expect(readEpub(buildEpub({ text })).characters).toBe(5);
+});
+
+it.each([
+  ["<", 100_005],
+  ["<script>", 5],
+])(
+  "is not held up by a chapter with a long run of '%s'",
+  { timeout: 1000 },
+  (run, characters) => {
+    const files = unzipSync(buildEpub());
+    files["OEBPS/text/chapter.xhtml"] = strToU8(`Hello${run.repeat(100_000)}`);
+    expect(readEpub(zipSync(files)).characters).toBe(characters);
+  },
+);
+
+it("is not held up by a description with a long run of '<'", {
+  timeout: 1000,
+}, () => {
+  const description = "<".repeat(100_000);
+  expect(readEpub(buildEpub({ description })).description).toBe(description);
 });
 
 it("throws EpubError instead of URIError for a malformed cover href", () => {

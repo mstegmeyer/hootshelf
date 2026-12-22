@@ -1,5 +1,5 @@
-import type { Page } from "@playwright/test";
-import { buildEpub } from "../../apps/server/src/test/epub.ts";
+import type { Frame, Page } from "@playwright/test";
+import { buildEpub, image } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 import { setStatus } from "../reading.ts";
@@ -237,4 +237,168 @@ test("DRM-protected EPUBs do not offer a Read button", async ({ page }) => {
   });
   await page.goto(`/books/${book.id}`);
   await expect(page.getByRole("button", { name: "Read" })).toHaveCount(0);
+});
+
+/** The section in the reader, whose frame no locator reaches. */
+const section = async (page: Page) => {
+  await expect.poll(() => page.mainFrame().childFrames()).toHaveLength(1);
+  return page.mainFrame().childFrames()[0] as Frame;
+};
+
+/** Adds the EPUB as a book being read, opens it and returns its first section. */
+async function openEpub(
+  page: Page,
+  title: string,
+  epub: Parameters<typeof buildEpub>[0],
+) {
+  await setupAdmin(page);
+  const book = await createBook(page, { title, copy: {} });
+  await setStatus(page.request, book.id, "reading");
+  const updated = await addFile(page, book.id, {
+    name: "book.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from(buildEpub({ title, ...epub })),
+  });
+  await page.goto(`/read/${updated.files[0]?.id}`);
+  return section(page);
+}
+
+test("a page opened from a link in a book cannot reach the reader's tab", async ({
+  page,
+  context,
+}) => {
+  await context.route("http://elsewhere.test/", (route) =>
+    route.fulfill({ contentType: "text/html", body: "Elsewhere" }),
+  );
+  const first = await openEpub(page, "The Way Out", {
+    text: '<p><a href="http://elsewhere.test/">Elsewhere</a></p>',
+  });
+
+  const opened = context.waitForEvent("page");
+  await first.getByRole("link").click();
+  const tab = await opened;
+  await expect(tab.getByText("Elsewhere")).toBeVisible();
+  expect(await tab.evaluate(() => window.opener)).toBeNull();
+});
+
+test.describe("a hostile EPUB", () => {
+  test.use({ breaksPolicy: true });
+
+  test("runs none of its scripts, whatever their form", async ({
+    page,
+    context,
+  }) => {
+    // Every script calls the API with its own kind.
+    const call = (kind: string) => `fetch(origin+'/api/v1/ran/${kind}')`;
+    const ran: string[] = [];
+    context.on("request", (request) => {
+      const kind = request.url().split("/api/v1/ran/")[1];
+      if (kind) ran.push(kind);
+    });
+
+    const first = await openEpub(page, "The Trojan Horse", {
+      cover: { data: await image("png"), type: "image/png" },
+      text: `<link rel="stylesheet" href="../style.css"/>
+      <h1>Beware of gifts</h1>
+      <img alt="A horse" src="../images/cover.png"/>
+      <a href="javascript:${call("link")}">Look inside</a>
+      <script>${call("inline")}</script>
+      <script src="../script.txt"></script>
+      <img alt="" src="missing.png" onerror="${call("onerror")}"/>
+      <svg xmlns="http://www.w3.org/2000/svg" onload="${call("onload")}"/>
+      <iframe src="javascript:${call("address")}"/>
+      <iframe srcdoc="&lt;script>${call("srcdoc")}&lt;/script>"/>
+      <iframe src="frame.svg"/>
+      <object data="object.svg" type="image/svg+xml"/>
+      <embed src="embed.svg" type="image/svg+xml"/>`,
+      files: [
+        {
+          id: "style",
+          href: "style.css",
+          type: "text/css",
+          text: "h1 { color: rgb(1, 2, 3); }",
+        },
+        // Not declared as a script, which the reader would leave out.
+        {
+          id: "script",
+          href: "script.txt",
+          type: "text/plain",
+          text: call("file"),
+        },
+        ...["frame", "object", "embed", "section"].map((kind) => ({
+          id: kind,
+          href: `text/${kind}.svg`,
+          type: "image/svg+xml",
+          text: `<svg xmlns="http://www.w3.org/2000/svg"><text>Drawn</text><script>${call(kind)}</script></svg>`,
+        })),
+      ],
+      spine: ["section"],
+    });
+    await expect(first.getByText("Beware of gifts")).toBeVisible();
+    await expect(first.getByRole("heading")).toHaveCSS("color", "rgb(1, 2, 3)");
+    await expect(first.getByAltText("A horse")).toHaveJSProperty(
+      "naturalWidth",
+      60,
+    );
+    // The frame, the object and the embedded file.
+    await expect(async () => {
+      const drawings = first
+        .childFrames()
+        .filter((frame) => frame.url().startsWith("blob:"))
+        .map((frame) => frame.locator("svg > text").allTextContents());
+      const drawn = (await Promise.all(drawings)).flat();
+      expect(drawn).toEqual(["Drawn", "Drawn", "Drawn"]);
+    }).toPass({ timeout: 5000 });
+    await first.getByRole("link").click();
+
+    await expect(async () => {
+      await page.keyboard.press("ArrowRight");
+      const drawing = (await section(page)).locator("svg > text");
+      await expect(drawing).toHaveText("Drawn", { timeout: 500 });
+    }).toPass();
+
+    await page.evaluate(() => fetch("/api/v1/ran/last"));
+    expect(ran).toEqual(["last"]);
+  });
+
+  test("shows no page from elsewhere", async ({
+    page,
+    context,
+    policyViolations,
+  }) => {
+    const shown: string[] = [];
+    await context.route("http://*.elsewhere.test/**", (route) => {
+      shown.push(route.request().url());
+      return route.fulfill({
+        contentType: "text/html",
+        body: "Please sign in again",
+      });
+    });
+    const refused = (host: string) =>
+      expect(policyViolations.join()).toContain(`${host}.elsewhere.test`);
+
+    await openEpub(page, "Greetings from Afar", {
+      text: `<h1>Greetings from afar</h1>
+        <iframe src="http://frame.elsewhere.test/"/>
+        <object data="http://object.elsewhere.test/" type="text/html"/>`,
+      files: [
+        {
+          id: "refresh",
+          href: "text/refresh.xhtml",
+          type: "application/xhtml+xml",
+          text: `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Away</title><meta http-equiv="refresh" content="0;url=http://refresh.elsewhere.test/"/></head><body><p>Away</p></body></html>`,
+        },
+      ],
+      spine: ["refresh"],
+    });
+    await expect(async () => {
+      refused("frame");
+      refused("object");
+    }).toPass({ timeout: 5000 });
+    await expect(async () => {
+      await page.keyboard.press("ArrowRight");
+      refused("refresh");
+    }).toPass({ timeout: 5000 });
+    expect(shown).toEqual([]);
+  });
 });

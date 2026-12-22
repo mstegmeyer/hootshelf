@@ -39,6 +39,15 @@ describe("cleanBookQuery", () => {
       ),
     ).toBeNull();
   });
+
+  it.each(["-", ": ", "“"])(
+    "is not held up by a long run of '%s'",
+    { timeout: 1000 },
+    (run) => {
+      const title = `Dune${run.repeat(100_000)}x`;
+      expect(cleanBookQuery(title)).toMatch(/^Dune/);
+    },
+  );
 });
 
 describe("titleFromUrl", () => {

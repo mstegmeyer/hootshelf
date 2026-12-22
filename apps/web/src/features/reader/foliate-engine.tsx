@@ -292,8 +292,16 @@ export function FoliateEngine({
           });
         };
 
+        // foliate-js would open the page with a way to send this tab elsewhere.
+        const onExternalLink = (event: Event) => {
+          event.preventDefault();
+          const { href } = (event as CustomEvent<{ href: string }>).detail;
+          window.open(href, "_blank", "noopener");
+        };
+
         renderer.addEventListener("relocate", onRendererRelocate);
         view.addEventListener("load", onDocLoad);
+        view.addEventListener("external-link", onExternalLink);
 
         latest.current.onReady({ chapters });
 
