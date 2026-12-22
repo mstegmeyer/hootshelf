@@ -14,6 +14,7 @@ import {
   declineDownload,
   decodeJobMeta,
   downloadedFileNames,
+  earlierDownload,
   encodeJobMeta,
   extraTrackFiles,
   findBookFileSha256,
@@ -248,7 +249,8 @@ export function downloadsGeneration() {
 /**
  * Joins a running transfer of the file, which a "hand" request turns into a
  * hand download; one waiting for Wi-Fi is replaced by one that may use mobile
- * data. `part` takes up a background download of an earlier launch.
+ * data. Takes up a background download of an earlier launch, which writes the
+ * file it was started for under its own name.
  */
 export async function fetchFile(
   file: DownloadTarget,
@@ -256,7 +258,6 @@ export async function fetchFile(
   server: string,
   token: string,
   onUnauthorized: () => void = () => {},
-  part?: string,
 ): Promise<DownloadResult> {
   let running = transfers.get(file.fileId);
   // An aborted transfer that has not settled yet is not joined: its answer would be "cancelled".
@@ -281,12 +282,14 @@ export async function fetchFile(
   ) {
     return "cancelled";
   }
+  const earlier = earlierDownload(backgroundJobs(), file.fileId);
+  const target = earlier?.target ?? file;
   const transfer: Transfer = {
-    file,
+    file: target,
     // Its own part, so that a late cleanup of an aborted transfer cannot delete this one's.
     // An audiobook's part folder keeps its name, so that a retry finds the tracks already fetched.
     part:
-      part ??
+      earlier?.part ??
       (file.format === "audio"
         ? `${file.fileId}.part`
         : `${file.fileId}.${file.format}.${Date.now()}-${++partCount}.part`),
@@ -300,7 +303,7 @@ export async function fetchFile(
   transfers.set(file.fileId, transfer);
   notify();
   const run = file.format === "audio" ? transferAudiobook : transferFile;
-  transfer.done = run(file, transfer, server, token, onUnauthorized).finally(
+  transfer.done = run(target, transfer, server, token, onUnauthorized).finally(
     () => {
       if (transfers.get(file.fileId) === transfer)
         transfers.delete(file.fileId);
@@ -558,12 +561,12 @@ export function clearDownloads() {
  */
 export function backgroundJobsToResume() {
   const jobs = [];
-  for (const { id, meta } of backgroundJobs()) {
+  const left = backgroundJobs();
+  for (const { id } of left) {
     if (transfers.has(id)) continue;
-    const job = decodeJobMeta(meta);
+    const job = earlierDownload(left, id);
     if (
       job === null ||
-      job.target.fileId !== id ||
       (job.how === "auto" && findDownload(localDb, id)?.how === "declined")
     ) {
       cancelBackgroundJob(id);

@@ -482,6 +482,16 @@ export function decodeJobMeta(text: string): JobMeta | null {
   }
 }
 
+/** The file's download that an earlier launch left with the system, or null when there is none this app can read. */
+export function earlierDownload(
+  jobs: readonly { id: string; meta: string }[],
+  fileId: string,
+): JobMeta | null {
+  const job = jobs.find(({ id }) => id === fileId);
+  const meta = job ? decodeJobMeta(job.meta) : null;
+  return meta?.target.fileId === fileId ? meta : null;
+}
+
 /** The book's title, for the download's notification. */
 export function bookTitle(db: LocalDb, bookId: string): string | null {
   return (

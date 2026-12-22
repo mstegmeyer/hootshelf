@@ -59,7 +59,6 @@ export async function downloadAutomatically(
         server,
         token,
         expireIfCurrent(server, token),
-        job.part,
       );
     }
     // Planned again before each file, so that a removal, a status change or
