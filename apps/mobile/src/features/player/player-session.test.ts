@@ -107,6 +107,8 @@ async function setup() {
     open: (from?: number) => player.openPlayer({ bookId, fileId, from }),
     /** Plays on to a time in the first track and pauses there. */
     pauseAt: async (offset: number) => {
+      await vi.waitFor(() => expect(phone.engine.play).toHaveBeenCalled());
+      phone.engine.play.mockClear();
       phone.status({ playing: true, buffering: false, offset });
       player.pausePlayer();
       await sync();
@@ -146,6 +148,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   player.closePlayer();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -167,10 +170,8 @@ test("a paused player leaves a place saved on another device alone", async () =>
 test("a status sent late after the pause is not a move", async () => {
   const h = await setup();
   await h.open();
-  phone.status({ playing: true, buffering: false, offset: 500 });
-  player.pausePlayer();
+  await h.pauseAt(500);
   phone.status({ playing: false, buffering: false, offset: 730 });
-  await h.sync();
   await h.listenElsewhere(1800);
 
   for (const listener of phone.appState) listener("background");
@@ -329,4 +330,89 @@ test("in the background of Android, Play starts at once and then moves to the ne
       play: true,
     }),
   );
+});
+
+test("Play from outside, such as a headset's button, moves to the newer place too", async () => {
+  const h = await setup();
+  await h.open();
+  await h.pauseAt(500);
+  await h.listenElsewhere(1800);
+  phone.engine.load.mockClear();
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
+
+  phone.status({ playing: true, buffering: false, offset: 520 });
+  phone.status({ playing: true, buffering: false, offset: 1020 });
+  await vi.waitFor(() =>
+    expect(phone.engine.load).toHaveBeenCalledWith("file:///0.mp3", {
+      offset: 1800,
+      play: true,
+    }),
+  );
+  expect(await h.placeOnServer()).toBe(1800);
+});
+
+test("an answer after more than a second leaves a running play where it is", async () => {
+  const h = await setup();
+  await h.open();
+  await h.pauseAt(500);
+  await h.listenElsewhere(1800);
+  phone.engine.load.mockClear();
+
+  phone.status({ playing: true, buffering: false, offset: 520 });
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1500 });
+  await h.sync();
+  phone.status({ playing: true, buffering: false, offset: 2000 });
+  expect(phone.engine.load).not.toHaveBeenCalled();
+  expect(player.getPlayerSession()).toMatchObject({ time: 2000 });
+});
+
+test("a pause from outside right after Play keeps the newer place", async () => {
+  vi.stubEnv("EXPO_OS", "android");
+  const h = await setup();
+  await h.open();
+  await h.pauseAt(500);
+  await h.listenElsewhere(1800);
+  phone.engine.load.mockClear();
+  phone.currentState = "background";
+
+  player.playPlayer();
+  phone.status({ playing: true, buffering: false, offset: 520 });
+  phone.status({ playing: false, buffering: false, offset: 540 });
+  expect(await h.placeOnServer()).toBe(1800);
+  for (const listener of phone.appState) listener("background");
+  expect(await h.placeOnServer()).toBe(1800);
+  expect(phone.engine.load).not.toHaveBeenCalled();
+  expect(player.getPlayerSession()).toMatchObject({ playing: false });
+});
+
+test("leaving the app while Play waits starts it and still moves to the newer place", async () => {
+  const h = await setup();
+  await h.listenElsewhere(1800);
+
+  await h.open();
+  phone.engine.load.mockClear();
+  for (const listener of phone.appState) listener("background");
+  expect(phone.engine.play).toHaveBeenCalledOnce();
+  await vi.waitFor(() =>
+    expect(phone.engine.load).toHaveBeenCalledWith("file:///0.mp3", {
+      offset: 1800,
+      play: true,
+    }),
+  );
+  expect(await h.placeOnServer()).toBe(1800);
+});
+
+test("a sleep timer that ran out in the pause does not stop a play from outside", async () => {
+  const h = await setup();
+  await h.open();
+  phone.status({ playing: true, buffering: false, offset: 300 });
+  player.setSleep(15);
+  await h.pauseAt(500);
+  phone.engine.pause.mockClear();
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 20 * 60_000 });
+
+  phone.status({ playing: true, buffering: false, offset: 520 });
+  phone.status({ playing: true, buffering: false, offset: 1020 });
+  expect(phone.engine.pause).not.toHaveBeenCalled();
+  expect(player.getPlayerSession()).toMatchObject({ playing: true });
 });

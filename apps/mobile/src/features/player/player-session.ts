@@ -90,7 +90,7 @@ let untouched = false;
 /** The stored place this player stands for, opened at or saved last: any other one is a newer place from another device. */
 let ownLocator: string | null = null;
 /** A play asking the server for a newer place; `waiting` while the audio has not started. */
-let asking: { waiting: boolean; end(): void } | null = null;
+let asking: { since: number; waiting: boolean } | null = null;
 const listeners = new Set<() => void>();
 
 function publish(next: PlayerSession | null) {
@@ -122,6 +122,15 @@ export function usePlayerSession(): PlayerSession | null {
   );
 }
 
+/** Whether an answer still moves the play; until then its place must not replace a newer one. */
+const isAsking = () =>
+  asking !== null && Date.now() - asking.since <= newerPlaceWaitMs;
+
+function stopAsking() {
+  if (isAsking()) untouched = true;
+  asking = null;
+}
+
 /** Saves the place unless it has not moved: a paused player must not outdate one saved on another device. */
 function keepPlace(s: PlayerSession, time: number) {
   const { locator } = placeOf(time, s.line.duration);
@@ -131,7 +140,7 @@ function keepPlace(s: PlayerSession, time: number) {
 }
 
 function flush(s: PlayerSession, time: number) {
-  if (untouched) return;
+  if (untouched || isAsking()) return;
   keepPlace(s, time);
   logProgress(s.line, time);
   lastSaved = lastLogged = Date.now();
@@ -159,7 +168,7 @@ function loadTrack(time: number, play: boolean) {
 function pauseNow() {
   const s = session;
   if (!s) return;
-  asking = null;
+  stopAsking();
   engine?.pause();
   update({ playing: false });
   flush(s, s.time);
@@ -182,15 +191,19 @@ function onStatus(status: EngineStatus) {
   }
   // After a pause the engine still reports a slightly later time, which is not a move.
   if (!playing && !s.playing) return;
-  // Played from outside, such as from the lock screen.
-  if (playing) untouched = false;
   update({ time, playing });
-  if (s.playing && !playing) {
+  if (!s.playing) {
+    // Played from outside: a headset's button, the lock screen, the end of a call.
+    askForNewerPlace(false);
+    playOn(true);
+    return;
+  }
+  if (!playing) {
     // Paused from outside: the lock screen, a call, another app's sound.
+    stopAsking();
     flush(s, time);
     return;
   }
-  if (!playing) return;
   const now = Date.now();
   if (sleepDue(s.sleep, now, time)) {
     update({ sleep: null });
@@ -316,8 +329,11 @@ export async function openPlayer(file: {
   });
   const appState = AppState.addEventListener("change", (state) => {
     if (state !== "background" || !session) return;
-    // The timer that ends the wait may not run from here on.
-    asking?.end();
+    if (asking?.waiting) {
+      // The timer that ends the wait may not run from here on.
+      asking.waiting = false;
+      playOn();
+    }
     flush(session, session.time);
   });
   const unsubscribe = subscribe(() => {
@@ -376,7 +392,7 @@ function stopPlayer(keepPlace: boolean) {
   opening = null;
   openingAutoplay = false;
   generation++;
-  asking = null;
+  stopAsking();
   if (!s) return;
   if (keepPlace) flush(s, s.time);
   untouched = false;
@@ -392,31 +408,34 @@ function stopPlayer(keepPlace: boolean) {
  * asks the server first, but waits only shortly for its answer.
  */
 export function playPlayer() {
-  const s = session;
-  if (!s || !engine || s.playing) return;
-  const askedAt = Date.now();
+  if (!session || !engine || session.playing) return;
   // Android runs no timers while the app is not in front, so nothing would end
   // the wait: play at once there, and still move on an answer in time.
   const waiting =
     process.env.EXPO_OS !== "android" || AppState.currentState === "active";
-  const own = {
-    waiting,
-    end() {
-      if (asking !== own) return;
-      asking = null;
-      if (waiting || Date.now() - askedAt <= newerPlaceWaitMs) playOn();
-    },
+  update({ playing: true });
+  askForNewerPlace(waiting);
+  if (!waiting) playOn();
+}
+
+function askForNewerPlace(waiting: boolean) {
+  const own = { since: Date.now(), waiting };
+  const end = () => {
+    if (asking !== own) return;
+    const inTime = isAsking();
+    asking = null;
+    if (own.waiting) playOn();
+    else if (inTime) playOn(true);
   };
   asking = own;
   // The next timed save would put the old place over a newer one.
-  lastSaved = lastLogged = askedAt;
-  update({ playing: true });
-  if (waiting) after(newerPlaceWaitMs, own.end);
-  else playOn();
-  void sendPositions().then(own.end);
+  lastSaved = lastLogged = own.since;
+  if (waiting) after(newerPlaceWaitMs, end);
+  void sendPositions().then(end);
 }
 
-function playOn() {
+/** `running`: the audio plays already, so only a newer place changes something. */
+function playOn(running = false) {
   const s = session;
   if (!s || !engine) return;
   untouched = false;
@@ -431,6 +450,7 @@ function playOn() {
     return;
   }
   update({ sleep });
+  if (running) return;
   if (s.atEnd || s.failed) loadTrack(s.atEnd ? 0 : s.time, true);
   else engine.play();
 }
