@@ -239,11 +239,7 @@ export function AddBookSheet() {
           }}
           lines={2}
         />
-        {added && (
-          <Text style={styles.added} accessibilityLiveRegion="polite">
-            {added}
-          </Text>
-        )}
+        {added && <Text style={styles.added}>{added}</Text>}
         {tab === "isbn" && (
           <IsbnLookup
             key={isbnKey}

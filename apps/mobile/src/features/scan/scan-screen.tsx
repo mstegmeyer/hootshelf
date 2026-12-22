@@ -369,10 +369,7 @@ export function ScanScreen() {
               <View style={styles.frame}>
                 <View style={styles.line} />
               </View>
-              <Text
-                style={styles.hint}
-                accessibilityLiveRegion={notIsbn ? "polite" : undefined}
-              >
+              <Text style={styles.hint}>
                 {notIsbn ? t("notIsbn") : t("hint")}
               </Text>
             </>

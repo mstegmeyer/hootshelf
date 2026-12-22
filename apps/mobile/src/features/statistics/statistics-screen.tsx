@@ -22,6 +22,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
+import { announce } from "../shell/announce.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
@@ -71,6 +72,10 @@ function StatisticsPage() {
       [navigation, thisYear],
     ),
   );
+  const showYear = (next: number) => {
+    setYear(next);
+    announce(String(next));
+  };
   const [chosen, setChosen] = useState<string>();
   const members = useLocalData(listMembers).items;
   const who = chosen ?? userId ?? household;
@@ -126,16 +131,14 @@ function StatisticsPage() {
             label={t("previousYear")}
             direction="left"
             disabled={year <= Math.min(...years)}
-            onPress={() => setYear(year - 1)}
+            onPress={() => showYear(year - 1)}
           />
-          <Text style={styles.year} accessibilityLiveRegion="polite">
-            {year}
-          </Text>
+          <Text style={styles.year}>{year}</Text>
           <StepButton
             label={t("nextYear")}
             direction="right"
             disabled={year >= Math.max(...years)}
-            onPress={() => setYear(year + 1)}
+            onPress={() => showYear(year + 1)}
           />
         </View>
         {stats && (

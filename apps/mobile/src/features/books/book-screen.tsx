@@ -346,11 +346,7 @@ function CoverLookup({
           {t("page.lookUpCover")}
         </Text>
       </Pressable>
-      {failure && (
-        <Text style={styles.lookUpStatus} accessibilityLiveRegion="polite">
-          {failure}
-        </Text>
-      )}
+      {failure && <Text style={styles.lookUpStatus}>{failure}</Text>}
     </>
   );
 }

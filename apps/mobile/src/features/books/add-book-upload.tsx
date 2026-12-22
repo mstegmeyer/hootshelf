@@ -146,9 +146,7 @@ export function EbookUpload({
         <Text style={styles.hint}>{t("upload.hint")}</Text>
       </View>
       {upload.isPending && (
-        <Text style={styles.muted} accessibilityLiveRegion="polite">
-          {t("upload.reading")}
-        </Text>
+        <Text style={styles.muted}>{t("upload.reading")}</Text>
       )}
       <UploadError error={upload.error} onOpenBook={onOpenBook} />
       {staged && !upload.isPending && (

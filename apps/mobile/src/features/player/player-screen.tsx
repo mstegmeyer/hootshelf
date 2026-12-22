@@ -20,6 +20,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
+import { AlertText } from "../shell/announce.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { appPalettes } from "../shell/palette.ts";
@@ -174,11 +175,11 @@ export function PlayerScreen() {
         </View>
 
         {session.failed && (
-          <Text style={styles.message}>{t("player.failed")}</Text>
+          <AlertText style={styles.message}>{t("player.failed")}</AlertText>
         )}
         {session.atEnd && (
           <View style={styles.end}>
-            <Text style={styles.message}>{t("player.ended")}</Text>
+            <AlertText style={styles.message}>{t("player.ended")}</AlertText>
             {status === "reading" && (
               <RowButton primary label={t("player.finish")} onPress={finish} />
             )}
