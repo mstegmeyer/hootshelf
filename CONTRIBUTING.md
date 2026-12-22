@@ -48,6 +48,7 @@ apps/web          React single-page app (Vite, TanStack Router and Query, Tailwi
 apps/mobile       iPhone and Android app (React Native on Expo) with the library offline
 packages/core     Pure rules shared by the server and the apps
 packages/locales  Translations shared by the web app and the phone apps
+packages/queries  Database queries shared by the server and the phone apps
 e2e               Playwright end-to-end tests
 ```
 

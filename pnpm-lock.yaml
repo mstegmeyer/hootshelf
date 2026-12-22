@@ -337,6 +337,9 @@ importers:
       '@hootshelf/locales':
         specifier: workspace:*
         version: link:../../packages/locales
+      '@hootshelf/queries':
+        specifier: workspace:*
+        version: link:../../packages/queries
       '@types/better-sqlite3':
         specifier: 9.6.0
         version: 9.6.0
@@ -503,6 +506,15 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/queries:
+    dependencies:
+      '@hootshelf/core':
+        specifier: workspace:*
+        version: link:../core
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)(kysely@0.29.9)
 
 packages:
 
