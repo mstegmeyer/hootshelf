@@ -1,4 +1,7 @@
+import { randomFillSync } from "node:crypto";
+import { generatePassword } from "@hootshelf/core";
 import { APIError } from "better-auth/api";
+import { hashPassword } from "better-auth/crypto";
 import { and, asc, eq, gt, or } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
@@ -6,7 +9,7 @@ import type { Auth, Role } from "../../auth.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import { countRows, type Db } from "../../db/client.ts";
-import { reading, user } from "../../db/schema.ts";
+import { account, reading, session, user } from "../../db/schema.ts";
 import { deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
 import { assertChangeable } from "../demo/locks.ts";
@@ -105,6 +108,52 @@ export async function setPassword(
     headers,
   });
   await auth.api.revokeUserSessions({ body: { userId }, headers });
+}
+
+/**
+ * Gives the account a generated password and ends its sessions. Asks for no
+ * signed-in admin: it is for whoever runs the server, when no admin can sign
+ * in any more.
+ */
+export async function resetPassword(
+  db: Db,
+  clock: Clock,
+  email: string,
+  demo: boolean,
+) {
+  const address = email.trim().toLowerCase();
+  const target = db.select().from(user).where(eq(user.email, address)).get();
+  if (!target) {
+    const known = db
+      .select({ email: user.email })
+      .from(user)
+      .orderBy(asc(user.email))
+      .all();
+    throw new ApiError(
+      404,
+      "not_found",
+      [
+        `No account has the email ${address}. These exist:`,
+        ...known.map((row) => `  ${row.email}`),
+      ].join("\n"),
+    );
+  }
+  assertChangeable(demo, target.email);
+  const password = generatePassword((bytes) => randomFillSync(bytes));
+  const hash = await hashPassword(password);
+  db.transaction((tx) => {
+    tx.update(account)
+      .set({ password: hash, updatedAt: new Date(clock.now()) })
+      .where(
+        and(
+          eq(account.userId, target.id),
+          eq(account.providerId, "credential"),
+        ),
+      )
+      .run();
+    tx.delete(session).where(eq(session.userId, target.id)).run();
+  });
+  return { name: target.name, password };
 }
 
 function findUser(db: Pick<Db, "select">, userId: string) {
