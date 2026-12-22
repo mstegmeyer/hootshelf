@@ -75,6 +75,11 @@ export {
   replacesExistingFile,
 } from "./match-plan.ts";
 export {
+  type OpenPlayer,
+  type PlayerBook,
+  parseOpenPlayer,
+} from "./open-player.ts";
+export {
   type Chapter,
   chapterAtFraction,
   isAtEnd,
