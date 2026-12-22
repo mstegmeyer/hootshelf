@@ -849,7 +849,10 @@ describe("changes while an EPUB waits to be written", () => {
     const deleting = t.call(`/files/${file.id}`, "DELETE");
     release();
     await renaming;
-    expect((await deleting).body).toEqual({ bookKept: false });
+    expect((await deleting).body).toEqual({
+      bookKept: false,
+      bookInLibrary: false,
+    });
     expect(stored(t)).toEqual([]);
   });
 });
