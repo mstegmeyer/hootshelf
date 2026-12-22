@@ -126,7 +126,7 @@ export function ReaderScreen() {
     return () => {
       release();
       if (sessionId.current) closeReaderSession(sessionId.current);
-      sendPositions();
+      void sendPositions();
       syncQuickActions();
       syncWidget();
     };
@@ -134,7 +134,7 @@ export function ReaderScreen() {
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
       if (state === "background") {
-        sendPositions();
+        void sendPositions();
         syncQuickActions();
         syncWidget();
       }

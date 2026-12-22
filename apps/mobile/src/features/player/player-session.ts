@@ -1,4 +1,5 @@
 import {
+  newerPlaceWaitMs,
   opensAt,
   type SleepChoice,
   type SleepTimer,
@@ -18,7 +19,11 @@ import {
   rememberOpenPlayer,
   stillPlayable,
 } from "../../data/open-player.ts";
-import { playerActionOnSession, timeOfPlace } from "../../data/player-rules.ts";
+import {
+  placeOf,
+  playerActionOnSession,
+  timeOfPlace,
+} from "../../data/player-rules.ts";
 import {
   playerSettings,
   savePlayerSettings,
@@ -81,6 +86,10 @@ let opening: string | null = null;
 let openingAutoplay = false;
 /** Opened paused after a restart and not yet played or moved: nothing is saved or logged. */
 let untouched = false;
+/** The stored place this player stands for, opened at or saved last: any other one is a newer place from another device. */
+let ownLocator: string | null = null;
+/** A play asking the server for a newer place; `waiting` while the audio has not started. */
+let asking: { waiting: boolean; end(): void } | null = null;
 const listeners = new Set<() => void>();
 
 function publish(next: PlayerSession | null) {
@@ -112,13 +121,21 @@ export function usePlayerSession(): PlayerSession | null {
   );
 }
 
+/** Saves the place unless it has not moved: a paused player must not outdate one saved on another device. */
+function keepPlace(s: PlayerSession, time: number) {
+  const { locator } = placeOf(time, s.line.duration);
+  if (locator === ownLocator) return;
+  ownLocator = locator;
+  savePlace(s.line, time);
+}
+
 function flush(s: PlayerSession, time: number) {
   if (untouched) return;
-  savePlace(s.line, time);
+  keepPlace(s, time);
   logProgress(s.line, time);
   lastSaved = lastLogged = Date.now();
   sendLogged();
-  sendPositions();
+  void sendPositions();
   syncQuickActions();
   syncWidget();
 }
@@ -141,6 +158,7 @@ function loadTrack(time: number, play: boolean) {
 function pauseNow() {
   const s = session;
   if (!s) return;
+  asking = null;
   engine?.pause();
   update({ playing: false });
   flush(s, s.time);
@@ -149,6 +167,8 @@ function pauseNow() {
 function onStatus(status: EngineStatus) {
   const s = session;
   if (!s) return;
+  // The pause from before this play.
+  if (asking?.waiting && !status.playing) return;
   // A status sent before a seek finished must not put the old place back.
   const time =
     Date.now() - lastSeek < seekSettleMs
@@ -175,7 +195,7 @@ function onStatus(status: EngineStatus) {
     return;
   }
   if (now - lastSaved >= saveEvery) {
-    savePlace(s.line, time);
+    keepPlace(s, time);
     lastSaved = now;
   }
   if (now - lastLogged >= logEvery) {
@@ -234,11 +254,12 @@ export async function openPlayer(file: {
   opening = file.fileId;
   openingAutoplay = autoplay;
   const userId = getSession().user?.id ?? "";
+  const stored = positionToOpen(localDb, file.fileId);
   const start =
     file.from ??
     opensAt(
       line,
-      timeOfPlace(positionToOpen(localDb, file.fileId)),
+      timeOfPlace(stored),
       getMyReading(localDb, userId, file.bookId)?.current?.time ?? null,
     );
   const rate = playerSettings(localDb).rate;
@@ -271,6 +292,7 @@ export async function openPlayer(file: {
   openingAutoplay = false;
   engine = opened;
   untouched = !play;
+  ownLocator = stored?.locator ?? null;
   lastSaved = lastLogged = Date.now();
   publish({
     bookId: file.bookId,
@@ -288,7 +310,10 @@ export async function openPlayer(file: {
     failed: false,
   });
   const appState = AppState.addEventListener("change", (state) => {
-    if (state === "background" && session) flush(session, session.time);
+    if (state !== "background" || !session) return;
+    // The timer that ends the wait may not run from here on.
+    asking?.end();
+    flush(session, session.time);
   });
   const unsubscribe = subscribe(() => {
     if (session && !stillPlayable(localDb, session)) closePlayer();
@@ -345,6 +370,7 @@ function stopPlayer(keepPlace: boolean) {
   opening = null;
   openingAutoplay = false;
   generation++;
+  asking = null;
   if (!s) return;
   if (keepPlace) flush(s, s.time);
   untouched = false;
@@ -355,18 +381,52 @@ function stopPlayer(keepPlace: boolean) {
   publish(null);
 }
 
+/**
+ * Plays on, from a newer place when the person listened on elsewhere since:
+ * asks the server first, but waits only shortly for its answer.
+ */
 export function playPlayer() {
   const s = session;
   if (!s || !engine || s.playing) return;
+  const askedAt = Date.now();
+  // Android runs no timers while the app is not in front, so nothing would end
+  // the wait: play at once there, and still move on an answer in time.
+  const waiting =
+    process.env.EXPO_OS !== "android" || AppState.currentState === "active";
+  const own = {
+    waiting,
+    end() {
+      if (asking !== own) return;
+      asking = null;
+      if (waiting || Date.now() - askedAt <= newerPlaceWaitMs) playOn();
+    },
+  };
+  asking = own;
+  // The next timed save would put the old place over a newer one.
+  lastSaved = lastLogged = askedAt;
+  update({ playing: true });
+  if (waiting) setTimeout(own.end, newerPlaceWaitMs);
+  else playOn();
+  void sendPositions().then(own.end);
+}
+
+function playOn() {
+  const s = session;
+  if (!s || !engine) return;
   untouched = false;
-  if (s.atEnd || s.failed) {
-    loadTrack(s.atEnd ? 0 : s.time, true);
-  } else {
-    // A timer that ran out while paused would stop this play at once.
-    if (sleepDue(s.sleep, Date.now(), s.time)) update({ sleep: null });
-    engine.play();
-    update({ playing: true });
+  // A timer that ran out while paused would stop this play at once.
+  const sleep = sleepDue(s.sleep, Date.now(), s.time) ? null : s.sleep;
+  const stored = positionToOpen(localDb, s.fileId);
+  if (stored && stored.locator !== ownLocator) {
+    ownLocator = stored.locator;
+    const time = opensAt(s.line, timeOfPlace(stored), null);
+    update({ sleep: sleepAfterMove(sleep, s.line, time) });
+    loadTrack(time, true);
+    return;
   }
+  update({ sleep });
+  if (s.atEnd || s.failed) loadTrack(s.atEnd ? 0 : s.time, true);
+  else engine.play();
 }
 
 export function pausePlayer() {
@@ -383,10 +443,13 @@ export function togglePlay() {
 export function seekTo(time: number) {
   const s = session;
   if (!s || !engine) return;
+  const starts = asking?.waiting ?? false;
+  asking = null;
   untouched = false;
   const target = Math.min(Math.max(time, 0), s.line.duration);
   if (trackAt(s.line, target).index === trackIndex && !s.failed) {
     engine.seek(trackAt(s.line, target).offset);
+    if (starts) engine.play();
     update({ time: target, atEnd: false });
   } else {
     loadTrack(target, s.playing);

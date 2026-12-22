@@ -29,10 +29,11 @@ export function sendLogged() {
   void refresh();
 }
 
-/** Sends the reading positions to the server, when signed in. */
-export function sendPositions() {
+/** Exchanges the reading positions with the server, when signed in; never rejects. */
+export async function sendPositions() {
   const { server, token } = getSession();
-  if (server && token) void syncPositions(localDb, { baseUrl: server, token });
+  if (!server || !token) return;
+  await syncPositions(localDb, { baseUrl: server, token }).catch(() => {});
 }
 
 export type StartQuestion = NonNullable<ReturnType<typeof readerQuestion>>;

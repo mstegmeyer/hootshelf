@@ -122,6 +122,7 @@ export {
 } from "./time-zone.ts";
 export {
   chapterAt,
+  newerPlaceWaitMs,
   opensAt,
   type Timeline,
   type Track,
