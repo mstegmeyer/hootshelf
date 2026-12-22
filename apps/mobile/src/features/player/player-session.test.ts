@@ -18,6 +18,7 @@ const phone = vi.hoisted(() => ({
   db: undefined as unknown as LocalDb,
   session: { server: "http://server.test", token: "", user: { id: "" } },
   currentState: "active",
+  nativeWait: undefined as ((ms: number) => Promise<void>) | undefined,
   appState: [] as ((state: string) => void)[],
   status: undefined as unknown as (status: EngineStatus) => void,
   engine: {
@@ -64,6 +65,9 @@ vi.mock("../session/session.ts", () => ({
   getSession: () => phone.session,
   onSessionChange: () => {},
   onSessionReset: () => {},
+}));
+vi.mock("../car/car-module.ts", () => ({
+  nativeWait: (ms: number) => phone.nativeWait?.(ms) ?? null,
 }));
 vi.mock("./player-engine.ts", () => ({
   createEngine: async (handlers: { onStatus: typeof phone.status }) => {
@@ -137,6 +141,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   phone.appState = [];
   phone.currentState = "active";
+  phone.nativeWait = undefined;
 });
 
 afterEach(() => {
@@ -214,6 +219,22 @@ test("Play does not wait long for a server that does not answer", async () => {
     timeout: 1500,
   });
   expect(player.getPlayerSession()).toMatchObject({ time: 500, playing: true });
+});
+
+test("in the car with the iPhone locked, Play does not wait long either", async () => {
+  const h = await setup();
+  await h.open();
+  await h.pauseAt(500);
+  h.net.fault = () => "hang";
+  const setTimer = globalThis.setTimeout;
+  phone.nativeWait = (ms) => new Promise((done) => setTimer(done, ms));
+  // React Native's short timers stand still with the screen.
+  vi.stubGlobal("setTimeout", () => 0);
+
+  player.playPlayer();
+  await vi.waitFor(() => expect(phone.engine.play).toHaveBeenCalledOnce(), {
+    timeout: 1500,
+  });
 });
 
 test("a pause or a seek while Play waits wins over the newer place", async () => {

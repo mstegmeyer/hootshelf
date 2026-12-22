@@ -7,6 +7,7 @@ import {
 } from "expo-audio";
 import { skipBack, skipForward } from "../../data/player-rules.ts";
 import { hasCarAudioModule } from "../car/car-module.ts";
+import { after } from "./after.ts";
 
 export type EngineStatus = {
   playing: boolean;
@@ -80,7 +81,7 @@ export async function createEngine(
   // Media3 session for lock screen, CarPlay, and Android Auto.
   const useExpoLockScreen = !hasCarAudioModule();
   let lockScreenSet = !useExpoLockScreen;
-  let settleTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopSettleTimer: (() => void) | undefined;
 
   let startCheck: ReturnType<typeof setTimeout> | undefined;
 
@@ -166,10 +167,10 @@ export async function createEngine(
       player.pause();
       player.replace({ uri });
       // iOS reports a loaded track once, which may be within the wait above.
-      clearTimeout(settleTimer);
-      settleTimer = setTimeout(() => {
+      stopSettleTimer?.();
+      stopSettleTimer = after(settleMs + 50, () => {
         if (own === generation && player.isLoaded) void settle(own);
-      }, settleMs + 50);
+      });
       if (!lockScreenSet) {
         lockScreenSet = true;
         player.setActiveForLockScreen(true, lock, {
@@ -200,7 +201,7 @@ export async function createEngine(
     offset: () => player.currentTime * 1000,
     release() {
       released = true;
-      clearTimeout(settleTimer);
+      stopSettleTimer?.();
       clearTimeout(startCheck);
       listener.remove();
       if (useExpoLockScreen) player.clearLockScreenControls();

@@ -15,6 +15,7 @@ export default defineConfig({
       "src/features/library/library-query.test.ts",
       "src/features/locations/location-handover.test.ts",
       "src/features/locations/targets.test.ts",
+      "src/features/player/player-engine.test.ts",
       "src/features/player/player-session.test.ts",
       "src/features/shell/layout.test.ts",
       "src/features/reader/footer-bottom.test.ts",
