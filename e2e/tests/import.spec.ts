@@ -56,11 +56,8 @@ test("e-books in the import folder go into the library at once", async ({
   ).toHaveValue("new");
 });
 
-test("a large import folder is offered as a whole", async ({
-  page,
-  audiobookDir,
-}) => {
-  await setupAdmin(page);
+/** 45 books, "Book 10" to "Book 54": the page loads them in three parts. */
+function fillImportFolder(audiobookDir: string) {
   const importDir = join(audiobookDir, "_import");
   mkdirSync(importDir, { recursive: true });
   for (let i = 10; i < 55; i++) {
@@ -69,6 +66,14 @@ test("a large import folder is offered as a whole", async ({
       `%PDF-1.4\n% book ${i}\n%%EOF\n`,
     );
   }
+}
+
+test("a large import folder is offered as a whole", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  fillImportFolder(audiobookDir);
   // A busy browser runs timers late, so an answer can come before the page
   // has drawn that it asked.
   await page.addInitScript(() => {
@@ -84,6 +89,30 @@ test("a large import folder is offered as a whole", async ({
     page.getByRole("combobox", { name: "What to do with Book 54" }),
   ).toHaveValue("new");
   await expect(page.getByText("Reading the import folder…")).toBeHidden();
+});
+
+test("a part of the import folder that fails to load leaves the list and the choices", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  fillImportFolder(audiobookDir);
+  const nextParts = "**/api/v1/uploads/import-batch?*cursor=*";
+  await page.route(nextParts, (route) => route.fulfill({ status: 429 }));
+
+  await page.goto("/import");
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  const first = page.getByRole("combobox", { name: "What to do with Book 10" });
+  await first.selectOption("skip");
+
+  await page.unroute(nextParts);
+  await retry.click();
+  await expect(
+    page.getByRole("button", { name: "Import 44 books" }).first(),
+  ).toBeEnabled();
+  await expect(first).toHaveValue("skip");
+  await expect(retry).toBeHidden();
 });
 
 test("a book of the import folder takes the catalogues' details, or goes back to its own", async ({
