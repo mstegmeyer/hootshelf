@@ -176,7 +176,7 @@ export function createApp(deps: Deps) {
         );
       }
     });
-    app.get("/assets/*", serveStatic({ root }));
+    app.get("/assets/*", serveStatic({ root, precompressed: true }));
     // An asset of an older build is gone, not the app's page.
     app.get("/assets/*", (c) => c.notFound());
     app.get("*", async (c, next) => {
