@@ -52,6 +52,17 @@ export function DemoAccounts({
         ))}
       </ul>
       <p className="text-ink-muted text-sm">{t("reset")}</p>
+      <p className="text-ink-muted text-sm">
+        {t("hosting.note")}{" "}
+        <a
+          href={t("hosting.url")}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold"
+        >
+          {t("hosting.link")}
+        </a>
+      </p>
     </section>
   );
 }

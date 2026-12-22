@@ -21,6 +21,13 @@ test("offers the demo accounts on the sign-in page", async ({ page }) => {
   await expect(page.getByText("Dune").first()).toBeVisible();
 });
 
+test("links to the waiting list for a hosted Hootshelf", async ({ page }) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: "Join the waiting list" }),
+  ).toHaveAttribute("href", "https://stegmeyer.dev/en/hootshelf/#waitlist");
+});
+
 test("explains that a demo password cannot change", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in as Ben" }).click();
