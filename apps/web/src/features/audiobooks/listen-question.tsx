@@ -1,63 +1,33 @@
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-} from "../../components/ui/dialog";
-import { FormError } from "../../components/ui/field";
-
-export type Question = "start" | "again" | "pickUp";
+  TrackingQuestion,
+  type TrackingQuestionProps,
+} from "../reading/tracking-question";
 
 /** Asked before the first play of a book that is not being read. */
-export function ListenQuestion({
-  question,
-  error,
-  pending,
-  onAnswer,
-  onCancel,
-}: {
-  question: Question | null;
-  error?: string;
-  pending: boolean;
-  onAnswer: (answer: "start" | "looking") => void;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation(["audiobooks", "common"]);
-  const action = {
-    start: t("player.startListening"),
-    again: t("player.listenAgain"),
-    pickUp: t("player.pickUp"),
-  };
-  const text = {
-    start: t("player.question.startText"),
-    again: t("player.question.againText"),
-    pickUp: t("player.question.startText"),
-  };
-
+export function ListenQuestion(props: TrackingQuestionProps) {
+  const { t } = useTranslation("audiobooks");
   return (
-    <Dialog
-      open={question !== null}
-      onOpenChange={(open) => !open && onCancel()}
-    >
-      {question && (
-        <DialogContent title={t(`player.question.${question}`)}>
-          <p className="text-sm">{text[question]}</p>
-          <FormError>{error}</FormError>
-          <DialogFooter>
-            <Button disabled={pending} onClick={() => onAnswer("start")}>
-              {action[question]}
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={pending}
-              onClick={() => onAnswer("looking")}
-            >
-              {t("player.justLooking")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      )}
-    </Dialog>
+    <TrackingQuestion
+      {...props}
+      texts={{
+        start: {
+          title: t("player.question.start"),
+          text: t("player.question.startText"),
+          action: t("player.startListening"),
+        },
+        again: {
+          title: t("player.question.again"),
+          text: t("player.question.againText"),
+          action: t("player.listenAgain"),
+        },
+        pickUp: {
+          title: t("player.question.pickUp"),
+          text: t("player.question.startText"),
+          action: t("player.pickUp"),
+        },
+        looking: t("player.justLooking"),
+      }}
+    />
   );
 }

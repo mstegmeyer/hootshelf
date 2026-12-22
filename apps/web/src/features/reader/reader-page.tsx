@@ -25,21 +25,20 @@ import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
-import { useErrorMessage } from "../../lib/use-error-message";
-import {
-  ignoreUnlessUnauthorized,
-  lookingKey,
-  lookingState,
-  stillLooking,
-} from "../audiobooks/tracking";
 import { myReadingQuery, refreshReading } from "../reading/queries";
+import {
+  entryIdFor,
+  ignoreUnlessUnauthorized,
+  shouldLogProgress,
+} from "../reading/tracking";
+import { type Answer, useTrackingQuestion } from "../reading/tracking-question";
 import {
   FoliateEngine,
   type FoliateHandle,
   type ReaderPlace,
 } from "./foliate-engine";
 import { fileInfoQuery, positionQuery } from "./queries";
-import { ReadQuestion, type ReadQuestionKind } from "./read-question";
+import { ReadQuestion } from "./read-question";
 import {
   appDefaultReaderTheme,
   normalizeTextSize,
@@ -53,16 +52,10 @@ import {
   settingsKey,
   textSizes,
 } from "./settings";
-import { readerEntryIdFor, shouldLogPageProgress } from "./tracking";
 
 const saveDebounceMs = 600;
 const progressDebounceMs = 1200;
 const lasting = { init: { keepalive: true } };
-
-const questionFor = {
-  read: "again",
-  abandoned: "pickUp",
-} as const;
 
 type Panel = "contents" | "appearance" | null;
 
@@ -72,7 +65,6 @@ export function ReaderPage() {
   const { fromStart } = useSearch({ from: "/_app/read/$fileId" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const errorMessage = useErrorMessage();
 
   // Read once and dropped from the address: a reload must reopen at the place
   // reached, not at the beginning again.
@@ -131,11 +123,9 @@ export function ReaderPage() {
   const [panel, setPanel] = useState<Panel>(null);
 
   // Reading-question prompt if someone opened `/read/$fileId` directly.
-  const [question, setQuestion] = useState<ReadQuestionKind | null>(null);
-  const [questionPending, setQuestionPending] = useState(false);
-  const [questionError, setQuestionError] = useState<Error>();
+  const question = useTrackingQuestion(bookId ?? "");
+  const { ask } = question;
   const askedRef = useRef(false);
-  const seenRef = useRef<{ id: string; status: string } | null>(null);
 
   const readingStatus = readingQuery.data?.current?.status;
   const pageCount = infoQuery.data?.pageCount ?? null;
@@ -143,51 +133,15 @@ export function ReaderPage() {
   useEffect(() => {
     if (!bookId || !readingQuery.isSuccess || askedRef.current) return;
     askedRef.current = true;
-    const current = readingQuery.data.current;
-    seenRef.current = current
-      ? { id: current.id, status: current.status }
-      : null;
-    if (
-      current?.status === "reading" ||
-      stillLooking(localStorage.getItem(lookingKey(bookId)), seenRef.current)
-    ) {
-      return;
-    }
-    setQuestion(
-      current?.status === "read" || current?.status === "abandoned"
-        ? questionFor[current.status]
-        : "start",
-    );
-  }, [bookId, readingQuery.isSuccess, readingQuery.data]);
+    ask(readingQuery.data.current);
+  }, [bookId, readingQuery.isSuccess, readingQuery.data, ask]);
 
-  const answerQuestion = async (choice: "start" | "looking") => {
-    if (!bookId) return;
-    setQuestionPending(true);
-    setQuestionError(undefined);
-    try {
-      if (choice === "start") {
-        await unwrap(
-          api.reading.books[":bookId"].$put({
-            param: { bookId },
-            json: { status: "reading", date: todayIso() },
-          }),
-        );
-        await refreshReading(queryClient);
-        if (question === "again") {
-          engineRef.current?.goToFraction(0);
-        }
-      } else {
-        localStorage.setItem(lookingKey(bookId), lookingState(seenRef.current));
-      }
-      setQuestion(null);
-    } catch (caught) {
-      setQuestionError(
-        caught instanceof Error ? caught : new Error(String(caught)),
-      );
-    } finally {
-      setQuestionPending(false);
-    }
-  };
+  const answerQuestion = (choice: Answer) =>
+    question.run(async () => {
+      const fromStart = await question.keepAnswer(choice);
+      if (fromStart) engineRef.current?.goToFraction(0);
+      question.close();
+    }, true);
 
   // Debounced position + progress persistence with flush on pagehide/unmount.
   const pendingPosition = useRef<{ locator: string; fraction: number } | null>(
@@ -241,7 +195,7 @@ export function ReaderPage() {
       const page = pendingPage.current;
       if (
         !currentBookId ||
-        !shouldLogPageProgress(status, page, lastLoggedPage.current) ||
+        !shouldLogProgress(status, page, lastLoggedPage.current) ||
         page === null
       ) {
         return;
@@ -249,7 +203,7 @@ export function ReaderPage() {
       pendingPage.current = null;
       lastLoggedPage.current = page;
       const today = todayIso();
-      const id = readerEntryIdFor(localStorage, currentBookId, today);
+      const id = entryIdFor(localStorage, "readerEntry", currentBookId, today);
       void unwrap(
         api.reading.books[":bookId"].progress.$post(
           {
@@ -298,7 +252,7 @@ export function ReaderPage() {
       const { pageCount: count, readingStatus: status } = latestMeta.current;
       if (status === "reading" && count !== null && count > 0) {
         const page = pageAt(next.start, count);
-        if (shouldLogPageProgress(status, page, lastLoggedPage.current)) {
+        if (shouldLogProgress(status, page, lastLoggedPage.current)) {
           pendingPage.current = page;
           clearTimeout(progressTimer.current);
           progressTimer.current = setTimeout(
@@ -505,7 +459,7 @@ export function ReaderPage() {
               start={savedPosition}
               fallbackFraction={fallbackFraction}
               settings={settings}
-              controlsBlocked={panel !== null || question !== null}
+              controlsBlocked={panel !== null || question.asked !== null}
               onReady={({ chapters: toc }) => setChapters(toc)}
               onRelocate={handleRelocate}
               onError={() => setEngineFailed(true)}
@@ -694,13 +648,7 @@ export function ReaderPage() {
         </DialogContent>
       </Dialog>
 
-      <ReadQuestion
-        question={question}
-        error={questionError ? errorMessage(questionError) : undefined}
-        pending={questionPending}
-        onAnswer={(choice) => void answerQuestion(choice)}
-        onCancel={() => setQuestion(null)}
-      />
+      <ReadQuestion question={question} onAnswer={answerQuestion} />
     </div>
   );
 }

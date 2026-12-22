@@ -27,18 +27,20 @@ import {
 import { api, unwrap } from "../../lib/api";
 import { bookQuery } from "../books/queries";
 import { myReadingQuery, refreshReading } from "../reading/queries";
-import { audiobookQuery, hasPlayableAudioFile, positionQuery } from "./queries";
 import {
   entryIdFor,
   ignoreUnlessUnauthorized,
+  pruneEntryKeys,
+  shouldLogProgress,
+} from "../reading/tracking";
+import { audiobookQuery, hasPlayableAudioFile, positionQuery } from "./queries";
+import {
   isNewerPlace,
   type OwnPlace,
   openKey,
   type PlayerBook,
   placeBody,
-  pruneEntryKeys,
   seekTimeToMs,
-  shouldLogProgress,
   syncPositionState,
 } from "./tracking";
 
@@ -178,7 +180,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    pruneEntryKeys(localStorage, todayIso());
+    pruneEntryKeys(localStorage, "playerEntry", todayIso());
   }, []);
 
   const setTimeNow = (next: number) => {
@@ -357,7 +359,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       return Promise.resolve();
     }
     const date = todayIso();
-    const id = entryIdFor(localStorage, book.id, date);
+    const id = entryIdFor(localStorage, "playerEntry", book.id, date);
     loggedRef.current = at;
     return logProgressMutation
       .mutateAsync({ bookId: book.id, date, time: at, id })
