@@ -3,14 +3,18 @@ name: iOS retry
 # GitHub sometimes finds no hosted macOS runner for the iOS build and cancels
 # it after about 15 minutes ("The job was not acquired by Runner of type
 # hosted even after multiple attempts"). That says nothing about the change,
-# so such a run is started again, at most twice. A build that failed, or one
+# so such a build is started again, at most twice. One that failed, or was
 # cancelled for a newer push, is left alone.
+#
+# Only that job runs again, with the jobs that wait for it: in a release, the
+# upload to TestFlight and the wiki. The image and the APK, which are out by
+# then, are not published a second time.
 #
 # workflow_run runs this file as it is on main, with a token that may rerun
 # workflows; it checks out no code, so it runs nothing from a pull request.
 on:
   workflow_run:
-    workflows: [iOS, TestFlight]
+    workflows: [iOS, TestFlight, Release]
     types: [completed]
 
 permissions:
@@ -36,8 +40,8 @@ jobs:
           for check in $checks; do
             if gh api "repos/$REPO/check-runs/$check/annotations" --jq '.[].message' |
               grep -q "was not acquired by Runner"; then
-              echo "No runner took run $RUN; running it again."
-              gh run rerun "$RUN" --repo "$REPO"
+              echo "No runner took job $check of run $RUN; running it again."
+              gh run rerun --job "$check" --repo "$REPO"
               exit 0
             fi
           done
