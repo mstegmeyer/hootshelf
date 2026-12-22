@@ -3,13 +3,14 @@ import type {
   OpenPlayer as StoredPlayer,
 } from "@hootshelf/core";
 import { isUnauthorizedError } from "../../lib/query-client";
+import { userPrefixes } from "../../lib/storage";
 
 type StorageReadWrite = Pick<
   Storage,
   "length" | "key" | "getItem" | "setItem" | "removeItem"
 >;
 
-const entryPrefix = "player.entry.";
+const entryPrefix = userPrefixes.playerEntry;
 
 /** What the player has open, kept so that it comes back after a reload. */
 export const openKey = "player.open";
@@ -32,7 +33,8 @@ export function placeBody(time: number, duration: number, now: number) {
 export const entryKey = (bookId: string, date: string) =>
   `${entryPrefix}${bookId}.${date}`;
 
-export const lookingKey = (bookId: string) => `player.looking.${bookId}`;
+export const lookingKey = (bookId: string) =>
+  `${userPrefixes.playerLooking}${bookId}`;
 
 /** The read-through and its status as remembered with "Just looking". */
 export const lookingState = (current: { id: string; status: string } | null) =>

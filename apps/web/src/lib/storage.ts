@@ -1,6 +1,12 @@
 type StorageLike = Pick<Storage, "length" | "key" | "removeItem">;
 
-const userPrefixes = ["player.entry.", "player.looking.", "uploads.upload"];
+/** Keys starting with one of these belong to the signed-in user and leave with them. */
+export const userPrefixes = {
+  readerEntry: "reader.entry.",
+  playerEntry: "player.entry.",
+  playerLooking: "player.looking.",
+  upload: "uploads.upload",
+};
 const userKeys = new Set([
   "books.lastLocation",
   "library.gettingStarted",
@@ -15,7 +21,7 @@ export function clearUserStorage(storage: StorageLike = localStorage) {
     if (
       key !== null &&
       (userKeys.has(key) ||
-        userPrefixes.some((prefix) => key.startsWith(prefix)))
+        Object.values(userPrefixes).some((prefix) => key.startsWith(prefix)))
     ) {
       toRemove.push(key);
     }
