@@ -593,6 +593,36 @@ const madeByWaitingFinish = (db: LocalDb, userId: string, progressId: string) =>
   ) !== null;
 
 /**
+ * Whether the entry is the final entry of a finish the server accepted while
+ * the pull after it failed: the server made its own id for the entry, which
+ * only a pull brings. The sign is the missing hash, as for people
+ * (`isUnconfirmedContact`). It also holds for a last page logged by hand, but
+ * not while that still waits, since the server gets its id.
+ */
+function isUnconfirmedFinalEntry(
+  db: LocalDb,
+  userId: string,
+  progressId: string,
+) {
+  const pulled = db
+    .select({ name: syncHash.tableName })
+    .from(syncHash)
+    .where(eq(syncHash.tableName, "readingProgress"))
+    .get();
+  if (pulled || waitingEntryChanges(db, userId, progressId).length > 0) {
+    return false;
+  }
+  const entry = db
+    .select()
+    .from(readingProgress)
+    .where(eq(readingProgress.id, progressId))
+    .get();
+  const owner = entry && readingOwner(db, entry.readingId);
+  const found = owner && findBook(db, owner.bookId);
+  return !!found && reopensWithout(db, userId, found, entry);
+}
+
+/**
  * Whether the change saves a page count or a length on the book that progress
  * or a finish waiting after it may need.
  */
@@ -627,8 +657,8 @@ function isOnlyHere(db: LocalDb, made: Of<"progress">[]) {
  * `deleteProgress`: the page and time follow the entries left, and the final
  * entry of the finished read-through reads it again. An entry only on this
  * phone goes with the waiting changes that made it, and nothing is sent;
- * otherwise a removal is queued. The final entry of a finish still waiting
- * cannot be removed: undo the finish instead.
+ * otherwise a removal is queued. The final entry of a finish cannot be removed
+ * until a pull has brought it (`isRemovableEntry`): undo the finish instead.
  */
 export function removeProgress(
   db: LocalDb,
@@ -638,7 +668,7 @@ export function removeProgress(
   const done = db.transaction((tx): EntryRemoved => {
     const found = requireBook(tx, input.bookId);
     const entry = ownEntry(tx, actor.userId, found.id, input.progressId);
-    if (!entry || madeByWaitingFinish(tx, actor.userId, entry.id)) {
+    if (!entry || !isRemovableEntry(tx, actor.userId, entry.id)) {
       throw new LocalRefusal("not_found");
     }
     const made = waitingEntryChanges(tx, actor.userId, entry.id);
@@ -701,13 +731,16 @@ export function removeProgress(
 
 /**
  * Whether the entry can be removed on this phone: everything but the final
- * entry of a finish still waiting, whose id only this phone knows.
+ * entry of a finish still waiting or not pulled since, whose id only this
+ * phone knows.
  */
 export const isRemovableEntry = (
   db: LocalDb,
   userId: string,
   progressId: string,
-) => !madeByWaitingFinish(db, userId, progressId);
+) =>
+  !madeByWaitingFinish(db, userId, progressId) &&
+  !isUnconfirmedFinalEntry(db, userId, progressId);
 
 /**
  * Marks the book as read on `date`, null when the user does not remember;

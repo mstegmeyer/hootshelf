@@ -12,6 +12,7 @@ import {
   discardStuck,
   editLoan,
   finishBook,
+  isRemovableEntry,
   lendCopy,
   listRefused,
   listStuck,
@@ -751,6 +752,48 @@ describe("removing a progress entry", () => {
       await expectSynced(h);
       expect(pagesOf(h, bookId)).toEqual([100]);
     }
+  });
+
+  test("is not offered for a finish until a pull has brought the server's entry", async () => {
+    const h = await setup();
+    const bookId = h.books.dune;
+    const finalEntry = () =>
+      current(h, bookId)?.entries.find((entry) => entry.page === 600)?.id ?? "";
+    finishBook(h.db, h.actor, { bookId, date: "2026-11-20" });
+    h.net.fault = (request) =>
+      pathOf(request) === "/api/v1/sync/pull" ? "fail" : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    expect(waitingCount(h.db)).toBe(0);
+    expect(isRemovableEntry(h.db, h.admin.id, finalEntry())).toBe(false);
+    expect(() =>
+      removeProgress(h.db, h.actor, { bookId, progressId: finalEntry() }),
+    ).toThrow(expect.objectContaining({ code: "not_found" }));
+
+    await expectSynced(h);
+    expect(isRemovableEntry(h.db, h.admin.id, finalEntry())).toBe(true);
+    removeProgress(h.db, h.actor, { bookId, progressId: finalEntry() });
+    await expectSynced(h);
+    expect(current(h, bookId)).toEqual(
+      expect.objectContaining({ status: "reading", page: 100 }),
+    );
+  });
+
+  test("is offered for a last page logged by hand after a failed pull", async () => {
+    const h = await setup();
+    const bookId = h.books.dune;
+    logProgress(h.db, h.actor, { bookId, date: "2026-11-19", page: 200 });
+    h.net.fault = (request) =>
+      pathOf(request) === "/api/v1/sync/pull" ? "fail" : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    const progressId = logProgress(h.db, h.actor, {
+      bookId,
+      date: "2026-11-20",
+      page: 600,
+    });
+    expect(isRemovableEntry(h.db, h.admin.id, progressId)).toBe(true);
+    removeProgress(h.db, h.actor, { bookId, progressId });
+    await expectSynced(h);
+    expect(pagesOf(h, bookId)).toEqual(expect.arrayContaining([100, 200]));
   });
 });
 
