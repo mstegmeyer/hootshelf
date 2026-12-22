@@ -41,6 +41,7 @@ RUN apk upgrade --no-cache \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
   && mkdir /data /ebook /audiobook && chown node:node /data /ebook /audiobook
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/hootshelf-entrypoint
+COPY --chmod=755 docker-reset-password.sh /usr/local/bin/reset-password
 VOLUME /data /ebook /audiobook
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=2s \
