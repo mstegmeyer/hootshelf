@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
@@ -27,15 +28,13 @@ const config = loadConfig(paths);
 const clock = systemClock;
 const db = openDatabase(paths.dataDir);
 const auth = createAuth(db, config);
+const deps = { config, paths, clock, db, auth, startId: randomUUID() };
 // Before anything reads the files: a change a stop interrupted is undone.
 await recoverReplacements(db, paths).catch((error) =>
   console.warn(`Interrupted file replacements not recovered: ${error}`),
 );
 if (config.demo) {
-  const printed = await seedDemo(
-    { config, paths, clock, db, auth },
-    serverToday(clock),
-  );
+  const printed = await seedDemo(deps, serverToday(clock));
   void addDemoCovers(db, paths, config.catalogues, printed);
   console.log("Demo library ready");
 }
@@ -52,7 +51,7 @@ await deleteStaleUploads(paths, clock).catch((error) =>
 
 const server = serve(
   {
-    fetch: createApp({ config, paths, clock, db, auth }).fetch,
+    fetch: createApp(deps).fetch,
     port: config.port,
     ...(config.host ? { hostname: config.host } : {}),
   },

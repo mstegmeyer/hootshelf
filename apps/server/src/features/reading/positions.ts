@@ -49,8 +49,9 @@ export function listPositions(
   userId: string,
   query: { cursor?: string; limit: number; since?: number },
   clock: Clock,
+  startId: string,
 ) {
-  const now = { serverTime: clock.now(), revision: lastRevision(db) };
+  const now = { serverTime: clock.now(), startId };
   const own = eq(readingPosition.userId, userId);
   if (query.since !== undefined) {
     const from = query.cursor
@@ -100,21 +101,19 @@ export function listPositions(
 const revisionKey = "reading_position_revision";
 
 /**
- * The revision given last. The counter is kept apart from the rows, so that it
- * never goes back when the position with the highest one goes with its file.
+ * The next revision. The counter is kept apart from the rows, so that it never
+ * goes back when the position with the highest one goes with its file.
  */
-function lastRevision(tx: Pick<Db, "select" | "insert">) {
-  const stored = getMeta(tx, revisionKey);
-  return stored === undefined
-    ? (tx
-        .select({ n: max(readingPosition.revision) })
-        .from(readingPosition)
-        .get()?.n ?? 0)
-    : Number(stored);
-}
-
 function nextRevision(tx: Pick<Db, "select" | "insert">) {
-  const next = lastRevision(tx) + 1;
+  const stored = getMeta(tx, revisionKey);
+  const last =
+    stored === undefined
+      ? (tx
+          .select({ n: max(readingPosition.revision) })
+          .from(readingPosition)
+          .get()?.n ?? 0)
+      : Number(stored);
+  const next = last + 1;
   setMeta(tx, revisionKey, String(next));
   return next;
 }

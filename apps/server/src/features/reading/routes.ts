@@ -235,9 +235,9 @@ const PositionPage = page(Position).extend({
     description:
       "The server's now, in milliseconds, for a device to tell how far its own clock is off",
   }),
-  revision: z.number().int().openapi({
+  startId: z.string().openapi({
     description:
-      "The highest `revision` the server gave so far, to anyone. It only goes back when a backup is restored",
+      "Another one after every start of the server, which may have been on a restored backup",
   }),
 });
 
@@ -642,12 +642,12 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Where the signed-in user is in their files",
       description:
-        "Newest `reachedAt` first, or with `since` only what changed after that revision. A device that keeps the highest `revision` it has seen and sends it as `since` gets every later change, also one made while it pages. A position goes when its file does, which `since` does not show. When the list's own `revision` is lower than one the device has seen, the server was restored from a backup: list everything again, and save the device's own positions again.",
+        "Newest `reachedAt` first, or with `since` only what changed after that revision. A device that keeps the highest `revision` it has seen and sends it as `since` gets every later change, also one made while it pages. A position goes when its file does, which `since` does not show. When `startId` is not the one of the last list, a backup may have been restored: list everything again, and save the device's own positions again that the list lacks or has with an earlier `reachedAt`.",
       request: { query: PositionQuery },
       responses: {
         200: json(
           PositionPage,
-          "The positions, and the server's now and latest revision",
+          "The positions, and the server's now and start",
         ),
         ...errors,
       },
@@ -659,6 +659,7 @@ export const readingRoutes = createRouter()
           c.var.user.id,
           c.req.valid("query"),
           c.var.clock,
+          c.var.startId,
         ),
         200,
       ),
