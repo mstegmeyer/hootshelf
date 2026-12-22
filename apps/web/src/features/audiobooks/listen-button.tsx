@@ -12,10 +12,10 @@ import { sessionQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { bookQuery } from "../books/queries";
 import { myReadingQuery, refreshReading } from "../reading/queries";
+import { lookingKey, lookingState, stillLooking } from "../reading/tracking";
 import { ListenQuestion, type Question } from "./listen-question";
 import { type PlayerBook, usePlayer } from "./player";
 import { isAudioFileMissing, positionQuery } from "./queries";
-import { lookingKey, lookingState, stillLooking } from "./tracking";
 
 const questionFor = {
   read: "again",

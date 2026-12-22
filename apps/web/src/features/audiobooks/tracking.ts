@@ -2,15 +2,6 @@ import type {
   PlayerBook as StoredBook,
   OpenPlayer as StoredPlayer,
 } from "@hootshelf/core";
-import { isUnauthorizedError } from "../../lib/query-client";
-import { userPrefixes } from "../../lib/storage";
-
-type StorageReadWrite = Pick<
-  Storage,
-  "length" | "key" | "getItem" | "setItem" | "removeItem"
->;
-
-const entryPrefix = userPrefixes.playerEntry;
 
 /** What the player has open, kept so that it comes back after a reload. */
 export const openKey = "player.open";
@@ -18,8 +9,6 @@ export const openKey = "player.open";
 export type PlayerBook = StoredBook<"coverUrl">;
 
 export type OpenPlayer = StoredPlayer<"coverUrl">;
-
-const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The body of the place saved for an audiobook, `time` in milliseconds on the book's line. */
 export function placeBody(time: number, duration: number, now: number) {
@@ -52,67 +41,6 @@ export const isNewerPlace = (
   stored.revision > own.revision &&
   (own.sent || stored.reachedAt > own.reachedAt);
 
-export const entryKey = (bookId: string, date: string) =>
-  `${entryPrefix}${bookId}.${date}`;
-
-export const lookingKey = (bookId: string) =>
-  `${userPrefixes.playerLooking}${bookId}`;
-
-/** The read-through and its status as remembered with "Just looking". */
-export const lookingState = (current: { id: string; status: string } | null) =>
-  current ? `${current.id}:${current.status}` : "none";
-
-/** "Just looking" holds until the read-through or its status changes. */
-export const stillLooking = (
-  stored: string | null,
-  current: { id: string; status: string } | null,
-) => stored !== null && stored === lookingState(current);
-
-/** Removes daily progress entry ids from earlier days so localStorage does not grow unboundedly. */
-export function pruneEntryKeys(
-  storage: Pick<Storage, "length" | "key" | "removeItem">,
-  today: string,
-) {
-  const stale: string[] = [];
-  for (let i = 0; i < storage.length; i++) {
-    const key = storage.key(i);
-    if (!key?.startsWith(entryPrefix)) continue;
-    const dot = key.lastIndexOf(".");
-    const date = key.slice(dot + 1);
-    if (isoDate.test(date) && date < today) {
-      stale.push(key);
-    }
-  }
-  for (const key of stale) {
-    storage.removeItem(key);
-  }
-}
-
-/** Returns today's automatic progress entry id for `bookId`, creating it and pruning older days. */
-export function entryIdFor(
-  storage: StorageReadWrite,
-  bookId: string,
-  today: string,
-  createId: () => string = () => crypto.randomUUID(),
-) {
-  pruneEntryKeys(storage, today);
-  const key = entryKey(bookId, today);
-  const existing = storage.getItem(key);
-  if (existing) return existing;
-  const id = createId();
-  storage.setItem(key, id);
-  return id;
-}
-
-/** Whether automatic listening progress should be sent for the current reading state and time. */
-export function shouldLogProgress(
-  status: string | undefined,
-  at: number,
-  lastLogged: number | null,
-) {
-  return status === "reading" && at > 0 && at !== lastLogged;
-}
-
 /** Converts Media Session `seekto` details (in seconds) into player milliseconds. */
 export function seekTimeToMs(
   details: Pick<MediaSessionActionDetails, "seekTime">,
@@ -143,11 +71,6 @@ export function positionStateOf(
     playbackRate,
     position: Math.min(Math.max(position, 0), duration),
   };
-}
-
-/** Re-throws an expired-session error so global 401 handling runs; ignores every other failure. */
-export function ignoreUnlessUnauthorized(error: unknown): void {
-  if (isUnauthorizedError(error)) throw error;
 }
 
 /** Updates `navigator.mediaSession` position state when supported and values are valid. */

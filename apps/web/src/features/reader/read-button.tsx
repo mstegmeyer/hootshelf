@@ -9,8 +9,8 @@ import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { lookingKey, lookingState, stillLooking } from "../audiobooks/tracking";
 import { myReadingQuery, refreshReading } from "../reading/queries";
+import { lookingKey, lookingState, stillLooking } from "../reading/tracking";
 import { positionQuery } from "./queries";
 import { ReadQuestion, type ReadQuestionKind } from "./read-question";
 

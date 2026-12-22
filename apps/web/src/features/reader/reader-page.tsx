@@ -26,13 +26,15 @@ import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { myReadingQuery, refreshReading } from "../reading/queries";
 import {
+  entryIdFor,
   ignoreUnlessUnauthorized,
   lookingKey,
   lookingState,
+  shouldLogProgress,
   stillLooking,
-} from "../audiobooks/tracking";
-import { myReadingQuery, refreshReading } from "../reading/queries";
+} from "../reading/tracking";
 import {
   FoliateEngine,
   type FoliateHandle,
@@ -53,7 +55,6 @@ import {
   settingsKey,
   textSizes,
 } from "./settings";
-import { readerEntryIdFor, shouldLogPageProgress } from "./tracking";
 
 const saveDebounceMs = 600;
 const progressDebounceMs = 1200;
@@ -241,7 +242,7 @@ export function ReaderPage() {
       const page = pendingPage.current;
       if (
         !currentBookId ||
-        !shouldLogPageProgress(status, page, lastLoggedPage.current) ||
+        !shouldLogProgress(status, page, lastLoggedPage.current) ||
         page === null
       ) {
         return;
@@ -249,7 +250,7 @@ export function ReaderPage() {
       pendingPage.current = null;
       lastLoggedPage.current = page;
       const today = todayIso();
-      const id = readerEntryIdFor(localStorage, currentBookId, today);
+      const id = entryIdFor(localStorage, "readerEntry", currentBookId, today);
       void unwrap(
         api.reading.books[":bookId"].progress.$post(
           {
@@ -298,7 +299,7 @@ export function ReaderPage() {
       const { pageCount: count, readingStatus: status } = latestMeta.current;
       if (status === "reading" && count !== null && count > 0) {
         const page = pageAt(next.start, count);
-        if (shouldLogPageProgress(status, page, lastLoggedPage.current)) {
+        if (shouldLogProgress(status, page, lastLoggedPage.current)) {
           pendingPage.current = page;
           clearTimeout(progressTimer.current);
           progressTimer.current = setTimeout(
