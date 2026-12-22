@@ -1,7 +1,8 @@
 import type { Dirent } from "node:fs";
-import { readdir, readFile, rm, rmdir, stat } from "node:fs/promises";
+import { lstat, readdir, readFile, rm, rmdir, stat } from "node:fs/promises";
 import { extname, join, posix } from "node:path";
 import { ApiError, type ErrorCode, fsErrorCode } from "../../api/errors.ts";
+import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Db } from "../../db/client.ts";
 import type { Deps } from "../../deps.ts";
 import { isAudioFile } from "../audiobooks/read.ts";
@@ -48,72 +49,111 @@ export type BatchGroup = {
   cover: string | null;
 };
 
+const isHidden = (name: string) => name.startsWith(".");
 const isEbookName = (name: string) => /\.(epub|pdf)$/i.test(name);
 const isCoverName = (name: string) => /^cover\.(jpe?g|png|webp)$/i.test(name);
 const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+const pathIn = (folder: string, name: string) =>
+  folder ? `${folder}/${name}` : name;
+
 /**
- * The groups of e-books in the import folder, in name order. Hidden entries
- * are left out, and so is a folder that holds audio files, which is an
- * audiobook's, with everything below it.
+ * The groups of e-books in one folder of the import folder, and the folders
+ * in it. Hidden entries are left out; null for a folder that holds audio
+ * files, which is an audiobook's, with everything below it.
  */
-export async function batchGroups(importDir: string): Promise<BatchGroup[]> {
+async function readFolder(importDir: string, folder: string) {
+  const entries = await readdir(join(importDir, folder), {
+    withFileTypes: true,
+  }).catch(() => [] as Dirent[]);
+  const visible = entries.filter((entry) => !isHidden(entry.name));
+  const files = visible
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name)
+    .sort(byName);
+  // Single audio files at the top are audiobooks of their own.
+  if (folder !== "" && files.some(isAudioFile)) return null;
+  const at = (name: string) => pathIn(folder, name);
+  const folders = visible
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => at(entry.name));
   const groups: BatchGroup[] = [];
-  const walk = async (folder: string) => {
-    const entries = await readdir(join(importDir, folder), {
-      withFileTypes: true,
-    }).catch(() => [] as Dirent[]);
-    const visible = entries.filter((entry) => !entry.name.startsWith("."));
-    const files = visible
-      .filter((entry) => entry.isFile())
-      .map((entry) => entry.name)
-      .sort(byName);
-    // Single audio files at the top are audiobooks of their own.
-    if (folder !== "" && files.some(isAudioFile)) return;
-    const at = (name: string) => (folder ? `${folder}/${name}` : name);
-    const ebooks = files.filter(isEbookName);
-    const opf = files.find((name) => name.toLowerCase() === "metadata.opf");
-    const [first] = ebooks;
-    if (opf && first) {
-      const cover = files.find(isCoverName);
-      groups.push({
-        key: at(first),
-        files: ebooks.map(at),
-        folder,
-        opf: at(opf),
-        cover: cover ? at(cover) : null,
-      });
-    } else {
-      const byStem = new Map<string, string[]>();
-      for (const name of ebooks) {
-        const stem = name.slice(0, -extname(name).length).toLowerCase();
-        byStem.set(stem, [...(byStem.get(stem) ?? []), name]);
-      }
-      for (const names of byStem.values()) {
-        groups.push({
-          key: at(names[0] as string),
-          files: names.map(at),
-          folder,
-          opf: null,
-          cover: null,
-        });
-      }
+  const ebooks = files.filter(isEbookName);
+  const opf = files.find((name) => name.toLowerCase() === "metadata.opf");
+  const [first] = ebooks;
+  if (opf && first) {
+    const cover = files.find(isCoverName);
+    groups.push({
+      key: at(first),
+      files: ebooks.map(at),
+      folder,
+      opf: at(opf),
+      cover: cover ? at(cover) : null,
+    });
+  } else {
+    const byStem = new Map<string, string[]>();
+    for (const name of ebooks) {
+      const stem = name.slice(0, -extname(name).length).toLowerCase();
+      byStem.set(stem, [...(byStem.get(stem) ?? []), name]);
     }
-    const folders = visible
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort(byName);
-    for (const name of folders) await walk(at(name));
-  };
-  await walk("");
-  return groups.sort((a, b) => byName(a.key, b.key));
+    for (const names of byStem.values()) {
+      groups.push({
+        key: at(names[0] as string),
+        files: names.map(at),
+        folder,
+        opf: null,
+        cover: null,
+      });
+    }
+  }
+  return { groups, folders };
+}
+
+/**
+ * The groups of e-books below `folder` whose key comes after `after`, in the
+ * order of their keys. Folders are read only as far as the caller goes on.
+ */
+async function* groupsAfter(
+  importDir: string,
+  after: string,
+  folder = "",
+): AsyncGenerator<BatchGroup> {
+  const held = await readFolder(importDir, folder);
+  if (!held) return;
+  // The keys below a subfolder start with its path and a slash, which gives
+  // them their place among the folder's own.
+  const entries = [
+    ...held.groups.map((group) => ({ start: group.key, group })),
+    ...held.folders.map((path) => ({ start: `${path}/`, group: null, path })),
+  ].sort((a, b) => byName(a.start, b.start));
+  for (const entry of entries) {
+    if (entry.group) {
+      if (entry.start > after) yield entry.group;
+    } else if (entry.start > after || after.startsWith(entry.start)) {
+      yield* groupsAfter(importDir, after, entry.path);
+    }
+  }
 }
 
 const groupNotFound = () =>
   new ApiError(404, "not_found", "Not in the import folder");
 
+/**
+ * The group a client names by its key, read from the group's own folder. Only
+ * folders that `groupsAfter` enters lead there, so never `..` or a link.
+ */
 async function findGroup(importDir: string, key: string) {
-  const group = (await batchGroups(importDir)).find((g) => g.key === key);
+  let folder = "";
+  let held: Awaited<ReturnType<typeof readFolder>> | undefined;
+  for (const name of key.split("/").slice(0, -1)) {
+    if (name === "" || isHidden(name)) throw groupNotFound();
+    folder = pathIn(folder, name);
+    const info = await lstat(join(importDir, folder)).catch(() => null);
+    held = info?.isDirectory() ? await readFolder(importDir, folder) : null;
+    if (!held) throw groupNotFound();
+  }
+  held ??= await readFolder(importDir, folder);
+  const group = held?.groups.find((g) => g.key === key);
   if (!group) throw groupNotFound();
   return group;
 }
@@ -255,14 +295,23 @@ function proposalOf(
  * title and first author), and a proposal: attach the files to the first
  * match, add a new book, or skip it, when the files are in the library
  * already, the match has a file of their format, or they cannot be read.
+ * Without a `limit`, all of them.
  */
 export async function proposeBatch(
   { db, paths }: Pick<Deps, "db" | "paths">,
   userId: string,
+  { cursor, limit = Infinity }: { cursor?: string; limit?: number },
 ) {
+  const [after] = cursor ? decodeCursor(cursor, ["string"]) : [""];
+  const groups: BatchGroup[] = [];
+  for await (const group of groupsAfter(paths.importDir, after)) {
+    groups.push(group);
+    if (groups.length > limit) break;
+  }
+  const page = toPage(groups, limit, (group) => [group.key]);
   const match = createMatcher(db, userId);
   const items = [];
-  for (const group of await batchGroups(paths.importDir)) {
+  for (const group of page.items) {
     const files = group.files.map((path) => ({
       path,
       format: null as Staged["format"] | null,
@@ -307,7 +356,7 @@ export async function proposeBatch(
       ...proposalOf(db, match, group, read),
     });
   }
-  return items;
+  return { items, nextCursor: page.nextCursor };
 }
 
 /**
