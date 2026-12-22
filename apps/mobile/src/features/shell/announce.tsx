@@ -7,13 +7,14 @@ import {
 } from "react-native";
 
 /**
- * Speaks a message with VoiceOver. iOS only: TalkBack reads a live region
- * itself and would speak it twice.
+ * Speaks a message with the screen reader. The text that shows it must not be
+ * a live region too: TalkBack would speak it twice.
  */
 export function announce(message: string) {
-  if (process.env.EXPO_OS === "ios") {
-    AccessibilityInfo.announceForAccessibility(message);
-  }
+  // Without `queue`, iOS cuts off a message that appeared together with this one.
+  AccessibilityInfo.announceForAccessibilityWithOptions(message, {
+    queue: true,
+  });
 }
 
 /** Speaks a message of the screen when it appears or changes. */

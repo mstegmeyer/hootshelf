@@ -63,9 +63,7 @@ export function Files({
         ))}
       </Rows>
       {ebooks.length > 0 && upload.pending && (
-        <Text style={styles.uploading} accessibilityLiveRegion="polite">
-          {t("ebook.uploading")}
-        </Text>
+        <Text style={styles.uploading}>{t("ebook.uploading")}</Text>
       )}
     </View>
   );

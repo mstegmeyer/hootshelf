@@ -43,9 +43,7 @@ export function ToAddScreen() {
         contentContainerStyle={styles.content}
       >
         {added.count > countBefore && added.message && (
-          <Text style={styles.added} accessibilityLiveRegion="polite">
-            {added.message}
-          </Text>
+          <Text style={styles.added}>{added.message}</Text>
         )}
         {entries.length === 0 ? (
           <NoneBox text={t("toAdd.empty")} />
