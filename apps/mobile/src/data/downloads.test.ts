@@ -11,6 +11,7 @@ import {
   declineDownload,
   decodeJobMeta,
   downloadedFileNames,
+  earlierDownload,
   encodeJobMeta,
   extraTrackFiles,
   fileToOpen,
@@ -843,6 +844,22 @@ describe("a background download's meta", () => {
     expect(
       decodeJobMeta(encodeJobMeta({ ...meta, how: "later" as never })),
     ).toBeNull();
+  });
+
+  test("finds the download an earlier launch left with the system", () => {
+    const jobs = [
+      { id: "f0", meta: "another one" },
+      { id: "f1", meta: encodeJobMeta(meta) },
+    ];
+    expect(earlierDownload(jobs, "f1")).toEqual(meta);
+  });
+
+  test("finds none for another file or an unreadable note", () => {
+    expect(earlierDownload([], "f1")).toBeNull();
+    expect(
+      earlierDownload([{ id: "f2", meta: encodeJobMeta(meta) }], "f2"),
+    ).toBeNull();
+    expect(earlierDownload([{ id: "f1", meta: "" }], "f1")).toBeNull();
   });
 
   test("tells a refused native answer by its status", () => {
