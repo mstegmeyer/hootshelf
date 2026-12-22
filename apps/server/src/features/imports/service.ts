@@ -34,6 +34,7 @@ const sessionTtlMs = 24 * 60 * 60 * 1000;
 const defaultLookupBatch = 10;
 const maxLookupBatch = 25;
 const lookupDelayMs = 200;
+const coversAtOnce = 4;
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -710,23 +711,49 @@ async function storeCoverBestEffort(
   bookId: string,
   coverUrl: string,
 ) {
-  const current = db
-    .select({ coverPath: book.coverPath })
-    .from(book)
-    .where(eq(book.id, bookId))
-    .get();
-  if (current?.coverPath) return;
   try {
     const { bytes } = await downloadCover(catalogues, coverUrl);
+    // Someone may have chosen a cover while this one was on its way.
+    const current = db
+      .select({ coverPath: book.coverPath })
+      .from(book)
+      .where(eq(book.id, bookId))
+      .get();
+    if (current?.coverPath) return;
     await saveCover(db, paths, bookId, bytes);
   } catch (error) {
     console.warn(`Cover for imported book ${bookId} not stored: ${error}`);
   }
 }
 
+async function storeCovers(
+  db: Db,
+  paths: Paths,
+  catalogues: Catalogues,
+  covers: { bookId: string; coverUrl: string }[],
+) {
+  const waiting = covers.values();
+  const storeWaiting = async () => {
+    for (const { bookId, coverUrl } of waiting) {
+      await storeCoverBestEffort(db, paths, catalogues, bookId, coverUrl);
+    }
+  };
+  await Promise.all(Array.from({ length: coversAtOnce }, storeWaiting));
+}
+
+const coverDownloads = new Set<Promise<void>>();
+
+/** Resolves once the imports applied so far have stored their covers. */
+export async function importCoversStored() {
+  await Promise.all(coverDownloads);
+}
+
 /**
  * Applies the user's confirmed row decisions in a single database transaction
- * (never creating copies), removes the preview, then downloads covers for newly created books.
+ * (never creating copies) and removes the preview. The covers of the new books
+ * are downloaded afterwards, without the answer waiting for them: many take
+ * longer than a proxy waits, and the import would look failed (see
+ * `importCoversStored`).
  */
 export async function applyReadingImport(
   { db, paths, clock, config }: Pick<Deps, "db" | "paths" | "clock" | "config">,
@@ -747,9 +774,10 @@ export async function applyReadingImport(
 
   if (coversToFetch.length > 0) {
     const catalogues = resolveCatalogues(db, config.catalogues);
-    for (const { bookId, coverUrl } of coversToFetch) {
-      await storeCoverBestEffort(db, paths, catalogues, bookId, coverUrl);
-    }
+    const download = storeCovers(db, paths, catalogues, coversToFetch).finally(
+      () => coverDownloads.delete(download),
+    );
+    coverDownloads.add(download);
   }
 
   return result;

@@ -201,7 +201,7 @@ export const importsRoutes = createRouter()
       tags: ["Imports"],
       summary: "Apply a reading history import",
       description:
-        "Writes the confirmed books (without copies) and reading entries for the signed-in user in one transaction. Existing reading entries with the same book, status and end date are skipped.",
+        "Writes the confirmed books (without copies) and reading entries for the signed-in user in one transaction. Existing reading entries with the same book, status and end date are skipped. The covers of new books are downloaded after the answer.",
       request: {
         params: ImportParams,
         body: {
