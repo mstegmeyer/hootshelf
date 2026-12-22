@@ -1,9 +1,10 @@
-import { type RefObject, useEffect } from "react";
-import { backMs, forwardMs, type Loaded } from "./player";
-
-export function mediaSessionOf() {
-  return "mediaSession" in navigator ? navigator.mediaSession : undefined;
-}
+import { useEffect } from "react";
+import {
+  backMs,
+  forwardMs,
+  type PlayerController,
+  type PlayerState,
+} from "./player-controller";
 
 /** Converts Media Session `seekto` details (in seconds) into player milliseconds. */
 export function seekTimeToMs(
@@ -56,34 +57,27 @@ export function syncPositionState(
 
 /** The media keys and the system's now-playing display. */
 export function useMediaSession(
-  loaded: Loaded | null,
-  chapterTitle: string | undefined,
-  chapterIndex: number | undefined,
-  isPlaying: boolean,
-  rate: number,
-  latest: RefObject<{
-    play(): void;
-    pause(): void;
-    seek(time: number): void;
-    jumpToChapter(index: number): void;
-  }>,
-  timeRef: RefObject<number>,
+  player: PlayerController,
+  { loaded, chapterIndex, isPlaying, rate }: PlayerState,
 ) {
   const book = loaded?.book;
   const chapters = loaded?.line.chapters;
   const duration = loaded?.line.duration;
   const bookId = book?.id;
+  const chapterTitle =
+    loaded && chapterIndex !== undefined
+      ? (loaded.line.chapters[chapterIndex]?.title ?? "")
+      : undefined;
 
   useEffect(() => {
     if (!bookId || !("mediaSession" in navigator)) return;
     const { mediaSession } = navigator;
-    const move = (ms: number) => latest.current.seek(timeRef.current + ms);
     const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
-      ["play", () => latest.current.play()],
-      ["pause", () => latest.current.pause()],
-      ["seekbackward", () => move(-backMs)],
-      ["seekforward", () => move(forwardMs)],
-      ["seekto", (details) => latest.current.seek(seekTimeToMs(details))],
+      ["play", () => player.play()],
+      ["pause", () => player.pause()],
+      ["seekbackward", () => player.skip(-backMs)],
+      ["seekforward", () => player.skip(forwardMs)],
+      ["seekto", (details) => player.seek(seekTimeToMs(details))],
     ];
     for (const [action, handler] of handlers) {
       mediaSession.setActionHandler(action, handler);
@@ -97,7 +91,7 @@ export function useMediaSession(
         mediaSession.setPositionState?.();
       } catch {}
     };
-  }, [bookId, latest, timeRef]);
+  }, [bookId, player]);
 
   useEffect(() => {
     if (!book || !chapters || !("mediaSession" in navigator)) return;
@@ -107,11 +101,11 @@ export function useMediaSession(
       const target =
         direction === 1
           ? here + 1
-          : timeRef.current - (chapters[here]?.start ?? 0) > 3000
+          : player.time.get() - (chapters[here]?.start ?? 0) > 3000
             ? here
             : here - 1;
       if (target >= 0 && target < chapters.length) {
-        latest.current.jumpToChapter(target);
+        player.jumpToChapter(target);
       }
     };
     mediaSession.setActionHandler("previoustrack", step(-1));
@@ -120,7 +114,7 @@ export function useMediaSession(
       mediaSession.setActionHandler("previoustrack", null);
       mediaSession.setActionHandler("nexttrack", null);
     };
-  }, [book, chapters, chapterIndex, latest, timeRef]);
+  }, [book, chapters, chapterIndex, player]);
 
   useEffect(() => {
     if (!book || !("mediaSession" in navigator)) return;
@@ -139,7 +133,12 @@ export function useMediaSession(
     if (!bookId || !("mediaSession" in navigator)) return;
     navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
     if (duration !== undefined) {
-      syncPositionState(mediaSessionOf(), duration, timeRef.current, rate);
+      syncPositionState(
+        navigator.mediaSession,
+        duration,
+        player.time.get(),
+        rate,
+      );
     }
-  }, [bookId, duration, isPlaying, rate, timeRef]);
+  }, [bookId, duration, isPlaying, rate, player]);
 }

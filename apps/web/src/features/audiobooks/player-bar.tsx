@@ -34,15 +34,10 @@ import { BookCover } from "../books/book-cover";
 import { DateDialog } from "../reading/date-dialog";
 import { myReadingQuery } from "../reading/queries";
 import { ChapterList, useChapterName } from "./chapter-list";
-import {
-  backMs,
-  forwardMs,
-  type PlayerBook,
-  speeds,
-  usePlayer,
-  usePlayerTime,
-} from "./player";
+import { usePlayer, usePlayerTime } from "./player";
+import { backMs, forwardMs, speeds } from "./player-controller";
 import { seekKeyTarget } from "./seek-keys";
+import type { PlayerBook } from "./tracking";
 
 const iconButton =
   "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-sidebar md:size-10";

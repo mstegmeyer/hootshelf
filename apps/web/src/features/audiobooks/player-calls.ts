@@ -1,0 +1,92 @@
+import { MutationObserver, type QueryClient } from "@tanstack/react-query";
+import { api, unwrap } from "../../lib/api";
+import { bookQuery } from "../books/queries";
+import { myReadingQuery, refreshReading } from "../reading/queries";
+import { ignoreUnlessUnauthorized } from "../reading/tracking";
+import { audiobookQuery, positionQuery } from "./queries";
+import type { placeBody } from "./tracking";
+
+/** Sent with `keepalive` so that it still goes out when the page is closing. */
+const lasting = { init: { keepalive: true } };
+
+const fresh = { staleTime: 0 };
+
+/** What the player asks of the server and tells it. */
+export function playerCalls(queryClient: QueryClient) {
+  // Mutations, so that an expired session leads to the sign-in page and what
+  // is saved offline goes out once there is a connection again.
+  const place = new MutationObserver(queryClient, {
+    mutationFn: async ({
+      fileId,
+      body,
+    }: {
+      fileId: string;
+      body: ReturnType<typeof placeBody>;
+    }) => {
+      try {
+        const position = await unwrap(
+          api.reading.positions[":fileId"].$put(
+            { param: { fileId }, json: body },
+            lasting,
+          ),
+        );
+        queryClient.setQueryData(positionQuery(fileId).queryKey, position);
+        return position;
+      } catch (error) {
+        ignoreUnlessUnauthorized(error);
+      }
+    },
+  });
+
+  const progress = new MutationObserver(queryClient, {
+    mutationFn: async ({
+      bookId,
+      date,
+      time,
+      id,
+    }: {
+      bookId: string;
+      date: string;
+      time: number;
+      id: string;
+    }) => {
+      try {
+        await unwrap(
+          api.reading.books[":bookId"].progress.$post(
+            {
+              param: { bookId },
+              json: { date, time, id, automatic: true },
+            },
+            lasting,
+          ),
+        );
+      } catch (error) {
+        // A refusal is expected, for example after the status changed.
+        ignoreUnlessUnauthorized(error);
+      }
+      void refreshReading(queryClient);
+    },
+  });
+
+  return {
+    book: (bookId: string) => queryClient.fetchQuery(bookQuery(bookId)),
+    audiobook: (fileId: string) =>
+      queryClient.fetchQuery({ ...audiobookQuery(fileId), ...fresh }),
+    place: (fileId: string, options?: { retry: false }) =>
+      queryClient.fetchQuery({
+        ...positionQuery(fileId),
+        ...fresh,
+        ...options,
+      }),
+    reading: (bookId: string) =>
+      queryClient.fetchQuery({ ...myReadingQuery(bookId), ...fresh }),
+    /** The status as the app knows it, without asking. */
+    knownStatus: (bookId: string) =>
+      queryClient.getQueryData(myReadingQuery(bookId).queryKey)?.current
+        ?.status,
+    savePlace: place.mutate,
+    logProgress: progress.mutate,
+  };
+}
+
+export type PlayerCalls = ReturnType<typeof playerCalls>;
