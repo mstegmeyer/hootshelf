@@ -223,6 +223,8 @@ export function cancelDownload(fileId: string) {
   const transfer = transfers.get(fileId);
   if (!transfer) return;
   stop(transfer);
+  // Also one of an earlier launch that the transfer has not taken up yet.
+  cancelBackgroundJob(fileId);
   if (findDownload(localDb, fileId) === null) {
     declineDownload(localDb, transfer.file);
   }
@@ -494,6 +496,10 @@ async function transferAudiobook(
       audiobook.tracks,
       await entriesWithHashes(entries),
     );
+    if (generation !== started || transfer.controller.signal.aborted) {
+      deletePart = !transfer.again;
+      return "cancelled";
+    }
     if (incomplete.length > 0) return "refused";
     // An open player keeps its copy; the next pass after it closed renames the part folder into place.
     if (held.has(file.fileId)) {

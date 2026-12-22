@@ -33,6 +33,8 @@ const phone = vi.hoisted(() => ({
   db: undefined as unknown as LocalDb,
   session: undefined as unknown as SessionStore<{ id: string }>,
   network: "WIFI",
+  /** Holds back the check of a track while it is set. */
+  checking: undefined as Promise<void> | undefined,
   /** What goes on without the app, as in `Downloader.swift`: its downloads and what JavaScript noted with each. */
   tasks: [] as Task[],
   notes: new Map<string, string>(),
@@ -118,6 +120,7 @@ vi.mock("expo-file-system", async () => {
     }
     async digest() {
       const bytes = fs.readFileSync(this.path);
+      await phone.checking;
       return createHash("sha256").update(bytes).digest("hex");
     }
   }
@@ -168,7 +171,7 @@ async function launch() {
   files = await import("./files.ts");
 }
 
-/** Until the app waits for the system or for the network. */
+/** Until the app waits for the system, for the network or for a held check. */
 const settled = () => new Promise((resolve) => setImmediate(resolve));
 
 /** An audiobook of two tracks that the signed-in person is reading. */
@@ -251,6 +254,7 @@ async function setup() {
 beforeEach(async () => {
   phone.folder = mkdtempSync(join(tmpdir(), "hootshelf-phone-"));
   phone.network = "WIFI";
+  phone.checking = undefined;
   phone.tasks = [];
   phone.notes.clear();
   await launch();
@@ -362,6 +366,37 @@ test("a download waiting for its session does not go on for someone else", async
   phone.session.signedIn("http://server.test", "token", { id: "someone else" });
   await settled();
   expect(phone.tasks).toEqual([]);
+});
+
+test("cancelling while the tracks of an earlier launch are checked stops the download for good", async () => {
+  const h = await setup();
+  await h.start("hand");
+  await h.arrive(1);
+  await launch();
+  const check = Promise.withResolvers<void>();
+  phone.checking = check.promise;
+  await h.start("auto");
+
+  files.cancelDownload(h.fileId);
+  check.resolve();
+  await settled();
+  await h.start("auto");
+  await h.arrive();
+  expect(h.fetched).toEqual(["0"]);
+  expect(h.onPhone()).toBe("declined");
+});
+
+test("cancelling while the arrived tracks are checked stops the download for good", async () => {
+  const h = await setup();
+  await h.start("hand");
+  const check = Promise.withResolvers<void>();
+  phone.checking = check.promise;
+  await h.arrive();
+
+  files.cancelDownload(h.fileId);
+  check.resolve();
+  await settled();
+  expect(h.onPhone()).toBe("declined");
 });
 
 test("cancelling right after the switch for mobile data stops the download for good", async () => {
