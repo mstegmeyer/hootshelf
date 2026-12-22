@@ -524,9 +524,16 @@ describe("sync", () => {
     });
   });
 
+  it("sends the tables of format 7 as format 8", async () => {
+    const { addBook, pull } = await setup();
+    await addBook({ ...dune, copy: {} });
+    const before = await pull(undefined, 7);
+    expect(await pull(undefined, 8)).toEqual({ ...before, format: 8 });
+  });
+
   it("refuses formats 1, 2 and any other format it does not know", async () => {
     const { call } = await setup();
-    for (const format of [1, 2, 8]) {
+    for (const format of [1, 2, 9]) {
       const res = await call("/sync/pull", "POST", { format });
       expect(res.status, `format ${format}`).toBe(400);
       expect(res.body).toMatchObject({

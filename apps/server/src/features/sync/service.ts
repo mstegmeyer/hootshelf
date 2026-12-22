@@ -194,6 +194,21 @@ const format6: Projection = {
   ]),
 };
 
+const format7: Projection = {
+  ...format6,
+  loan: exported(loan, [
+    "id",
+    "direction",
+    "bookId",
+    "copyId",
+    "contactId",
+    "startedOn",
+    "endedOn",
+    "dueOn",
+    "note",
+  ]),
+};
+
 export const formats: Record<number, Projection> = {
   3: format3,
   // Adds the reading's rating and note.
@@ -203,20 +218,11 @@ export const formats: Record<number, Projection> = {
   // Adds yearly reading goals.
   6: format6,
   // Adds the loan's due day.
-  7: {
-    ...format6,
-    loan: exported(loan, [
-      "id",
-      "direction",
-      "bookId",
-      "copyId",
-      "contactId",
-      "startedOn",
-      "endedOn",
-      "dueOn",
-      "note",
-    ]),
-  },
+  7: format7,
+  // The same tables. It tells apps that `POST /books/remove` knows `only`: a
+  // server from before ignores it and removes everything the books have, so
+  // apps that rely on it ask for 8 and send such a server nothing.
+  8: format7,
 };
 
 const hidden = <T extends SQLiteTable>(

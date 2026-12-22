@@ -354,13 +354,13 @@ async function outcomeOf(res: Answer, change: QueuedChange) {
 
 /**
  * The titles of the books a removal left in the library, by the server's
- * answer. An older server does not say, which counts as none.
+ * answer.
  */
 async function titlesStaying(res: Answer, change: QueuedChange) {
   if (change.kind !== "remove" || !res.ok) return [];
   const { refs } = change;
   const body = (await res.json().catch(() => undefined)) as
-    | { inLibrary?: string[] }
+    | { inLibrary: string[] }
     | undefined;
   return (body?.inLibrary ?? []).map((id) =>
     id === refs.bookId ? refs.title : undefined,
@@ -408,18 +408,14 @@ async function checkInstance(
   const { info } = checked;
   // Servers from before the phone app do not list sync formats at all.
   const formats: unknown = info?.syncFormats;
-  if (!Array.isArray(formats) || !formats.includes(syncFormat)) {
+  if (!info || !Array.isArray(formats) || !formats.includes(syncFormat)) {
     instanceCache.delete(db);
     const newer = Array.isArray(formats) && formats.some((f) => f > syncFormat);
     const update = newer ? "app" : "server";
     remember(db, { update });
     return { status: "unsupported", update };
   }
-  // Servers from before the buy link do not report it, and servers from
-  // before `capabilities` report it only at the top level.
-  const topLevel = info as { buyLink?: boolean } | undefined;
-  const buyLink = info?.capabilities?.buyLink ?? topLevel?.buyLink === true;
-  remember(db, { update: null, buyLink });
+  remember(db, { update: null, buyLink: info.capabilities.buyLink });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,
     fetch: server.fetch,
