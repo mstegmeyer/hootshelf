@@ -9,6 +9,7 @@ import {
 } from "expo/config-plugins";
 import de from "../../../../packages/locales/src/de/widget.ts";
 import en from "../../../../packages/locales/src/en/widget.ts";
+import { appTarget, setBuildSettings } from "../../plugins/extension-target.ts";
 import { type Colors, darkColors, lightColors } from "../../src/theme.ts";
 
 // The home-screen widget's texts and colours, which the system shows before
@@ -217,6 +218,7 @@ const withHomeWidgetIOS: ConfigPlugin = (config) => {
     const project = config.modResults;
     if (project.pbxTargetByName(extensionName)) return config;
 
+    const app = appTarget(project, extensionName);
     const extensionId = `${bundleId}.widget`;
     const version = config.version ?? "0.0.0";
     const buildNumber = config.ios?.buildNumber ?? "1";
@@ -237,13 +239,10 @@ const withHomeWidgetIOS: ConfigPlugin = (config) => {
       extensionName,
       extensionId,
     );
-    const mainTarget = project.getFirstTarget();
-    if (mainTarget?.uuid) {
-      const objects = project.hash.project.objects;
-      objects.PBXTargetDependency ??= {};
-      objects.PBXContainerItemProxy ??= {};
-      project.addTargetDependency(mainTarget.uuid, [target.uuid]);
-    }
+    const objects = project.hash.project.objects;
+    objects.PBXTargetDependency ??= {};
+    objects.PBXContainerItemProxy ??= {};
+    project.addTargetDependency(app, [target.uuid]);
     project.addBuildPhase(
       sources,
       "PBXSourcesBuildPhase",
@@ -263,33 +262,22 @@ const withHomeWidgetIOS: ConfigPlugin = (config) => {
       target.uuid,
     );
 
-    const configurations = project.pbxXCBuildConfigurationSection();
-    const configList =
-      project.pbxXCConfigurationList()[
-        target.pbxNativeTarget.buildConfigurationList
-      ];
-    for (const { value } of (configList?.buildConfigurations ?? []) as {
-      value: string;
-    }[]) {
-      const entry = configurations[value];
-      if (!entry?.buildSettings) continue;
-      Object.assign(entry.buildSettings, {
-        INFOPLIST_FILE: `"${extensionName}/Info.plist"`,
-        CODE_SIGN_ENTITLEMENTS: `"${extensionName}/${extensionName}.entitlements"`,
-        PRODUCT_BUNDLE_IDENTIFIER: `"${extensionId}"`,
-        MARKETING_VERSION: `"${version}"`,
-        CURRENT_PROJECT_VERSION: `"${buildNumber}"`,
-        SWIFT_VERSION: "5.0",
-        TARGETED_DEVICE_FAMILY: '"1,2"',
-        IPHONEOS_DEPLOYMENT_TARGET: "17.0",
-        LD_RUNPATH_SEARCH_PATHS: `"$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"`,
-        GENERATE_INFOPLIST_FILE: "NO",
-        SKIP_INSTALL: "YES",
-        APPLICATION_EXTENSION_API_ONLY: "YES",
-        CODE_SIGN_STYLE: "Automatic",
-        ...(teamId ? { DEVELOPMENT_TEAM: teamId } : {}),
-      });
-    }
+    setBuildSettings(project, extensionName, target, {
+      INFOPLIST_FILE: `"${extensionName}/Info.plist"`,
+      CODE_SIGN_ENTITLEMENTS: `"${extensionName}/${extensionName}.entitlements"`,
+      PRODUCT_BUNDLE_IDENTIFIER: `"${extensionId}"`,
+      MARKETING_VERSION: `"${version}"`,
+      CURRENT_PROJECT_VERSION: `"${buildNumber}"`,
+      SWIFT_VERSION: "5.0",
+      TARGETED_DEVICE_FAMILY: '"1,2"',
+      IPHONEOS_DEPLOYMENT_TARGET: "17.0",
+      LD_RUNPATH_SEARCH_PATHS: `"$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"`,
+      GENERATE_INFOPLIST_FILE: "NO",
+      SKIP_INSTALL: "YES",
+      APPLICATION_EXTENSION_API_ONLY: "YES",
+      CODE_SIGN_STYLE: "Automatic",
+      ...(teamId ? { DEVELOPMENT_TEAM: teamId } : {}),
+    });
     return config;
   });
 };

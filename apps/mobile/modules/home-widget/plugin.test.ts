@@ -1,11 +1,17 @@
 import { readFileSync } from "node:fs";
+import type { ExportedConfig, XcodeProject } from "expo/config-plugins";
 import { describe, expect, test } from "vitest";
+import {
+  sampleXcodeProject,
+  settingsWith,
+} from "../../plugins/sample-xcode-project.ts";
 import { lightColors } from "../../src/theme.ts";
 import {
   androidStrings,
   moduleResources,
   widgetTexts,
   widgetThemeSwift,
+  withHomeWidget,
 } from "./plugin.ts";
 
 describe("the widget's native texts", () => {
@@ -74,5 +80,65 @@ describe("the widget's native texts", () => {
       // After changing a text or colour, write moduleResources() to the files.
       expect(readFileSync(file, "utf8"), path).toBe(content);
     }
+  });
+});
+
+describe("the widget's target", () => {
+  /** What prebuild does to the Xcode project. */
+  const addWidget = async (project: XcodeProject) => {
+    const config: ExportedConfig = withHomeWidget({
+      name: "Sample",
+      slug: "sample",
+      version: "1.2.3",
+      ios: { bundleIdentifier: "a.b", appleTeamId: "TEAM" },
+    });
+    await config.mods?.ios?.xcodeproj?.({
+      ...config,
+      modResults: project,
+      modRawConfig: config,
+      modRequest: {
+        projectRoot: "",
+        platformProjectRoot: "",
+        platform: "ios",
+        modName: "xcodeproj",
+        introspect: false,
+      },
+    });
+  };
+
+  test("is added with its build settings", async () => {
+    const project = sampleXcodeProject();
+    await addWidget(project);
+    const added = settingsWith(project, "INFOPLIST_FILE");
+    expect(added).toHaveLength(2);
+    for (const settings of added) {
+      expect(settings).toMatchObject({
+        INFOPLIST_FILE: `"HootshelfWidget/Info.plist"`,
+        PRODUCT_BUNDLE_IDENTIFIER: `"a.b.widget"`,
+        MARKETING_VERSION: `"1.2.3"`,
+        DEVELOPMENT_TEAM: "TEAM",
+      });
+    }
+  });
+
+  test("stops the build without an app target", async () => {
+    const project = sampleXcodeProject({ withApp: false });
+    await expect(addWidget(project)).rejects.toThrow(
+      "HootshelfWidget: the Xcode project's first target is not an app",
+    );
+  });
+
+  test("stops the build without build configurations", async () => {
+    const project = sampleXcodeProject();
+    project.pbxXCConfigurationList = () => ({});
+    await expect(addWidget(project)).rejects.toThrow(
+      "HootshelfWidget has no build configurations",
+    );
+  });
+
+  test("stops the build without build settings", async () => {
+    const project = sampleXcodeProject();
+    project.pbxXCBuildConfigurationSection = () => ({});
+    await expect(addWidget(project)).rejects.toThrow("has no settings");
   });
 });
