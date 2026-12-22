@@ -17,8 +17,10 @@ on:
       - .github/workflows/ios.yml
   pull_request:
 
+# On main one build runs and only the newest commit waits for it: GitHub has few
+# macOS runners to give, and a build for each commit would queue for hours.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
