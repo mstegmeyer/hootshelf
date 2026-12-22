@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, LoaderCircle, RefreshCw, Undo2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
@@ -68,14 +68,20 @@ export function ImportPage() {
   useDocumentTitle(t("title"));
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
-  const items = useQuery(batchQuery);
+  const items = useInfiniteQuery(batchQuery);
+  const { hasNextPage, isFetching, isError, fetchNextPage } = items;
   const [chosen, setChosen] = useState(new Map<string, Option>());
   const [fetched, setFetched] = useState(new Map<string, Fetched>());
   const [run, setRun] = useState<Run>({ state: "choosing" });
   const [error, setError] = useState<Error | null>(null);
   const stop = useRef(false);
 
-  const list = items.data ?? [];
+  // The start takes the whole folder, so its pages follow by themselves.
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !isError) void fetchNextPage();
+  }, [hasNextPage, isFetching, isError, fetchNextPage]);
+
+  const list = items.data?.pages.flatMap((page) => page.items) ?? [];
   const choices = choicesOf(
     list,
     chosen,
@@ -87,7 +93,7 @@ export function ImportPage() {
     setFetched(new Map());
     setRun({ state: "choosing" });
     setError(null);
-    void items.refetch();
+    void queryClient.resetQueries({ queryKey: batchQuery.queryKey });
   };
 
   const start = async (choices: Choice[]) => {
@@ -149,7 +155,7 @@ export function ImportPage() {
           run.state === "choosing" ? (
             list.length > 0 && (
               <Button
-                disabled={choices.length === 0}
+                disabled={choices.length === 0 || hasNextPage}
                 onClick={() => void start(choices)}
               >
                 {t("start", { count: choices.length })}
@@ -163,7 +169,7 @@ export function ImportPage() {
         }
       />
       {run.state === "choosing" ? (
-        items.isError ? (
+        isError ? (
           <QueryError error={items.error} onRetry={checkAgain} />
         ) : items.isPending ? (
           <p className="text-ink-muted text-sm">{t("reading")}</p>
@@ -181,6 +187,9 @@ export function ImportPage() {
           </EmptyState>
         ) : (
           <>
+            {hasNextPage && (
+              <p className="mb-3 text-ink-muted text-sm">{t("reading")}</p>
+            )}
             <ul className="overflow-hidden rounded-xl border border-border bg-surface">
               {list.map((item) => (
                 <ItemRow
@@ -211,7 +220,7 @@ export function ImportPage() {
                 </span>
               )}
               <Button
-                disabled={choices.length === 0}
+                disabled={choices.length === 0 || hasNextPage}
                 onClick={() => void start(choices)}
               >
                 {t("start", { count: choices.length })}
