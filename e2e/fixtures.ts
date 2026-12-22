@@ -99,6 +99,7 @@ export const test = base.extend<{
   instanceEnv: Record<string, string>;
   breaksPolicy: boolean;
   policyViolations: string[];
+  noRouterReload: undefined;
 }>({
   instanceEnv: [{}, { option: true }],
   instance: async ({ instanceEnv }, use) => {
@@ -127,6 +128,25 @@ export const test = base.extend<{
       browser.off("context", watch);
       if (breaksPolicy) expect(violations).not.toEqual([]);
       else expect(violations).toEqual([]);
+    },
+    { auto: true },
+  ],
+  // The router reloads a page once when loading its code fails, and marks that
+  // in the tab. WebKit fails the code still loading when a test moves on with
+  // `goto`, and the reload would then win over the new address.
+  noRouterReload: [
+    async ({ browser }, use) => {
+      const markReloaded = (context: BrowserContext) =>
+        context.addInitScript(() => {
+          if (origin !== "null")
+            sessionStorage.setItem(
+              "tanstack_router_reload:Importing a module script failed.",
+              "1",
+            );
+        });
+      browser.on("context", markReloaded);
+      await use(undefined);
+      browser.off("context", markReloaded);
     },
     { auto: true },
   ],
