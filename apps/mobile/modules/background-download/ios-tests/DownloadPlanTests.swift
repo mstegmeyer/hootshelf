@@ -9,13 +9,14 @@ final class DownloadPlanTests: XCTestCase {
     _ id: Int,
     _ destination: String,
     job: String = "book",
+    cellular: Bool = true,
     state: URLSessionTask.State = .running
   ) -> SessionTask {
-    SessionTask(id: id, job: job, destination: destination, state: state)
+    SessionTask(id: id, job: job, destination: destination, cellular: cellular, state: state)
   }
 
-  private func plan(_ tasks: [SessionTask]) -> DownloadPlan {
-    planDownload(job: "book", destinations: tracks, tasks: tasks)
+  private func plan(_ tasks: [SessionTask], cellular: Bool = true) -> DownloadPlan {
+    planDownload(job: "book", destinations: tracks, cellular: cellular, tasks: tasks)
   }
 
   func testStartsEveryFileWhenNothingRuns() {
@@ -40,6 +41,17 @@ final class DownloadPlanTests: XCTestCase {
     XCTAssertEqual(
       plan([task(11, tracks[0]), task(12, tracks[1]), task(13, tracks[2]), task(14, "/part/3.mp3")]),
       DownloadPlan(keep: [11: 0, 12: 1, 13: 2], cancel: [14])
+    )
+  }
+
+  func testStartsATaskWithAnotherLimitAgain() {
+    XCTAssertEqual(
+      plan([task(11, tracks[0], cellular: false), task(12, tracks[1])], cellular: true),
+      DownloadPlan(keep: [12: 1], start: [0, 2], cancel: [11])
+    )
+    XCTAssertEqual(
+      plan([task(11, tracks[0], cellular: false), task(12, tracks[1])], cellular: false),
+      DownloadPlan(keep: [11: 0], start: [1, 2], cancel: [12])
     )
   }
 

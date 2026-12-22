@@ -103,6 +103,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
           let plan = planDownload(
             job: id,
             destinations: requests.map(\.destination.path),
+            cellular: cellular,
             tasks: tasks.compactMap(Self.sessionTask)
           )
           for task in tasks {
@@ -201,6 +202,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
       id: task.taskIdentifier,
       job: description.id,
       destination: description.destination.path,
+      cellular: task.originalRequest?.allowsCellularAccess ?? true,
       state: task.state
     )
   }
