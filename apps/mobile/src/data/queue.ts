@@ -1133,7 +1133,8 @@ export function returnLoan(
 /**
  * Corrects the person, dates, due day and note of a loan, active or returned,
  * as the web's "Edit loan"; it reopens a returned loan only for an
- * `endedOn` of null (`reopenLoan`).
+ * `endedOn` of null (`reopenLoan`). Only what differs from the copy is queued,
+ * so that the rest stays as others have changed it meanwhile.
  */
 export function editLoan(
   db: LocalDb,
@@ -1159,7 +1160,11 @@ export function editLoan(
   enqueue(db, actor, (tx) => {
     const found = tx
       .select({
+        contactId: loan.contactId,
+        startedOn: loan.startedOn,
         endedOn: loan.endedOn,
+        dueOn: loan.dueOn,
+        note: loan.note,
         copyId: loan.copyId,
         bookId: book.id,
         title: book.title,
@@ -1179,7 +1184,7 @@ export function editLoan(
     if (input.dueOn !== null && input.dueOn < input.startedOn) {
       throw new LocalRefusal("due_before_start");
     }
-    let person: ContactInput;
+    let person: ContactInput | undefined;
     let contactName: string;
     if ("id" in input.contact) {
       const known = tx
@@ -1188,10 +1193,12 @@ export function editLoan(
         .where(eq(contact.id, input.contact.id))
         .get();
       if (!known) throw new LocalRefusal("not_found");
-      // The server may never have seen that id; it finds the person by name.
-      person = isUnconfirmedContact(tx, known.id)
-        ? { name: known.name }
-        : { id: known.id };
+      if (known.id !== found.contactId) {
+        // The server may never have seen that id; it finds the person by name.
+        person = isUnconfirmedContact(tx, known.id)
+          ? { name: known.name }
+          : { id: known.id };
+      }
       contactName = known.name;
     } else {
       contactName = name ?? "";
@@ -1201,19 +1208,21 @@ export function editLoan(
       kind: "editLoan",
       intent: {
         loanId: input.loanId,
-        contact: person,
-        startedOn: input.startedOn,
-        ...(endedOn === undefined ? {} : { endedOn }),
-        dueOn: input.dueOn,
-        note,
+        ...(person && { contact: person }),
+        ...(input.startedOn !== found.startedOn && {
+          startedOn: input.startedOn,
+        }),
+        ...(endedOn !== undefined && endedOn !== found.endedOn && { endedOn }),
+        ...(input.dueOn !== found.dueOn && { dueOn: input.dueOn }),
+        ...(note !== found.note && { note }),
       },
-      tables: "name" in person ? ["loan", "contact"] : ["loan"],
+      tables: person && "name" in person ? ["loan", "contact"] : ["loan"],
       refs: {
         bookId: found.bookId,
         title: found.title,
         loanId: input.loanId,
         contactName,
-        ...("name" in person ? { contactId: actor.newId() } : {}),
+        ...(person && "name" in person ? { contactId: actor.newId() } : {}),
       },
       // The lend that made the loan, or the change of it this one follows.
       dependsOn: lastWaiting(

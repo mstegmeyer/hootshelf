@@ -253,7 +253,7 @@ function send(
       // As for a lend: the person's id may still be one the server never saw.
       const { loanId, contact, ...rest } = change.intent;
       const person =
-        "id" in contact && isUnconfirmedContact(db, contact.id)
+        contact && "id" in contact && isUnconfirmedContact(db, contact.id)
           ? { name: change.refs.contactName }
           : contact;
       return api.loans[":id"].$patch({

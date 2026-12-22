@@ -385,31 +385,23 @@ function applyLend(db: LocalDb, { intent, refs }: Of<"lend">) {
  * start, and a person named the way lending names them.
  */
 function applyEditLoan(db: LocalDb, { intent, refs }: Of<"editLoan">) {
-  const found = db
-    .select({ endedOn: loan.endedOn, copyId: loan.copyId })
-    .from(loan)
-    .where(eq(loan.id, intent.loanId))
-    .get();
+  const found = db.select().from(loan).where(eq(loan.id, intent.loanId)).get();
   if (!found) return;
-  const endedOn = intent.endedOn === undefined ? found.endedOn : intent.endedOn;
+  const { startedOn, endedOn, dueOn, note } = { ...found, ...intent };
   const reopens = found.endedOn !== null && endedOn === null;
   if (reopens && found.copyId && activeLoan(db, found.copyId)) return;
   if (
-    (endedOn !== null && endedOn < intent.startedOn) ||
-    (intent.dueOn !== null && intent.dueOn < intent.startedOn)
+    (endedOn !== null && endedOn < startedOn) ||
+    (dueOn !== null && dueOn < startedOn)
   ) {
     return;
   }
-  const contactId = lendContact(db, intent.contact, refs.contactId);
+  const contactId = intent.contact
+    ? lendContact(db, intent.contact, refs.contactId)
+    : found.contactId;
   if (!contactId) return;
   db.update(loan)
-    .set({
-      contactId,
-      startedOn: intent.startedOn,
-      endedOn,
-      dueOn: intent.dueOn,
-      note: intent.note,
-    })
+    .set({ contactId, startedOn, endedOn, dueOn, note })
     .where(eq(loan.id, intent.loanId))
     .run();
 }
