@@ -1,3 +1,24 @@
+export { copyDetails, getBook } from "./detail.ts";
+export {
+  coverUrls,
+  type LibraryFilters,
+  type LibrarySort,
+  type LibrarySource,
+  libraryColumns,
+  libraryFacets,
+  libraryItems,
+  librarySort,
+  librarySummary,
+  libraryWhere,
+  maxSuggestions,
+  orderBy,
+  type Sort,
+  type SortKey,
+  searchCondition,
+  sortKeys,
+  suggestBooks,
+} from "./library.ts";
+export { loadLocations, pathsOf, withDescendants } from "./locations.ts";
 export {
   finishedInMonth,
   listMembers,

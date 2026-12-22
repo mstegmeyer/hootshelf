@@ -9,18 +9,12 @@ import type { Db } from "../../db/client.ts";
 import { book } from "../../db/schema.ts";
 import { downloadCover } from "../metadata/service.ts";
 
+export { coverUrls } from "@hootshelf/queries";
+
 export type CoverSize = "full" | "thumb";
 
 const fileName = (coverPath: string, size: CoverSize) =>
   size === "full" ? coverPath : coverPath.replace(/\.jpg$/, "-thumb.jpg");
-
-export const coverUrls = (bookId: string, coverPath: string | null) =>
-  coverPath
-    ? {
-        coverUrl: `/api/v1/books/${bookId}/cover?v=${coverPath}`,
-        thumbnailUrl: `/api/v1/books/${bookId}/cover?size=thumb&v=${coverPath}`,
-      }
-    : { coverUrl: null, thumbnailUrl: null };
 
 /**
  * Stores an uploaded image as the book's cover, re-encoded as JPEG, together

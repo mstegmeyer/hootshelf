@@ -15,10 +15,6 @@ import {
 export type FileFormat = (typeof ebookFormats)[number];
 export type AnyFileFormat = (typeof fileFormats)[number];
 
-/** Where an e-book's bytes are served; an audiobook has none, only tracks. */
-export const fileUrl = (file: { id: string; format: string }) =>
-  file.format === "audio" ? null : `/api/v1/files/${file.id}`;
-
 /** The SHA-256 and size of a file, read as a stream. */
 export async function hashFile(path: string) {
   const hash = createHash("sha256");
