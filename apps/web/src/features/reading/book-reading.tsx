@@ -135,8 +135,10 @@ export function YourReading({ book }: { book: BookDetail }) {
 
   if (!data) return null;
   const pending = change.isPending || finish.isPending;
+  // A second change waits for nothing to be saving; the controls stay enabled
+  // so that the keyboard focus stays on them.
   const choose = (status: Status) => {
-    if (status === current?.status) return;
+    if (pending || status === current?.status) return;
     if (status === "read") {
       change.reset();
       finish.mutate({ book, before: current });
@@ -159,8 +161,9 @@ export function YourReading({ book }: { book: BookDetail }) {
           <ClearStatus
             current={current}
             book={book}
-            disabled={pending}
-            onClear={() => change.mutate(null)}
+            onClear={() => {
+              if (!pending) change.mutate(null);
+            }}
           />
         )}
       </div>
@@ -184,8 +187,7 @@ export function YourReading({ book }: { book: BookDetail }) {
                 <span className={selected ? undefined : "sr-only"}>{name}</span>
               </>
             ),
-            disabled:
-              pending || (status === "abandoned" && current?.status === "read"),
+            disabled: status === "abandoned" && current?.status === "read",
           };
         })}
         value={current?.status}
@@ -206,7 +208,6 @@ export function YourReading({ book }: { book: BookDetail }) {
             finish={
               <Button
                 variant="secondary"
-                disabled={pending}
                 onClick={() => choose("read")}
                 className="h-[38px] flex-[1_1_100px]"
               >
@@ -226,12 +227,10 @@ export function YourReading({ book }: { book: BookDetail }) {
 function ClearStatus({
   current,
   book,
-  disabled,
   onClear,
 }: {
   current: CurrentReading;
   book: BookDetail;
-  disabled: boolean;
   onClear: () => void;
 }) {
   const { t } = useTranslation("reading");
@@ -244,7 +243,6 @@ function ClearStatus({
   const button = (onClick?: () => void) => (
     <button
       type="button"
-      disabled={disabled}
       onClick={onClick}
       className="h-11 cursor-pointer pl-4 font-semibold text-accent text-sm hover:text-accent-hover md:h-7 md:pl-0 md:text-[13px]"
     >
