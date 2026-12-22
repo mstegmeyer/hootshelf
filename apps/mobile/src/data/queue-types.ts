@@ -92,16 +92,17 @@ export type Intents = {
   } & ApiBodies["lend"];
   return: { loanId: string; endedOn: string } & ApiBodies["return"];
   /**
-   * The loan's fields as the edit left them; `endedOn` only for a returned
-   * loan: a day corrects it, null reopens the loan.
+   * The fields the edit changed; one left out stays as it is, as on the
+   * server. `endedOn` only for a returned loan: a day corrects it, null
+   * reopens the loan.
    */
   editLoan: {
     loanId: string;
-    contact: ContactInput;
-    startedOn: string;
+    contact?: ContactInput;
+    startedOn?: string;
     endedOn?: string | null;
-    dueOn: string | null;
-    note: string | null;
+    dueOn?: string | null;
+    note?: string | null;
   } & ApiBodies["editLoan"];
   pageCount: { bookId: string; pageCount: number } & ApiBodies["pageCount"];
   remove: { bookIds: string[] } & ApiBodies["remove"];

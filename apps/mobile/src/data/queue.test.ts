@@ -681,6 +681,54 @@ describe("chains made offline", () => {
     );
   });
 
+  /** Another member sets a due day on the web and corrects the person. */
+  const correctedElsewhere = (h: Household) =>
+    ok(
+      h.member.api.loans[":id"].$patch({
+        param: { id: h.hobbitLoan },
+        json: { contact: { name: "Tom" }, dueOn: "2026-12-24" },
+      }),
+    );
+
+  test("a note added to a loan keeps the person and the due day corrected elsewhere", async () => {
+    const h = await setup();
+    editLoan(h.db, h.actor, {
+      loanId: h.hobbitLoan,
+      contact: { id: h.lena },
+      startedOn: "2026-11-01",
+      dueOn: null,
+      note: "With the bookmark",
+    });
+    await correctedElsewhere(h);
+
+    await expectSynced(h);
+    expect(listLoans(h.db, "lent").items).toEqual([
+      expect.objectContaining({
+        id: h.hobbitLoan,
+        contact: expect.objectContaining({ name: "Tom" }),
+        dueOn: "2026-12-24",
+        note: "With the bookmark",
+      }),
+    ]);
+  });
+
+  test("taking a return back keeps the person and the due day corrected elsewhere", async () => {
+    const h = await setup();
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-20" });
+    await expectSynced(h);
+    reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan });
+    await correctedElsewhere(h);
+
+    await expectSynced(h);
+    expect(listLoans(h.db, "lent").items).toEqual([
+      expect.objectContaining({
+        id: h.hobbitLoan,
+        contact: expect.objectContaining({ name: "Tom" }),
+        dueOn: "2026-12-24",
+      }),
+    ]);
+  });
+
   test("two lends to the same new name make one person", async () => {
     const h = await setup();
     lendCopy(h.db, h.actor, {
