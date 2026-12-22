@@ -1,17 +1,12 @@
-import { eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
-import type { Catalogues, Paths } from "../../config.ts";
-import type { Db } from "../../db/client.ts";
-import { book } from "../../db/schema.ts";
 import type { Deps } from "../../deps.ts";
 import { resolveCatalogues } from "../catalogues/service.ts";
 import type { ContactInput } from "../contacts/service.ts";
 import { borrowBook } from "../loans/service.ts";
-import { downloadCover } from "../metadata/service.ts";
 import type { SourceName } from "../metadata/source.ts";
 import { setStatus } from "../reading/service.ts";
 import { attachOpened, openUpload } from "../uploads/service.ts";
-import { saveCover } from "./covers.ts";
+import { storeCoverFromUrl } from "./covers.ts";
 import {
   type BookInput,
   type CopyInput,
@@ -44,27 +39,6 @@ export type AddInput = BookInput &
     coverUrl?: string;
     sources?: SourceName[];
   };
-
-async function storeCover(
-  db: Db,
-  paths: Paths,
-  catalogues: Catalogues,
-  bookId: string,
-  coverUrl: string,
-) {
-  const current = db
-    .select({ coverPath: book.coverPath })
-    .from(book)
-    .where(eq(book.id, bookId))
-    .get();
-  if (current?.coverPath) return;
-  try {
-    const { bytes } = await downloadCover(catalogues, coverUrl);
-    await saveCover(db, paths, bookId, bytes);
-  } catch (error) {
-    console.warn(`Cover for book ${bookId} not stored: ${error}`);
-  }
-}
 
 /**
  * Creates a book with its first ownership and returns its id. Adding to a
@@ -111,7 +85,7 @@ export async function addBook(
   });
 
   if (input.coverUrl) {
-    await storeCover(
+    await storeCoverFromUrl(
       db,
       paths,
       resolveCatalogues(db, config.catalogues),

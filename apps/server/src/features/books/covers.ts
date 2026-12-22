@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
-import type { Paths } from "../../config.ts";
+import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book } from "../../db/schema.ts";
+import { downloadCover } from "../metadata/service.ts";
 
 export type CoverSize = "full" | "thumb";
 
@@ -73,6 +74,32 @@ export async function saveCover(
   db.update(book).set({ coverPath }).where(eq(book.id, bookId)).run();
   if (row.coverPath) await deleteCoverFiles(paths, row.coverPath);
   return coverPath;
+}
+
+/**
+ * Stores a cover that a lookup found. One that cannot be had is only logged:
+ * the book is as good without it.
+ */
+export async function storeCoverFromUrl(
+  db: Db,
+  paths: Paths,
+  catalogues: Catalogues,
+  bookId: string,
+  coverUrl: string,
+) {
+  try {
+    const { bytes } = await downloadCover(catalogues, coverUrl);
+    // Someone may have chosen a cover while this one was on its way.
+    const current = db
+      .select({ coverPath: book.coverPath })
+      .from(book)
+      .where(eq(book.id, bookId))
+      .get();
+    if (current?.coverPath) return;
+    await saveCover(db, paths, bookId, bytes);
+  } catch (error) {
+    console.warn(`Cover for book ${bookId} not stored: ${error}`);
+  }
 }
 
 export async function readCover(

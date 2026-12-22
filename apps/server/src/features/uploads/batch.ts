@@ -6,7 +6,7 @@ import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Db } from "../../db/client.ts";
 import type { Deps } from "../../deps.ts";
 import { isAudioFile } from "../audiobooks/read.ts";
-import { saveCover } from "../books/covers.ts";
+import { saveCover, storeCoverFromUrl } from "../books/covers.ts";
 import { EpubError, type PackageMetadata, readOpf } from "../books/epub.ts";
 import { findBook } from "../books/find.ts";
 import { createMatcher, type Match } from "../books/matches.ts";
@@ -27,7 +27,7 @@ import {
   assertNotInLibrary,
   bookWithFile,
 } from "../files/common.ts";
-import { downloadCover, lookupIsbn } from "../metadata/service.ts";
+import { lookupIsbn } from "../metadata/service.ts";
 import type { Candidate, SourceName } from "../metadata/source.ts";
 import { imageTypeOf } from "./image-type.ts";
 
@@ -452,22 +452,13 @@ async function lookupOf(
   }
 }
 
-async function storeCoverFrom(
-  { db, paths, config }: Pick<Deps, "db" | "paths" | "config">,
+async function storeCoverFile(
+  { db, paths }: Pick<Deps, "db" | "paths">,
   bookId: string,
-  from: { file: string } | { url: string },
+  file: string,
 ) {
   try {
-    const bytes =
-      "file" in from
-        ? new Uint8Array(await readFile(from.file))
-        : (
-            await downloadCover(
-              resolveCatalogues(db, config.catalogues),
-              from.url,
-            )
-          ).bytes;
-    await saveCover(db, paths, bookId, bytes);
+    await saveCover(db, paths, bookId, new Uint8Array(await readFile(file)));
   } catch (error) {
     console.warn(`Cover for book ${bookId} not stored: ${error}`);
   }
@@ -486,6 +477,7 @@ export async function importGroup(
   choice: BatchChoice,
 ) {
   const { db, paths, clock } = deps;
+  const catalogues = resolveCatalogues(db, deps.config.catalogues);
   const group = await findGroup(paths.importDir, choice.key);
   const read = await readGroup(paths.importDir, group);
   for (const { staged } of read.files) {
@@ -507,18 +499,15 @@ export async function importGroup(
       { ...details, isbns: bookOf(group, read).isbns, sources: sources ?? [] },
       clock,
     );
-    if (coverUrl) await storeCoverFrom(deps, bookId, { url: coverUrl });
+    if (coverUrl) {
+      await storeCoverFromUrl(db, paths, catalogues, bookId, coverUrl);
+    }
     if (group.cover && !findBook(db, bookId).coverPath) {
-      await storeCoverFrom(deps, bookId, {
-        file: join(paths.importDir, group.cover),
-      });
+      await storeCoverFile(deps, bookId, join(paths.importDir, group.cover));
     }
   } else {
     const book = bookOf(group, read);
-    lookup = await lookupOf(
-      resolveCatalogues(db, deps.config.catalogues),
-      book.isbns,
-    );
+    lookup = await lookupOf(catalogues, book.isbns);
     bookId = createBook(
       db,
       userId,
@@ -541,9 +530,7 @@ export async function importGroup(
       clock,
     );
     if (group.cover) {
-      await storeCoverFrom(deps, bookId, {
-        file: join(paths.importDir, group.cover),
-      });
+      await storeCoverFile(deps, bookId, join(paths.importDir, group.cover));
     }
   }
 
@@ -563,7 +550,7 @@ export async function importGroup(
     throw error;
   }
   if (lookup?.coverUrl && !findBook(db, bookId).coverPath) {
-    await storeCoverFrom(deps, bookId, { url: lookup.coverUrl });
+    await storeCoverFromUrl(db, paths, catalogues, bookId, lookup.coverUrl);
   }
   await removeImported(paths.importDir, group, stored);
   return bookId;

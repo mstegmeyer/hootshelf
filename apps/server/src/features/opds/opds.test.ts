@@ -1,6 +1,9 @@
+import { builtInGenreNameEn } from "@hootshelf/locales/built-in-genres";
 import { DOMParser, type Document, type Element } from "@xmldom/xmldom";
+import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
+import { genre } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { testClock } from "../../test/clock.ts";
 import { buildEpub, buildPdf } from "../../test/epub.ts";
@@ -111,6 +114,24 @@ describe("OPDS 1.2 catalogue", () => {
       addEbook,
     };
   }
+
+  it("names a built-in genre as the apps do in English", async () => {
+    const { app, db, auth, addEbook } = await setup();
+    const comic = db
+      .select({ id: genre.id })
+      .from(genre)
+      .where(eq(genre.key, "comic"))
+      .get();
+    await addEbook({ title: "Persepolis", genreId: comic?.id });
+
+    const res = await app.request("/opds/genres", {
+      headers: { authorization: auth },
+    });
+    const entries = byTag(parseXmlStrict(await res.text()), ATOM_NS, "entry");
+    expect(entries.map((e) => textOf(e, ATOM_NS, "title"))).toEqual([
+      builtInGenreNameEn("comic"),
+    ]);
+  });
 
   it("serves valid Atom/OPDS navigation, OpenSearch, and acquisition feeds with required elements", async () => {
     const { app, request, token, auth, addEbook } = await setup();
