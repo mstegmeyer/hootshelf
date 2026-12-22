@@ -104,7 +104,7 @@ async function setup() {
   return {
     net,
     sync,
-    open: () => player.openPlayer({ bookId, fileId }),
+    open: (from?: number) => player.openPlayer({ bookId, fileId, from }),
     /** Plays on to a time in the first track and pauses there. */
     pauseAt: async (offset: number) => {
       phone.status({ playing: true, buffering: false, offset });
@@ -164,6 +164,19 @@ test("a paused player leaves a place saved on another device alone", async () =>
   expect(await h.placeOnServer()).toBe(1800);
 });
 
+test("a status sent late after the pause is not a move", async () => {
+  const h = await setup();
+  await h.open();
+  phone.status({ playing: true, buffering: false, offset: 500 });
+  player.pausePlayer();
+  phone.status({ playing: false, buffering: false, offset: 730 });
+  await h.sync();
+  await h.listenElsewhere(1800);
+
+  for (const listener of phone.appState) listener("background");
+  expect(await h.placeOnServer()).toBe(1800);
+});
+
 test("a paused player saves the place it is moved to", async () => {
   const h = await setup();
   await h.open();
@@ -193,6 +206,44 @@ test("Play goes on at a newer place from another device", async () => {
   expect(player.getPlayerSession()).toMatchObject({
     time: 1800,
     playing: true,
+  });
+});
+
+test("opening an audiobook goes on at a newer place from another device", async () => {
+  const h = await setup();
+  await h.open();
+  await h.pauseAt(500);
+  player.closePlayer();
+  await h.sync();
+  await h.listenElsewhere(1800);
+  phone.engine.load.mockClear();
+
+  await h.open();
+  await vi.waitFor(() =>
+    expect(phone.engine.load).toHaveBeenLastCalledWith("file:///0.mp3", {
+      offset: 1800,
+      play: true,
+    }),
+  );
+});
+
+test("an audiobook opened and paused before the server answers saves nothing", async () => {
+  const h = await setup();
+  await h.listenElsewhere(1800);
+
+  await h.open();
+  player.pausePlayer();
+  expect(await h.placeOnServer()).toBe(1800);
+});
+
+test("an audiobook opened at a chosen time plays from there", async () => {
+  const h = await setup();
+  await h.listenElsewhere(1800);
+
+  await h.open(700);
+  expect(phone.engine.load).toHaveBeenLastCalledWith("file:///0.mp3", {
+    offset: 700,
+    play: true,
   });
 });
 

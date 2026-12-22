@@ -85,7 +85,7 @@ let lastSeek = 0;
 let stopWatching: (() => void) | null = null;
 let opening: string | null = null;
 let openingAutoplay = false;
-/** Opened paused after a restart and not yet played or moved: nothing is saved or logged. */
+/** Opened and not yet played or moved: nothing is saved or logged. */
 let untouched = false;
 /** The stored place this player stands for, opened at or saved last: any other one is a newer place from another device. */
 let ownLocator: string | null = null;
@@ -180,6 +180,8 @@ function onStatus(status: EngineStatus) {
     pauseNow();
     return;
   }
+  // After a pause the engine still reports a slightly later time, which is not a move.
+  if (!playing && !s.playing) return;
   // Played from outside, such as from the lock screen.
   if (playing) untouched = false;
   update({ time, playing });
@@ -292,7 +294,9 @@ export async function openPlayer(file: {
   opening = null;
   openingAutoplay = false;
   engine = opened;
-  untouched = !play;
+  // Where the person left off may have moved on another device: Play asks first.
+  const atOnce = play && file.from !== undefined;
+  untouched = !atOnce;
   ownLocator = stored?.locator ?? null;
   lastSaved = lastLogged = Date.now();
   publish({
@@ -335,7 +339,8 @@ export async function openPlayer(file: {
     },
     fileId: file.fileId,
   });
-  loadTrack(start, play);
+  loadTrack(start, atOnce);
+  if (play && !atOnce) playPlayer();
 }
 
 /**
