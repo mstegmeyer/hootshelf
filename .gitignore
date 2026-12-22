@@ -13,6 +13,7 @@ e2e/test-results/
 apps/server/ebook/
 /audiobook/
 apps/server/audiobook/
+/backup/
 .claude/
 .superpowers/
 docs/superpowers/

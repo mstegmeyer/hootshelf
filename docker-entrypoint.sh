@@ -44,7 +44,9 @@ if [ "$(id -u)" = 0 ]; then
     [ "$(stat -c %u "$dir")" = 0 ] && chown "$owner" "$dir"
   done
   if [ -d "$BACKUP_DIR" ] && [ "$(stat -c %u "$BACKUP_DIR")" = 0 ]; then
-    chown "$owner" "$BACKUP_DIR"
+    # A share may refuse a change of owner and still be writable; the write
+    # test below decides.
+    chown "$owner" "$BACKUP_DIR" 2> /dev/null || true
   fi
 
   for dir in "$DATA_DIR" "$EBOOK_DIR" "$AUDIOBOOK_DIR"; do
