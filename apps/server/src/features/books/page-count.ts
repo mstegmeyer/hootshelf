@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
-import { readFile, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { and, eq, gt, isNull } from "drizzle-orm";
+import { ApiError } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
 import { getMeta, setMeta } from "../../db/meta.ts";
 import { book, bookFile, reading, readingProgress } from "../../db/schema.ts";
-import { readEpub } from "./epub.ts";
+import { readEpubFile } from "./epub-files.ts";
 
 export const charactersPerPage = 1500;
 export const fewestCharacters = 15_000;
@@ -63,11 +64,13 @@ export async function estimateMissingPageCounts(db: Db, ebookDir: string) {
     const full = join(ebookDir, file.path);
     if (!existsSync(full)) continue;
     try {
-      const { characters } = readEpub(new Uint8Array(await readFile(full)));
-      const pageCount = estimatePageCount(characters);
+      const { epub } = await readEpubFile(full);
+      const pageCount = estimatePageCount(epub.characters);
       if (pageCount === null) continue;
       if (fillPageCount(db, file.bookId, pageCount)) filled++;
     } catch (error) {
+      // The server is shutting down: the next start goes over the files again.
+      if (error instanceof ApiError && error.status === 503) throw error;
       console.warn(`Page count of ${file.path} not estimated: ${error}`);
     }
   }
