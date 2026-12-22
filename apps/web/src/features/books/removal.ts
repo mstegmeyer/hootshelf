@@ -2,7 +2,8 @@
 export type Removable = {
   id: string;
   title: string;
-  copies: number;
+  copyIds: string[];
+  fileIds: string[];
   ebook: boolean;
   audiobook: boolean;
 };
@@ -11,25 +12,27 @@ export type Removable = {
 export function removableItem(item: {
   id: string;
   title: string;
-  copyCount: number;
+  copyIds: string[];
+  fileIds: string[];
   ebook: boolean;
   audiobook: boolean;
 }): Removable {
-  const { id, title, copyCount, ebook, audiobook } = item;
-  return { id, title, copies: copyCount, ebook, audiobook };
+  const { id, title, copyIds, fileIds, ebook, audiobook } = item;
+  return { id, title, copyIds, fileIds, ebook, audiobook };
 }
 
 /** A book's detail as a `Removable`. */
 export function removableBook(book: {
   id: string;
   title: string;
-  copies: unknown[];
-  files: { format: string }[];
+  copies: { id: string }[];
+  files: { id: string; format: string }[];
 }): Removable {
   return {
     id: book.id,
     title: book.title,
-    copies: book.copies.length,
+    copyIds: book.copies.map((copy) => copy.id),
+    fileIds: book.files.map((file) => file.id),
     ebook: book.files.some((file) => file.format !== "audio"),
     audiobook: book.files.some((file) => file.format === "audio"),
   };
@@ -39,9 +42,23 @@ export function removableBook(book: {
 export function removalOf(books: Removable[]) {
   return {
     books: books.length,
-    copies: books.reduce((sum, book) => sum + book.copies, 0),
+    copies: books.reduce((sum, book) => sum + book.copyIds.length, 0),
     ebooks: books.filter((book) => book.ebook).length,
     audiobooks: books.filter((book) => book.audiobook).length,
+  };
+}
+
+/**
+ * The request that removes the books with the copies and files the dialog
+ * counted, and nothing somebody added since.
+ */
+export function removalRequest(books: Removable[]) {
+  return {
+    bookIds: books.map((book) => book.id),
+    only: {
+      copyIds: books.flatMap((book) => book.copyIds),
+      fileIds: books.flatMap((book) => book.fileIds),
+    },
   };
 }
 
