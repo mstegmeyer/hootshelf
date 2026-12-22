@@ -1,6 +1,7 @@
 name: iOS
 
-# Builds the app for the simulator. ci.yml already typechecks and tests it.
+# Tests the plain Swift of the background downloads and builds the app for the
+# simulator. ci.yml already typechecks and tests the JavaScript.
 on:
   push:
     branches: [main]
@@ -46,6 +47,8 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
+      - name: Test which background downloads go on
+        run: swift test --package-path apps/mobile/modules/background-download
       - name: Cache CocoaPods, React Native, and Xcode compilation cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
