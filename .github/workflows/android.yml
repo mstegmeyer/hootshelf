@@ -1,13 +1,12 @@
 name: Android
 
 # Tests the plain Kotlin of the background downloads and builds the app. ci.yml
-# already typechecks and tests the JavaScript. A tag v* also signs the APK with
-# the release key and attaches it to that tag's GitHub release, creating the
-# release unless it exists.
+# already typechecks and tests the JavaScript. Called by release.yml for a tag
+# v*, it also signs the APK with the release key and attaches it to that tag's
+# GitHub release, creating the release unless it exists.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
     paths:
       - apps/mobile/**
       - packages/locales/**
@@ -18,9 +17,16 @@ on:
       - pnpm-lock.yaml
       - .github/workflows/android.yml
   pull_request:
+  workflow_call:
+    secrets:
+      ANDROID_KEYSTORE:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
 
+# Named here, because github.workflow is the caller's name in a release.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: android-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
