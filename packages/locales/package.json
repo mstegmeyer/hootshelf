@@ -5,7 +5,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./web": "./src/web.ts",
-    "./built-in-genres": "./src/built-in-genres.ts"
+    "./built-in-genres": "./src/built-in-genres.ts",
+    "./goal-text": "./src/goal-text.ts"
   },
   "scripts": {
     "typecheck": "tsc",

@@ -1,5 +1,12 @@
 import type { GoalPace, GoalTarget } from "@hootshelf/core";
 import {
+  formatGoalPace,
+  formatGoalPlan,
+  formatGoalProgress,
+  goalActualPercent,
+  goalPercent,
+} from "@hootshelf/locales/goal-text";
+import {
   AlertTriangle,
   CheckCircle2,
   Target,
@@ -11,13 +18,6 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { Card } from "./card";
-import {
-  formatGoalPace,
-  formatGoalPlan,
-  formatGoalProgress,
-  goalActualPercent,
-  goalPercent,
-} from "./goal-text";
 
 export type GoalProgressData = {
   books: GoalTarget | null;
