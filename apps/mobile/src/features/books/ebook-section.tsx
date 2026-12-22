@@ -164,7 +164,7 @@ export function EbookRow({
     mutationFn: () => shareFile(file.id),
     onError: showError,
   });
-  const remove = useRemoveFile(file.id, onLeave);
+  const remove = useRemoveFile(book.title, file.id, onLeave);
   const download = () =>
     downloadOrExplain({
       fileId: file.id,
@@ -182,7 +182,7 @@ export function EbookRow({
         {
           text: t("ebook.removeFromLibrary"),
           style: "destructive",
-          onPress: () => remove.mutate(),
+          onPress: () => remove.mutate({ last }),
         },
       ],
     );

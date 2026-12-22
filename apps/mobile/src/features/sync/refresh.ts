@@ -1,4 +1,5 @@
 import { addNetworkStateListener } from "expo-network";
+import { t } from "i18next";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { syncPositions } from "../../data/positions.ts";
@@ -13,6 +14,7 @@ import { downloadThumbnails } from "../books/thumbnails.ts";
 import { downloadAutomatically } from "../downloads/downloads.ts";
 import { prepareDownloads } from "../downloads/files.ts";
 import { getSession, sessionExpired } from "../session/session.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
 
 // Read from the copy, so that a relaunch while offline shows what the last
 // run found before the first refresh ends. A copy that never synced counts
@@ -103,6 +105,16 @@ export function refresh(options: { waitForPositions?: boolean } = {}) {
   return run(options).finally(() => runningChanged(-1));
 }
 
+function tellBooksStay(titles: (string | undefined)[]) {
+  const [title] = titles;
+  showSnackbar({
+    message:
+      titles.length === 1 && title
+        ? t("remove.stays", { ns: "books", title })
+        : t("remove.staysMany", { ns: "books", count: titles.length }),
+  });
+}
+
 async function run({
   waitForPositions = false,
 }: {
@@ -115,6 +127,7 @@ async function run({
     baseUrl: server,
     token,
     userId: user.id,
+    onBooksStay: tellBooksStay,
   });
   readState();
   // A run that outlived signing out or switching server address reports the

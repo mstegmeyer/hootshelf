@@ -12,6 +12,7 @@ import {
   useErrorMessage,
 } from "../server/call.ts";
 import { getSession } from "../session/session.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { refresh } from "../sync/refresh.ts";
 import { startDownload } from "./downloads.ts";
 import { type DownloadResult, downloadedFileUri } from "./files.ts";
@@ -30,14 +31,26 @@ export async function downloadOrExplain(
   return result;
 }
 
-/** Removes a file from the server, and so from the library; `onLeave` runs when that took the whole book. */
-export function useRemoveFile(fileId: string, onLeave: () => void) {
+/**
+ * Removes a file from the server, and so from the library; `onLeave` runs
+ * when that took the whole book. `last`: the person was told that it does.
+ */
+export function useRemoveFile(
+  bookTitle: string,
+  fileId: string,
+  onLeave: () => void,
+) {
   const errorMessage = useErrorMessage();
   return useMutation({
-    mutationFn: () =>
+    mutationFn: (_: { last: boolean }) =>
       callServer((api) => api.files[":fileId"].$delete({ param: { fileId } })),
-    onSuccess: ({ bookKept }) => {
+    onSuccess: ({ bookKept, bookInLibrary }, { last }) => {
       if (!bookKept) onLeave();
+      if (last && bookInLibrary) {
+        showSnackbar({
+          message: t("remove.stays", { ns: "books", title: bookTitle }),
+        });
+      }
       refresh();
     },
     onError: (error) => Alert.alert(errorMessage(error)),

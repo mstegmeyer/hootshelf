@@ -51,7 +51,7 @@ export function AudiobookRow({
     format: file.format,
     size: file.size,
   };
-  const remove = useRemoveFile(file.id, onLeave);
+  const remove = useRemoveFile(book.title, file.id, onLeave);
   const download = () => downloadOrExplain(target);
   const last = book.copies.length === 0 && book.files.length === 1;
   const confirmRemove = () =>
@@ -60,7 +60,7 @@ export function AudiobookRow({
       {
         text: t("remove.fromLibrary"),
         style: "destructive",
-        onPress: () => remove.mutate(),
+        onPress: () => remove.mutate({ last }),
       },
     ]);
   const title = t("downloads.row", { size: format.fileSize(file.size) });

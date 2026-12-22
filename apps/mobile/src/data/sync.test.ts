@@ -421,6 +421,72 @@ describe("a removal that meets a copy and a file added since", () => {
     expect(book?.copies[0]?.id).not.toBe(h.copies.letters);
   });
 
+  test("tells once that the book stays, also when the first answer got lost", async () => {
+    const h = await setup();
+    const { letters, dune } = h.books;
+    const told: unknown[] = [];
+    const server = {
+      ...h.server,
+      onBooksStay: (titles: unknown) => told.push(titles),
+    };
+    removeBooks(h.db, h.actor, {
+      bookIds: [letters],
+      only: { copyIds: [h.copies.letters], fileIds: [] },
+    });
+    await addPdf(h.member.api, letters);
+    h.net.fault = (request) => (isQueued(request) ? "drop" : undefined);
+    expect(await sync(h.db, server)).toEqual({ status: "offline" });
+    expect(told).toEqual([]);
+
+    // Even when the pull after the answer fails.
+    h.net.fault = (request) =>
+      pathOf(request) === "/api/v1/sync/pull" ? "fail" : undefined;
+    expect(await sync(h.db, server)).toEqual({ status: "offline" });
+    expect(told).toEqual([["Letters"]]);
+    h.net.fault = () => undefined;
+    expect(await sync(h.db, server)).toEqual({ status: "synced" });
+    expect(told).toHaveLength(1);
+
+    // Dune has a file nobody was asked about, Letters goes for good.
+    await addPdf(h.member.api, dune);
+    const files = getBook(h.db, letters)?.files.map((file) => file.id) ?? [];
+    removeBooks(h.db, h.actor, {
+      bookIds: [letters, dune],
+      only: { copyIds: [h.copies.dune], fileIds: files },
+    });
+    expect(await sync(h.db, server)).toEqual({ status: "synced" });
+    expect(told).toEqual([["Letters"], [undefined]]);
+  });
+
+  test("tells nothing of a book kept in the histories, or when an older server does not say", async () => {
+    const h = await setup();
+    const { letters, momo } = h.books;
+    const told: unknown[] = [];
+    const server = {
+      ...h.server,
+      onBooksStay: (titles: unknown) => told.push(titles),
+    };
+    setReadingStatus(h.db, h.actor, {
+      bookId: momo,
+      status: "reading",
+      date: "2026-11-10",
+    });
+    removeBooks(h.db, h.actor, { bookIds: [momo] });
+    expect(await sync(h.db, server)).toEqual({ status: "synced" });
+    expect(getBook(h.db, momo)).toMatchObject({ copies: [], files: [] });
+
+    removeBooks(h.db, h.actor, {
+      bookIds: [letters],
+      only: { copyIds: [h.copies.letters], fileIds: [] },
+    });
+    h.net.fault = (request) =>
+      isQueued(request)
+        ? Response.json({ removed: 0, kept: [letters] })
+        : undefined;
+    expect(await sync(h.db, server)).toEqual({ status: "synced" });
+    expect(told).toEqual([]);
+  });
+
   test("keeps a file the phone has but the dialog did not count", async () => {
     const h = await setup();
     const { letters } = h.books;

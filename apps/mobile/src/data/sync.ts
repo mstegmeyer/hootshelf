@@ -31,6 +31,12 @@ export type Server = {
 export type SyncServer = Server & {
   /** Who is signed in; waiting changes of anyone else are dropped unsent. */
   userId: string;
+  /**
+   * Called at most once, when a run ends: the titles of the books that were
+   * removed on the phone but stay in the library with what was added to them
+   * since. A title is undefined when only the book's id is known.
+   */
+  onBooksStay?: (titles: (string | undefined)[]) => void;
 };
 
 const defaultTimeoutMs = 30_000;
@@ -346,18 +352,35 @@ async function outcomeOf(res: Answer, change: QueuedChange) {
     : ({ refusal: error } as const);
 }
 
+/**
+ * The titles of the books a removal left in the library, by the server's
+ * answer. An older server does not say, which counts as none.
+ */
+async function titlesStaying(res: Answer, change: QueuedChange) {
+  if (change.kind !== "remove" || !res.ok) return [];
+  const { refs } = change;
+  const body = (await res.json().catch(() => undefined)) as
+    | { inLibrary?: string[] }
+    | undefined;
+  return (body?.inLibrary ?? []).map((id) =>
+    id === refs.bookId ? refs.title : undefined,
+  );
+}
+
 async function runOnce(db: LocalDb, server: SyncServer): Promise<SyncResult> {
   const wipesBefore = wipes.get(db) ?? 0;
   const wiped = () => (wipes.get(db) ?? 0) !== wipesBefore;
   // Subscribers hear once, after the run, instead of after every change
   // it settles and every table it pulls.
   let changed = false;
+  const staying: (string | undefined)[] = [];
   try {
-    return await sendAndPull(db, server, wiped, () => {
+    return await sendAndPull(db, server, wiped, staying, () => {
       changed = true;
     });
   } finally {
     if (changed && !wiped()) dataChanged();
+    if (staying.length > 0 && !wiped()) server.onBooksStay?.(staying);
   }
 }
 
@@ -419,6 +442,7 @@ async function sendAndPull(
   db: LocalDb,
   server: SyncServer,
   wiped: () => boolean,
+  staying: (string | undefined)[],
   changed: () => void,
 ): Promise<SyncResult> {
   const apiOver = (fetchLimited: typeof fetch) =>
@@ -464,6 +488,7 @@ async function sendAndPull(
       return {
         status: res.status as number,
         outcome: await outcomeOf(res, change),
+        titles: await titlesStaying(res, change),
       };
     });
     if (wiped()) return signedOut;
@@ -471,7 +496,7 @@ async function sendAndPull(
       releaseChange(db, change.seq);
       return unreachable(db);
     }
-    const { status, outcome } = sent;
+    const { status, outcome, titles } = sent;
     if (status === 401) {
       releaseChange(db, change.seq);
       return signedOut;
@@ -487,6 +512,7 @@ async function sendAndPull(
       change.seq,
       "refusal" in outcome ? outcome.refusal : undefined,
     );
+    staying.push(...titles);
   }
 
   const request = pullRequest(db);
