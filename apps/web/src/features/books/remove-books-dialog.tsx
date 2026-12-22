@@ -15,7 +15,12 @@ import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { usePlayer } from "../audiobooks/player";
-import { lentTitle, type Removable, removalOf } from "./removal";
+import {
+  lentTitle,
+  type Removable,
+  removalOf,
+  removalRequest,
+} from "./removal";
 
 /**
  * Asks before removing one or several books from the library with all their
@@ -44,11 +49,7 @@ export function RemoveBooksDialog({
   const removal = removalOf(books);
   const remove = useMutation({
     mutationFn: () =>
-      unwrap(
-        api.books.remove.$post({
-          json: { bookIds: books.map((book) => book.id) },
-        }),
-      ),
+      unwrap(api.books.remove.$post({ json: removalRequest(books) })),
     onSuccess: async () => {
       // Before the queries refresh: the player must not ask for the deleted file.
       const playing = player.playing;

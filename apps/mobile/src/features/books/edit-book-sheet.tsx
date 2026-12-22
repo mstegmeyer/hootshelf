@@ -31,6 +31,7 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { openBook } from "../shell/chosen-book.ts";
 import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
@@ -94,6 +95,7 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
     return () => shown.remove();
   }, []);
 
+  const close = useCloseWhileOpen();
   const save = useMutation({
     mutationFn: async () => {
       const values = form.payload();
@@ -121,7 +123,7 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
       }
       await refresh();
     },
-    onSuccess: () => router.back(),
+    onSuccess: close,
     // Save is in the navigation bar, away from most fields, so the answer
     // comes as an alert where an inline message could be scrolled away.
     onError: (error) => {
@@ -132,7 +134,7 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
           {
             text: t("edit.openOther"),
             onPress: () => {
-              router.back();
+              close();
               openBook(from, otherBookId);
             },
           },

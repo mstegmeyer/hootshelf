@@ -385,31 +385,23 @@ function applyLend(db: LocalDb, { intent, refs }: Of<"lend">) {
  * start, and a person named the way lending names them.
  */
 function applyEditLoan(db: LocalDb, { intent, refs }: Of<"editLoan">) {
-  const found = db
-    .select({ endedOn: loan.endedOn, copyId: loan.copyId })
-    .from(loan)
-    .where(eq(loan.id, intent.loanId))
-    .get();
+  const found = db.select().from(loan).where(eq(loan.id, intent.loanId)).get();
   if (!found) return;
-  const endedOn = intent.endedOn === undefined ? found.endedOn : intent.endedOn;
+  const { startedOn, endedOn, dueOn, note } = { ...found, ...intent };
   const reopens = found.endedOn !== null && endedOn === null;
   if (reopens && found.copyId && activeLoan(db, found.copyId)) return;
   if (
-    (endedOn !== null && endedOn < intent.startedOn) ||
-    (intent.dueOn !== null && intent.dueOn < intent.startedOn)
+    (endedOn !== null && endedOn < startedOn) ||
+    (dueOn !== null && dueOn < startedOn)
   ) {
     return;
   }
-  const contactId = lendContact(db, intent.contact, refs.contactId);
+  const contactId = intent.contact
+    ? lendContact(db, intent.contact, refs.contactId)
+    : found.contactId;
   if (!contactId) return;
   db.update(loan)
-    .set({
-      contactId,
-      startedOn: intent.startedOn,
-      endedOn,
-      dueOn: intent.dueOn,
-      note: intent.note,
-    })
+    .set({ contactId, startedOn, endedOn, dueOn, note })
     .where(eq(loan.id, intent.loanId))
     .run();
 }
@@ -449,23 +441,44 @@ const isInHistories = (db: LocalDb, bookId: string) =>
     .get() ||
   !!db.select({ id: loan.id }).from(loan).where(eq(loan.bookId, bookId)).get();
 
+/** Whether the book still has a copy or a file. */
+const isOwned = (db: LocalDb, bookId: string) =>
+  !!db
+    .select({ id: copy.id })
+    .from(copy)
+    .where(eq(copy.bookId, bookId))
+    .get() ||
+  !!db
+    .select({ id: bookFile.id })
+    .from(bookFile)
+    .where(eq(bookFile.bookId, bookId))
+    .get();
+
 /**
  * The server's rule for removing books: nothing when one is unknown or has a
- * copy lent out; otherwise their copies and files go, and each book nobody
- * has read or borrowed goes with its ISBNs.
+ * copy to remove lent out; otherwise their copies and files go, or those in
+ * `only`, and each book left with none that nobody has read or borrowed goes
+ * with its ISBNs.
  */
 function applyRemove(db: LocalDb, { intent }: Of<"remove">) {
-  const ids = intent.bookIds;
+  const { bookIds: ids, only } = intent;
   const known = db
     .select({ id: book.id })
     .from(book)
     .where(inArray(book.id, ids))
     .all();
-  if (known.length !== new Set(ids).size || lentAmong(db, ids)) return;
+  if (known.length !== new Set(ids).size || lentAmong(db, ids, only?.copyIds)) {
+    return;
+  }
   const files = db
     .select({ id: bookFile.id })
     .from(bookFile)
-    .where(inArray(bookFile.bookId, ids))
+    .where(
+      and(
+        inArray(bookFile.bookId, ids),
+        only && inArray(bookFile.id, only.fileIds),
+      ),
+    )
     .all()
     .map((file) => file.id);
   if (files.length > 0) {
@@ -473,9 +486,13 @@ function applyRemove(db: LocalDb, { intent }: Of<"remove">) {
     db.delete(audioChapter).where(inArray(audioChapter.fileId, files)).run();
     db.delete(bookFile).where(inArray(bookFile.id, files)).run();
   }
-  db.delete(copy).where(inArray(copy.bookId, ids)).run();
+  db.delete(copy)
+    .where(
+      and(inArray(copy.bookId, ids), only && inArray(copy.id, only.copyIds)),
+    )
+    .run();
   for (const id of ids) {
-    if (isInHistories(db, id)) continue;
+    if (isInHistories(db, id) || isOwned(db, id)) continue;
     db.delete(bookIdentifier).where(eq(bookIdentifier.bookId, id)).run();
     db.delete(book).where(eq(book.id, id)).run();
   }

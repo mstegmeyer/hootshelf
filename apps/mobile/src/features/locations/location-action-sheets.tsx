@@ -10,6 +10,7 @@ import { callServer } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { ChoiceRow } from "../shell/choice-row.tsx";
 import { PrimaryButton, TextButton } from "../shell/form-controls.tsx";
+import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useLocationError } from "./location-error.ts";
@@ -50,6 +51,7 @@ export function DeleteLocationSheet() {
         ? books
         : childLocations;
 
+  const close = useCloseWhileOpen();
   const remove = useMutation({
     mutationFn: async () => {
       await callServer((api) =>
@@ -60,7 +62,7 @@ export function DeleteLocationSheet() {
       );
       await refresh();
     },
-    onSuccess: () => router.back(),
+    onSuccess: close,
   });
 
   return (
@@ -122,6 +124,7 @@ export function MoveLocationBooksSheet() {
     })),
   ];
 
+  const close = useCloseWhileOpen();
   const move = useMutation({
     mutationFn: async () => {
       await callServer((api) =>
@@ -132,7 +135,7 @@ export function MoveLocationBooksSheet() {
       );
       await refresh();
     },
-    onSuccess: () => router.back(),
+    onSuccess: close,
   });
 
   return (

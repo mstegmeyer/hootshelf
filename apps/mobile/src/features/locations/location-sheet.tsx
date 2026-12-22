@@ -8,6 +8,7 @@ import { callServer } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { ChoiceRow } from "../shell/choice-row.tsx";
 import { Field, PrimaryButton, TextButton } from "../shell/form-controls.tsx";
+import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useLocationError } from "./location-error.ts";
@@ -46,6 +47,7 @@ export function LocationSheet() {
   // A place cannot be moved into itself or anything inside it.
   const targets = validTargets(locations, id);
 
+  const close = useCloseWhileOpen();
   const save = useMutation({
     mutationFn: async () => {
       if (id) {
@@ -68,7 +70,7 @@ export function LocationSheet() {
     },
     onSuccess: (createdId) => {
       if (createdId) completeLocationRequest(request, createdId);
-      router.back();
+      close();
     },
   });
 

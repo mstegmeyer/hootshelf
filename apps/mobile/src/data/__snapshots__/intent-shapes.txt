@@ -200,7 +200,6 @@ editLoan
     "contact": {
       "name": "Nina"
     },
-    "startedOn": "2026-11-01",
     "dueOn": "2026-12-01",
     "note": "Signed copy"
   },
@@ -261,7 +260,13 @@ remove
   "intent": {
     "bookIds": [
       "<spare>"
-    ]
+    ],
+    "only": {
+      "copyIds": [
+        "<copy-spare>"
+      ],
+      "fileIds": []
+    }
   },
   "refs": {
     "bookId": "<spare>",

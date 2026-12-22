@@ -1,17 +1,17 @@
 import type { GoalPace, GoalTarget } from "@hootshelf/core";
-import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useFormat } from "../../format.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
-import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
-import { Card } from "./card.tsx";
 import {
   formatGoalPace,
   formatGoalPlan,
   formatGoalProgress,
   goalActualPercent,
   goalPercent,
-} from "./goal-text.ts";
+} from "@hootshelf/locales/goal-text";
+import { useTranslation } from "react-i18next";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useFormat } from "../../format.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
+import { Card } from "./card.tsx";
 
 export type GoalProgressData = {
   books: GoalTarget | null;

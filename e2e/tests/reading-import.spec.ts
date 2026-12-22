@@ -97,3 +97,32 @@ test("the preview reports skipped, repeated and unreadable rows and fits at 1024
   const viewport = page.viewportSize();
   expect(box && viewport && box.x + box.width <= viewport.width).toBe(true);
 });
+
+test("a preview survives an outage while it is loaded again", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/reading-import");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "goodreads_library_export.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        goodreadsHeader,
+        `1,"Dune",Frank Herbert,"Herbert, Frank",,="",="9780441013593",5,4.25,Ace,Paperback,688,1990,1965,2024/02/15,2024/02/01,,,read,"",,,,1,0`,
+      ].join("\n"),
+      "utf8",
+    ),
+  });
+  await expect(page.getByText("Goodreads export")).toBeVisible();
+
+  const preview = "**/api/v1/imports/reading/*";
+  await page.route(preview, (route) => route.fulfill({ status: 503 }));
+  await page.reload();
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+
+  await page.unroute(preview);
+  await retry.click();
+  await expect(page.getByText("Goodreads export")).toBeVisible();
+});

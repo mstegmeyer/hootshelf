@@ -1,4 +1,9 @@
 import { toIsoDate } from "@hootshelf/core";
+import {
+  formatGoalPace,
+  formatGoalProgress,
+  goalActualPercent,
+} from "@hootshelf/locales/goal-text";
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,11 +26,6 @@ import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { paceSymbol } from "../statistics/goal-card.tsx";
-import {
-  formatGoalPace,
-  formatGoalProgress,
-  goalActualPercent,
-} from "../statistics/goal-text.ts";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import { useLoadState, usePullToRefresh } from "../sync/refresh.ts";
 import { AbandonedReads } from "./abandoned-reads.tsx";

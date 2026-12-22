@@ -10,8 +10,10 @@ the chapters and has a sleep timer that stops after some minutes or at the end
 of the chapter. While an audiobook plays, a mini player stays at the bottom of
 the screen.
 
-Your place is kept across the browser and your devices, and your progress is
-logged as you listen (see [Reading and progress](Reading-and-Progress.md)).
+Your place is kept across the browser and your devices: Play on a device you
+had paused goes on where you last listened, also when that was on another one.
+Your progress is logged as you listen (see
+[Reading and progress](Reading-and-Progress.md)).
 For adding audiobooks, see [Audiobooks](Audiobooks.md).
 
 ## In the car

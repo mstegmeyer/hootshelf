@@ -500,6 +500,32 @@ test("several books move to another place and take a genre in one go", async ({
   await expect(books).toContainText(["Emma", "Dune"]);
 });
 
+test("a copy added since the list was loaded keeps its book when the selection is removed", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await createBook(page, { title: "Emma", copy: {} });
+  await page.goto("/library");
+  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
+  await expect(books).toHaveCount(2);
+  await createCopy(page, dune.id);
+
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Dune" }).check();
+  await page.getByRole("checkbox", { name: "Emma" }).check();
+  await page
+    .getByRole("region", { name: "Selected books" })
+    .getByRole("button", { name: "Remove…" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Remove 2 books from the library?" })
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect(books).toHaveCount(1);
+  await expect(books).toContainText(["Dune"]);
+});
+
 test("selected books leave the library in one step and stay in the reading histories", async ({
   page,
 }) => {

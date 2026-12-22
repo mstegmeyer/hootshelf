@@ -46,6 +46,37 @@ test("e-books in the import folder go into the library at once", async ({
   await expect(
     page.getByText("The import folder holds no e-books."),
   ).toBeVisible();
+  writeFileSync(
+    join(importDir, "third.epub"),
+    buildEpub({ title: "Third Import", authors: ["Cai Poet"] }),
+  );
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(
+    page.getByRole("combobox", { name: "What to do with Third Import" }),
+  ).toHaveValue("new");
+});
+
+test("a large import folder is offered as a whole", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(audiobookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  for (let i = 10; i < 55; i++) {
+    writeFileSync(
+      join(importDir, `Book ${i}.pdf`),
+      `%PDF-1.4\n% book ${i}\n%%EOF\n`,
+    );
+  }
+
+  await page.goto("/import");
+  const start = page.getByRole("button", { name: "Import 45 books" }).first();
+  await expect(start).toBeEnabled();
+  await expect(
+    page.getByRole("combobox", { name: "What to do with Book 54" }),
+  ).toHaveValue("new");
+  await expect(page.getByText("Reading the import folder…")).toBeHidden();
 });
 
 test("a book of the import folder takes the catalogues' details, or goes back to its own", async ({

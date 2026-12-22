@@ -40,6 +40,15 @@ test("raises the day's highest entry", () => {
   expect(dayEntry(logged, "2026-11-21")).toBe(null);
 });
 
+test("raises the one with the greatest id of the day's equal entries", () => {
+  const equal = [
+    pageEntry("b", "2026-11-22", 50),
+    pageEntry("a", "2026-11-22", 50),
+  ];
+  expect(dayEntry(equal, "2026-11-22")).toEqual(equal[0]);
+  expect(dayEntry(equal.toReversed(), "2026-11-22")).toEqual(equal[0]);
+});
+
 test("a time entry is never the day's entry to raise", () => {
   expect(
     dayEntry(
@@ -106,6 +115,18 @@ describe("an automatic entry rises only above everything reached", () => {
       [time("2026-11-02", 28_800_000)],
       page("2026-11-02", 340),
       true,
+    ],
+    [
+      "page 320 is exactly the audio's 80 %",
+      [time("2026-11-02", 28_800_000)],
+      page("2026-11-02", 320),
+      false,
+    ],
+    [
+      "75 % of the audio is exactly page 300 of 400",
+      [first],
+      time("2026-11-02", 27_000_000),
+      false,
     ],
     [
       "an entry dated later blocks it",

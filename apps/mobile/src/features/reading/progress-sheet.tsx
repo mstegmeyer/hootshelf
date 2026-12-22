@@ -54,7 +54,7 @@ export function ProgressSheet() {
     getMyReading(db, userId, bookId),
   )?.current;
   const entries = current?.entries ?? [];
-  // The final entry of a finish still waiting has an id only this phone knows.
+  // Until a pull, the final entry of a finish has an id only this phone knows.
   const removable = useLocalData(
     (db) =>
       new Set(

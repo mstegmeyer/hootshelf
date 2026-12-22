@@ -253,7 +253,7 @@ function send(
       // As for a lend: the person's id may still be one the server never saw.
       const { loanId, contact, ...rest } = change.intent;
       const person =
-        "id" in contact && isUnconfirmedContact(db, contact.id)
+        contact && "id" in contact && isUnconfirmedContact(db, contact.id)
           ? { name: change.refs.contactName }
           : contact;
       return api.loans[":id"].$patch({
@@ -287,11 +287,16 @@ function send(
   }
 }
 
-async function errorOf(res: {
+type Answer = {
+  ok: boolean;
   status: number;
   statusText: string;
+  headers: { get(name: string): string | null };
   json(): Promise<unknown>;
-}) {
+};
+
+/** The API's own error in an answer; undefined when something else answered. */
+async function apiErrorOf(res: Answer) {
   const body: unknown = await res.json().catch(() => undefined);
   const error =
     body && typeof body === "object" && "error" in body
@@ -299,39 +304,46 @@ async function errorOf(res: {
       : undefined;
   return typeof error?.code === "string"
     ? { code: error.code, message: String(error.message ?? "") }
-    : { code: `http_${res.status}`, message: res.statusText };
+    : undefined;
 }
+
+const httpError = (res: Answer) => ({
+  code: `http_${res.status}`,
+  message: res.statusText,
+});
+
+const isJson = (res: Answer) =>
+  res.headers.get("content-type")?.includes("application/json") === true;
 
 /**
  * What the server's answer to a change means: accepted, refused for good
- * with its error, or an error that may pass. A 403 is a refusal only when the
- * API says why, as `demo_locked`: a proxy in front of the server may answer
- * 403 for a while too. Removing an entry the server no longer has is done,
- * as the API's rules for sending a change again say.
+ * with its error, or an error that may pass. Only the API can accept or
+ * refuse: a proxy, a login page or a Wi-Fi portal in front of it may answer
+ * with any status, so an answer that is not the API's holds the change back.
+ * A 403 is a refusal only as `demo_locked`. Removing an entry the server no
+ * longer has is done, as the API's rules for sending a change again say.
  */
-async function outcomeOf(
-  res: {
-    ok: boolean;
-    status: number;
-    statusText: string;
-    json(): Promise<unknown>;
-  },
-  change: QueuedChange,
-) {
-  if (res.ok) return { accepted: true } as const;
-  if (res.status === 404 && change.kind === "removeProgress") {
+async function outcomeOf(res: Answer, change: QueuedChange) {
+  if (res.ok) {
+    return res.status === 204 || isJson(res)
+      ? ({ accepted: true } as const)
+      : ({ failure: httpError(res) } as const);
+  }
+  const error = await apiErrorOf(res);
+  if (!error) return { failure: httpError(res) } as const;
+  if (
+    res.status === 404 &&
+    error.code === "not_found" &&
+    change.kind === "removeProgress"
+  ) {
     return { accepted: true } as const;
   }
-  if (res.status === 403) {
-    const error = await errorOf(res);
-    return error.code === "demo_locked"
-      ? ({ refusal: error } as const)
-      : ({ failure: error } as const);
-  }
-  if (isTransient(res.status) || res.status < 400) {
-    return { failure: await errorOf(res) } as const;
-  }
-  return { refusal: await errorOf(res) } as const;
+  const mayPass =
+    isTransient(res.status) ||
+    (res.status === 403 && error.code !== "demo_locked");
+  return mayPass
+    ? ({ failure: error } as const)
+    : ({ refusal: error } as const);
 }
 
 async function runOnce(db: LocalDb, server: SyncServer): Promise<SyncResult> {
@@ -481,7 +493,7 @@ async function sendAndPull(
   const answer = await reach(server, async (fetchLimited) => {
     const res = await apiOver(fetchLimited).sync.pull.$post({ json: request });
     const body = res.ok ? await res.json().catch(() => undefined) : undefined;
-    const error = !res.ok ? await errorOf(res) : undefined;
+    const error = !res.ok ? await apiErrorOf(res) : undefined;
     return { res, body, error };
   });
   if (wiped()) return signedOut;

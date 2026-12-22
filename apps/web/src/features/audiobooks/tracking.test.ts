@@ -4,9 +4,9 @@ import {
   entryIdFor,
   entryKey,
   ignoreUnlessUnauthorized,
+  isNewerPlace,
   lookingKey,
   lookingState,
-  parseOpenPlayer,
   placeBody,
   positionStateOf,
   pruneEntryKeys,
@@ -53,6 +53,21 @@ describe("placeBody", () => {
 
   it("has no share of a book without length", () => {
     expect(placeBody(0, 0, 7).fraction).toBe(0);
+  });
+});
+
+describe("isNewerPlace", () => {
+  const own = { time: 500, reachedAt: 2000, sent: true, revision: 7 };
+
+  it("goes by the revision, not by the devices' clocks", () => {
+    expect(isNewerPlace({ revision: 8, reachedAt: 1000 }, own)).toBe(true);
+    expect(isNewerPlace({ revision: 7, reachedAt: 9000 }, own)).toBe(false);
+  });
+
+  it("takes the later one when the own place never reached the server", () => {
+    const unsent = { ...own, sent: false };
+    expect(isNewerPlace({ revision: 8, reachedAt: 1000 }, unsent)).toBe(false);
+    expect(isNewerPlace({ revision: 8, reachedAt: 3000 }, unsent)).toBe(true);
   });
 });
 
@@ -195,55 +210,6 @@ describe("Media Session helpers", () => {
     expect(() =>
       syncPositionState({ setPositionState: failing }, 100_000, 25_000, 1),
     ).not.toThrow();
-  });
-});
-
-describe("parseOpenPlayer", () => {
-  const book = {
-    id: "b1",
-    title: "Two Files",
-    authors: ["Ann Author"],
-    coverUrl: "/api/v1/books/b1/cover",
-  };
-
-  it("reads what was stored", () => {
-    expect(parseOpenPlayer(JSON.stringify({ book, fileId: "f1" }))).toEqual({
-      book,
-      fileId: "f1",
-    });
-    const coverless = { ...book, coverUrl: null };
-    expect(
-      parseOpenPlayer(JSON.stringify({ book: coverless, fileId: "f1" })),
-    ).toEqual({ book: coverless, fileId: "f1" });
-  });
-
-  it("keeps only the known fields", () => {
-    const stored = JSON.stringify({
-      book: { ...book, extra: 1 },
-      fileId: "f1",
-    });
-    expect(parseOpenPlayer(stored)).toEqual({ book, fileId: "f1" });
-  });
-
-  it("rejects a missing or malformed value", () => {
-    for (const stored of [
-      null,
-      "",
-      "not json",
-      "null",
-      "[]",
-      '"f1"',
-      JSON.stringify({ fileId: "f1" }),
-      JSON.stringify({ book, fileId: "" }),
-      JSON.stringify({ book, fileId: 7 }),
-      JSON.stringify({ book: { ...book, id: 1 }, fileId: "f1" }),
-      JSON.stringify({ book: { ...book, title: null }, fileId: "f1" }),
-      JSON.stringify({ book: { ...book, authors: "Ann" }, fileId: "f1" }),
-      JSON.stringify({ book: { ...book, authors: [1] }, fileId: "f1" }),
-      JSON.stringify({ book: { ...book, coverUrl: 3 }, fileId: "f1" }),
-    ]) {
-      expect(parseOpenPlayer(stored)).toBeNull();
-    }
   });
 });
 

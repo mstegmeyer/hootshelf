@@ -20,7 +20,8 @@ import {
 import { getVersion } from "./version.ts";
 
 async function setup() {
-  const h = await queueHousehold(createTestApp());
+  const app = createTestApp();
+  const h = await queueHousehold(app);
   const files = {
     dune: await addPdf(h.admin.api, h.books.dune),
     momo: await addPdf(h.admin.api, h.books.momo),
@@ -49,6 +50,21 @@ async function setup() {
     await ok(h.admin.api.files[":fileId"].$delete({ param: { fileId } }));
     await pullInto(h.db, h.admin.api);
   };
+  /** Backs up the server's places; what it returns puts them back. */
+  const backUp = () => {
+    const { $client } = app.db;
+    $client.exec(`
+      create table saved_position as select * from reading_position;
+      create table saved_meta as select * from meta;
+    `);
+    return () =>
+      $client.exec(`
+        delete from reading_position;
+        insert into reading_position select * from saved_position;
+        delete from meta;
+        insert into meta select * from saved_meta;
+      `);
+  };
   /** The `since` of every list request. */
   const sinces: (string | null)[] = [];
   h.net.fault = (request) => {
@@ -57,8 +73,19 @@ async function setup() {
     }
     return undefined;
   };
-  return { ...h, files, put, onServer, puts, lists, removeFile, sinces };
+  return {
+    ...h,
+    files,
+    put,
+    onServer,
+    puts,
+    lists,
+    removeFile,
+    backUp,
+    sinces,
+  };
 }
+const hour = 3_600_000;
 const isPositions = (request: Request) =>
   new URL(request.url).pathname.startsWith("/api/v1/reading/positions");
 
@@ -262,6 +289,73 @@ test("asks only for what changed since the last run", async () => {
   expect(h.sinces).toEqual(["0", "1", "2"]);
 });
 
+test("gets back in step after the server was restored from a backup", async () => {
+  const h = await setup();
+  await h.put(h.files.dune, "backed up", 0.1, 1000);
+  await syncPositions(h.db, h.server);
+  const restore = h.backUp();
+  savePosition(h.db, h.files.momo, { locator: "here", fraction: 0.2 }, 2000);
+  await syncPositions(h.db, h.server);
+  await h.put(h.files.dune, "lost", 0.3, 3000);
+  await syncPositions(h.db, h.server);
+
+  restore();
+  await h.put(h.files.dune, "after", 0.4, 4000);
+  await syncPositions(h.db, h.server);
+  expect(positionToOpen(h.db, h.files.dune)?.locator).toBe("after");
+  expect(await h.onServer()).toMatchObject([
+    { fileId: h.files.dune, locator: "after", reachedAt: 4000 },
+    { fileId: h.files.momo, locator: "here", reachedAt: 2000 },
+  ]);
+
+  h.sinces.length = 0;
+  await syncPositions(h.db, h.server);
+  await h.put(h.files.dune, "later", 0.5, 5000);
+  await syncPositions(h.db, h.server);
+  expect(h.sinces).not.toContain("0");
+  expect(positionToOpen(h.db, h.files.dune)?.locator).toBe("later");
+});
+
+test("sends a place again that is missing in the backup, with the time it was reached", async () => {
+  const h = await setup();
+  const restore = h.backUp();
+  const fastClock = { now: () => Date.now() + hour };
+  savePosition(
+    h.db,
+    h.files.dune,
+    { locator: "here", fraction: 0.2 },
+    Date.now() + hour - 60_000,
+  );
+  await syncPositions(h.db, h.server, fastClock);
+  const sent = await h.onServer();
+  expect(sent).toHaveLength(1);
+
+  restore();
+  expect(await h.onServer()).toEqual([]);
+  await syncPositions(h.db, h.server, fastClock);
+  expect(await h.onServer()).toEqual(sent);
+  expect(unsentPositionCount(h.db)).toBe(0);
+});
+
+test("keeps syncing with a server that does not tell its revision yet", async () => {
+  const h = await setup();
+  await h.put(h.files.dune, "a", 0.1, 1000);
+  h.net.fault = async (request) => {
+    if (request.method !== "GET") return undefined;
+    const since = new URL(request.url).searchParams.get("since") ?? undefined;
+    const { revision: _, ...older } = await ok(
+      h.admin.api.reading.positions.$get({ query: { since } }),
+    );
+    return Response.json(older);
+  };
+  savePosition(h.db, h.files.momo, { locator: "b", fraction: 0.2 }, 2000);
+  expect(await syncPositions(h.db, h.server)).toBe("synced");
+  await h.put(h.files.dune, "c", 0.3, 3000);
+  expect(await syncPositions(h.db, h.server)).toBe("synced");
+  expect(positionToOpen(h.db, h.files.dune)?.locator).toBe("c");
+  expect(h.puts()).toHaveLength(1);
+});
+
 test("tells no subscribers when nothing changed", async () => {
   const h = await setup();
   await h.put(h.files.dune, "a", 0.1, 1000);
@@ -302,8 +396,6 @@ test("sends a save made while a run sends, in the further run", async () => {
   expect(unsentPositionCount(h.db)).toBe(0);
   expect(await h.onServer()).toHaveLength(2);
 });
-
-const hour = 3_600_000;
 
 test("keeps a newer save of a device whose clock is slow", async () => {
   const h = await setup();

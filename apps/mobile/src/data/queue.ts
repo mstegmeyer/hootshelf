@@ -46,6 +46,7 @@ import {
   asChange,
   type Change,
   type ContactInput,
+  type Intents,
   type NewChange,
   type Of,
   type Refs,
@@ -593,16 +594,62 @@ const madeByWaitingFinish = (db: LocalDb, userId: string, progressId: string) =>
   ) !== null;
 
 /**
+ * Whether the entry is the final entry of a finish the server accepted while
+ * the pull after it failed: the server made its own id for the entry, which
+ * only a pull brings. The sign is the missing hash, as for people
+ * (`isUnconfirmedContact`). It also holds for a last page logged by hand, but
+ * not while that still waits, since the server gets its id.
+ */
+function isUnconfirmedFinalEntry(
+  db: LocalDb,
+  userId: string,
+  progressId: string,
+) {
+  const pulled = db
+    .select({ name: syncHash.tableName })
+    .from(syncHash)
+    .where(eq(syncHash.tableName, "readingProgress"))
+    .get();
+  if (pulled || waitingEntryChanges(db, userId, progressId).length > 0) {
+    return false;
+  }
+  const entry = db
+    .select()
+    .from(readingProgress)
+    .where(eq(readingProgress.id, progressId))
+    .get();
+  const owner = entry && readingOwner(db, entry.readingId);
+  const found = owner && findBook(db, owner.bookId);
+  return !!found && reopensWithout(db, userId, found, entry);
+}
+
+/**
+ * Whether the change saves a page count or a length on the book that progress
+ * or a finish waiting after it may need.
+ */
+const savesNeededTotal = (db: LocalDb, made: Of<"progress">) =>
+  (made.intent.pageCount !== undefined || made.intent.duration !== undefined) &&
+  waiting(db).some(
+    (c) =>
+      (c.kind === "progress" || c.kind === "finish") &&
+      c.seq > made.seq &&
+      c.refs.bookId === made.refs.bookId &&
+      c.refs.progressId !== made.refs.progressId,
+  );
+
+/**
  * Whether forgetting the changes that make an entry takes it back without a
  * trace on the server: one of them adds it (by hand, or the reader's first
- * entry of the day), none was sent or tried, and nothing else builds on them.
+ * entry of the day), none was sent or tried, and nothing else builds on them
+ * or on a total they save.
  */
 function isOnlyHere(db: LocalDb, made: Of<"progress">[]) {
   const seqs = new Set(made.map((c) => c.seq));
   return (
     made.some((c) => c.refs.automatic !== true || c.refs.creates === true) &&
     made.every((c) => !c.sending && c.attempts === 0) &&
-    made.every((c) => dependants(db, c.seq).every((d) => seqs.has(d.seq)))
+    made.every((c) => dependants(db, c.seq).every((d) => seqs.has(d.seq))) &&
+    !made.some((c) => savesNeededTotal(db, c))
   );
 }
 
@@ -611,8 +658,8 @@ function isOnlyHere(db: LocalDb, made: Of<"progress">[]) {
  * `deleteProgress`: the page and time follow the entries left, and the final
  * entry of the finished read-through reads it again. An entry only on this
  * phone goes with the waiting changes that made it, and nothing is sent;
- * otherwise a removal is queued. The final entry of a finish still waiting
- * cannot be removed: undo the finish instead.
+ * otherwise a removal is queued. The final entry of a finish cannot be removed
+ * until a pull has brought it (`isRemovableEntry`): undo the finish instead.
  */
 export function removeProgress(
   db: LocalDb,
@@ -622,7 +669,7 @@ export function removeProgress(
   const done = db.transaction((tx): EntryRemoved => {
     const found = requireBook(tx, input.bookId);
     const entry = ownEntry(tx, actor.userId, found.id, input.progressId);
-    if (!entry || madeByWaitingFinish(tx, actor.userId, entry.id)) {
+    if (!entry || !isRemovableEntry(tx, actor.userId, entry.id)) {
       throw new LocalRefusal("not_found");
     }
     const made = waitingEntryChanges(tx, actor.userId, entry.id);
@@ -673,7 +720,9 @@ export function removeProgress(
         time: entry.time,
         ...(reopens ? { reopens: true as const } : {}),
       },
-      dependsOn: made.at(-1)?.seq ?? null,
+      // Not on the changes that made or raised the entry: when they are
+      // refused, the server may still have it, and answers 404 if not.
+      dependsOn: null,
     });
     return "queued";
   });
@@ -683,13 +732,16 @@ export function removeProgress(
 
 /**
  * Whether the entry can be removed on this phone: everything but the final
- * entry of a finish still waiting, whose id only this phone knows.
+ * entry of a finish still waiting or not pulled since, whose id only this
+ * phone knows.
  */
 export const isRemovableEntry = (
   db: LocalDb,
   userId: string,
   progressId: string,
-) => !madeByWaitingFinish(db, userId, progressId);
+) =>
+  !madeByWaitingFinish(db, userId, progressId) &&
+  !isUnconfirmedFinalEntry(db, userId, progressId);
 
 /**
  * Marks the book as read on `date`, null when the user does not remember;
@@ -1133,7 +1185,8 @@ export function returnLoan(
 /**
  * Corrects the person, dates, due day and note of a loan, active or returned,
  * as the web's "Edit loan"; it reopens a returned loan only for an
- * `endedOn` of null (`reopenLoan`).
+ * `endedOn` of null (`reopenLoan`). Only what differs from the copy is queued,
+ * so that the rest stays as others have changed it meanwhile.
  */
 export function editLoan(
   db: LocalDb,
@@ -1159,7 +1212,11 @@ export function editLoan(
   enqueue(db, actor, (tx) => {
     const found = tx
       .select({
+        contactId: loan.contactId,
+        startedOn: loan.startedOn,
         endedOn: loan.endedOn,
+        dueOn: loan.dueOn,
+        note: loan.note,
         copyId: loan.copyId,
         bookId: book.id,
         title: book.title,
@@ -1179,7 +1236,7 @@ export function editLoan(
     if (input.dueOn !== null && input.dueOn < input.startedOn) {
       throw new LocalRefusal("due_before_start");
     }
-    let person: ContactInput;
+    let person: ContactInput | undefined;
     let contactName: string;
     if ("id" in input.contact) {
       const known = tx
@@ -1188,10 +1245,12 @@ export function editLoan(
         .where(eq(contact.id, input.contact.id))
         .get();
       if (!known) throw new LocalRefusal("not_found");
-      // The server may never have seen that id; it finds the person by name.
-      person = isUnconfirmedContact(tx, known.id)
-        ? { name: known.name }
-        : { id: known.id };
+      if (known.id !== found.contactId) {
+        // The server may never have seen that id; it finds the person by name.
+        person = isUnconfirmedContact(tx, known.id)
+          ? { name: known.name }
+          : { id: known.id };
+      }
       contactName = known.name;
     } else {
       contactName = name ?? "";
@@ -1201,19 +1260,21 @@ export function editLoan(
       kind: "editLoan",
       intent: {
         loanId: input.loanId,
-        contact: person,
-        startedOn: input.startedOn,
-        ...(endedOn === undefined ? {} : { endedOn }),
-        dueOn: input.dueOn,
-        note,
+        ...(person && { contact: person }),
+        ...(input.startedOn !== found.startedOn && {
+          startedOn: input.startedOn,
+        }),
+        ...(endedOn !== undefined && endedOn !== found.endedOn && { endedOn }),
+        ...(input.dueOn !== found.dueOn && { dueOn: input.dueOn }),
+        ...(note !== found.note && { note }),
       },
-      tables: "name" in person ? ["loan", "contact"] : ["loan"],
+      tables: person && "name" in person ? ["loan", "contact"] : ["loan"],
       refs: {
         bookId: found.bookId,
         title: found.title,
         loanId: input.loanId,
         contactName,
-        ...("name" in person ? { contactId: actor.newId() } : {}),
+        ...(person && "name" in person ? { contactId: actor.newId() } : {}),
       },
       // The lend that made the loan, or the change of it this one follows.
       dependsOn: lastWaiting(
@@ -1256,25 +1317,27 @@ const removedTables: (typeof queuedChange.$inferSelect)["tables"] = [
 ];
 
 /**
- * Removes every copy and file of the books, as the server's `removeBooks`:
- * a book that nobody has read or borrowed is deleted, the others stay in the
- * reading histories. Refused whole when a copy of one of them is lent out.
+ * Removes copies and files of the books, as the server's `removeBooks`: those
+ * the person was asked about (`only`), or every one without it. A book left
+ * with none that nobody has read or borrowed is deleted, the others stay in
+ * the reading histories. Refused whole when a copy to remove is lent out.
  */
 export function removeBooks(
   db: LocalDb,
   actor: Actor,
-  input: { bookIds: string[] },
+  input: Intents["remove"],
 ) {
+  const { only } = input;
   const ids = [...new Set(input.bookIds)];
   check(ids.length >= 1 && ids.length <= maxBookBatch);
   enqueue(db, actor, (tx) => {
     const found = ids.map((id) => requireBook(tx, id));
-    if (lentAmong(tx, ids)) throw new LocalRefusal("copy_lent");
+    if (lentAmong(tx, ids, only?.copyIds)) throw new LocalRefusal("copy_lent");
     const [first] = found;
     if (!first) throw new LocalRefusal("not_found");
     return {
       kind: "remove",
-      intent: { bookIds: ids },
+      intent: { bookIds: ids, ...(only && { only }) },
       tables: removedTables,
       refs: { bookId: first.id, title: first.title, count: ids.length },
       // A return still waiting is what freed a copy.
@@ -1344,8 +1407,8 @@ export function removeReadingGoal(
 
 /**
  * Whether a refusal drops the change instead of listing it under "Not sent":
- * automatic progress, and removing an entry whose making was not accepted,
- * which the server then does not have.
+ * automatic progress, and a removal an earlier app version queued as building
+ * on the change that made the entry.
  */
 function droppedWhenRefused(change: Change, code: string): boolean {
   switch (change.kind) {
@@ -1631,18 +1694,48 @@ export function waitingIds(db: LocalDb) {
   return ids;
 }
 
+/**
+ * What a change was to do, with everything typed into it: discarding a change
+ * must not delete what was never shown.
+ */
 type Attempt =
   | { kind: "status"; status: ActiveStatus; date: string }
-  | { kind: "progress"; page: number | null; time: number | null; date: string }
-  | { kind: "finish"; date: string | null }
+  | {
+      kind: "progress";
+      page: number | null;
+      time: number | null;
+      date: string;
+      pageCount: number | null;
+    }
+  | { kind: "finish"; date: string | null; pageCount: number | null }
   | { kind: "reopen"; status: Reopened }
-  | { kind: "review" }
-  | { kind: "lend" | "return"; contactName: string; date: string }
-  | { kind: "editLoan"; contactName: string }
+  | { kind: "review"; rating: number | null; note: string | null }
+  | {
+      kind: "lend";
+      contactName: string;
+      date: string;
+      dueOn: string | null;
+      note: string | null;
+    }
+  | { kind: "return"; contactName: string; date: string }
+  | {
+      kind: "editLoan";
+      contactName: string;
+      startedOn: string | null;
+      endedOn: string | null;
+      dueOn: string | null;
+      note: string | null;
+    }
   | { kind: "pageCount"; pageCount: number }
   /** `count`: how many books, the one named among them. */
   | { kind: "remove"; count: number }
-  | { kind: "goal"; year: number; removed: boolean }
+  | {
+      kind: "goal";
+      year: number;
+      removed: boolean;
+      books: number | null;
+      pages: number | null;
+    }
   | {
       kind: "removeProgress";
       page: number | null;
@@ -1676,18 +1769,29 @@ function attemptOf(change: Change): Attempt {
         page: change.intent.page ?? null,
         time: change.intent.time ?? null,
         date: change.intent.date,
+        pageCount: change.intent.pageCount ?? null,
       };
     case "finish":
-      return { kind: "finish", date: change.intent.date };
+      return {
+        kind: "finish",
+        date: change.intent.date,
+        pageCount: change.intent.pageCount ?? null,
+      };
     case "reopen":
       return { kind: "reopen", status: change.intent.status };
     case "review":
-      return { kind: "review" };
+      return {
+        kind: "review",
+        rating: change.intent.rating ?? null,
+        note: change.intent.note ?? null,
+      };
     case "lend":
       return {
         kind: "lend",
         contactName: change.refs.contactName,
         date: change.intent.startedOn,
+        dueOn: change.intent.dueOn ?? null,
+        note: change.intent.note,
       };
     case "return":
       return {
@@ -1696,7 +1800,14 @@ function attemptOf(change: Change): Attempt {
         date: change.intent.endedOn,
       };
     case "editLoan":
-      return { kind: "editLoan", contactName: change.refs.contactName };
+      return {
+        kind: "editLoan",
+        contactName: change.refs.contactName,
+        startedOn: change.intent.startedOn ?? null,
+        endedOn: change.intent.endedOn ?? null,
+        dueOn: change.intent.dueOn ?? null,
+        note: change.intent.note ?? null,
+      };
     case "pageCount":
       return { kind: "pageCount", pageCount: change.intent.pageCount };
     case "remove":
@@ -1706,6 +1817,8 @@ function attemptOf(change: Change): Attempt {
         kind: "goal",
         year: change.intent.year,
         removed: change.intent.books === null && change.intent.pages === null,
+        books: change.intent.books,
+        pages: change.intent.pages,
       };
     case "removeProgress":
       return {

@@ -110,6 +110,66 @@ test("reading an EPUB in the browser, turning pages with arrow keys, and reopeni
   await expect(progress).toHaveText(afterTurns ?? "");
 });
 
+/** A book being read, with an EPUB and no place in it yet. */
+async function bookBeingRead(page: Page) {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Emma",
+    pageCount: 100,
+    copy: {},
+  });
+  const updated = await addFile(page, book.id, multiChapterEpub("Emma"));
+  await setStatus(page.request, book.id, "reading");
+  return { fileId: updated.files[0]?.id ?? "" };
+}
+
+test("a reload keeps the place in a book opened from the beginning", async ({
+  page,
+}) => {
+  const { fileId } = await bookBeingRead(page);
+  await page.goto(`/read/${fileId}?fromStart=true`);
+  const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText("Page 1 of 100");
+
+  const saved = page.waitForResponse(
+    (res) =>
+      res.url().includes(`/api/v1/reading/positions/${fileId}`) &&
+      res.request().method() === "PUT",
+  );
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await saved;
+  await expect(progress).not.toHaveText("Page 1 of 100");
+  const reached = await progress.textContent();
+
+  await page.reload();
+  await expect(progress).toHaveText(reached ?? "");
+});
+
+test("a place that cannot be loaded is not replaced by page 1", async ({
+  page,
+}) => {
+  const { fileId } = await bookBeingRead(page);
+  const save = await page.request.put(`/api/v1/reading/positions/${fileId}`, {
+    data: { locator: "unknown", fraction: 0.67, reachedAt: Date.now() },
+  });
+  expect(save.status()).toBe(200);
+  const place = `**/api/v1/reading/positions/${fileId}`;
+  await page.route(place, (route) => route.fulfill({ status: 503 }));
+
+  await page.goto(`/read/${fileId}`);
+  const retry = page.getByRole("button", { name: "Try again" });
+  // The request is retried a few times before it counts as failed.
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("reader-progress")).toBeHidden();
+
+  await page.unroute(place);
+  await retry.click();
+  await expect(page.getByTestId("reader-progress")).toHaveText(
+    /^Page [6-9]\d of 100$/,
+  );
+});
+
 test("opening a position saved through the API with a Readium locator", async ({
   page,
 }) => {

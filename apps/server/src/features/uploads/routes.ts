@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { ApiError } from "../../api/errors.ts";
 import { requireAdmin } from "../../api/guards.ts";
 import { binary, errors, fileErrors, json } from "../../api/openapi.ts";
+import { PaginationQuery } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
 import { ebookFormats } from "../../db/schema.ts";
 import { listImport } from "../audiobooks/staged.ts";
@@ -189,6 +190,10 @@ const BatchChoice = z
   ])
   .openapi("BatchChoice");
 
+const BatchQuery = PaginationQuery.extend({
+  limit: PaginationQuery.shape.limit.unwrap().optional(),
+});
+
 const PieceQuery = z.object({
   name: z.string().min(1).max(1000),
   offset: z.coerce.number().int().min(0),
@@ -219,14 +224,30 @@ export const uploadsRoutes = createRouter()
       summary: "Propose books for the e-books in the import folder",
       middleware: [requireAdmin] as const,
       description:
-        "Admins only. Every EPUB and PDF below `_import` inside the audiobook folder, hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup of its ISBN.",
+        "Admins only. Every EPUB and PDF below `_import` inside the audiobook folder, hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup of its ISBN. Every file of an answer is read first, so ask for a large folder page by page, with `limit`; without it, the answer has all items and no `nextCursor`.",
+      request: { query: BatchQuery },
       responses: {
-        200: json(z.object({ items: z.array(BatchItem) }), "The proposals"),
+        200: json(
+          z.object({
+            items: z.array(BatchItem),
+            nextCursor: z.string().nullable().optional().openapi({
+              description: "With `limit`: the next page's `cursor`",
+            }),
+          }),
+          "The proposals",
+        ),
         ...errors,
       },
     }),
-    async (c) =>
-      c.json({ items: await proposeBatch(c.var, c.var.user.id) }, 200),
+    async (c) => {
+      const query = c.req.valid("query");
+      const { items, nextCursor } = await proposeBatch(
+        c.var,
+        c.var.user.id,
+        query,
+      );
+      return c.json(query.limit ? { items, nextCursor } : { items }, 200);
+    },
   )
   .openapi(
     createRoute({

@@ -99,8 +99,8 @@ export const isBeyondEnd = (
   (page !== undefined && !!totals.pageCount && page > totals.pageCount) ||
   (time !== undefined && !!totals.duration && time > totals.duration);
 
-/** A loan of one of the household's copies of the books that is not returned. */
-export const lentAmong = (db: LocalDb, bookIds: string[]) =>
+/** A loan of one of the household's copies of the books, or of `copyIds` among them, that is not returned. */
+export const lentAmong = (db: LocalDb, bookIds: string[], copyIds?: string[]) =>
   db
     .select({ bookId: loan.bookId })
     .from(loan)
@@ -110,6 +110,7 @@ export const lentAmong = (db: LocalDb, bookIds: string[]) =>
         isNull(loan.endedOn),
         // A lent copy; a borrowed book has no copy of ours.
         isNotNull(loan.copyId),
+        copyIds && inArray(loan.copyId, copyIds),
       ),
     )
     .get();

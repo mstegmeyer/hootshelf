@@ -1601,6 +1601,12 @@
           "copyCount": {
             "type": "integer"
           },
+          "copyIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "coverUrl": {
             "nullable": true,
             "type": "string"
@@ -1613,6 +1619,13 @@
           "ebook": {
             "description": "The book has an EPUB or PDF",
             "type": "boolean"
+          },
+          "fileIds": {
+            "description": "The book's e-books and audiobook, one per format",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "genre": {
             "allOf": [
@@ -1679,6 +1692,8 @@
           "coverUrl",
           "thumbnailUrl",
           "copyCount",
+          "copyIds",
+          "fileIds",
           "ebook",
           "audiobook",
           "genre",
@@ -4104,7 +4119,7 @@
     },
     "/api/v1/books/remove": {
       "post": {
-        "description": "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds.",
+        "description": "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds. With `only`, just those copies and files are removed; a book that has others by then stays in the library with them, listed in `kept` too.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4117,6 +4132,25 @@
                     "maxItems": 500,
                     "minItems": 1,
                     "type": "array"
+                  },
+                  "only": {
+                    "description": "The copies and files the person was asked about, so that what someone added since is not lost",
+                    "properties": {
+                      "copyIds": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "fileIds": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": ["copyIds", "fileIds"],
+                    "type": "object"
                   }
                 },
                 "required": ["bookIds"],
@@ -7342,7 +7376,7 @@
     },
     "/api/v1/imports/reading/{id}/apply": {
       "post": {
-        "description": "Writes the confirmed books (without copies) and reading entries for the signed-in user in one transaction. Existing reading entries with the same book, status and end date are skipped.",
+        "description": "Writes the confirmed books (without copies) and reading entries for the signed-in user in one transaction. Existing reading entries with the same book, status and end date are skipped. The covers of new books are downloaded after the answer.",
         "parameters": [
           {
             "in": "path",
@@ -10816,7 +10850,7 @@
     },
     "/api/v1/reading/positions": {
       "get": {
-        "description": "Newest `reachedAt` first, or with `since` only what changed after that revision. A device that keeps the highest `revision` it has seen and sends it as `since` gets every later change, also one made while it pages. A position goes when its file does, which `since` does not show.",
+        "description": "Newest `reachedAt` first, or with `since` only what changed after that revision. A device that keeps the highest `revision` it has seen and sends it as `since` gets every later change, also one made while it pages. A position goes when its file does, which `since` does not show. When the list's own `revision` is lower than one the device has seen, the server was restored from a backup: list everything again, and save the device's own positions again.",
         "parameters": [
           {
             "description": "Opaque cursor from the previous page's `nextCursor`.",
@@ -10868,6 +10902,10 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "revision": {
+                      "description": "The highest `revision` the server gave so far, to anyone. It only goes back when a backup is restored",
+                      "type": "integer"
+                    },
                     "serverTime": {
                       "description": "The server's now, in milliseconds, for a device to tell how far its own clock is off",
                       "type": "integer"
@@ -10877,12 +10915,18 @@
                       "type": "integer"
                     }
                   },
-                  "required": ["items", "nextCursor", "total", "serverTime"],
+                  "required": [
+                    "items",
+                    "nextCursor",
+                    "total",
+                    "serverTime",
+                    "revision"
+                  ],
                   "type": "object"
                 }
               }
             },
-            "description": "The positions and the server's now"
+            "description": "The positions, and the server's now and latest revision"
           },
           "400": {
             "content": {
@@ -12775,7 +12819,29 @@
     },
     "/api/v1/uploads/import-batch": {
       "get": {
-        "description": "Admins only. Every EPUB and PDF below `_import` inside the audiobook folder, hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup of its ISBN.",
+        "description": "Admins only. Every EPUB and PDF below `_import` inside the audiobook folder, hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup of its ISBN. Every file of an answer is read first, so ask for a large folder page by page, with `limit`; without it, the answer has all items and no `nextCursor`.",
+        "parameters": [
+          {
+            "description": "Opaque cursor from the previous page's `nextCursor`.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "Opaque cursor from the previous page's `nextCursor`.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -12787,6 +12853,11 @@
                         "$ref": "#/components/schemas/BatchItem"
                       },
                       "type": "array"
+                    },
+                    "nextCursor": {
+                      "description": "With `limit`: the next page's `cursor`",
+                      "nullable": true,
+                      "type": "string"
                     }
                   },
                   "required": ["items"],

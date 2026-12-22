@@ -1,7 +1,9 @@
 import {
   type Timeline as CoreTimeline,
   chapterAt,
+  newerPlaceWaitMs,
   opensAt,
+  parseOpenPlayer,
   type SleepChoice,
   type SleepTimer,
   sleepAfterMove,
@@ -29,9 +31,10 @@ import { audiobookQuery, hasPlayableAudioFile, positionQuery } from "./queries";
 import {
   entryIdFor,
   ignoreUnlessUnauthorized,
+  isNewerPlace,
+  type OwnPlace,
   openKey,
   type PlayerBook,
-  parseOpenPlayer,
   placeBody,
   pruneEntryKeys,
   seekTimeToMs,
@@ -74,6 +77,8 @@ type Player = {
   ): Promise<void>;
   /** `save: false` drops the unsaved place, for a book that is gone. */
   close(options?: { save?: boolean }): Promise<void>;
+  /** Saves the place and today's progress, and waits for both. */
+  flush(): Promise<void>;
   toggle(): void;
   /** Moves to a time; `save: false` while a scrubber is still being dragged. */
   seek(time: number, options?: { save?: boolean }): void;
@@ -159,6 +164,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const openSeqRef = useRef(0);
   /** Brought back after a reload and not played or moved since: nothing to save. */
   const untouchedRef = useRef(false);
+  const ownPlaceRef = useRef<OwnPlace | null>(null);
+  const savingRef = useRef<Promise<void>>(Promise.resolve());
+  /** The play that waits to hear of a newer place, until something else happens. */
+  const askingRef = useRef<object | null>(null);
 
   // Keep the playing book's reading status subscribed so navigating away from
   // /books/$bookId does not let TanStack Query GC it and halt progress logging.
@@ -247,6 +256,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           ),
         );
         queryClient.setQueryData(positionQuery(fileId).queryKey, position);
+        return position;
       } catch (error) {
         ignoreUnlessUnauthorized(error);
       }
@@ -287,12 +297,53 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const current = loadedRef.current;
     if (!current) return Promise.resolve();
     const { fileId, line } = current;
-    return savePlaceMutation
+    // Not moved since: a paused player must not outdate a place saved on
+    // another device. One that failed to send keeps the time it was reached.
+    const last = ownPlaceRef.current;
+    if (last?.time === at && last.sent) return Promise.resolve();
+    const own =
+      last?.time === at
+        ? last
+        : {
+            time: at,
+            reachedAt: Date.now(),
+            sent: false,
+            revision: last?.revision ?? 0,
+          };
+    ownPlaceRef.current = own;
+    savingRef.current = savePlaceMutation
       .mutateAsync({
         fileId,
-        body: placeBody(at, line.duration, Date.now()),
+        body: placeBody(at, line.duration, own.reachedAt),
+      })
+      .then((stored) => {
+        if (!stored) return;
+        own.sent = true;
+        own.revision = stored.revision;
       })
       .catch(() => {});
+    return savingRef.current;
+  };
+
+  /** The place saved on another device since this player's own, if the server names one soon. */
+  const newerPlace = async (fileId: string) => {
+    if (!navigator.onLine) return null;
+    const asked = savingRef.current
+      .then(() =>
+        queryClient.fetchQuery({
+          ...positionQuery(fileId),
+          staleTime: 0,
+          retry: false,
+        }),
+      )
+      .catch(() => null);
+    const waited = new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), newerPlaceWaitMs),
+    );
+    const stored = await Promise.race([asked, waited]);
+    const own = ownPlaceRef.current;
+    if (!stored || !own || !isNewerPlace(stored, own)) return null;
+    return Number.isFinite(Number(stored.locator)) ? stored : null;
   };
 
   /** One entry a day, raised as the listening goes on; only while reading the book. */
@@ -321,6 +372,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const seek: Player["seek"] = (target, options) => {
     const current = loadedRef.current;
     if (!current) return;
+    askingRef.current = null;
     untouchedRef.current = false;
     const place = Math.round(
       Math.min(Math.max(target, 0), current.line.duration),
@@ -337,29 +389,48 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (options?.save !== false) void savePlace(place);
   };
 
+  /** Plays on, from a newer place when the person listened on elsewhere since. */
   const play = () => {
     const current = loadedRef.current;
     if (!current) return;
-    untouchedRef.current = false;
+    const { fileId, line } = current;
     setFailed(false);
-    if (timeRef.current >= current.line.duration) {
-      setTimeNow(0);
-      goTo(0, 0, true);
-    } else if (trackRef.current < 0) {
-      const { index, offset } = trackAt(current.line, timeRef.current);
-      goTo(index, offset, true);
-    } else {
-      playAudio();
-    }
     setPlayingNow(true);
+    const own = {};
+    askingRef.current = own;
+    void newerPlace(fileId).then((newer) => {
+      if (askingRef.current !== own) return;
+      askingRef.current = null;
+      untouchedRef.current = false;
+      if (newer) {
+        const { reachedAt, revision } = newer;
+        const time = Number(newer.locator);
+        ownPlaceRef.current = { time, reachedAt, sent: true, revision };
+        const place = opensAt(line, time, null);
+        setSleepNow(sleepAfterMove(sleepRef.current, line, place));
+        setTimeNow(place);
+        const { index, offset } = trackAt(line, place);
+        goTo(index, offset, true);
+      } else if (timeRef.current >= line.duration) {
+        setTimeNow(0);
+        goTo(0, 0, true);
+      } else if (trackRef.current < 0) {
+        const { index, offset } = trackAt(line, timeRef.current);
+        goTo(index, offset, true);
+      } else {
+        playAudio();
+      }
+    });
   };
 
   const pause = () => {
+    askingRef.current = null;
     audioRef.current?.pause();
     setPlayingNow(false);
   };
 
   const stopAudio = () => {
+    askingRef.current = null;
     const audio = audioRef.current;
     if (!audio) return;
     audio.pause();
@@ -414,6 +485,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     if (loadedRef.current) void flush();
     stopAudio();
+    ownPlaceRef.current = {
+      time: stored,
+      reachedAt: position?.reachedAt ?? 0,
+      sent: true,
+      revision: position?.revision ?? 0,
+    };
     const next = { book, fileId, line };
     localStorage.setItem(openKey, JSON.stringify({ book, fileId }));
     loadedRef.current = next;
@@ -508,6 +585,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const onError = () => {
     if (!loadedRef.current) return;
+    // The element keeps the error: the next play or seek loads the track again.
+    // Paused, so that a late time update is not counted without a track.
+    audioRef.current?.pause();
+    trackRef.current = -1;
     setFailed(true);
     setPlayingNow(false);
   };
@@ -543,13 +624,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // Bring back what was open before a reload, paused: playing needs a gesture.
   useEffect(() => {
-    const stored = parseOpenPlayer(localStorage.getItem(openKey));
+    const stored = parseOpenPlayer(localStorage.getItem(openKey), "coverUrl");
     if (!stored) {
       localStorage.removeItem(openKey);
       return;
     }
     const forget = () => {
-      const now = parseOpenPlayer(localStorage.getItem(openKey));
+      const now = parseOpenPlayer(localStorage.getItem(openKey), "coverUrl");
       if (!loadedRef.current && now?.fileId === stored.fileId) {
         localStorage.removeItem(openKey);
       }
@@ -578,7 +659,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   };
   const onPause = () => {
     const audio = audioRef.current;
-    if (audio && !audio.ended && pendingRef.current === null) {
+    if (
+      audio &&
+      !audio.ended &&
+      pendingRef.current === null &&
+      // The event of the pause before this play.
+      askingRef.current === null
+    ) {
       setPlayingNow(false);
     }
   };
@@ -668,6 +755,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       open: (book, fileId, options) =>
         latest.current.open(book, fileId, options),
       close: (options) => latest.current.close(options),
+      flush: () => latest.current.flush(),
       toggle: () =>
         playingRef.current ? latest.current.pause() : latest.current.play(),
       seek: (target, options) => latest.current.seek(target, options),

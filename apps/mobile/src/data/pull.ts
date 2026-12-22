@@ -2,7 +2,13 @@ import { eq, getTableColumns } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
-import { type LocalDb, meta, syncedTables, syncHash } from "./schema.ts";
+import {
+  type LocalDb,
+  meta,
+  queuedChange,
+  syncedTables,
+  syncHash,
+} from "./schema.ts";
 
 type Api = ReturnType<typeof createApi>;
 export type PullRequest = InferRequestType<
@@ -19,9 +25,26 @@ const maxParameters = 999;
 const isSynced = (name: string): name is keyof typeof syncedTables =>
   Object.hasOwn(syncedTables, name);
 
-/** The body of `POST /sync/pull`: the format and the hashes the copy holds. */
+/**
+ * The body of `POST /sync/pull`: the format and the hashes the copy holds. The
+ * tables waiting changes write to are asked for whole: were only some of them
+ * replaced, a change put back on top would find its row in one of the others,
+ * change nothing, and stay half undone.
+ */
 export function pullRequest(db: LocalDb): PullRequest {
-  const have = db.select().from(syncHash).all();
+  const waitingOn = new Set<string>(
+    db
+      .select({ tables: queuedChange.tables })
+      .from(queuedChange)
+      .where(eq(queuedChange.state, "waiting"))
+      .all()
+      .flatMap((change) => change.tables),
+  );
+  const have = db
+    .select()
+    .from(syncHash)
+    .all()
+    .filter((row) => !waitingOn.has(row.tableName));
   return {
     format: syncFormat,
     have: Object.fromEntries(have.map((row) => [row.tableName, row.hash])),

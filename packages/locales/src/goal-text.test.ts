@@ -1,7 +1,7 @@
-import { resources } from "@hootshelf/locales";
 import i18next from "i18next";
 import { describe, expect, it } from "vitest";
-import { formatGoalPlan, formatGoalTarget, goalPercent } from "./goal-text";
+import { formatGoalPlan, formatGoalTarget, goalPercent } from "./goal-text.ts";
+import { resources } from "./web.ts";
 
 async function makeT(lng = "en") {
   const instance = i18next.createInstance();

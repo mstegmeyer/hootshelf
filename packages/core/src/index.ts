@@ -75,6 +75,11 @@ export {
   replacesExistingFile,
 } from "./match-plan.ts";
 export {
+  type OpenPlayer,
+  type PlayerBook,
+  parseOpenPlayer,
+} from "./open-player.ts";
+export {
   type Chapter,
   chapterAtFraction,
   isAtEnd,
@@ -122,6 +127,7 @@ export {
 } from "./time-zone.ts";
 export {
   chapterAt,
+  newerPlaceWaitMs,
   opensAt,
   type Timeline,
   type Track,

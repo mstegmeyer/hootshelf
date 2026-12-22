@@ -60,6 +60,24 @@ test("setting each status on the book page", async ({ page }) => {
   await expect(statusButton(page, "Abandoned")).toBeDisabled();
 });
 
+test("a reading card that cannot be loaded offers a retry", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const reading = `**/api/v1/reading/books/${book.id}`;
+  await page.route(reading, (route) => route.fulfill({ status: 503 }));
+  await page.goto(`/books/${book.id}`);
+
+  const retry = page.getByRole("button", { name: "Try again" });
+  // The request is retried a few times before it counts as failed.
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+
+  await page.unroute(reading);
+  await retry.click();
+  await expect(statusButton(page, "Reading")).toBeVisible();
+});
+
 test("updating progress and finishing from the dialog", async ({ page }) => {
   const book = await openBook(page, { pageCount: 300 });
   await setStatus(page.request, book.id, "reading", "2026-01-01");
@@ -590,6 +608,67 @@ test("rating a finished book from the toast, then editing the note", async ({
     card.getByRole("radio", { name: "4 of 5 stars" }),
   ).not.toBeChecked();
   await expect(card).toContainText("Worms.");
+});
+
+test("the arrow keys keep rating while the stars save", async ({ page }) => {
+  const book = await openBook(page);
+  await finishBook(page.request, book.id, today());
+  await rateBook(page.request, book.id, 2);
+  // The first answer is slow, so that the second choice overtakes it.
+  let slow = true;
+  await page.route("**/api/v1/reading/books/*/review", async (route) => {
+    if (slow) {
+      slow = false;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    await route.continue();
+  });
+  await page.reload();
+  const star = (n: number) =>
+    yourReading(page).getByRole("radio", { name: `${n} of 5 stars` });
+
+  await star(2).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+
+  await expect(star(4)).toBeChecked();
+  await expect(star(4)).toBeFocused();
+  await expect
+    .poll(async () => {
+      const res = await page.request.get(`/api/v1/reading/books/${book.id}`);
+      return (await res.json()).current.rating;
+    })
+    .toBe(4);
+  await page.waitForLoadState("networkidle");
+  await expect(star(4)).toBeChecked();
+});
+
+test("Finished and Clear keep the focus while they save", async ({ page }) => {
+  const book = await openBook(page);
+  await setStatus(page.request, book.id, "reading");
+  await page.route("**/api/v1/reading/books/*/finish", (route) =>
+    route.fulfill({ status: 400 }),
+  );
+  await page.reload();
+  const card = yourReading(page);
+  const finished = card.getByRole("button", { name: "Finished" });
+  await finished.focus();
+  await page.keyboard.press("Enter");
+  await expect(card.getByRole("alert")).toBeVisible();
+  await expect(finished).toBeFocused();
+
+  await page.route(`**/api/v1/reading/books/${book.id}`, (route) =>
+    route.request().method() === "DELETE"
+      ? route.fulfill({ status: 400 })
+      : route.continue(),
+  );
+  await page.reload();
+  const clear = card.getByRole("button", { name: "Clear" });
+  await clear.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Clear status" }).press("Enter");
+  await expect(card.getByRole("alert")).toBeVisible();
+  await expect(clear).toBeFocused();
 });
 
 test("closing the rating unsaved still leaves the finish to undo", async ({

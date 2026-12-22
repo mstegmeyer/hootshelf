@@ -1,4 +1,4 @@
-import { and, asc, count, eq, notInArray } from "drizzle-orm";
+import { and, asc, count, eq, notInArray, sql } from "drizzle-orm";
 import { createApi } from "./api.ts";
 import { createRunSlots, isTransient } from "./run-slot.ts";
 import {
@@ -93,14 +93,28 @@ const { request: requestRun } = createRunSlots<
 
 /** The highest revision fetched, so that the next run asks only for later ones. */
 const revisionKey = "positionRevision";
+/** The highest revision the server is known to have given, also for a save sent from here. */
+const seenRevisionKey = "positionRevisionSeen";
 
-function storedRevision(db: Pick<LocalDb, "select">) {
+function storedRevision(db: Pick<LocalDb, "select">, key = revisionKey) {
   const stored = db
     .select({ value: meta.value })
     .from(meta)
-    .where(eq(meta.key, revisionKey))
+    .where(eq(meta.key, key))
     .get();
   return stored ? Number(stored.value) : 0;
+}
+
+function storeRevision(
+  db: Pick<LocalDb, "insert">,
+  key: string,
+  revision: number,
+) {
+  const value = String(revision);
+  db.insert(meta)
+    .values({ key, value })
+    .onConflictDoUpdate({ target: meta.key, set: { value } })
+    .run();
 }
 
 /**
@@ -164,12 +178,19 @@ async function runOnce(
     // never come again with `since`: after forgetting, ask for them all.
     const forgotten = forgetDroppedFiles(db);
     if (forgotten > 0) changed = true;
-    const since = forgotten > 0 ? 0 : storedRevision(db);
+    let since = forgotten > 0 ? 0 : storedRevision(db);
+    const seen = Math.max(
+      storedRevision(db),
+      storedRevision(db, seenRevisionKey),
+    );
+    let restored = false;
+    let latest: number | undefined;
 
     const fetched: Fetched[] = [];
     let offset: number | undefined;
     let cursor: string | undefined;
-    do {
+    let more = true;
+    while (more) {
       const sentAt = now();
       const page = await reach(server, async (fetchLimited) => {
         const res = await apiOver(fetchLimited).reading.positions.$get({
@@ -183,19 +204,45 @@ async function runOnce(
       if (wiped() || !page) return "stopped";
       if (page.status === 404) return "unsupported";
       if (!page.body) return "stopped";
-      const { serverTime } = page.body as { serverTime?: number };
+      // Servers from before these fields do not send them.
+      const { serverTime, revision } = page.body as {
+        serverTime?: number;
+        revision?: number;
+      };
       offset ??=
         typeof serverTime === "number"
           ? clockOffset(serverTime, sentAt, now())
           : 0;
+      latest = revision;
+      if (!restored && revision !== undefined && revision < seen) {
+        // Only restoring a backup sets the server's counter back. Its next
+        // changes get revisions that `since` would leave out.
+        restored = true;
+        since = 0;
+        fetched.length = 0;
+        cursor = undefined;
+        continue;
+      }
       fetched.push(...page.body.items);
       cursor = page.body.nextCursor ?? undefined;
-    } while (cursor);
+      more = cursor !== undefined;
+    }
     // Saves made here are in this device's time; fetched and sent ones are
     // in the server's.
     const shift = offset ?? 0;
 
     db.transaction((tx) => {
+      if (restored) {
+        // The backup may lack them; sending puts them in the server's time.
+        tx.update(readingPosition)
+          .set({
+            sent: false,
+            reachedAt: sql`${readingPosition.reachedAt} - ${shift}`,
+          })
+          .where(eq(readingPosition.sent, true))
+          .run();
+      }
+      if (latest !== undefined) storeRevision(tx, seenRevisionKey, latest);
       const local = new Map(
         tx
           .select()
@@ -231,12 +278,8 @@ async function runOnce(
         typeof item.revision === "number" ? [item.revision] : [],
       );
       // A server without revisions sends the whole list every time.
-      if (revisions.length === 0) return;
-      const value = String(Math.max(since, ...revisions));
-      tx.insert(meta)
-        .values({ key: revisionKey, value })
-        .onConflictDoUpdate({ target: meta.key, set: { value } })
-        .run();
+      if (revisions.length === 0 && !restored) return;
+      storeRevision(tx, revisionKey, Math.max(since, ...revisions));
     });
 
     const unsent = db
@@ -277,6 +320,14 @@ async function runOnce(
         eq(readingPosition.locator, row.locator),
       );
       if (answer.body) {
+        const { revision } = answer.body as { revision?: number };
+        if (revision !== undefined) {
+          storeRevision(
+            db,
+            seenRevisionKey,
+            Math.max(revision, storedRevision(db, seenRevisionKey)),
+          );
+        }
         db.update(readingPosition)
           .set({
             locator: answer.body.locator,
