@@ -1,20 +1,26 @@
 import {
+  chmodSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import Database from "better-sqlite3";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { migrationsFolder } from "../config.ts";
 import { foldVersion } from "../features/books/fold.ts";
 import { openDatabase } from "./client.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const dir of dirs.splice(0))
     rmSync(dir, { recursive: true, force: true });
 });
@@ -98,6 +104,148 @@ it("migrates a database that already holds data", () => {
   ]);
   expect(sqlite.pragma("foreign_keys", { simple: true })).toBe(1);
   sqlite.close();
+});
+
+/** The server's migrations and one more, as an update brings it. */
+function migrationsWith(sql: string) {
+  const folder = tempDir();
+  cpSync(migrationsFolder, folder, { recursive: true });
+  const journalPath = join(folder, "meta/_journal.json");
+  const journal = JSON.parse(readFileSync(journalPath, "utf8"));
+  const when = journal.entries.at(-1).when + 1;
+  journal.entries.push({ idx: 9999, when, tag: "next", breakpoints: true });
+  writeFileSync(journalPath, JSON.stringify(journal));
+  writeFileSync(join(folder, "next.sql"), sql);
+  return folder;
+}
+
+const addsOrphan =
+  "insert into copy (id, book_id, created_at) values ('c2', 'gone', 0);";
+
+describe("an update of the database", () => {
+  /** A library with one book, closed as a stopped server leaves it. */
+  function library(extra = "") {
+    const dataDir = tempDir();
+    const sqlite = openDatabase(dataDir).$client;
+    sqlite.pragma("foreign_keys = OFF");
+    sqlite.exec(
+      `insert into book (id, title, created_at, updated_at) values ('b1', 'Dune', 0, 0); ${extra}`,
+    );
+    sqlite.close();
+    return { dataDir, copy: join(dataDir, "library.before-update.db") };
+  }
+
+  function contentOf(file: string) {
+    const sqlite = new Database(file, { readonly: true });
+    const all = (sql: string) => sqlite.prepare(sql).all();
+    const content = {
+      tables: all("select name, sql from sqlite_master order by name"),
+      books: all("select id, title from book"),
+      copies: all("select id, book_id from copy"),
+      migrations: all("select hash, created_at from __drizzle_migrations"),
+    };
+    sqlite.close();
+    return content;
+  }
+
+  const librarySide = (dataDir: string) =>
+    readdirSync(dataDir).filter((name) => name.startsWith("library."));
+
+  it("keeps a copy of the library from before it, only the newest", () => {
+    const { dataDir, copy } = library();
+    chmodSync(join(dataDir, "library.db"), 0o600);
+    const before = contentOf(join(dataDir, "library.db"));
+    expect(existsSync(copy)).toBe(false);
+    writeFileSync(copy, "the copy of an earlier update");
+    writeFileSync(`${copy}.tmp`, "half a copy, from a start that was killed");
+
+    const sqlite = openDatabase(
+      dataDir,
+      migrationsWith("alter table book add column shelf text;"),
+    ).$client;
+
+    expect(sqlite.prepare("select shelf from book").all()).toEqual([
+      { shelf: null },
+    ]);
+    sqlite.close();
+    expect(contentOf(copy)).toEqual(before);
+    expect(statSync(copy).mode & 0o777).toBe(0o600);
+    expect(librarySide(dataDir)).toEqual([
+      "library.before-update.db",
+      "library.db",
+    ]);
+  });
+
+  it("puts the library back when it leaves a row without its book", () => {
+    const { dataDir, copy } = library();
+    const before = contentOf(join(dataDir, "library.db"));
+
+    expect(() => openDatabase(dataDir, migrationsWith(addsOrphan))).toThrow(
+      expect.objectContaining({
+        message: expect.stringMatching(
+          new RegExp(`copy \\(1\\).*${copy.replaceAll(".", "\\.")}`, "s"),
+        ),
+      }),
+    );
+
+    expect(contentOf(join(dataDir, "library.db"))).toEqual(before);
+    // No log of the failed update is left that SQLite would replay.
+    expect(librarySide(dataDir)).toEqual(["library.db"]);
+    openDatabase(dataDir).$client.close();
+  });
+
+  it("puts the library back when a migration fails", () => {
+    const { dataDir } = library();
+    const before = contentOf(join(dataDir, "library.db"));
+
+    expect(() =>
+      openDatabase(
+        dataDir,
+        migrationsWith(
+          "delete from book;\n--> statement-breakpoint\ninsert into nowhere values (1);",
+        ),
+      ),
+    ).toThrow(/nowhere/);
+
+    expect(contentOf(join(dataDir, "library.db"))).toEqual(before);
+    expect(librarySide(dataDir)).toEqual(["library.db"]);
+    openDatabase(dataDir).$client.close();
+  });
+
+  it("does not run without a copy", () => {
+    const { dataDir, copy } = library();
+    const before = contentOf(join(dataDir, "library.db"));
+    mkdirSync(copy);
+
+    expect(() => openDatabase(dataDir, migrationsWith(addsOrphan))).toThrow(
+      /could not be written.*EISDIR/s,
+    );
+
+    expect(contentOf(join(dataDir, "library.db"))).toEqual(before);
+    expect(existsSync(`${copy}.tmp`)).toBe(false);
+  });
+
+  it("runs although a row had lost its book before it", () => {
+    const { dataDir } = library(addsOrphan);
+
+    const sqlite = openDatabase(
+      dataDir,
+      migrationsWith("alter table book add column shelf text;"),
+    ).$client;
+
+    expect(sqlite.prepare("select id from copy").all()).toEqual([{ id: "c2" }]);
+    sqlite.close();
+  });
+
+  it("is not needed to start with a row that lost its book", () => {
+    const { dataDir, copy } = library(addsOrphan);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    openDatabase(dataDir).$client.close();
+
+    expect(warn.mock.calls.flat().join()).toMatch(/copy \(1\)/);
+    expect(existsSync(copy)).toBe(false);
+  });
 });
 
 it("adds the built-in genres to a library that already has books", () => {
