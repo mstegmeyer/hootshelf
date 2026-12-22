@@ -219,9 +219,10 @@ export const formats: Record<number, Projection> = {
   6: format6,
   // Adds the loan's due day.
   7: format7,
-  // The same tables. It tells apps that `POST /books/remove` knows `only`: a
-  // server from before ignores it and removes everything the books have, so
-  // apps that rely on it ask for 8 and send such a server nothing.
+  // The same tables. It tells apps that `POST /books/remove` knows `only` and
+  // `DELETE /files/{fileId}` knows `createdAt`: a server from before ignores
+  // them and removes more than the person was asked about, so apps that rely
+  // on them ask for 8 and send such a server nothing.
   8: format7,
 };
 

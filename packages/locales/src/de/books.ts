@@ -129,6 +129,7 @@ export default {
     removeSubmit: "Datei löschen",
     removeFromLibrary: "Aus der Bibliothek löschen",
     removed: "Datei gelöscht",
+    stays: "Die Datei bleibt, weil sie in der Zwischenzeit ersetzt wurde.",
     missing: "Fehlt im Bibliotheksordner",
     missingTitle: "Fehlende Datei entfernen?",
     missingText:

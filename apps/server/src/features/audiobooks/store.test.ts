@@ -28,6 +28,7 @@ type File = {
   missing: boolean;
   duration: number | null;
   tracks: number | null;
+  createdAt: number;
 };
 type Book = {
   id: string;
@@ -220,6 +221,15 @@ describe("adding an audiobook", () => {
       only: { copyIds: [], files },
     });
     expect(removed.body).toEqual({ removed: 0, kept: [id], inLibrary: [id] });
+    const deleted = await call(
+      `/files/${files[0]?.id}?createdAt=${files[0]?.createdAt}`,
+      "DELETE",
+    );
+    expect(deleted.body).toEqual({
+      removed: false,
+      bookKept: true,
+      bookInLibrary: true,
+    });
     const path = replaced.body.files[0]?.path ?? "";
     expect(existsSync(audioPath(path, "Spike Book.m4b"))).toBe(true);
   });

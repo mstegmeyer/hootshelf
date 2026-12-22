@@ -182,7 +182,7 @@ export function EbookRow({
         {
           text: t("ebook.removeFromLibrary"),
           style: "destructive",
-          onPress: () => remove.mutate({ last }),
+          onPress: () => remove.mutate({ last, createdAt: file.createdAt }),
         },
       ],
     );

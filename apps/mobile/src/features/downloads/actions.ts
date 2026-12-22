@@ -13,7 +13,7 @@ import {
 } from "../server/call.ts";
 import { getSession } from "../session/session.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
-import { refresh } from "../sync/refresh.ts";
+import { refresh, useSyncState } from "../sync/refresh.ts";
 import { startDownload } from "./downloads.ts";
 import { type DownloadResult, downloadedFileUri } from "./files.ts";
 import { explainOutcome } from "./outcome.ts";
@@ -34,6 +34,8 @@ export async function downloadOrExplain(
 /**
  * Removes a file from the server, and so from the library; `onLeave` runs
  * when that took the whole book. `last`: the person was told that it does.
+ * `createdAt`: of the file the person was asked about, as one stored in its
+ * place stays.
  */
 export function useRemoveFile(
   bookTitle: string,
@@ -41,19 +43,35 @@ export function useRemoveFile(
   onLeave: () => void,
 ) {
   const errorMessage = useErrorMessage();
+  const serverTooOld = useSyncState().update === "server";
   return useMutation({
-    mutationFn: (_: { last: boolean }) =>
-      callServer((api) => api.files[":fileId"].$delete({ param: { fileId } })),
-    onSuccess: ({ bookKept, bookInLibrary }, { last }) => {
+    mutationFn: async ({ createdAt }: { last: boolean; createdAt: number }) => {
+      // It would ignore `createdAt` and delete the replacement.
+      if (serverTooOld) throw new Error("The server is too old");
+      return callServer((api) =>
+        api.files[":fileId"].$delete({
+          param: { fileId },
+          query: { createdAt: String(createdAt) },
+        }),
+      );
+    },
+    onSuccess: ({ removed, bookKept, bookInLibrary }, { last }) => {
       if (!bookKept) onLeave();
-      if (last && bookInLibrary) {
+      if (!removed) {
+        showSnackbar({ message: t("ebook.stays", { ns: "books" }) });
+      } else if (last && bookInLibrary) {
         showSnackbar({
           message: t("remove.stays", { ns: "books", title: bookTitle }),
         });
       }
       refresh();
     },
-    onError: (error) => Alert.alert(errorMessage(error)),
+    onError: (error) =>
+      Alert.alert(
+        serverTooOld
+          ? t("status.updateServer", { ns: "sync" })
+          : errorMessage(error),
+      ),
   });
 }
 

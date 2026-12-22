@@ -60,7 +60,7 @@ export function AudiobookRow({
       {
         text: t("remove.fromLibrary"),
         style: "destructive",
-        onPress: () => remove.mutate({ last }),
+        onPress: () => remove.mutate({ last, createdAt: file.createdAt }),
       },
     ]);
   const title = t("downloads.row", { size: format.fileSize(file.size) });

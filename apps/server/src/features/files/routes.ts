@@ -168,20 +168,34 @@ export const filesRoutes = createRouter()
       tags: ["Files"],
       summary: "Remove a file",
       description:
-        "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file.",
-      request: { params: FileParams },
+        "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and `removed` is false.",
+      request: {
+        params: FileParams,
+        query: z.object({
+          createdAt: z.coerce.number().int().optional().openapi({
+            description:
+              "The `createdAt` of the file the person saw, since one stored in its place keeps the id",
+          }),
+        }),
+      },
       responses: {
         200: json(
-          z.object({ bookKept: z.boolean(), bookInLibrary: z.boolean() }),
-          "The file is gone",
+          z.object({
+            removed: z.boolean(),
+            bookKept: z.boolean(),
+            bookInLibrary: z.boolean(),
+          }),
+          "The file is gone, or was replaced and stays",
         ),
         ...errors,
       },
     }),
     async (c) => {
       const file = findFileById(c.var.db, c.req.valid("param").fileId);
+      const { createdAt } = c.req.valid("query");
+      const { db, paths } = c.var;
       return c.json(
-        await removeFile(c.var.db, c.var.paths, file.bookId, file.id),
+        await removeFile(db, paths, file.bookId, file.id, createdAt),
         200,
       );
     },

@@ -121,7 +121,12 @@ test("forgets an audiobook deleted on the server", async () => {
   const { db, api, target, entry } = await setup();
   recordDownload(db, { ...target, how: "hand" });
   rememberOpenPlayer(db, entry);
-  await ok(api.files[":fileId"].$delete({ param: { fileId: target.fileId } }));
+  await ok(
+    api.files[":fileId"].$delete({
+      param: { fileId: target.fileId },
+      query: {},
+    }),
+  );
   await pullInto(db, api);
   expect(openPlayerToRestore(db)).toBe(null);
   expect(storedOpenPlayer(db)).toBe(null);

@@ -92,7 +92,7 @@ async function sendPiece(page: Page, id: string, name: string, bytes: Buffer) {
   expect(res.status()).toBe(200);
 }
 
-/** Adds an e-book file to a book and returns the book with its files. */
+/** Adds an e-book file to a book, in place of one it has, and returns the book with its files. */
 export async function addFile(
   page: Page,
   bookId: string,
@@ -101,7 +101,7 @@ export async function addFile(
   const upload = await startUpload(page);
   await sendPiece(page, upload, file.name, file.buffer);
   const res = await page.request.post(`/api/v1/books/${bookId}/files`, {
-    data: { upload },
+    data: { upload, replace: true },
   });
   expect(res.status()).toBe(201);
   return res.json();

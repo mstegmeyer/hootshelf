@@ -48,9 +48,17 @@ export const attachUpload = (
     }),
   );
 
-/** Deletes a file of a book; the book goes with its last file. */
-export const removeFile = (fileId: string) =>
-  unwrap(api.files[":fileId"].$delete({ param: { fileId } }));
+/**
+ * Deletes a file of a book, unless it was replaced since `createdAt`; the book
+ * goes with its last file.
+ */
+export const removeFile = (fileId: string, createdAt: number) =>
+  unwrap(
+    api.files[":fileId"].$delete({
+      param: { fileId },
+      query: { createdAt: String(createdAt) },
+    }),
+  );
 
 export const lookUpCover = (bookId: string) =>
   unwrap(api.books[":id"].cover.lookup.$post({ param: { id: bookId } }));

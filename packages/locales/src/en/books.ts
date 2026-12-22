@@ -127,6 +127,7 @@ const books = {
     removeSubmit: "Delete file",
     removeFromLibrary: "Delete from library",
     removed: "File deleted",
+    stays: "The file stays because it was replaced in the meantime.",
     missing: "Missing from the library folder",
     missingTitle: "Remove the missing file?",
     missingText:

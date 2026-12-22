@@ -296,6 +296,37 @@ test("removing the last file says that the book stays when a copy was added sinc
   await expect(page.getByRole("region", { name: "Copies" })).toBeVisible();
 });
 
+test("a file replaced while the delete dialog is open stays", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await addFile(page, book.id, pdf("first"));
+  await page.goto(`/books/${book.id}`);
+
+  await page
+    .getByRole("region", { name: "E-book" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Delete this file?" });
+  await expect(dialog).toBeVisible();
+  const { files } = await addFile(page, book.id, pdf("second"));
+  // Coming back to the tab loads the book again, now with the new file.
+  const loaded = page.waitForResponse(`**/api/v1/books/${book.id}`);
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+  await loaded;
+  await dialog.getByRole("button", { name: "Delete file" }).click();
+  await expect(toasts(page)).toContainText(
+    "The file stays because it was replaced in the meantime.",
+  );
+  await expect(dialog).toBeHidden();
+  const stored = await readFile(join(ebookDir, files[0]?.path ?? ""), "latin1");
+  expect(stored).toContain("second");
+});
+
 test("the delete dialog says what it deletes and starts on Cancel", async ({
   page,
 }) => {
