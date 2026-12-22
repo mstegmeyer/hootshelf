@@ -14,7 +14,7 @@ Everything runs through pnpm, which also provides the pinned Node runtime (`pnpm
 ## Shared packages (`packages/`)
 
 - A pure rule that more than one app needs (text folding, ISBNs, progress share, days, durations) lives in `packages/core` (`@hootshelf/core`) instead of being copied. It is plain TypeScript without Node, React or Expo imports, tested with Vitest in Node.
-- A read query that the server and the phone both answer lives in `packages/queries` (`@hootshelf/queries`), so far the statistics. It gets the database and a source, which is the caller's tables (`TableWith` in `src/tables.ts`) and what differs between the two; it imports only `drizzle-orm` and `@hootshelf/core`.
+- A read query that the server and the phone both answer lives in `packages/queries` (`@hootshelf/queries`), so far the statistics and the library. It gets the database and a source, which is the caller's tables (`TableWith` in `src/tables.ts`) and what differs between the two; it imports only `drizzle-orm` and `@hootshelf/core`.
 - Relative imports in both have explicit `.ts` extensions, because Node runs the sources directly in dev. The server's build bundles both: never list them in `external` of `apps/server/rolldown.config.ts`.
 
 ### Interface text (`packages/locales`)
