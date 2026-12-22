@@ -211,6 +211,10 @@ async function setup() {
       }
       await settled();
     },
+    switchMobileData: async (allowed: boolean) => {
+      downloads.setMobileData(allowed);
+      await settled();
+    },
     /** The system fetches tracks over the network there is, all it may or `count` of them. */
     arrive: async (count = 10) => {
       for (let left = count; left > 0; left--) {
@@ -254,6 +258,69 @@ beforeEach(async () => {
 
 afterEach(() => rmSync(phone.folder, { recursive: true, force: true }));
 
+test("an automatic download stops on mobile data once that is switched off, and goes on by itself on Wi-Fi", async () => {
+  const h = await setup();
+  await h.switchMobileData(true);
+  phone.network = "CELLULAR";
+  await h.start("auto");
+  await h.arrive(1);
+
+  await h.switchMobileData(false);
+  await h.arrive();
+  expect(h.fetched).toEqual(["0"]);
+
+  phone.network = "WIFI";
+  await h.arrive();
+  expect(h.fetched).toEqual(["0", "1"]);
+  expect(h.onPhone()).toBe("auto");
+});
+
+test("an automatic download waiting for Wi-Fi goes on once mobile data is switched on", async () => {
+  const h = await setup();
+  await h.start("auto");
+  await h.arrive(1);
+  phone.network = "CELLULAR";
+  await h.arrive();
+  expect(h.fetched).toEqual(["0"]);
+
+  await h.switchMobileData(true);
+  await h.arrive();
+  expect(h.fetched).toEqual(["0", "1"]);
+  expect(h.onPhone()).toBe("auto");
+});
+
+test("a book that waited for Wi-Fi to start downloading starts once mobile data is switched on", async () => {
+  const h = await setup();
+  phone.network = "CELLULAR";
+  await h.start("auto");
+  expect(phone.tasks).toEqual([]);
+
+  await h.switchMobileData(true);
+  await h.arrive();
+  expect(h.onPhone()).toBe("auto");
+});
+
+test("Download by hand goes on over mobile data where an automatic download waits for Wi-Fi", async () => {
+  const h = await setup();
+  await h.start("auto");
+  await h.arrive(1);
+  phone.network = "CELLULAR";
+
+  await h.start("hand");
+  await h.arrive();
+  expect(h.fetched).toEqual(["0", "1"]);
+  expect(h.onPhone()).toBe("hand");
+});
+
+test("the switch for mobile data leaves a download by hand alone", async () => {
+  const h = await setup();
+  await h.start("hand");
+  const { tasks } = phone;
+  await h.switchMobileData(true);
+  await h.switchMobileData(false);
+  expect(phone.tasks).toBe(tasks);
+});
+
 test.each(["auto", "hand"] as const)(
   "a download (%s) left from an earlier session goes on in the new one",
   async (how) => {
@@ -295,4 +362,14 @@ test("a download waiting for its session does not go on for someone else", async
   phone.session.signedIn("http://server.test", "token", { id: "someone else" });
   await settled();
   expect(phone.tasks).toEqual([]);
+});
+
+test("cancelling right after the switch for mobile data stops the download for good", async () => {
+  const h = await setup();
+  await h.start("auto");
+  downloads.setMobileData(true);
+  files.cancelDownload(h.fileId);
+  await settled();
+  expect(phone.tasks).toEqual([]);
+  expect(h.onPhone()).toBe("declined");
 });

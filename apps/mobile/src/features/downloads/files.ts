@@ -51,10 +51,8 @@ type Transfer = {
   part: string;
   controller: AbortController;
   how: DownloadWay;
-  /** Whether it may use mobile data; otherwise it waits for Wi-Fi. */
-  cellular: boolean;
-  /** Set when a new transfer takes this one's place, so that the tracks fetched so far stay. */
-  keepPart: boolean;
+  /** Set when it stops only to start again, so that the tracks fetched so far stay. */
+  again: boolean;
   progress: number;
   done: Promise<TransferResult>;
 };
@@ -224,7 +222,7 @@ export function isTransferring(fileId: string) {
 export function cancelDownload(fileId: string) {
   const transfer = transfers.get(fileId);
   if (!transfer) return;
-  transfer.controller.abort();
+  stop(transfer);
   if (findDownload(localDb, fileId) === null) {
     declineDownload(localDb, transfer.file);
   }
@@ -250,11 +248,30 @@ export function downloadsGeneration() {
   return generation;
 }
 
+function stop(transfer: Transfer) {
+  transfer.again = false;
+  transfer.controller.abort();
+}
+
+/** The system cannot change whether a running download may use mobile data. */
+function startAgain(transfer: Transfer) {
+  if (transfer.controller.signal.aborted) return;
+  transfer.again = true;
+  transfer.controller.abort();
+}
+
+/** After the setting for mobile data changed: the automatic transfers go on as it says now. */
+export function applyMobileData() {
+  for (const transfer of transfers.values()) {
+    if (transfer.how === "auto") startAgain(transfer);
+  }
+}
+
 /**
  * Joins a running transfer of the file, which a "hand" request turns into a
- * hand download; one waiting for Wi-Fi is replaced by one that may use mobile
- * data. Takes up a background download of an earlier launch, which writes the
- * file it was started for under its own name.
+ * hand download; one waiting for Wi-Fi starts again with mobile data. Takes up
+ * a background download of an earlier launch, which writes the file it was
+ * started for under its own name.
  */
 export async function fetchFile(
   file: DownloadTarget,
@@ -263,21 +280,19 @@ export async function fetchFile(
   token: string,
 ): Promise<TransferResult> {
   let running = transfers.get(file.fileId);
-  // An aborted transfer that has not settled yet is not joined: its answer would be "cancelled".
-  while (running?.controller.signal.aborted) {
-    await running.done;
-    running = transfers.get(file.fileId);
-  }
-  if (running && how === "hand" && !running.cellular) {
-    running.keepPart = true;
-    running.controller.abort();
+  // A stopped transfer that has not settled yet is not joined: its answer would be "cancelled".
+  while (running?.controller.signal.aborted && !running.again) {
     await running.done;
     running = transfers.get(file.fileId);
   }
   if (running) {
     if (how === "hand" && running.how === "auto") {
       running.how = "hand";
-      setBackgroundJobMeta(file.fileId, jobMeta(running));
+      if (mobileDataAllowed(localDb)) {
+        setBackgroundJobMeta(file.fileId, jobMeta(running));
+      } else {
+        startAgain(running);
+      }
     }
     return running.done;
   }
@@ -301,19 +316,28 @@ export async function fetchFile(
         : `${file.fileId}.${file.format}.${Date.now()}-${++partCount}.part`),
     controller: new AbortController(),
     how,
-    cellular: how === "hand" || mobileDataAllowed(localDb),
-    keepPart: false,
+    again: false,
     progress: 0,
     done: Promise.resolve("cancelled"),
   };
   transfers.set(file.fileId, transfer);
   notify();
-  const run = file.format === "audio" ? transferAudiobook : transferFile;
-  transfer.done = run(target, transfer, server, token).finally(() => {
+  transfer.done = run(transfer, server, token).finally(() => {
     if (transfers.get(file.fileId) === transfer) transfers.delete(file.fileId);
     notify();
   });
   return transfer.done;
+}
+
+async function run(transfer: Transfer, server: string, token: string) {
+  const { file } = transfer;
+  const attempt = file.format === "audio" ? transferAudiobook : transferFile;
+  for (;;) {
+    const result = await attempt(file, transfer, server, token);
+    if (!transfer.again) return result;
+    transfer.again = false;
+    transfer.controller = new AbortController();
+  }
 }
 
 const jobMeta = ({ file, how, part }: Transfer) =>
@@ -330,7 +354,8 @@ function fetchPieces(
   const title = bookTitle(localDb, file.bookId);
   return downloadInBackground(file.fileId, pieces, {
     headers: { Authorization: `Bearer ${token}` },
-    cellular: transfer.cellular,
+    // Otherwise it waits for Wi-Fi.
+    cellular: transfer.how === "hand" || mobileDataAllowed(localDb),
     title: title
       ? t("downloads:notification", { title })
       : t("downloads:notificationUntitled"),
@@ -461,7 +486,7 @@ async function transferAudiobook(
       (bytesWritten) => report(received + bytesWritten),
     );
     if (generation !== started || transfer.controller.signal.aborted) {
-      deletePart = !transfer.keepPart;
+      deletePart = !transfer.again;
       return "cancelled";
     }
     const entries = partFolder.list();
@@ -497,7 +522,7 @@ async function transferAudiobook(
     return "downloaded";
   } catch (error) {
     if (transfer.controller.signal.aborted) {
-      deletePart = !transfer.keepPart;
+      deletePart = !transfer.again;
       return "cancelled";
     }
     const outcome = classifyDownloadError(error);
@@ -513,7 +538,7 @@ async function transferAudiobook(
 export function removeDownload(fileId: string) {
   const row = findDownload(localDb, fileId);
   const transfer = transfers.get(fileId);
-  transfer?.controller.abort();
+  if (transfer) stop(transfer);
   cancelBackgroundJob(fileId);
   if (row) deleteIfThere(copyOf(fileId, row.format));
   if (!transfer && row?.format === "audio") {
@@ -536,7 +561,7 @@ export function dropDownload(fileId: string) {
 
 function discardFolder() {
   generation++;
-  for (const { controller } of transfers.values()) controller.abort();
+  for (const transfer of transfers.values()) stop(transfer);
   cancelAllBackgroundJobs();
   deleteIfThere(folder);
   deleteIfThere(new Directory(Paths.document, "ebooks"));

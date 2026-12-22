@@ -1,5 +1,6 @@
 import { getNetworkStateAsync, NetworkStateType } from "expo-network";
 import {
+  allowMobileData,
   type DownloadTarget,
   type DownloadWay,
   mobileDataAllowed,
@@ -14,6 +15,7 @@ import {
   sessionExpired,
 } from "../session/session.ts";
 import {
+  applyMobileData,
   backgroundJobsToResume,
   type DownloadResult,
   downloadsGeneration,
@@ -64,9 +66,10 @@ export const startDownload = (file: DownloadTarget) =>
 let running = false;
 
 /**
- * After a refresh: takes up the downloads of an earlier launch, then removes
- * and fetches files as `planAutomaticDownloads` says, one at a time, on Wi-Fi
- * unless mobile data is allowed. A call while a pass runs does nothing.
+ * After a refresh or a change of the setting for mobile data: takes up the
+ * downloads of an earlier launch, then removes and fetches files as
+ * `planAutomaticDownloads` says, one at a time, on Wi-Fi unless mobile data is
+ * allowed. A call while a pass runs does nothing.
  */
 export async function downloadAutomatically(userId: string): Promise<void> {
   if (running) return;
@@ -102,4 +105,12 @@ export async function downloadAutomatically(userId: string): Promise<void> {
   } finally {
     running = false;
   }
+}
+
+/** The person's choice for automatic downloads, which also counts for those under way. */
+export function setMobileData(allowed: boolean) {
+  allowMobileData(localDb, allowed);
+  applyMobileData();
+  const { user } = getSession();
+  if (user) void downloadAutomatically(user.id);
 }
