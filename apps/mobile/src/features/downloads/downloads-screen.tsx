@@ -8,18 +8,14 @@ import {
   Text,
   View,
 } from "react-native";
-import {
-  allowMobileData,
-  listDownloads,
-  mobileDataAllowed,
-} from "../../data/downloads.ts";
+import { listDownloads, mobileDataAllowed } from "../../data/downloads.ts";
 import { useFormat } from "../../format.ts";
-import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox, Rows, Section } from "../books/section.tsx";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { setMobileData } from "./downloads.ts";
 import { removeAllDownloads, removeDownload } from "./files.ts";
 
 /** The e-book files and audiobooks on this device, and whether books may download over mobile data. */
@@ -56,7 +52,7 @@ export function DownloadsScreen() {
               <Switch
                 accessibilityLabel={t("mobileData")}
                 value={mobileData}
-                onValueChange={(value) => allowMobileData(localDb, value)}
+                onValueChange={setMobileData}
                 trackColor={{ true: colors.accent }}
               />
             </View>

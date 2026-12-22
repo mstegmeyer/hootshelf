@@ -43,17 +43,18 @@ import { excludeFromBackup } from "./backup";
 export type DownloadResult =
   "downloaded" | "cancelled" | "unreachable" | "refused";
 
+/** "unauthorized": the server does not know the token that the download sent. */
+type TransferResult = DownloadResult | "unauthorized";
+
 type Transfer = {
   file: DownloadTarget;
   part: string;
   controller: AbortController;
   how: DownloadWay;
-  /** Whether it may use mobile data; otherwise it waits for Wi-Fi. */
-  cellular: boolean;
-  /** Set when a new transfer takes this one's place, so that the tracks fetched so far stay. */
-  keepPart: boolean;
+  /** Set when it stops only to start again, so that the tracks fetched so far stay. */
+  again: boolean;
   progress: number;
-  done: Promise<DownloadResult>;
+  done: Promise<TransferResult>;
 };
 
 const folder = new Directory(Paths.document, "downloads");
@@ -221,7 +222,9 @@ export function isTransferring(fileId: string) {
 export function cancelDownload(fileId: string) {
   const transfer = transfers.get(fileId);
   if (!transfer) return;
-  transfer.controller.abort();
+  stop(transfer);
+  // Also one of an earlier launch that the transfer has not taken up yet.
+  cancelBackgroundJob(fileId);
   if (findDownload(localDb, fileId) === null) {
     declineDownload(localDb, transfer.file);
   }
@@ -247,35 +250,51 @@ export function downloadsGeneration() {
   return generation;
 }
 
+function stop(transfer: Transfer) {
+  transfer.again = false;
+  transfer.controller.abort();
+}
+
+/** The system cannot change whether a running download may use mobile data. */
+function startAgain(transfer: Transfer) {
+  if (transfer.controller.signal.aborted) return;
+  transfer.again = true;
+  transfer.controller.abort();
+}
+
+/** After the setting for mobile data changed: the automatic transfers go on as it says now. */
+export function applyMobileData() {
+  for (const transfer of transfers.values()) {
+    if (transfer.how === "auto") startAgain(transfer);
+  }
+}
+
 /**
  * Joins a running transfer of the file, which a "hand" request turns into a
- * hand download; one waiting for Wi-Fi is replaced by one that may use mobile
- * data. Takes up a background download of an earlier launch, which writes the
- * file it was started for under its own name.
+ * hand download; one waiting for Wi-Fi starts again with mobile data. Takes up
+ * a background download of an earlier launch, which writes the file it was
+ * started for under its own name.
  */
 export async function fetchFile(
   file: DownloadTarget,
   how: DownloadWay,
   server: string,
   token: string,
-  onUnauthorized: () => void = () => {},
-): Promise<DownloadResult> {
+): Promise<TransferResult> {
   let running = transfers.get(file.fileId);
-  // An aborted transfer that has not settled yet is not joined: its answer would be "cancelled".
-  while (running?.controller.signal.aborted) {
-    await running.done;
-    running = transfers.get(file.fileId);
-  }
-  if (running && how === "hand" && !running.cellular) {
-    running.keepPart = true;
-    running.controller.abort();
+  // A stopped transfer that has not settled yet is not joined: its answer would be "cancelled".
+  while (running?.controller.signal.aborted && !running.again) {
     await running.done;
     running = transfers.get(file.fileId);
   }
   if (running) {
     if (how === "hand" && running.how === "auto") {
       running.how = "hand";
-      setBackgroundJobMeta(file.fileId, jobMeta(running));
+      if (mobileDataAllowed(localDb)) {
+        setBackgroundJobMeta(file.fileId, jobMeta(running));
+      } else {
+        startAgain(running);
+      }
     }
     return running.done;
   }
@@ -299,22 +318,28 @@ export async function fetchFile(
         : `${file.fileId}.${file.format}.${Date.now()}-${++partCount}.part`),
     controller: new AbortController(),
     how,
-    cellular: how === "hand" || mobileDataAllowed(localDb),
-    keepPart: false,
+    again: false,
     progress: 0,
     done: Promise.resolve("cancelled"),
   };
   transfers.set(file.fileId, transfer);
   notify();
-  const run = file.format === "audio" ? transferAudiobook : transferFile;
-  transfer.done = run(target, transfer, server, token, onUnauthorized).finally(
-    () => {
-      if (transfers.get(file.fileId) === transfer)
-        transfers.delete(file.fileId);
-      notify();
-    },
-  );
+  transfer.done = run(transfer, server, token).finally(() => {
+    if (transfers.get(file.fileId) === transfer) transfers.delete(file.fileId);
+    notify();
+  });
   return transfer.done;
+}
+
+async function run(transfer: Transfer, server: string, token: string) {
+  const { file } = transfer;
+  const attempt = file.format === "audio" ? transferAudiobook : transferFile;
+  for (;;) {
+    const result = await attempt(file, transfer, server, token);
+    if (!transfer.again) return result;
+    transfer.again = false;
+    transfer.controller = new AbortController();
+  }
 }
 
 const jobMeta = ({ file, how, part }: Transfer) =>
@@ -331,7 +356,8 @@ function fetchPieces(
   const title = bookTitle(localDb, file.bookId);
   return downloadInBackground(file.fileId, pieces, {
     headers: { Authorization: `Bearer ${token}` },
-    cellular: transfer.cellular,
+    // Otherwise it waits for Wi-Fi.
+    cellular: transfer.how === "hand" || mobileDataAllowed(localDb),
     title: title
       ? t("downloads:notification", { title })
       : t("downloads:notificationUntitled"),
@@ -347,8 +373,7 @@ async function transferFile(
   transfer: Transfer,
   server: string,
   token: string,
-  onUnauthorized: () => void,
-): Promise<DownloadResult> {
+): Promise<TransferResult> {
   const started = generation;
   const expectedSha256 =
     file.sha256 ?? findBookFileSha256(localDb, file.fileId);
@@ -401,7 +426,7 @@ async function transferFile(
   } catch (error) {
     if (part) deleteIfThere(part);
     if (transfer.controller.signal.aborted) return "cancelled";
-    return classifyDownloadError(error, onUnauthorized);
+    return classifyDownloadError(error);
   }
 }
 
@@ -424,8 +449,7 @@ async function transferAudiobook(
   transfer: Transfer,
   server: string,
   token: string,
-  onUnauthorized: () => void,
-): Promise<DownloadResult> {
+): Promise<TransferResult> {
   const started = generation;
   const audiobook = getAudiobook(localDb, file.fileId);
   if (!audiobook) return "refused";
@@ -464,7 +488,7 @@ async function transferAudiobook(
       (bytesWritten) => report(received + bytesWritten),
     );
     if (generation !== started || transfer.controller.signal.aborted) {
-      deletePart = !transfer.keepPart;
+      deletePart = !transfer.again;
       return "cancelled";
     }
     const entries = partFolder.list();
@@ -472,6 +496,10 @@ async function transferAudiobook(
       audiobook.tracks,
       await entriesWithHashes(entries),
     );
+    if (generation !== started || transfer.controller.signal.aborted) {
+      deletePart = !transfer.again;
+      return "cancelled";
+    }
     if (incomplete.length > 0) return "refused";
     // An open player keeps its copy; the next pass after it closed renames the part folder into place.
     if (held.has(file.fileId)) {
@@ -500,10 +528,10 @@ async function transferAudiobook(
     return "downloaded";
   } catch (error) {
     if (transfer.controller.signal.aborted) {
-      deletePart = !transfer.keepPart;
+      deletePart = !transfer.again;
       return "cancelled";
     }
-    const outcome = classifyDownloadError(error, onUnauthorized);
+    const outcome = classifyDownloadError(error);
     // A lost connection or expired session keeps the tracks fetched so far for the next try.
     deletePart = outcome === "refused";
     return outcome;
@@ -516,7 +544,7 @@ async function transferAudiobook(
 export function removeDownload(fileId: string) {
   const row = findDownload(localDb, fileId);
   const transfer = transfers.get(fileId);
-  transfer?.controller.abort();
+  if (transfer) stop(transfer);
   cancelBackgroundJob(fileId);
   if (row) deleteIfThere(copyOf(fileId, row.format));
   if (!transfer && row?.format === "audio") {
@@ -539,7 +567,7 @@ export function dropDownload(fileId: string) {
 
 function discardFolder() {
   generation++;
-  for (const { controller } of transfers.values()) controller.abort();
+  for (const transfer of transfers.values()) stop(transfer);
   cancelAllBackgroundJobs();
   deleteIfThere(folder);
   deleteIfThere(new Directory(Paths.document, "ebooks"));
