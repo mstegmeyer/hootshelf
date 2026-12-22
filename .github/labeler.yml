@@ -1,0 +1,32 @@
+# Labels a pull request gets for the files it touches (workflows/labels.yml).
+# The shared packages get none: they say nothing about which app a change is for.
+server:
+  - changed-files:
+      - any-glob-to-any-file: apps/server/**
+
+web:
+  - changed-files:
+      - any-glob-to-any-file: apps/web/**
+
+app:
+  - changed-files:
+      - any-glob-to-any-file:
+          - apps/mobile/**
+          - patches/react-native-*
+
+app-ios:
+  - changed-files:
+      - any-glob-to-any-file:
+          - apps/mobile/modules/*/{ios,ios-tests}/**
+          - apps/mobile/**/*.swift
+          - apps/mobile/**/*.ios.*
+          - apps/mobile/plugins/{accent-color,car-play,readium-pods,share-extension}*
+          - apps/mobile/plugins/share-extension/**
+
+app-android:
+  - changed-files:
+      - any-glob-to-any-file:
+          - apps/mobile/modules/*/android/**
+          - apps/mobile/**/*.android.*
+          - apps/mobile/plugins/*android*
+          - apps/mobile/plugins/{accent-theme,cleartext-traffic,downloads-out-of-backup,phone-portrait-lock}*

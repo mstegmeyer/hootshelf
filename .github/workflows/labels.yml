@@ -1,0 +1,54 @@
+name: Labels
+
+# Labels a pull request by the files it touches (.github/labeler.yml) and an
+# issue by the area before the colon in its title, as in "Phone app (iOS): ...".
+#
+# pull_request_target runs this file as it is on main, with a token that may
+# label pull requests from forks too; it checks out no code, so it runs nothing
+# from a pull request.
+on:
+  pull_request_target:
+  issues:
+    types: [opened, edited]
+
+permissions: {}
+
+jobs:
+  pull-request:
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7
+        with:
+          sync-labels: true
+
+  issue:
+    if: github.event_name == 'issues' && (github.event.action == 'opened' || github.event.changes.title)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Label the area named in the title
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          TITLE: ${{ github.event.issue.title }}
+        run: |
+          shopt -s nocasematch
+          if [[ $TITLE != *:* ]]; then exit 0; fi
+          area=${TITLE%%:*}
+          labels=()
+          if [[ $area == *server* ]]; then labels+=(server); fi
+          if [[ $area == *web* ]]; then labels+=(web); fi
+          if [[ $area == *phone* ]]; then labels+=(app); fi
+          if [[ $area == *ios* ]]; then labels+=(app-ios); fi
+          if [[ $area == *android* ]]; then labels+=(app-android); fi
+          if [[ ${#labels[@]} -gt 0 ]]; then
+            gh issue edit "$ISSUE" --repo "$REPO" --add-label "$(IFS=,; echo "${labels[*]}")"
+          fi
