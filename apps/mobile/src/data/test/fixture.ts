@@ -41,6 +41,9 @@ export type TestApp = {
   signIn(email: string, password: string): Promise<{ token: string | null }>;
 };
 
+/** What the households below need, which a server reached over HTTP has too. */
+export type TestServer = Pick<TestApp, "app" | "setupAdmin" | "signIn">;
+
 type Success<Res extends { json(): Promise<unknown> }> = Exclude<
   Awaited<ReturnType<Res["json"]>>,
   { error: unknown }
@@ -75,7 +78,7 @@ export async function allPages<Item>(
 }
 
 /** The test app's admin signed in, and a way to add members. */
-export async function signInAdmin(server: TestApp) {
+export async function signInAdmin(server: TestServer) {
   const connect = (token: string) =>
     createApi(
       "http://server.test",
@@ -114,7 +117,7 @@ export type Fault = "fail" | "drop" | "hang" | number | Response;
  * A `fetch` to the test app that fails where `fault` says and lists the
  * requests that reached the server, as "METHOD /path".
  */
-export function transport(server: TestApp) {
+export function transport(server: TestServer) {
   const control = {
     reached: [] as string[],
     fault: (
@@ -159,7 +162,7 @@ export function transport(server: TestApp) {
  * nothing but its copy, and a member, Ben; pulled into a local copy that
  * syncs through a transport the test controls.
  */
-export async function queueHousehold(server: TestApp) {
+export async function queueHousehold(server: TestServer) {
   const { admin, addMember } = await signInAdmin(server);
   const member = await addMember("Ben", "ben@example.com");
   const { api } = admin;

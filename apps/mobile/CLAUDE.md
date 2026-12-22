@@ -32,6 +32,14 @@ React Native on Expo with Expo Router, for iPhone and Android. Every decided beh
 - Import Drizzle's driver from `drizzle-orm/expo-sqlite/driver`, never from the package's index.
 - Hermes has no `crypto.randomUUID`: use `expo-crypto`. `fetch` takes files only as `File` objects of `expo-file-system`.
 
+### Older servers
+
+From 1.0.0 on, every 1.x app works with every 1.x server, because phones update by themselves and servers do not. `older-server.test.ts` checks it in CI against the server of 1.0.0.
+
+- After raising `syncFormat`, keep taking the older formats down to the one of 1.0.0, both in `sync.ts` and in `src/features/connect/server.ts`. Hide what the server does not have, and load the tables again once it offers a newer format.
+- A field added to an answer after 1.0.0 may be missing, although the typed client says it is always there.
+- When the app must not send something to an older server, hold back only that action, by a flag in `capabilities` of `GET /instance`. Never raise the format for it, as format 8 did.
+
 ### Queue of offline changes
 
 - `queue.ts` makes changes, `queue-send.ts` is what a sync run does to them, `queue-list.ts` lists, retries and discards them for the interface.

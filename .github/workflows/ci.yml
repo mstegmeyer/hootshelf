@@ -45,6 +45,21 @@ jobs:
           cache: true
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      # Every 1.x app works with every 1.x server, because phones update by
+      # themselves and servers do not. There is nothing to run until 1.0.0 is out.
+      - name: Sync the app with the server of 1.0.0
+        run: |
+          released=$(git ls-remote --tags origin refs/tags/v1.0.0)
+          if [ -z "$released" ]; then
+            echo "1.0.0 is not released yet"
+            exit 0
+          fi
+          docker run --detach --publish 3000:3000 ghcr.io/mstegmeyer/hootshelf:1.0.0
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
+            http://localhost:3000/api/v1/health
+          pnpm --filter @hootshelf/mobile exec vitest run src/data/older-server.test.ts
+        env:
+          OLDER_SERVER: http://localhost:3000
 
   # Guards the published /api/v1 OpenAPI contract against breaking changes on
   # pull requests. For a deliberate breaking change (e.g. a 2.0 release), add

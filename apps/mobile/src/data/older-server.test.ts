@@ -1,0 +1,83 @@
+import { createTestApp } from "@hootshelf/server/test";
+import { expect, test } from "vitest";
+import { checkServer, signIn } from "../features/connect/server.ts";
+import {
+  positionToOpen,
+  savePosition,
+  syncPositions,
+  unsentPositionCount,
+} from "./positions.ts";
+import { listRefused, waitingCount } from "./queue-list.ts";
+import { sync } from "./sync.ts";
+import {
+  addPdf,
+  localCopy,
+  pullInto,
+  type TestServer,
+  tablesOf,
+} from "./test/fixture.ts";
+import { sampleHousehold, samples } from "./test/samples.ts";
+
+// CI sets it to a server of 1.0.0, which every 1.x app has to work with
+// ("Older servers" in CLAUDE.md). It must be empty, before its setup.
+const olderServer = process.env.OLDER_SERVER;
+
+const address = "http://192.168.1.2:3000";
+
+/** The server at `url`, whatever host a request names. */
+function serverAt(url: string): TestServer {
+  const request = (input: RequestInfo | URL, init?: RequestInit) => {
+    const asked = new Request(input, init);
+    const { pathname, search } = new URL(asked.url);
+    return fetch(new Request(new URL(pathname + search, url), asked));
+  };
+  return {
+    app: { request },
+    setupAdmin: async () => {
+      const res = await request(`${address}/api/v1/setup`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Admin",
+          email: "admin@example.com",
+          password: "password123",
+        }),
+      });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.headers.get("set-auth-token") ?? "";
+    },
+    signIn: async (email, password) => {
+      const result = await signIn(address, email, password, request);
+      return { token: result.ok ? result.token : null };
+    },
+  };
+}
+
+test("the app connects, sends every kind of change and gets the library back", async () => {
+  const server = olderServer ? serverAt(olderServer) : createTestApp();
+  expect(
+    await checkServer(address, async (input, init) =>
+      server.app.request(input, init),
+    ),
+  ).toMatchObject({ found: true });
+
+  const h = await sampleHousehold(server);
+  for (const queue of Object.values(samples)) await queue(h);
+  expect(waitingCount(h.db)).toBeGreaterThan(0);
+
+  expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+  expect(listRefused(h.db)).toEqual([]);
+  expect(waitingCount(h.db)).toBe(0);
+  expect(tablesOf(h.db)).toEqual(await h.serverTables());
+
+  const file = await addPdf(h.admin.api, h.books.dune);
+  await pullInto(h.db, h.admin.api);
+  savePosition(h.db, file, { locator: "a", fraction: 0.25 }, 1000);
+  expect(await syncPositions(h.db, h.server)).toBe("synced");
+  expect(unsentPositionCount(h.db)).toBe(0);
+
+  const otherPhone = localCopy();
+  expect(await sync(otherPhone, h.server)).toEqual({ status: "synced" });
+  expect(await syncPositions(otherPhone, h.server)).toBe("synced");
+  expect(positionToOpen(otherPhone, file)).toMatchObject({ locator: "a" });
+});
