@@ -105,6 +105,16 @@ jobs:
           curl --fail --silent --show-error http://localhost:3000/api/v1/health
           curl --fail --silent --show-error http://localhost:3000/library | grep '<div id="root">'
           docker compose down --volumes
+      - name: Smoke-test reset-password
+        run: |
+          docker compose up --detach --no-build --wait
+          curl --fail --silent --show-error http://localhost:3000/api/v1/setup \
+            --json '{"name":"Mara","email":"mara@example.com","password":"password123"}'
+          docker compose exec -T hootshelf reset-password mara@example.com > reset.txt
+          password=$(grep --only-matching --extended-regexp '\w{4}-\w{4}-\w{4}' reset.txt)
+          curl --fail --silent --show-error http://localhost:3000/api/v1/session \
+            --json "{\"email\":\"mara@example.com\",\"password\":\"$password\"}"
+          docker compose down --volumes
       - name: Smoke-test DEMO=on mode
         run: |
           docker run --detach --name demo --publish 3000:3000 --env DEMO=on hootshelf:head
