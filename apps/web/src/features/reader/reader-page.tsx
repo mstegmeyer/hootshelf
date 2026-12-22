@@ -68,7 +68,7 @@ export function ReaderPage() {
 
   // Read once and dropped from the address: a reload must reopen at the place
   // reached, not at the beginning again.
-  const openedFromStart = useRef(fromStart).current;
+  const [openedFromStart, setOpenedFromStart] = useState(fromStart);
   const startsOver = useRef(Boolean(fromStart));
   useEffect(() => {
     if (!fromStart) return;
@@ -140,7 +140,13 @@ export function ReaderPage() {
   const answerQuestion = (choice: Answer) =>
     question.run(async () => {
       const fromStart = await question.keepAnswer(choice);
-      if (fromStart) engineRef.current?.goToFraction(0);
+      if (fromStart && engineRef.current) {
+        engineRef.current.goToFraction(0);
+      } else if (fromStart) {
+        // The saved place is still loading: the book opens without it.
+        startsOver.current = true;
+        setOpenedFromStart(true);
+      }
       question.close();
     }, true);
 

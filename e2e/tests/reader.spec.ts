@@ -1,8 +1,8 @@
-import type { Frame, Page } from "@playwright/test";
+import type { Frame, Page, Response } from "@playwright/test";
 import { buildEpub, image } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
-import { setStatus } from "../reading.ts";
+import { finishBook, setStatus } from "../reading.ts";
 
 const paragraph = (label: string, repeat: number) =>
   Array.from(
@@ -120,7 +120,7 @@ async function bookBeingRead(page: Page) {
   });
   const updated = await addFile(page, book.id, multiChapterEpub("Emma"));
   await setStatus(page.request, book.id, "reading");
-  return { fileId: updated.files[0]?.id ?? "" };
+  return { bookId: book.id, fileId: updated.files[0]?.id ?? "" };
 }
 
 /** Saves a place the way another device does. */
@@ -155,6 +155,87 @@ test("a reload keeps the place in a book opened from the beginning", async ({
 
   await page.reload();
   await expect(progress).toHaveText(reached ?? "");
+});
+
+/** Holds back what the app loads from this address until the returned function is called. */
+async function holdBack(page: Page, address: string) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(address, async (route) => {
+    if (route.request().method() === "GET") await released;
+    await route.continue();
+  });
+  return release;
+}
+
+/** A finished book whose saved place is in its last chapter. */
+async function finishedBook(page: Page) {
+  const { bookId, fileId } = await bookBeingRead(page);
+  await readElsewhere(page, fileId, 0.67);
+  await finishBook(page.request, bookId, null);
+  return { bookId, fileId };
+}
+
+/** Checks that the book opens at the beginning, now and after a reload. */
+async function expectBeginning(page: Page, saved: Promise<Response>) {
+  const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText("Page 1 of 100");
+  expect((await (await saved).json()).fraction).toBeCloseTo(0);
+  await page.reload();
+  await expect(progress).toHaveText("Page 1 of 100");
+}
+
+const placeSaved = (page: Page, fileId: string) =>
+  page.waitForResponse(
+    (res) =>
+      res.url().includes(`/api/v1/reading/positions/${fileId}`) &&
+      res.request().method() === "PUT",
+  );
+
+test("reading a finished book again starts at the beginning", async ({
+  page,
+}) => {
+  const { fileId } = await finishedBook(page);
+  await page.goto(`/read/${fileId}`);
+  await expect(page.getByTestId("reader-progress")).toHaveText(
+    /^Page [6-9]\d of 100$/,
+  );
+  const saved = placeSaved(page, fileId);
+  await page.getByRole("button", { name: "Read again" }).click();
+  await expectBeginning(page, saved);
+});
+
+test("reading again starts at the beginning when chosen before the file has loaded", async ({
+  page,
+}) => {
+  const { fileId } = await finishedBook(page);
+  const release = await holdBack(page, `**/api/v1/files/${fileId}`);
+  await page.goto(`/read/${fileId}`);
+  const saved = placeSaved(page, fileId);
+  await page.getByRole("button", { name: "Read again" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  release();
+  await expectBeginning(page, saved);
+});
+
+test("reading again starts at the beginning when chosen before the place has loaded", async ({
+  page,
+}) => {
+  const { bookId, fileId } = await finishedBook(page);
+  const release = await holdBack(page, `**/api/v1/reading/positions/${fileId}`);
+  await page.goto(`/read/${fileId}`);
+  const saved = placeSaved(page, fileId);
+  const answered = page.waitForResponse(
+    (res) =>
+      res.url().endsWith(`/api/v1/reading/books/${bookId}`) &&
+      res.request().method() === "PUT",
+  );
+  await page.getByRole("button", { name: "Read again" }).click();
+  await answered;
+  release();
+  await expectBeginning(page, saved);
 });
 
 test("a place that cannot be loaded is not replaced by page 1", async ({
