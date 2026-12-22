@@ -30,6 +30,24 @@ function findFreePort(): Promise<number> {
   });
 }
 
+/** Tries again when the server exits: another program can take the free port first. */
+async function startServer(env: NodeJS.ProcessEnv, attempts = 3) {
+  const port = await findFreePort();
+  const server = spawn(process.execPath, [serverMain], {
+    env: { ...env, PORT: String(port) },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const started = await new Promise<boolean>((resolve) => {
+    server.once("exit", () => resolve(false));
+    server.stdout.on("data", (chunk: Buffer) => {
+      if (chunk.includes(`listening on port ${port}`)) resolve(true);
+    });
+  });
+  if (started) return { server, port };
+  if (attempts > 1) return startServer(env, attempts - 1);
+  throw new Error(`server exited with ${server.exitCode}`);
+}
+
 /**
  * Starts the production server on a free port with an empty DATA_DIR and
  * e-book and audiobook folders. Its metadata lookups go where `metadataEnv` points: tests
@@ -42,29 +60,16 @@ export async function startInstance(
   const dataDir = await mkdtemp(join(tmpdir(), "hootshelf-e2e-"));
   const ebookDir = join(dataDir, "ebook");
   const audiobookDir = join(dataDir, "audiobook");
-  const freePort = await findFreePort();
-  const server = spawn(process.execPath, [serverMain], {
-    env: {
-      ...process.env,
-      ...metadataEnv,
-      ...extraEnv,
-      NODE_ENV: "production",
-      DATA_DIR: dataDir,
-      EBOOK_DIR: ebookDir,
-      AUDIOBOOK_DIR: audiobookDir,
-      PORT: String(freePort),
-    },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  const port = await new Promise<string>((resolve, reject) => {
-    server.once("exit", (code) =>
-      reject(new Error(`server exited with ${code}`)),
-    );
-    server.stdout?.on("data", (chunk: Buffer) => {
-      const match = /listening on port (\d+)/.exec(chunk.toString());
-      if (match?.[1]) resolve(match[1]);
-    });
-  });
+  const env = {
+    ...process.env,
+    ...metadataEnv,
+    ...extraEnv,
+    NODE_ENV: "production",
+    DATA_DIR: dataDir,
+    EBOOK_DIR: ebookDir,
+    AUDIOBOOK_DIR: audiobookDir,
+  };
+  const { server, port } = await startServer(env);
   return {
     url: `http://localhost:${port}`,
     server,
