@@ -32,17 +32,20 @@ export function timeOf(line: Timeline<Track>, index: number, offset: number) {
 }
 
 /** The chapter a time falls in; a book without chapters is one. */
-export function chapterAt(line: Timeline<Track>, time: number) {
+export function chapterAt(
+  line: { duration: number; chapters: { title?: string; start: number }[] },
+  time: number,
+) {
   const { chapters } = line;
   let index = 0;
   for (const [i, chapter] of chapters.entries()) {
     if (chapter.start <= time) index = i;
   }
-  const chapter = chapters[index] ?? { title: "", start: 0 };
+  const { title = "", start = 0 } = chapters[index] ?? {};
   return {
     index,
-    title: chapter.title,
-    start: chapter.start,
+    title,
+    start,
     end: chapters[index + 1]?.start ?? line.duration,
   };
 }

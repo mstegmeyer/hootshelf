@@ -62,14 +62,7 @@ export function parseCalendarDate(raw: string | undefined): string | null {
  * normalises to ISBN-13.
  */
 function parseIsbnCell(raw: string | undefined): string | null {
-  if (!raw) return null;
-  const cleaned = raw
-    .trim()
-    .replace(/^=+/, "")
-    .replace(/^["']+|["']+$/g, "")
-    .trim();
-  if (!cleaned) return null;
-  return normalizeIsbn(cleaned);
+  return raw ? normalizeIsbn(raw.replace(/[="']/g, "")) : null;
 }
 
 function parseRating(raw: string | undefined): number | null {

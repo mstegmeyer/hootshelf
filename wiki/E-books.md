@@ -28,7 +28,8 @@ Each row proposes what to do: add it to a book of the library with the same
 ISBN, or with the same title and first author; otherwise add a new book, whose
 missing details and cover are looked up by its ISBN in the catalogues. Files
 the library has already, and matches that have a file of that format, are
-skipped. Change any row before starting the import.
+skipped. Change any row before starting the import. The rows of a large folder
+appear bit by bit, and the import can start once all of them are there.
 
 A new book with an ISBN has a refresh button: it fetches the catalogues'
 details on the spot and shows them in the row, with their cover, marked

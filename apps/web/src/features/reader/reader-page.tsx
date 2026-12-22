@@ -74,6 +74,19 @@ export function ReaderPage() {
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
 
+  // Read once and dropped from the address: a reload must reopen at the place
+  // reached, not at the beginning again.
+  const openedFromStart = useRef(fromStart).current;
+  useEffect(() => {
+    if (!fromStart) return;
+    void navigate({
+      to: "/read/$fileId",
+      params: { fileId },
+      search: {},
+      replace: true,
+    });
+  }, [fromStart, fileId, navigate]);
+
   const infoQuery = useQuery(fileInfoQuery(fileId));
   const posQuery = useQuery({
     ...positionQuery(fileId),
@@ -329,8 +342,22 @@ export function ReaderPage() {
   }
 
   const info = infoQuery.data;
+  // Without a stored place the book opens at the page last logged instead, so
+  // then the reading status has to have loaded too.
+  const needsReading = !openedFromStart && posQuery.data === null;
+  const placeError = openedFromStart
+    ? null
+    : posQuery.data === undefined
+      ? posQuery.error
+      : needsReading && readingQuery.data === undefined
+        ? readingQuery.error
+        : null;
   const readyToOpen = Boolean(
-    info && posQuery.isFetched && readingQuery.isFetched,
+    info &&
+      readingQuery.isFetched &&
+      (openedFromStart ||
+        (posQuery.data !== undefined &&
+          (!needsReading || readingQuery.data !== undefined))),
   );
 
   if (info?.isProtected) {
@@ -364,12 +391,29 @@ export function ReaderPage() {
     );
   }
 
+  if (info && placeError) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-ground p-6 text-ink">
+        <QueryError
+          error={placeError}
+          onRetry={() => {
+            void posQuery.refetch();
+            void readingQuery.refetch();
+          }}
+        />
+        <Button variant="secondary" onClick={goBack}>
+          {t("back")}
+        </Button>
+      </div>
+    );
+  }
+
   const savedPosition =
-    !fromStart && posQuery.data
+    !openedFromStart && posQuery.data
       ? { locator: posQuery.data.locator, fraction: posQuery.data.fraction }
       : null;
   const fallbackFraction =
-    !fromStart && !savedPosition
+    !openedFromStart && !savedPosition
       ? startFractionFromProgress(
           readingQuery.data?.current?.page ?? null,
           pageCount,

@@ -1,4 +1,5 @@
 import { lendNote } from "@hootshelf/core";
+import { lendSentence } from "@hootshelf/locales/lend-sentence";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text } from "react-native";
 import { getMyReading, householdReading } from "../../data/reading.ts";
@@ -21,34 +22,7 @@ export function HouseholdNote({ bookId }: { bookId: string }) {
   );
   if (!note) return null;
 
-  const sentences: string[] = [];
-  if (note.mine) {
-    const { page, time } = note.mine;
-    sentences.push(
-      page !== null
-        ? t("lend.household.youReadingPage", { page: format.number(page) })
-        : time !== null
-          ? t("lend.household.youReadingTime", { time: format.length(time) })
-          : t("lend.household.youReading"),
-    );
-  }
-  if (note.reading.length > 0) {
-    sentences.push(
-      t("lend.household.reading", {
-        names: format.list(note.reading),
-        count: note.reading.length,
-      }),
-    );
-  }
-  if (note.wanting.length > 0) {
-    sentences.push(
-      t("lend.household.wants", {
-        names: format.list(note.wanting),
-        count: note.wanting.length,
-      }),
-    );
-  }
-  return <Text style={styles.note}>{sentences.join(" ")}</Text>;
+  return <Text style={styles.note}>{lendSentence(note, t, format)}</Text>;
 }
 
 const themedStyles = themed((colors) =>

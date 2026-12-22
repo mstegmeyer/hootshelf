@@ -19,6 +19,7 @@ import {
   removeProgress,
   reopenLoan,
   returnLoan,
+  setReadingGoal,
   setReadingStatus,
   setReview,
   takeForSending,
@@ -679,6 +680,54 @@ describe("chains made offline", () => {
     expect(() => reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan })).toThrow(
       new LocalRefusal("copy_lent"),
     );
+  });
+
+  /** Another member sets a due day on the web and corrects the person. */
+  const correctedElsewhere = (h: Household) =>
+    ok(
+      h.member.api.loans[":id"].$patch({
+        param: { id: h.hobbitLoan },
+        json: { contact: { name: "Tom" }, dueOn: "2026-12-24" },
+      }),
+    );
+
+  test("a note added to a loan keeps the person and the due day corrected elsewhere", async () => {
+    const h = await setup();
+    editLoan(h.db, h.actor, {
+      loanId: h.hobbitLoan,
+      contact: { id: h.lena },
+      startedOn: "2026-11-01",
+      dueOn: null,
+      note: "With the bookmark",
+    });
+    await correctedElsewhere(h);
+
+    await expectSynced(h);
+    expect(listLoans(h.db, "lent").items).toEqual([
+      expect.objectContaining({
+        id: h.hobbitLoan,
+        contact: expect.objectContaining({ name: "Tom" }),
+        dueOn: "2026-12-24",
+        note: "With the bookmark",
+      }),
+    ]);
+  });
+
+  test("taking a return back keeps the person and the due day corrected elsewhere", async () => {
+    const h = await setup();
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-20" });
+    await expectSynced(h);
+    reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan });
+    await correctedElsewhere(h);
+
+    await expectSynced(h);
+    expect(listLoans(h.db, "lent").items).toEqual([
+      expect.objectContaining({
+        id: h.hobbitLoan,
+        contact: expect.objectContaining({ name: "Tom" }),
+        dueOn: "2026-12-24",
+      }),
+    ]);
   });
 
   test("two lends to the same new name make one person", async () => {
@@ -1568,6 +1617,89 @@ describe("what screens need", () => {
       progress: new Set(),
       loans: new Set(),
     });
+  });
+
+  test("lists a refused change with what was typed into it", async () => {
+    const h = await setup();
+    const bookId = h.books.momo;
+    const loanId = h.hobbitLoan;
+    const readingId = finishBook(h.db, h.actor, {
+      bookId,
+      date: "2026-11-20",
+      pageCount: 300,
+    });
+    setReview(h.db, h.actor, {
+      bookId,
+      readingId,
+      rating: 4,
+      note: "Time thieves",
+    });
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.dune,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-20",
+      dueOn: "2026-12-20",
+      note: "With the bookmark",
+    });
+    editLoan(h.db, h.actor, {
+      loanId,
+      contact: { id: h.lena },
+      startedOn: "2026-10-30",
+      dueOn: "2026-12-24",
+      note: "Signed copy",
+    });
+    await ok(
+      h.admin.api.reading.books[":bookId"].$put({
+        param: { bookId },
+        json: { status: "reading", date: "2026-11-19" },
+      }),
+    );
+    await ok(
+      h.member.api.loans.lent.$post({
+        json: {
+          copyId: h.copies.dune,
+          contact: { name: "Tom" },
+          startedOn: "2026-11-19",
+        },
+      }),
+    );
+    await ok(h.member.api.loans[":id"].$delete({ param: { id: loanId } }));
+    await expectSynced(h);
+
+    // No rule of the server refuses these two; a demo account's would.
+    logProgress(h.db, h.actor, {
+      bookId,
+      date: "2026-11-20",
+      page: 40,
+      pageCount: 300,
+    });
+    setReadingGoal(h.db, h.actor, { year: 2027, books: 24, pages: null });
+    h.net.fault = (request) =>
+      /progress|goals/.test(request.url) ? 400 : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({ kind: "finish", pageCount: 300 }),
+      expect.objectContaining({
+        kind: "review",
+        rating: 4,
+        note: "Time thieves",
+      }),
+      expect.objectContaining({
+        kind: "lend",
+        dueOn: "2026-12-20",
+        note: "With the bookmark",
+      }),
+      expect.objectContaining({
+        kind: "editLoan",
+        startedOn: "2026-10-30",
+        endedOn: null,
+        dueOn: "2026-12-24",
+        note: "Signed copy",
+      }),
+      expect.objectContaining({ kind: "progress", pageCount: 300 }),
+      expect.objectContaining({ kind: "goal", books: 24, pages: null }),
+    ]);
   });
 
   test("tells subscribers once per queued change, and not for a refused one", async () => {

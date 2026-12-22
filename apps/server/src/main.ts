@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
@@ -10,6 +11,7 @@ import { serverToday } from "./features/demo/dates.ts";
 import { forgetDemo, resetForDemo } from "./features/demo/reset.ts";
 import { seedDemo } from "./features/demo/seed.ts";
 import { recoverReplacements } from "./features/files/replacements.ts";
+import { importCoversStored } from "./features/imports/service.ts";
 import {
   deleteStaleUploads,
   removeLegacyUploadsOnce,
@@ -58,27 +60,29 @@ const server = serve(
     ),
 );
 
-/** How long requests that are under way may take to finish at shutdown. */
+/** How long requests and covers that are under way may take to finish at shutdown. */
 const drainMs = 5000;
 
 let stopping = false;
 /**
- * Stops taking requests, lets those under way finish for a while and then
- * closes the database, which folds its write-ahead log into the file.
+ * Stops taking requests, lets those under way and an import's covers finish
+ * for a while and then closes the database, which folds its write-ahead log
+ * into the file.
  */
 function shutDown(signal: string) {
   if (stopping) return;
   stopping = true;
   console.log(`${signal}: shutting down`);
-  const exit = () => {
+  const drained = setTimeout(drainMs);
+  server.close(async () => {
+    await Promise.race([importCoversStored(), drained]);
     db.$client.close();
     process.exit(0);
-  };
-  server.close(exit);
+  });
   if ("closeIdleConnections" in server) server.closeIdleConnections();
-  setTimeout(() => {
+  void drained.then(() => {
     if ("closeAllConnections" in server) server.closeAllConnections();
-  }, drainMs).unref();
+  });
 }
 
 // As PID 1 in a container Node ignores SIGTERM unless it is handled.

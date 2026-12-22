@@ -30,10 +30,12 @@ import { KnownBook } from "../books/add-question.tsx";
 import { reportAdded, reportMessage } from "../books/added.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { type Ownership, OwnershipFields } from "../books/ownership.tsx";
+import { checkServer } from "../connect/server.ts";
 import { toDestination } from "../scan/destination.ts";
 import { FoundCard } from "../scan/found-card.tsx";
 import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { getSession } from "../session/session.ts";
 import { announce } from "../shell/announce.tsx";
 import {
   Field,
@@ -43,6 +45,7 @@ import {
   TextButton,
 } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { Problem } from "../shell/problem.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { Toolbar } from "../shell/toolbar";
@@ -58,7 +61,6 @@ const wantToRead: Ownership = {
 type OfflineIsbn = {
   isbn13: string;
   bookId: string | null;
-  unreachable: boolean;
 };
 
 type Mode =
@@ -67,6 +69,16 @@ type Mode =
   | { kind: "search" }
   | { kind: "offline-no-isbn" }
   | { kind: "empty" };
+
+/**
+ * Throws `Unreachable` when a server the last sync did not find is still not
+ * there. The short check comes before a lookup because away from home a server
+ * that stays silent would keep the request waiting for about a minute.
+ */
+async function checkAgain() {
+  const check = await checkServer(getSession().server ?? "");
+  if (!check.found && check.problem === "unreachable") throw new Unreachable();
+}
 
 function closeShare() {
   if (router.canGoBack()) router.back();
@@ -112,12 +124,8 @@ function ShareContent({
   const [parsed] = useState(() => parseSharedBook({ url, text, title }));
   const [mode, setMode] = useState<Mode>(() => {
     if (parsed.isbn13) return { kind: "isbn", isbn13: parsed.isbn13 };
-    if (parsed.url) {
-      return reachable ? { kind: "resolving" } : { kind: "offline-no-isbn" };
-    }
-    if (parsed.query) {
-      return reachable ? { kind: "search" } : { kind: "offline-no-isbn" };
-    }
+    if (parsed.url) return { kind: "resolving" };
+    if (parsed.query) return { kind: "search" };
     return { kind: "empty" };
   });
   const [query, setQuery] = useState(parsed.query ?? "");
@@ -125,24 +133,24 @@ function ShareContent({
   const [genreId, setGenreId] = useState<string | null>(null);
   const [offline, setOffline] = useState<OfflineIsbn>();
 
+  const close = useCloseWhileOpen(closeShare);
   const flow = useAddBook({
     initial: wantToRead,
     onAdded: (message) => {
       reportAdded(message);
-      closeShare();
+      close();
     },
   });
 
-  const showOfflineIsbn = (isbn13: string, unreachable: boolean) => {
-    setOffline({
-      isbn13,
-      bookId: bookIdForIsbn(localDb, isbn13),
-      unreachable,
-    });
+  const showOfflineIsbn = (isbn13: string) => {
+    setOffline({ isbn13, bookId: bookIdForIsbn(localDb, isbn13) });
   };
 
   const isbnLookup = useMutation({
-    mutationFn: lookupIsbn,
+    mutationFn: async (isbn13: string) => {
+      if (!reachable) await checkAgain();
+      return lookupIsbn(isbn13);
+    },
     onSuccess: (found) => {
       setGenreId(found.genreId);
       flow.prefillFormat(found);
@@ -151,13 +159,16 @@ function ShareContent({
       if (error instanceof Unreachable) {
         announce(t("common:errors.network"));
         isbnLookup.reset();
-        showOfflineIsbn(isbn13, true);
+        showOfflineIsbn(isbn13);
       }
     },
   });
 
   const titleSearch = useMutation({
-    mutationFn: searchCatalogues,
+    mutationFn: async (title: string) => {
+      if (!reachable) await checkAgain();
+      return searchCatalogues(title);
+    },
     onError: (error) => {
       if (error instanceof Unreachable) {
         titleSearch.reset();
@@ -167,7 +178,10 @@ function ShareContent({
   });
 
   const urlLookup = useMutation({
-    mutationFn: resolveBookUrl,
+    mutationFn: async (link: string) => {
+      if (!reachable) await checkAgain();
+      return resolveBookUrl(link);
+    },
     onSuccess: (resolved) => {
       if (resolved.isbn13) {
         setMode({ kind: "isbn", isbn13: resolved.isbn13 });
@@ -200,14 +214,9 @@ function ShareContent({
   // biome-ignore lint/correctness/useExhaustiveDependencies: run once per shared payload
   useEffect(() => {
     refresh();
-    if (parsed.isbn13) {
-      if (reachable) isbnLookup.mutate(parsed.isbn13);
-      else showOfflineIsbn(parsed.isbn13, false);
-    } else if (parsed.url) {
-      if (reachable) urlLookup.mutate(parsed.url);
-    } else if (parsed.query) {
-      if (reachable) titleSearch.mutate(parsed.query);
-    }
+    if (parsed.isbn13) isbnLookup.mutate(parsed.isbn13);
+    else if (parsed.url) urlLookup.mutate(parsed.url);
+    else if (parsed.query) titleSearch.mutate(parsed.query);
   }, []);
 
   const submitSearch = (value = query) => {
@@ -232,11 +241,9 @@ function ShareContent({
   if (offline) {
     content = (
       <>
-        {offline.unreachable && (
-          <Text style={styles.text} accessibilityRole="alert">
-            {t("common:errors.network")}
-          </Text>
-        )}
+        <Text style={styles.text} accessibilityRole="alert">
+          {t("common:errors.network")}
+        </Text>
         {offline.bookId ? (
           <KnownOffline bookId={offline.bookId} />
         ) : (

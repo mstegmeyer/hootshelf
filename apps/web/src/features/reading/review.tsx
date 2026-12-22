@@ -20,7 +20,6 @@ import {
 import { FormError } from "../../components/ui/field";
 import { TextareaField } from "../../components/ui/textarea-field";
 import { api, unwrap } from "../../lib/api";
-import { cn } from "../../lib/cn";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { type CurrentReading, refreshReading } from "./queries";
 
@@ -85,11 +84,9 @@ export function Stars({
 export function StarPicker({
   value,
   onChange,
-  disabled,
 }: {
   value: number | null;
   onChange: (rating: number | null) => void;
-  disabled?: boolean;
 }) {
   const { t } = useTranslation("reading");
   const name = useId();
@@ -103,20 +100,16 @@ export function StarPicker({
         {starCounts.map((n) => (
           <label
             key={n}
-            className={cn(
-              "relative flex size-11 items-center justify-center rounded-lg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent md:size-9",
-              disabled ? "cursor-default" : "cursor-pointer",
-            )}
+            className="relative flex size-11 cursor-pointer items-center justify-center rounded-lg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent md:size-9"
           >
             <input
               type="radio"
               name={name}
               value={n}
               checked={value === n}
-              disabled={disabled}
               aria-label={t("review.stars", { rating: n })}
               onChange={() => onChange(n)}
-              className="absolute inset-0 size-full cursor-[inherit] opacity-0 disabled:cursor-default"
+              className="absolute inset-0 size-full cursor-[inherit] opacity-0"
             />
             <Star
               aria-hidden
@@ -132,9 +125,8 @@ export function StarPicker({
       {value !== null && (
         <button
           type="button"
-          disabled={disabled}
           onClick={() => onChange(null)}
-          className="h-11 cursor-pointer font-semibold text-accent text-sm hover:text-accent-hover disabled:opacity-60 md:h-7 md:text-[13px]"
+          className="h-11 cursor-pointer font-semibold text-accent text-sm hover:text-accent-hover md:h-7 md:text-[13px]"
         >
           {t("review.clearRating")}
         </button>
@@ -271,6 +263,8 @@ export function YourReview({
   };
 
   const rate = useMutation({
+    // One after another, so that the last choice is the one that stays.
+    scope: { id: `rating-${current.id}` },
     mutationFn: (rating: number | null) => saveReview(target, { rating }),
     onSuccess: () => refreshReading(queryClient),
   });
@@ -278,8 +272,7 @@ export function YourReview({
   return (
     <div className="flex flex-col gap-1">
       <StarPicker
-        value={current.rating}
-        disabled={rate.isPending}
+        value={rate.isPending ? rate.variables : current.rating}
         onChange={(rating) => rate.mutate(rating)}
       />
       <FormError>{rate.error ? errorMessage(rate.error) : undefined}</FormError>

@@ -194,6 +194,19 @@ function resolve(epub: Epub, href: string) {
 }
 
 /**
+ * An element left open hides the text up to the body or the end, and a tag
+ * ends before the next `<`. Otherwise each of many open ones would search the
+ * whole rest.
+ */
+const hiddenElements =
+  /<(head|script|style)\b(?:[^<>]*\/>|[\s\S]*?(?:<\/\1\s*>|(?=<body\b)|$))/gi;
+const withoutTags = (markup: string) =>
+  markup
+    .replace(/<[^<>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
  * Counts with text operations rather than the XML parser, so chapters that
  * are not well-formed still count.
  */
@@ -214,11 +227,9 @@ function countCharacters(epub: Epub) {
       continue;
     }
     if (!entry) continue;
-    characters += strFromU8(entry.data)
-      .replace(/<(head|script|style)\b[\s\S]*?<\/\1\s*>/gi, " ")
-      .replace(/<[^>]*>/g, " ")
-      .replace(/\s+/g, " ")
-      .trim().length;
+    characters += withoutTags(
+      strFromU8(entry.data).replace(hiddenElements, " "),
+    ).length;
   }
   return characters;
 }
@@ -299,11 +310,7 @@ function packageMetadata(opf: Document): PackageMetadata {
     language: languageOf(textOf(dc("language")[0]) ?? undefined),
     isbns: [...new Set(isbns)],
     // Shops often put HTML into the description.
-    description:
-      textOf(dc("description")[0])
-        ?.replace(/<[^>]*>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim() || null,
+    description: withoutTags(textOf(dc("description")[0]) ?? "") || null,
     publishedYear: plausibleYear(yearOf(textOf(dc("date")[0]) ?? undefined)),
     series: seriesOf(metas),
   };
@@ -348,17 +355,6 @@ export function readEpub(bytes: Uint8Array): EpubMetadata {
     isProtected: epub.isProtected,
     characters: epub.isProtected ? null : countCharacters(epub),
   };
-}
-
-/** Whether the bytes are a readable EPUB (copy-protected or not). */
-export function isEpub(bytes: Uint8Array) {
-  try {
-    open(bytes);
-    return true;
-  } catch (error) {
-    if (error instanceof EpubError) return false;
-    throw error;
-  }
 }
 
 function uniqueName(

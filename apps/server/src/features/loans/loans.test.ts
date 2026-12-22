@@ -340,6 +340,29 @@ describe("loans", () => {
     ]);
   });
 
+  it("pages through the returned loans, last returned first", async () => {
+    const { call, addBook, lend } = await setup();
+    const days = ["2026-10-05", "2026-10-20", "2026-10-20"];
+    for (const [i, endedOn] of days.entries()) {
+      const book = await addBook(`Book ${i}`);
+      const { body } = await lend(book.copies[0]?.id ?? "");
+      await call(`/loans/${body.id}/return`, "POST", {
+        endedOn,
+      });
+    }
+
+    const first = (await call("/loans/returned?limit=2")).body;
+    const second = (
+      await call(`/loans/returned?limit=2&cursor=${first.nextCursor}`)
+    ).body;
+
+    const endDays = (page: { items: { endedOn: string }[] }) =>
+      page.items.map((loan) => loan.endedOn);
+    expect(endDays(first)).toEqual(["2026-10-20", "2026-10-20"]);
+    expect(endDays(second)).toEqual(["2026-10-05"]);
+    expect(second.nextCursor).toBeNull();
+  });
+
   it("keeps a due day on both kinds of loan, never before the start", async () => {
     const { call, addBook } = await setup();
     const dune = await addBook("Dune");

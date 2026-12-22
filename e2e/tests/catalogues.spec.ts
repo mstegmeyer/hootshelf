@@ -9,6 +9,47 @@ test.describe("catalogue settings without environment key", () => {
     },
   });
 
+  test("catalogues can be sorted and switched with the keyboard alone", async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    await page.goto("/catalogues");
+    const items = page
+      .getByRole("region", { name: "Book catalogues" })
+      .getByRole("listitem");
+    const name = "Deutsche Nationalbibliothek (DNB)";
+    const up = page.getByRole("button", { name: `Move ${name} up` });
+    const down = page.getByRole("button", { name: `Move ${name} down` });
+    await expect(items.nth(2)).toContainText(name);
+
+    await up.focus();
+    await page.keyboard.press("Enter");
+    await expect(items.nth(1)).toContainText(name);
+    await expect(up).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(items.nth(0)).toContainText(name);
+    // At the top the button stays where the focus is.
+    await expect(up).toBeFocused();
+    await expect(up).toBeDisabled();
+
+    await down.focus();
+    await page.keyboard.press("Enter");
+    await expect(items.nth(1)).toContainText(name);
+    await expect(down).toBeFocused();
+
+    for (const toggle of [
+      page.getByRole("switch", { name: `Use ${name}` }),
+      page.getByRole("switch", { name: /978-3|German/ }),
+      page.getByRole("switch", { name: "Use DNB covers" }),
+    ]) {
+      const before = await toggle.getAttribute("aria-checked");
+      await toggle.focus();
+      await page.keyboard.press("Space");
+      await expect(toggle).not.toHaveAttribute("aria-checked", before ?? "");
+      await expect(toggle).toBeFocused();
+    }
+  });
+
   test("admin can add a Google Books key, reorder catalogues, and run a test", async ({
     page,
   }) => {

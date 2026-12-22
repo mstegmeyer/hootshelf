@@ -12,6 +12,7 @@ import type { TFunction } from "i18next";
 import { Bookmark, BookOpen, CircleCheck, CircleStop } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -65,7 +66,7 @@ export function YourReading({ book }: { book: BookDetail }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
-  const { data } = useQuery(myReadingQuery(book.id));
+  const { data, error, refetch } = useQuery(myReadingQuery(book.id));
   const current = data?.current ?? null;
   const param = { bookId: book.id };
 
@@ -133,10 +134,14 @@ export function YourReading({ book }: { book: BookDetail }) {
   });
   const finish = useFinish();
 
-  if (!data) return null;
+  if (!data) {
+    return error && <QueryError error={error} onRetry={() => void refetch()} />;
+  }
   const pending = change.isPending || finish.isPending;
+  // A second change waits for nothing to be saving; the controls stay enabled
+  // so that the keyboard focus stays on them.
   const choose = (status: Status) => {
-    if (status === current?.status) return;
+    if (pending || status === current?.status) return;
     if (status === "read") {
       change.reset();
       finish.mutate({ book, before: current });
@@ -159,8 +164,9 @@ export function YourReading({ book }: { book: BookDetail }) {
           <ClearStatus
             current={current}
             book={book}
-            disabled={pending}
-            onClear={() => change.mutate(null)}
+            onClear={() => {
+              if (!pending) change.mutate(null);
+            }}
           />
         )}
       </div>
@@ -184,8 +190,7 @@ export function YourReading({ book }: { book: BookDetail }) {
                 <span className={selected ? undefined : "sr-only"}>{name}</span>
               </>
             ),
-            disabled:
-              pending || (status === "abandoned" && current?.status === "read"),
+            disabled: status === "abandoned" && current?.status === "read",
           };
         })}
         value={current?.status}
@@ -206,7 +211,6 @@ export function YourReading({ book }: { book: BookDetail }) {
             finish={
               <Button
                 variant="secondary"
-                disabled={pending}
                 onClick={() => choose("read")}
                 className="h-[38px] flex-[1_1_100px]"
               >
@@ -226,12 +230,10 @@ export function YourReading({ book }: { book: BookDetail }) {
 function ClearStatus({
   current,
   book,
-  disabled,
   onClear,
 }: {
   current: CurrentReading;
   book: BookDetail;
-  disabled: boolean;
   onClear: () => void;
 }) {
   const { t } = useTranslation("reading");
@@ -244,7 +246,6 @@ function ClearStatus({
   const button = (onClick?: () => void) => (
     <button
       type="button"
-      disabled={disabled}
       onClick={onClick}
       className="h-11 cursor-pointer pl-4 font-semibold text-accent text-sm hover:text-accent-hover md:h-7 md:pl-0 md:text-[13px]"
     >

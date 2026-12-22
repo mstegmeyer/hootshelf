@@ -71,6 +71,7 @@ describe("reading positions", () => {
       nextCursor: null,
       total: 1,
       serverTime: expect.any(Number),
+      revision: 1,
     });
     expect((await member.list()).body.items).toEqual([]);
     await member.put(fileId, at(5000, 0.9));
@@ -248,6 +249,20 @@ describe("reading positions", () => {
     expect((await admin.put(momo, at(1000))).body.revision).toBe(2);
     expect((await admin.put(dune, at(2000))).body.revision).toBe(3);
     expect((await admin.put(dune, at(1500))).body.revision).toBe(3);
+  });
+
+  it("tells the highest revision it ever gave with the list, whoever has it", async () => {
+    const { admin, addEpub, addMember } = await setup();
+    const { fileId } = await addEpub("Dune");
+    const momo = (await addEpub("Momo")).fileId;
+    const member = await addMember();
+    expect((await admin.list()).body.revision).toBe(0);
+    await admin.put(fileId, at(1000));
+    await member.put(momo, at(1000));
+    expect((await admin.list()).body.revision).toBe(2);
+    await admin.call(`/files/${momo}`, "DELETE");
+    const since = await admin.call("/reading/positions?since=2");
+    expect(since.body).toMatchObject({ items: [], revision: 2 });
   });
 
   it("lists only what changed since a revision, oldest change first", async () => {

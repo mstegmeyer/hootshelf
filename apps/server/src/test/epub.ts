@@ -37,7 +37,9 @@ export function buildEpub(
     text?: string;
     /** Multi-chapter EPUB content with an EPUB 3 navigation document (TOC). */
     chapters?: { href: string; title: string; body: string }[];
-    /** Spine entries without a manifest item or file. */
+    /** More files, each with an id that `spine` can name. */
+    files?: { id: string; href: string; type: string; text: string }[];
+    /** More spine entries: ids of `files`, or of no manifest item or file. */
     spine?: string[];
     /** Hrefs of manifest items that are also in the spine, without a file. */
     spineHrefs?: string[];
@@ -100,6 +102,7 @@ ${options.cover && version === 2 ? `<meta name="cover" content="cover-img"/>` : 
 ${navManifest}
 ${chapterManifest}
 <item id="font" href="fonts/serif.otf" media-type="font/otf"/>
+${(options.files ?? []).map((file) => `<item id="${file.id}" href="${file.href}" media-type="${file.type}"/>`).join("")}
 ${(options.spineHrefs ?? []).map((href, i) => `<item id="extra${i}" href="${href}" media-type="application/xhtml+xml"/>`).join("")}
 ${options.cover ? `<item id="cover-img" href="images/cover.${coverExt}" media-type="${options.cover.type}"${version === 3 ? ` properties="cover-image"` : ""}/>` : ""}
 </manifest>
@@ -145,6 +148,12 @@ ${options.cover ? `<item id="cover-img" href="images/cover.${coverExt}" media-ty
     "OEBPS/content.opf": strToU8(opf),
     ...navFile,
     ...chapterFiles,
+    ...Object.fromEntries(
+      (options.files ?? []).map(({ href, text }) => [
+        `OEBPS/${href}`,
+        strToU8(text),
+      ]),
+    ),
     "OEBPS/fonts/serif.otf": strToU8("not really a font"),
     ...(options.cover && {
       [`OEBPS/images/cover.${coverExt}`]: [options.cover.data, { level: 0 }],
