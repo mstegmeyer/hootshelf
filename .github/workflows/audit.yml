@@ -1,0 +1,77 @@
+name: Vulnerability scan
+
+# What these checks find depends on the day they run, not on a change, so they
+# gate no pull request. A finding, or a scan that could not run, opens an
+# issue; while that is open, further runs comment on it. docker.yml scans once
+# more before it publishes a release.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      severity:
+        description: Lowest severity to report
+        type: choice
+        options: [high, moderate, low]
+        default: high
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - name: Audit production dependencies
+        id: audit
+        continue-on-error: true
+        run: pnpm audit --prod --audit-level="$LEVEL"
+        env:
+          LEVEL: ${{ inputs.severity || 'high' }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          load: true
+          tags: hootshelf:head
+          cache-from: type=gha,scope=docker
+      - name: Scan image for vulnerabilities
+        id: image
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: hootshelf:head
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: ${{ inputs.severity == 'low' && 'LOW,MEDIUM,HIGH,CRITICAL' || inputs.severity == 'moderate' && 'MEDIUM,HIGH,CRITICAL' || 'HIGH,CRITICAL' }}
+      # Also after a failed build, which leaves the image unscanned.
+      - name: Report in an issue
+        if: ${{ !cancelled() && (steps.audit.outcome != 'success' || steps.image.outcome != 'success') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: The daily vulnerability scan needs attention
+          AUDIT: ${{ steps.audit.outcome }}
+          IMAGE: ${{ steps.image.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="The vulnerability scan found something, or could not run.
+
+          - Production dependencies (pnpm audit): $AUDIT
+          - Docker image (Trivy): $IMAGE
+
+          Details are in the run: $RUN_URL"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions \
+            --limit 1000 --json number,title --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"
+          fi

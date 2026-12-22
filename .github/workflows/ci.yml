@@ -31,8 +31,6 @@ jobs:
         run: |
           node scripts/check-dockerfile-sync.mjs
           node --test scripts/checks.test.mjs scripts/openapi-breaking.test.mjs
-      - name: Audit production dependencies
-        run: pnpm audit --prod --audit-level=high
 
   # Unit and integration tests of every package: the server's API on a real
   # database, the phone's queries against the real server, the web app's logic,
@@ -87,14 +85,6 @@ jobs:
             ghcr.io/mstegmeyer/hootshelf:latest
           cache-from: type=gha,scope=docker
           cache-to: type=gha,mode=max,scope=docker
-      - name: Scan image for vulnerabilities
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: hootshelf:head
-          format: table
-          exit-code: "1"
-          ignore-unfixed: true
-          severity: HIGH,CRITICAL
       # Starts the Compose example with the built image, so the documented
       # quick start stays working without rebuilding from scratch.
       - name: Smoke-test Docker Compose setup
