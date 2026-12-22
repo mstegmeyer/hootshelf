@@ -573,12 +573,12 @@ describe("removing copies", () => {
       `/books/${book.id}/copies/${copies[0].id}`,
       "DELETE",
     );
-    expect(first.body).toEqual({ bookKept: true });
+    expect(first.body).toEqual({ bookKept: true, bookInLibrary: true });
     const last = await call(
       `/books/${book.id}/copies/${copies[1].id}`,
       "DELETE",
     );
-    expect(last.body).toEqual({ bookKept: false });
+    expect(last.body).toEqual({ bookKept: false, bookInLibrary: false });
     expect((await call(`/books/${book.id}`)).status).toBe(404);
     // The ISBN is free again.
     await addBook({ title: "Dune", isbns: ["9780156001311"] });
@@ -592,7 +592,7 @@ describe("removing copies", () => {
       `/books/${book.id}/copies/${book.copies[0]?.id}`,
       "DELETE",
     );
-    expect(res.body).toEqual({ bookKept: true });
+    expect(res.body).toEqual({ bookKept: true, bookInLibrary: false });
     expect((await call(`/books/${book.id}`)).status).toBe(200);
     expect(await titles()).toEqual([]);
   });
@@ -611,6 +611,7 @@ describe("removing copies", () => {
       .run();
     expect(await deleteBookIfUnreferenced(db, paths, book.id)).toEqual({
       kept: true,
+      inLibrary: true,
     });
   });
 
@@ -625,6 +626,7 @@ describe("removing copies", () => {
 
     expect(await deleteBookIfUnreferenced(db, paths, book.id)).toEqual({
       kept: false,
+      inLibrary: false,
     });
     expect(readdirSync(covers)).toHaveLength(0);
   });
@@ -1039,7 +1041,10 @@ describe("removing books", () => {
     const res = await call("/books/remove", "POST", {
       bookIds: [one.id, two.id, one.id],
     });
-    expect(res).toEqual({ status: 200, body: { removed: 2, kept: [] } });
+    expect(res).toEqual({
+      status: 200,
+      body: { removed: 2, kept: [], inLibrary: [] },
+    });
     expect((await call(`/books/${one.id}`)).status).toBe(404);
     expect((await call(`/books/${two.id}`)).status).toBe(404);
     expect(existsSync(join(paths.ebookDir, "Two.epub"))).toBe(false);
@@ -1052,7 +1057,11 @@ describe("removing books", () => {
     const returned = await call("/books/remove", "POST", {
       bookIds: [other.id],
     });
-    expect(returned.body).toEqual({ removed: 0, kept: [other.id] });
+    expect(returned.body).toEqual({
+      removed: 0,
+      kept: [other.id],
+      inLibrary: [],
+    });
     expect((await call(`/books/${other.id}`)).status).toBe(200);
   });
 
@@ -1089,7 +1098,7 @@ describe("removing books", () => {
     });
     expect(res).toEqual({
       status: 200,
-      body: { removed: 0, kept: [book.id] },
+      body: { removed: 0, kept: [book.id], inLibrary: [book.id] },
     });
     const kept = (await call(`/books/${book.id}`)).body;
     expect(kept.copies).toEqual([expect.objectContaining({ id: addedId })]);
@@ -1123,7 +1132,7 @@ describe("removing books", () => {
       bookIds: [free.id],
       only,
     });
-    expect(res.body).toEqual({ removed: 1, kept: [] });
+    expect(res.body).toEqual({ removed: 1, kept: [], inLibrary: [] });
     expect(await titles()).toEqual(["Lent"]);
   });
 
@@ -1133,7 +1142,7 @@ describe("removing books", () => {
     read(book.id, "read");
 
     const res = await call("/books/remove", "POST", { bookIds: [book.id] });
-    expect(res.body).toEqual({ removed: 0, kept: [book.id] });
+    expect(res.body).toEqual({ removed: 0, kept: [book.id], inLibrary: [] });
     expect((await call(`/books/${book.id}`)).body.copies).toEqual([]);
     expect(await titles()).toEqual([]);
   });
@@ -1160,18 +1169,30 @@ describe("removing books", () => {
     const two = await addBook({ title: "Two" });
 
     const first = await call("/books/remove", "POST", { bookIds: [one.id] });
-    expect(first).toEqual({ status: 200, body: { removed: 1, kept: [] } });
+    expect(first).toEqual({
+      status: 200,
+      body: { removed: 1, kept: [], inLibrary: [] },
+    });
     const again = await call("/books/remove", "POST", { bookIds: [one.id] });
-    expect(again).toEqual({ status: 200, body: { removed: 1, kept: [] } });
+    expect(again).toEqual({
+      status: 200,
+      body: { removed: 1, kept: [], inLibrary: [] },
+    });
 
     const mixed = await call("/books/remove", "POST", {
       bookIds: [one.id, two.id, "nope"],
     });
-    expect(mixed).toEqual({ status: 200, body: { removed: 3, kept: [] } });
+    expect(mixed).toEqual({
+      status: 200,
+      body: { removed: 3, kept: [], inLibrary: [] },
+    });
     expect(await titles()).toEqual([]);
 
     const unknown = await call("/books/remove", "POST", { bookIds: ["nope"] });
-    expect(unknown).toEqual({ status: 200, body: { removed: 1, kept: [] } });
+    expect(unknown).toEqual({
+      status: 200,
+      body: { removed: 1, kept: [], inLibrary: [] },
+    });
   });
 
   it("goes on with the next book when a file cannot be removed", async () => {

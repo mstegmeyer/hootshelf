@@ -48,15 +48,18 @@ export function RemoveFileDialog({
   const [open, setOpen] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const textId = useId();
+  const last = book.copies.length === 0 && book.files.length === 1;
   const remove = useMutation({
-    mutationFn: () => removeFile(file.id),
-    onSuccess: async ({ bookKept }) => {
+    mutationFn: (_: { last: boolean }) => removeFile(file.id),
+    onSuccess: async ({ bookKept, bookInLibrary }, { last }) => {
       await onRemoved?.();
       if (!bookKept) await navigate({ to: "/library", replace: true });
       toast({
-        message: bookKept
-          ? t("books:ebook.removed")
-          : t("books:copies.removedBook", { title: book.title }),
+        message: !bookKept
+          ? t("books:copies.removedBook", { title: book.title })
+          : last && bookInLibrary
+            ? t("books:remove.stays", { title: book.title })
+            : t("books:ebook.removed"),
       });
       await refreshCatalogue(queryClient);
       setOpen(false);
@@ -81,7 +84,7 @@ export function RemoveFileDialog({
           <Button
             variant="dangerSolid"
             disabled={remove.isPending}
-            onClick={() => remove.mutate()}
+            onClick={() => remove.mutate({ last })}
           >
             {submit}
           </Button>

@@ -165,7 +165,7 @@ describe("sync", () => {
       `/books/${book.id}/copies/${book.copies[0]?.id}`,
       "DELETE",
     );
-    expect(removed.body).toEqual({ bookKept: false });
+    expect(removed.body).toEqual({ bookKept: false, bookInLibrary: false });
 
     const after = await pull(hashes(before));
     expect(sent(after)).toEqual(["book", "bookIdentifier", "copy"]);

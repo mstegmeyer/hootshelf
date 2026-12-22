@@ -11,6 +11,7 @@ import { formatPath } from "../locations/path.ts";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
@@ -90,14 +91,17 @@ function CopyRow({
     (loan) => loan && waiting.loans.has(loan.id),
   );
   const remove = useMutation({
-    mutationFn: () =>
+    mutationFn: (_: { last: boolean }) =>
       callServer((api) =>
         api.books[":id"].copies[":copyId"].$delete({
           param: { id: book.id, copyId: copy.id },
         }),
       ),
-    onSuccess: ({ bookKept }) => {
+    onSuccess: ({ bookKept, bookInLibrary }, { last }) => {
       if (!bookKept) onLeave();
+      if (last && bookInLibrary) {
+        showSnackbar({ message: t("remove.stays", { title: book.title }) });
+      }
       refresh();
     },
     onError: (error) => {
@@ -110,18 +114,17 @@ function CopyRow({
       }
     },
   });
+  const last = book.copies.length === 1 && book.files.length === 0;
   const confirmRemove = () =>
     Alert.alert(
       t("copies.removeTitle"),
-      book.copies.length === 1 && book.files.length === 0
-        ? t("copies.removeLast")
-        : t("copies.removeOne"),
+      last ? t("copies.removeLast") : t("copies.removeOne"),
       [
         { text: t("common:form.cancel"), style: "cancel" },
         {
           text: t("copies.removeSubmit"),
           style: "destructive",
-          onPress: () => remove.mutate(),
+          onPress: () => remove.mutate({ last }),
         },
       ],
     );

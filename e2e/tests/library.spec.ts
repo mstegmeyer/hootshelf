@@ -522,8 +522,32 @@ test("a copy added since the list was loaded keeps its book when the selection i
     .getByRole("dialog", { name: "Remove 2 books from the library?" })
     .getByRole("button", { name: "Remove", exact: true })
     .click();
+  await expect(toasts(page)).toContainText(
+    "Removed 1 book from the library. “Dune” stays in the library because it was modified in the meantime.",
+  );
   await expect(books).toHaveCount(1);
   await expect(books).toContainText(["Dune"]);
+
+  const momo = await createBook(page, { title: "Momo", copy: {} });
+  await page.goto("/library");
+  await expect(books).toHaveCount(2);
+  await createCopy(page, dune.id);
+  await createCopy(page, momo.id);
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Dune" }).check();
+  await page.getByRole("checkbox", { name: "Momo" }).check();
+  await page
+    .getByRole("region", { name: "Selected books" })
+    .getByRole("button", { name: "Remove…" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Remove 2 books from the library?" })
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect(toasts(page)).toContainText(
+    /^2 books stay in the library because they were modified in the meantime\./,
+  );
+  await expect(books).toHaveCount(2);
 });
 
 test("selected books leave the library in one step and stay in the reading histories", async ({

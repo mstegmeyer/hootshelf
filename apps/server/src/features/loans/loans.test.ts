@@ -244,7 +244,10 @@ describe("loans", () => {
 
     await call(`/loans/${loan.id}/return`, "POST", { endedOn: "2026-10-20" });
     const removed = await call(`/books/${book.id}/copies/${copyId}`, "DELETE");
-    expect(removed).toEqual({ status: 200, body: { bookKept: true } });
+    expect(removed).toEqual({
+      status: 200,
+      body: { bookKept: true, bookInLibrary: true },
+    });
 
     const history = (await call("/loans/returned")).body.items;
     expect(history).toMatchObject([
@@ -261,7 +264,7 @@ describe("loans", () => {
     await call(`/loans/${loan.id}/return`, "POST", { endedOn: "2026-10-20" });
 
     const removed = await call(`/books/${book.id}/copies/${copyId}`, "DELETE");
-    expect(removed.body).toEqual({ bookKept: true });
+    expect(removed.body).toEqual({ bookKept: true, bookInLibrary: false });
     expect((await call("/books")).body.items).toEqual([]);
 
     expect((await call(`/loans/${loan.id}`, "DELETE")).body).toEqual({

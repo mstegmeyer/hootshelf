@@ -19,6 +19,7 @@ import {
   lentTitle,
   type Removable,
   removalOf,
+  removalOutcome,
   removalRequest,
 } from "./removal";
 
@@ -50,7 +51,7 @@ export function RemoveBooksDialog({
   const remove = useMutation({
     mutationFn: () =>
       unwrap(api.books.remove.$post({ json: removalRequest(books) })),
-    onSuccess: async () => {
+    onSuccess: async (answer) => {
       // Before the queries refresh: the player must not ask for the deleted file.
       const playing = player.playing;
       if (playing && books.some((book) => book.id === playing.bookId)) {
@@ -58,7 +59,15 @@ export function RemoveBooksDialog({
       }
       await onRemoved();
       onOpenChange(false);
-      toast({ message: t("remove.done", { count: removal.books }) });
+      const { removed, staying } = removalOutcome(books, answer);
+      const message = [];
+      if (removed > 0) message.push(t("remove.done", { count: removed }));
+      if (staying.length === 1) {
+        message.push(t("remove.stays", { title: staying[0] }));
+      } else if (staying.length > 1) {
+        message.push(t("remove.staysMany", { count: staying.length }));
+      }
+      toast({ message: message.join(" ") });
       await invalidate(queryClient, "booksRemoved");
     },
   });

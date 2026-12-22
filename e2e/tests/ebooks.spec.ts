@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { buildEpub, buildPdf } from "../../apps/server/src/test/epub.ts";
-import { addFile, createBook } from "../catalogue.ts";
+import { addFile, createBook, createCopy } from "../catalogue.ts";
 import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
@@ -268,6 +268,32 @@ test("removing a file", async ({ page, ebookDir }) => {
   await expect(section).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add e-book" })).toBeVisible();
   expect(existsSync(join(ebookDir, files[0]?.path ?? ""))).toBe(false);
+});
+
+test("removing the last file says that the book stays when a copy was added since", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await addFile(page, book.id, pdf());
+  const copy = await page.request.delete(
+    `/api/v1/books/${book.id}/copies/${book.copies[0]?.id}`,
+  );
+  expect(copy.status()).toBe(200);
+  await page.goto(`/books/${book.id}`);
+
+  await page
+    .getByRole("region", { name: "E-book" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Delete this file?" });
+  await expect(dialog).toContainText("the book leaves the library");
+  await createCopy(page, book.id);
+  await dialog.getByRole("button", { name: "Delete file" }).click();
+  await expect(toasts(page)).toContainText(
+    "“Dune” stays in the library because it was modified in the meantime.",
+  );
+  await expect(page.getByRole("region", { name: "Copies" })).toBeVisible();
 });
 
 test("the delete dialog says what it deletes and starts on Cancel", async ({

@@ -2,9 +2,12 @@
 
 The phone apps keep a copy of the whole library on the device, so you can
 browse and search it without a connection. Reading status, progress, finishing
-a book, lending and returning work offline too: they wait on the device and
-are sent once the server can be reached again. Everything else needs the
-server.
+a book, lending, returning and removing a book from the library work offline
+too: they wait on the device and are sent once the server can be reached
+again. Everything else needs the server.
+
+If somebody adds a copy or a file to a book before your removal is sent, the
+book stays in the library, and the app tells you.
 
 A change the server refuses is listed under "Not sent" with what you entered,
 such as a rating or a note. You can copy it there before you discard the

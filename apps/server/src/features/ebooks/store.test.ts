@@ -612,7 +612,7 @@ describe("downloading and removing", () => {
     const added = await attach(book.id, buildPdf());
     const file = added.body.files[0];
     const res = await call(`/files/${file.id}`, "DELETE");
-    expect(res.body).toEqual({ bookKept: true });
+    expect(res.body).toEqual({ bookKept: true, bookInLibrary: true });
     expect(existsSync(onDisk(file.path))).toBe(false);
     expect((await call(`/books/${book.id}`)).body.files).toEqual([]);
   });
@@ -621,7 +621,7 @@ describe("downloading and removing", () => {
     const { addFile, call } = await setup();
     const added = await addFile(buildPdf(), { title: "Gone" });
     const res = await call(`/files/${added.body.files[0].id}`, "DELETE");
-    expect(res.body).toEqual({ bookKept: false });
+    expect(res.body).toEqual({ bookKept: false, bookInLibrary: false });
     expect((await call(`/books/${added.body.id}`)).status).toBe(404);
   });
 
@@ -642,7 +642,7 @@ describe("downloading and removing", () => {
     expect(renamed.body.files[0].path).toBe(file.path);
 
     const res = await call(`/files/${file.id}`, "DELETE");
-    expect(res.body).toEqual({ bookKept: false });
+    expect(res.body).toEqual({ bookKept: false, bookInLibrary: false });
   });
 });
 

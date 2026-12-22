@@ -145,7 +145,7 @@ export async function removeFile(
   } else {
     await removeEbook(db, ebookDir, bookId, fileId);
   }
-  const { kept, coverPath } = deleteUnreferencedBook(db, bookId);
+  const { kept, inLibrary, coverPath } = deleteUnreferencedBook(db, bookId);
   if (coverPath) await deleteCoverFiles(paths, coverPath);
-  return { bookKept: kept };
+  return { bookKept: kept, bookInLibrary: inLibrary };
 }

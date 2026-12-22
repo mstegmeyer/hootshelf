@@ -168,10 +168,13 @@ export const filesRoutes = createRouter()
       tags: ["Files"],
       summary: "Remove a file",
       description:
-        "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened.",
+        "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file.",
       request: { params: FileParams },
       responses: {
-        200: json(z.object({ bookKept: z.boolean() }), "The file is gone"),
+        200: json(
+          z.object({ bookKept: z.boolean(), bookInLibrary: z.boolean() }),
+          "The file is gone",
+        ),
         ...errors,
       },
     }),
