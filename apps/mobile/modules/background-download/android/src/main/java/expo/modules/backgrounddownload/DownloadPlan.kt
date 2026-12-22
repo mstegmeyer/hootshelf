@@ -18,3 +18,11 @@ internal fun repeatsAfterLostConnection(attempt: Int) = attempt + 1 < ATTEMPTS
 
 /** Whether the server's answer ends the job at once, without a repeat. */
 internal fun isRefused(status: Int) = status !in 200..299
+
+/**
+ * What a call is told of the bytes a job has written. A job of an earlier
+ * launch also counts the files that were complete before the call, which no
+ * longer asks for them.
+ */
+internal fun writtenOf(asked: Set<File>, job: List<JobPiece>, written: Long): Long =
+  (written - job.filter { it.destination !in asked }.sumOf { it.size }).coerceAtLeast(0)

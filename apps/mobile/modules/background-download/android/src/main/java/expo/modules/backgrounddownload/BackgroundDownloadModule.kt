@@ -123,6 +123,8 @@ class BackgroundDownloadModule : Module() {
       workManager.enqueueUniqueWork(uniqueName(id), ExistingWorkPolicy.REPLACE, request).result.get()
       request.id
     }
+    val asked = pieces.map { fileOf(it.destination) }.toSet()
+    val jobPieces = Jobs.read(context, id)?.pieces ?: emptyList()
     scope.launch {
       var sent = -1L
       val finished = workManager.getWorkInfoByIdFlow(workId).first { info ->
@@ -134,8 +136,8 @@ class BackgroundDownloadModule : Module() {
             "progress",
             mapOf(
               "id" to id,
-              "bytesWritten" to written.toDouble(),
-              "totalBytes" to info.progress.getLong(DownloadWorker.TOTAL, 0).toDouble(),
+              "bytesWritten" to writtenOf(asked, jobPieces, written).toDouble(),
+              "totalBytes" to pieces.sumOf { it.size },
             ),
           )
         }
