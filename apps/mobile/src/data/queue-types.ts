@@ -104,6 +104,7 @@ export type Intents = {
     note: string | null;
   } & ApiBodies["editLoan"];
   pageCount: { bookId: string; pageCount: number } & ApiBodies["pageCount"];
+  /** `only`: what the person was asked about; removals queued before it was kept lack it and take everything. */
   remove: { bookIds: string[] } & ApiBodies["remove"];
   /** Setting both `books` and `pages` to null removes the goal for `year`. */
   goal: {

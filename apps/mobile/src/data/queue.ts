@@ -46,6 +46,7 @@ import {
   asChange,
   type Change,
   type ContactInput,
+  type Intents,
   type NewChange,
   type Of,
   type Refs,
@@ -1256,25 +1257,27 @@ const removedTables: (typeof queuedChange.$inferSelect)["tables"] = [
 ];
 
 /**
- * Removes every copy and file of the books, as the server's `removeBooks`:
- * a book that nobody has read or borrowed is deleted, the others stay in the
- * reading histories. Refused whole when a copy of one of them is lent out.
+ * Removes copies and files of the books, as the server's `removeBooks`: those
+ * the person was asked about (`only`), or every one without it. A book left
+ * with none that nobody has read or borrowed is deleted, the others stay in
+ * the reading histories. Refused whole when a copy to remove is lent out.
  */
 export function removeBooks(
   db: LocalDb,
   actor: Actor,
-  input: { bookIds: string[] },
+  input: Intents["remove"],
 ) {
+  const { only } = input;
   const ids = [...new Set(input.bookIds)];
   check(ids.length >= 1 && ids.length <= maxBookBatch);
   enqueue(db, actor, (tx) => {
     const found = ids.map((id) => requireBook(tx, id));
-    if (lentAmong(tx, ids)) throw new LocalRefusal("copy_lent");
+    if (lentAmong(tx, ids, only?.copyIds)) throw new LocalRefusal("copy_lent");
     const [first] = found;
     if (!first) throw new LocalRefusal("not_found");
     return {
       kind: "remove",
-      intent: { bookIds: ids },
+      intent: { bookIds: ids, ...(only && { only }) },
       tables: removedTables,
       refs: { bookId: first.id, title: first.title, count: ids.length },
       // A return still waiting is what freed a copy.
