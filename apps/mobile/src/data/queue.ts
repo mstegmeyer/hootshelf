@@ -1631,18 +1631,48 @@ export function waitingIds(db: LocalDb) {
   return ids;
 }
 
+/**
+ * What a change was to do, with everything typed into it: discarding a change
+ * must not delete what was never shown.
+ */
 type Attempt =
   | { kind: "status"; status: ActiveStatus; date: string }
-  | { kind: "progress"; page: number | null; time: number | null; date: string }
-  | { kind: "finish"; date: string | null }
+  | {
+      kind: "progress";
+      page: number | null;
+      time: number | null;
+      date: string;
+      pageCount: number | null;
+    }
+  | { kind: "finish"; date: string | null; pageCount: number | null }
   | { kind: "reopen"; status: Reopened }
-  | { kind: "review" }
-  | { kind: "lend" | "return"; contactName: string; date: string }
-  | { kind: "editLoan"; contactName: string }
+  | { kind: "review"; rating: number | null; note: string | null }
+  | {
+      kind: "lend";
+      contactName: string;
+      date: string;
+      dueOn: string | null;
+      note: string | null;
+    }
+  | { kind: "return"; contactName: string; date: string }
+  | {
+      kind: "editLoan";
+      contactName: string;
+      startedOn: string | null;
+      endedOn: string | null;
+      dueOn: string | null;
+      note: string | null;
+    }
   | { kind: "pageCount"; pageCount: number }
   /** `count`: how many books, the one named among them. */
   | { kind: "remove"; count: number }
-  | { kind: "goal"; year: number; removed: boolean }
+  | {
+      kind: "goal";
+      year: number;
+      removed: boolean;
+      books: number | null;
+      pages: number | null;
+    }
   | {
       kind: "removeProgress";
       page: number | null;
@@ -1676,18 +1706,29 @@ function attemptOf(change: Change): Attempt {
         page: change.intent.page ?? null,
         time: change.intent.time ?? null,
         date: change.intent.date,
+        pageCount: change.intent.pageCount ?? null,
       };
     case "finish":
-      return { kind: "finish", date: change.intent.date };
+      return {
+        kind: "finish",
+        date: change.intent.date,
+        pageCount: change.intent.pageCount ?? null,
+      };
     case "reopen":
       return { kind: "reopen", status: change.intent.status };
     case "review":
-      return { kind: "review" };
+      return {
+        kind: "review",
+        rating: change.intent.rating ?? null,
+        note: change.intent.note ?? null,
+      };
     case "lend":
       return {
         kind: "lend",
         contactName: change.refs.contactName,
         date: change.intent.startedOn,
+        dueOn: change.intent.dueOn ?? null,
+        note: change.intent.note,
       };
     case "return":
       return {
@@ -1696,7 +1737,14 @@ function attemptOf(change: Change): Attempt {
         date: change.intent.endedOn,
       };
     case "editLoan":
-      return { kind: "editLoan", contactName: change.refs.contactName };
+      return {
+        kind: "editLoan",
+        contactName: change.refs.contactName,
+        startedOn: change.intent.startedOn ?? null,
+        endedOn: change.intent.endedOn ?? null,
+        dueOn: change.intent.dueOn ?? null,
+        note: change.intent.note ?? null,
+      };
     case "pageCount":
       return { kind: "pageCount", pageCount: change.intent.pageCount };
     case "remove":
@@ -1706,6 +1754,8 @@ function attemptOf(change: Change): Attempt {
         kind: "goal",
         year: change.intent.year,
         removed: change.intent.books === null && change.intent.pages === null,
+        books: change.intent.books,
+        pages: change.intent.pages,
       };
     case "removeProgress":
       return {
