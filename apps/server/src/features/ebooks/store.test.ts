@@ -17,6 +17,7 @@ import { stopBeforeCommit } from "../../test/stop.ts";
 import { readEpub } from "../books/epub.ts";
 import { safeName } from "../files/common.ts";
 import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
+import { inTurn } from "../files/turns.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 
 type BookFile = {
@@ -96,6 +97,7 @@ async function setup() {
     (await call(`/books?${query}`)).body.items.map((b: Book) => b.title);
   return {
     app,
+    token,
     call,
     get,
     send,
@@ -688,6 +690,150 @@ describe("replacing a file", () => {
       .where(eq(book.id, bookId))
       .get();
     expect(stored?.coverPath).toBeNull();
+  });
+});
+
+describe("changes while an EPUB waits to be written", () => {
+  /** Keeps every EPUB waiting, as a large one at work does, until released. */
+  function holdLine() {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    void inTurn("epub", () => promise);
+    return resolve;
+  }
+
+  /** Starts adding `epub` as a book and waits until only its file is missing. */
+  async function startAdding(epub: Uint8Array, title: string) {
+    const t = await setup();
+    const { id: upload } = (await t.stage(epub)).body;
+    const books = () => t.app.db.select().from(book).all();
+    const release = holdLine();
+    const adding = t.call("/books", "POST", { title, upload });
+    await vi.waitFor(() => expect(books()).toHaveLength(1));
+    const id = books()[0]?.id ?? "";
+    return { ...t, upload, books, release, adding, id };
+  }
+
+  /** The e-book folder's files, and no trace of a change. */
+  function stored({ app }: Awaited<ReturnType<typeof setup>>) {
+    expect(pendingEntries(app.db)).toEqual([]);
+    return readdirSync(app.ebookDir, { recursive: true }).sort();
+  }
+
+  it("gives the file the title the book got meanwhile", async () => {
+    const t = await startAdding(buildEpub({ title: "Old" }), "Old");
+    const renaming = t.call(`/books/${t.id}`, "PATCH", { title: "New" });
+    await vi.waitFor(() => expect(t.books()[0]?.title).toBe("New"));
+    t.release();
+    expect((await t.adding).status).toBe(201);
+    expect((await renaming).status).toBe(200);
+
+    expect(stored(t)).toEqual(["Unknown author", "Unknown author/New.epub"]);
+    const bytes = readFileSync(t.onDisk("Unknown author/New.epub"));
+    expect(readEpub(bytes).title).toBe("New");
+  });
+
+  it("keeps the cover the book got meanwhile", async () => {
+    const own = { data: await image("png"), type: "image/png" as const };
+    const t = await startAdding(buildEpub({ cover: own }), "Momo");
+    const picturing = t.putCover(t.id, "#123456");
+    await vi.waitFor(() => expect(t.books()[0]?.coverPath).toBeTruthy());
+    const { coverPath } = t.books()[0] as { coverPath: string };
+    t.release();
+    expect((await t.adding).status).toBe(201);
+    await picturing;
+
+    expect(t.books()[0]?.coverPath).toBe(coverPath);
+    const bytes = readFileSync(t.onDisk("Unknown author/Momo.epub"));
+    const full = readFileSync(join(t.app.paths.coversDir, coverPath));
+    expect(Buffer.from(readEpub(bytes).cover ?? [])).toEqual(full);
+  });
+
+  it("leaves nothing behind when the book is removed meanwhile", async () => {
+    const t = await startAdding(buildEpub({ title: "Gone" }), "Gone");
+    await t.call("/books/remove", "POST", { bookIds: [t.id] });
+    expect(t.books()).toEqual([]);
+    t.release();
+    expect((await t.adding).status).toBe(409);
+    expect(stored(t)).toEqual([]);
+  });
+
+  it("refuses an upload that is discarded meanwhile", async () => {
+    const t = await startAdding(buildEpub({ title: "Never mind" }), "Mind");
+    await t.app.request(`/api/v1/uploads/${t.upload}`, {
+      method: "DELETE",
+      token: t.token,
+    });
+    t.release();
+    const { status, body } = await t.adding;
+    expect([status, body.error.code]).toEqual([404, "not_found"]);
+    expect(t.books()).toEqual([]);
+    expect(stored(t)).toEqual([]);
+  });
+
+  it("puts an upload that is sent twice into one book", async () => {
+    const t = await startAdding(buildEpub({ title: "Twice" }), "Twice");
+    const releaseSecond = holdLine();
+    const again = t.call("/books", "POST", {
+      title: "Twice",
+      upload: t.upload,
+    });
+    await vi.waitFor(() => expect(t.books()).toHaveLength(2));
+    t.release();
+    const added = await t.adding;
+    expect(added.status).toBe(201);
+    releaseSecond();
+    const { status, body } = await again;
+    expect([status, body.error]).toMatchObject([
+      409,
+      { code: "duplicate_file", bookId: added.body.id },
+    ]);
+    expect(t.books()).toHaveLength(1);
+    expect(stored(t)).toEqual(["Unknown author", "Unknown author/Twice.epub"]);
+  });
+
+  it("gives books of the same name a file each", async () => {
+    const t = await setup();
+    const uploads: string[] = [];
+    for (const description of ["One", "Two", "Three", "Four"]) {
+      const staged = await t.stage(buildEpub({ description }));
+      uploads.push(staged.body.id);
+    }
+    const release = holdLine();
+    const adding = uploads.map((upload) =>
+      t.call("/books", "POST", { title: "Same", upload }),
+    );
+    await vi.waitFor(() =>
+      expect(t.app.db.select().from(book).all()).toHaveLength(4),
+    );
+    release();
+    const files = (await Promise.all(adding)).map((res) => res.body.files[0]);
+    expect(files.map((file) => file.path).sort()).toEqual([
+      "Unknown author/Same (2).epub",
+      "Unknown author/Same (3).epub",
+      "Unknown author/Same (4).epub",
+      "Unknown author/Same.epub",
+    ]);
+    expect(files.some((file) => file.missing)).toBe(false);
+  });
+
+  it("deletes a file once it has been rewritten", async () => {
+    const t = await setup();
+    const added = await t.addFile(buildEpub({ title: "Old" }), {
+      title: "Old",
+    });
+    const [file] = added.body.files;
+    const release = holdLine();
+    const renaming = t.call(`/books/${added.body.id}`, "PATCH", {
+      title: "New",
+    });
+    await vi.waitFor(() =>
+      expect(existsSync(t.onDisk("Unknown author/New.epub"))).toBe(true),
+    );
+    const deleting = t.call(`/files/${file.id}`, "DELETE");
+    release();
+    await renaming;
+    expect((await deleting).body).toEqual({ bookKept: false });
+    expect(stored(t)).toEqual([]);
   });
 });
 

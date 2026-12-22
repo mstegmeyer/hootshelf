@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { deflateRawSync, constants as zlibConstants } from "node:zlib";
 import { strToU8, unzipSync, type Zippable, zipSync } from "fflate";
 import sharp from "sharp";
@@ -159,6 +160,15 @@ ${options.cover ? `<item id="cover-img" href="images/cover.${coverExt}" media-ty
       [`OEBPS/images/cover.${coverExt}`]: [options.cover.data, { level: 0 }],
     }),
   };
+  return zipSync(files);
+}
+
+/** An EPUB with `megabytes` of images, which hardly get smaller when packed. */
+export function largeEpub(title: string, megabytes: number) {
+  const files: Zippable = unzipSync(buildEpub({ title }));
+  for (let index = 0; index < megabytes; index++) {
+    files[`OEBPS/images/${index}.jpg`] = [randomBytes(1024 ** 2), { level: 1 }];
+  }
   return zipSync(files);
 }
 

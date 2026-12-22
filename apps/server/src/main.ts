@@ -4,6 +4,7 @@ import { createAuth } from "./auth.ts";
 import { systemClock } from "./clock.ts";
 import { demoRequested, loadConfig, loadPaths, version } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
+import { stopEpubWorkIn } from "./features/books/epub-files.ts";
 import { estimateMissingPageCountsOnce } from "./features/books/page-count.ts";
 import { addDemoCovers } from "./features/demo/covers.ts";
 import { serverToday } from "./features/demo/dates.ts";
@@ -69,6 +70,7 @@ let stopping = false;
 function shutDown(signal: string) {
   if (stopping) return;
   stopping = true;
+  stopEpubWorkIn(drainMs - 1000);
   console.log(`${signal}: shutting down`);
   const exit = () => {
     db.$client.close();
