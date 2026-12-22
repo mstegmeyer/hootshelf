@@ -9,6 +9,9 @@ export type Timeline<T extends Track = Track> = {
 
 const nearEnd = 3000;
 
+/** How long Play waits to hear whether another device has a newer place. */
+export const newerPlaceWaitMs = 1000;
+
 /** The track a time on the book's line falls in, and the offset inside it. */
 export function trackAt(line: Timeline<Track>, time: number) {
   const clamped = Math.min(Math.max(time, 0), line.duration);

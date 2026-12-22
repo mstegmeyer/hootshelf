@@ -360,6 +360,108 @@ test("the bar comes back paused after a reload", async ({
   expect(await reading(page, book.id)).toBeNull();
 });
 
+/** Another device of the same person saves its place in the audiobook. */
+async function listenElsewhere(page: Page, bookId: string, at: number) {
+  const detail = await page.request.get(`/api/v1/books/${bookId}`);
+  const { files } = (await detail.json()) as { files: { id: string }[] };
+  const res = await page.request.put(
+    `/api/v1/reading/positions/${files[0]?.id}`,
+    { data: { locator: String(at), fraction: 0.5, reachedAt: Date.now() } },
+  );
+  expect(res.ok()).toBe(true);
+}
+
+const seekSlider = (player: Locator) =>
+  player.getByRole("slider", { name: "Position in the chapter" });
+
+const timeShown = async (player: Locator) =>
+  Number(await seekSlider(player).getAttribute("aria-valuenow"));
+
+/** Opens a book of one long chapter and pauses at once; the place is saved. */
+async function pauseLongBook(page: Page, audiobookDir: string) {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, ["long.mp3"]);
+  await page.goto(`/books/${book.id}`);
+  await listen(page);
+  const player = await controls(page);
+  await expect.poll(() => timeShown(player)).toBeGreaterThan(0);
+  await player.getByRole("button", { name: "Pause" }).click();
+  await placeSavedAt(page, await timeShown(player));
+  return { book, player };
+}
+
+test("a paused player leaves a place saved on another device alone", async ({
+  page,
+  audiobookDir,
+}) => {
+  const { book } = await pauseLongBook(page, audiobookDir);
+  await listenElsewhere(page, book.id, 15_000);
+  const saves: string[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "PUT" &&
+      request.url().includes("/reading/positions/")
+    ) {
+      saves.push(request.url());
+    }
+  });
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      value: "hidden",
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pagehide"));
+  });
+  await page.waitForLoadState("networkidle");
+  await placeSavedAt(page, 15_000);
+
+  await page.keyboard.press("Escape");
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(saves).toEqual([]);
+});
+
+test("Play goes on at a newer place from another device", async ({
+  page,
+  audiobookDir,
+}) => {
+  const { book, player } = await pauseLongBook(page, audiobookDir);
+  const own = (await timeShown(player)) + 10_000;
+  await seekSlider(player).press("ArrowRight");
+  await placeSavedAt(page, own);
+
+  // Newer, though earlier in the book.
+  await listenElsewhere(page, book.id, 5000);
+  await player.getByRole("button", { name: "Play", exact: true }).click();
+  await expect
+    .poll(async () => {
+      const time = await timeShown(player);
+      return time > 5000 && time < own;
+    })
+    .toBe(true);
+  await expect(player.getByRole("button", { name: "Pause" })).toBeVisible();
+});
+
+test("Play does not wait for a server that does not answer", async ({
+  page,
+  audiobookDir,
+}) => {
+  const { player } = await pauseLongBook(page, audiobookDir);
+  const before = await timeShown(player);
+  let asked = false;
+  await page.route("**/api/v1/reading/positions/*", (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    asked = true;
+  });
+
+  await player.getByRole("button", { name: "Play", exact: true }).click();
+  await expect.poll(() => timeShown(player)).toBeGreaterThan(before);
+  expect(asked).toBe(true);
+});
+
 test("signing out forgets the open audiobook", async ({
   page,
   audiobookDir,
