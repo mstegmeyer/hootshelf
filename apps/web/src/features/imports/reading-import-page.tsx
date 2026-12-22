@@ -1,4 +1,4 @@
-import { firstLine } from "@hootshelf/core";
+import { firstLine, fromIsoDate } from "@hootshelf/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -45,11 +45,6 @@ import {
 } from "./reading-queries";
 
 const storageKey = "hootshelf.readingImportId";
-
-function parseIsoDay(iso: string) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Date(year ?? 2000, (month ?? 1) - 1, day ?? 1);
-}
 
 function MatchBadge({ row }: { row: ReadingImportRow }) {
   const { t } = useTranslation("imports");
@@ -507,10 +502,10 @@ export function ReadingImportPage() {
                       const reviewPreview = row.note ? firstLine(row.note) : "";
                       const dates =
                         row.startedOn && row.endedOn
-                          ? `${format.date(parseIsoDay(row.startedOn))} – ${format.date(parseIsoDay(row.endedOn))}`
+                          ? `${format.date(fromIsoDate(row.startedOn))} – ${format.date(fromIsoDate(row.endedOn))}`
                           : (row.endedOn ?? row.startedOn)
                             ? format.date(
-                                parseIsoDay(
+                                fromIsoDate(
                                   (row.endedOn ?? row.startedOn) as string,
                                 ),
                               )
