@@ -18,6 +18,8 @@ export const uploadsFolder = "_uploads";
 export const demoCacheFolder = "demo-cache";
 /** Reading history import previews in progress, inside the data folder. */
 export const readingImportsFolder = "reading-imports";
+/** Where a backup is put together, inside the data folder. */
+export const backupWorkFolder = "backup-work";
 
 type Env = Record<string, string | undefined>;
 
@@ -38,6 +40,10 @@ export type Paths = {
   demoCacheDir: string;
   /** Reading history import previews in progress, `<dataDir>/reading-imports`. */
   readingImportsDir: string;
+  /** BACKUP_DIR: where the daily backups go; null makes none. */
+  backupDir: string | null;
+  /** Where a backup is put together, `<dataDir>/backup-work`. */
+  backupWorkDir: string;
   /** The built web app, served in production. */
   webDir: string;
 };
@@ -70,6 +76,9 @@ export type Catalogues = {
   dnbFirstForGerman?: boolean;
 };
 
+/** How many backups are kept: the newest ones, and the newest per week and month. */
+export type BackupKeep = { daily: number; weekly: number; monthly: number };
+
 export type Config = {
   port: number;
   host: string | undefined;
@@ -86,6 +95,7 @@ export type Config = {
   /** `NODE_ENV=production`: the server also serves the web app. */
   production: boolean;
   catalogues: Catalogues;
+  backupKeep: BackupKeep;
 };
 
 export function loadPaths(env: Env = process.env): Paths {
@@ -99,17 +109,19 @@ export function loadPaths(env: Env = process.env): Paths {
     dataDir: resolve(env.DATA_DIR ?? "./data"),
     ebookDir: resolve(env.EBOOK_DIR ?? "./ebook"),
     audiobookDir: resolve(env.AUDIOBOOK_DIR ?? "./audiobook"),
+    backupDir: env.BACKUP_DIR?.trim() ? resolve(env.BACKUP_DIR) : null,
   });
 }
 
-/** All paths, from the three folders the settings name (and the web app's). */
+/** All paths, from the folders the settings name (and the web app's). */
 export function pathsIn({
   dataDir,
   ebookDir,
   audiobookDir,
+  backupDir = null,
   webDir = webRoot,
 }: Pick<Paths, "dataDir" | "ebookDir" | "audiobookDir"> &
-  Partial<Pick<Paths, "webDir">>): Paths {
+  Partial<Pick<Paths, "backupDir" | "webDir">>): Paths {
   return {
     dataDir,
     ebookDir,
@@ -119,6 +131,8 @@ export function pathsIn({
     importDir: join(audiobookDir, importFolder),
     demoCacheDir: join(dataDir, demoCacheFolder),
     readingImportsDir: join(dataDir, readingImportsFolder),
+    backupDir,
+    backupWorkDir: join(dataDir, backupWorkFolder),
     webDir,
   };
 }
@@ -141,6 +155,7 @@ export function loadConfig(paths: Paths, env: Env = process.env): Config {
   const demo = demoRequested(env);
   const explicitSecret = parseAuthSecret(env.AUTH_SECRET);
   const catalogues = loadCatalogues(env);
+  const backupKeep = loadBackupKeep(env);
 
   mkdirSync(paths.dataDir, { recursive: true });
   mkdirSync(paths.ebookDir, { recursive: true });
@@ -156,6 +171,7 @@ export function loadConfig(paths: Paths, env: Env = process.env): Config {
     demo,
     production: env.NODE_ENV === "production",
     catalogues,
+    backupKeep,
   };
 }
 
@@ -251,6 +267,31 @@ function parseTrustedOrigins(raw: string | undefined): string[] {
     .map((entry) => entry.trim())
     .filter(Boolean)
     .map((entry) => parseHttpUrl("TRUSTED_ORIGINS", entry));
+}
+
+function parseCount(
+  name: string,
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+): number {
+  const trimmed = raw?.trim();
+  if (!trimmed) return fallback;
+  if (/^\d+$/.test(trimmed)) {
+    const count = Number(trimmed);
+    if (Number.isSafeInteger(count) && count >= min) return count;
+  }
+  throw new Error(
+    `${name} must be a whole number from ${min}, got ${JSON.stringify(raw)}`,
+  );
+}
+
+function loadBackupKeep(env: Env): BackupKeep {
+  return {
+    daily: parseCount("BACKUP_KEEP_DAILY", env.BACKUP_KEEP_DAILY, 3, 1),
+    weekly: parseCount("BACKUP_KEEP_WEEKLY", env.BACKUP_KEEP_WEEKLY, 4, 0),
+    monthly: parseCount("BACKUP_KEEP_MONTHLY", env.BACKUP_KEEP_MONTHLY, 6, 0),
+  };
 }
 
 const withoutSlash = (url: string) => {

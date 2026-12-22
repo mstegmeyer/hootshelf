@@ -63,6 +63,38 @@ test("LIBRARY_DIR beside EBOOK_DIR is ignored", () => {
   ).toBe("/tmp/e");
 });
 
+test("backups are off unless BACKUP_DIR names a folder", () => {
+  expect(loadPaths({}).backupDir).toBeNull();
+  expect(loadPaths({ BACKUP_DIR: " " }).backupDir).toBeNull();
+  expect(loadPaths({ BACKUP_DIR: "/tmp/b" }).backupDir).toBe("/tmp/b");
+});
+
+test("3 daily, 4 weekly and 6 monthly backups are kept unless set", () => {
+  expect(loadConfig(tempPaths(), {}).backupKeep).toEqual({
+    daily: 3,
+    weekly: 4,
+    monthly: 6,
+  });
+  expect(
+    loadConfig(tempPaths(), {
+      BACKUP_KEEP_DAILY: "7",
+      BACKUP_KEEP_WEEKLY: "0",
+      BACKUP_KEEP_MONTHLY: "",
+    }).backupKeep,
+  ).toEqual({ daily: 7, weekly: 0, monthly: 6 });
+});
+
+test.each([
+  ["BACKUP_KEEP_DAILY", "0", "from 1"],
+  ["BACKUP_KEEP_DAILY", "-1", "from 1"],
+  ["BACKUP_KEEP_WEEKLY", "1.5", "from 0"],
+  ["BACKUP_KEEP_MONTHLY", "six", "from 0"],
+])("%s refuses %j", (name, value, allowed) => {
+  expect(() => loadConfig(tempPaths(), { [name]: value })).toThrow(
+    `${name} must be a whole number ${allowed}, got "${value}"`,
+  );
+});
+
 test("the catalogues default to the public services, without Google", () => {
   expect(loadCatalogues({})).toEqual({
     openLibrary: "https://openlibrary.org",

@@ -5,6 +5,7 @@ import { createAuth } from "./auth.ts";
 import { systemClock } from "./clock.ts";
 import { demoRequested, loadConfig, loadPaths, version } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
+import { startBackups } from "./features/backup/service.ts";
 import { stopEpubWorkIn } from "./features/books/epub-files.ts";
 import { estimateMissingPageCountsOnce } from "./features/books/page-count.ts";
 import { addDemoCovers } from "./features/demo/covers.ts";
@@ -60,6 +61,7 @@ const server = serve(
       `Hootshelf ${version} listening on ${config.host ? `${config.host}, ` : ""}port ${info.port}`,
     ),
 );
+startBackups({ config, paths, clock, db });
 
 /** How long requests and covers that are under way may take to finish at shutdown. */
 const drainMs = 5000;

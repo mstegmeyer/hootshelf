@@ -5,7 +5,7 @@ import { afterEach } from "vitest";
 import { createApp } from "../app.ts";
 import { createAuth } from "../auth.ts";
 import { type Clock, systemClock } from "../clock.ts";
-import { loadConfig, pathsIn } from "../config.ts";
+import { loadConfig, loadPaths, pathsIn } from "../config.ts";
 import { openDatabase } from "../db/client.ts";
 
 const dirs: string[] = [];
@@ -17,18 +17,23 @@ afterEach(() => {
 /**
  * A fresh app on an empty temporary database, with `env` as its settings and
  * the system's clock unless a test passes its own (see `testClock`). With
- * `NODE_ENV: "production"` it serves the web app from `webDir`.
+ * `NODE_ENV: "production"` it serves the web app from `webDir`. With `dataDir`
+ * it opens that data folder instead, and removes it after the test too.
  */
 export function createTestApp(
   env: Record<string, string> = {},
-  { clock = systemClock, webDir }: { clock?: Clock; webDir?: string } = {},
+  {
+    clock = systemClock,
+    webDir,
+    dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-")),
+  }: { clock?: Clock; webDir?: string; dataDir?: string } = {},
 ) {
-  const dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-"));
   dirs.push(dataDir);
   const paths = pathsIn({
     dataDir,
     ebookDir: join(dataDir, "ebook"),
     audiobookDir: env.AUDIOBOOK_DIR ?? join(dataDir, "audiobook"),
+    backupDir: loadPaths(env).backupDir,
     webDir: webDir ?? join(dataDir, "web"),
   });
   const config = loadConfig(paths, env);

@@ -34,7 +34,7 @@ Paths are relative to this folder unless they start with `apps/` or `packages/`.
 - `main.ts` builds the `Deps` (`src/deps.ts`: `config`, `paths`, `clock`, `db`, `auth`) once, and `createApp(deps)` puts each on `c.var`. Routes read them there; a service takes only the parts it uses as arguments, or `Pick<Deps, ...>` when it needs several.
 - Only `loadConfig` in `src/config.ts` reads `process.env`. Folders come from `paths`; never derive one from the database file.
 - Take "now" from `clock.now()`, never from `Date.now()` or `new Date()`; only the column defaults in `src/db/schema.ts` do otherwise.
-- A day always comes from the client, in its calendar: the server has no today of its own (only the demo's `serverToday`).
+- A day always comes from the client, in its calendar: the server has no today of its own (only the demo's `serverToday` and the backup's UTC day).
 
 ## Database
 

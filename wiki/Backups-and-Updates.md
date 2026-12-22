@@ -2,9 +2,88 @@
 
 ## Backups
 
-Back up all three volumes, with the server stopped: while it runs, the newest
-changes are not in `library.db` yet. In the folder of your
-`docker-compose.yml`:
+The server can write a backup of the library every day while it runs. Mount a
+folder at `/backup`, ideally one on another disk or a NAS. In
+`docker-compose.yml`, or in your `docker-compose.override.yml`:
+
+```yaml
+services:
+  hootshelf:
+    volumes:
+      - ./backup:/backup
+```
+
+Then run `docker compose up -d`. If the server cannot write to the folder, it
+does not start, and `docker compose logs` says why.
+
+### What a backup holds
+
+Each backup is a folder named after its day (in UTC), such as `2026-12-22`,
+with `library.db`, the covers and the sign-in secret `auth-secret` (not if you
+set `AUTH_SECRET`). It contains the password hashes of your household and that
+secret, so keep it where others cannot read it. If you saved a Google Books API
+key on the **Catalogues** page, it is stored in `library.db` and therefore
+included in backups too.
+
+The first backup is made as soon as the server starts with the folder mounted,
+then one every day shortly after midnight UTC.
+
+E-books and audiobooks are not in it. Copy `/ebook` and `/audiobook`
+separately.
+
+### What is kept
+
+The server keeps the 3 newest backups, the newest backup of each of the last
+4 weeks and the newest backup of each of the last 6 months. It deletes the
+others. To change the numbers, set `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`
+and `BACKUP_KEEP_MONTHLY` (see [Configuration](Configuration.md)). If you lower
+one, the backups that are too many are deleted after the next backup.
+
+If a backup fails, for example because the NAS is away, the library goes on
+working. The server tries again every hour, and `docker compose logs` shows
+each failure.
+
+### Restoring a backup
+
+Everything entered after the backup was made is lost.
+
+A server that starts with an empty `/data` writes backups of that empty library
+too, and after some days they replace the good ones. So restore soon, and pick
+a day from before the loss. On a new machine, mount `/backup` and follow these
+steps before the first `docker compose up`.
+
+1. Stop the server with `docker compose stop`.
+2. Open a shell in the volumes with
+   `docker compose run --rm --entrypoint sh hootshelf`, and list the backups
+   with `ls /backup`.
+3. Put the day you picked into the first line, and run:
+
+   ```sh
+   day=2026-12-22
+   [ "$(stat -c %u /data)" = 0 ] && chown node:node /data
+   cd "/backup/$day" && test -f library.db &&
+     rm -rf /data/library.db /data/library.db-wal /data/library.db-shm /data/covers &&
+     cp -r . /data/ && chown -R "$(stat -c %u:%g /data)" /data && echo "Restored $day"
+   ```
+
+   If it does not say `Restored`, read the message above it. Nothing is deleted
+   when the day does not exist or cannot be read. Some network shares do not let
+   root read the backup and answer "Permission denied": then run
+   `su-exec "$(stat -c %u:%g /data)" sh` and repeat this step.
+4. Leave the shell with `exit`, and start the server with
+   `docker compose up -d`.
+
+A backup from an older version of Hootshelf is updated at the start. One from a
+newer version needs that version or a later one.
+
+E-books and audiobooks added after the backup are still on disk, but not in the
+library.
+
+### By hand
+
+Without a folder at `/backup`, back up all three volumes, with the server
+stopped: while it runs, the newest changes are not in `library.db` yet. In the
+folder of your `docker-compose.yml`:
 
 ```sh
 docker compose stop
@@ -13,10 +92,6 @@ docker compose cp hootshelf:/ebook ./backup-ebook
 docker compose cp hootshelf:/audiobook ./backup-audiobook
 docker compose start
 ```
-
-If you saved a Google Books API key on the
-**Catalogues** page, it is stored in `library.db` and therefore included in
-database backups — treat backups accordingly.
 
 ## Updating
 
