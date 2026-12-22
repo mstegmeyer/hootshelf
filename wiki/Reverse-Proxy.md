@@ -10,3 +10,7 @@ front of a reverse proxy). Each proxy must set or append that header (nginx:
 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`; Caddy and
 Traefik do it by default). Do not expose the server directly when
 `TRUST_PROXY` is enabled, or clients could choose their own address.
+
+Hootshelf sends a `Content-Security-Policy` header of its own. Do not remove or
+replace it in the proxy: it keeps scripts inside e-books from running with the
+account of whoever reads them in the browser.

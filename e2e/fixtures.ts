@@ -3,7 +3,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test as base, expect, type Page } from "@playwright/test";
+import {
+  type BrowserContext,
+  test as base,
+  expect,
+  type Page,
+} from "@playwright/test";
 import { startMetadataStub } from "./metadata-stub.ts";
 
 const serverMain = join(import.meta.dirname, "../apps/server/dist/main.js");
@@ -79,12 +84,16 @@ export async function stopInstance(server: ChildProcess, dataDir: string) {
 /**
  * Every test runs against its own fresh server instance, so tests never share
  * data and may run in any order. `ebookDir` and `audiobookDir` are that server's e-book and audiobook folders.
+ * A test fails when a page breaks the server's Content-Security-Policy, unless
+ * it sets `breaksPolicy`: then it fails when none does.
  */
 export const test = base.extend<{
   instance: { url: string; ebookDir: string; audiobookDir: string };
   ebookDir: string;
   audiobookDir: string;
   instanceEnv: Record<string, string>;
+  breaksPolicy: boolean;
+  policyViolations: string[];
 }>({
   instanceEnv: [{}, { option: true }],
   instance: async ({ instanceEnv }, use) => {
@@ -98,6 +107,24 @@ export const test = base.extend<{
   baseURL: async ({ instance }, use) => use(instance.url),
   ebookDir: async ({ instance }, use) => use(instance.ebookDir),
   audiobookDir: async ({ instance }, use) => use(instance.audiobookDir),
+  breaksPolicy: [false, { option: true }],
+  policyViolations: [
+    async ({ browser, breaksPolicy }, use) => {
+      const violations: string[] = [];
+      const watch = (context: BrowserContext) => {
+        context.on("console", (message) => {
+          if (/Content.Security.Policy/.test(message.text()))
+            violations.push(message.text());
+        });
+      };
+      browser.on("context", watch);
+      await use(violations);
+      browser.off("context", watch);
+      if (breaksPolicy) expect(violations).not.toEqual([]);
+      else expect(violations).toEqual([]);
+    },
+    { auto: true },
+  ],
 });
 
 /** Creates the admin through the setup API; the page is then signed in. */
