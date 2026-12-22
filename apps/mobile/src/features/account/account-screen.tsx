@@ -14,6 +14,7 @@ import {
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { changeServer, getSession, useSession } from "../session/session.ts";
+import { AlertText } from "../shell/announce.tsx";
 import { Field, PrimaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
@@ -75,11 +76,7 @@ function Card({
 
 function Saved({ text }: { text: string }) {
   const styles = useThemed(themedStyles);
-  return (
-    <Text style={styles.saved} accessibilityRole="alert">
-      {text}
-    </Text>
-  );
+  return <AlertText style={styles.saved}>{text}</AlertText>;
 }
 
 function ServerCard() {

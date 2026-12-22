@@ -8,6 +8,7 @@ import {
 } from "../../data/connect-link.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useCameraAccess } from "../camera/use-camera-access.ts";
+import { AlertText } from "../shell/announce.tsx";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 
 /**
@@ -52,13 +53,13 @@ export function ScanConnectCode({
       )}
       {denied ? (
         <>
-          <Text style={styles.problem} accessibilityRole="alert">
+          <AlertText style={styles.problem}>
             {t(
               process.env.EXPO_OS === "android"
                 ? "scanQrDeniedAndroid"
                 : "scanQrDenied",
             )}
-          </Text>
+          </AlertText>
           {step === "denied-retry" ? (
             <SecondaryButton label={t("scanQrAllow")} onPress={request} />
           ) : (
@@ -69,9 +70,7 @@ export function ScanConnectCode({
           )}
         </>
       ) : invalid ? (
-        <Text style={styles.problem} accessibilityRole="alert">
-          {t("invalidLink")}
-        </Text>
+        <AlertText style={styles.problem}>{t("invalidLink")}</AlertText>
       ) : (
         <Text style={styles.prompt}>{t("scanQrPrompt")}</Text>
       )}

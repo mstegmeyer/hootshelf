@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
+import { AlertText } from "../shell/announce.tsx";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
@@ -130,9 +131,7 @@ export function SupportScreen() {
                 message={outcome === "failed" ? t("failed") : null}
               />
               {outcome === "thanks" && (
-                <Text style={styles.thanks} accessibilityRole="alert">
-                  {t("thanks")}
-                </Text>
+                <AlertText style={styles.thanks}>{t("thanks")}</AlertText>
               )}
             </View>
           )
