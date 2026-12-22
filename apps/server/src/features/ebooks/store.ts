@@ -20,7 +20,6 @@ import { readCover, saveCover } from "../books/covers.ts";
 import {
   EpubError,
   type EpubMetadata,
-  isEpub,
   readEpub,
   writeEpub,
 } from "../books/epub.ts";
@@ -92,7 +91,6 @@ export async function readEbookFile(path: string): Promise<Staged> {
     };
   } else {
     const bytes = new Uint8Array(await readFile(path));
-    if (!isEpub(bytes)) throw unreadable();
     let epub: EpubMetadata;
     try {
       epub = readEpub(bytes);

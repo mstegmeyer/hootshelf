@@ -9,7 +9,6 @@ import {
 } from "../../test/epub.ts";
 import {
   EpubError,
-  isEpub,
   maxEntries,
   maxUnpackedBytes,
   readEpub,
@@ -182,28 +181,27 @@ it("recognises copy protection and refuses to write", async () => {
   expect(() => writeEpub(epub, { title: "X", authors: [] })).toThrow(EpubError);
 });
 
-it("tells EPUBs from other files", () => {
-  expect(isEpub(buildEpub({ title: "A" }))).toBe(true);
-  expect(isEpub(new TextEncoder().encode("%PDF-1.4"))).toBe(false);
+it("refuses a file that is no EPUB", () => {
+  expect(() => readEpub(new TextEncoder().encode("%PDF-1.4"))).toThrow(
+    EpubError,
+  );
 });
 
 describe("ZIP bombs", () => {
   it("reads an EPUB within the limits", () => {
-    expect(isEpub(epubWithEntries("Fine", 10))).toBe(true);
+    expect(readEpub(epubWithEntries("Fine", 10)).title).toBe("Fine");
     const unpacksWithin = zipBombEpub("Fine", 8 * 1024 * 1024);
     expect(readEpub(unpacksWithin).title).toBe("Fine");
   });
 
   it("refuses an EPUB with too many entries", () => {
     const epub = epubWithEntries("Many", maxEntries);
-    expect(isEpub(epub)).toBe(false);
     expect(() => readEpub(epub)).toThrow(`More than ${maxEntries} entries`);
   });
 
   it("refuses an EPUB that unpacks to too many bytes, before inflating it", () => {
     const epub = zipBombEpub("Bomb", maxUnpackedBytes + 1024 * 1024);
     expect(epub.length).toBeLessThan(1024 * 1024);
-    expect(isEpub(epub)).toBe(false);
     expect(() => readEpub(epub)).toThrow("Too large when unpacked");
   });
 });

@@ -357,17 +357,6 @@ export function readEpub(bytes: Uint8Array): EpubMetadata {
   };
 }
 
-/** Whether the bytes are a readable EPUB (copy-protected or not). */
-export function isEpub(bytes: Uint8Array) {
-  try {
-    open(bytes);
-    return true;
-  } catch (error) {
-    if (error instanceof EpubError) return false;
-    throw error;
-  }
-}
-
 function uniqueName(
   taken: (name: string) => boolean,
   base: string,
