@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, type Locator } from "@playwright/test";
+import { type APIRequestContext, expect } from "@playwright/test";
 
 // Seeding helpers for reading: they call the API as the user signed in to
 // `request` (`page.request` after `setupAdmin`, or `signIn` below).
@@ -83,29 +83,4 @@ export function today() {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-/** Each name is visible in its button and not cut off. */
-export async function expectLabelsFit(
-  group: Locator,
-  names: (string | RegExp)[],
-) {
-  for (const name of names) {
-    const button = group.getByRole("button", { name, exact: true });
-    const text = button.getByText(name);
-    await expect(text).toBeVisible();
-    const fits = await button.evaluate((element) => {
-      const label = element.querySelector("span");
-      if (!label) return false;
-      const box = element.getBoundingClientRect();
-      const inner = label.getBoundingClientRect();
-      return (
-        element.scrollWidth <= element.clientWidth &&
-        inner.left >= box.left &&
-        inner.right <= box.right &&
-        inner.height <= box.height
-      );
-    });
-    expect(fits, `${name} fits its button`).toBe(true);
-  }
 }
