@@ -87,6 +87,22 @@ jobs:
           -destination 'generic/platform=iOS'
           -archivePath "$RUNNER_TEMP/Hootshelf.xcarchive"
           CODE_SIGNING_ALLOWED=NO
+      # The export takes the entitlements (CarPlay, the widget's app group) from
+      # the archive's signatures. Without any it uploads an app that lacks them,
+      # and reports no error. Ad hoc signatures need no certificate.
+      - name: Sign the entitlements into the archive
+        working-directory: apps/mobile/ios
+        run: |
+          app="$RUNNER_TEMP/Hootshelf.xcarchive/Products/Applications/Hootshelf.app"
+          for bundle in "$app"/Frameworks/* "$app"/PlugIns/* "$app"; do
+            name=$(basename "${bundle%.*}")
+            entitlements="$name/$name.entitlements"
+            if [ -f "$entitlements" ]; then
+              codesign --force --sign - --entitlements "$entitlements" "$bundle"
+            else
+              codesign --force --sign - "$bundle"
+            fi
+          done
       # manageAppVersionAndBuildNumber off, so Xcode uploads that build number
       # instead of choosing its own.
       - name: Sign and upload to App Store Connect
