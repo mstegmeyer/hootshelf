@@ -135,8 +135,11 @@ test("a reload keeps the place in a book opened from the beginning", async ({
   page,
 }) => {
   const { fileId } = await bookBeingRead(page);
+  await readElsewhere(page, fileId, 0.67);
   await page.goto(`/read/${fileId}?fromStart=true`);
   const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText("Page 1 of 100");
+  await page.reload();
   await expect(progress).toHaveText("Page 1 of 100");
 
   const saved = page.waitForResponse(
@@ -190,6 +193,32 @@ test("Continue opens at the place reached on another device meanwhile", async ({
   await readElsewhere(page, fileId, 0.67);
   await open.click();
   await expect(progress).toHaveText(/^Page [6-9]\d of 100$/);
+});
+
+test("a new window size is not saved as a new place", async ({ page }) => {
+  const { fileId } = await bookBeingRead(page);
+  await readElsewhere(page, fileId, 0.34);
+  let saves = 0;
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().endsWith(fileId)) saves++;
+  });
+  await page.goto(`/read/${fileId}`);
+  await expect(page.getByTestId("reader-progress")).toHaveText(
+    /^Page 3\d of 100$/,
+  );
+
+  await page.setViewportSize({ width: 600, height: 500 });
+  // The book is laid out again in the next frame.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  // Leaving the book sends what is not saved yet.
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/books\//);
+  expect(saves).toBe(0);
 });
 
 test("opening a position saved through the API with a Readium locator", async ({

@@ -69,6 +69,7 @@ export function ReaderPage() {
   // Read once and dropped from the address: a reload must reopen at the place
   // reached, not at the beginning again.
   const openedFromStart = useRef(fromStart).current;
+  const startsOver = useRef(Boolean(fromStart));
   useEffect(() => {
     if (!fromStart) return;
     void navigate({
@@ -237,7 +238,9 @@ export function ReaderPage() {
   const handleRelocate = useCallback(
     (next: ReaderPlace) => {
       setPlace(next);
-      if (!next.moved) return;
+      // The beginning replaces the old place, or a reload would reopen there.
+      if (!next.moved && !startsOver.current) return;
+      startsOver.current = false;
 
       pendingPosition.current = {
         locator: next.locator,
