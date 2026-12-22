@@ -1,7 +1,7 @@
 // Changes the user can make offline. Each is applied to the local copy at
 // once and kept as an intent that sync.ts turns into the API call that makes
 // it on the server. The local
-// effect follows the rules of apps/server/src/features/reading/service.ts,
+// effect follows the rules of apps/server/src/features/reading/,
 // features/loans/service.ts, features/books/service.ts and
 // features/books/remove.ts with the same ids, so once the server accepted a
 // change, the next pull brings the rows the phone already shows.

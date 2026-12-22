@@ -1,6 +1,6 @@
 // The Reading screens' answers from the local copy, equal to what the
 // /reading endpoints answer for the same data, with every list at once. The
-// rules mirror apps/server/src/features/reading/service.ts; the parity tests
+// rules mirror apps/server/src/features/reading/; the parity tests
 // in reading.test.ts compare the two.
 
 import { zoneShifts } from "@hootshelf/core";

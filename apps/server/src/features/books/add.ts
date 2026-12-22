@@ -4,7 +4,7 @@ import { resolveCatalogues } from "../catalogues/service.ts";
 import type { ContactInput } from "../contacts/service.ts";
 import { borrowBook } from "../loans/service.ts";
 import type { SourceName } from "../metadata/source.ts";
-import { setStatus } from "../reading/service.ts";
+import { setStatus } from "../reading/status.ts";
 import { attachOpened, openUpload } from "../uploads/service.ts";
 import { storeCoverFromUrl } from "./covers.ts";
 import {
