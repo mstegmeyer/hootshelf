@@ -26,6 +26,7 @@ import {
   TextButton,
 } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { Problem } from "../shell/problem.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
@@ -109,6 +110,7 @@ export function AddBookSheet() {
     setIsbnKey((key) => key + 1);
   };
 
+  const close = useCloseWhileOpen();
   const flow = useAddBook({
     initial: entry
       ? toOwnership(entry.destination)
@@ -124,7 +126,7 @@ export function AddBookSheet() {
         removeToAdd(localDb, entry.seq);
       }
       if (intent === "add") {
-        router.back();
+        close();
         return;
       }
       setAdded(message);

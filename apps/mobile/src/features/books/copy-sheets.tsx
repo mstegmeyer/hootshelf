@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getBook } from "../../data/library.ts";
@@ -8,18 +8,20 @@ import { LocationRow } from "../locations/location-row.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { Field, PrimaryButton } from "../shell/form-controls.tsx";
+import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { type CopyFormat, FormatRow } from "./ownership.tsx";
 
 /** A change to the book's copies that closes the sheet once the phone shows it. */
 function useCopyChange(send: () => Promise<unknown>) {
+  const close = useCloseWhileOpen();
   return useMutation({
     mutationFn: async () => {
       await send();
       await refresh();
     },
-    onSuccess: () => router.back(),
+    onSuccess: close,
   });
 }
 

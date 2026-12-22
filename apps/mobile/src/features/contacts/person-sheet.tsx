@@ -7,6 +7,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { Field, PrimaryButton, TextButton } from "../shell/form-controls.tsx";
+import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 
@@ -21,6 +22,7 @@ export function PersonSheet() {
   );
   const [name, setName] = useState(person?.name ?? "");
 
+  const close = useCloseWhileOpen();
   const save = useMutation({
     mutationFn: async () => {
       if (id) {
@@ -32,7 +34,7 @@ export function PersonSheet() {
       }
       await refresh();
     },
-    onSuccess: () => router.back(),
+    onSuccess: close,
   });
 
   return (
