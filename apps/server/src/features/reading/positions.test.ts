@@ -71,7 +71,7 @@ describe("reading positions", () => {
       nextCursor: null,
       total: 1,
       serverTime: expect.any(Number),
-      revision: 1,
+      startId: expect.any(String),
     });
     expect((await member.list()).body.items).toEqual([]);
     await member.put(fileId, at(5000, 0.9));
@@ -251,18 +251,18 @@ describe("reading positions", () => {
     expect((await admin.put(dune, at(1500))).body.revision).toBe(3);
   });
 
-  it("tells the highest revision it ever gave with the list, whoever has it", async () => {
-    const { admin, addEpub, addMember } = await setup();
-    const { fileId } = await addEpub("Dune");
-    const momo = (await addEpub("Momo")).fileId;
-    const member = await addMember();
-    expect((await admin.list()).body.revision).toBe(0);
-    await admin.put(fileId, at(1000));
-    await member.put(momo, at(1000));
-    expect((await admin.list()).body.revision).toBe(2);
-    await admin.call(`/files/${momo}`, "DELETE");
-    const since = await admin.call("/reading/positions?since=2");
-    expect(since.body).toMatchObject({ items: [], revision: 2 });
+  it("tells with the list which start of the server it is from", async () => {
+    const { admin, paths } = await setup();
+    const { startId } = (await admin.list()).body;
+    const since = await admin.call("/reading/positions?since=0");
+    expect(since.body.startId).toBe(startId);
+    const again = createTestApp({}, { dataDir: paths.dataDir });
+    const { token } = await again.signIn("admin@example.com", "password123");
+    const res = await again.request("/api/v1/reading/positions", {
+      token: token ?? "",
+    });
+    expect(res.status).toBe(200);
+    expect((await res.json()).startId).not.toBe(startId);
   });
 
   it("lists only what changed since a revision, oldest change first", async () => {
