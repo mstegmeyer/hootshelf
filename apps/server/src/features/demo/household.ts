@@ -382,6 +382,16 @@ export const finished: Record<Member, [book: string, date: string][]> = {
   theo: [],
 };
 
+/** Reading goals for the year of the household's day. */
+export const goals: {
+  member: Member;
+  books: number | null;
+  pages: number | null;
+}[] = [
+  { member: "mara", books: 16, pages: 6500 },
+  { member: "ben", books: 8, pages: null },
+];
+
 /**
  * Ratings (and a few notes) on the finished books above, by book key; a
  * finished book left out has none.
