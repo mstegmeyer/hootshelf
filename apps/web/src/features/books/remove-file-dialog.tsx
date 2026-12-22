@@ -46,20 +46,24 @@ export function RemoveFileDialog({
   const navigate = useNavigate();
   const toast = useToast();
   const [open, setOpen] = useState(false);
+  // From when the dialog opened: the book may load again behind it.
+  const [createdAt, setCreatedAt] = useState(file.createdAt);
   const cancel = useRef<HTMLButtonElement>(null);
   const textId = useId();
   const last = book.copies.length === 0 && book.files.length === 1;
   const remove = useMutation({
-    mutationFn: (_: { last: boolean }) => removeFile(file.id),
-    onSuccess: async ({ bookKept, bookInLibrary }, { last }) => {
-      await onRemoved?.();
+    mutationFn: (_: { last: boolean }) => removeFile(file.id, createdAt),
+    onSuccess: async ({ removed, bookKept, bookInLibrary }, { last }) => {
+      if (removed) await onRemoved?.();
       if (!bookKept) await navigate({ to: "/library", replace: true });
       toast({
-        message: !bookKept
-          ? t("books:copies.removedBook", { title: book.title })
-          : last && bookInLibrary
-            ? t("books:remove.stays", { title: book.title })
-            : t("books:ebook.removed"),
+        message: !removed
+          ? t("books:ebook.stays")
+          : !bookKept
+            ? t("books:copies.removedBook", { title: book.title })
+            : last && bookInLibrary
+              ? t("books:remove.stays", { title: book.title })
+              : t("books:ebook.removed"),
       });
       await refreshCatalogue(queryClient);
       setOpen(false);
@@ -67,7 +71,13 @@ export function RemoveFileDialog({
   });
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setCreatedAt(file.createdAt);
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="danger" className={removeButton}>
           {trigger}

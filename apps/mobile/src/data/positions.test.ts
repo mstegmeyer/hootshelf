@@ -47,7 +47,9 @@ async function setup() {
     h.net.reached.filter((r) => r === "GET /api/v1/reading/positions");
   /** Deletes the file on the server, and pulls the copy as a sync would. */
   const removeFile = async (fileId: string) => {
-    await ok(h.admin.api.files[":fileId"].$delete({ param: { fileId } }));
+    await ok(
+      h.admin.api.files[":fileId"].$delete({ param: { fileId }, query: {} }),
+    );
     await pullInto(h.db, h.admin.api);
   };
   /** Starts the server again on the same data. */

@@ -214,7 +214,7 @@ export async function moveAudiobook(
 
 /**
  * Deletes the folder with everything in it, then the rows. With `createdAt`,
- * an audiobook that was replaced since then stays.
+ * an audiobook that was replaced since then stays. Whether it was deleted.
  */
 export async function removeAudiobook(
   db: Db,
@@ -224,10 +224,11 @@ export async function removeAudiobook(
   createdAt?: number,
 ) {
   const file = findFile(db, bookId, fileId);
-  if (createdAt !== undefined && file.createdAt !== createdAt) return;
+  if (createdAt !== undefined && file.createdAt !== createdAt) return false;
   await rm(join(audiobookDir, file.path), { recursive: true, force: true });
   await removeEmptyParent(audiobookDir, file.path);
   db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
+  return true;
 }
 
 /** The folder or any of its tracks is gone. */

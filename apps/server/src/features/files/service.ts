@@ -142,12 +142,11 @@ export async function removeFile(
 ) {
   const { ebookDir, audiobookDir } = paths;
   const file = findFile(db, bookId, fileId);
-  if (file.format === "audio") {
-    await removeAudiobook(db, audiobookDir, bookId, fileId, createdAt);
-  } else {
-    await removeEbook(db, ebookDir, bookId, fileId, createdAt);
-  }
+  const removed =
+    file.format === "audio"
+      ? await removeAudiobook(db, audiobookDir, bookId, fileId, createdAt)
+      : await removeEbook(db, ebookDir, bookId, fileId, createdAt);
   const { kept, inLibrary, coverPath } = deleteUnreferencedBook(db, bookId);
   if (coverPath) await deleteCoverFiles(paths, coverPath);
-  return { bookKept: kept, bookInLibrary: inLibrary };
+  return { removed, bookKept: kept, bookInLibrary: inLibrary };
 }

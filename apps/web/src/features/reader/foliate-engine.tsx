@@ -26,6 +26,7 @@ export type FoliateHandle = {
   goLeft(): void;
   goRight(): void;
   goToHref(href: string): void;
+  /** Asked for while the book is still loading, it goes there once it is open. */
   goToFraction(fraction: number): void;
 };
 
@@ -120,6 +121,8 @@ export function FoliateEngine({
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<FoliateViewElement | null>(null);
+  const openedRef = useRef(false);
+  const askedFraction = useRef<number | null>(null);
   const fontFacesRef = useRef<string>("");
   const latest = useRef({
     settings,
@@ -152,7 +155,8 @@ export function FoliateEngine({
         void viewRef.current?.goTo(href);
       },
       goToFraction: (fraction: number) => {
-        void viewRef.current?.goToFraction(fraction);
+        if (openedRef.current) void viewRef.current?.goToFraction(fraction);
+        else askedFraction.current = fraction;
       },
     }),
     [],
@@ -193,7 +197,6 @@ export function FoliateEngine({
     let cancelled = false;
     const controller = new AbortController();
     let view: FoliateViewElement | null = null;
-    let initialized = false;
 
     const mount = async () => {
       try {
@@ -259,7 +262,7 @@ export function FoliateEngine({
             end: range.end,
             progression: range.progression,
             // foliate-js calls it "anchor" when it only lays the pages out again.
-            moved: initialized && detail.reason !== "anchor",
+            moved: openedRef.current && detail.reason !== "anchor",
           });
         };
 
@@ -323,8 +326,11 @@ export function FoliateEngine({
         } else {
           await renderer.goTo({ index: 0 });
         }
-        if (!cancelled) {
-          initialized = true;
+        if (cancelled) return;
+        openedRef.current = true;
+        if (askedFraction.current !== null) {
+          await view.goToFraction(askedFraction.current);
+          askedFraction.current = null;
         }
       } catch (caught) {
         if (cancelled || controller.signal.aborted) return;
@@ -338,6 +344,7 @@ export function FoliateEngine({
     return () => {
       cancelled = true;
       controller.abort();
+      openedRef.current = false;
       if (view) {
         try {
           view.close();

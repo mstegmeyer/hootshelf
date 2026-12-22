@@ -6321,7 +6321,7 @@
     },
     "/api/v1/files/{fileId}": {
       "delete": {
-        "description": "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file.",
+        "description": "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and `removed` is false.",
         "parameters": [
           {
             "in": "path",
@@ -6329,6 +6329,17 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "The `createdAt` of the file the person saw, since one stored in its place keeps the id",
+            "in": "query",
+            "name": "createdAt",
+            "required": false,
+            "schema": {
+              "description": "The `createdAt` of the file the person saw, since one stored in its place keeps the id",
+              "nullable": true,
+              "type": "integer"
             }
           }
         ],
@@ -6343,14 +6354,17 @@
                     },
                     "bookKept": {
                       "type": "boolean"
+                    },
+                    "removed": {
+                      "type": "boolean"
                     }
                   },
-                  "required": ["bookKept", "bookInLibrary"],
+                  "required": ["removed", "bookKept", "bookInLibrary"],
                   "type": "object"
                 }
               }
             },
-            "description": "The file is gone"
+            "description": "The file is gone, or was replaced and stays"
           },
           "400": {
             "content": {

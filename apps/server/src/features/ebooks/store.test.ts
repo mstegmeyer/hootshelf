@@ -615,7 +615,11 @@ describe("downloading and removing", () => {
     const added = await attach(book.id, buildPdf());
     const file = added.body.files[0];
     const res = await call(`/files/${file.id}`, "DELETE");
-    expect(res.body).toEqual({ bookKept: true, bookInLibrary: true });
+    expect(res.body).toEqual({
+      removed: true,
+      bookKept: true,
+      bookInLibrary: true,
+    });
     expect(existsSync(onDisk(file.path))).toBe(false);
     expect((await call(`/books/${book.id}`)).body.files).toEqual([]);
   });
@@ -624,7 +628,11 @@ describe("downloading and removing", () => {
     const { addFile, call } = await setup();
     const added = await addFile(buildPdf(), { title: "Gone" });
     const res = await call(`/files/${added.body.files[0].id}`, "DELETE");
-    expect(res.body).toEqual({ bookKept: false, bookInLibrary: false });
+    expect(res.body).toEqual({
+      removed: true,
+      bookKept: false,
+      bookInLibrary: false,
+    });
     expect((await call(`/books/${added.body.id}`)).status).toBe(404);
   });
 
@@ -645,7 +653,11 @@ describe("downloading and removing", () => {
     expect(renamed.body.files[0].path).toBe(file.path);
 
     const res = await call(`/files/${file.id}`, "DELETE");
-    expect(res.body).toEqual({ bookKept: false, bookInLibrary: false });
+    expect(res.body).toEqual({
+      removed: true,
+      bookKept: false,
+      bookInLibrary: false,
+    });
   });
 });
 
@@ -736,6 +748,31 @@ describe("replacing a file", () => {
     expect(readFileSync(onDisk(file.path), "latin1")).toContain("second");
 
     expect((await remove([], [file])).body.removed).toBe(1);
+    expect(existsSync(onDisk(file.path))).toBe(false);
+  });
+
+  it("deletes a file only while it is the one the person saw", async () => {
+    const { call, addFile, attach, onDisk } = await setup();
+    const { id, files } = (await addFile(buildPdf("first"), { title: "Dune" }))
+      .body as Book;
+    const [seen] = files;
+    const [file] = (await attach(id, buildPdf("second"), true)).body.files;
+    const remove = ({ id, createdAt }: BookFile) =>
+      call(`/files/${id}?createdAt=${createdAt}`, "DELETE");
+
+    expect((await remove(seen as BookFile)).body).toEqual({
+      removed: false,
+      bookKept: true,
+      bookInLibrary: true,
+    });
+    expect((await call(`/books/${id}`)).body.files).toEqual([file]);
+    expect(readFileSync(onDisk(file.path), "latin1")).toContain("second");
+
+    expect((await remove(file)).body).toEqual({
+      removed: true,
+      bookKept: false,
+      bookInLibrary: false,
+    });
     expect(existsSync(onDisk(file.path))).toBe(false);
   });
 
@@ -897,6 +934,7 @@ describe("changes while an EPUB waits to be written", () => {
     release();
     await renaming;
     expect((await deleting).body).toEqual({
+      removed: true,
       bookKept: false,
       bookInLibrary: false,
     });
