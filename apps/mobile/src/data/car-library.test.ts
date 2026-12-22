@@ -6,6 +6,8 @@ import {
   CAR_SPEED_STEPS,
   type CarLibraryStrings,
   CHAPTER_RESTART_THRESHOLD_MS,
+  carSeekTarget,
+  needsPlaybackPush,
   nextChapterStart,
   nextPlaybackRate,
   previousChapterStart,
@@ -356,6 +358,94 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       canNextChapter: false,
       chapters: [],
     });
+  });
+});
+
+describe("needsPlaybackPush", () => {
+  const stateAt = (
+    time: number,
+    overrides: Partial<Parameters<typeof buildCarPlaybackState>[0]> = {},
+  ) =>
+    buildCarPlaybackState({
+      bookId: "b1",
+      fileId: "f1",
+      bookTitle: "Momo",
+      authors: ["Michael Ende"],
+      coverPath: null,
+      line: chapteredLine,
+      time,
+      playing: true,
+      rate: 1,
+      chapterLabel,
+      ...overrides,
+    });
+
+  test("sends the first state", () => {
+    expect(needsPlaybackPush(null, stateAt(10_000), 0)).toBe(true);
+  });
+
+  test("does not send time that passed as the car counts it", () => {
+    const last = { state: stateAt(10_000), pushedAt: 1000 };
+    expect(needsPlaybackPush(last, stateAt(30_000), 21_000)).toBe(false);
+
+    const faster = { state: stateAt(10_000, { rate: 2 }), pushedAt: 1000 };
+    expect(
+      needsPlaybackPush(faster, stateAt(50_000, { rate: 2 }), 21_000),
+    ).toBe(false);
+  });
+
+  test("does not send a drift below 1.5 s", () => {
+    const last = { state: stateAt(10_000), pushedAt: 1000 };
+    expect(needsPlaybackPush(last, stateAt(21_499), 11_000)).toBe(false);
+    expect(needsPlaybackPush(last, stateAt(18_501), 11_000)).toBe(false);
+  });
+
+  test("sends a jump in either direction within the chapter", () => {
+    const last = { state: stateAt(10_000), pushedAt: 1000 };
+    expect(needsPlaybackPush(last, stateAt(21_500), 11_000)).toBe(true);
+    expect(needsPlaybackPush(last, stateAt(18_500), 11_000)).toBe(true);
+    expect(needsPlaybackPush(last, stateAt(50_000), 11_000)).toBe(true);
+  });
+
+  test("counts no time while paused", () => {
+    const paused = { playing: false };
+    const last = { state: stateAt(10_000, paused), pushedAt: 1000 };
+    expect(needsPlaybackPush(last, stateAt(10_000, paused), 600_000)).toBe(
+      false,
+    );
+    expect(needsPlaybackPush(last, stateAt(25_000, paused), 1000)).toBe(true);
+  });
+
+  test("sends a change of what the display shows although the time fits", () => {
+    const last = { state: stateAt(10_000), pushedAt: 1000 };
+    for (const change of [
+      { playing: false },
+      { rate: 1.25 },
+      { coverPath: "/cover.jpg" },
+      { fileId: "f2" },
+      { bookId: "b2" },
+    ]) {
+      expect(needsPlaybackPush(last, stateAt(10_000, change), 1000)).toBe(true);
+    }
+    const chapterEnd = { state: stateAt(59_900), pushedAt: 1000 };
+    expect(needsPlaybackPush(chapterEnd, stateAt(60_000), 1100)).toBe(true);
+  });
+});
+
+describe("carSeekTarget", () => {
+  test("counts from the start of the chapter playing", () => {
+    expect(carSeekTarget(chapteredLine, 75_000, 20_000)).toBe(80_000);
+    expect(carSeekTarget(chapteredLine, 75_000, 0)).toBe(60_000);
+    expect(carSeekTarget(chapteredLine, 5000, 20_000)).toBe(20_000);
+  });
+
+  test("counts from the start of a book without chapters", () => {
+    expect(carSeekTarget(plainLine, 75_000, 20_000)).toBe(20_000);
+  });
+
+  test("stops at the start for a place before it", () => {
+    expect(carSeekTarget(chapteredLine, 75_000, -500)).toBe(60_000);
+    expect(carSeekTarget(plainLine, 75_000, -500)).toBe(0);
   });
 });
 

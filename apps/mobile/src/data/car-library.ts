@@ -195,6 +195,54 @@ export function buildCarPlaybackState(input: {
   };
 }
 
+export type PushedCarPlayback = { state: CarPlaybackState; pushedAt: number };
+
+/**
+ * Whether the car's display needs the new state. It counts on by itself while
+ * playing, so the time alone is sent only when it is 1.5 s or more off, such
+ * as after a seek.
+ */
+export function needsPlaybackPush(
+  last: PushedCarPlayback | null,
+  next: CarPlaybackState,
+  now: number,
+): boolean {
+  if (!last) return true;
+  const prev = last.state;
+  if (
+    prev.bookId !== next.bookId ||
+    prev.fileId !== next.fileId ||
+    prev.chapterIndex !== next.chapterIndex ||
+    prev.chapterCount !== next.chapterCount ||
+    prev.chapterTitle !== next.chapterTitle ||
+    prev.playing !== next.playing ||
+    prev.rate !== next.rate ||
+    prev.coverPath !== next.coverPath ||
+    prev.canPreviousChapter !== next.canPreviousChapter ||
+    prev.canNextChapter !== next.canNextChapter
+  ) {
+    return true;
+  }
+  const dt = Math.max(0, now - last.pushedAt);
+  const expected = prev.playing
+    ? prev.chapterElapsedMs + dt * prev.rate
+    : prev.chapterElapsedMs;
+  return Math.abs(expected - next.chapterElapsedMs) >= 1500;
+}
+
+/**
+ * The book's time for a place on the car's progress bar, which shows the
+ * chapter playing, or the whole book when it has no chapters.
+ */
+export function carSeekTarget(
+  line: Timeline,
+  time: number,
+  positionMs: number,
+): number {
+  const base = line.chapters.length > 0 ? chapterAt(line, time).start : 0;
+  return base + Math.max(0, positionMs);
+}
+
 export function queryCarLibrary(
   db: LocalDb,
   options: {

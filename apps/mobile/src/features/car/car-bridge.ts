@@ -1,10 +1,11 @@
-import { chapterAt } from "@hootshelf/core";
 import {
   buildCarPlaybackState,
   type CarLibraryStrings,
-  type CarPlaybackState,
+  carSeekTarget,
+  needsPlaybackPush,
   nextChapterStart,
   nextPlaybackRate,
+  type PushedCarPlayback,
   previousChapterStart,
   queryCarLibrary,
 } from "../../data/car-library.ts";
@@ -43,7 +44,7 @@ import {
 
 let started = false;
 let lastLibraryJson: string | null = null;
-let lastPlayback: { state: CarPlaybackState; pushedAt: number } | null = null;
+let lastPlayback: PushedCarPlayback | null = null;
 let lastPlaybackWasNull = true;
 
 function carStrings(): CarLibraryStrings {
@@ -91,31 +92,6 @@ function pushLibrary(force = false) {
   pushCarLibrarySnapshot(json);
 }
 
-function shouldPushPlayback(next: CarPlaybackState, now: number): boolean {
-  if (!lastPlayback) return true;
-  const prev = lastPlayback.state;
-  if (
-    prev.bookId !== next.bookId ||
-    prev.fileId !== next.fileId ||
-    prev.chapterIndex !== next.chapterIndex ||
-    prev.chapterCount !== next.chapterCount ||
-    prev.chapterTitle !== next.chapterTitle ||
-    prev.playing !== next.playing ||
-    prev.rate !== next.rate ||
-    prev.coverPath !== next.coverPath ||
-    prev.canPreviousChapter !== next.canPreviousChapter ||
-    prev.canNextChapter !== next.canNextChapter
-  ) {
-    return true;
-  }
-  const dt = Math.max(0, now - lastPlayback.pushedAt);
-  const expected = prev.playing
-    ? prev.chapterElapsedMs + dt * prev.rate
-    : prev.chapterElapsedMs;
-  // Push when the user sought or clock drift exceeds 1.5 s.
-  return Math.abs(expected - next.chapterElapsedMs) >= 1500;
-}
-
 function pushPlayback(force = false) {
   const player = getPlayerSession();
   if (!player) {
@@ -139,7 +115,7 @@ function pushPlayback(force = false) {
     chapterLabel,
   });
   const now = Date.now();
-  if (!force && !shouldPushPlayback(next, now)) return;
+  if (!force && !needsPlaybackPush(lastPlayback, next, now)) return;
   lastPlayback = { state: next, pushedAt: now };
   lastPlaybackWasNull = false;
   pushCarPlaybackState(JSON.stringify(next));
@@ -224,11 +200,7 @@ function handleCommand(event: CarCommandEvent) {
     }
     case "seek": {
       if (!player || event.positionMs === undefined) return;
-      const base =
-        player.line.chapters.length > 0
-          ? chapterAt(player.line, player.time).start
-          : 0;
-      seekTo(base + Math.max(0, event.positionMs));
+      seekTo(carSeekTarget(player.line, player.time, event.positionMs));
       return;
     }
     case "setRate": {
