@@ -1,0 +1,560 @@
+import { newerPlaceWaitMs } from "@hootshelf/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PlayerCalls } from "./player-calls";
+import { createPlayer } from "./player-controller";
+import { openKey } from "./tracking";
+
+const start = new Date(2026, 11, 13, 12).getTime();
+const book = { id: "b1", title: "Emma", authors: ["Austen"], coverUrl: null };
+const fileId = "f1";
+const minute = 60_000;
+/** Two tracks of one and two minutes, each a chapter. */
+const detail = {
+  duration: 3 * minute,
+  tracks: [
+    { position: 1, duration: minute, url: "/one.mp3" },
+    { position: 2, duration: 2 * minute, url: "/two.mp3" },
+  ],
+  chapters: [
+    { title: "One", start: 0 },
+    { title: "Two", start: minute },
+  ],
+};
+
+/** The audio element, as far as the player sees it; a test says what it does. */
+class FakeAudio extends EventTarget {
+  src = "";
+  currentTime = 0;
+  paused = true;
+  ended = false;
+  playbackRate = 1;
+  defaultPlaybackRate = 1;
+  play = vi.fn(async () => {
+    this.paused = false;
+  });
+  pause = vi.fn(() => {
+    this.paused = true;
+  });
+  load = vi.fn();
+  removeAttribute = vi.fn(() => {
+    this.src = "";
+  });
+
+  emit(event: string) {
+    this.dispatchEvent(new Event(event));
+  }
+  reaches(ms: number) {
+    this.currentTime = ms / 1000;
+    this.emit("timeupdate");
+  }
+}
+
+/** The place as the server keeps it, with a revision that grows with each save. */
+function fakeServer() {
+  type Place = { locator: string; reachedAt: number; revision: number };
+  let place: Place | null = null;
+  let revision = 0;
+  const store = (locator: string, reachedAt = Date.now()) => {
+    revision += 1;
+    place = { locator, reachedAt, revision };
+    return place;
+  };
+  const calls = {
+    book: vi.fn(async () => ({
+      files: [{ id: fileId, format: "audio", missing: false }],
+    })),
+    audiobook: vi.fn(async () => detail),
+    place: vi.fn(async () => place),
+    reading: vi.fn(
+      async (): Promise<{ current: { time: number } | null }> => ({
+        current: null,
+      }),
+    ),
+    knownStatus: vi.fn((): string | undefined => undefined),
+    savePlace: vi.fn(
+      async ({
+        body,
+      }: Parameters<PlayerCalls["savePlace"]>[0]): Promise<Place | undefined> =>
+        store(body.locator, body.reachedAt),
+    ),
+    logProgress: vi.fn(
+      async (_: Parameters<PlayerCalls["logProgress"]>[0]) => {},
+    ),
+  };
+  return { calls, store };
+}
+
+function memoryStorage() {
+  const data = new Map<string, string>();
+  return {
+    get length() {
+      return data.size;
+    },
+    key: (index: number) => [...data.keys()][index] ?? null,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
+  };
+}
+
+function setup() {
+  const audio = new FakeAudio();
+  const { calls, store } = fakeServer();
+  const storage = memoryStorage();
+  const isOnline = vi.fn(() => true);
+  const player = createPlayer({
+    calls: calls as unknown as PlayerCalls,
+    storage,
+    now: Date.now,
+    isOnline,
+    showPosition: () => {},
+  });
+  const detach = player.attach(audio);
+  return {
+    audio,
+    calls,
+    storage,
+    isOnline,
+    player,
+    detach,
+    /** The same person listens on another device. */
+    listenElsewhere: (time: number) => store(String(time)),
+    /** Opens the book and lets its first track load. */
+    openAndLoad: async () => {
+      await player.open(book, fileId);
+      audio.emit("loadedmetadata");
+    },
+    savedPlaces: () =>
+      calls.savePlace.mock.calls.map(([{ body }]) => Number(body.locator)),
+  };
+}
+
+const settled = () => vi.advanceTimersByTimeAsync(0);
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: start });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("opening", () => {
+  it("plays from the stored place, in the track it falls in", async () => {
+    const { audio, player, storage, listenElsewhere, openAndLoad } = setup();
+    listenElsewhere(70_000);
+
+    await openAndLoad();
+
+    expect(audio.src).toBe("/two.mp3");
+    expect(audio.currentTime).toBe(10);
+    expect(audio.play).toHaveBeenCalledOnce();
+    expect(player.time.get()).toBe(70_000);
+    expect(player.state.get()).toMatchObject({
+      isPlaying: true,
+      chapterIndex: 1,
+    });
+    expect(JSON.parse(storage.getItem(openKey) ?? "")).toEqual({
+      book,
+      fileId,
+    });
+  });
+
+  it("starts at the time last logged without a stored place", async () => {
+    const { calls, player, openAndLoad } = setup();
+    calls.reading.mockResolvedValue({ current: { time: 30_000 } });
+
+    await openAndLoad();
+
+    expect(player.time.get()).toBe(30_000);
+  });
+
+  it("starts at the beginning when asked to", async () => {
+    const { player, listenElsewhere } = setup();
+    listenElsewhere(70_000);
+
+    await player.open(book, fileId, { fromStart: true });
+
+    expect(player.time.get()).toBe(0);
+  });
+
+  it("opens the book asked for last, however slow the first one is", async () => {
+    const { calls, player } = setup();
+    const slow = Promise.withResolvers<typeof detail>();
+    calls.audiobook.mockReturnValueOnce(slow.promise);
+
+    const first = player.open(book, "slow");
+    await player.open(book, fileId);
+    slow.resolve(detail);
+    await first;
+
+    expect(player.state.get().loaded?.fileId).toBe(fileId);
+  });
+
+  it("saves the place of the book it replaces", async () => {
+    const { audio, player, calls, openAndLoad } = setup();
+    await openAndLoad();
+    audio.reaches(20_000);
+
+    await player.open({ ...book, id: "b2" }, "f2");
+
+    expect(calls.savePlace).toHaveBeenCalledOnce();
+    expect(calls.savePlace.mock.calls[0]?.[0]).toMatchObject({
+      fileId,
+      body: { locator: "20000" },
+    });
+  });
+
+  it("saves nothing when the browser refuses to play", async () => {
+    const { audio, player, calls } = setup();
+    audio.play.mockRejectedValue(new DOMException("", "NotAllowedError"));
+
+    await player.open(book, fileId);
+    await settled();
+
+    expect(player.state.get().isPlaying).toBe(false);
+    expect(calls.savePlace).not.toHaveBeenCalled();
+  });
+});
+
+describe("restoring", () => {
+  function setupStored() {
+    const all = setup();
+    all.storage.setItem(openKey, JSON.stringify({ book, fileId }));
+    all.listenElsewhere(70_000);
+    return all;
+  }
+
+  it("comes back paused and saves nothing before it is played or moved", async () => {
+    const { audio, calls, player } = setupStored();
+    calls.knownStatus.mockReturnValue("reading");
+
+    await player.restore();
+    await player.flush();
+
+    expect(player.time.get()).toBe(70_000);
+    expect(player.state.get()).toMatchObject({
+      loaded: { fileId },
+      isPlaying: false,
+    });
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(calls.savePlace).not.toHaveBeenCalled();
+    expect(calls.logProgress).not.toHaveBeenCalled();
+
+    player.seek(80_000);
+    expect(calls.savePlace).toHaveBeenCalledOnce();
+  });
+
+  it("forgets an audiobook whose files are gone or that cannot be asked for", async () => {
+    for (const answer of [
+      async () => ({ files: [{ id: fileId, format: "audio", missing: true }] }),
+      async () => {
+        throw new TypeError("Failed to fetch");
+      },
+    ]) {
+      const { calls, player, storage } = setupStored();
+      calls.book.mockImplementation(answer);
+
+      await player.restore();
+
+      expect(player.state.get().loaded).toBeNull();
+      expect(storage.getItem(openKey)).toBeNull();
+    }
+  });
+
+  it("does not replace what was opened meanwhile", async () => {
+    const { player } = setupStored();
+
+    const restored = player.restore();
+    await player.open(book, "f2");
+    await restored;
+
+    expect(player.state.get().loaded?.fileId).toBe("f2");
+  });
+});
+
+describe("playing", () => {
+  it("saves the place and logs progress as it goes on, while reading", async () => {
+    const { audio, calls, savedPlaces, openAndLoad } = setup();
+    calls.knownStatus.mockReturnValue("reading");
+    await openAndLoad();
+
+    audio.reaches(29_000);
+    await vi.advanceTimersByTimeAsync(30_000);
+    audio.reaches(59_000);
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(savedPlaces()).toEqual([29_000, 59_000]);
+    expect(calls.logProgress).toHaveBeenCalledOnce();
+    expect(calls.logProgress.mock.calls[0]?.[0]).toMatchObject({
+      bookId: "b1",
+      date: "2026-12-13",
+      time: 59_000,
+    });
+  });
+
+  it("logs nothing for a book that is not being read", async () => {
+    const { audio, calls, openAndLoad } = setup();
+    await openAndLoad();
+
+    audio.reaches(59_000);
+    await vi.advanceTimersByTimeAsync(minute);
+
+    expect(calls.logProgress).not.toHaveBeenCalled();
+  });
+
+  it("pauses when the sleep timer runs out", async () => {
+    const { audio, player, openAndLoad } = setup();
+    await openAndLoad();
+    player.setSleep(15);
+
+    await vi.advanceTimersByTimeAsync(15 * minute);
+
+    expect(audio.paused).toBe(true);
+    expect(player.state.get()).toMatchObject({ isPlaying: false, sleep: null });
+  });
+});
+
+describe("pausing", () => {
+  /** Plays to 20 seconds and pauses there. */
+  async function setupPaused() {
+    const all = setup();
+    await all.openAndLoad();
+    all.audio.reaches(20_000);
+    all.player.pause();
+    await settled();
+    all.audio.play.mockClear();
+    return all;
+  }
+
+  it("saves the place once and leaves one saved elsewhere alone", async () => {
+    const { calls, player, savedPlaces, listenElsewhere, detach } =
+      await setupPaused();
+    expect(savedPlaces()).toEqual([20_000]);
+
+    listenElsewhere(90_000);
+    await player.flush();
+    await vi.advanceTimersByTimeAsync(5 * minute);
+    detach();
+
+    expect(calls.savePlace).toHaveBeenCalledOnce();
+  });
+
+  it("sends a place that did not arrive again, with the time it was reached", async () => {
+    const { audio, calls, player, openAndLoad } = setup();
+    calls.savePlace.mockResolvedValueOnce(undefined);
+    await openAndLoad();
+    audio.reaches(20_000);
+    player.pause();
+    await vi.advanceTimersByTimeAsync(minute);
+
+    await player.flush();
+
+    const [first, second] = calls.savePlace.mock.calls;
+    expect(second).toEqual(first);
+    expect(first?.[0].body.reachedAt).toBe(start);
+  });
+
+  it("is noticed when the browser does it, but not between two tracks", async () => {
+    const { audio, player, openAndLoad } = setup();
+    await openAndLoad();
+
+    player.seek(70_000);
+    audio.emit("pause");
+    expect(player.state.get().isPlaying).toBe(true);
+
+    audio.emit("loadedmetadata");
+    audio.emit("pause");
+    expect(player.state.get().isPlaying).toBe(false);
+  });
+
+  it("plays on where it was", async () => {
+    const { audio, player } = await setupPaused();
+
+    player.toggle();
+    await settled();
+
+    expect(audio.play).toHaveBeenCalledOnce();
+    expect(player.time.get()).toBe(20_000);
+  });
+
+  it("plays on at a newer place from another device", async () => {
+    const { audio, player, savedPlaces, listenElsewhere } = await setupPaused();
+    listenElsewhere(90_000);
+
+    player.play();
+    await settled();
+
+    expect(player.time.get()).toBe(90_000);
+    expect(audio.src).toBe("/two.mp3");
+    expect(audio.play).toHaveBeenCalledOnce();
+    await player.flush();
+    expect(savedPlaces()).toEqual([20_000]);
+  });
+
+  it("waits only shortly for the server to name a newer place", async () => {
+    const { audio, calls, player } = await setupPaused();
+    calls.place.mockReturnValue(new Promise(() => {}));
+
+    player.play();
+    // The browser reports the pause from before only now.
+    audio.emit("pause");
+    await vi.advanceTimersByTimeAsync(newerPlaceWaitMs - 1);
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(player.state.get().isPlaying).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(audio.play).toHaveBeenCalledOnce();
+  });
+
+  it("plays at once without a connection", async () => {
+    const { audio, calls, isOnline, player } = await setupPaused();
+    isOnline.mockReturnValue(false);
+    calls.place.mockClear();
+
+    player.play();
+    await settled();
+
+    expect(audio.play).toHaveBeenCalledOnce();
+    expect(calls.place).not.toHaveBeenCalled();
+  });
+
+  it("does not play or jump after a pause or a move during the wait", async () => {
+    const { audio, player, listenElsewhere } = await setupPaused();
+    listenElsewhere(90_000);
+
+    player.play();
+    player.pause();
+    await settled();
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(player.time.get()).toBe(20_000);
+
+    player.play();
+    player.seek(30_000);
+    await settled();
+    expect(audio.play).toHaveBeenCalledOnce();
+    expect(player.time.get()).toBe(30_000);
+  });
+});
+
+describe("a failed track", () => {
+  it("is loaded again by the next play, at the same place", async () => {
+    const { audio, player, openAndLoad } = setup();
+    await openAndLoad();
+    audio.reaches(20_000);
+
+    audio.emit("error");
+    audio.reaches(0);
+    expect(player.state.get()).toMatchObject({
+      failed: true,
+      isPlaying: false,
+    });
+    expect(player.time.get()).toBe(20_000);
+
+    audio.src = "";
+    player.play();
+    await settled();
+    audio.emit("loadedmetadata");
+
+    expect(audio.src).toBe("/one.mp3");
+    expect(audio.currentTime).toBe(20);
+    expect(player.state.get()).toMatchObject({
+      failed: false,
+      isPlaying: true,
+    });
+  });
+});
+
+describe("the end", () => {
+  it("of a track goes on with the next", async () => {
+    const { audio, player, openAndLoad } = setup();
+    await openAndLoad();
+    audio.play.mockClear();
+
+    audio.emit("ended");
+
+    expect(audio.src).toBe("/two.mp3");
+    expect(audio.play).toHaveBeenCalledOnce();
+    expect(player.time.get()).toBe(minute);
+  });
+
+  it("of a chapter stops there when the sleep timer says so", async () => {
+    const { audio, player, openAndLoad } = setup();
+    await openAndLoad();
+    player.setSleep("chapter");
+    audio.play.mockClear();
+
+    audio.emit("ended");
+
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(player.time.get()).toBe(minute);
+    expect(player.state.get()).toMatchObject({ isPlaying: false, sleep: null });
+  });
+
+  it("of the book stops and saves it as heard; Play then starts over", async () => {
+    const { audio, calls, player, savedPlaces, listenElsewhere, openAndLoad } =
+      setup();
+    calls.knownStatus.mockReturnValue("reading");
+    listenElsewhere(2 * minute);
+    await openAndLoad();
+
+    audio.ended = true;
+    audio.emit("pause");
+    await settled();
+    audio.emit("ended");
+    await settled();
+
+    expect(player.time.get()).toBe(detail.duration);
+    expect(player.state.get().isPlaying).toBe(false);
+    expect(savedPlaces()).toEqual([detail.duration]);
+    expect(calls.logProgress.mock.calls[0]?.[0].time).toBe(detail.duration);
+
+    player.play();
+    await settled();
+    expect(audio.src).toBe("/one.mp3");
+    expect(player.time.get()).toBe(0);
+  });
+});
+
+describe("closing", () => {
+  it("saves the place, stops the audio and forgets the book", async () => {
+    const { audio, player, storage, savedPlaces, openAndLoad } = setup();
+    await openAndLoad();
+    audio.reaches(20_000);
+
+    await player.close();
+
+    expect(savedPlaces()).toEqual([20_000]);
+    expect(audio.src).toBe("");
+    expect(player.state.get()).toMatchObject({
+      loaded: null,
+      isPlaying: false,
+    });
+    expect(storage.getItem(openKey)).toBeNull();
+    await vi.advanceTimersByTimeAsync(5 * minute);
+    expect(savedPlaces()).toEqual([20_000]);
+  });
+
+  it("the page saves the place and stops everything", async () => {
+    const { audio, detach, savedPlaces, openAndLoad } = setup();
+    await openAndLoad();
+    audio.reaches(20_000);
+
+    detach();
+    await settled();
+
+    expect(vi.getTimerCount()).toBe(0);
+    expect(audio.src).toBe("");
+    expect(savedPlaces()).toEqual([20_000]);
+  });
+
+  it("saves nothing for a book that is gone", async () => {
+    const { audio, calls, player, openAndLoad } = setup();
+    await openAndLoad();
+    audio.reaches(20_000);
+
+    await player.close({ save: false });
+    await settled();
+
+    expect(calls.savePlace).not.toHaveBeenCalled();
+  });
+});
