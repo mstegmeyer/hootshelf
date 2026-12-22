@@ -167,17 +167,21 @@ export function YourReading({ book }: { book: BookDetail }) {
       <Segmented
         kind="switch"
         label={t("book.status")}
-        className="grid grid-cols-2 md:rounded-[9px]"
+        className="flex md:rounded-[9px]"
         itemClassName="flex h-11 items-center justify-center gap-1.5 px-1 text-[13px] leading-4 md:h-8 md:rounded-md"
         items={statuses.map((status) => {
           const Icon = statusIcons[status];
+          const selected = status === current?.status;
           const name = t(`statuses.${status}`);
           return {
             value: status,
+            title: name,
+            // Only the chosen status spells out its name, and gets the room.
+            className: selected ? "flex-auto" : "flex-1",
             label: (
               <>
                 <Icon aria-hidden className="size-[18px] shrink-0" />
-                <span>{name}</span>
+                <span className={selected ? undefined : "sr-only"}>{name}</span>
               </>
             ),
             disabled:
