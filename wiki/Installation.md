@@ -1,5 +1,14 @@
 # Installation
 
+## What you need
+
+- A computer that is always on, such as a small server or a NAS, with an x86 or
+  64-bit ARM processor.
+- Docker with Docker Compose.
+- Space for your e-books and audiobooks, and a local disk for the database.
+- For the phone apps outside your home network, an address with HTTPS; see
+  [Reverse proxy](Reverse-Proxy.md).
+
 ## Docker Compose
 
 In an empty folder:
@@ -27,7 +36,7 @@ The container has three volumes:
 
 | Volume       | Holds                                                     |
 | ------------ | --------------------------------------------------------- |
-| `/data`      | The database `library.db` and the generated auth secret   |
+| `/data`      | The database `library.db`, covers and the auth secret     |
 | `/ebook`     | E-book files, as `<author>/<title>.epub` (or `.pdf`)      |
 | `/audiobook` | Audiobooks, as `<author>/<title>/` with the tracks inside |
 
@@ -78,4 +87,5 @@ Keep `/data` on a local disk; the file folders may be synced or network
 folders.
 
 Next: [Configuration](Configuration.md), and what to back up in
-[Backups and updates](Backups-and-Updates.md).
+[Backups and updates](Backups-and-Updates.md). If something does not work, see
+[Troubleshooting](Troubleshooting.md).

@@ -12,6 +12,7 @@ import {
   loan,
   location,
   reading,
+  readingGoal,
   readingProgress,
   user,
 } from "../../db/schema.ts";
@@ -69,6 +70,25 @@ describe("demo seed", () => {
     expect(await db.$count(location)).toBe(5);
     expect(await db.$count(loan)).toBe(3);
     expect(await db.$count(book, eq(book.title, "A Christmas Carol"))).toBe(1);
+  });
+
+  it("sets reading goals for the year of the day it is moved to", async () => {
+    const { db } = await seeded();
+    const goals = db
+      .select({
+        name: user.name,
+        year: readingGoal.year,
+        books: readingGoal.books,
+        pages: readingGoal.pages,
+      })
+      .from(readingGoal)
+      .innerJoin(user, eq(user.id, readingGoal.userId))
+      .orderBy(asc(user.name))
+      .all();
+    expect(goals).toEqual([
+      { name: "Ben", year: 2026, books: 8, pages: null },
+      { name: "Mara", year: 2026, books: 16, pages: 6500 },
+    ]);
   });
 
   it("seeds chaptered single-file and multi-file audiobooks", async () => {

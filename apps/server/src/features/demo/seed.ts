@@ -13,6 +13,7 @@ import { createLocation } from "../locations/service.ts";
 import { savePosition } from "../reading/positions.ts";
 import { addProgress } from "../reading/progress.ts";
 import { finish, setReview, setStatus } from "../reading/status.ts";
+import { setGoal } from "../statistics/service.ts";
 import {
   createUpload,
   createUploadOf,
@@ -29,6 +30,7 @@ import {
   type DemoBook,
   ebooks,
   finished,
+  goals,
   householdToday,
   lent,
   type Member,
@@ -211,6 +213,9 @@ export async function seedDemo(
         });
       }
     }
+  }
+  for (const { member, books, pages } of goals) {
+    setGoal(db, people[member], Number(today.slice(0, 4)), { books, pages });
   }
   for (const r of reading) {
     setStatus(

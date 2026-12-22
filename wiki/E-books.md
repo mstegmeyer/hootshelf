@@ -5,7 +5,7 @@ page. They are stored
 as `<author>/<title>` in a folder you can sync to an e-reader; the server keeps
 the names in step when a book's title changes, and writes title, authors and
 cover into EPUBs that are not copy-protected. Copy-protected e-books are stored
-as they are.
+as they are. A file can have up to 300 MB.
 
 ## Importing many e-books at once
 
@@ -45,5 +45,6 @@ why. "Check again" lists what is left.
 Where the files live and how to sync the folder is in
 [Installation](Installation.md#your-files).
 
-The phone apps download e-books and open them in their own reader, which logs
-your progress as you turn the pages; see [Reading e-books](Reading-E-books.md).
+Read them in the browser or the phone apps, which log your progress as you turn
+the pages; see [Reading e-books](Reading-E-books.md). E-reader apps can browse
+and download them over OPDS; see [E-readers (OPDS)](E-readers-and-OPDS.md).

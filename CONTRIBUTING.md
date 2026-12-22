@@ -18,16 +18,17 @@ pnpm dev          # API on :3000, web app on :5173 with hot reload
 
 ## Commands
 
-| Command            | What it does                                                        |
-| ------------------ | ------------------------------------------------------------------- |
-| `pnpm dev`         | Server and web app in watch mode; Vite proxies `/api` to the server |
-| `pnpm build`       | Production build of the server bundle and the web app               |
-| `pnpm lint`        | Biome lint and format check (`pnpm format` fixes)                   |
-| `pnpm typecheck`   | TypeScript in every package                                         |
-| `pnpm test`        | Vitest unit and integration tests                                   |
-| `pnpm e2e`         | Builds, then runs Playwright against the production server          |
-| `pnpm screenshots` | Builds, then retakes the web app's screenshots                      |
-| `pnpm db:generate` | Generates a migration after changing `apps/server/src/db/schema.ts` |
+| Command                 | What it does                                                        |
+| ----------------------- | ------------------------------------------------------------------- |
+| `pnpm dev`              | Server and web app in watch mode; Vite proxies `/api` to the server |
+| `pnpm build`            | Production build of the server bundle and the web app               |
+| `pnpm lint`             | Biome lint and format check (`pnpm format` fixes)                   |
+| `pnpm typecheck`        | TypeScript in every package                                         |
+| `pnpm test`             | Vitest unit and integration tests                                   |
+| `pnpm e2e`              | Builds, then runs Playwright against the production server          |
+| `pnpm screenshots`      | Builds, then retakes the web app's screenshots                      |
+| `pnpm db:generate`      | Generates a migration after changing `apps/server/src/db/schema.ts` |
+| `pnpm openapi:snapshot` | Updates `apps/server/openapi.json` after changing the API           |
 
 Before the first `pnpm e2e`, install the browsers:
 `pnpm --filter @hootshelf/e2e exec playwright install chromium webkit`.

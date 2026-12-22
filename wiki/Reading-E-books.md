@@ -1,14 +1,26 @@
 # Reading e-books
 
-The phone apps open EPUBs and PDFs in their own reader. Searching inside a PDF
-works on iPhone and iPad only. On a book's page, tap Read. Copy-protected e-books cannot be read in
-Hootshelf.
+On a book's page, tap or click Read. EPUBs open in the browser and in the phone
+apps, PDFs in the phone apps; in the browser you can download a PDF.
+Copy-protected e-books cannot be read in Hootshelf.
 
-<img src="images/app-ios-reader.webp" width="32%" alt="An EPUB open in the iPhone app's reader, with its controls shown">
-
-When you open a book you are not reading, the app asks "Are you reading this
+When you open a book you are not reading, Hootshelf asks "Are you reading this
 book?": "Start reading" logs your progress as you turn the pages, "Just
 looking" only opens it.
+
+Your place is saved, and the book opens there in the browser and on your other
+devices too.
+
+## In the browser
+
+- Turn the page with the arrows at the sides or the arrow keys.
+- "Contents" lists the chapters.
+- "Text and theme" has the text size, the theme (Light, Sepia, Dark or Auto) and
+  the typeface.
+
+## In the phone apps
+
+<img src="images/app-ios-reader.webp" width="32%" alt="An EPUB open in the iPhone app's reader, with its controls shown">
 
 - Turn the page by tapping the left or right edge, or by swiping.
 - Tap the middle of the page to show the controls: Contents, Search, and
@@ -18,5 +30,6 @@ looking" only opens it.
   where you were.
 - "Finish book" marks the book as read.
 
-Your place is saved, and the app opens the book there on your other devices
-too.
+Searching inside a PDF works on iPhone and iPad only.
+
+To read on an e-reader instead, see [E-readers (OPDS)](E-readers-and-OPDS.md).

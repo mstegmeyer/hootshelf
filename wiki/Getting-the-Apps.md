@@ -4,16 +4,26 @@ Hootshelf has a native app for iPhone, iPad and Android phones and tablets. It
 keeps a copy of the library on the device, so you can browse it, read and
 listen without a connection (see [Offline use](Offline-Use.md)).
 
-> **TODO link** the App Store page once the iPhone app is released.
+## Android
 
-> **TODO link** the Google Play page once the Android app is released.
+You need Android 7 or later. The app is not on Google Play yet. Download the
+APK from the latest [release](https://github.com/mstegmeyer/hootshelf/releases)
+on the phone and open it. Android asks once whether the browser may install
+apps. A later release installs over the one you have and keeps its data.
 
-On Android you can also download the APK from the latest
-[release](https://github.com/mstegmeyer/hootshelf/releases) on the phone and
-open it. Android asks once whether the browser may install apps. A later
-release installs over the one you have and keeps its data.
+## iPhone and iPad
+
+You need iOS or iPadOS 16.4 or later. The app is not in the App Store yet. Until
+then you can only build it yourself, on a Mac with Xcode; see
+[CONTRIBUTING.md](https://github.com/mstegmeyer/hootshelf/blob/main/CONTRIBUTING.md#iphone).
 
 Then [connect it to your server](Connecting-to-Your-Server.md).
+
+## Shortcuts on the app's icon
+
+Touch and hold the app's icon for "Scan a book", "Continue reading" and
+"Continue listening". The last two open the book you were busy with last, when
+its file is on the device.
 
 ## Home-screen widget
 

@@ -96,7 +96,7 @@ docker compose start
 ## Updating
 
 `latest` is the newest release; to update only when you choose, put a version
-such as `0.2` or `0.2.0` in place of `latest`. Run `docker compose pull` and
+such as `0.7` or `0.7.0` in place of `latest`. Run `docker compose pull` and
 `docker compose up -d` to update.
 
 Update the server before the phone apps. An app that needs a newer server says

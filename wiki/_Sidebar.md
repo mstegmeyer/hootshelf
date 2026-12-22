@@ -8,6 +8,7 @@
 - [Book catalogues and covers](Book-Catalogues-and-Covers.md)
 - [Backups and updates](Backups-and-Updates.md)
 - [Public demo](Public-Demo.md)
+- [Troubleshooting](Troubleshooting.md)
 
 **Using Hootshelf**
 
@@ -16,9 +17,12 @@
 - [A book's page and series](Book-Page-and-Series.md)
 - [Reading and progress](Reading-and-Progress.md)
 - [Importing](Importing.md)
+- [Exporting](Exporting.md)
 - [Statistics](Statistics.md)
 - [Loans](Loans.md)
 - [E-books](E-books.md)
+- [Reading e-books](Reading-E-books.md)
+- [E-readers (OPDS)](E-readers-and-OPDS.md)
 - [Audiobooks](Audiobooks.md)
 - [Household members](Household-Members.md)
 - [Appearance and languages](Appearance-and-Languages.md)
@@ -28,5 +32,4 @@
 - [Getting the apps](Getting-the-Apps.md)
 - [Connecting to your server](Connecting-to-Your-Server.md)
 - [Offline use](Offline-Use.md)
-- [Reading e-books](Reading-E-books.md)
 - [Listening](Listening.md)
