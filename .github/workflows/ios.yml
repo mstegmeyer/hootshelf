@@ -56,7 +56,7 @@ jobs:
             ~/Library/Caches/CocoaPods
             ~/Library/Caches/ReactNative
             apps/mobile/.derived-data/CompilationCache.noindex
-          key: ios-v2-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.config.ts', 'patches/**') }}
+          key: ios-v2-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.config.ts', 'apps/mobile/plugins/**', 'patches/**') }}
           restore-keys: |
             ios-v2-${{ runner.os }}-
       - run: pnpm --filter @hootshelf/mobile exec expo prebuild --platform ios

@@ -10,6 +10,7 @@
     "src/data",
     "modules/home-widget/plugin.ts",
     "modules/home-widget/plugin.test.ts",
+    "plugins",
     "src/features/connect/server.ts",
     "src/features/connect/server.test.ts",
     "src/features/demo/demo.ts",

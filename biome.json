@@ -6,7 +6,12 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/drizzle/meta", "!apps/mobile/assets/*.icon"]
+    "includes": [
+      "**",
+      "!**/drizzle/meta",
+      "!apps/mobile/assets/*.icon",
+      "!apps/mobile/plugins/share-extension/SharePreprocessor.js"
+    ]
   },
   "formatter": {
     "enabled": true,
