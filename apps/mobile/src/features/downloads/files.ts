@@ -43,6 +43,9 @@ import { excludeFromBackup } from "./backup";
 export type DownloadResult =
   "downloaded" | "cancelled" | "unreachable" | "refused";
 
+/** "unauthorized": the server does not know the token that the download sent. */
+type TransferResult = DownloadResult | "unauthorized";
+
 type Transfer = {
   file: DownloadTarget;
   part: string;
@@ -53,7 +56,7 @@ type Transfer = {
   /** Set when a new transfer takes this one's place, so that the tracks fetched so far stay. */
   keepPart: boolean;
   progress: number;
-  done: Promise<DownloadResult>;
+  done: Promise<TransferResult>;
 };
 
 const folder = new Directory(Paths.document, "downloads");
@@ -258,8 +261,7 @@ export async function fetchFile(
   how: DownloadWay,
   server: string,
   token: string,
-  onUnauthorized: () => void = () => {},
-): Promise<DownloadResult> {
+): Promise<TransferResult> {
   let running = transfers.get(file.fileId);
   // An aborted transfer that has not settled yet is not joined: its answer would be "cancelled".
   while (running?.controller.signal.aborted) {
@@ -307,13 +309,10 @@ export async function fetchFile(
   transfers.set(file.fileId, transfer);
   notify();
   const run = file.format === "audio" ? transferAudiobook : transferFile;
-  transfer.done = run(target, transfer, server, token, onUnauthorized).finally(
-    () => {
-      if (transfers.get(file.fileId) === transfer)
-        transfers.delete(file.fileId);
-      notify();
-    },
-  );
+  transfer.done = run(target, transfer, server, token).finally(() => {
+    if (transfers.get(file.fileId) === transfer) transfers.delete(file.fileId);
+    notify();
+  });
   return transfer.done;
 }
 
@@ -347,8 +346,7 @@ async function transferFile(
   transfer: Transfer,
   server: string,
   token: string,
-  onUnauthorized: () => void,
-): Promise<DownloadResult> {
+): Promise<TransferResult> {
   const started = generation;
   const expectedSha256 =
     file.sha256 ?? findBookFileSha256(localDb, file.fileId);
@@ -401,7 +399,7 @@ async function transferFile(
   } catch (error) {
     if (part) deleteIfThere(part);
     if (transfer.controller.signal.aborted) return "cancelled";
-    return classifyDownloadError(error, onUnauthorized);
+    return classifyDownloadError(error);
   }
 }
 
@@ -424,8 +422,7 @@ async function transferAudiobook(
   transfer: Transfer,
   server: string,
   token: string,
-  onUnauthorized: () => void,
-): Promise<DownloadResult> {
+): Promise<TransferResult> {
   const started = generation;
   const audiobook = getAudiobook(localDb, file.fileId);
   if (!audiobook) return "refused";
@@ -503,7 +500,7 @@ async function transferAudiobook(
       deletePart = !transfer.keepPart;
       return "cancelled";
     }
-    const outcome = classifyDownloadError(error, onUnauthorized);
+    const outcome = classifyDownloadError(error);
     // A lost connection or expired session keeps the tracks fetched so far for the next try.
     deletePart = outcome === "refused";
     return outcome;

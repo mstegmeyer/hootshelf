@@ -1,12 +1,18 @@
 import { getNetworkStateAsync, NetworkStateType } from "expo-network";
 import {
   type DownloadTarget,
+  type DownloadWay,
   mobileDataAllowed,
   planAutomaticDownloads,
   withoutHeld,
 } from "../../data/downloads.ts";
 import { localDb } from "../../local-db.ts";
-import { getSession, sessionExpired } from "../session/session.ts";
+import {
+  getSession,
+  onSessionChange,
+  type Session,
+  sessionExpired,
+} from "../session/session.ts";
 import {
   backgroundJobsToResume,
   type DownloadResult,
@@ -18,20 +24,42 @@ import {
   prepareDownloads,
 } from "./files.ts";
 
-const expireIfCurrent = (server: string, token: string) => () => {
-  if (getSession().server === server && getSession().token === token) {
-    sessionExpired();
+const sessionChange = () =>
+  new Promise<void>((resolve) => {
+    const unsubscribe = onSessionChange(() => {
+      unsubscribe();
+      resolve();
+    });
+  });
+
+/**
+ * Fetches a file in the current session, or once the same person has signed
+ * in again. The first 401 may be for the token of an earlier session, which a
+ * download left from it still sends; the second is for the current one.
+ */
+async function fetchInSession(
+  file: DownloadTarget,
+  how: DownloadWay,
+): Promise<DownloadResult> {
+  const started = downloadsGeneration();
+  let refused: Session | null = null;
+  while (downloadsGeneration() === started) {
+    const session = getSession();
+    if (session.server === null || session.token === null) {
+      await sessionChange();
+      continue;
+    }
+    const result = await fetchFile(file, how, session.server, session.token);
+    if (result !== "unauthorized") return result;
+    if (refused === session && getSession() === session) sessionExpired();
+    refused = session;
   }
-};
+  return "cancelled";
+}
 
 /** Downloads a file by hand, over any network; joins a running download of it and makes it a hand one. */
-export async function startDownload(
-  file: DownloadTarget,
-): Promise<DownloadResult> {
-  const { server, token } = getSession();
-  if (server === null || token === null) return "unreachable";
-  return fetchFile(file, "hand", server, token, expireIfCurrent(server, token));
-}
+export const startDownload = (file: DownloadTarget) =>
+  fetchInSession(file, "hand");
 
 let running = false;
 
@@ -40,11 +68,7 @@ let running = false;
  * and fetches files as `planAutomaticDownloads` says, one at a time, on Wi-Fi
  * unless mobile data is allowed. A call while a pass runs does nothing.
  */
-export async function downloadAutomatically(
-  server: string,
-  token: string,
-  userId: string,
-): Promise<void> {
+export async function downloadAutomatically(userId: string): Promise<void> {
   if (running) return;
   running = true;
   const started = downloadsGeneration();
@@ -53,21 +77,11 @@ export async function downloadAutomatically(
     prepareDownloads(userId);
     // Downloads of an earlier launch are taken up again, so that they show and finish.
     for (const job of backgroundJobsToResume()) {
-      void fetchFile(
-        job.target,
-        job.how,
-        server,
-        token,
-        expireIfCurrent(server, token),
-      );
+      void fetchInSession(job.target, job.how);
     }
     // Planned again before each file, so that a removal, a status change or
     // signing out during the pass counts.
-    while (
-      downloadsGeneration() === started &&
-      getSession().server === server &&
-      getSession().token === token
-    ) {
+    while (downloadsGeneration() === started) {
       const plan = withoutHeld(
         planAutomaticDownloads(localDb, userId),
         heldFiles(),
@@ -81,17 +95,7 @@ export async function downloadAutomatically(
       if (type !== NetworkStateType.WIFI && !mobileDataAllowed(localDb)) return;
       if (downloadsGeneration() !== started) return;
       tried.add(next.fileId);
-      if (
-        (await fetchFile(
-          next,
-          next.how,
-          server,
-          token,
-          expireIfCurrent(server, token),
-        )) === "unreachable"
-      ) {
-        return;
-      }
+      if ((await fetchInSession(next, next.how)) === "unreachable") return;
     }
   } catch {
     // The next refresh plans again.

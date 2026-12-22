@@ -433,20 +433,15 @@ export function pruneMissingDownloads(
 
 /**
  * Classifies an error of a background download, whose message holds
- * "status <code>" for an answer the server refused. HTTP 401 notifies
- * `onUnauthorized` and resolves as `"cancelled"` instead of `"refused"`.
+ * "status <code>" for an answer the server refused.
  */
 export function classifyDownloadError(
   error: unknown,
-  onUnauthorized: () => void,
-): "cancelled" | "refused" | "unreachable" {
+): "unauthorized" | "refused" | "unreachable" {
   const match = /status (\d+)/.exec(String(error));
   if (!match) return "unreachable";
   const status = Number(match[1]);
-  if (status === 401) {
-    onUnauthorized();
-    return "cancelled";
-  }
+  if (status === 401) return "unauthorized";
   return isTransient(status) ? "unreachable" : "refused";
 }
 

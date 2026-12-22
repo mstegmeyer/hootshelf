@@ -771,52 +771,32 @@ describe("which audiobook .part folders survive the launch sweep", () => {
 });
 
 describe("classifying download transfer errors", () => {
-  test("triggers onUnauthorized and returns cancelled on HTTP 401", () => {
-    const onUnauthorized = vi.fn();
+  test("tells a token the server does not know from other refusals", () => {
     expect(
-      classifyDownloadError(
-        new Error("Unable to download file: status 401"),
-        onUnauthorized,
-      ),
-    ).toBe("cancelled");
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
-  });
-
-  test("returns refused on other HTTP error statuses without expiring the session", () => {
-    const onUnauthorized = vi.fn();
-    expect(
-      classifyDownloadError(
-        new Error("Download failed with status 404"),
-        onUnauthorized,
-      ),
-    ).toBe("refused");
-    expect(
-      classifyDownloadError(
-        new Error("Download failed with status 403"),
-        onUnauthorized,
-      ),
-    ).toBe("refused");
-    expect(onUnauthorized).not.toHaveBeenCalled();
+      classifyDownloadError(new Error("Unable to download file: status 401")),
+    ).toBe("unauthorized");
+    for (const status of [403, 404]) {
+      expect(classifyDownloadError(new Error(`status ${status}`))).toBe(
+        "refused",
+      );
+    }
   });
 
   test.each([500, 502, 503, 408, 429])(
     "returns unreachable on a passing HTTP %i, which keeps the tracks fetched",
     (status) => {
-      expect(
-        classifyDownloadError(new Error(`status ${status}`), vi.fn()),
-      ).toBe("unreachable");
+      expect(classifyDownloadError(new Error(`status ${status}`))).toBe(
+        "unreachable",
+      );
     },
   );
 
   test("returns unreachable on network errors without a status", () => {
-    const onUnauthorized = vi.fn();
     expect(
       classifyDownloadError(
         new Error("The Internet connection appears to be offline."),
-        onUnauthorized,
       ),
     ).toBe("unreachable");
-    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 });
 
@@ -863,15 +843,9 @@ describe("a background download's meta", () => {
   });
 
   test("tells a refused native answer by its status", () => {
-    const onUnauthorized = vi.fn();
-    expect(classifyDownloadError(new Error("status 403"), onUnauthorized)).toBe(
-      "refused",
-    );
+    expect(classifyDownloadError(new Error("status 403"))).toBe("refused");
     expect(
-      classifyDownloadError(
-        new Error("network: The request timed out."),
-        onUnauthorized,
-      ),
+      classifyDownloadError(new Error("network: The request timed out.")),
     ).toBe("unreachable");
   });
 });

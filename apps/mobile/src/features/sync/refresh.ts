@@ -158,7 +158,7 @@ async function run({
           current.token === token &&
           current.user !== null
         ) {
-          downloadAutomatically(server, token, current.user.id);
+          downloadAutomatically(current.user.id);
         }
       })
       .catch(() => {});
