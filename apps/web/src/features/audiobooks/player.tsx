@@ -74,6 +74,8 @@ type Player = {
   ): Promise<void>;
   /** `save: false` drops the unsaved place, for a book that is gone. */
   close(options?: { save?: boolean }): Promise<void>;
+  /** Saves the place and today's progress, and waits for both. */
+  flush(): Promise<void>;
   toggle(): void;
   /** Moves to a time; `save: false` while a scrubber is still being dragged. */
   seek(time: number, options?: { save?: boolean }): void;
@@ -668,6 +670,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       open: (book, fileId, options) =>
         latest.current.open(book, fileId, options),
       close: (options) => latest.current.close(options),
+      flush: () => latest.current.flush(),
       toggle: () =>
         playingRef.current ? latest.current.pause() : latest.current.play(),
       seek: (target, options) => latest.current.seek(target, options),

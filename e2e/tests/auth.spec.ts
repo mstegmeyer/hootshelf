@@ -5,6 +5,7 @@ import {
   setupAdmin,
   test,
 } from "../fixtures.ts";
+import { toasts } from "../toast.ts";
 
 test("signing out and in again", async ({ page }) => {
   await setupAdmin(page);
@@ -28,6 +29,30 @@ test("signing out and in again", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+});
+
+test("a failed sign-out says so and keeps the person signed in", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await page.evaluate(() => localStorage.setItem("player.looking.b1", "none"));
+  await page.route("**/api/v1/session", (route) =>
+    route.request().method() === "DELETE"
+      ? route.fulfill({ status: 503 })
+      : route.continue(),
+  );
+
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+
+  await expect(toasts(page)).toContainText(
+    "Signing out failed. You are still signed in.",
+  );
+  await expect(page).toHaveURL(/\/library$/);
+  expect(
+    await page.evaluate(() => localStorage.getItem("player.looking.b1")),
+  ).toBe("none");
 });
 
 test("the sign-in page says who resets a forgotten password", async ({
