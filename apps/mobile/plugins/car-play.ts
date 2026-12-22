@@ -39,7 +39,9 @@ export function addCarPlayScene(infoPlist: InfoPlist) {
 /**
  * Adds the CarPlay audio scene and entitlement: iOS creates a
  * `CPTemplateApplicationScene` handled by `HootshelfCarPlaySceneDelegate` in
- * `modules/car-audio` alongside the phone's `SceneDelegate`.
+ * `modules/car-audio` alongside the phone's `SceneDelegate`. Devices and
+ * TestFlight need Apple's approval of the entitlement for the bundle id;
+ * Xcode's CarPlay Simulator works without it.
  */
 export const withCarPlay: ConfigPlugin = (config) => {
   config = withEntitlementsPlist(config, (config) => {

@@ -1,0 +1,92 @@
+# Phone app (`apps/mobile`)
+
+React Native on Expo with Expo Router, for iPhone and Android. Every decided behaviour is in `PLAN.md`; how a workaround works is in a comment next to it.
+
+## Screens
+
+- Routes are files in `src/app/`; a feature's screens and components go in `src/features/<feature>/`.
+- All interface text goes through i18next and lives in `packages/locales`; the rules are in the root `CLAUDE.md`.
+- Use the system's controls (tab bar, navigation bar, sheets) where the platform has one. Navigation bar buttons are `Toolbar` from `src/features/shell/toolbar`, choice menus `showActionMenu` from `src/features/shell/action-menu`.
+- An Android difference goes behind `process.env.EXPO_OS` or into a `.android.ts(x)` file next to the shared one. Import such a pair without a file extension, or Metro skips the Android file.
+- Wrap what is dragged inside a sheet in `TouchHold` from `src/features/shell/touch-hold`, as `ReaderSlider` does, or the drag moves the sheet.
+
+### Larger screens
+
+- A screen takes its width from `usePaneWidth()`, never from `useWindowDimensions` (which is fine for `fontScale`). The widths at which screens change shape are in `src/features/shell/layout.ts`.
+- A tab's first screen wraps its list in `TwoPane`, and a list opens a book with `openBook` from `src/features/shell/chosen-book.ts`, which shows it beside the list or pushes its page.
+- Other screens and sheets put `readableColumn` on their content.
+
+### Colours
+
+- The app follows the device's light or dark appearance. Colours and the title font are defined in `src/theme.ts`; components take colours from `useColors()` in `src/use-colors.ts`.
+- Use `lightColors` and `darkColors` directly only where a colour must not change, as in the reader's themes (`src/features/shell/palette.ts`) and `app.config.ts`.
+- Build styles that use colours with `themed((colors) => StyleSheet.create(...))` at module level and pick them in the component with `useThemed(...)`.
+- Text on an accent or danger fill is `onAccent`, on an ink fill `onInk`. `white` stays white in both appearances (covers, the scanner).
+
+## Local data (`src/data/`)
+
+- `src/data/` is plain TypeScript without Expo, React Native or React imports, tested on Node. It holds the copy of the library (filled by `POST /api/v1/sync/pull`), the read queries and the queue of offline changes.
+- Screens read only from the local copy (`useLocalData` with a `src/data` query), change data offline only through `src/data/queue.ts`, and refresh only through `refresh()` in `src/features/sync/refresh.ts`. Calls that need the server use the typed client from `src/data/api.ts`.
+- A read query returns exactly what the matching API route returns and has a parity test against the real server (helpers in `src/data/test/fixture.ts`). When a rule changes, change the server and the phone in the same commit.
+- Tables only the phone knows are `keptTables` in `src/data/schema.ts`: they survive app updates and are emptied when signing out. Changing their columns is a new step at the end of `keptMigrations`, with its SQL written out; a step that shipped never changes.
+- Import Drizzle's driver from `drizzle-orm/expo-sqlite/driver`, never from the package's index.
+- Hermes has no `crypto.randomUUID`: use `expo-crypto`. `fetch` takes files only as `File` objects of `expo-file-system`.
+
+### Queue of offline changes
+
+- `queue.ts` makes changes, `queue-send.ts` is what a sync run does to them, `queue-list.ts` lists, retries and discards them for the interface.
+- A change is kept as an intent, typed per kind in `queue-types.ts`, never as a request: `sync.ts` makes the API call when sending, so that changes queued before an app update survive a renamed route. `apply.ts` applies an intent to the local copy as the server would.
+- A change names the waiting change it builds on (`dependsOn`). When that one is refused or discarded, those that build on it are refused unsent.
+- Only the API accepts or refuses a change. Any other answer (a proxy's, a login page's) and any error that may pass (5xx, 408, 429, a 403 other than `demo_locked`) holds it and those after it back for a retry, while the run still pulls.
+- After `stuckAfter` failures a held change shows in "Not sent", where it can be discarded.
+- Subscribers hear once per run, after the pull's transaction.
+
+### Progress and positions
+
+- Progress from the reader and the player goes only through `logPageReached` and `logTimeReached` in `queue.ts`, never through `saveChange`. They run all the time, so they tell no subscribers and start no refresh: `sendLogged` in `src/features/reading/tracking.ts` does both on closing, on going to the background and when the player pauses or is moved.
+- They keep one waiting `automatic` change per day's entry and rewrite it only while no run is sending it. A refused one is dropped instead of listed under "Not sent".
+- Whether an entry counts is `raisesProgress` in `packages/core`, shared with the server.
+- Reading positions are in `positions.ts`, outside the queue, and belong to the signed-in person alone: save with `savePosition`, open at `positionToOpen`; `refresh()` exchanges them.
+
+## Downloads (`src/features/downloads/`)
+
+- Book files on the device go only through this folder (`downloadedFileUri`, `startDownload`, `useDownloadProgress`). Which files come and go by themselves is decided in `src/data/downloads.ts`.
+- Transfers run in the background through `modules/background-download`. A piece lands at its destination whole, and a job keeps its `JobMeta`, with which the next launch takes it up.
+- An audiobook is one `download` row and a folder `downloads/<fileId>/` with a file per track (`trackUri`), filled as `<fileId>.part` and renamed when complete.
+- The folders `downloads` and `thumbnails` stay out of backups: `modules/backup-exclusion` on iOS, `plugins/downloads-out-of-backup.ts` on Android. A new folder of files that can be fetched again needs both.
+
+## Audiobook player (`src/features/player/`)
+
+- One player is held by `player-session.ts` (`openPlayer`, `closePlayer`); the screens, the mini player and the car all talk to it. Only `player-engine.ts` imports `expo-audio`.
+- Its rules are in `src/data/player-rules.ts`, the speed in `src/data/player-settings.ts`.
+- A screen that scrolls under the mini player adds `useMiniPlayerInset()`.
+- CarPlay and Android Auto go through `src/features/car/` and `modules/car-audio`; what they list and how chapters skip is in `src/data/car-library.ts`. `index.js` starts the bridge before Expo Router, so that a cold launch from the car works.
+
+## Reader (`src/features/reader/`)
+
+- EPUBs and PDFs open in the same full-screen route `/read`; its sheets reach it through `reader-session.ts`.
+- `react-native-readium` is imported only by `engine.tsx` (EPUBs) and `pdf-engine.android.tsx`, the iOS PDF view (`modules/pdf-reader`) only through `pdf-engine.tsx`.
+- Never pass `selectionActions` to Readium, so that the platform's own selection menu stays.
+- Page maths is in `src/data/pages.ts` and `src/data/pdf-pages.ts` (a PDF's locator is its page index as text), settings in `src/data/reader-settings.ts`, "Just looking" answers in `src/data/reader-question.ts`.
+- The number of pages side by side is `readerColumns` in `src/features/shell/layout.ts`, which the footer has to agree with.
+- A move that the reader did not announce and that lands more than three screens away is a jump with a way back, not a page turn, and logs no progress (`moves.ts`).
+- The controls are drawn on `Glass` in `controls.tsx`. Under a screen reader they stay shown, and VoiceOver's two-finger escape closes the reader.
+- `react-native-readium` is patched (`patches/` in the repository's root); what the patch does is told in `engine.tsx`, `pdf-engine.android.tsx` and the patch's own "Hootshelf:" comments. Upgrading the package means redoing the patch with `pnpm patch`.
+
+## Native code
+
+- Local native modules live in `modules/`, config plugins in `plugins/`. `ios/` and `android/` are generated by `expo prebuild` and not committed: put every native setting into `app.config.ts` or a plugin, so that `expo prebuild --clean` alone builds.
+- A native rebuild is needed only after adding a native library or module, or changing native code, `app.config.ts` or a file in `plugins/`.
+- Run native commands through `pnpm exec`, or Gradle and Xcode find no `node`; CocoaPods also needs `LANG=en_US.UTF-8`.
+
+### Running it
+
+- `CONTRIBUTING.md` has the setup for both platforms, device builds and release APKs. `pnpm --filter @hootshelf/mobile ios` or `android` builds, installs and starts the app; an emulator reaches this computer at `10.0.2.2`.
+- Test on a simulator device of your own, against a server on a spare port with a temporary `DATA_DIR`.
+- Where the terminal may not control the Simulator, build the generated workspace with `xcodebuild`, start the app with `xcrun simctl launch` and serve the JavaScript with `pnpm --filter @hootshelf/mobile start`. Sign ad hoc (`CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES`), or the keychain refuses `expo-secure-store`.
+- Android release builds shrink with R8: check a change to the reader's native side in a release APK too.
+
+## Type checks and tests
+
+- `pnpm typecheck` runs `tsconfig.json` (the app) and `tsconfig.node.json` (`src/data`, `plugins` and the files it names).
+- A test outside `src/data` and `plugins` runs only when `vitest.config.mts` lists it.

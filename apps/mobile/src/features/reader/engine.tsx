@@ -92,6 +92,13 @@ function hitPage(page: SearchPage | undefined): HitPage {
   };
 }
 
+/**
+ * An EPUB in Readium. The patch of `react-native-readium` leaves the page
+ * without a position label, lets only the left and right edges turn pages,
+ * sends middle taps and the visible range to `modules/reader-support`, adds
+ * Literata, and gives the generated iOS view default props, without which React
+ * Native 0.88 asserts in debug builds.
+ */
 export function ReaderEngine(props: EngineProps) {
   const view = useRef<ReadiumViewRef>(null);
   const positions = useRef<Locator[]>([]);
@@ -172,6 +179,8 @@ export function ReaderEngine(props: EngineProps) {
     [goTo],
   );
 
+  // Without `selectionActions`, which would replace the platform's own selection
+  // menu (with Look Up on iOS).
   return (
     <ReadiumView
       key={mounts}
