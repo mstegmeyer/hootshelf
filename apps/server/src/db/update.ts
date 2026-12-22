@@ -1,4 +1,12 @@
-import { chmodSync, renameSync, rmSync, statSync } from "node:fs";
+import {
+  chmodSync,
+  closeSync,
+  fsyncSync,
+  openSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { readMigrationFiles } from "drizzle-orm/migrator";
@@ -90,6 +98,7 @@ function writeCopy(sqlite: Sqlite) {
     rmSync(partial, { force: true });
     sqlite.prepare("vacuum into ?").run(partial);
     chmodSync(partial, statSync(sqlite.name).mode);
+    flush(partial);
     renameSync(partial, copy);
   } catch (error) {
     rmSync(partial, { force: true });
@@ -100,6 +109,16 @@ function writeCopy(sqlite: Sqlite) {
     );
   }
   return copy;
+}
+
+/** SQLite leaves this out for a copy, which may become the only library. */
+function flush(file: string) {
+  const handle = openSync(file, "r+");
+  try {
+    fsyncSync(handle);
+  } finally {
+    closeSync(handle);
+  }
 }
 
 /** Moves the copy, which works on a full disk too. Needs the database closed. */
