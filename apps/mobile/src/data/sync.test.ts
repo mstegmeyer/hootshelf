@@ -18,6 +18,7 @@ import {
   logPageReached,
   logProgress,
   removeBooks,
+  removeProgress,
   retryStuck,
   returnLoan,
   setReadingStatus,
@@ -664,6 +665,63 @@ describe("a person made up before a failed pull", () => {
       })
       .run();
     await expectBothLoansToNina(h);
+  });
+});
+
+describe("removing a progress entry", () => {
+  const current = (h: Household, bookId: string) =>
+    getMyReading(h.db, h.admin.id, bookId)?.current;
+  const pagesOf = (h: Household, bookId: string) =>
+    current(h, bookId)?.entries.map((entry) => entry.page);
+
+  test("that saved the book's length keeps it for the entry logged after it", async () => {
+    const h = await setup();
+    const bookId = h.books.momo;
+    setReadingStatus(h.db, h.actor, {
+      bookId,
+      status: "reading",
+      date: "2026-11-10",
+    });
+    await expectSynced(h);
+    const progressId = logProgress(h.db, h.actor, {
+      bookId,
+      date: "2026-11-11",
+      time: 3_600_000,
+      duration: 36_000_000,
+    });
+    logProgress(h.db, h.actor, { bookId, date: "2026-11-12", time: 7_200_000 });
+    removeProgress(h.db, h.actor, { bookId, progressId });
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([]);
+    expect(getBook(h.db, bookId)?.duration).toBe(36_000_000);
+    expect(current(h, bookId)?.entries.map((entry) => entry.time)).toEqual([
+      7_200_000,
+    ]);
+  });
+
+  test("that saved the page count keeps it for a finish made after it", async () => {
+    const h = await setup();
+    const bookId = h.books.momo;
+    setReadingStatus(h.db, h.actor, {
+      bookId,
+      status: "reading",
+      date: "2026-11-10",
+    });
+    await expectSynced(h);
+    const progressId = logProgress(h.db, h.actor, {
+      bookId,
+      date: "2026-11-11",
+      page: 40,
+      pageCount: 300,
+    });
+    finishBook(h.db, h.actor, { bookId, date: "2026-11-12" });
+    removeProgress(h.db, h.actor, { bookId, progressId });
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([]);
+    expect(getBook(h.db, bookId)?.pageCount).toBe(300);
+    expect(pagesOf(h, bookId)).toEqual([300]);
   });
 });
 

@@ -593,16 +593,32 @@ const madeByWaitingFinish = (db: LocalDb, userId: string, progressId: string) =>
   ) !== null;
 
 /**
+ * Whether the change saves a page count or a length on the book that progress
+ * or a finish waiting after it may need.
+ */
+const savesNeededTotal = (db: LocalDb, made: Of<"progress">) =>
+  (made.intent.pageCount !== undefined || made.intent.duration !== undefined) &&
+  waiting(db).some(
+    (c) =>
+      (c.kind === "progress" || c.kind === "finish") &&
+      c.seq > made.seq &&
+      c.refs.bookId === made.refs.bookId &&
+      c.refs.progressId !== made.refs.progressId,
+  );
+
+/**
  * Whether forgetting the changes that make an entry takes it back without a
  * trace on the server: one of them adds it (by hand, or the reader's first
- * entry of the day), none was sent or tried, and nothing else builds on them.
+ * entry of the day), none was sent or tried, and nothing else builds on them
+ * or on a total they save.
  */
 function isOnlyHere(db: LocalDb, made: Of<"progress">[]) {
   const seqs = new Set(made.map((c) => c.seq));
   return (
     made.some((c) => c.refs.automatic !== true || c.refs.creates === true) &&
     made.every((c) => !c.sending && c.attempts === 0) &&
-    made.every((c) => dependants(db, c.seq).every((d) => seqs.has(d.seq)))
+    made.every((c) => dependants(db, c.seq).every((d) => seqs.has(d.seq))) &&
+    !made.some((c) => savesNeededTotal(db, c))
   );
 }
 
