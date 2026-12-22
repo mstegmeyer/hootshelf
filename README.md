@@ -102,6 +102,9 @@ Before you put your library into it, read
 [Installation](https://github.com/mstegmeyer/hootshelf/wiki/Installation) for
 where the files live, what to back up and how to update.
 
+Rather not run a server? A paid, hosted version may follow if enough people
+want one: [join the waiting list](https://stegmeyer.dev/en/hootshelf/#waitlist).
+
 ## Documentation
 
 The [wiki](https://github.com/mstegmeyer/hootshelf/wiki) covers setting up a
