@@ -7,6 +7,8 @@ import { contact, loan, type loanDirections } from "../../db/schema.ts";
 /** An existing person by id, or a new one by name. */
 export type ContactInput = { id: string } | { name: string };
 
+const foldedName = sql`fold(${contact.name})`;
+
 const notFound = () => new ApiError(404, "not_found", "Person not found");
 
 const activeLoans = (direction: (typeof loanDirections)[number]) =>
@@ -14,14 +16,9 @@ const activeLoans = (direction: (typeof loanDirections)[number]) =>
     Number,
   );
 
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
-/**
- * Everyone, by name, with how many active loans they have in each direction.
- * Sorted here because SQLite cannot fold accents; the list is never long.
- */
+/** Everyone, by name, with how many active loans they have in each direction. */
 export function listContacts(db: Db) {
-  const rows = db
+  return db
     .select({
       id: contact.id,
       name: contact.name,
@@ -31,10 +28,8 @@ export function listContacts(db: Db) {
     .from(contact)
     .leftJoin(loan, eq(loan.contactId, contact.id))
     .groupBy(contact.id)
+    .orderBy(foldedName, contact.id)
     .all();
-  return rows.sort(
-    (a, b) => compare(fold(a.name), fold(b.name)) || compare(a.id, b.id),
-  );
 }
 
 function assertExists(db: Db, id: string) {
@@ -65,15 +60,14 @@ function getContact(db: Db, id: string) {
 
 /**
  * The person who has this name, ignoring case and accents, as lending to a
- * name finds them. Compared here because SQLite cannot fold accents.
+ * name finds them.
  */
 export function contactNamed(db: Pick<Db, "select">, name: string) {
-  const folded = fold(name);
   return db
     .select({ id: contact.id, name: contact.name })
     .from(contact)
-    .all()
-    .find((c) => fold(c.name) === folded);
+    .where(eq(foldedName, fold(name)))
+    .get();
 }
 
 function assertNameFree(db: Db, name: string, id?: string) {
