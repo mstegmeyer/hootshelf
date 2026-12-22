@@ -24,6 +24,7 @@
     "@hono/zod-openapi": "1.6.4",
     "@hootshelf/core": "workspace:*",
     "@hootshelf/locales": "workspace:*",
+    "@hootshelf/queries": "workspace:*",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "26.6.12",
     "@xmldom/xmldom": "0.9.12",

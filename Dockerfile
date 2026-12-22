@@ -16,6 +16,7 @@ COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY packages/core/package.json packages/core/
 COPY packages/locales/package.json packages/locales/
+COPY packages/queries/package.json packages/queries/
 RUN pnpm install --frozen-lockfile
 COPY . .
 # Docker calls x64 amd64.

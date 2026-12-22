@@ -13,6 +13,7 @@
     "@expo-google-fonts/literata": "0.4.3",
     "@hootshelf/core": "workspace:*",
     "@hootshelf/locales": "workspace:*",
+    "@hootshelf/queries": "workspace:*",
     "@react-native-community/datetimepicker": "9.3.1",
     "@shopify/flash-list": "2.3.3",
     "@tanstack/react-query": "5.108.8",

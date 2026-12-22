@@ -12,6 +12,7 @@ on:
       - apps/mobile/**
       - packages/locales/**
       - packages/core/**
+      - packages/queries/**
       - patches/**
       - package.json
       - pnpm-lock.yaml
@@ -45,7 +46,7 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
-              apps/mobile packages/locales packages/core patches \
+              apps/mobile packages/locales packages/core packages/queries patches \
               package.json pnpm-lock.yaml .github/workflows/android.yml)
             [ -n "$changed" ] || exit 0
           fi

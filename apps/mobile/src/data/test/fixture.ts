@@ -881,7 +881,7 @@ const audioFixtures = decodeURIComponent(
  * Puts a folder of mp3 fixtures in the server's import folder and returns
  * the id of an upload of it.
  */
-async function stageAudiobook(
+export async function stageAudiobook(
   server: TestApp,
   api: Api,
   name: string,
