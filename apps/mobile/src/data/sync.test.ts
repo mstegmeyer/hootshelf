@@ -710,6 +710,55 @@ describe("a pull while changes wait", () => {
     await expectSynced(h);
   });
 
+  test("keeps a held loan to a new person when only the people changed", async () => {
+    const h = await setup();
+    const loanId = lendCopy(h.db, h.actor, {
+      copyId: h.copies.letters,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-20",
+    });
+    await ok(h.member.api.contacts.$post({ json: { name: "Tom" } }));
+    h.net.fault = (request) => (isQueued(request) ? 503 : undefined);
+
+    expect(await sync(h.db, h.server)).toEqual({ status: "held" });
+    expect(listContacts(h.db).map((c) => c.name)).toEqual([
+      "Lena",
+      "Nina",
+      "Tom",
+    ]);
+    expect(listLoans(h.db, "lent").items).toContainEqual(
+      expect.objectContaining({
+        id: loanId,
+        contact: expect.objectContaining({ name: "Nina" }),
+      }),
+    );
+  });
+
+  test("keeps a held finish on the last page when only progress changed", async () => {
+    const h = await setup();
+    const bookId = h.books.hobbit;
+    await ok(
+      h.member.api.reading.books[":bookId"].$put({
+        param: { bookId },
+        json: { status: "reading", date: "2026-11-10" },
+      }),
+    );
+    await expectSynced(h);
+    finishBook(h.db, h.actor, { bookId: h.books.dune, date: "2026-11-20" });
+    await ok(
+      h.member.api.reading.books[":bookId"].progress.$post({
+        param: { bookId },
+        json: { date: "2026-11-20", page: 50 },
+      }),
+    );
+    h.net.fault = (request) => (isQueued(request) ? 503 : undefined);
+
+    expect(await sync(h.db, h.server)).toEqual({ status: "held" });
+    expect(getMyReading(h.db, h.admin.id, h.books.dune)?.current).toEqual(
+      expect.objectContaining({ status: "read", page: 600 }),
+    );
+  });
+
   test("leaves a change that no longer fits for the server to judge", async () => {
     const h = await setup();
     h.net.fault = async (request) => {
