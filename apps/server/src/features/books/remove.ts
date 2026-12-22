@@ -73,6 +73,7 @@ export async function removeBooks(
   // whose files are gone, and report the first error at the end.
   const failures: unknown[] = [];
   const kept: string[] = [];
+  const inLibrary: string[] = [];
   for (const id of ids) {
     for (const file of files.filter((f) => f.bookId === id)) {
       try {
@@ -82,11 +83,13 @@ export async function removeBooks(
       }
     }
     try {
-      if ((await deleteBookIfUnreferenced(db, paths, id)).kept) kept.push(id);
+      const left = await deleteBookIfUnreferenced(db, paths, id);
+      if (left.kept) kept.push(id);
+      if (left.inLibrary) inLibrary.push(id);
     } catch (error) {
       failures.push(error);
     }
   }
   if (failures.length > 0) throw failures[0];
-  return { removed: requested - kept.length, kept };
+  return { removed: requested - kept.length, kept, inLibrary };
 }

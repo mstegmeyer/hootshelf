@@ -4119,7 +4119,7 @@
     },
     "/api/v1/books/remove": {
       "post": {
-        "description": "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds. With `only`, just those copies and files are removed; a book that has others by then stays in the library with them, listed in `kept` too.",
+        "description": "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds. With `only`, just those copies and files are removed; a book that has others by then stays in the library with them, listed in `kept` too. `inLibrary` lists the books of `kept` that still have a copy or a file, and not only histories.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4166,6 +4166,12 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "inLibrary": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
                     "kept": {
                       "items": {
                         "type": "string"
@@ -4176,7 +4182,7 @@
                       "type": "integer"
                     }
                   },
-                  "required": ["removed", "kept"],
+                  "required": ["removed", "kept", "inLibrary"],
                   "type": "object"
                 }
               }
@@ -4763,7 +4769,7 @@
     },
     "/api/v1/books/{id}/copies/{copyId}": {
       "delete": {
-        "description": "Refused with 409 `copy_lent` while the copy is lent out. Removing the last copy deletes the book unless a file (e-book or audiobook), reading or loan records refer to it; `bookKept` tells which happened.",
+        "description": "Refused with 409 `copy_lent` while the copy is lent out. Removing the last copy deletes the book unless a file (e-book or audiobook), reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file.",
         "parameters": [
           {
             "in": "path",
@@ -4788,11 +4794,14 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "bookInLibrary": {
+                      "type": "boolean"
+                    },
                     "bookKept": {
                       "type": "boolean"
                     }
                   },
-                  "required": ["bookKept"],
+                  "required": ["bookKept", "bookInLibrary"],
                   "type": "object"
                 }
               }
@@ -6289,7 +6298,7 @@
     },
     "/api/v1/files/{fileId}": {
       "delete": {
-        "description": "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened.",
+        "description": "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file.",
         "parameters": [
           {
             "in": "path",
@@ -6306,11 +6315,14 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "bookInLibrary": {
+                      "type": "boolean"
+                    },
                     "bookKept": {
                       "type": "boolean"
                     }
                   },
-                  "required": ["bookKept"],
+                  "required": ["bookKept", "bookInLibrary"],
                   "type": "object"
                 }
               }

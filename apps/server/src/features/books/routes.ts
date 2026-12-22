@@ -585,7 +585,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       tags: ["Books"],
       summary: "Remove several books from the library",
       description:
-        "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds. With `only`, just those copies and files are removed; a book that has others by then stays in the library with them, listed in `kept` too.",
+        "Removes every copy and every file (e-book or audiobook) of the books. A book that nobody has read or borrowed is deleted then; one with reading or loan records stays in those histories, listed in `kept`. `removed` counts the books deleted. A copy that is lent out gives 409 `copy_lent` with that book's id as `error.bookId`, and nothing is removed then. A book that does not exist (any more) counts as removed, so a request sent again after a lost answer succeeds. With `only`, just those copies and files are removed; a book that has others by then stays in the library with them, listed in `kept` too. `inLibrary` lists the books of `kept` that still have a copy or a file, and not only histories.",
       request: {
         body: {
           required: true,
@@ -613,6 +613,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
           z.object({
             removed: z.number().int(),
             kept: z.array(z.string()),
+            inLibrary: z.array(z.string()),
           }),
           "The books are removed",
         ),
@@ -879,10 +880,13 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       tags: ["Books"],
       summary: "Remove a copy",
       description:
-        "Refused with 409 `copy_lent` while the copy is lent out. Removing the last copy deletes the book unless a file (e-book or audiobook), reading or loan records refer to it; `bookKept` tells which happened.",
+        "Refused with 409 `copy_lent` while the copy is lent out. Removing the last copy deletes the book unless a file (e-book or audiobook), reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file.",
       request: { params: CopyParams },
       responses: {
-        200: json(z.object({ bookKept: z.boolean() }), "The copy is gone"),
+        200: json(
+          z.object({ bookKept: z.boolean(), bookInLibrary: z.boolean() }),
+          "The copy is gone",
+        ),
         ...errors,
       },
     }),

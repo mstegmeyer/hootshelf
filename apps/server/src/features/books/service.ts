@@ -1087,7 +1087,8 @@ export function updateCopy(
 
 /**
  * Removes a copy. When it was the book's last reference the book is deleted
- * too; `bookKept` tells whether it is still there.
+ * too; `bookKept` tells whether it is still there, `bookInLibrary` whether it
+ * still has a copy or a file.
  */
 export async function removeCopy(
   db: Db,
@@ -1095,7 +1096,7 @@ export async function removeCopy(
   bookId: string,
   copyId: string,
 ) {
-  const { kept, coverPath } = db.transaction((tx) => {
+  const { kept, inLibrary, coverPath } = db.transaction((tx) => {
     findCopy(tx, bookId, copyId);
     if (
       countRows(tx, loan, and(eq(loan.copyId, copyId), isNull(loan.endedOn)))
@@ -1106,7 +1107,7 @@ export async function removeCopy(
     return deleteUnreferencedBook(tx, bookId);
   });
   if (coverPath) await deleteCoverFiles(paths, coverPath);
-  return { bookKept: kept };
+  return { bookKept: kept, bookInLibrary: inLibrary };
 }
 
 /**
@@ -1121,13 +1122,9 @@ export function deleteUnreferencedBook(
   const referenced = (
     table: typeof copy | typeof bookFile | typeof reading | typeof loan,
   ) => countRows(tx, table, eq(table.bookId, bookId));
-  if (
-    referenced(copy) ||
-    referenced(bookFile) ||
-    referenced(reading) ||
-    referenced(loan)
-  ) {
-    return { kept: true as const, coverPath: null };
+  const inLibrary = referenced(copy) > 0 || referenced(bookFile) > 0;
+  if (inLibrary || referenced(reading) || referenced(loan)) {
+    return { kept: true as const, inLibrary, coverPath: null };
   }
   try {
     const deleted = tx
@@ -1135,10 +1132,14 @@ export function deleteUnreferencedBook(
       .where(eq(book.id, bookId))
       .returning({ coverPath: book.coverPath })
       .get();
-    return { kept: false as const, coverPath: deleted?.coverPath ?? null };
+    return {
+      kept: false as const,
+      inLibrary,
+      coverPath: deleted?.coverPath ?? null,
+    };
   } catch (error) {
     if (sqliteErrorCode(error) === "SQLITE_CONSTRAINT_FOREIGNKEY") {
-      return { kept: true as const, coverPath: null };
+      return { kept: true as const, inLibrary, coverPath: null };
     }
     throw error;
   }
@@ -1147,18 +1148,19 @@ export function deleteUnreferencedBook(
 /**
  * Deletes a book (with its ISBNs and cover) once nothing refers to it any
  * more: no copies, files, reading records or loan records. Call it after
- * removing any of those. Returns whether the book was kept.
+ * removing any of those. Returns whether the book was kept, and whether it is
+ * still in the library, with a copy or a file.
  */
 export async function deleteBookIfUnreferenced(
   db: Db,
   paths: Paths,
   bookId: string,
 ) {
-  const { kept, coverPath } = db.transaction((tx) =>
+  const { kept, inLibrary, coverPath } = db.transaction((tx) =>
     deleteUnreferencedBook(tx, bookId),
   );
   if (coverPath) await deleteCoverFiles(paths, coverPath);
-  return { kept };
+  return { kept, inLibrary };
 }
 
 /** Throws 404 `not_found` unless every one of `bookIds` is a book. */
