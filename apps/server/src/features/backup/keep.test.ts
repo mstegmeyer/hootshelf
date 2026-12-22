@@ -35,8 +35,12 @@ describe("backupsToKeep", () => {
 
   it("skips weeks and months without a backup", () => {
     expect(
-      kept(["2026-03-02", "2026-03-03", "2026-03-04", "2026-12-22"]),
-    ).toEqual(["2026-03-03", "2026-03-04", "2026-12-22"]);
+      kept(["2026-03-02", "2026-03-03", "2026-03-04", "2026-12-22"], {
+        daily: 1,
+        weekly: 4,
+        monthly: 6,
+      }),
+    ).toEqual(["2026-03-04", "2026-12-22"]);
   });
 
   it("keeps a week together over the new year", () => {
