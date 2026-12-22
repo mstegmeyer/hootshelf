@@ -306,12 +306,16 @@ export function ReaderPage() {
       : needsReading && readingQuery.data === undefined
         ? readingQuery.error
         : null;
+  // Known from before is not enough: the person may have read on elsewhere since.
   const readyToOpen = Boolean(
     info &&
       readingQuery.isFetched &&
       (openedFromStart ||
-        (posQuery.data !== undefined &&
-          (!needsReading || readingQuery.data !== undefined))),
+        (posQuery.isFetchedAfterMount &&
+          posQuery.data !== undefined &&
+          (!needsReading ||
+            (readingQuery.isFetchedAfterMount &&
+              readingQuery.data !== undefined)))),
   );
 
   if (info?.isProtected) {
