@@ -11,6 +11,7 @@ import { reportAdded } from "../books/added.ts";
 import { errorCode, useErrorMessage } from "../server/call.ts";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { Problem } from "../shell/problem.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { toOwnership } from "./destination.ts";
@@ -29,12 +30,13 @@ export function ConfirmToAddSheet() {
   const errorMessage = useErrorMessage();
   const [entry] = useState(() => getToAdd(localDb, Number(params.entry)));
   const [genreId, setGenreId] = useState<string | null>(null);
+  const close = useCloseWhileOpen();
   const flow = useAddBook({
     initial: entry ? toOwnership(entry.destination) : undefined,
     onAdded: (message) => {
       reportAdded(message);
       if (entry) removeToAdd(localDb, entry.seq);
-      router.back();
+      close();
     },
   });
   const lookup = useMutation({

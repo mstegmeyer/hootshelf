@@ -44,6 +44,7 @@ import {
   TextButton,
 } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { Problem } from "../shell/problem.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { Toolbar } from "../shell/toolbar";
@@ -131,11 +132,12 @@ function ShareContent({
   const [genreId, setGenreId] = useState<string | null>(null);
   const [offline, setOffline] = useState<OfflineIsbn>();
 
+  const close = useCloseWhileOpen(closeShare);
   const flow = useAddBook({
     initial: wantToRead,
     onAdded: (message) => {
       reportAdded(message);
-      closeShare();
+      close();
     },
   });
 
