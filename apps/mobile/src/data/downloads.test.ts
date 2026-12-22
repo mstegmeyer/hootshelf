@@ -791,12 +791,21 @@ describe("classifying download transfer errors", () => {
     ).toBe("refused");
     expect(
       classifyDownloadError(
-        new Error("Download failed with status 500"),
+        new Error("Download failed with status 403"),
         onUnauthorized,
       ),
     ).toBe("refused");
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
+
+  test.each([500, 502, 503, 408, 429])(
+    "returns unreachable on a passing HTTP %i, which keeps the tracks fetched",
+    (status) => {
+      expect(
+        classifyDownloadError(new Error(`status ${status}`), vi.fn()),
+      ).toBe("unreachable");
+    },
+  );
 
   test("returns unreachable on network errors without a status", () => {
     const onUnauthorized = vi.fn();
