@@ -49,12 +49,13 @@ class FakeAudio extends EventTarget {
   }
 }
 
-/** The place as the server keeps it, with a revision that grows with each save. */
+/** The place as the server keeps it: the one reached last, with a revision that grows with each change. */
 function fakeServer() {
   type Place = { locator: string; reachedAt: number; revision: number };
   let place: Place | null = null;
   let revision = 0;
   const store = (locator: string, reachedAt = Date.now()) => {
+    if (place && reachedAt < place.reachedAt) return place;
     revision += 1;
     place = { locator, reachedAt, revision };
     return place;
@@ -389,6 +390,22 @@ describe("pausing", () => {
     expect(audio.play).toHaveBeenCalledOnce();
     await player.flush();
     expect(savedPlaces()).toEqual([20_000]);
+  });
+
+  it("plays on at a newer place also when its own save arrives late", async () => {
+    const { audio, calls, player, openAndLoad, listenElsewhere } = setup();
+    calls.savePlace.mockResolvedValueOnce(undefined);
+    await openAndLoad();
+    audio.reaches(20_000);
+    player.pause();
+    await vi.advanceTimersByTimeAsync(minute);
+    listenElsewhere(90_000);
+    await player.flush();
+
+    player.play();
+    await settled();
+
+    expect(player.time.get()).toBe(90_000);
   });
 
   it("waits only shortly for the server to name a newer place", async () => {
