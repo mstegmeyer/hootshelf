@@ -6,6 +6,7 @@ import {
   withXcodeProject,
   type XcodeProject,
 } from "expo/config-plugins";
+import { appTarget, setBuildSettings } from "./extension-target.ts";
 
 const shareExtensionName = "HootshelfShare";
 
@@ -72,15 +73,7 @@ export function addShareExtension(
 ) {
   if (project.pbxTargetByName(shareExtensionName)) return;
 
-  // Without an app target first, the extension would be built into nothing.
-  const [first] = project.getFirstProject().firstProject.targets;
-  const productType =
-    first && project.pbxNativeTargetSection()[first.value]?.productType;
-  if (productType !== '"com.apple.product-type.application"') {
-    throw new Error(
-      "withShareExtensionIOS: the Xcode project's first target is not an app.",
-    );
-  }
+  const app = appTarget(project, shareExtensionName);
 
   const pbxGroup = project.addPbxGroup(
     [...sources, "Info.plist"],
@@ -99,7 +92,7 @@ export function addShareExtension(
   const objects = project.hash.project.objects;
   objects.PBXTargetDependency ??= {};
   objects.PBXContainerItemProxy ??= {};
-  project.addTargetDependency(first.value, [target.uuid]);
+  project.addTargetDependency(app, [target.uuid]);
   project.addBuildPhase(
     ["ShareViewController.swift"],
     "PBXSourcesBuildPhase",
@@ -113,40 +106,20 @@ export function addShareExtension(
     target.uuid,
   );
 
-  const configurations = project.pbxXCBuildConfigurationSection();
-  const configList =
-    project.pbxXCConfigurationList()[
-      target.pbxNativeTarget.buildConfigurationList
-    ];
-  if (!configList?.buildConfigurations?.length) {
-    throw new Error(
-      `withShareExtensionIOS: ${shareExtensionName} has no build configurations.`,
-    );
-  }
-  for (const { value } of configList.buildConfigurations as {
-    value: string;
-  }[]) {
-    const entry = configurations[value];
-    if (!entry?.buildSettings) {
-      throw new Error(
-        `withShareExtensionIOS: build configuration ${value} has no settings.`,
-      );
-    }
-    Object.assign(entry.buildSettings, {
-      INFOPLIST_FILE: `"${shareExtensionName}/Info.plist"`,
-      PRODUCT_BUNDLE_IDENTIFIER: `"${bundleId}"`,
-      MARKETING_VERSION: `"${version}"`,
-      CURRENT_PROJECT_VERSION: `"${buildNumber}"`,
-      SWIFT_VERSION: "5.0",
-      TARGETED_DEVICE_FAMILY: '"1,2"',
-      IPHONEOS_DEPLOYMENT_TARGET: "15.1",
-      GENERATE_INFOPLIST_FILE: "NO",
-      SKIP_INSTALL: "YES",
-      APPLICATION_EXTENSION_API_ONLY: "YES",
-      CODE_SIGN_STYLE: "Automatic",
-      ...(teamId ? { DEVELOPMENT_TEAM: teamId } : {}),
-    });
-  }
+  setBuildSettings(project, shareExtensionName, target, {
+    INFOPLIST_FILE: `"${shareExtensionName}/Info.plist"`,
+    PRODUCT_BUNDLE_IDENTIFIER: `"${bundleId}"`,
+    MARKETING_VERSION: `"${version}"`,
+    CURRENT_PROJECT_VERSION: `"${buildNumber}"`,
+    SWIFT_VERSION: "5.0",
+    TARGETED_DEVICE_FAMILY: '"1,2"',
+    IPHONEOS_DEPLOYMENT_TARGET: "15.1",
+    GENERATE_INFOPLIST_FILE: "NO",
+    SKIP_INSTALL: "YES",
+    APPLICATION_EXTENSION_API_ONLY: "YES",
+    CODE_SIGN_STYLE: "Automatic",
+    ...(teamId ? { DEVELOPMENT_TEAM: teamId } : {}),
+  });
 }
 
 /**
