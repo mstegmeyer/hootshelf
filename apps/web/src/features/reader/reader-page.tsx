@@ -69,6 +69,7 @@ export function ReaderPage() {
   // Read once and dropped from the address: a reload must reopen at the place
   // reached, not at the beginning again.
   const openedFromStart = useRef(fromStart).current;
+  const startsOver = useRef(Boolean(fromStart));
   useEffect(() => {
     if (!fromStart) return;
     void navigate({
@@ -237,7 +238,9 @@ export function ReaderPage() {
   const handleRelocate = useCallback(
     (next: ReaderPlace) => {
       setPlace(next);
-      if (!next.moved) return;
+      // The beginning replaces the old place, or a reload would reopen there.
+      if (!next.moved && !startsOver.current) return;
+      startsOver.current = false;
 
       pendingPosition.current = {
         locator: next.locator,
@@ -275,7 +278,7 @@ export function ReaderPage() {
     }
   };
 
-  if (infoQuery.isError) {
+  if (infoQuery.isError && !infoQuery.data) {
     const notFound =
       infoQuery.error instanceof ApiError && infoQuery.error.status === 404;
     return (
@@ -306,12 +309,16 @@ export function ReaderPage() {
       : needsReading && readingQuery.data === undefined
         ? readingQuery.error
         : null;
+  // Known from before is not enough: the person may have read on elsewhere since.
   const readyToOpen = Boolean(
     info &&
       readingQuery.isFetched &&
       (openedFromStart ||
-        (posQuery.data !== undefined &&
-          (!needsReading || readingQuery.data !== undefined))),
+        (posQuery.isFetchedAfterMount &&
+          posQuery.data !== undefined &&
+          (!needsReading ||
+            (readingQuery.isFetchedAfterMount &&
+              readingQuery.data !== undefined)))),
   );
 
   if (info?.isProtected) {

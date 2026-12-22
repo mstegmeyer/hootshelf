@@ -18,7 +18,7 @@ export type ReaderPlace = {
   start: number;
   end: number;
   progression: number;
-  /** False for the initial placement when opening; true once the reader moves. */
+  /** False when opening and when the pages are only laid out again, such as for a new window size. */
   moved: boolean;
 };
 
@@ -258,7 +258,8 @@ export function FoliateEngine({
             start: range.start,
             end: range.end,
             progression: range.progression,
-            moved: initialized,
+            // foliate-js calls it "anchor" when it only lays the pages out again.
+            moved: initialized && detail.reason !== "anchor",
           });
         };
 

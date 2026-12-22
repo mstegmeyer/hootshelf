@@ -123,12 +123,23 @@ async function bookBeingRead(page: Page) {
   return { fileId: updated.files[0]?.id ?? "" };
 }
 
+/** Saves a place the way another device does. */
+async function readElsewhere(page: Page, fileId: string, fraction: number) {
+  const save = await page.request.put(`/api/v1/reading/positions/${fileId}`, {
+    data: { locator: "unknown", fraction, reachedAt: Date.now() },
+  });
+  expect(save.status()).toBe(200);
+}
+
 test("a reload keeps the place in a book opened from the beginning", async ({
   page,
 }) => {
   const { fileId } = await bookBeingRead(page);
+  await readElsewhere(page, fileId, 0.67);
   await page.goto(`/read/${fileId}?fromStart=true`);
   const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText("Page 1 of 100");
+  await page.reload();
   await expect(progress).toHaveText("Page 1 of 100");
 
   const saved = page.waitForResponse(
@@ -150,10 +161,7 @@ test("a place that cannot be loaded is not replaced by page 1", async ({
   page,
 }) => {
   const { fileId } = await bookBeingRead(page);
-  const save = await page.request.put(`/api/v1/reading/positions/${fileId}`, {
-    data: { locator: "unknown", fraction: 0.67, reachedAt: Date.now() },
-  });
-  expect(save.status()).toBe(200);
+  await readElsewhere(page, fileId, 0.67);
   const place = `**/api/v1/reading/positions/${fileId}`;
   await page.route(place, (route) => route.fulfill({ status: 503 }));
 
@@ -168,6 +176,71 @@ test("a place that cannot be loaded is not replaced by page 1", async ({
   await expect(page.getByTestId("reader-progress")).toHaveText(
     /^Page [6-9]\d of 100$/,
   );
+});
+
+test("Continue opens at the place reached on another device meanwhile", async ({
+  page,
+}) => {
+  const { fileId } = await bookBeingRead(page);
+  await readElsewhere(page, fileId, 0.1);
+  await page.goto(`/read/${fileId}`);
+  const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText(/^Page 1?\d of 100$/);
+  await page.getByRole("button", { name: "Back" }).click();
+  const open = page.getByRole("button", { name: "Continue" });
+  await expect(open).toBeVisible();
+
+  await readElsewhere(page, fileId, 0.67);
+  await open.click();
+  await expect(progress).toHaveText(/^Page [6-9]\d of 100$/);
+});
+
+test("a new window size is not saved as a new place", async ({ page }) => {
+  const { fileId } = await bookBeingRead(page);
+  await readElsewhere(page, fileId, 0.34);
+  let saves = 0;
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().endsWith(fileId)) saves++;
+  });
+  await page.goto(`/read/${fileId}`);
+  await expect(page.getByTestId("reader-progress")).toHaveText(
+    /^Page 3\d of 100$/,
+  );
+
+  await page.setViewportSize({ width: 600, height: 500 });
+  // The book is laid out again in the next frame.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  // Leaving the book sends what is not saved yet.
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/books\//);
+  expect(saves).toBe(0);
+});
+
+test("a request that fails in the background leaves the book open", async ({
+  page,
+}) => {
+  const { fileId } = await bookBeingRead(page);
+  await page.goto(`/read/${fileId}`);
+  const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText("Page 1 of 100");
+
+  const info = `**/api/v1/files/${fileId}/info`;
+  await page.route(info, (route) => route.fulfill({ status: 429 }));
+  const failed = page.waitForResponse(info);
+  // Coming back to the tab asks the server again.
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+  await failed;
+
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(progress).not.toHaveText("Page 1 of 100");
 });
 
 test("opening a position saved through the API with a Readium locator", async ({
