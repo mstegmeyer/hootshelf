@@ -1,7 +1,10 @@
-import { asc, isNotNull } from "drizzle-orm";
+import * as queries from "@hootshelf/queries";
+import { isNotNull } from "drizzle-orm";
 import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
 import { copy, type LocalDb, location } from "./schema.ts";
+
+export { pathsOf } from "@hootshelf/queries";
 
 type Api = ReturnType<typeof createApi>;
 export type LocationNode = InferResponseType<
@@ -9,46 +12,16 @@ export type LocationNode = InferResponseType<
   200
 >["items"][number];
 
-type LocationRow = typeof location.$inferSelect;
+export const loadLocations = (db: LocalDb) =>
+  queries.loadLocations(db, { location });
 
-export function loadLocations(db: LocalDb) {
-  return db
-    .select()
-    .from(location)
-    .orderBy(asc(location.position), asc(location.name))
-    .all();
-}
-
-/** Full paths of every location, keyed by id. */
-export function pathsOf(rows: LocationRow[]) {
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const paths = new Map<string, string[]>();
-  const pathOf = (row: LocationRow): string[] => {
-    const known = paths.get(row.id);
-    if (known) return known;
-    const parent = row.parentId ? byId.get(row.parentId) : undefined;
-    const path = [...(parent ? pathOf(parent) : []), row.name];
-    paths.set(row.id, path);
-    return path;
-  };
-  for (const row of rows) pathOf(row);
-  return paths;
-}
-
-/** The location and every location inside it, at any depth. */
-export function withDescendants(rows: LocationRow[], id: string) {
-  const ids = [id];
-  for (let i = 0; i < ids.length; i++) {
-    for (const row of rows) if (row.parentId === ids[i]) ids.push(row.id);
-  }
-  return ids;
-}
+type LocationRow = ReturnType<typeof loadLocations>[number];
 
 /** Every location in depth-first order with the books in it, as `GET /locations`. */
 export function listLocations(db: LocalDb): LocationNode[] {
   const rows = loadLocations(db);
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const paths = pathsOf(rows);
+  const paths = queries.pathsOf(rows);
 
   const books = new Map<string, Set<string>>();
   const placed = db

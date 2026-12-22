@@ -1,81 +1,21 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import { countRows, type Db, type DbOrTx } from "../../db/client.ts";
-import { book, contact, copy, loan, location } from "../../db/schema.ts";
-import {
-  locationPaths,
-  locationWithDescendants,
-} from "../locations/service.ts";
+import { book, copy, loan, location } from "../../db/schema.ts";
+import { locationWithDescendants } from "../locations/service.ts";
 import { deleteCoverFiles } from "./covers.ts";
 import { bookNotFound } from "./find.ts";
 import {
   assertBooksExist,
   assertLocationExists,
-  type BookFormat,
   type CopyInput,
   deleteUnreferencedBook,
   unique,
 } from "./service.ts";
 
 const copyNotFound = () => new ApiError(404, "not_found", "Copy not found");
-
-export const isActiveLend = and(
-  eq(loan.direction, "lent"),
-  isNull(loan.endedOn),
-);
-
-/** The books' copies as the API shows them, by book: where each is and who has it. */
-export function copyDetails(db: Db, bookIds: string[]) {
-  const copies = copiesWithLoans(db, bookIds);
-  const paths = locationPaths(db);
-  const byBook = new Map(bookIds.map((id) => [id, [] as CopyDetail[]]));
-  for (const c of copies) {
-    byBook.get(c.bookId)?.push({
-      id: c.id,
-      format: c.format,
-      note: c.note,
-      location: c.locationId
-        ? { id: c.locationId, path: paths.get(c.locationId) ?? [] }
-        : null,
-      loan:
-        c.contactName !== null && c.lentSince !== null
-          ? { contactName: c.contactName, startedOn: c.lentSince }
-          : null,
-    });
-  }
-  return byBook;
-}
-
-type CopyDetail = {
-  id: string;
-  format: BookFormat | null;
-  note: string | null;
-  location: { id: string; path: string[] } | null;
-  loan: { contactName: string; startedOn: string } | null;
-};
-
-export function copiesWithLoans(db: Db, bookIds: string[]) {
-  if (bookIds.length === 0) return [];
-  return db
-    .select({
-      id: copy.id,
-      bookId: copy.bookId,
-      locationId: copy.locationId,
-      format: copy.format,
-      note: copy.note,
-      createdAt: copy.createdAt,
-      contactName: contact.name,
-      lentSince: loan.startedOn,
-    })
-    .from(copy)
-    .leftJoin(loan, and(eq(loan.copyId, copy.id), isActiveLend))
-    .leftJoin(contact, eq(contact.id, loan.contactId))
-    .where(inArray(copy.bookId, bookIds))
-    .orderBy(asc(copy.createdAt), asc(copy.id))
-    .all();
-}
 
 export function addCopy(
   db: Db,

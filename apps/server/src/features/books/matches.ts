@@ -1,4 +1,5 @@
 import { fold } from "@hootshelf/core";
+import { copyDetails } from "@hootshelf/queries";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import {
@@ -9,8 +10,8 @@ import {
   loan,
   reading,
 } from "../../db/schema.ts";
-import { copyDetails } from "./copies.ts";
 import { coverUrls } from "./covers.ts";
+import { librarySource } from "./library.ts";
 import { guessSortKey } from "./sort-key.ts";
 
 /** What a lookup found, as compared with the books the library has. */
@@ -147,7 +148,7 @@ function describeMatches(
     .where(and(eq(reading.userId, userId), inArray(reading.bookId, ids)))
     .orderBy(desc(reading.createdAt), desc(reading.id))
     .all();
-  const copies = copyDetails(db, ids);
+  const copies = copyDetails(db, librarySource, ids);
 
   return ids.flatMap((id) => {
     const b = books.find((row) => row.id === id);
