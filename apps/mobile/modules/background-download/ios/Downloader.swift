@@ -100,22 +100,24 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
       self.session.getAllTasks { tasks in
         self.state.async {
           guard self.jobs[id] === job else { return }
-          var running: [String: URLSessionTask] = [:]
+          let plan = planDownload(
+            job: id,
+            destinations: requests.map(\.destination.path),
+            tasks: tasks.compactMap(Self.sessionTask)
+          )
           for task in tasks {
-            guard let description = Self.describe(task), description.id == id else { continue }
-            if task.state == .running || task.state == .suspended {
-              running[description.destination.path] = task
-            }
-          }
-          for request in requests {
-            if let task = running.removeValue(forKey: request.destination.path) {
+            if let index = plan.keep[task.taskIdentifier] {
               job.items[task.taskIdentifier] = Item(
                 task: task,
-                destination: request.destination,
+                destination: requests[index].destination,
                 written: Double(task.countOfBytesReceived)
               )
-              continue
+            } else if plan.cancel.contains(task.taskIdentifier) {
+              task.cancel()
             }
+          }
+          for index in plan.start {
+            let request = requests[index]
             var urlRequest = URLRequest(url: request.url)
             urlRequest.allowsCellularAccess = cellular
             for (name, value) in headers {
@@ -125,10 +127,6 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
             task.taskDescription = "\(id)\n\(request.destination.path)"
             job.items[task.taskIdentifier] = Item(task: task, destination: request.destination, written: 0)
             task.resume()
-          }
-          // Left from an earlier launch for files no longer asked for.
-          for task in running.values {
-            task.cancel()
           }
           if job.items.isEmpty {
             self.finish(job, failure: nil)
@@ -195,6 +193,16 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
       return nil
     }
     return (String(parts[0]), URL(fileURLWithPath: String(parts[1])))
+  }
+
+  private static func sessionTask(_ task: URLSessionTask) -> SessionTask? {
+    guard let description = describe(task) else { return nil }
+    return SessionTask(
+      id: task.taskIdentifier,
+      job: description.id,
+      destination: description.destination.path,
+      state: task.state
+    )
   }
 
   /// Answers the job's waiters and forgets it; a failure stops what is left of it.

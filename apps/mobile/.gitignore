@@ -5,6 +5,9 @@
 # Gradle output of a local module's Android side.
 /modules/*/android/build/
 
+# `swift test` output of a local module.
+/modules/*/.build/
+
 .expo/
 expo-env.d.ts
 dist/

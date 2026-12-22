@@ -1,0 +1,63 @@
+import XCTest
+
+@testable import BackgroundDownload
+
+final class DownloadPlanTests: XCTestCase {
+  private let tracks = ["/part/0.mp3", "/part/1.mp3", "/part/2.mp3"]
+
+  private func task(
+    _ id: Int,
+    _ destination: String,
+    job: String = "book",
+    state: URLSessionTask.State = .running
+  ) -> SessionTask {
+    SessionTask(id: id, job: job, destination: destination, state: state)
+  }
+
+  private func plan(_ tasks: [SessionTask]) -> DownloadPlan {
+    planDownload(job: "book", destinations: tracks, tasks: tasks)
+  }
+
+  func testStartsEveryFileWhenNothingRuns() {
+    XCTAssertEqual(plan([]), DownloadPlan(start: [0, 1, 2]))
+  }
+
+  func testKeepsEveryTaskWhenAllRun() {
+    XCTAssertEqual(
+      plan([task(13, tracks[2]), task(11, tracks[0]), task(12, tracks[1])]),
+      DownloadPlan(keep: [11: 0, 12: 1, 13: 2])
+    )
+  }
+
+  func testStartsOnlyTheMissingFile() {
+    XCTAssertEqual(
+      plan([task(11, tracks[0]), task(13, tracks[2])]),
+      DownloadPlan(keep: [11: 0, 13: 2], start: [1])
+    )
+  }
+
+  func testCancelsATaskForAFileNoLongerAskedFor() {
+    XCTAssertEqual(
+      plan([task(11, tracks[0]), task(12, tracks[1]), task(13, tracks[2]), task(14, "/part/3.mp3")]),
+      DownloadPlan(keep: [11: 0, 12: 1, 13: 2], cancel: [14])
+    )
+  }
+
+  func testLeavesTheTasksOfOtherJobsAlone() {
+    XCTAssertEqual(
+      plan([task(21, tracks[0], job: "other"), task(22, "/other/0.mp3", job: "other")]),
+      DownloadPlan(start: [0, 1, 2])
+    )
+  }
+
+  func testKeepsASuspendedTaskButNotAnEndedOne() {
+    XCTAssertEqual(
+      plan([
+        task(11, tracks[0], state: .suspended),
+        task(12, tracks[1], state: .canceling),
+        task(13, tracks[2], state: .completed),
+      ]),
+      DownloadPlan(keep: [11: 0], start: [1, 2])
+    )
+  }
+}
