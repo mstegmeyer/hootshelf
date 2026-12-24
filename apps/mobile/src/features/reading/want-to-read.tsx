@@ -115,6 +115,8 @@ export function WantSection({ reach }: { reach: "within" | "wishlist" }) {
     (total > 0 || link?.token) && (
       <Pressable
         accessibilityRole="button"
+        // Or VoiceOver puts the symbol's own name in front.
+        accessibilityLabel={tWishlist("share")}
         onPress={() => router.push("/share-wishlist")}
         style={({ pressed }) => [styles.share, pressed && styles.pressed]}
       >

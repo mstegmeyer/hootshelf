@@ -237,7 +237,11 @@ function WishCard({
         )}
         {mark === "mine" && (
           <View style={styles.state}>
-            <View style={[styles.mine, styles.chipBox]}>
+            <View
+              accessible
+              accessibilityLabel={t("mark.mine")}
+              style={[styles.mine, styles.chipBox]}
+            >
               <PlatformSymbol
                 name="checkmark"
                 size={12}
