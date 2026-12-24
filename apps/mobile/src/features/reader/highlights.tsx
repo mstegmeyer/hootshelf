@@ -81,8 +81,13 @@ export function useReaderHighlights(
     );
     if (!plan) return;
     const note = selection.action === "note";
+    if (plan.kind === "tooLong") {
+      const message = t(plan.what === "notes" ? "notesTooLong" : "tooLong");
+      show(message, { label: message, onPress: () => {} });
+      return;
+    }
     if (plan.kind === "same") {
-      if (note) router.push(openHighlight(plan.mark.id, true));
+      router.push(openHighlight(plan.mark.id, note));
       return;
     }
     const id = saveMark({
