@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><version>1.1</version><numberOfRecords>5</numberOfRecords><records><record><recordSchema>MARC21-xml</recordSchema><recordPacking>xml</recordPacking><recordData><record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+    <leader>00000nam a2200000 c 4500</leader>
+    <controlfield tag="001">1426290004</controlfield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">9783725596720</subfield>
+      <subfield code="c">: CHF 78.00 (freier Preis)</subfield>
+    </datafield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">3725596727</subfield>
+    </datafield>
+    <datafield tag="041" ind1=" " ind2=" ">
+      <subfield code="a">fre</subfield>
+    </datafield>
+    <datafield tag="100" ind1="1" ind2=" ">
+      <subfield code="8">1\p</subfield>
+      <subfield code="a">Anthonioz, Lorène</subfield>
+      <subfield code="e">Verfasser</subfield>
+      <subfield code="4">aut</subfield>
+    </datafield>
+    <datafield tag="245" ind1="1" ind2="0">
+      <subfield code="a">&#152;La&#156; gestation pour autrui</subfield>
+      <subfield code="b">D'une analyse de droit comparé à l'examen de solutions transnationales</subfield>
+      <subfield code="c">Lorène Anthonioz</subfield>
+    </datafield>
+    <datafield tag="264" ind1=" " ind2="1">
+      <subfield code="a">[S.l.] @</subfield>
+      <subfield code="b">Schulthess Juristische Medien</subfield>
+      <subfield code="c">2027</subfield>
+    </datafield>
+    <datafield tag="300" ind1=" " ind2=" ">
+      <subfield code="a">800 Seiten</subfield>
+      <subfield code="c">22.5 cm</subfield>
+    </datafield>
+  </record></recordData><recordPosition>1</recordPosition></record><record><recordSchema>MARC21-xml</recordSchema><recordPacking>xml</recordPacking><recordData><record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+    <leader>00000nam a22000008c 4500</leader>
+    <controlfield tag="001">1426688210</controlfield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">9783942999199</subfield>
+      <subfield code="c">: EUR 19.90 (DE), EUR 20.50 (AT)</subfield>
+    </datafield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">3942999196</subfield>
+    </datafield>
+    <datafield tag="041" ind1=" " ind2=" ">
+      <subfield code="a">fre</subfield>
+      <subfield code="h">ger</subfield>
+    </datafield>
+    <datafield tag="100" ind1="1" ind2=" ">
+      <subfield code="8">1\p</subfield>
+      <subfield code="a">Wilkens, Horst</subfield>
+      <subfield code="d">1939-</subfield>
+      <subfield code="e">Verfasser</subfield>
+      <subfield code="4">aut</subfield>
+    </datafield>
+    <datafield tag="245" ind1="1" ind2="0">
+      <subfield code="a">Lanzarote - Crabes aveugles, huppes et volcans</subfield>
+      <subfield code="b">Là où la vie rencontre la lave: découvrez la nature d’une île volcanique unique</subfield>
+      <subfield code="c">Horst Wilkens, Ulrike Strecker</subfield>
+    </datafield>
+    <datafield tag="264" ind1=" " ind2="1">
+      <subfield code="a">Hamburg</subfield>
+      <subfield code="b">NATURALANZA</subfield>
+      <subfield code="c">2027</subfield>
+    </datafield>
+    <datafield tag="300" ind1=" " ind2=" ">
+      <subfield code="a">128 Seiten</subfield>
+      <subfield code="b">Plus de 200 photos et illustrations en couleur.</subfield>
+      <subfield code="c">21 cm, 277 g</subfield>
+    </datafield>
+    <datafield tag="700" ind1="1" ind2=" ">
+      <subfield code="8">2\p</subfield>
+      <subfield code="a">Strecker, Ulrike</subfield>
+      <subfield code="e">Verfasser</subfield>
+      <subfield code="4">aut</subfield>
+    </datafield>
+  </record></recordData><recordPosition>2</recordPosition></record><record><recordSchema>MARC21-xml</recordSchema><recordPacking>xml</recordPacking><recordData><record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+    <leader>00000nam a22000008c 4500</leader>
+    <controlfield tag="001">1395285136</controlfield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">9783453324473</subfield>
+      <subfield code="c">Broschur : EUR 14.00 (DE), EUR 14.40 (AT), CHF 19.98, CHF 20.50 (freier Preis)</subfield>
+    </datafield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">3453324471</subfield>
+    </datafield>
+    <datafield tag="041" ind1=" " ind2=" ">
+      <subfield code="a">ger</subfield>
+      <subfield code="h">eng</subfield>
+    </datafield>
+    <datafield tag="100" ind1="1" ind2=" ">
+      <subfield code="8">2\p</subfield>
+      <subfield code="a">Herbert, Frank</subfield>
+      <subfield code="d">1920-1986</subfield>
+      <subfield code="e">Verfasser</subfield>
+      <subfield code="4">aut</subfield>
+    </datafield>
+    <datafield tag="245" ind1="1" ind2="0">
+      <subfield code="a">Dune – Der Herr des Wüstenplaneten</subfield>
+      <subfield code="b">Roman</subfield>
+      <subfield code="c">Frank Herbert</subfield>
+    </datafield>
+    <datafield tag="264" ind1=" " ind2="1">
+      <subfield code="a">München</subfield>
+      <subfield code="b">Heyne</subfield>
+      <subfield code="c">2026</subfield>
+    </datafield>
+    <datafield tag="300" ind1=" " ind2=" ">
+      <subfield code="a">336 Seiten</subfield>
+      <subfield code="c">18.8 cm, 277 g</subfield>
+    </datafield>
+    <datafield tag="700" ind1="1" ind2=" ">
+      <subfield code="8">3\p</subfield>
+      <subfield code="a">Schmidt, Jakob</subfield>
+      <subfield code="d">1978-</subfield>
+      <subfield code="e">Übersetzer</subfield>
+      <subfield code="4">trl</subfield>
+    </datafield>
+  </record></recordData><recordPosition>26</recordPosition></record><record><recordSchema>MARC21-xml</recordSchema><recordPacking>xml</recordPacking><recordData><record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+    <leader>00000nam a22000008c 4500</leader>
+    <controlfield tag="001">1420408623</controlfield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">9783692581262</subfield>
+      <subfield code="c">: EUR 29.80 (DE), EUR 30.60 (AT)</subfield>
+    </datafield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">3692581262</subfield>
+    </datafield>
+    <datafield tag="041" ind1=" " ind2=" ">
+      <subfield code="a">ger</subfield>
+    </datafield>
+    <datafield tag="100" ind1="1" ind2=" ">
+      <subfield code="8">1\p</subfield>
+      <subfield code="a">Herbert, Brian</subfield>
+      <subfield code="d">1947-</subfield>
+      <subfield code="e">Verfasser</subfield>
+      <subfield code="4">aut</subfield>
+    </datafield>
+    <datafield tag="245" ind1="1" ind2="0">
+      <subfield code="a">Dune Messiah – Die Graphic Novel. Band 01</subfield>
+      <subfield code="c">Brian Herbert, Kevin J Anderson</subfield>
+    </datafield>
+    <datafield tag="264" ind1=" " ind2="1">
+      <subfield code="a">Bielefeld</subfield>
+      <subfield code="b">Splitter-Verlag</subfield>
+      <subfield code="c">2026</subfield>
+    </datafield>
+    <datafield tag="300" ind1=" " ind2=" ">
+      <subfield code="a">128 Seiten</subfield>
+      <subfield code="b">komplett farbiges Comicalbum</subfield>
+      <subfield code="c">28 cm</subfield>
+    </datafield>
+    <datafield tag="700" ind1="1" ind2=" ">
+      <subfield code="8">2\p</subfield>
+      <subfield code="a">Anderson, Kevin J.</subfield>
+      <subfield code="d">1962-</subfield>
+      <subfield code="e">Verfasser</subfield>
+      <subfield code="4">aut</subfield>
+    </datafield>
+    <datafield tag="700" ind1="1" ind2=" ">
+      <subfield code="8">3\p</subfield>
+      <subfield code="a">Shelfer, Michael</subfield>
+      <subfield code="d">1981-</subfield>
+      <subfield code="e">Illustrator</subfield>
+      <subfield code="4">ill</subfield>
+    </datafield>
+    <datafield tag="700" ind1="1" ind2=" ">
+      <subfield code="8">4\p</subfield>
+      <subfield code="a">Aust, Katrin</subfield>
+      <subfield code="e">Übersetzer</subfield>
+      <subfield code="4">trl</subfield>
+    </datafield>
+  </record></recordData><recordPosition>29</recordPosition></record><record><recordSchema>MARC21-xml</recordSchema><recordPacking>xml</recordPacking><recordData><record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+    <leader>00000nam a22000008c 4500</leader>
+    <controlfield tag="001">1389405621</controlfield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">9782322616435</subfield>
+      <subfield code="c">Paperback : EUR 11.70 (DE) (freier Preis), EUR 12.10 (AT) (freier Preis)</subfield>
+    </datafield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">2322616435</subfield>
+    </datafield>
+    <datafield tag="041" ind1=" " ind2=" ">
+      <subfield code="a">fre</subfield>
+    </datafield>
+    <datafield tag="100" ind1="1" ind2=" ">
+      <subfield code="8">1\p</subfield>
+      <subfield code="a">Ashdown, Beth</subfield>
+      <subfield code="e">Verfasser</subfield>
+      <subfield code="4">aut</subfield>
+    </datafield>
+    <datafield tag="245" ind1="1" ind2="0">
+      <subfield code="a">&#152;Les&#156; Soeurs de la Dune</subfield>
+      <subfield code="b">Un lieu face a l ocean. Trois femmes, deux epoques. Une histoire sur ce que l on accompagne jusqu au bout.</subfield>
+      <subfield code="c">Beth Ashdown</subfield>
+    </datafield>
+    <datafield tag="264" ind1=" " ind2="1">
+      <subfield code="a">Hamburg</subfield>
+      <subfield code="b">BoD – Books on Demand – Frankreich</subfield>
+      <subfield code="c">2026</subfield>
+    </datafield>
+    <datafield tag="300" ind1=" " ind2=" ">
+      <subfield code="a">250 Seiten</subfield>
+      <subfield code="c">21.5 cm, 343 g</subfield>
+    </datafield>
+    <datafield tag="700" ind1="1" ind2=" ">
+      <subfield code="8">2\p</subfield>
+      <subfield code="a">MCP, Éditions</subfield>
+      <subfield code="e">Herausgeber</subfield>
+      <subfield code="4">edt</subfield>
+    </datafield>
+  </record></recordData><recordPosition>92</recordPosition></record></records></searchRetrieveResponse>

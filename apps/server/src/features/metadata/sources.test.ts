@@ -207,6 +207,37 @@ describe("DNB", () => {
     expect(results[2]?.language).toBe("bg");
   });
 
+  it("drops a search hit that has the word only as a French elision", () => {
+    const titles = parseRecords(fixture("dnb-search-dune.xml"), "dune").map(
+      (r) => r.title,
+    );
+    expect(titles).toEqual([
+      "Dune – Der Herr des Wüstenplaneten",
+      "Dune Messiah – Die Graphic Novel. Band 01",
+      "Les Soeurs de la Dune",
+    ]);
+  });
+
+  it("keeps a name with a capital after the apostrophe", () => {
+    const found = (name: string, query: string) =>
+      parseRecords(fixture(name), query).map((r) => r.authors[0]);
+    // Each second record names Marlon Lamour or Katia D'Angelo further down.
+    expect(found("dnb-search-lamour.xml", "Lamour")).toEqual([
+      "Sandrine Lamour",
+      "Christoph Becker",
+    ]);
+    expect(found("dnb-search-dangelo.xml", "Dangelo")).toEqual([
+      "Vivi D'Angelo",
+      "Filomena Anzivino",
+    ]);
+  });
+
+  it("keeps a hit found under a name the record does not carry", () => {
+    expect(
+      parseRecords(fixture("dnb-search-dostojewski.xml"), "Dostojewski"),
+    ).toHaveLength(2);
+  });
+
   it("parses an empty result", () => {
     expect(parseRecords(fixture("dnb-empty.xml"))).toEqual([]);
   });

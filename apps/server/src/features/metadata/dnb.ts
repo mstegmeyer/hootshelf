@@ -1,4 +1,4 @@
-import { normalizeIsbn } from "@hootshelf/core";
+import { fold, normalizeIsbn } from "@hootshelf/core";
 import type { Element } from "@xmldom/xmldom";
 import {
   allValues,
@@ -67,10 +67,36 @@ function parseRecord(record: Element): Candidate | null {
   });
 }
 
-/** SRU searchRetrieve response with MARC21-xml records. */
-export function parseRecords(xml: string): Candidate[] {
-  return marcRecords(xml, marc21Namespace).flatMap(
-    (record) => parseRecord(record) ?? [],
+// A French elision, as in "d'une". A capital after the apostrophe makes it a
+// name, as in "D'Angelo".
+const elision = /(?<![\p{L}\p{N}])([cdjlmnstCDJLMNST]|[Qq]u)['’](?=\p{Ll})/gu;
+
+const wordsIn = (text: string) => fold(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/**
+ * Whether the record answers a query word only because the DNB's index drops
+ * apostrophes: "d'une" for "Dune". A word the record shows nowhere is no such
+ * case; the DNB also knows names by forms that the record does not carry.
+ */
+function matchesByElision(record: Element, query: string) {
+  const text = [...record.getElementsByTagNameNS("*", "subfield")]
+    .map((subfield) => subfield.textContent)
+    .join(" ")
+    .normalize("NFC");
+  const runTogether = new Set(wordsIn(text.replace(elision, "$1")));
+  const apart = new Set(wordsIn(text.replace(elision, "$1 ")));
+  return wordsIn(query).some(
+    (word) => runTogether.has(word) && !apart.has(word),
+  );
+}
+
+/**
+ * SRU searchRetrieve response with MARC21-xml records, without those that
+ * match the query of a search by an elision only.
+ */
+export function parseRecords(xml: string, query = ""): Candidate[] {
+  return marcRecords(xml, marc21Namespace).flatMap((record) =>
+    matchesByElision(record, query) ? [] : (parseRecord(record) ?? []),
   );
 }
 
@@ -135,7 +161,7 @@ export function dnb(baseUrl: string, coversUrl: string | null): Source {
     async search(query) {
       const cql = searchCql(query);
       if (!cql) return [];
-      const found = parseRecords(await retrieve(cql, 10));
+      const found = parseRecords(await retrieve(cql, 10), query);
       return Promise.all(
         found.map(async (result) =>
           result.isbn13
