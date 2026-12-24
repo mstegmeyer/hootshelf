@@ -80,7 +80,7 @@ From 1.0.0 on, every 1.x app works with every 1.x server, because phones update 
 - The number of pages side by side is `readerColumns` in `src/features/shell/layout.ts`, which the footer has to agree with.
 - A move that the reader did not announce and that lands more than three screens away is a jump with a way back, not a page turn, and logs no progress (`moves.ts`).
 - The controls are drawn on `Glass` in `controls.tsx`. Under a screen reader they stay shown, and VoiceOver's two-finger escape closes the reader.
-- `react-native-readium` is patched (`patches/` in the repository's root); what the patch does is told in `engine.tsx`, `pdf-engine.android.tsx` and the patch's own "Hootshelf:" comments. Upgrading the package means redoing the patch with `pnpm patch`.
+- `react-native-readium` is patched (`patches/` in the repository's root); what the patch does is told in `engine.tsx`, `pdf-engine.android.tsx` and the patch's own "Hootshelf:" comments. Upgrading the package means redoing the patch with `pnpm patch`. `react-native-screens` is patched too, for the status bar after a sheet over the reader is swiped away.
 
 ## Native code
 
