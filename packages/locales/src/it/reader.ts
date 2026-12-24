@@ -24,6 +24,7 @@ export default {
   results_one: "{{formatted}} risultato",
   results_other: "{{formatted}} risultati",
   noResults: "Nessun risultato",
+  searching: "Ricerca in corso…",
   searchUnsupported: "Non è possibile cercare in questo libro.",
   hitPage: "pagina {{page}}",
   look: "Testo e tema",

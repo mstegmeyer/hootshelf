@@ -23,6 +23,7 @@ export default {
   results_one: "{{formatted}} Treffer",
   results_other: "{{formatted}} Treffer",
   noResults: "Keine Treffer",
+  searching: "Wird durchsucht…",
   searchUnsupported: "Dieses Buch lässt sich nicht durchsuchen.",
   hitPage: "Seite {{page}}",
   look: "Text und Farben",

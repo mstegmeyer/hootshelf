@@ -21,6 +21,7 @@ const reader = {
   results_one: "{{formatted}} result",
   results_other: "{{formatted}} results",
   noResults: "No results",
+  searching: "Searching…",
   searchUnsupported: "This book cannot be searched.",
   hitPage: "page {{page}}",
   look: "Text and theme",

@@ -23,6 +23,7 @@ export default {
   results_one: "{{formatted}} resultaat",
   results_other: "{{formatted}} resultaten",
   noResults: "Geen resultaten",
+  searching: "Zoeken…",
   searchUnsupported: "In dit boek kun je niet zoeken.",
   hitPage: "pagina {{page}}",
   look: "Tekst en thema",
