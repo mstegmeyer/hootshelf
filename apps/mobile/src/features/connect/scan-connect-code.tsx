@@ -12,7 +12,7 @@ import { AlertText } from "../shell/announce.tsx";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 
 /**
- * A camera that reads the QR code of the web app's Account page. A code that
+ * A camera that reads the QR code of the web app's settings. A code that
  * is not a connect link is reported and scanning goes on.
  */
 export function ScanConnectCode({
