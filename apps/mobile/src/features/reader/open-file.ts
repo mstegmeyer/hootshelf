@@ -10,7 +10,13 @@ export function useOpenFile() {
   const open = ({ bookId, fileId }: DownloadTarget, markId?: string) => {
     if (readerBusy()) return;
     readerRequested();
-    router.push({ pathname: "/read", params: { bookId, fileId, markId } });
+    const route = {
+      pathname: "/read",
+      params: { bookId, fileId, markId },
+    } as const;
+    // From the list of bookmarks, the reader takes the list's place.
+    if (markId) router.replace(route);
+    else router.push(route);
   };
 
   /** With `markId`, the reader goes on to that bookmark. */
