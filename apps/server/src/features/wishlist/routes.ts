@@ -101,6 +101,7 @@ export const wishlistRoutes = createRouter()
     }),
     (c) => {
       const userId = c.var.user.id;
+      const { buyLink } = c.var.config;
       const wishes = listWishes(c.var.db, ne(reading.userId, userId));
       const stateOf = markStates(
         c.var.db,
@@ -121,7 +122,7 @@ export const wishlistRoutes = createRouter()
                 thumbnailUrl: coverUrls(wish.bookId, wish.coverPath)
                   .thumbnailUrl,
               },
-              isbn: wish.isbn,
+              isbn: buyLink ? wish.isbn : null,
               mark: stateOf(wish.id),
             })),
           })),

@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { removeUser } from "../users/service.ts";
 import { type Household, wishSetup } from "./test-setup.ts";
 
-async function household() {
-  const app = await wishSetup();
+async function household(env?: Record<string, string>) {
+  const app = await wishSetup(env);
   const ben = await app.addMember("Ben", "ben@example.com");
   const cleo = await app.addMember("Cleo", "cleo@example.com");
   const listsFor = async (member: typeof ben) =>
@@ -44,6 +44,15 @@ describe("the household's wishlists", () => {
           },
         ],
       },
+    ]);
+  });
+
+  it("leaves out what a buy link needs with BUY_LINK=off", async () => {
+    const { ben, listsFor } = await household({ BUY_LINK: "off" });
+    const lists = await listsFor(ben);
+    expect(lists.items[0]?.wishes).toEqual([
+      expect.objectContaining({ isbn: null }),
+      expect.objectContaining({ isbn: null }),
     ]);
   });
 
