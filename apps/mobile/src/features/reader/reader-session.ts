@@ -143,7 +143,13 @@ export function readerMoved(place: Place): { save: boolean; turned: boolean } {
   // A reader still on screen after its session ended keeps nothing.
   if (identity === null) return { save: false, turned: false };
   const far = moves.last !== null && farMove(place.fraction, ranges);
-  const result = moved(moves, place, Date.now(), far);
+  const result = moved(
+    moves,
+    place,
+    Date.now(),
+    far,
+    (a, b) => Math.abs(a.fraction - b.fraction) < 1e-6,
+  );
   moves = result.moves;
   updateReaderSession({
     place,

@@ -336,7 +336,8 @@ export function ReaderPage() {
       landed.current = null;
       await go(engine);
       landed.current = shownStart.current;
-      setBack(from);
+      // Nothing to lead back to from the page it would lead to.
+      setBack(shownStart.current === from.start ? null : from);
     },
     [place, back],
   );

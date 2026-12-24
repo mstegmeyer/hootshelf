@@ -96,13 +96,15 @@ export function farMove(fraction: number, { older, newer }: Ranges): boolean {
 /**
  * A location event: whether to save it and whether it was the person turning
  * a page. `far` (see `farMove`) makes an unannounced move a jump with a way
- * back: Readium reports a followed link only as a location.
+ * back: Readium reports a followed link only as a location. A jump that ends
+ * on the page its way back would lead to offers none.
  */
 export function moved<P>(
   moves: Moves<P>,
   place: P,
   now: number,
   far = false,
+  samePage: (a: P, b: P) => boolean = Object.is,
 ): { moves: Moves<P>; save: boolean; turned: boolean } {
   if (moves.last === null) {
     return {
@@ -113,10 +115,11 @@ export function moved<P>(
   }
   const { pending } = moves;
   if (pending && now <= pending.until) {
+    const origin = pending.remember ? (moves.backTo ?? moves.last) : null;
     return {
       moves: {
         last: place,
-        backTo: pending.remember ? (moves.backTo ?? moves.last) : null,
+        backTo: origin !== null && samePage(origin, place) ? null : origin,
         pending: null,
         reflowUntil: moves.reflowUntil,
       },

@@ -185,3 +185,19 @@ test("keeps the jump under way while the reader goes there a second time", () =>
   const late = moved(arrival.moves, "p9b", 2950);
   expect([late.moves.backTo, late.turned]).toEqual(["p1", false]);
 });
+
+test("an arrival on the page of the way back leaves none", () => {
+  const samePage = (a: string, b: string) => a[1] === b[1];
+  const stayed = moved(
+    jumped(opened(), true, 100),
+    "p1b",
+    200,
+    false,
+    samePage,
+  );
+  expect(stayed.moves.backTo).toBeNull();
+
+  const away = moved(jumped(opened(), true, 100), "p9", 200).moves;
+  const home = moved(jumped(away, true, 300), "p1b", 400, false, samePage);
+  expect(home.moves.backTo).toBeNull();
+});
