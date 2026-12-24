@@ -1,10 +1,13 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
+  correction,
   countedScreen,
   isCounted,
   progressionFor,
+  seek,
   shareShown,
   showsShare,
+  soughtAfter,
 } from "./counted-screen.ts";
 
 // Pictures at the front: a tenth of the screens pass before the text does.
@@ -63,4 +66,35 @@ test("tells whether the screen shows the text at a share", () => {
     true,
     false,
   ]);
+});
+
+describe("a jump to a place in the text", () => {
+  const { href } = last;
+
+  test("goes on from the page it arrived at, however long the file took", () => {
+    const arrived = soughtAfter(seek({ href, share: 0.5 }, 0), last, 9000);
+    const { sought, again } = correction(arrived, last, 9300);
+    expect(again).toBe(true);
+    const there = soughtAfter(sought, last, 9400);
+    expect(
+      correction(there, { ...last, share: 0.49, reach: 0.51 }, 9700),
+    ).toEqual({ sought: null, again: false });
+  });
+
+  test("waits through reports from the file it left", () => {
+    const sought = seek({ href: "OEBPS/two.xhtml", share: 0.5 }, 0);
+    expect(soughtAfter(sought, last, 100)).toBe(sought);
+    expect(correction(sought, last, 100)).toEqual({ sought, again: false });
+  });
+
+  test("leaves alone a page turned to later, and one it cannot reach", () => {
+    const arrived = soughtAfter(seek({ href, share: 0.5 }, 0), last, 100);
+    expect(soughtAfter(arrived, last, 3000)).toBeNull();
+    expect(correction(arrived, last, 3000).again).toBe(false);
+    expect(soughtAfter(seek({ href, share: 0.5 }, 0), last, 60_000)).toBeNull();
+    const first = correction(arrived, last, 200);
+    const second = correction(first.sought, last, 300);
+    expect(second.again).toBe(true);
+    expect(correction(second.sought, last, 400).again).toBe(false);
+  });
 });

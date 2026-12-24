@@ -15,11 +15,15 @@ import {
 } from "react-native-readium";
 import {
   type CountedScreen,
+  correction,
   countedScreen,
   isCounted,
   progressionFor,
+  type Sought,
+  seek,
   shareShown,
   showsShare,
+  soughtAfter,
 } from "../../data/counted-screen.ts";
 import { filesOf } from "../../data/epub-files.ts";
 import { blend, edgeAt, highlightIdOf } from "../../data/highlights.ts";
@@ -86,9 +90,6 @@ function preferencesFor(look: Look) {
     ...(look.margins !== "book" && { pageMargins: pageMargins[look.margins] }),
   };
 }
-
-/** How long a jump's page may take to tell its text. */
-const arrivesWithin = 1500;
 
 const rightToLeft = ["ar", "fa", "he", "ur", "yi"];
 
@@ -183,11 +184,8 @@ export function ReaderEngine(props: EngineProps) {
   const anchor = useRef(startAnchor<Locator>());
   /** The last page whose text is known. */
   const counted = useRef<CountedScreen | null>(null);
-  /** Where in the text a jump goes, until its page has arrived. */
-  const sought = useRef<{ href: string; share: number; until: number } | null>(
-    null,
-  );
-  const countAgain = useRef(() => {});
+  const sought = useRef<Sought | null>(null);
+  const countAgain = useRef((_: CountedScreen) => {});
   const { textSize, typeface, lineSpacing, margins, columns } = props.look;
   const layout = `${textSize}|${typeface}|${lineSpacing}|${margins}|${columns}`;
   const shownLayout = useRef(layout);
@@ -208,8 +206,9 @@ export function ReaderEngine(props: EngineProps) {
     );
     const pages = onPage((page) => {
       latest.current.onPage?.(page);
-      counted.current = countedScreen(page);
-      countAgain.current();
+      const last = countedScreen(page);
+      counted.current = last;
+      countAgain.current(last);
     });
     const selections = onSelection((selection) =>
       latest.current.highlights?.onSelection(selection),
@@ -261,6 +260,7 @@ export function ReaderEngine(props: EngineProps) {
     const screen = locator.locations?.totalProgression;
     if (screen === undefined) return;
     reported.current = locator;
+    sought.current = soughtAfter(sought.current, locator, Date.now());
     latest.current.onMove(placeOf(locator, screen));
   };
 
@@ -285,22 +285,23 @@ export function ReaderEngine(props: EngineProps) {
     [positionOf],
   );
 
-  // The text of the page last reported has come. A jump went by an estimate of
-  // where its text is among the screens, so now that it is known it goes on
-  // from there, once.
-  countAgain.current = () => {
+  // The text of the page last reported has come.
+  countAgain.current = (last) => {
     const locator = reported.current;
     const screen = locator?.locations?.totalProgression;
     if (!locator || screen === undefined) return;
     const place = placeOf(locator, screen);
     if (!place.epub?.counted) return;
     latest.current.onCounted?.(place);
-    const text = sought.current;
-    sought.current = null;
-    if (!text || Date.now() > text.until || text.href !== locator.href) return;
-    if (showsShare(counted.current, text)) return;
+    const { sought: next, again } = correction(
+      sought.current,
+      last,
+      Date.now(),
+    );
+    sought.current = next;
+    if (!next || !again) return;
     latest.current.onLandingAgain?.();
-    goToText(text);
+    goToText(next);
   };
 
   const goTo = useCallback(
@@ -323,7 +324,7 @@ export function ReaderEngine(props: EngineProps) {
         if (!file) return;
         const text = { href: file.href, share };
         if (share > 0 && !showsShare(counted.current, text)) {
-          sought.current = { ...text, until: Date.now() + arrivesWithin };
+          sought.current = seek(text, Date.now());
         }
         goToText(text);
       } else {

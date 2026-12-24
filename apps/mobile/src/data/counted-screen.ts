@@ -68,3 +68,62 @@ export const showsShare = (
   sameFile(last, target) &&
   target.share >= last.share &&
   target.share < last.reach;
+
+/** A jump to a place in the text, until its page is shown. */
+export type Sought = {
+  href: string;
+  share: number;
+  until: number;
+  arrivedAt: number | null;
+  corrections: number;
+};
+
+/** A large file on a slow phone takes seconds to load. */
+const arrivesWithin = 15_000;
+/** Later than this after the arrival, another page is one the person turned to. */
+const settlesWithin = 1000;
+
+export const seek = (
+  { href, share }: { href: string; share: number },
+  now: number,
+): Sought => ({
+  href,
+  share,
+  until: now + arrivesWithin,
+  arrivedAt: null,
+  corrections: 2,
+});
+
+/** After a location report. */
+export function soughtAfter(
+  sought: Sought | null,
+  screen: { href: string },
+  now: number,
+): Sought | null {
+  if (!sought || !sameFile(sought, screen)) return sought;
+  if (sought.arrivedAt === null) {
+    return now <= sought.until ? { ...sought, arrivedAt: now } : null;
+  }
+  return now - sought.arrivedAt <= settlesWithin ? sought : null;
+}
+
+/**
+ * Once the text of the page shown is known: whether to go on from there, as the
+ * page a jump went to by an estimate does not show the text it was for.
+ */
+export function correction(
+  sought: Sought | null,
+  last: CountedScreen,
+  now: number,
+): { sought: Sought | null; again: boolean } {
+  if (!sought || !sameFile(sought, last)) return { sought, again: false };
+  const { arrivedAt, corrections } = sought;
+  const settled = arrivedAt !== null && now - arrivedAt > settlesWithin;
+  if (settled || corrections === 0 || showsShare(last, sought)) {
+    return { sought: null, again: false };
+  }
+  return {
+    sought: { ...sought, arrivedAt: null, corrections: corrections - 1 },
+    again: true,
+  };
+}
