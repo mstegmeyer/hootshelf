@@ -108,7 +108,7 @@ export function BookMarksCard({ book }: { book: BookDetail }) {
         {markdown !== null && (
           <Button
             variant="ghost"
-            className="text-accent"
+            className="px-2 text-accent"
             onClick={() =>
               saveText(t("exportName", { title: book.title }), markdown)
             }

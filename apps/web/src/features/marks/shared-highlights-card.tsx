@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { useToast } from "../../components/ui/toast";
 import { useFormat } from "../../lib/format";
+import { sessionQuery } from "../../lib/session";
 import type { BookDetail } from "../books/queries";
 import { MemberAvatar } from "../reading/member-avatar";
 import type { Mark } from "./marks";
@@ -56,6 +57,7 @@ export function SharedHighlightsCard({ book }: { book: BookDetail }) {
   const { t } = useTranslation("marks");
   const format = useFormat();
   const toast = useToast();
+  const { data: session } = useQuery(sessionQuery);
   const { data: others = [] } = useQuery(sharedHighlightsQuery(book.id));
   const { data: marks = [] } = useQuery(marksQuery(book.id));
   const actions = useMarkActions(() => {});
@@ -128,7 +130,12 @@ export function SharedHighlightsCard({ book }: { book: BookDetail }) {
       <ul className="flex flex-col gap-2">
         {rows.map((person) => (
           <li key={person.id} className="flex items-center gap-3">
-            <MemberAvatar name={person.name} own={person.own} />
+            <MemberAvatar
+              name={
+                person.own ? (session?.user.name ?? person.name) : person.name
+              }
+              own={person.own}
+            />
             <span className="min-w-0 flex-1 font-semibold text-sm">
               {t("sharedBy", {
                 name: person.name,

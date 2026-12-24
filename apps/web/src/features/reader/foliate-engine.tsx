@@ -400,7 +400,7 @@ export function FoliateEngine({
                 : null;
             const at = range && offsetsOf(range);
             latest.current.onSelect(
-              range && at && at.text.slice(at.from, at.to).trim()
+              range && at?.text.slice(at.from, at.to).trim()
                 ? {
                     href: sectionHrefs[index] ?? "",
                     text: at.text,
