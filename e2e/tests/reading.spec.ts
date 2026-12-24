@@ -1,6 +1,12 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
-import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
+import {
+  addToBook,
+  createMember,
+  expect,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 import {
   addProgress,
   addTimeProgress,
@@ -16,7 +22,7 @@ const formatDate = (date: Date) =>
   new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
 
 const yourReading = (page: Page) =>
-  page.getByRole("region", { name: "Reading progress" });
+  page.getByRole("region", { name: "Reading", exact: true });
 const statusButton = (page: Page, name: string) =>
   page
     .getByRole("group", { name: "Reading status" })
@@ -511,7 +517,7 @@ test("a wishlist book links to the buy page until the household owns it", async 
   await expect(yourReading(page)).toContainText("earns a commission");
   await expect(yourReading(page)).not.toContainText("hootshelf.com");
 
-  await page.getByRole("button", { name: "Add a copy" }).click();
+  await addToBook(page, "Add a copy");
   const dialog = page.getByRole("dialog", { name: "Add a copy" });
   await dialog.getByRole("button", { name: "Add copy" }).click();
   await expect(dialog).toBeHidden();

@@ -28,7 +28,7 @@ test("lending a copy from the book page shows it as lent in the library", async 
   });
   await page.goto(`/books/${book.id}`);
 
-  const copies = page.getByRole("region", { name: "Copies" });
+  const copies = page.getByRole("region", { name: "Copies and files" });
   await copies.getByRole("button", { name: "Lend", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Lend this book" });
   await expect(dialog).toContainText("Dune · Paperback");
@@ -74,7 +74,7 @@ test("the lend dialog tells who is reading or wants the book", async ({
 
   await page.goto(`/books/${dune.id}`);
   await page
-    .getByRole("region", { name: "Copies" })
+    .getByRole("region", { name: "Copies and files" })
     .getByRole("button", { name: "Lend", exact: true })
     .click();
   const dialog = page.getByRole("dialog", { name: "Lend this book" });
@@ -84,7 +84,7 @@ test("the lend dialog tells who is reading or wants the book", async ({
 
   await page.goto(`/books/${momo.id}`);
   await page
-    .getByRole("region", { name: "Copies" })
+    .getByRole("region", { name: "Copies and files" })
     .getByRole("button", { name: "Lend", exact: true })
     .click();
   const quiet = page.getByRole("dialog", { name: "Lend this book" });
@@ -127,7 +127,7 @@ test("marking a lent copy returned from the book page", async ({
   await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena K." });
   await page.goto(`/books/${book.id}`);
 
-  const copies = page.getByRole("region", { name: "Copies" });
+  const copies = page.getByRole("region", { name: "Copies and files" });
   await copies.getByRole("button", { name: "Mark Dune as returned" }).click();
   const dialog = page.getByRole("dialog", { name: "Mark as returned" });
   await expect(dialog).toContainText("Dune · Lent to Lena K.");
@@ -273,7 +273,7 @@ test("a due date is set when lending and changed or removed later", async ({
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
 
-  const copies = page.getByRole("region", { name: "Copies" });
+  const copies = page.getByRole("region", { name: "Copies and files" });
   await copies.getByRole("button", { name: "Lend", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Lend this book" });
   await dialog.getByRole("button", { name: "New person" }).click();

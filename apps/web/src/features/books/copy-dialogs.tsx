@@ -3,7 +3,6 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   type ComponentProps,
   type FormEvent,
-  type ReactNode,
   useId,
   useRef,
   useState,
@@ -15,7 +14,6 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
-  DialogTrigger,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { SelectField } from "../../components/ui/select";
@@ -73,29 +71,29 @@ function CopyLocationField({
   );
 }
 
-function useCopyDialog() {
-  const [open, setOpen] = useState(false);
+/** After a change to the copies: the page loads it, then the dialog closes. */
+function useCopiesChanged(onClose: () => void) {
   const queryClient = useQueryClient();
-  return {
-    open,
-    setOpen,
-    done: async () => {
-      await refreshCatalogue(queryClient);
-      setOpen(false);
-    },
+  return async () => {
+    await refreshCatalogue(queryClient);
+    onClose();
   };
 }
 
+const closeOn = (onClose: () => void) => (open: boolean) => {
+  if (!open) onClose();
+};
+
 export function AddCopyDialog({
   book,
-  trigger,
+  onClose,
 }: {
   book: BookDetail;
-  trigger: ReactNode;
+  onClose: () => void;
 }) {
   const { t } = useTranslation(["books", "common"]);
   const errorMessage = useErrorMessage();
-  const dialog = useCopyDialog();
+  const done = useCopiesChanged(onClose);
   const [locationId, setLocationId] = useState("");
   const [format, setFormat] = useState("");
   const add = useMutation({
@@ -109,16 +107,8 @@ export function AddCopyDialog({
           },
         }),
       ),
-    onSuccess: dialog.done,
+    onSuccess: done,
   });
-
-  const openChange = (next: boolean) => {
-    dialog.setOpen(next);
-    if (!next) return;
-    setLocationId("");
-    setFormat("");
-    add.reset();
-  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -126,8 +116,7 @@ export function AddCopyDialog({
   };
 
   return (
-    <Dialog open={dialog.open} onOpenChange={openChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <Dialog open onOpenChange={closeOn(onClose)}>
       <DialogContent title={t("copies.addTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <CopyLocationField value={locationId} onChange={setLocationId} />
@@ -152,15 +141,15 @@ export function AddCopyDialog({
 export function MoveCopyDialog({
   book,
   copy,
-  trigger,
+  onClose,
 }: {
   book: BookDetail;
   copy: CopyDetail;
-  trigger: ReactNode;
+  onClose: () => void;
 }) {
   const { t } = useTranslation(["books", "common"]);
   const errorMessage = useErrorMessage();
-  const dialog = useCopyDialog();
+  const done = useCopiesChanged(onClose);
   const [locationId, setLocationId] = useState(copy.location?.id ?? "");
   const move = useMutation({
     mutationFn: () =>
@@ -170,15 +159,8 @@ export function MoveCopyDialog({
           json: { locationId: locationId || null },
         }),
       ),
-    onSuccess: dialog.done,
+    onSuccess: done,
   });
-
-  const openChange = (next: boolean) => {
-    dialog.setOpen(next);
-    if (!next) return;
-    setLocationId(copy.location?.id ?? "");
-    move.reset();
-  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -186,8 +168,7 @@ export function MoveCopyDialog({
   };
 
   return (
-    <Dialog open={dialog.open} onOpenChange={openChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <Dialog open onOpenChange={closeOn(onClose)}>
       <DialogContent title={t("copies.moveTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <CopyLocationField value={locationId} onChange={setLocationId} />
@@ -208,17 +189,17 @@ export function MoveCopyDialog({
 export function RemoveCopyDialog({
   book,
   copy,
-  trigger,
+  onClose,
 }: {
   book: BookDetail;
   copy: CopyDetail;
-  trigger: ReactNode;
+  onClose: () => void;
 }) {
   const { t } = useTranslation(["books", "common"]);
   const cancel = useRef<HTMLButtonElement>(null);
   const textId = useId();
   const errorMessage = useErrorMessage();
-  const dialog = useCopyDialog();
+  const done = useCopiesChanged(onClose);
   const navigate = useNavigate();
   const toast = useToast();
   const last = book.copies.length === 1 && book.files.length === 0;
@@ -238,19 +219,12 @@ export function RemoveCopyDialog({
             ? t("remove.stays", { title: book.title })
             : t("copies.removedCopy"),
       });
-      await dialog.done();
+      await done();
     },
   });
 
-  const openChange = (next: boolean) => {
-    dialog.setOpen(next);
-    if (!next) return;
-    remove.reset();
-  };
-
   return (
-    <Dialog open={dialog.open} onOpenChange={openChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <Dialog open onOpenChange={closeOn(onClose)}>
       <DialogContent
         title={t("copies.removeTitle")}
         describedBy={textId}

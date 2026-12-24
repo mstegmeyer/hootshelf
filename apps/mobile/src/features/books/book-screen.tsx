@@ -10,7 +10,6 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { missingItems } from "../../data/book-actions.ts";
 import { type BookDetail, getBook } from "../../data/library.ts";
 import { removeBooks } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
@@ -27,7 +26,7 @@ import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useAnnounce } from "../shell/announce.tsx";
-import { RowButton, TextButton } from "../shell/form-controls.tsx";
+import { TextButton } from "../shell/form-controls.tsx";
 import {
   largeTextScale,
   readableColumn,
@@ -40,22 +39,21 @@ import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { BookCover } from "./book-cover.tsx";
 import { isbnText, shownRows } from "./book-details.ts";
-import { Copies } from "./copies-section.tsx";
+import { CopiesAndFiles } from "./copies-and-files.tsx";
 import { useDescription } from "./description.tsx";
-import { type EbookUpload, useEbookUpload } from "./ebook-section.tsx";
-import { Files } from "./files-section.tsx";
+import { useEbookUpload } from "./ebook-section.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
+import { OpenActions, useOpenableFiles } from "./open-actions.tsx";
 import { Section } from "./section.tsx";
 import { sourceNames } from "./source-names.ts";
 
 /**
  * A book of the Library, read from the phone's copy: its header with the
- * description's first lines, its files to read or listen to, then your and
- * the household's reading, then its copies. Reading
- * status and progress, lending, returning and removing the book from the
- * library work offline; editing, covers,
- * copies, e-book files, the start date and clearing the status need the
- * server.
+ * description's first lines and the buttons opening it, then your and the
+ * household's reading, then its copies and files. Reading status and
+ * progress, lending, returning and removing the book from the library work
+ * offline; editing, covers, copies, e-book files, the start date and clearing
+ * the status need the server.
  */
 export function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -102,9 +100,13 @@ export function BookPage({
   }
 
   // Keyed, so that another book in the pane starts with its own header.
-  const header = <BookHeader key={book.id} book={book} />;
-  const files = <Files book={book} upload={ebookUpload} onLeave={onLeave} />;
-  const yourReading = <YourReading book={book} onLeave={onLeave} />;
+  const header = (
+    <>
+      <BookHeader key={book.id} book={book} />
+      <OpenActions book={book} />
+    </>
+  );
+  const yourReading = <Reading book={book} onLeave={onLeave} />;
   const household = (
     <>
       <HouseholdReading book={book} />
@@ -113,7 +115,11 @@ export function BookPage({
     </>
   );
   const contents = (
-    <BookContents book={book} ebookUpload={ebookUpload} onLeave={onLeave} />
+    <>
+      <CopiesAndFiles book={book} upload={ebookUpload} onLeave={onLeave} />
+      <Details book={book} />
+      <RemoveBook book={book} onLeave={onLeave} />
+    </>
   );
 
   return (
@@ -128,7 +134,6 @@ export function BookPage({
           <View style={styles.columns}>
             <View style={styles.column}>
               {header}
-              {files}
               {yourReading}
               {household}
             </View>
@@ -137,7 +142,6 @@ export function BookPage({
         ) : (
           <View style={styles.singleColumn}>
             {header}
-            {files}
             {yourReading}
             {household}
             {contents}
@@ -357,72 +361,11 @@ function CoverLookup({
   );
 }
 
-/**
- * The copies the book has, buttons adding what it lacks, and its details.
- */
-function BookContents({
-  book,
-  ebookUpload,
-  onLeave,
-}: {
-  book: BookDetail;
-  ebookUpload: EbookUpload;
-  onLeave: () => void;
-}) {
+/** Your reading, whose button is filled only when the header has none. */
+function Reading({ book, onLeave }: { book: BookDetail; onLeave: () => void }) {
+  const { audio, ebook } = useOpenableFiles(book);
   return (
-    <>
-      <Copies book={book} onLeave={onLeave} />
-      <MissingActions book={book} ebookUpload={ebookUpload} />
-      <Details book={book} />
-      <RemoveBook book={book} onLeave={onLeave} />
-    </>
-  );
-}
-
-/** "Add a copy" and "Add e-book", for what the book has nothing of. */
-function MissingActions({
-  book,
-  ebookUpload,
-}: {
-  book: BookDetail;
-  ebookUpload: EbookUpload;
-}) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("books");
-  const reachable = useServerReachable();
-  const items = missingItems(book);
-  if (items.length === 0) return null;
-
-  const buttons = {
-    copy: (
-      <TextButton
-        label={t("copies.add")}
-        disabled={!reachable}
-        onPress={() =>
-          router.push({ pathname: "/add-copy", params: { bookId: book.id } })
-        }
-      />
-    ),
-    ebook: (
-      <RowButton
-        icon={<FormatSymbol format="ebook" size={16} />}
-        label={ebookUpload.pending ? t("ebook.uploading") : t("ebook.add")}
-        disabled={!reachable || ebookUpload.pending}
-        onPress={ebookUpload.choose}
-      />
-    ),
-  };
-
-  return (
-    <View style={styles.missing}>
-      <View style={styles.missingRow}>
-        {items.map((item) => (
-          <View key={item}>{buttons[item]}</View>
-        ))}
-      </View>
-      {items.includes("ebook") && ebookUpload.error}
-      {!reachable && <NeedsServerHint />}
-    </View>
+    <YourReading book={book} canOpen={!!(audio || ebook)} onLeave={onLeave} />
   );
 }
 
@@ -567,14 +510,6 @@ const themedStyles = themed((colors) =>
     factsLine: { flexDirection: "row", flexWrap: "wrap", columnGap: 4 },
     fact: { flexDirection: "row", alignItems: "center", gap: 4 },
     facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-    missing: { gap: 8 },
-    missingRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
-      columnGap: 16,
-      rowGap: 8,
-    },
     lookUp: { minHeight: 44, justifyContent: "center" },
     pressed: { opacity: 0.5 },
     lookUpLabel: {

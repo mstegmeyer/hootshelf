@@ -11,7 +11,16 @@ import {
   placeInImport,
   startAudiobookUpload,
 } from "../catalogue.ts";
-import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
+import {
+  addToBook,
+  bookContents,
+  contentsRow,
+  editDetails,
+  expect,
+  rowAction,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
@@ -28,7 +37,7 @@ test("an audiobook shows on its book's page", async ({
   await expect(
     page.getByRole("button", { name: "Listen", exact: true }).first(),
   ).toBeInViewport();
-  const section = page.getByRole("region", { name: "Audiobook" });
+  const section = contentsRow(page, "Audiobook");
   await expect(section.getByText("2 files")).toBeVisible();
   const { files } = await page.request
     .get(`/api/v1/books/${book.id}`)
@@ -42,14 +51,15 @@ test("an audiobook shows on its book's page", async ({
   await expect(
     page.getByRole("img", { name: /\d+ min to listen to/ }).first(),
   ).toBeVisible();
-  // What the book does not have is a button, not an empty section.
-  await expect(page.getByRole("region", { name: "E-book" })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Copies" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add a copy" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add e-book" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add audiobook" })).toHaveCount(
-    0,
-  );
+  // What the book does not have is behind "Add".
+  await expect(bookContents(page).getByRole("listitem")).toHaveCount(1);
+  await bookContents(page)
+    .getByRole("button", { name: "Add", exact: true })
+    .click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Add a copy",
+    "Add e-book",
+  ]);
 });
 
 test("removing the audiobook", async ({ page, audiobookDir }) => {
@@ -63,7 +73,7 @@ test("removing the audiobook", async ({ page, audiobookDir }) => {
     { attachTo: created.id },
   );
   await page.goto(`/books/${book.id}`);
-  const section = page.getByRole("region", { name: "Audiobook" });
+  const section = contentsRow(page, "Audiobook");
   const folder = await page.request
     .get(`/api/v1/books/${book.id}`)
     .then((res) => res.json())
@@ -73,12 +83,15 @@ test("removing the audiobook", async ({ page, audiobookDir }) => {
     );
   expect(existsSync(join(audiobookDir, folder))).toBe(true);
 
-  await section.getByRole("button", { name: "Remove" }).click();
+  await rowAction(page, section, "Remove this audiobook");
   const dialog = page.getByRole("dialog", { name: "Remove the audiobook?" });
   await dialog.getByRole("button", { name: "Remove" }).click();
   await expect(section).toHaveCount(0);
+  await bookContents(page)
+    .getByRole("button", { name: "Add", exact: true })
+    .click();
   await expect(
-    page.getByRole("button", { name: "Add audiobook" }),
+    page.getByRole("menuitem", { name: "Add audiobook" }),
   ).toBeVisible();
   expect(existsSync(join(audiobookDir, folder))).toBe(false);
 });
@@ -163,7 +176,7 @@ test("the length is not edited while there is an audiobook", async ({
     { attachTo: created.id },
   );
   await page.goto(`/books/${book.id}`);
-  await openBookAction(page, "Edit details");
+  await editDetails(page);
   const dialog = page.getByRole("dialog", { name: "Edit details" });
   await expect(dialog.getByText("Length", { exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Hours")).toBeHidden();
@@ -186,13 +199,13 @@ test("the e-book section leaves the audiobook alone", async ({
   await addFile(page, created.id, epub("Two Files"));
   await page.goto(`/books/${created.id}`);
 
-  const ebooks = page.getByRole("region", { name: "E-book" });
-  const audiobook = page.getByRole("region", { name: "Audiobook" });
-  await expect(ebooks.getByRole("listitem")).toHaveCount(1);
-  await expect(ebooks.getByText(/^EPUB · /)).toBeVisible();
+  const ebooks = contentsRow(page, /^E-book · /);
+  const audiobook = contentsRow(page, "Audiobook");
+  await expect(ebooks).toHaveCount(1);
+  await expect(ebooks).toContainText("E-book · EPUB");
   await expect(ebooks.getByText("2 files")).toBeHidden();
 
-  await ebooks
+  await bookContents(page)
     .getByLabel("Upload e-book")
     .setInputFiles(epub("Two Files, revised"));
   const dialog = page.getByRole("dialog", {
@@ -200,7 +213,7 @@ test("the e-book section leaves the audiobook alone", async ({
   });
   await dialog.getByRole("button", { name: "Replace the file" }).click();
   await expect(dialog).toBeHidden();
-  await expect(ebooks.getByRole("listitem")).toHaveCount(1);
+  await expect(ebooks).toHaveCount(1);
   await expect(audiobook.getByText("2 files")).toBeVisible();
 });
 
@@ -226,7 +239,7 @@ test("adding an audiobook from the import folder", async ({
   await dismissToast(page);
 
   await page.getByRole("link", { name: /Two Files/ }).click();
-  const section = page.getByRole("region", { name: "Audiobook" });
+  const section = contentsRow(page, "Audiobook");
   await expect(section.getByText("2 files")).toBeVisible();
 });
 
@@ -253,7 +266,7 @@ test("an imported audiobook matching a book attaches to it", async ({
   await expect(dialog).toBeHidden();
 
   await page.goto(`/books/${existing.id}`);
-  const section = page.getByRole("region", { name: "Audiobook" });
+  const section = contentsRow(page, "Audiobook");
   await expect(section.getByText("2 files")).toBeVisible();
 });
 
@@ -282,7 +295,7 @@ test("adding an audiobook to a book that has one says what is replaced", async (
   await expect(dialog).toBeHidden();
 
   await page.goto(`/books/${existing.id}`);
-  const section = page.getByRole("region", { name: "Audiobook" });
+  const section = contentsRow(page, "Audiobook");
   await expect(section.getByText("2 files")).toBeVisible();
 });
 
@@ -312,16 +325,19 @@ test("adding an audiobook to a book from its page", async ({
   const book = await createBook(page, { title: "Plain Book", copy: {} });
   await placeInImport(audiobookDir, "Two Files", twoFiles);
   await page.goto(`/books/${book.id}`);
-  await page.getByRole("button", { name: "Add audiobook" }).click();
+  await addToBook(page, "Add audiobook");
   const dialog = page.getByRole("dialog", { name: "Add an audiobook" });
   await dialog.getByRole("button", { name: /Two Files/ }).click();
   await expect(dialog).toBeHidden();
-  const section = page.getByRole("region", { name: "Audiobook" });
+  const section = contentsRow(page, "Audiobook");
   await expect(section.getByText("2 files")).toBeVisible();
   await expect(toasts(page)).toContainText("Added the audiobook");
-  await expect(page.getByRole("button", { name: "Add audiobook" })).toHaveCount(
-    0,
-  );
+  await bookContents(page)
+    .getByRole("button", { name: "Add", exact: true })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "Add audiobook" }),
+  ).toHaveCount(0);
 });
 
 test("replacing the audiobook asks first", async ({ page, audiobookDir }) => {
@@ -329,8 +345,8 @@ test("replacing the audiobook asks first", async ({ page, audiobookDir }) => {
   const book = await importAudiobook(page, audiobookDir, "Two Files", twoFiles);
   await placeInImport(audiobookDir, "Chaptered", ["chaptered.mp3"]);
   await page.goto(`/books/${book.id}`);
-  const section = page.getByRole("region", { name: "Audiobook" });
-  await section.getByRole("button", { name: "Replace" }).click();
+  const section = contentsRow(page, "Audiobook");
+  await rowAction(page, section, "Upload a new version");
   const dialog = page.getByRole("dialog", { name: "Add an audiobook" });
   await dialog.getByRole("button", { name: /Chaptered/ }).click();
   await expect(dialog.getByText("Replace the audiobook?")).toBeVisible();
@@ -368,7 +384,7 @@ test("uploading an audiobook", async ({ page }) => {
   await dismissToast(page);
 
   await page.getByRole("link", { name: /Two Files/ }).click();
-  const section = page.getByRole("region", { name: "Audiobook" });
+  const section = contentsRow(page, "Audiobook");
   await expect(section.getByText("2 files")).toBeVisible();
 });
 
@@ -421,7 +437,7 @@ test("an interrupted upload continues", async ({ page }) => {
   await dismissToast(page);
   await page.getByRole("link", { name: /Two Files/ }).click();
   await expect(
-    page.getByRole("region", { name: "Audiobook" }).getByText("2 files"),
+    contentsRow(page, "Audiobook").getByText("2 files"),
   ).toBeVisible();
 });
 

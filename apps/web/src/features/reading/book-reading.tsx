@@ -59,8 +59,15 @@ const statusIcons = {
 const cardTitle =
   "font-semibold text-ink-muted text-xs uppercase leading-[18px] tracking-[0.06em] md:leading-4";
 
-/** The "Reading progress" card of the book page. */
-export function YourReading({ book }: { book: BookDetail }) {
+/** The "Reading" card of the book page. */
+export function YourReading({
+  book,
+  canOpen,
+}: {
+  book: BookDetail;
+  /** The header has a Read or Listen button, which stays the only filled one. */
+  canOpen: boolean;
+}) {
   const { t } = useTranslation("reading");
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
@@ -173,21 +180,16 @@ export function YourReading({ book }: { book: BookDetail }) {
       <Segmented
         kind="switch"
         label={t("book.status")}
-        className="flex md:rounded-[9px]"
-        itemClassName="flex h-11 items-center justify-center gap-1.5 px-1 text-[13px] leading-4 md:h-8 md:rounded-md"
+        className="grid grid-cols-4 md:rounded-[9px]"
+        itemClassName="flex min-h-11 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-center text-[11px] leading-[14px] md:rounded-md md:text-[13px] md:leading-4 lg:flex-row lg:gap-2"
         items={statuses.map((status) => {
           const Icon = statusIcons[status];
-          const selected = status === current?.status;
-          const name = t(`statuses.${status}`);
           return {
             value: status,
-            title: name,
-            // Only the chosen status spells out its name, and gets the room.
-            className: selected ? "flex-auto" : "flex-1",
             label: (
               <>
                 <Icon aria-hidden className="size-[18px] shrink-0" />
-                <span className={selected ? undefined : "sr-only"}>{name}</span>
+                <span className="min-w-0">{t(`statuses.${status}`)}</span>
               </>
             ),
             disabled: status === "abandoned" && current?.status === "read",
@@ -208,6 +210,7 @@ export function YourReading({ book }: { book: BookDetail }) {
           <StatusBody
             book={book}
             current={current}
+            canOpen={canOpen}
             finish={
               <Button
                 variant="secondary"
@@ -316,10 +319,12 @@ function ClearStatus({
 function StatusBody({
   book,
   current,
+  canOpen,
   finish,
 }: {
   book: BookDetail;
   current: CurrentReading;
+  canOpen: boolean;
   /** The "Finished" button. */
   finish: ReactNode;
 }) {
@@ -344,6 +349,7 @@ function StatusBody({
             pageCount={book.pageCount}
             duration={book.duration}
           />
+          <StartDate bookId={book.id} startedOn={current.startedOn} />
           <div className="flex flex-wrap gap-2">
             <ProgressDialog
               book={book}
@@ -351,14 +357,16 @@ function StatusBody({
               time={current.time}
               timeOnly={audiobookOnly(book)}
               trigger={
-                <Button className="h-[38px] flex-[1_1_140px]">
+                <Button
+                  variant={canOpen ? "secondary" : "primary"}
+                  className="h-[38px] flex-[1_1_140px]"
+                >
                   {t("book.updateProgress")}
                 </Button>
               }
             />
             {finish}
           </div>
-          <StartDate bookId={book.id} startedOn={current.startedOn} />
         </>
       );
     case "read":

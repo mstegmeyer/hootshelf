@@ -1,7 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
-import { expect, openSettings, setupAdmin, test } from "../fixtures.ts";
+import {
+  contentsRow,
+  expect,
+  openSettings,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 
 test("e-books in the import folder go into the library at once", async ({
   page,
@@ -38,7 +44,7 @@ test("e-books in the import folder go into the library at once", async ({
   await expect(page.getByText("First Import").first()).toBeVisible();
   await expect(page.getByText("Second Import").first()).toBeVisible();
   await page.getByText("First Import").first().click();
-  await expect(page.getByRole("region", { name: "E-book" })).toBeVisible();
+  await expect(contentsRow(page, /^E-book · /)).toBeVisible();
 
   // Nothing is left to import.
   await page.goto("/settings/import-ebooks");

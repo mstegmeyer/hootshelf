@@ -40,7 +40,9 @@ export default {
     visible: "Deine Bewertung und Notiz sind für alle im Haushalt sichtbar.",
   },
   book: {
-    title: "Lesefortschritt",
+    title: "Lesen",
+    statusRow: "Status",
+    notSet: "Nicht gesetzt",
     status: "Lesestatus",
     clear: "Status entfernen",
     clearTitle: "Lesestatus entfernen?",

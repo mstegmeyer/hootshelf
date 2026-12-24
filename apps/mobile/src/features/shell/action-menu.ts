@@ -7,6 +7,10 @@ export type MenuAction = {
   label: string;
   destructive?: boolean;
   disabled?: boolean;
+  /** Given on every one of a menu's choices, true on the current one. */
+  checked?: boolean;
+  /** Where another group begins: a line above it, on Android only. */
+  separated?: boolean;
   onPress: () => void;
 };
 
@@ -32,7 +36,12 @@ export function showActionMenu({
     {
       title,
       message,
-      options: [...actions.map((action) => action.label), cancel],
+      options: [
+        ...actions.map((action) =>
+          action.checked ? `✓ ${action.label}` : action.label,
+        ),
+        cancel,
+      ],
       cancelButtonIndex: actions.length,
       destructiveButtonIndex: actions.findIndex((action) => action.destructive),
       disabledButtonIndices: actions.flatMap((action, index) =>

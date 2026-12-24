@@ -1,17 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, rowButton } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogTrigger,
 } from "../../components/ui/dialog";
+import { DropdownMenuItem } from "../../components/ui/dropdown-menu";
 import { useToast } from "../../components/ui/toast";
+import { cn } from "../../lib/cn";
 import { fileName } from "../../lib/file-name";
 import { useFormat } from "../../lib/format";
-import { FormatIcon } from "../books/format-icon";
+import { dangerItem, ListRow, rowDetail } from "../books/list-row";
 import {
   attachUpload,
   type BookDetail,
@@ -23,66 +24,21 @@ import type { StagedAudiobook } from "../uploads/queries";
 import { discardUpload, forgetUpload } from "../uploads/upload";
 import { UploadError } from "../uploads/upload-error";
 import { AddAudiobook } from "./add-audiobook";
-import { ListenButton } from "./listen-button";
 import { usePlayer } from "./player";
 import { audiobookOf } from "./queries";
-
-/**
- * The book's audiobook, with its length and removal. Without one the page
- * has an "Add audiobook" button instead.
- */
-export function AudiobookSection({
-  book,
-  titleClass,
-}: {
-  book: BookDetail;
-  titleClass: string;
-}) {
-  const { t } = useTranslation("audiobooks");
-  const audiobook = audiobookOf(book);
-  if (!audiobook) return null;
-
-  return (
-    <section
-      aria-labelledby="audiobook-title"
-      className="flex flex-col gap-2 md:gap-3"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="audiobook-title" className={titleClass}>
-          {t("section.title")}
-        </h2>
-        <AddAudiobookDialog
-          book={book}
-          trigger={
-            <button
-              type="button"
-              className="h-11 cursor-pointer px-2 font-semibold text-accent text-sm hover:text-accent-hover md:h-[34px]"
-            >
-              {t("section.replace")}
-            </button>
-          }
-        />
-      </div>
-      <ul className="rounded-xl border border-border bg-surface">
-        <AudiobookRow book={book} file={audiobook} />
-      </ul>
-    </section>
-  );
-}
 
 /** Takes an audiobook for this book, asking first when it has one already. */
 export function AddAudiobookDialog({
   book,
-  trigger,
+  onClose,
 }: {
   book: BookDetail;
-  trigger: ReactNode;
+  onClose: () => void;
 }) {
   const { t } = useTranslation(["audiobooks", "common"]);
   const queryClient = useQueryClient();
   const player = usePlayer();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
   const replacing = audiobookOf(book) !== undefined;
   const [staged, setStaged] = useState<StagedAudiobook>();
   const attach = useMutation({
@@ -97,26 +53,21 @@ export function AddAudiobookDialog({
       }
       toast({ message: t(replace ? "add.replaced" : "add.added") });
       await refreshCatalogue(queryClient);
-      close(false);
+      onClose();
     },
   });
 
-  const close = (next: boolean) => {
-    setOpen(next);
-    if (!next) {
-      // An upload that was not attached is not needed any more.
-      if (staged && !attach.isSuccess) {
-        forgetUpload(staged.id);
-        void discardUpload(staged.id);
-      }
-      setStaged(undefined);
-      attach.reset();
+  const close = () => {
+    // An upload that was not attached is not needed any more.
+    if (staged && !attach.isSuccess) {
+      forgetUpload(staged.id);
+      void discardUpload(staged.id);
     }
+    onClose();
   };
 
   return (
-    <Dialog open={open} onOpenChange={close}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent title={t("add.title")}>
         {staged ? (
           <>
@@ -130,7 +81,7 @@ export function AddAudiobookDialog({
               >
                 {t("section.replace")}
               </Button>
-              <Button variant="secondary" onClick={() => close(false)}>
+              <Button variant="secondary" onClick={close}>
                 {t("common:form.cancel")}
               </Button>
             </DialogFooter>
@@ -142,7 +93,7 @@ export function AddAudiobookDialog({
                 if (replacing) setStaged(found);
                 else attach.mutate({ id: found.id, replace: false });
               }}
-              onOpenBook={() => close(false)}
+              onOpenBook={close}
             />
             <UploadError kind="audiobook" error={attach.error} />
           </>
@@ -152,10 +103,22 @@ export function AddAudiobookDialog({
   );
 }
 
-function AudiobookRow({ book, file }: { book: BookDetail; file: FileDetail }) {
-  const { t } = useTranslation("audiobooks");
+/**
+ * The book's audiobook. The page's header plays it, so the row has only its
+ * "…".
+ */
+export function AudiobookRow({
+  book,
+  file,
+}: {
+  book: BookDetail;
+  file: FileDetail;
+}) {
+  const { t } = useTranslation(["audiobooks", "books"]);
   const format = useFormat();
   const player = usePlayer();
+  const [dialog, setDialog] = useState<"replace" | "remove">();
+  const close = () => setDialog(undefined);
   const last = book.copies.length === 0 && book.files.length === 1;
   const facts = [
     t("file.tracks", { count: file.tracks ?? 0 }),
@@ -163,20 +126,28 @@ function AudiobookRow({ book, file }: { book: BookDetail; file: FileDetail }) {
     format.fileSize(file.size),
   ];
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-3.5 py-3 md:px-4 md:py-3.5">
-      <FormatIcon
+    <>
+      <ListRow
         format="audiobook"
-        size={22}
-        strokeWidth={1.75}
-        className="text-ink-muted"
-      />
-      <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
-        <span className="font-semibold text-[15px] leading-5 md:text-sm">
-          {facts.join(" · ")}
-        </span>
+        name={t("books:audiobook.title")}
+        menu={
+          <>
+            <DropdownMenuItem onSelect={() => setDialog("replace")}>
+              {t("books:contents.newVersion")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className={dangerItem}
+              onSelect={() => setDialog("remove")}
+            >
+              {t("remove.action")}
+            </DropdownMenuItem>
+          </>
+        }
+      >
+        <span className={rowDetail}>{facts.join(" · ")}</span>
         <span
           title={file.path}
-          className="text-[13px] text-ink-muted leading-[18px] [overflow-wrap:anywhere]"
+          className={cn(rowDetail, "[overflow-wrap:anywhere]")}
         >
           {fileName(file.path)}
         </span>
@@ -185,15 +156,15 @@ function AudiobookRow({ book, file }: { book: BookDetail; file: FileDetail }) {
             {t("file.missing")}
           </span>
         )}
-      </div>
-      <div className="flex items-center gap-2">
-        {!file.missing && (
-          <ListenButton book={book} fileId={file.id} className={rowButton} />
-        )}
+      </ListRow>
+      {dialog === "replace" && (
+        <AddAudiobookDialog book={book} onClose={close} />
+      )}
+      {dialog === "remove" && (
         <RemoveFileDialog
           book={book}
           file={file}
-          trigger={t("remove.submit")}
+          onClose={close}
           title={t("remove.title")}
           text={last ? t("remove.last") : t("remove.text")}
           submit={t("remove.submit")}
@@ -201,7 +172,7 @@ function AudiobookRow({ book, file }: { book: BookDetail; file: FileDetail }) {
             if (player.playing?.fileId === file.id) await player.close();
           }}
         />
-      </div>
-    </li>
+      )}
+    </>
   );
 }

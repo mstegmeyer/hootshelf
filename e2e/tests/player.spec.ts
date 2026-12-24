@@ -6,7 +6,6 @@ import {
   createMember,
   expect,
   openAccountMenu,
-  openBookAction,
   setupAdmin,
   test,
 } from "../fixtures.ts";
@@ -45,7 +44,6 @@ async function setUp(page: Page, audiobookDir: string) {
 /** Presses "Listen" and answers the question, if it comes, with "Just looking". */
 async function listen(page: Page) {
   await page
-    .getByRole("region", { name: "Audiobook" })
     .getByRole("button", { name: /^(Listen|Continue listening)$/ })
     .click();
   const looking = page.getByRole("button", { name: "Just looking" });
@@ -56,10 +54,7 @@ async function listen(page: Page) {
 
 test("Listen opens the player bar", async ({ page, audiobookDir }) => {
   await setUp(page, audiobookDir);
-  await page
-    .getByRole("region", { name: "Audiobook" })
-    .getByRole("button", { name: "Listen", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Listen", exact: true }).click();
   const question = page.getByRole("dialog");
   await expect(
     question.getByRole("button", { name: "Start listening" }),
@@ -77,16 +72,16 @@ test("the page's Listen button pauses and resumes", async ({
 }) => {
   await setUp(page, audiobookDir);
   await listen(page);
-  const section = page.getByRole("listitem");
-  await expect(section.getByRole("button", { name: "Pause" })).toBeVisible();
-  await section.getByRole("button", { name: "Pause" }).click();
-  const resume = section.getByRole("button", {
+  const header = page.getByRole("main");
+  await expect(header.getByRole("button", { name: "Pause" })).toBeVisible();
+  await header.getByRole("button", { name: "Pause" }).click();
+  const resume = header.getByRole("button", {
     name: "Continue listening",
     exact: true,
   });
   await expect(resume).toBeVisible();
   await resume.click();
-  await expect(section.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Pause" })).toBeVisible();
 });
 
 test("the bar stays while moving between pages", async ({
@@ -233,7 +228,7 @@ test("removing the book closes the player without asking for its files", async (
     if (res.status() >= 400) failed.push(`${res.status()} ${res.url()}`);
   });
 
-  await openBookAction(page, "Remove from library…");
+  await page.getByRole("button", { name: "Remove from library…" }).click();
   const dialog = page.getByRole("dialog", {
     name: "Remove this book from the library?",
   });
@@ -253,7 +248,7 @@ test("removing another book leaves the player alone", async ({
   await listen(page);
 
   await page.goto(`/books/${other.id}`);
-  await openBookAction(page, "Remove from library…");
+  await page.getByRole("button", { name: "Remove from library…" }).click();
   await page
     .getByRole("dialog", { name: "Remove this book from the library?" })
     .getByRole("button", { name: "Remove", exact: true })
@@ -266,10 +261,7 @@ test("removing another book leaves the player alone", async ({
 
 test("Start listening sets the status", async ({ page, audiobookDir }) => {
   await setUp(page, audiobookDir);
-  await page
-    .getByRole("region", { name: "Audiobook" })
-    .getByRole("button", { name: "Listen", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Listen", exact: true }).click();
   await page.getByRole("button", { name: "Start listening" }).click();
   await expect(bar(page)).toBeVisible();
   await expect(
@@ -318,10 +310,7 @@ test("the place is kept", async ({ page, audiobookDir }) => {
   await savedPlace(page);
 
   await page.reload();
-  await page
-    .getByRole("region", { name: "Audiobook" })
-    .getByRole("button", { name: "Continue listening" })
-    .click();
+  await page.getByRole("button", { name: "Continue listening" }).click();
   await expect(bar(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Just looking" })).toBeHidden();
   await expect(shown(bar(page), "Two")).toBeVisible();

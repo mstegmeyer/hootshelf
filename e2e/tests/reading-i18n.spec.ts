@@ -11,7 +11,7 @@ test("reading on the book page in German", async ({ page }) => {
   });
   await page.goto(`/books/${book.id}`);
 
-  const card = page.getByRole("region", { name: "Lesefortschritt" });
+  const card = page.getByRole("region", { name: "Lesen", exact: true });
   await card.getByRole("button", { name: "Lese ich" }).click();
   await expect(card).toContainText("Noch kein Fortschritt eingetragen");
 
@@ -33,7 +33,7 @@ test("a page beyond the book's length in German", async ({ page }) => {
   });
   await page.goto(`/books/${book.id}`);
 
-  const card = page.getByRole("region", { name: "Lesefortschritt" });
+  const card = page.getByRole("region", { name: "Lesen", exact: true });
   await card.getByRole("button", { name: "Lese ich" }).click();
   await card.getByRole("button", { name: "Fortschritt eintragen" }).click();
   const dialog = page.getByRole("dialog", { name: "Fortschritt eintragen" });

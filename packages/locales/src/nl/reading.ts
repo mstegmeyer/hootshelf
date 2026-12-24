@@ -40,7 +40,9 @@ export default {
       "Je beoordeling en notitie zijn zichtbaar voor iedereen in het huishouden.",
   },
   book: {
-    title: "Leesvoortgang",
+    title: "Lezen",
+    statusRow: "Status",
+    notSet: "Niet ingesteld",
     status: "Leesstatus",
     clear: "Status wissen",
     clearTitle: "Je leesstatus wissen?",

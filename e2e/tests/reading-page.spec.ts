@@ -140,7 +140,7 @@ test("abandoning a book and picking it up again", async ({
     .getByRole("button", { name: "Abandoned" })
     .click();
   await expect(
-    page.getByRole("region", { name: "Reading progress" }),
+    page.getByRole("region", { name: "Reading", exact: true }),
   ).toContainText("Stopped on");
 
   await page.goto("/reading");

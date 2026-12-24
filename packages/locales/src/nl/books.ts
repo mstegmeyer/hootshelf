@@ -120,12 +120,11 @@ export default {
     title: "Luisterboek",
   },
   ebook: {
-    title: "E-book",
     upload: "E-book uploaden",
     add: "E-book toevoegen",
     file: "{{format}} · {{size}}",
     download: "Downloaden",
-    remove: "Verwijderen",
+    remove: "Dit bestand verwijderen",
     removeTitle: "Dit bestand verwijderen?",
     removeText: "Het bestand wordt uit de bibliotheekmap verwijderd.",
     removeLast:
@@ -142,6 +141,7 @@ export default {
     protected:
       "Met kopieerbeveiliging: titel, auteurs en omslag worden er niet in gezet.",
     uploading: "Uploaden…",
+    name: "E-book · {{format}}",
   },
   same: {
     title: "Hetzelfde boek?",
@@ -170,7 +170,6 @@ export default {
     breadcrumb: "Kruimelpad",
     edit: "Bewerken",
     editDetails: "Gegevens bewerken",
-    downloadEbook: "E-book downloaden",
     pages_one: "{{count}} pagina",
     pages_other: "{{count}} pagina’s",
     length: "{{length}} luistertijd",
@@ -183,7 +182,6 @@ export default {
     seeLess: "Minder tonen",
   },
   copies: {
-    title: "Exemplaren",
     add: "Exemplaar toevoegen",
     copy: "Exemplaar",
     formats: {
@@ -197,14 +195,14 @@ export default {
     onShelf: "Op de plank",
     lentTo: "Uitgeleend aan {{name}} sinds {{date}}",
     since: "{{name}} · sinds {{date}}",
-    move: "Verplaatsen",
+    move: "Naar een andere locatie verplaatsen",
     moveTitle: "Dit exemplaar verplaatsen",
     location: "Locatie",
     note: "Notitie (optioneel)",
     save: "Opslaan",
     addTitle: "Exemplaar toevoegen",
     addSubmit: "Toevoegen",
-    remove: "Wissen",
+    remove: "Dit exemplaar verwijderen",
     removeTitle: "Dit exemplaar verwijderen?",
     removeLast:
       "Dit is het laatste exemplaar, dus het boek verdwijnt uit de bibliotheek. Als niemand het heeft gelezen of geleend, wordt het helemaal gewist.",
@@ -217,7 +215,6 @@ export default {
   },
   remove: {
     action: "Uit de bibliotheek verwijderen…",
-    more: "Meer acties",
     title_one: "Dit boek uit de bibliotheek verwijderen?",
     title_other: "{{count}} boeken uit de bibliotheek verwijderen?",
     summary_one: "Verwijdert {{count}} boek uit de bibliotheek.",
@@ -243,6 +240,12 @@ export default {
       "{{count}} boek blijft in de bibliotheek, omdat het intussen is gewijzigd.",
     staysMany_other:
       "{{count}} boeken blijven in de bibliotheek, omdat ze intussen zijn gewijzigd.",
+  },
+  contents: {
+    title: "Exemplaren en bestanden",
+    add: "Toevoegen",
+    newVersion: "Nieuwe versie uploaden",
+    more: "Meer voor {{name}}",
   },
   details: {
     title: "Gegevens",

@@ -15,8 +15,6 @@ import type { MenuAction } from "./action-menu.ts";
 export type MenuItem = MenuAction & {
   subtitle?: string;
   icon?: AndroidSymbol;
-  /** A line above it, where another group of items begins. */
-  separated?: boolean;
 };
 
 type Menu = {
@@ -85,7 +83,10 @@ export function ActionMenuHost() {
               <Pressable
                 key={item.label}
                 accessibilityRole="menuitem"
-                accessibilityState={{ disabled: item.disabled }}
+                accessibilityState={{
+                  disabled: item.disabled,
+                  checked: item.checked,
+                }}
                 disabled={item.disabled}
                 onPress={() => choose(item)}
                 style={({ pressed }) => [
@@ -95,6 +96,7 @@ export function ActionMenuHost() {
                   pressed && styles.pressed,
                 ]}
               >
+                {item.checked === false && <View style={styles.noCheck} />}
                 {item.icon && (
                   <SymbolView
                     name={{ android: item.icon }}
@@ -173,6 +175,7 @@ const themedStyles = themed((colors) =>
     },
     separated: { borderTopWidth: 1, borderTopColor: colors.border },
     disabled: { opacity: 0.6 },
+    noCheck: { width: 22 },
     pressed: { backgroundColor: colors.sidebar },
     itemText: { flex: 1 },
     itemLabel: { fontSize: 16, lineHeight: 24, color: colors.ink },

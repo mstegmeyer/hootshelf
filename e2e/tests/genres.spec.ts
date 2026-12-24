@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import {
+  editDetails,
   expect,
-  openBookAction,
   openSettings,
   setupAdmin,
   test,
@@ -104,11 +104,11 @@ test("choosing a genre when adding by hand, and changing it", async ({
   await page.getByRole("link", { name: /Dune/ }).click();
   const details = page.getByRole("region", { name: "Details" });
   await expect(details).toContainText("Science fiction");
-  await expect(page.getByRole("region", { name: "Copies" })).toContainText(
-    "Hardcover",
-  );
+  await expect(
+    page.getByRole("region", { name: "Copies and files" }),
+  ).toContainText("Hardcover");
 
-  await openBookAction(page, "Edit details");
+  await editDetails(page);
   const edit = page.getByRole("dialog", { name: "Edit details" });
   await expect(edit.getByLabel("Genre")).toHaveValue(
     await genreId(page, "science-fiction"),
@@ -140,9 +140,9 @@ test("an ISBN lookup prefills the genre and the format", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Details" })).toContainText(
     "Cookbook",
   );
-  await expect(page.getByRole("region", { name: "Copies" })).toContainText(
-    "Hardcover",
-  );
+  await expect(
+    page.getByRole("region", { name: "Copies and files" }),
+  ).toContainText("Hardcover");
 
   // Looked up again, the book is known: no genre to choose, the copy's
   // format still comes prefilled.
@@ -245,12 +245,12 @@ test("loading a book's details from the catalogue", async ({ page }) => {
   const load = details.getByRole("button", {
     name: "Load details from the catalogue",
   });
-  await openBookAction(page, "Edit details");
+  await editDetails(page);
   await expect(details).toBeVisible();
   await expect(load).toHaveCount(0);
 
   await page.goto(`/books/${book.id}`);
-  await openBookAction(page, "Edit details");
+  await editDetails(page);
   await load.click();
   const dialog = page.getByRole("dialog", {
     name: "Load details from the catalogue?",
@@ -266,7 +266,7 @@ test("loading a book's details from the catalogue", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Details" })).toContainText(
     "Cookbook",
   );
-  await expect(page.getByRole("region", { name: "Copies" })).toContainText(
-    "Hardcover",
-  );
+  await expect(
+    page.getByRole("region", { name: "Copies and files" }),
+  ).toContainText("Hardcover");
 });

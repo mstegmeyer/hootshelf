@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   section: {
-    title: "Audiolibro",
     add: "Aggiungi audiolibro",
     replace: "Sostituisci",
   },
@@ -17,6 +16,7 @@ export default {
     last: "I suoi file verranno eliminati dalla cartella degli audiolibri. È l’ultima copia o l’ultimo file del libro, che quindi uscirà dalla biblioteca; se nessuno l’ha letto o preso in prestito, verrà eliminato.",
     submit: "Rimuovi",
     fromLibrary: "Elimina dalla biblioteca",
+    action: "Rimuovi questo audiolibro",
   },
   add: {
     title: "Aggiungi un audiolibro",

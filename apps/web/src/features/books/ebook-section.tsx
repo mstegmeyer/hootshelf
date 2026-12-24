@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Download } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, buttonVariants, rowButton } from "../../components/ui/button";
@@ -8,6 +9,7 @@ import {
   DialogContent,
   DialogFooter,
 } from "../../components/ui/dialog";
+import { DropdownMenuItem } from "../../components/ui/dropdown-menu";
 import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
 import { fileName } from "../../lib/file-name";
@@ -19,7 +21,7 @@ import { UploadError } from "../uploads/upload-error";
 import { UploadProgress } from "../uploads/upload-progress";
 import { useChunkedUpload } from "../uploads/use-chunked-upload";
 import { ebookTypes } from "./add-book-upload";
-import { FormatIcon } from "./format-icon";
+import { dangerItem, ListRow, rowDetail } from "./list-row";
 import {
   attachUpload,
   type BookDetail,
@@ -42,8 +44,7 @@ export type EbookUpload = ReturnType<typeof useEbookUpload>;
 /**
  * Uploading an e-book file to the book: `pick` opens the file chooser, and
  * `panel` holds the chooser, the progress, any error and the question
- * before a file replaces one of the same format. The page keeps it, so an
- * upload goes on when the e-book section first appears.
+ * before a file replaces one of the same format.
  */
 export function useEbookUpload(book: BookDetail) {
   const { t } = useTranslation(["books", "common"]);
@@ -155,72 +156,83 @@ export function useEbookUpload(book: BookDetail) {
 }
 
 /**
- * The book's e-book files, with upload, download and removal. Without
- * files the page offers the upload as "Add e-book" instead.
+ * An e-book file. The page's header opens the book; the row does it instead
+ * of downloading only when the book has several e-book files.
  */
-export function EbookSection({
+export function EbookRow({
   book,
+  file,
   upload,
-  titleClass,
+  showRead,
 }: {
   book: BookDetail;
+  file: FileDetail;
   upload: EbookUpload;
-  titleClass: string;
+  showRead: boolean;
 }) {
-  const { t } = useTranslation("books");
-  const files = ebookFilesOf(book);
-  if (files.length === 0) return null;
-
-  return (
-    <section
-      aria-labelledby="ebook-title"
-      className="flex flex-col gap-2 md:gap-3"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="ebook-title" className={titleClass}>
-          {t("ebook.title")}
-        </h2>
-        <button
-          type="button"
-          disabled={upload.pending}
-          onClick={upload.pick}
-          className="h-11 cursor-pointer px-2 font-semibold text-accent text-sm hover:text-accent-hover disabled:opacity-60 md:h-[34px]"
-        >
-          {upload.pending ? t("ebook.uploading") : t("ebook.upload")}
-        </button>
-      </div>
-      {upload.panel}
-      <ul className="rounded-xl border border-border bg-surface">
-        {files.map((file) => (
-          <FileRow key={file.id} book={book} file={file} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
   const { t } = useTranslation(["books", "reader"]);
   const format = useFormat();
+  const [removing, setRemoving] = useState(false);
   const last = book.copies.length === 0 && book.files.length === 1;
+  const read = showRead && isReadableEpub(file);
+  const url = file.missing ? null : file.url;
+
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-border border-t px-3.5 py-3 first:border-t-0 md:px-4 md:py-3.5">
-      <FormatIcon
+    <>
+      <ListRow
         format="ebook"
-        size={22}
-        strokeWidth={1.75}
-        className="text-ink-muted"
-      />
-      <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
-        <span className="font-semibold text-[15px] leading-5 md:text-sm">
-          {t("ebook.file", {
-            format: file.format.toUpperCase(),
-            size: format.fileSize(file.size),
-          })}
-        </span>
+        name={t("ebook.name", { format: file.format.toUpperCase() })}
+        action={
+          read ? (
+            <ReadButton
+              bookId={book.id}
+              fileId={file.id}
+              variant="secondary"
+              label={t("reader:read")}
+              showIcon={false}
+              className={rowButton}
+            />
+          ) : (
+            url && (
+              <a
+                href={url}
+                download
+                className={cn(
+                  buttonVariants({ variant: "secondary" }),
+                  rowButton,
+                )}
+              >
+                <Download aria-hidden size={16} />
+                {t("ebook.download")}
+              </a>
+            )
+          )
+        }
+        menu={
+          <>
+            {read && url && (
+              <DropdownMenuItem asChild>
+                <a href={url} download>
+                  {t("ebook.download")}
+                </a>
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem disabled={upload.pending} onSelect={upload.pick}>
+              {t("contents.newVersion")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className={dangerItem}
+              onSelect={() => setRemoving(true)}
+            >
+              {file.missing ? t("ebook.removeMissing") : t("ebook.remove")}
+            </DropdownMenuItem>
+          </>
+        }
+      >
+        <span className={rowDetail}>{format.fileSize(file.size)}</span>
         <span
           title={file.path}
-          className="text-[13px] text-ink-muted leading-[18px] [overflow-wrap:anywhere]"
+          className={cn(rowDetail, "[overflow-wrap:anywhere]")}
         >
           {fileName(file.path)}
         </span>
@@ -230,35 +242,14 @@ function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
           </span>
         )}
         {file.isProtected && (
-          <span className="text-[13px] text-ink-muted leading-[18px]">
-            {t("ebook.protected")}
-          </span>
+          <span className={rowDetail}>{t("ebook.protected")}</span>
         )}
-      </div>
-      <div className="flex items-center gap-2">
-        {isReadableEpub(file) && (
-          <ReadButton
-            bookId={book.id}
-            fileId={file.id}
-            variant="primary"
-            label={t("reader:read")}
-            showIcon={false}
-            className={rowButton}
-          />
-        )}
-        {!file.missing && file.url && (
-          <a
-            href={file.url}
-            download
-            className={cn(buttonVariants({ variant: "secondary" }), rowButton)}
-          >
-            {t("ebook.download")}
-          </a>
-        )}
+      </ListRow>
+      {removing && (
         <RemoveFileDialog
           book={book}
           file={file}
-          trigger={file.missing ? t("ebook.removeMissing") : t("ebook.remove")}
+          onClose={() => setRemoving(false)}
           title={
             file.missing ? t("ebook.missingTitle") : t("ebook.removeTitle")
           }
@@ -273,7 +264,7 @@ function FileRow({ book, file }: { book: BookDetail; file: FileDetail }) {
             file.missing ? t("ebook.removeMissing") : t("ebook.removeSubmit")
           }
         />
-      </div>
-    </li>
+      )}
+    </>
   );
 }

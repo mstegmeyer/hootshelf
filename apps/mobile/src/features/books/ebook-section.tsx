@@ -16,7 +16,6 @@ import {
 import { FileStatusIcon } from "../downloads/file-status-icon.tsx";
 import { removeDownload } from "../downloads/files.ts";
 import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
-import { useOpenFile } from "../reader/open-file.ts";
 import {
   callServer,
   errorCode,
@@ -34,7 +33,7 @@ import {
   pickEbook,
   UploadError,
 } from "./add-book-upload.tsx";
-import { useReadUnderway } from "./read-underway.ts";
+import { useReadButton } from "./open-actions.tsx";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 import { canShareFile } from "./share-file.ts";
 
@@ -128,11 +127,16 @@ export function useEbookUpload(
   };
 }
 
-/** An e-book file of the book: "Read", download, sharing, replacing and removal. */
+/**
+ * An e-book file of the book: download, sharing, replacing and removal. The
+ * header opens the book; the row has a "Read" of its own only when the book
+ * has several e-book files.
+ */
 export function EbookRow({
   book,
   file,
   upload,
+  showRead,
   first,
   reachable,
   onLeave,
@@ -140,6 +144,7 @@ export function EbookRow({
   book: BookDetail;
   file: BookFile;
   upload: EbookUpload;
+  showRead: boolean;
   first: boolean;
   reachable: boolean;
   onLeave: () => void;
@@ -157,9 +162,7 @@ export function EbookRow({
   const showError = (error: Error) => Alert.alert(errorMessage(error));
   const fileDownload = useFileDownload(file.id, reachable);
   const { downloaded, progress } = fileDownload;
-  const readUnderway = useReadUnderway(book.id, file.id);
-  const openFile = useOpenFile();
-  const readable = opensHere(file);
+  const read = useReadButton(book.id, file);
   const share = useMutation({
     mutationFn: () => shareFile(file.id),
     onError: showError,
@@ -220,12 +223,12 @@ export function EbookRow({
           onPress: () => share.mutate(),
         },
         {
-          label: t("ebook.upload"),
+          label: t("contents.newVersion"),
           disabled: !reachable || upload.pending,
           onPress: upload.choose,
         },
         {
-          label: t("ebook.removeFromLibrary"),
+          label: t("ebook.remove"),
           destructive: true,
           disabled: !reachable || remove.isPending,
           onPress: confirmRemove,
@@ -237,7 +240,7 @@ export function EbookRow({
     <FileLine
       first={first}
       icon={<FileStatusIcon kind="ebook" download={fileDownload} />}
-      title={file.format.toUpperCase()}
+      title={t("ebook.name", { format: file.format.toUpperCase() })}
       details={
         <>
           <Text style={rowStyles.rowDetail}>{format.fileSize(file.size)}</Text>
@@ -256,22 +259,7 @@ export function EbookRow({
         fileId={file.id}
         download={fileDownload}
         open={
-          readable
-            ? {
-                label: readUnderway ? t("reader:continue") : t("reader:read"),
-                accessibilityLabel: t("reader:readLabel", {
-                  format: file.format.toUpperCase(),
-                }),
-                primary: !book.files.some((f) => f.format === "audio"),
-                onPress: () =>
-                  openFile({
-                    fileId: file.id,
-                    bookId: book.id,
-                    format: file.format,
-                    size: file.size,
-                  }),
-              }
-            : undefined
+          showRead && opensHere(file) ? { ...read, primary: false } : undefined
         }
       >
         <MoreButton

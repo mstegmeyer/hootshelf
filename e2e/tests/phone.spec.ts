@@ -115,8 +115,7 @@ test("sheets and dialogs keep clear of the safe areas", async ({ page }) => {
   await expectFieldsZoomFree(page);
   await sheet.getByRole("button", { name: "Close" }).click();
 
-  await page.getByRole("button", { name: "Edit" }).click();
-  await page.getByRole("menuitem", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "Edit details" });
   expect(await safeAreasOf(edit)).toEqual(["bottom", "top"]);
   await expectInside(edit);

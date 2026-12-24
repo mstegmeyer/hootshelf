@@ -57,12 +57,17 @@ export function Field({
 
 export function PrimaryButton({
   label,
+  accessibilityLabel = label,
+  symbol,
   busy = false,
   disabled = false,
   danger = false,
   onPress,
 }: {
   label: string;
+  accessibilityLabel?: string;
+  /** Before the label. */
+  symbol?: SymbolName;
   busy?: boolean;
   disabled?: boolean;
   danger?: boolean;
@@ -73,12 +78,13 @@ export function PrimaryButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        symbol !== undefined && styles.withSymbol,
         danger && styles.danger,
         pressed && (danger ? styles.pressedDanger : styles.buttonPressed),
         disabled && styles.buttonDisabled,
@@ -87,7 +93,12 @@ export function PrimaryButton({
       {busy ? (
         <ActivityIndicator color={colors.onAccent} />
       ) : (
-        <Text style={styles.buttonLabel}>{label}</Text>
+        <>
+          {symbol && (
+            <PlatformSymbol name={symbol} size={18} color={colors.onAccent} />
+          )}
+          <Text style={styles.buttonLabel}>{label}</Text>
+        </>
       )}
     </Pressable>
   );
@@ -95,11 +106,13 @@ export function PrimaryButton({
 
 export function SecondaryButton({
   label,
+  accessibilityLabel = label,
   disabled = false,
   symbol,
   onPress,
 }: {
   label: string;
+  accessibilityLabel?: string;
   /** Before the label. */
   symbol?: SymbolName;
   disabled?: boolean;
@@ -109,7 +122,7 @@ export function SecondaryButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
