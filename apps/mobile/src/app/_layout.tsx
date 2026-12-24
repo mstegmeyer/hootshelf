@@ -245,6 +245,7 @@ export default function RootLayout() {
                 headerTransparent: false,
               }}
             />
+            <Stack.Screen name="start-check" options={changeSheet} />
             <Stack.Screen name="location" options={changeSheet} />
             <Stack.Screen name="delete-location" options={changeSheet} />
             <Stack.Screen name="move-location-books" options={changeSheet} />

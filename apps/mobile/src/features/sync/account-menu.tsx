@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { listRefused, listStuck, waitingCount } from "../../data/queue-list.ts";
+import { listChecks } from "../../data/shelf-check.ts";
 import { toAddCount } from "../../data/to-add.ts";
 import { isToday, useFormat } from "../../format.ts";
 import { useColors } from "../../use-colors.ts";
@@ -27,6 +28,7 @@ export function useAccountMenu() {
   const { t } = useTranslation([
     "sync",
     "scan",
+    "shelf-check",
     "common",
     "genres",
     "downloads",
@@ -41,6 +43,7 @@ export function useAccountMenu() {
   const refused = useLocalData(listRefused).length;
   const stuck = useLocalData(listStuck).length;
   const toAdd = useLocalData(toAddCount);
+  const checks = useLocalData(listChecks);
   const confirmSignOut = useConfirmSignOut();
 
   const lines: Line[] = [];
@@ -99,6 +102,17 @@ export function useAccountMenu() {
       onPress: () => router.push("/to-add"),
     });
   }
+  for (const { locationId, name, found, total } of checks) {
+    lines.push({
+      key: `check:${locationId}`,
+      icon: "barcode.viewfinder",
+      title: t("shelf-check:title", { name }),
+      subtitle:
+        total > 0 ? t("shelf-check:progress", { found, total }) : undefined,
+      onPress: () =>
+        router.push({ pathname: "/shelf-check", params: { id: locationId } }),
+    });
+  }
   if (update) {
     lines.push({
       key: "update",
@@ -117,7 +131,7 @@ export function useAccountMenu() {
       ? colors.danger
       : offline
         ? colors.ink
-        : waiting > 0 || toAdd > 0
+        : waiting > 0 || toAdd > 0 || checks.length > 0
           ? colors.inkMuted
           : undefined;
 
