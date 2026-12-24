@@ -41,27 +41,22 @@ async function setUp(page: Page, audiobookDir: string) {
   return book;
 }
 
-/** Presses "Listen" and answers the question, if it comes, with "Just looking". */
+/** Presses "Listen" and closes the start bar, if it shows, as "Just looking". */
 async function listen(page: Page) {
   await page
     .getByRole("button", { name: /^(Listen|Continue listening)$/ })
     .click();
   const looking = page.getByRole("button", { name: "Just looking" });
-  await expect(bar(page).or(looking)).toBeVisible();
-  if (await looking.isVisible()) await looking.click();
   await expect(bar(page)).toBeVisible();
+  if (await looking.isVisible()) await looking.click();
 }
 
 test("Listen opens the player bar", async ({ page, audiobookDir }) => {
   await setUp(page, audiobookDir);
   await page.getByRole("button", { name: "Listen", exact: true }).click();
-  const question = page.getByRole("dialog");
-  await expect(
-    question.getByRole("button", { name: "Start listening" }),
-  ).toBeVisible();
-  await question.getByRole("button", { name: "Just looking" }).click();
-
   await expect(bar(page)).toContainText(title);
+  await expect(bar(page)).toContainText("Nothing is being logged");
+  await expect(page.getByRole("dialog")).toBeHidden();
   await expect(shown(bar(page), "One")).toBeVisible();
   await expect(bar(page).getByRole("button", { name: "Pause" })).toBeVisible();
 });

@@ -396,7 +396,7 @@ export function createPlayer({
   const open = async (
     book: PlayerBook,
     fileId: string,
-    options?: { fromStart?: boolean; autoplay?: boolean },
+    options?: { autoplay?: boolean },
   ): Promise<void> => {
     const seq = ++openSeq;
     const autoplay = options?.autoplay !== false;
@@ -417,13 +417,11 @@ export function createPlayer({
       chapters: detail.chapters,
     };
     const stored = position ? Number(position.locator) : null;
-    const start = options?.fromStart
-      ? 0
-      : opensAt(
-          line,
-          Number.isFinite(stored) ? stored : null,
-          reading.current?.time ?? null,
-        );
+    const start = opensAt(
+      line,
+      Number.isFinite(stored) ? stored : null,
+      reading.current?.time ?? null,
+    );
 
     if (state.get().loaded) void flush();
     stopAudio();

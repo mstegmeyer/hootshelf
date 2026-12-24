@@ -34,6 +34,7 @@ import { BookCover } from "../books/book-cover";
 import { NoteDialog } from "../marks/note-dialog";
 import { DateDialog } from "../reading/date-dialog";
 import { myReadingQuery } from "../reading/queries";
+import { StartBar } from "../reading/start-bar";
 import { ChapterList, useChapterName } from "./chapter-list";
 import { usePlayer, usePlayerTime } from "./player";
 import { backMs, forwardMs, speeds } from "./player-controller";
@@ -429,6 +430,7 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent title={book.title} layout="sheet">
           <div className="flex flex-col items-center gap-4">
+            <ListeningStartBar className="w-full px-0" />
             <Cover book={book} size="page" />
             <p className="font-semibold text-base">{now.name}</p>
             <Scrubber marks={marks} className="w-full" />
@@ -462,6 +464,20 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
   );
 }
 
+function ListeningStartBar({ className }: { className?: string }) {
+  const { t } = useTranslation("audiobooks");
+  const { book } = usePlayer();
+  if (!book) return null;
+  return (
+    <StartBar
+      bookId={book.id}
+      label={t("player.startListening")}
+      dismissLabel={t("player.justLooking")}
+      className={className}
+    />
+  );
+}
+
 /** The bar fixed at the bottom of every signed-in page while an audiobook is open. */
 export function PlayerBar() {
   const { t } = useTranslation("audiobooks");
@@ -473,6 +489,7 @@ export function PlayerBar() {
       aria-label={t("player.region")}
       className="fixed inset-x-0 bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] z-20 border-border border-t bg-surface md:bottom-0 md:left-[232px]"
     >
+      <ListeningStartBar className="border-border border-b md:px-6" />
       <DesktopBar marks={marks} />
       <CompactBar marks={marks} />
       <NoteDialog

@@ -294,7 +294,6 @@ function BookActions({
       )}
       {read && (
         <ReadButton
-          bookId={book.id}
           fileId={read.id}
           variant={listen ? "secondary" : "primary"}
           className={headerButton}

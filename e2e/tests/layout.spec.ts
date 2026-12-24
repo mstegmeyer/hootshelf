@@ -158,9 +158,12 @@ test.describe("at tablet width (768 px)", () => {
       const player = page.getByRole("region", {
         name: /^(Audiobook player|Hörbuch-Player)$/,
       });
-      await expect(player.or(looking)).toBeVisible();
-      if (await looking.isVisible()) await looking.click();
+      // With the start bar first, then without it.
       await expect(player).toBeVisible();
+      await expect(looking).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await looking.click();
+      await expect(looking).toBeHidden();
       await expectNoSidewaysScroll(page);
 
       // The title keeps room to be read.

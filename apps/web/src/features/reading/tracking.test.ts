@@ -6,8 +6,8 @@ import {
   ignoreUnlessUnauthorized,
   lookingKey,
   lookingState,
+  offersToStart,
   pruneEntryKeys,
-  questionFor,
   shouldLogProgress,
   stillLooking,
 } from "./tracking";
@@ -75,24 +75,25 @@ describe("stillLooking", () => {
   });
 });
 
-describe("questionFor", () => {
+describe("offersToStart", () => {
   const readThrough = (status: string) => ({ id: "r1", status });
 
-  it("asks nothing while the book is being read", () => {
-    expect(questionFor(readThrough("reading"), null)).toBeNull();
+  it("offers it for a book without a read-through or on the list", () => {
+    expect(offersToStart(null, null)).toBe(true);
+    expect(offersToStart(readThrough("want"), null)).toBe(true);
   });
 
-  it("asks nothing while only looking", () => {
-    const read = readThrough("read");
-    expect(questionFor(read, lookingState(read))).toBeNull();
-    expect(questionFor(null, lookingState(null))).toBeNull();
+  it("offers nothing for a book read, being read or abandoned", () => {
+    for (const status of ["reading", "read", "abandoned"]) {
+      expect(offersToStart(readThrough(status), null)).toBe(false);
+    }
   });
 
-  it("asks by the status", () => {
-    expect(questionFor(readThrough("read"), null)).toBe("again");
-    expect(questionFor(readThrough("abandoned"), null)).toBe("pickUp");
-    expect(questionFor(readThrough("want"), null)).toBe("start");
-    expect(questionFor(null, null)).toBe("start");
+  it("offers nothing while only looking", () => {
+    expect(offersToStart(null, lookingState(null))).toBe(false);
+    const want = readThrough("want");
+    expect(offersToStart(want, lookingState(want))).toBe(false);
+    expect(offersToStart(want, lookingState(null))).toBe(true);
   });
 });
 

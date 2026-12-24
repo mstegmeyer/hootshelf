@@ -45,12 +45,12 @@ import { NoteDialog } from "../marks/note-dialog";
 import { marksQuery } from "../marks/queries";
 import { useMarkActions } from "../marks/use-mark-actions";
 import { myReadingQuery, refreshReading } from "../reading/queries";
+import { StartBar } from "../reading/start-bar";
 import {
   entryIdFor,
   ignoreUnlessUnauthorized,
   shouldLogProgress,
 } from "../reading/tracking";
-import { type Answer, useTrackingQuestion } from "../reading/tracking-question";
 import {
   type Box,
   FoliateEngine,
@@ -60,7 +60,6 @@ import {
 } from "./foliate-engine";
 import { HighlightPopover } from "./highlight-popover";
 import { fileInfoQuery, positionQuery } from "./queries";
-import { ReadQuestion } from "./read-question";
 import {
   appDefaultReaderTheme,
   normalizeTextSize,
@@ -120,25 +119,9 @@ const sameScreen = (
 export function ReaderPage() {
   const { t } = useTranslation(["reader", "common", "marks"]);
   const { fileId } = useParams({ from: "/_app/read/$fileId" });
-  const { fromStart, mark: openMark } = useSearch({
-    from: "/_app/read/$fileId",
-  });
+  const { mark: openMark } = useSearch({ from: "/_app/read/$fileId" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-
-  // Read once and dropped from the address: a reload must reopen at the place
-  // reached, not at the beginning again.
-  const [openedFromStart, setOpenedFromStart] = useState(fromStart);
-  const startsOver = useRef(Boolean(fromStart));
-  useEffect(() => {
-    if (!fromStart) return;
-    void navigate({
-      to: "/read/$fileId",
-      params: { fileId },
-      search: {},
-      replace: true,
-    });
-  }, [fromStart, fileId, navigate]);
 
   const infoQuery = useQuery(fileInfoQuery(fileId));
   const posQuery = useQuery({
@@ -229,32 +212,8 @@ export function ReaderPage() {
   const [engineFailed, setEngineFailed] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
 
-  // Reading-question prompt if someone opened `/read/$fileId` directly.
-  const question = useTrackingQuestion(bookId ?? "");
-  const { ask } = question;
-  const askedRef = useRef(false);
-
   const readingStatus = readingQuery.data?.current?.status;
   const pageCount = infoQuery.data?.pageCount ?? null;
-
-  useEffect(() => {
-    if (!bookId || !readingQuery.isSuccess || askedRef.current) return;
-    askedRef.current = true;
-    ask(readingQuery.data.current);
-  }, [bookId, readingQuery.isSuccess, readingQuery.data, ask]);
-
-  const answerQuestion = (choice: Answer) =>
-    question.run(async () => {
-      const fromStart = await question.keepAnswer(choice);
-      if (fromStart && engineRef.current) {
-        engineRef.current.goToFraction(0);
-      } else if (fromStart) {
-        // The saved place is still loading: the book opens without it.
-        startsOver.current = true;
-        setOpenedFromStart(true);
-      }
-      question.close();
-    }, true);
 
   // Debounced position + progress persistence with flush on pagehide/unmount.
   const pendingPosition = useRef<{ locator: string; fraction: number } | null>(
@@ -362,9 +321,7 @@ export function ReaderPage() {
         landed.current = null;
         setBack(null);
       }
-      // The beginning replaces the old place, or a reload would reopen there.
-      if (!next.moved && !startsOver.current) return;
-      startsOver.current = false;
+      if (!next.moved) return;
 
       pendingPosition.current = {
         locator: next.locator,
@@ -471,10 +428,9 @@ export function ReaderPage() {
   const info = infoQuery.data;
   // Without a stored place the book opens at the page last logged instead, so
   // then the reading status has to have loaded too.
-  const needsReading = !openedFromStart && posQuery.data === null;
-  const placeError = openedFromStart
-    ? null
-    : posQuery.data === undefined
+  const needsReading = posQuery.data === null;
+  const placeError =
+    posQuery.data === undefined
       ? posQuery.error
       : needsReading && readingQuery.data === undefined
         ? readingQuery.error
@@ -483,12 +439,10 @@ export function ReaderPage() {
   const readyToOpen = Boolean(
     info &&
       readingQuery.isFetched &&
-      (openedFromStart ||
-        (posQuery.isFetchedAfterMount &&
-          posQuery.data !== undefined &&
-          (!needsReading ||
-            (readingQuery.isFetchedAfterMount &&
-              readingQuery.data !== undefined)))),
+      posQuery.isFetchedAfterMount &&
+      posQuery.data !== undefined &&
+      (!needsReading ||
+        (readingQuery.isFetchedAfterMount && readingQuery.data !== undefined)),
   );
 
   if (info?.isProtected) {
@@ -539,17 +493,15 @@ export function ReaderPage() {
     );
   }
 
-  const savedPosition =
-    !openedFromStart && posQuery.data
-      ? { locator: posQuery.data.locator, fraction: posQuery.data.fraction }
-      : null;
-  const fallbackFraction =
-    !openedFromStart && !savedPosition
-      ? startFractionFromProgress(
-          readingQuery.data?.current?.page ?? null,
-          pageCount,
-        )
-      : null;
+  const savedPosition = posQuery.data
+    ? { locator: posQuery.data.locator, fraction: posQuery.data.fraction }
+    : null;
+  const fallbackFraction = savedPosition
+    ? null
+    : startFractionFromProgress(
+        readingQuery.data?.current?.page ?? null,
+        pageCount,
+      );
 
   const activeChapterIndex = place?.chapter ?? null;
   const activeChapter =
@@ -757,9 +709,7 @@ export function ReaderPage() {
               start={savedPosition}
               fallbackFraction={fallbackFraction}
               settings={settings}
-              controlsBlocked={
-                panel !== null || noted !== null || question.asked !== null
-              }
+              controlsBlocked={panel !== null || noted !== null}
               highlights={highlights}
               paint={paint}
               onReady={(book) => {
@@ -805,6 +755,19 @@ export function ReaderPage() {
           </button>
         )}
       </div>
+
+      {bookId && (
+        <StartBar
+          bookId={bookId}
+          label={t("startReading")}
+          dismissLabel={t("justLooking")}
+          className="border-t md:px-6"
+          style={{
+            backgroundColor: palette.surface,
+            borderColor: palette.border,
+          }}
+        />
+      )}
 
       {/* Footer */}
       <footer
@@ -1063,7 +1026,6 @@ export function ReaderPage() {
         onClose={() => setNoted(null)}
         onSave={(mark) => void markActions.edit(mark)}
       />
-      <ReadQuestion question={question} onAnswer={answerQuestion} />
     </div>
   );
 }

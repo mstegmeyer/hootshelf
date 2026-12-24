@@ -1,4 +1,4 @@
-import type { Frame, Page, Response } from "@playwright/test";
+import type { Frame, Page } from "@playwright/test";
 import { buildEpub, image } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
@@ -62,14 +62,13 @@ test("reading an EPUB in the browser, turning pages with arrow keys, and reopeni
   await page.goto(`/books/${book.id}`);
   await page.getByRole("button", { name: "Read" }).first().click();
 
-  // First time opening asks whether you are reading this book.
-  const question = page.getByRole("dialog", {
-    name: "Are you reading this book?",
-  });
-  await expect(question).toBeVisible();
-  await question.getByRole("button", { name: "Start reading" }).click();
-
+  // It opens at once, saying that nothing is logged yet.
   await expect(page).toHaveURL(new RegExp(`/read/${fileId}`));
+  const notLogging = page.getByText("Nothing is being logged");
+  await expect(notLogging).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("button", { name: "Start reading" }).click();
+  await expect(notLogging).toBeHidden();
   // Full-screen: no app navigation sidebar.
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
   await expect(
@@ -189,32 +188,6 @@ test("a passage has the same page number whatever the size of the window", async
   }
 });
 
-test("a reload keeps the place in a book opened from the beginning", async ({
-  page,
-}) => {
-  const { fileId } = await bookBeingRead(page);
-  await readElsewhere(page, fileId, 0.67);
-  await page.goto(`/read/${fileId}?fromStart=true`);
-  const progress = page.getByTestId("reader-progress");
-  await expect(progress).toHaveText("Page 1 of 100");
-  await page.reload();
-  await expect(progress).toHaveText("Page 1 of 100");
-
-  const saved = page.waitForResponse(
-    (res) =>
-      res.url().includes(`/api/v1/reading/positions/${fileId}`) &&
-      res.request().method() === "PUT",
-  );
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");
-  await saved;
-  await expect(progress).not.toHaveText("Page 1 of 100");
-  const reached = await progress.textContent();
-
-  await page.reload();
-  await expect(progress).toHaveText(reached ?? "");
-});
-
 test("a reload the moment the place is being saved keeps it", async ({
   page,
 }) => {
@@ -245,85 +218,35 @@ test("a reload the moment the place is being saved keeps it", async ({
   await expect(progress).toHaveText(reached ?? "");
 });
 
-/** Holds back what the app loads from this address until the returned function is called. */
-async function holdBack(page: Page, address: string) {
-  let release = () => {};
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(address, async (route) => {
-    if (route.request().method() === "GET") await released;
-    await route.continue();
-  });
-  return release;
-}
+test("the start bar comes back until it is closed", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Emma", copy: {} });
+  const added = await addFile(page, book.id, multiChapterEpub("Emma"));
+  await page.goto(`/read/${added.files[0]?.id}`);
+  const notLogging = page.getByText("Nothing is being logged");
+  await expect(notLogging).toBeVisible();
 
-/** A finished book whose saved place is in its last chapter. */
-async function finishedBook(page: Page) {
+  await page.reload();
+  await page.getByRole("button", { name: "Just looking" }).click();
+  await expect(notLogging).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByTestId("reader-progress")).toBeVisible();
+  await expect(notLogging).toBeHidden();
+});
+
+test("a finished book opens quietly at its place", async ({ page }) => {
   const { bookId, fileId } = await bookBeingRead(page);
   await readElsewhere(page, fileId, 0.67);
   await finishBook(page.request, bookId, null);
-  return { bookId, fileId };
-}
 
-/** Checks that the book opens at the beginning, now and after a reload. */
-async function expectBeginning(page: Page, saved: Promise<Response>) {
-  const progress = page.getByTestId("reader-progress");
-  await expect(progress).toHaveText("Page 1 of 100");
-  expect((await (await saved).json()).fraction).toBeCloseTo(0);
-  await page.reload();
-  await expect(progress).toHaveText("Page 1 of 100");
-}
-
-const placeSaved = (page: Page, fileId: string) =>
-  page.waitForResponse(
-    (res) =>
-      res.url().includes(`/api/v1/reading/positions/${fileId}`) &&
-      res.request().method() === "PUT",
-  );
-
-test("reading a finished book again starts at the beginning", async ({
-  page,
-}) => {
-  const { fileId } = await finishedBook(page);
   await page.goto(`/read/${fileId}`);
+
   await expect(page.getByTestId("reader-progress")).toHaveText(
     /^Page [6-9]\d of 100$/,
   );
-  const saved = placeSaved(page, fileId);
-  await page.getByRole("button", { name: "Read again" }).click();
-  await expectBeginning(page, saved);
-});
-
-test("reading again starts at the beginning when chosen before the file has loaded", async ({
-  page,
-}) => {
-  const { fileId } = await finishedBook(page);
-  const release = await holdBack(page, `**/api/v1/files/${fileId}`);
-  await page.goto(`/read/${fileId}`);
-  const saved = placeSaved(page, fileId);
-  await page.getByRole("button", { name: "Read again" }).click();
+  await expect(page.getByText("Nothing is being logged")).toBeHidden();
   await expect(page.getByRole("dialog")).toBeHidden();
-  release();
-  await expectBeginning(page, saved);
-});
-
-test("reading again starts at the beginning when chosen before the place has loaded", async ({
-  page,
-}) => {
-  const { bookId, fileId } = await finishedBook(page);
-  const release = await holdBack(page, `**/api/v1/reading/positions/${fileId}`);
-  await page.goto(`/read/${fileId}`);
-  const saved = placeSaved(page, fileId);
-  const answered = page.waitForResponse(
-    (res) =>
-      res.url().endsWith(`/api/v1/reading/books/${bookId}`) &&
-      res.request().method() === "PUT",
-  );
-  await page.getByRole("button", { name: "Read again" }).click();
-  await answered;
-  release();
-  await expectBeginning(page, saved);
 });
 
 test("a place that cannot be loaded is not replaced by page 1", async ({

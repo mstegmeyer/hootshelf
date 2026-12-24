@@ -11,6 +11,7 @@ import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { backMs, forwardMs } from "../../features/audiobooks/player-controller";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
 import { ReviewProvider } from "../../features/reading/review";
+import { useStartOffer } from "../../features/reading/start-bar";
 import { cn } from "../../lib/cn";
 import { ToastProvider, ToastViewport } from "../ui/toast";
 import { keyPressOf, searchFieldId, shortcutFor } from "./shortcuts";
@@ -75,6 +76,8 @@ function useShortcuts(enabled: boolean) {
 function Shell() {
   const { t } = useTranslation();
   const { playing } = usePlayer();
+  // The player bar is a row higher while it offers to start the book.
+  const startOffered = useStartOffer(playing?.bookId).shown;
   const isReader = Boolean(
     useMatch({ from: "/_app/read/$fileId", shouldThrow: false }),
   );
@@ -112,7 +115,11 @@ function Shell() {
         tabIndex={-1}
         className={cn(
           "min-w-0 flex-1 px-4 pt-[max(env(safe-area-inset-top),16px)] outline-none md:px-10 md:pt-8",
-          playing ? "pb-44 md:pb-28" : "pb-28 md:pb-12",
+          !playing
+            ? "pb-28 md:pb-12"
+            : startOffered
+              ? "pb-56 md:pb-40"
+              : "pb-44 md:pb-28",
         )}
       >
         <Outlet />
@@ -127,9 +134,11 @@ function Shell() {
       <ToastViewport
         className={cn(
           "md:left-[232px]",
-          playing
-            ? "bottom-[calc(113px+max(env(safe-area-inset-bottom),8px))] md:bottom-[72px]"
-            : "bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] md:bottom-0",
+          !playing
+            ? "bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] md:bottom-0"
+            : startOffered
+              ? "bottom-[calc(158px+max(env(safe-area-inset-bottom),8px))] md:bottom-[117px]"
+              : "bottom-[calc(113px+max(env(safe-area-inset-bottom),8px))] md:bottom-[72px]",
           "max-md:in-[body:has([role=dialog])]:top-[env(safe-area-inset-top)] max-md:in-[body:has([role=dialog])]:bottom-auto",
         )}
       />
