@@ -205,7 +205,6 @@ export function EReaders() {
     <Section
       title={t("opdsTitle")}
       intro={t("ereadersIntro")}
-      className="lg:col-span-2"
       action={
         <a
           href={helpUrl}

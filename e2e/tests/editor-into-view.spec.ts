@@ -18,7 +18,7 @@ test("choosing a genre or place brings its editor into view with focus", async (
     await createLocation(page, name);
   }
 
-  await page.goto("/genres");
+  await page.goto("/settings/genres");
   const genres = page.getByRole("list", { name: "Genres" });
   await genres.getByRole("button", { name: /^Crime/ }).click();
   const genre = page.getByRole("region", { name: "Crime" });

@@ -3,6 +3,7 @@ import {
   createMember,
   expect,
   openAccountMenu,
+  openSettings,
   setupAdmin,
   test,
 } from "../fixtures.ts";
@@ -35,8 +36,7 @@ test("the admin adds a member who can sign in but not manage users", async ({
   await stubClipboard(page);
   await setupAdmin(page);
   await page.goto("/library");
-  await openAccountMenu(page);
-  await page.getByRole("menuitem", { name: "Users" }).click();
+  await openSettings(page, "Users");
   await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
 
   await page.getByRole("button", { name: "Add user" }).click();
@@ -90,12 +90,7 @@ test("the admin adds a member who can sign in but not manage users", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/library$/);
 
-  await openAccountMenu(page);
-  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Users" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-
-  await page.goto("/users");
+  await page.goto("/settings/users");
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.getByRole("heading", { name: "Users" })).toHaveCount(0);
 });
@@ -116,7 +111,7 @@ test("resetting a member's password signs the member out", async ({
   await memberPage.getByRole("button", { name: "Sign in" }).click();
   await expect(memberPage).toHaveURL(/\/library$/);
 
-  await page.goto("/users");
+  await page.goto("/settings/users");
   await row(page, member.email)
     .getByRole("button", { name: "Reset password" })
     .click();
@@ -179,7 +174,7 @@ test("a generated password is shown and can be copied before saving", async ({
   await stubClipboard(page);
   await setupAdmin(page);
   const member = await createMember(page);
-  await page.goto("/users");
+  await page.goto("/settings/users");
   await row(page, member.email)
     .getByRole("button", { name: "Reset password" })
     .click();
@@ -208,7 +203,7 @@ test("the admin makes a member an admin and takes the role away again", async ({
 }) => {
   await setupAdmin(page);
   const member = await createMember(page);
-  await page.goto("/users");
+  await page.goto("/settings/users");
   const ben = row(page, member.email);
   await expect(ben).toContainText("Member");
 
@@ -232,7 +227,7 @@ test("the admin makes a member an admin and takes the role away again", async ({
 test("the admin removes a member after confirming", async ({ page }) => {
   await setupAdmin(page);
   const member = await createMember(page);
-  await page.goto("/users");
+  await page.goto("/settings/users");
   await expect(row(page, "mara@example.com").getByRole("button")).toHaveCount(
     0,
   );

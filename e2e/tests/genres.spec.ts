@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import {
   expect,
-  openAccountMenu,
   openBookAction,
+  openSettings,
   setupAdmin,
   test,
 } from "../fixtures.ts";
@@ -30,8 +30,7 @@ test("adding, renaming and deleting genres", async ({ page }) => {
   });
 
   await page.goto("/library");
-  await openAccountMenu(page);
-  await page.getByRole("menuitem", { name: "Genres" }).click();
+  await openSettings(page, "Genres");
   await expect(page).toHaveURL(/\/genres$/);
   const list = page.getByRole("list", { name: "Genres" });
   // Built-in genres in the interface language, alphabetically.

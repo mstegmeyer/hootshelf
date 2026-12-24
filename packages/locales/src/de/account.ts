@@ -36,7 +36,6 @@ export default {
     "Oder scanne diesen Code auf dem Verbindungsbildschirm der App. Er enthält die Adresse und deine E-Mail-Adresse, aber kein Passwort.",
   appStore: "App Store",
   playStore: "Google Play",
-  dataTitle: "Import & Export",
   readingImportTitle: "Leseverlauf importieren",
   readingImportIntro:
     "Übernehme Bücher, Daten, Bewertungen und Notizen aus einem Goodreads- oder StoryGraph-CSV-Export. Importe legen nur Leseeinträge für dein Konto an.",

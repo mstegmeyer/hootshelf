@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
-import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
+import { expect, openSettings, setupAdmin, test } from "../fixtures.ts";
 
 test("e-books in the import folder go into the library at once", async ({
   page,
@@ -20,8 +20,7 @@ test("e-books in the import folder go into the library at once", async ({
   );
 
   await page.goto("/library");
-  await openAccountMenu(page);
-  await page.getByRole("menuitem", { name: "Import e-books" }).click();
+  await openSettings(page, "Import e-books");
   await expect(
     page.getByRole("heading", { name: "Import e-books" }),
   ).toBeVisible();
@@ -42,7 +41,7 @@ test("e-books in the import folder go into the library at once", async ({
   await expect(page.getByRole("region", { name: "E-book" })).toBeVisible();
 
   // Nothing is left to import.
-  await page.goto("/import");
+  await page.goto("/settings/import-ebooks");
   await expect(
     page.getByText("The import folder holds no e-books."),
   ).toBeVisible();
@@ -82,7 +81,7 @@ test("a large import folder is offered as a whole", async ({
       setTimer(run, delay + 400, ...args)) as typeof window.setTimeout;
   });
 
-  await page.goto("/import");
+  await page.goto("/settings/import-ebooks");
   const start = page.getByRole("button", { name: "Import 45 books" }).first();
   await expect(start).toBeEnabled();
   await expect(
@@ -100,7 +99,7 @@ test("a part of the import folder that fails to load leaves the list and the cho
   const nextParts = "**/api/v1/uploads/import-batch?*cursor=*";
   await page.route(nextParts, (route) => route.fulfill({ status: 429 }));
 
-  await page.goto("/import");
+  await page.goto("/settings/import-ebooks");
   const retry = page.getByRole("button", { name: "Try again" });
   await expect(retry).toBeVisible();
   const first = page.getByRole("combobox", { name: "What to do with Book 10" });
@@ -127,7 +126,7 @@ test("a book of the import folder takes the catalogues' details, or goes back to
     buildEpub({ title: "Mr Fox", authors: ["R. Dahl"], isbn: "9780140328721" }),
   );
 
-  await page.goto("/import");
+  await page.goto("/settings/import-ebooks");
   const row = page.getByRole("listitem").filter({ hasText: "fox" });
   await page
     .getByRole("button", {

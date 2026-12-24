@@ -34,7 +34,7 @@ test("explains that a demo password cannot change", async ({ page }) => {
   await expect(page).toHaveURL(/\/library$/);
   // Leaving while the app is still on its way to the library cancels the load in WebKit.
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
-  await page.goto("/account");
+  await page.goto("/settings/account");
   const password = page.getByRole("region", { name: "Password" });
   await password.getByLabel("Current password").fill("hootshelf");
   await password.getByLabel("New password").fill("another-one-1");

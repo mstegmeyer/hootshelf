@@ -4,7 +4,6 @@ export default {
   title: "E-Books importieren",
   subtitle:
     "EPUBs und PDFs, die in den Importordner auf dem Server kopiert wurden, auch eine Calibre-Bibliothek",
-  menu: "E-Books importieren",
   empty:
     "Im Importordner liegen keine E-Books. Kopiere EPUB- oder PDF-Dateien oder eine Calibre-Bibliothek nach _import im Hörbuchordner und sieh dann noch einmal nach.",
   checkAgain: "Noch einmal nachsehen",

@@ -1,14 +1,13 @@
 const catalogues = {
-  title: "Catalogues",
+  title: "Book catalogues",
   subtitle:
     "Which book catalogues are asked, in what order, and whether they can be reached",
-  menu: "Catalogues",
   demoNotice: "Catalogue settings cannot be changed in the demo.",
   test: "Test catalogues",
   testing: "Testing…",
   testedIsbn:
     "Tested with ISBN {{isbn}}, the BnF and the BNE with a French and a Spanish one",
-  orderTitle: "Book catalogues",
+  orderTitle: "Order",
   orderIntro:
     "Drag to change the order. Lookups ask the enabled catalogues in this order and fill gaps from the ones after.",
   moveUp: "Move {{name}} up",

@@ -7,13 +7,10 @@ import {
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ChevronsUpDown,
-  FolderInput,
-  Globe,
   Heart,
   LogOut,
   MapPin,
-  Tags,
-  UserRound,
+  Settings,
   Users,
 } from "lucide-react";
 import { useState } from "react";
@@ -61,14 +58,7 @@ function Avatar({ name, size }: { name: string; size: "sm" | "md" }) {
 
 /** The account menu: a full-width row in the sidebar, an avatar at phone width. */
 export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
-  const { t, i18n } = useTranslation([
-    "common",
-    "account",
-    "catalogues",
-    "genres",
-    "imports",
-    "support",
-  ]);
+  const { t, i18n } = useTranslation(["common", "settings", "support"]);
   const { data: session } = useSuspenseQuery(sessionQuery);
   const { data: members } = useQuery(membersQuery);
   const hasHousehold = (members?.length ?? 0) > 1;
@@ -183,41 +173,11 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
           </DropdownMenuItem>
         )}
         <DropdownMenuItem asChild>
-          <Link to="/genres">
-            <Tags aria-hidden size={16} />
-            {t("genres:title")}
+          <Link to="/settings">
+            <Settings aria-hidden size={16} />
+            {t("settings:title")}
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/account">
-            <UserRound aria-hidden size={16} />
-            {t("account:title")}
-          </Link>
-        </DropdownMenuItem>
-        {session?.user.role === "admin" && (
-          <DropdownMenuItem asChild>
-            <Link to="/users">
-              <Users aria-hidden size={16} />
-              {t("account.users")}
-            </Link>
-          </DropdownMenuItem>
-        )}
-        {session?.user.role === "admin" && (
-          <DropdownMenuItem asChild>
-            <Link to="/catalogues">
-              <Globe aria-hidden size={16} />
-              {t("catalogues:menu")}
-            </Link>
-          </DropdownMenuItem>
-        )}
-        {session?.user.role === "admin" && (
-          <DropdownMenuItem asChild>
-            <Link to="/import">
-              <FolderInput aria-hidden size={16} />
-              {t("imports:menu")}
-            </Link>
-          </DropdownMenuItem>
-        )}
         <DropdownMenuItem asChild>
           <a
             href="https://github.com/sponsors/mstegmeyer"

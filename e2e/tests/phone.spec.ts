@@ -4,6 +4,7 @@ import {
   createMember,
   expect,
   openAccountMenu,
+  openSettings,
   setupAdmin,
   test,
 } from "../fixtures.ts";
@@ -187,8 +188,7 @@ test("the genres page and the genre and format selects fit in German", async ({
   await createBook(page, { title: "Dune", copy: {} });
 
   await page.goto("/library");
-  await openAccountMenu(page);
-  await page.getByRole("menuitem", { name: "Genres" }).click();
+  await openSettings(page, "Genres");
   await expect(page.getByRole("heading", { name: "Genres" })).toBeVisible();
   const list = page.getByRole("list", { name: "Genres" });
   await list.getByRole("button", { name: /^Politik & Gesellschaft/ }).click();

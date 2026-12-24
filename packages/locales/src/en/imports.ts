@@ -2,7 +2,6 @@ const imports = {
   title: "Import e-books",
   subtitle:
     "EPUBs and PDFs copied into the import folder on the server, a Calibre library too",
-  menu: "Import e-books",
   empty:
     "The import folder holds no e-books. Copy EPUB or PDF files, or a Calibre library, into _import in the audiobook folder, then check again.",
   checkAgain: "Check again",
