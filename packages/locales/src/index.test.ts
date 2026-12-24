@@ -11,6 +11,7 @@ const mobileOnlyNamespaces = [
   "downloads",
   "scan",
   "share",
+  "shelf-check",
   "shortcuts",
   "sync",
   "widget",
