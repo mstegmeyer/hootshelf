@@ -64,7 +64,11 @@ export function BookMarksSheet() {
   );
 
   return (
-    <ScrollView style={styles.sheet} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.sheet}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+    >
       <Stack.Screen options={{ title: t("yours") }} />
       <Toolbar placement="left">
         <Toolbar.Button onPress={() => router.back()}>
