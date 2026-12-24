@@ -66,7 +66,7 @@ export default {
   buy: {
     link: "Dieses Buch kaufen",
     note: "Öffnet eine Webseite mit Links zu mehreren Buchshops. Bei Käufen über einige davon erhält der Entwickler eine Provision.",
-    url: "https://stegmeyer.dev/hootshelf/buy/?isbn={{isbn}}",
+    url: "https://hootshelf.com/de/buy/?isbn={{isbn}}",
   },
   household: {
     title: "Haushalt",
