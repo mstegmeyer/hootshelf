@@ -5,8 +5,8 @@ every start of the server empties the instance and fills it
 with a demo household: a person for each language, a library of books (including
 public-domain e-books and audiobooks) with reading history, loans and a
 wishlist. A cron job restarts the container every 4 hours, so whatever visitors
-do is gone by the next reset. The sign-in pages list the demo accounts and say
-when the demo resets.
+do is gone by the next reset. The sign-in pages offer the demo accounts, one tap
+each, and say when the demo resets.
 
 | Account              | Role   | Language      | Password    |
 | -------------------- | ------ | ------------- | ----------- |

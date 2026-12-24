@@ -7,18 +7,52 @@ test("offers the demo accounts on the sign-in page", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Try the demo" }),
   ).toBeVisible();
-  await expect(page.getByText("mara@example.com")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Sign in as/ })).toHaveText([
+    /Mara.*Admin/,
+    /Ben.*English/,
+    /Theo.*Deutsch/,
+    /Léa.*Français/,
+    /Lucía.*Español/,
+    /Giulia.*Italiano/,
+    /Sanne.*Nederlands/,
+  ]);
   await expect(page.getByText(/^Forgot your password\?/)).toBeVisible();
-  await expect(
-    page.getByText(
-      "Sign in with one of these accounts. The password for all of them is hootshelf.",
-      { exact: true },
-    ),
-  ).toBeVisible();
 
   await page.getByRole("button", { name: "Sign in as Ben" }).click();
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.getByText("Dune").first()).toBeVisible();
+});
+
+test("shows the demo accounts without scrolling, beside the form on a wide screen", async ({
+  page,
+}, { project }) => {
+  await page.goto("/login");
+  const last = page.getByRole("button", { name: "Sign in as Sanne" });
+  await expect(last).toBeInViewport({ ratio: 1 });
+  const demo = await last.boundingBox();
+  const email = await page.getByLabel("Email").boundingBox();
+  if (!demo || !email) throw new Error("Nothing to compare");
+  if (project.name === "phone") {
+    expect(demo.y + demo.height).toBeLessThan(email.y);
+  } else {
+    expect(demo.x + demo.width).toBeLessThan(email.x);
+    await expect(
+      page.getByRole("button", { name: "Sign in", exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test("says why a demo sign-in failed next to the demo accounts", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.route("**/api/v1/session", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await page.getByRole("button", { name: "Sign in as Ben" }).click();
+  await expect(
+    page.getByRole("region", { name: "Try the demo" }).getByRole("alert"),
+  ).toBeVisible();
 });
 
 test("links to the waiting list for a hosted Hootshelf", async ({ page }) => {
@@ -48,7 +82,6 @@ test("has a person for each language, and keeps a visitor's choice in the browse
   page,
 }) => {
   await page.goto("/login");
-  await expect(page.getByText("Nederlands")).toBeVisible();
   await page.getByRole("button", { name: "Sign in as Theo" }).click();
   await expect(page.getByRole("heading", { name: "Bibliothek" })).toBeVisible();
 

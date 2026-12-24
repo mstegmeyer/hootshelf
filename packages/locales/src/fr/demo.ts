@@ -3,7 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   title: "Essayer la démo",
   intro:
-    "Connectez-vous avec l’un de ces comptes. Le mot de passe est le même pour tous : {{password}}.",
+    "Choisissez une personne et explorez la démo. Aucun mot de passe n’est nécessaire.",
   reset:
     "Cette démo est réinitialisée toutes les 4 heures ; vos modifications ne sont pas conservées.",
   hosting: {

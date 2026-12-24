@@ -1,7 +1,6 @@
 const demo = {
   title: "Try the demo",
-  intro:
-    "Sign in with one of these accounts. The password for all of them is {{password}}.",
+  intro: "Pick a person and look around. You need no password.",
   reset: "This demo resets every 4 hours; your changes are not kept.",
   hosting: {
     note: "Like it, but don't want to run a server? A hosted version may follow.",
