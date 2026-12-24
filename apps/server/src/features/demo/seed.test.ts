@@ -285,7 +285,7 @@ describe("demo seed", () => {
       const { mkdir, writeFile } = await import("node:fs/promises");
       await mkdir(cache, { recursive: true });
       await writeFile(join(cache, "9780441172719"), await jpeg());
-      const spy = vi.fn(async () => null);
+      const spy = vi.fn(async () => "not_found");
       await addDemoCovers(
         db,
         paths,
@@ -317,7 +317,7 @@ describe("demo seed", () => {
       await mkdir(cache, { recursive: true });
       const file = join(cache, "9780441172719");
       await writeFile(file, "not an image");
-      const spy = vi.fn(async () => null);
+      const spy = vi.fn(async () => "not_found");
       await addDemoCovers(
         db,
         paths,
@@ -337,9 +337,26 @@ describe("demo seed", () => {
         paths,
         config.catalogues,
         [{ bookId, isbn: "9780441172719" }],
-        async () => null,
+        async () => "not_found",
       );
       expect(coverOf(db, bookId)).toBeNull();
+    });
+
+    it("names the books without a cover in one line per reason", async () => {
+      const { db, paths, config, bookId } = await oneBook();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await addDemoCovers(
+        db,
+        paths,
+        config.catalogues,
+        ["1", "2", "3"].map((isbn) => ({ bookId, isbn })),
+        async (isbn) => (isbn === "2" ? "no cover" : "not_found"),
+      );
+      expect(warn.mock.calls).toEqual([
+        ["No demo cover for 1, 3: not_found"],
+        ["No demo cover for 2: no cover"],
+      ]);
+      warn.mockRestore();
     });
   });
 });
