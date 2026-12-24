@@ -64,7 +64,7 @@ function Row({
       onPress={jump}
       onLongPress={() =>
         showActionMenu({
-          title: main,
+          title: page === null ? main : t("page", { page: number(page) }),
           cancel: t("common:form.cancel"),
           actions: [
             { label: noteLabel, onPress: edit },

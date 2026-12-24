@@ -1,16 +1,16 @@
 import { markPlace } from "@hootshelf/core";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { getBook } from "../../data/library.ts";
 import type { Mark } from "../../data/marks.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { jumpToMark, openPlayer } from "../player/player-session.ts";
 import { useOpenFile } from "../reader/open-file.ts";
 import { useDownloadThenOpen } from "../reading/download-then-open.ts";
 import { useSession } from "../session/session.ts";
+import { Toolbar } from "../shell/toolbar";
 import { MarkList, NoMarks } from "./mark-list.tsx";
 import { useNotice } from "./notice.ts";
 import { RemovedLine } from "./removed-line.tsx";
@@ -64,14 +64,20 @@ export function BookMarksSheet() {
 
   return (
     <ScrollView style={styles.sheet} contentContainerStyle={styles.content}>
-      <Text accessibilityRole="header" style={styles.heading}>
-        {t("yours")}
-      </Text>
+      <Stack.Screen options={{ title: t("yours") }} />
+      <Toolbar placement="left">
+        <Toolbar.Button onPress={() => router.back()}>
+          {t("done")}
+        </Toolbar.Button>
+      </Toolbar>
       {missing.map((format) => (
         <Text key={format} style={styles.missing}>
           {t(format === "epub" ? "noEbook" : "noAudiobook")}
         </Text>
       ))}
+      {notice && (
+        <RemovedLine notice={notice} ink={colors.ink} accent={colors.accent} />
+      )}
       {marks.length === 0 ? (
         <NoMarks text={t("emptyReading")} colors={listColors} />
       ) : (
@@ -88,9 +94,6 @@ export function BookMarksSheet() {
           }
         />
       )}
-      {notice && (
-        <RemovedLine notice={notice} ink={colors.ink} accent={colors.accent} />
-      )}
     </ScrollView>
   );
 }
@@ -98,15 +101,7 @@ export function BookMarksSheet() {
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     sheet: { flex: 1 },
-    content: { paddingTop: 12, paddingBottom: 32 },
-    heading: {
-      fontFamily: fonts.title,
-      fontSize: 20,
-      lineHeight: 26,
-      paddingHorizontal: 20,
-      paddingVertical: 12,
-      color: colors.ink,
-    },
+    content: { paddingBottom: 32 },
     missing: {
       fontSize: 14,
       lineHeight: 20,

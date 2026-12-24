@@ -51,8 +51,8 @@ export function NoteSheet() {
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     note: {
-      minHeight: 120,
-      maxHeight: 180,
+      minHeight: 96,
+      maxHeight: 160,
       paddingHorizontal: 14,
       paddingVertical: 12,
       borderWidth: 1,

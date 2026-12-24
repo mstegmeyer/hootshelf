@@ -63,9 +63,11 @@ export function ContentsSheet() {
       <Stack.Screen
         options={{ contentStyle: { backgroundColor: palette.sheet } }}
       />
-      <Text style={[styles.heading, { color: palette.ink }]}>
-        {tab === "contents" ? t("contents") : t("marks:bookmarks")}
-      </Text>
+      {!tabs && (
+        <Text style={[styles.heading, { color: palette.ink }]}>
+          {tab === "contents" ? t("contents") : t("marks:bookmarks")}
+        </Text>
+      )}
       {tabs && (
         <View style={styles.tabs}>
           <SegmentedControl
@@ -78,6 +80,14 @@ export function ContentsSheet() {
             onChange={setChosen}
           />
         </View>
+      )}
+      {/* Above the list: its foot is below the screen at half height. */}
+      {notice && (
+        <RemovedLine
+          notice={notice}
+          ink={palette.ink}
+          accent={palette.accent}
+        />
       )}
       {tab === "bookmarks" ? (
         <ScrollView>
@@ -148,13 +158,6 @@ export function ContentsSheet() {
           }}
         />
       )}
-      {notice && (
-        <RemovedLine
-          notice={notice}
-          ink={palette.ink}
-          accent={palette.accent}
-        />
-      )}
     </View>
   );
 }
@@ -168,7 +171,7 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingBottom: 12,
   },
-  tabs: { paddingHorizontal: 20, paddingBottom: 8 },
+  tabs: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
   row: {
     height: rowHeight,
     flexDirection: "row",

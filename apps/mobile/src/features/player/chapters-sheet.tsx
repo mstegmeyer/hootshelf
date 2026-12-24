@@ -51,9 +51,11 @@ export function ChaptersSheet() {
 
   return (
     <View collapsable={false} style={styles.sheet}>
-      <Text style={styles.heading}>
-        {tab === "chapters" ? t("player.chapters") : t("marks:bookmarks")}
-      </Text>
+      {!tabs && (
+        <Text style={styles.heading}>
+          {tab === "chapters" ? t("player.chapters") : t("marks:bookmarks")}
+        </Text>
+      )}
       {tabs && (
         <View style={styles.tabs}>
           <SegmentedControl
@@ -66,6 +68,10 @@ export function ChaptersSheet() {
             onChange={setChosen}
           />
         </View>
+      )}
+      {/* Above the list: its foot is below the screen at half height. */}
+      {notice && (
+        <RemovedLine notice={notice} ink={colors.ink} accent={colors.accent} />
       )}
       {tab === "bookmarks" ? (
         <ScrollView>
@@ -124,9 +130,6 @@ export function ChaptersSheet() {
           }}
         />
       )}
-      {notice && (
-        <RemovedLine notice={notice} ink={colors.ink} accent={colors.accent} />
-      )}
     </View>
   );
 }
@@ -142,7 +145,7 @@ const themedStyles = themed((colors) =>
       paddingBottom: 8,
       color: colors.ink,
     },
-    tabs: { paddingHorizontal: 20, paddingBottom: 8 },
+    tabs: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
     row: {
       height: rowHeight,
       flexDirection: "row",
