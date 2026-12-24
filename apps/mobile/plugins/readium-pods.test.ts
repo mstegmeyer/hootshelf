@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
-import { addReadiumPods } from "./readium-pods.ts";
+import { describe, expect, test, vi } from "vitest";
+import { addReadiumPods, pageDrawn } from "./readium-pods.ts";
 
 const podfile = `require File.join(x, "scripts/react_native_pods")
 target 'App' do
@@ -30,5 +30,53 @@ describe("Readium's pods", () => {
     expect(() =>
       addReadiumPods(podfile.replace("use_expo_modules!", "")),
     ).toThrow("use_expo_modules! not found");
+  });
+});
+
+describe("Going to a place in a file", () => {
+  function wait() {
+    const frames: (() => void)[] = [];
+    const timers: (() => void)[] = [];
+    const over = vi.fn();
+    new Function(
+      "requestAnimationFrame",
+      "setTimeout",
+      `return (async () => { ${pageDrawn} })()`,
+    )(
+      (frame: () => void) => frames.push(frame),
+      (timer: () => void) => timers.push(timer),
+    ).then(over);
+    const settled = () => new Promise((resolve) => setTimeout(resolve));
+    return {
+      over,
+      frame: () => {
+        for (const frame of frames.splice(0)) frame();
+        return settled();
+      },
+      timeout: () => {
+        for (const timer of timers.splice(0)) timer();
+        return settled();
+      },
+    };
+  }
+
+  test("waits until the page's first frame is on screen", async () => {
+    const { over, frame } = wait();
+    await frame();
+    expect(over).not.toHaveBeenCalled();
+    await frame();
+    expect(over).toHaveBeenCalled();
+  });
+
+  test("does not wait for ever for a page without frames", async () => {
+    const { over, timeout } = wait();
+    await timeout();
+    expect(over).toHaveBeenCalled();
+  });
+
+  test("gets that wait when the pods are installed", () => {
+    expect(addReadiumPods(podfile)).toContain(
+      `'try? await Task.sleep(seconds: 0.2); _ = try? await webView.callAsyncJavaScript("${pageDrawn}", contentWorld: .page)'`,
+    );
   });
 });
