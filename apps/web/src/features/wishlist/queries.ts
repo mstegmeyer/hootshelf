@@ -32,6 +32,9 @@ export const createWishlistLink = () =>
 export const removeWishlistLink = () =>
   unwrap(api.reading["wishlist-link"].$delete());
 
+export const allowWishlistLinks = (enabled: boolean) =>
+  unwrap(api.reading["wishlist-link"].setting.$put({ json: { enabled } }));
+
 /** Every book on one's wishlist, for the list as text. */
 export const wishlistBooksQuery = queryOptions({
   queryKey: queryKeys.reading.wishlistBooks(),

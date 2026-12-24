@@ -77,6 +77,7 @@ describe("instance", () => {
     expect(body.capabilities).toEqual({
       buyLink: true,
       wishlistSharing: true,
+      wishlistLinks: true,
     });
   });
 

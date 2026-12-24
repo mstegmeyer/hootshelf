@@ -9,7 +9,7 @@ import { createSlidingWindow } from "../../api/sliding-window.ts";
 import { extractClientAddress } from "../../auth.ts";
 import { reading } from "../../db/schema.ts";
 import { readCover } from "../books/covers.ts";
-import { linkOwner } from "./links.ts";
+import { linkOwner, linksEnabled } from "./links.ts";
 import { markStates, putMark, removeMark } from "./marks.ts";
 import { MarkBody, MarkState, UndoQuery, WishId } from "./schemas.ts";
 import { findWish, listWishes } from "./wishes.ts";
@@ -84,7 +84,10 @@ export function createPublicWishlistRoutes() {
   }
 
   function ownerOf(c: Context<PublicEnv>, token: string) {
-    const owner = linkOwner(c.var.db, token);
+    // A link that is turned off answers as one that never existed.
+    const owner = linksEnabled(c.var.db, c.var.config.demo)
+      ? linkOwner(c.var.db, token)
+      : undefined;
     if (!owner) {
       limit(c, "unknown", wishlistLimits.unknownLinks);
       throw new ApiError(404, "not_found", "No such wishlist");

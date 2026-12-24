@@ -7,6 +7,7 @@ import { demoAccounts, demoPassword } from "../demo/accounts.ts";
 import { syncFormats } from "../sync/service.ts";
 import { NewUser } from "../users/routes.ts";
 import { countUsers, createUser } from "../users/service.ts";
+import { linksEnabled } from "../wishlist/links.ts";
 
 const setupDone = () =>
   new ApiError(409, "setup_done", "Setup is already complete");
@@ -70,6 +71,10 @@ export function createInstanceRoutes() {
                     description:
                       "Wishlists can be shared and their books marked as taken",
                   }),
+                  wishlistLinks: z.boolean().openapi({
+                    description:
+                      "People without an account may open wishlists by link; an admin can turn this off",
+                  }),
                 })
                 .openapi({
                   description: "Features this server supports and has enabled",
@@ -105,6 +110,7 @@ export function createInstanceRoutes() {
             capabilities: {
               buyLink: c.var.config.buyLink,
               wishlistSharing: true,
+              wishlistLinks: linksEnabled(c.var.db, c.var.config.demo),
             },
             ...(c.var.config.demo && {
               demo: {

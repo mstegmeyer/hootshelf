@@ -1038,6 +1038,7 @@
                   "due_before_start",
                   "reading_changed",
                   "already_taken",
+                  "wishlist_links_off",
                   "not_reading",
                   "already_finished",
                   "not_finished",
@@ -7860,12 +7861,20 @@
                           "description": "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
                           "type": "boolean"
                         },
+                        "wishlistLinks": {
+                          "description": "People without an account may open wishlists by link; an admin can turn this off",
+                          "type": "boolean"
+                        },
                         "wishlistSharing": {
                           "description": "Wishlists can be shared and their books marked as taken",
                           "type": "boolean"
                         }
                       },
-                      "required": ["buyLink", "wishlistSharing"],
+                      "required": [
+                        "buyLink",
+                        "wishlistSharing",
+                        "wishlistLinks"
+                      ],
                       "type": "object"
                     },
                     "demo": {
@@ -11834,6 +11843,7 @@
         "tags": ["Wishlist"]
       },
       "get": {
+        "description": "403 `wishlist_links_off` while an admin has turned links off.",
         "responses": {
           "200": {
             "content": {
@@ -11908,7 +11918,7 @@
         "tags": ["Wishlist"]
       },
       "post": {
-        "description": "A new link ends the old one. Taken books stay taken.",
+        "description": "A new link ends the old one. Taken books stay taken. 403 `wishlist_links_off` while an admin has turned links off.",
         "responses": {
           "201": {
             "content": {
@@ -11980,6 +11990,84 @@
           }
         },
         "summary": "Create a link to one's wishlist",
+        "tags": ["Wishlist"]
+      }
+    },
+    "/api/v1/reading/wishlist-link/setting": {
+      "put": {
+        "description": "Admins only; on until somebody turns it off. Off, every link answers like an unknown one; links and marks are kept. 403 `demo_locked` in demo mode.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["enabled"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Set"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Let people without an account open wishlists, or not",
         "tags": ["Wishlist"]
       }
     },

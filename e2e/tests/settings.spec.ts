@@ -33,6 +33,7 @@ test("an admin finds every settings page in one list", async ({ page }) => {
     "Apps & e-readers",
     "Import & export",
     "Users",
+    "Sharing",
     "Genres",
     "Book catalogues",
     "Import e-books",
@@ -64,7 +65,7 @@ test("a member finds no admin pages in the settings", async ({
   await expect(settingsList(page)).toHaveCount(pages.length);
   await expect(settingsList(page)).toContainText(pages);
 
-  for (const path of ["users", "catalogues", "import-ebooks"]) {
+  for (const path of ["users", "sharing", "catalogues", "import-ebooks"]) {
     await page.goto(`/settings/${path}`);
     await expect(page).toHaveURL(/\/library$/);
   }
@@ -217,6 +218,7 @@ test("no settings page scrolls sideways", async ({ page, audiobookDir }) => {
       ["/apps", page.getByText("Noch keine App-Passwörter.")],
       ["/import-export", page.getByRole("link", { name: "Bibliothek (CSV)" })],
       ["/users", page.getByText("maximiliane.oberhuber")],
+      ["/sharing", page.getByRole("switch")],
       ["/genres", page.getByRole("button", { name: /^Krimi/ })],
       ["/catalogues", page.getByText("Open Library").first()],
       ["/import-ebooks", page.getByRole("combobox").nth(2)],

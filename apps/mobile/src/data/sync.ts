@@ -75,6 +75,8 @@ export type SyncState = {
   buyLink: boolean;
   /** The server shares wishlists and keeps what is taken. */
   wishlistSharing: boolean;
+  /** An admin lets people without an account open them by link. */
+  wishlistLinks: boolean;
 };
 
 const stateKey = "sync";
@@ -84,6 +86,7 @@ const unknownState: SyncState = {
   syncedAt: null,
   buyLink: false,
   wishlistSharing: false,
+  wishlistLinks: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -422,6 +425,8 @@ async function checkInstance(
     update: null,
     buyLink: info.capabilities.buyLink,
     wishlistSharing: info.capabilities.wishlistSharing === true,
+    // A server with sharing but without the switch has them on.
+    wishlistLinks: info.capabilities.wishlistLinks !== false,
   });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,

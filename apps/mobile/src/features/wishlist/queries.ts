@@ -9,11 +9,11 @@ export const householdWishlistsKey = ["household-wishlists"];
 
 export function useWishlistLink({ enabled = true } = {}) {
   const reachable = useServerReachable();
-  const { wishlistSharing } = useSyncState();
+  const { wishlistSharing, wishlistLinks } = useSyncState();
   return useQuery({
     queryKey: wishlistLinkKey,
     queryFn: () => callServer((api) => api.reading["wishlist-link"].$get()),
-    enabled: enabled && reachable && wishlistSharing,
+    enabled: enabled && reachable && wishlistSharing && wishlistLinks,
     networkMode: "always",
     retry: false,
     gcTime: 0,

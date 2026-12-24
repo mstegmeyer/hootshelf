@@ -25,7 +25,7 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
-import { sessionQuery } from "../../lib/session";
+import { instanceQuery, sessionQuery } from "../../lib/session";
 import { useDesktop } from "../../lib/use-desktop";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { ListenButton } from "../audiobooks/listen-button";
@@ -451,9 +451,11 @@ function WantSection({
   const pages = list.data?.pages ?? [];
   const first = pages[0];
   const key = reach === "within" ? "want" : "wishlist";
+  const { data: instance } = useQuery(instanceQuery);
   const { data: link } = useQuery({
     ...wishlistLinkQuery,
-    enabled: key === "wishlist",
+    enabled:
+      key === "wishlist" && instance?.capabilities.wishlistLinks === true,
   });
   const id = upNext ? "up-next-title" : `${key}-title`;
   if (list.isError) {
