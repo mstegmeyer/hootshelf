@@ -18,6 +18,7 @@ import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
+import { usePlayerMarks } from "../marks/player-marks.ts";
 import { useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { AlertText } from "../shell/announce.tsx";
@@ -39,7 +40,7 @@ import { useSmoothTime } from "./smooth-time.ts";
 
 export function PlayerScreen() {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["audiobooks", "common"]);
+  const { t } = useTranslation(["audiobooks", "common", "marks"]);
   const format = useFormat();
   const { bookId, fileId } = useLocalSearchParams<{
     bookId?: string;
@@ -79,6 +80,8 @@ export function PlayerScreen() {
       active = false;
     };
   }, [bookId, fileId]);
+
+  const bookmarks = usePlayerMarks(session);
 
   useEffect(() => {
     if (!session && !launching && focused) router.back();
@@ -128,6 +131,10 @@ export function PlayerScreen() {
         onPress: () => setSleep(choice),
       })),
     });
+  const chaptersLabel =
+    session.line.chapters.length > 0
+      ? t("player.chapters")
+      : t("marks:bookmarks");
   const finish = () =>
     router.push({
       pathname: "/finish-date",
@@ -172,6 +179,18 @@ export function PlayerScreen() {
               </Text>
             )}
           </View>
+          {bookmarks.offered && (
+            <IconButton
+              symbol={bookmarks.justSet ? "bookmark.fill" : "bookmark"}
+              label={
+                bookmarks.justSet
+                  ? t("marks:removeBookmark")
+                  : t("marks:bookmarkMoment")
+              }
+              size={24}
+              onPress={bookmarks.toggle}
+            />
+          )}
         </View>
 
         {session.failed && (
@@ -192,7 +211,18 @@ export function PlayerScreen() {
           length={length}
           scrub={scrub}
           setScrub={setScrub}
+          ticks={bookmarks.marks
+            .filter((mark) => mark.found)
+            .map((mark) => (mark.time ?? 0) - chapter.start)
+            .filter((tick) => tick >= 0 && tick <= length)}
         />
+        {session.backTo !== null && (
+          <RowButton
+            label={t("marks:backToPlace")}
+            onPress={() => seekTo(session.backTo ?? 0)}
+          />
+        )}
+        {bookmarks.notice && <RowButton {...bookmarks.notice} />}
 
         <View style={styles.transport}>
           <IconButton
@@ -229,11 +259,11 @@ export function PlayerScreen() {
             accessibilityLabel={sleepStatus() ?? t("player.sleep")}
             onPress={openSleepMenu}
           />
-          {session.line.chapters.length > 0 && (
+          {(session.line.chapters.length > 0 || bookmarks.offered) && (
             <PillButton
               symbol="list.bullet"
-              label={t("player.chapters")}
-              accessibilityLabel={t("player.chapters")}
+              label={chaptersLabel}
+              accessibilityLabel={chaptersLabel}
               onPress={() => router.push("/player-chapters")}
             />
           )}
@@ -308,12 +338,15 @@ function Scrubber({
   length,
   scrub,
   setScrub,
+  ticks,
 }: {
   session: PlayerSession;
   chapter: ReturnType<typeof chapterAt>;
   length: number;
   scrub: number | null;
   setScrub(value: number | null): void;
+  /** Bookmarks in the chapter. */
+  ticks: number[];
 }) {
   const palette = useThemed(appPalettes);
   const styles = useThemed(themedStyles);
@@ -334,6 +367,7 @@ function Scrubber({
         label={t("player.position")}
         valueText={clock(elapsed)}
         palette={palette}
+        ticks={ticks}
         onChange={setScrub}
         onRelease={(value) => {
           setScrub(null);
