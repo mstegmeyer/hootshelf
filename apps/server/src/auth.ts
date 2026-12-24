@@ -21,6 +21,13 @@ export function createAuth(db: Db, config: Config) {
     // instance works under whatever address the household uses. Secure cookies
     // then follow BASE_URL: forcing them would break plain-HTTP LAN setups.
     baseURL: config.baseUrl,
+    logger: {
+      log: (level, message, ...args) => {
+        // Working without BASE_URL is intended, see above.
+        if (message.startsWith("[better-auth] Base URL is not set")) return;
+        console[level]("[Better Auth]", message, ...args);
+      },
+    },
     ...(config.trustedOrigins.length > 0
       ? { trustedOrigins: config.trustedOrigins }
       : {}),
