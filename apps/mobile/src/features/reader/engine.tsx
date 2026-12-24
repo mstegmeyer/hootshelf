@@ -187,6 +187,8 @@ export function ReaderEngine(props: EngineProps) {
   const goTo = useCallback(
     (target: Target) => {
       forgetLanding();
+      // Where the person goes now is not the opening's arrival.
+      opening.current = null;
       if ("locator" in target) {
         const locator = parseLocator(target.locator);
         if (locator) {

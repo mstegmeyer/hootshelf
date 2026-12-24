@@ -56,6 +56,8 @@ import {
   useReaderTracking,
 } from "./tracking.tsx";
 
+const openingSettlesMs = 1000;
+
 export function ReaderScreen() {
   const { t } = useTranslation("reader");
   const { bookId, fileId, markId } = useLocalSearchParams<{
@@ -185,12 +187,16 @@ export function ReaderScreen() {
   // A bookmark chosen on the book's page: the reader opens where reading was
   // and goes there, which leaves the way back.
   const [chosen] = useState(() => markId && getMark(localDb, markId));
-  const jumped = useRef(false);
   const arrived = session?.place != null;
   useEffect(() => {
-    if (!chosen || !arrived || jumped.current) return;
-    jumped.current = true;
-    jumpInReader({ locator: chosen.locator });
+    if (!chosen || !arrived) return;
+    // The first location can be the file's start, reported while the reader is
+    // still on its way to the saved place: a jump made then gets lost on iOS.
+    const timer = setTimeout(
+      () => jumpInReader({ locator: chosen.locator }),
+      openingSettlesMs,
+    );
+    return () => clearTimeout(timer);
   }, [chosen, arrived]);
 
   const closeButton = (
