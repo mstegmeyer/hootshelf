@@ -1,7 +1,9 @@
 # A book's page and series
 
-A book's page shows its copies and where they are, its files, your reading and
-what the rest of the household made of it.
+A book's page shows your reading, what the rest of the household made of it,
+and under "Copies and files" the copies with their places and the e-book and
+audiobook files. "Read" and "Listen" at the top open the book, "Add" adds a copy
+or a file, and each row's "…" menu holds what else you can do with it.
 
 ![A book's page with its copies, the reader's progress and what the rest of the household read](images/book.webp)
 
