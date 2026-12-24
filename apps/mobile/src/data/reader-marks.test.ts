@@ -28,6 +28,9 @@ const marked = (locator: string): Mark => ({
   duration: null,
   note: null,
   found: true,
+  kind: "bookmark",
+  colour: null,
+  shared: false,
   createdAt: 0,
   updatedAt: 0,
 });

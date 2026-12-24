@@ -2,16 +2,25 @@
 // the server, which no pull does. queue.ts changes them.
 
 import { pageAt, parseEpubPlace } from "@hootshelf/core";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { createApi } from "./api.ts";
 import { reapplyWaiting } from "./queue-send.ts";
-import { type LocalDb, mark, marksHashKey, meta } from "./schema.ts";
+import {
+  type LocalDb,
+  mark,
+  marksHashKey,
+  meta,
+  sharedHashKey,
+  sharedHighlight,
+} from "./schema.ts";
 import { reach, type Server, syncState, wipeCount } from "./sync.ts";
 import { dataChanged } from "./version.ts";
 
 export type Mark = typeof mark.$inferSelect;
 
-/** The bookmarks in a book, oldest first, as `GET /books/{bookId}/marks`. */
+export type SharedHighlight = typeof sharedHighlight.$inferSelect;
+
+/** The person's marks in a book, oldest first, as the server lists them. */
 export function listMarks(db: LocalDb, bookId: string): Mark[] {
   return db
     .select()
@@ -36,37 +45,77 @@ export function markPage(
   return at === undefined ? null : pageAt(at, pageCount);
 }
 
+/** What others share in a book, by person, each in book order. */
+export function listSharedHighlights(
+  db: LocalDb,
+  bookId: string,
+): SharedHighlight[] {
+  return db
+    .select()
+    .from(sharedHighlight)
+    .where(eq(sharedHighlight.bookId, bookId))
+    .orderBy(sql`rowid`)
+    .all();
+}
+
+const storedHash = (db: LocalDb, key: string) =>
+  db.select({ value: meta.value }).from(meta).where(eq(meta.key, key)).get()
+    ?.value;
+
+const storeHash = (db: LocalDb, key: string, value: string) =>
+  db
+    .insert(meta)
+    .values({ key, value })
+    .onConflictDoUpdate({ target: meta.key, set: { value } })
+    .run();
+
 /**
- * Brings the bookmarks up to date. Changes still waiting stay on top of what
- * the server has. Does nothing with a server that keeps no bookmarks, or does
- * not answer.
+ * Brings the person's marks and what others share up to date. Changes still
+ * waiting stay on top of what the server has. Asks for nothing a server does
+ * not keep, and does nothing when it does not answer.
  */
 export async function fetchMarks(db: LocalDb, server: Server) {
-  if (!syncState(db).marks) return;
+  const { marks, highlights } = syncState(db);
+  if (!marks) return;
   const wipes = wipeCount(db);
-  const known = db
-    .select({ value: meta.value })
-    .from(meta)
-    .where(eq(meta.key, marksHashKey))
-    .get()?.value;
+  const known = storedHash(db, marksHashKey);
+  const sharedKnown = storedHash(db, sharedHashKey);
   const answer = await reach(server, async (fetchLimited) => {
-    const res = await createApi(
-      server.baseUrl,
-      server.token,
-      fetchLimited,
-    ).marks.$get({ query: known ? { known } : {} });
-    return res.ok ? await res.json() : undefined;
+    const api = createApi(server.baseUrl, server.token, fetchLimited);
+    const own = await api.marks.$get({
+      query: {
+        ...(known && { known }),
+        ...(highlights && { highlights: "true" }),
+      },
+    });
+    const others = highlights
+      ? await api.marks.shared.$get({
+          query: sharedKnown ? { known: sharedKnown } : {},
+        })
+      : undefined;
+    return {
+      own: own.ok ? await own.json() : undefined,
+      shared: others?.ok ? await others.json() : undefined,
+    };
   });
-  if (!answer?.items || wipeCount(db) !== wipes) return;
-  const { items, hash } = answer;
-  db.transaction((tx) => {
-    tx.delete(mark).run();
-    for (const item of items) tx.insert(mark).values(item).run();
-    reapplyWaiting(tx, ["markPut", "markDelete"]);
-    tx.insert(meta)
-      .values({ key: marksHashKey, value: hash })
-      .onConflictDoUpdate({ target: meta.key, set: { value: hash } })
-      .run();
-  });
-  dataChanged();
+  if (!answer || wipeCount(db) !== wipes) return;
+  const { own, shared } = answer;
+  if (own?.items) {
+    const { items, hash } = own;
+    db.transaction((tx) => {
+      tx.delete(mark).run();
+      for (const item of items) tx.insert(mark).values(item).run();
+      reapplyWaiting(tx, ["markPut", "markDelete"]);
+      storeHash(tx, marksHashKey, hash);
+    });
+  }
+  if (shared?.items) {
+    const { items, hash } = shared;
+    db.transaction((tx) => {
+      tx.delete(sharedHighlight).run();
+      for (const item of items) tx.insert(sharedHighlight).values(item).run();
+      storeHash(tx, sharedHashKey, hash);
+    });
+  }
+  if (own?.items || shared?.items) dataChanged();
 }

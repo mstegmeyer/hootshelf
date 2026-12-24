@@ -121,11 +121,12 @@ export type Intents = {
   markDelete: { id: string };
 };
 
-/** A bookmark as the "Not sent" list names it: a page or a time. */
+/** A mark as the "Not sent" list names it: a page or a time, a highlight's passage. */
 type MarkRefs = About & {
   page: number | null;
   time: number | null;
   note: string | null;
+  passage: string | null;
 };
 
 export type About = { bookId: string; title: string };

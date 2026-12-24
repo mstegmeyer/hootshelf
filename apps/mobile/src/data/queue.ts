@@ -19,6 +19,7 @@ import {
   maxMarkNote,
   maxPages,
   maxReviewNote,
+  parseEpubPlace,
   raisesProgress,
   startsNewReadThrough,
   type UndoFinish,
@@ -1374,6 +1375,7 @@ function markRefs(
     locator: string;
     time?: number | null;
     note?: string | null;
+    kind?: "bookmark" | "highlight";
   },
 ) {
   const found = findBook(db, input.bookId);
@@ -1383,12 +1385,17 @@ function markRefs(
     page: markPage(input, found?.pageCount ?? null),
     time: input.time ?? null,
     note: input.note ?? null,
+    passage:
+      input.kind === "highlight"
+        ? (parseEpubPlace(input.locator)?.text.highlight ?? "")
+        : null,
   };
 }
 
 /**
- * Sets a bookmark, changes its note, or brings back a removed one; returns its
- * id. For one that exists only the note changes.
+ * Sets a bookmark or highlight, changes it, or brings back a removed one;
+ * returns its id. For one that exists only the note changes, and a highlight's
+ * colour and sharing.
  */
 export function putMark(db: LocalDb, actor: Actor, input: MarkDraft) {
   check((input.note?.length ?? 0) <= maxMarkNote);

@@ -79,6 +79,8 @@ export type SyncState = {
   wishlistLinks: boolean;
   /** The server keeps bookmarks. */
   marks: boolean;
+  /** Its bookmarks can be highlights, and be shared. */
+  highlights: boolean;
 };
 
 const stateKey = "sync";
@@ -90,6 +92,7 @@ const unknownState: SyncState = {
   wishlistSharing: false,
   wishlistLinks: false,
   marks: false,
+  highlights: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -437,6 +440,7 @@ async function checkInstance(
     // A server with sharing but without the switch has them on.
     wishlistLinks: info.capabilities.wishlistLinks !== false,
     marks: info.capabilities.marks ?? false,
+    highlights: info.capabilities.highlights ?? false,
   });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,
@@ -477,6 +481,9 @@ async function sendAndPull(
   // after it, which may build on it, but not the pull.
   let held = false;
   let after = 0;
+  // Highlights a server from before them would keep as bookmarks, and what
+  // builds on them; they wait for one that knows them.
+  const unsendable = new Set<number>();
   for (;;) {
     const row = db
       .select()
@@ -493,6 +500,17 @@ async function sendAndPull(
     if (change.userId !== server.userId) {
       settleChange(db, change.seq);
       changed();
+      continue;
+    }
+    const unknownHere =
+      change.kind === "markPut" &&
+      change.intent.kind === "highlight" &&
+      !syncState(db).highlights;
+    if (
+      unknownHere ||
+      (change.dependsOn !== null && unsendable.has(change.dependsOn))
+    ) {
+      unsendable.add(change.seq);
       continue;
     }
     const now = Date.now();
