@@ -20,7 +20,7 @@ The screenshots show a made-up household, the same one as the
 - **Bring your data along** from Goodreads, StoryGraph or Calibre, and take it
   out as CSV.
 - **Phone apps for iPhone and Android** that work offline.
-- **English and German.**
+- **English, German, French, Spanish, Italian and Dutch.**
 
 ## Where to start
 
