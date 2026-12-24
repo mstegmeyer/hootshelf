@@ -5,11 +5,12 @@ import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import type { Candidate } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
+import { sourceNames } from "./source-names.ts";
 
 function useSources(candidate: Candidate) {
   const { t } = useTranslation("books");
   const format = useFormat();
-  return format.list(candidate.sources.map((source) => t(`sources.${source}`)));
+  return format.list(sourceNames(t, candidate.sources));
 }
 
 /** `fileCoverUrl`, the cover inside an uploaded EPUB, wins over the catalogue's. */

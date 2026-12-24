@@ -89,6 +89,7 @@ export default {
     bnf: "Bibliothèque nationale de France",
     bne: "Biblioteca Nacional de España",
     epub: "der EPUB-Datei",
+    other: "einem anderen Katalog",
   },
   upload: {
     choose: "EPUB- oder PDF-Datei",

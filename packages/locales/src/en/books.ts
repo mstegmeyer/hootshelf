@@ -87,6 +87,7 @@ const books = {
     bnf: "Bibliothèque nationale de France",
     bne: "Biblioteca Nacional de España",
     epub: "the EPUB file",
+    other: "another catalogue",
   },
   upload: {
     choose: "EPUB or PDF file",

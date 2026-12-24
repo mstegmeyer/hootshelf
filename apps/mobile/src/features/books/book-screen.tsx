@@ -1,4 +1,3 @@
-import type { resources } from "@hootshelf/locales";
 import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams, usePathname } from "expo-router";
 import { Trans, useTranslation } from "react-i18next";
@@ -45,8 +44,7 @@ import { type EbookUpload, useEbookUpload } from "./ebook-section.tsx";
 import { Files } from "./files-section.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
 import { Section } from "./section.tsx";
-
-type Source = keyof typeof resources.en.books.sources;
+import { sourceNames } from "./source-names.ts";
 
 /**
  * A book of the Library, read from the phone's copy: its header with the
@@ -442,9 +440,7 @@ function Details({ book }: { book: BookDetail }) {
     [
       t("details.metadata"),
       book.sources.length > 0
-        ? format.list(
-            book.sources.map((source) => t(`sources.${source as Source}`)),
-          )
+        ? format.list(sourceNames(t, book.sources))
         : t("details.manual"),
     ],
   ]);
