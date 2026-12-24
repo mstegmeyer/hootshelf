@@ -56,6 +56,24 @@ export const isbnMatchOf = <M extends Pick<PlanMatch, "reason">>(
 ) => matches.find((match) => match.reason === "isbn") ?? null;
 
 /**
+ * Whether the household holds a book that a catalogue result matches, by its
+ * ISBN or by its title and author: a copy, a file or a borrowed one.
+ */
+export const isInLibrary = (
+  matches: readonly {
+    copies: readonly unknown[];
+    files: readonly unknown[];
+    borrowed: unknown;
+  }[],
+) =>
+  matches.some(
+    (match) =>
+      match.copies.length > 0 ||
+      match.files.length > 0 ||
+      Boolean(match.borrowed),
+  );
+
+/**
  * The matches a user chooses between. When one book already has the ISBN, it
  * is the only book that can take it; otherwise every title-and-author match is
  * offered alongside creating a new book.

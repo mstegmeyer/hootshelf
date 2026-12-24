@@ -17,9 +17,15 @@ async function openDialog(page: Page, search = "") {
   return page.getByRole("dialog", { name: "Add a book" });
 }
 
+/** Genre, series and format are folded away on the confirm step. */
+const openDetails = (dialog: Locator) =>
+  dialog.getByText("Genre, series and edition").click();
+
 async function lookUp(dialog: Locator, isbn: string) {
-  await dialog.getByRole("textbox", { name: "ISBN" }).fill(isbn);
-  await dialog.getByRole("button", { name: "Look up" }).click();
+  await dialog
+    .getByRole("searchbox", { name: "Title, author or ISBN" })
+    .fill(isbn);
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
 }
 
 /** The phone shows short labels on the segmented control. */
@@ -41,7 +47,9 @@ test("a French ISBN is looked up in the BnF", async ({ page }) => {
 
   await expect(dialog).toContainText("L'anomalie");
   await expect(dialog).toContainText("Hervé Le Tellier");
-  await expect(dialog).toContainText("2020 · 332 pages · French");
+  await expect(dialog).toContainText(
+    "Gallimard · 2020 · Paperback · French · 332 pages",
+  );
   await expect(dialog).toContainText(
     "Found on Bibliothèque nationale de France",
   );
@@ -51,7 +59,7 @@ test("adding a book by ISBN into the library", async ({ page }) => {
   await setupAdmin(page);
   await createLocation(page, "Home");
   const dialog = await openDialog(page);
-  await expect(dialog.getByRole("tab", { name: "ISBN" })).toHaveAttribute(
+  await expect(dialog.getByRole("tab", { name: "Search" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
@@ -59,7 +67,7 @@ test("adding a book by ISBN into the library", async ({ page }) => {
 
   await expect(dialog).toContainText("Fantastic Mr. Fox");
   await expect(dialog).toContainText("Roald Dahl");
-  await expect(dialog).toContainText("1988 · 96 pages · English");
+  await expect(dialog).toContainText("1988 · English · 96 pages");
   await expect(dialog).toContainText("Found on Open Library and Google Books");
   await dialog.getByLabel("Shelf").selectOption({ label: "Home" });
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
@@ -81,7 +89,7 @@ test("a new place made while adding a book holds its copy", async ({
 }) => {
   await setupAdmin(page);
   const dialog = await openDialog(page);
-  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Field Notes");
 
   await dialog.getByRole("button", { name: "New place…" }).click();
@@ -116,7 +124,7 @@ test("a new place made while adding a book holds its copy", async ({
 
   // The next book goes to the same place.
   const next = await openDialog(page);
-  await next.getByRole("tab", { name: "Enter manually" }).click();
+  await next.getByRole("tab", { name: "Enter by hand" }).click();
   await expect(next.getByLabel("Shelf").locator("option:checked")).toHaveText(
     "Study",
   );
@@ -159,7 +167,9 @@ test("adding and entering the next book twice", async ({ page }) => {
   await setupAdmin(page);
   await createLocation(page, "Home");
   const dialog = await openDialog(page);
-  const isbn = dialog.getByRole("textbox", { name: "ISBN" });
+  const isbn = dialog.getByRole("searchbox", {
+    name: "Title, author or ISBN",
+  });
 
   await lookUp(dialog, "9780140328721");
   await dialog.getByLabel("Shelf").selectOption({ label: "Home" });
@@ -196,7 +206,7 @@ test("an ISBN no catalogue knows leads to manual entry", async ({ page }) => {
   await dialog.getByRole("button", { name: "Enter manually" }).click();
 
   await expect(
-    dialog.getByRole("tab", { name: "Enter manually" }),
+    dialog.getByRole("tab", { name: "Enter by hand" }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(dialog.getByRole("textbox", { name: "ISBN" })).toHaveValue(
     unknownIsbn,
@@ -214,7 +224,7 @@ test("closing the form asks before it discards what was typed", async ({
 }) => {
   await setupAdmin(page);
   const dialog = await openDialog(page);
-  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
 
   // Nothing typed yet: the X closes at once, and is named Close.
   const close = dialog.getByRole("button", { name: "Close" });
@@ -270,31 +280,57 @@ test("one catalogue that does not answer is not reported as not knowing the book
   await expect(dialog.getByText(/None of the catalogues/)).toBeHidden();
 });
 
-test("an invalid ISBN is pointed out", async ({ page }) => {
+test("digits that are no ISBN are searched for as a title", async ({
+  page,
+}) => {
   await setupAdmin(page);
   const dialog = await openDialog(page);
   await lookUp(dialog, "9780140328722");
-  await expect(dialog.getByRole("alert")).toHaveText(
-    "This is not a valid ISBN. Please check its digits.",
-  );
+  await expect(
+    dialog.getByRole("list", { name: "Search results" }),
+  ).toContainText("Der Vorleser");
 });
 
 test("searching by title and adding a result", async ({ page }) => {
   await setupAdmin(page);
+  await createBook(page, {
+    title: "The Reader",
+    isbns: ["9780375707971"],
+    copy: {},
+  });
   const dialog = await openDialog(page);
-  await dialog.getByRole("tab", { name: "Search by title" }).click();
-  await dialog
-    .getByRole("searchbox", { name: "Title or author" })
-    .fill("Der Vorleser");
-  await dialog.getByRole("button", { name: "Search", exact: true }).click();
+  await lookUp(dialog, "Der Vorleser");
   const results = dialog.getByRole("list", { name: "Search results" });
   await expect(results.getByRole("listitem")).toHaveCount(7);
+  await expect(
+    results.getByRole("button", { name: /ISBN 9780375707971/ }),
+  ).toContainText("In your library");
+  await expect(
+    results.getByRole("button", { name: /ISBN 9783257229530/ }),
+  ).not.toContainText("In your library");
   await results.getByRole("button").first().click();
 
   await expect(dialog).toContainText("Bernhard Schlink");
+  await expect(dialog.getByRole("tablist")).toBeHidden();
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("link", { name: /Der Vorleser/ })).toBeVisible();
+});
+
+test("a result that is not the right book leads back and can be corrected", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await lookUp(dialog, "9780140328721");
+  await dialog.getByRole("button", { name: "Not the right book?" }).click();
+
+  const results = dialog.getByRole("list", { name: "Search results" });
+  await expect(results.getByRole("listitem")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Enter it by hand" }).click();
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(
+    "Fantastic Mr. Fox",
+  );
 });
 
 test("a book borrowed from a new person is a loan, not in the library", async ({
@@ -471,10 +507,14 @@ test("adding a book by ISBN in German", async ({ page }) => {
   await setupAdmin(page);
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Buch hinzufügen" });
-  await expect(dialog.getByRole("tab", { name: "Titelsuche" })).toBeVisible();
-  await dialog.getByRole("textbox", { name: "ISBN" }).fill("3-257-22953-4");
-  await dialog.getByRole("button", { name: "Nachschlagen" }).click();
-  await expect(dialog).toContainText("1997 · 206 Seiten · Deutsch");
+  await expect(dialog.getByRole("tab", { name: "Suchen" })).toBeVisible();
+  await dialog
+    .getByRole("searchbox", { name: "Titel, Autor oder ISBN" })
+    .fill("3-257-22953-4");
+  await dialog.getByRole("button", { name: "Suchen", exact: true }).click();
+  await expect(dialog).toContainText(
+    "Diogenes · 1997 · Taschenbuch · Deutsch · 206 Seiten",
+  );
   await expect(dialog).toContainText(
     "Gefunden in: Deutsche Nationalbibliothek und Google Books",
   );
@@ -494,7 +534,9 @@ test("a series the library lacks is suggested, not filled in", async ({
   await lookUp(dialog, "9783150000014");
   await expect(dialog).toContainText("Die Leiden des jungen Werther");
 
+  // The details are open, since there is a suggestion to take.
   const series = dialog.getByRole("combobox", { name: "Series" });
+  await expect(series).toBeVisible();
   await expect(series).toHaveValue("");
   await expect(dialog.getByLabel("Number")).toBeDisabled();
   await dialog
@@ -508,6 +550,23 @@ test("a series the library lacks is suggested, not filled in", async ({
   ).toBeHidden();
 });
 
+test("a held book with the same title and author is marked in the results", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: "Der Vorleser",
+    authors: ["Bernhard Schlink"],
+    copy: {},
+  });
+  const dialog = await openDialog(page);
+  await lookUp(dialog, "Der Vorleser");
+  const results = dialog.getByRole("list", { name: "Search results" });
+  await expect(
+    results.getByRole("button", { name: /ISBN 9783257229530/ }),
+  ).toContainText("In your library");
+});
+
 test("a series the library has is filled in", async ({ page }) => {
   await setupAdmin(page);
   const created = await page.request.post("/api/v1/series", {
@@ -518,6 +577,8 @@ test("a series the library has is filled in", async ({ page }) => {
   await lookUp(dialog, "9783150000014");
   await expect(dialog).toContainText("Die Leiden des jungen Werther");
 
+  await expect(dialog).toContainText("Reclams Universal Bibliothek #1");
+  await openDetails(dialog);
   await expect(dialog.getByRole("combobox", { name: "Series" })).toHaveValue(
     "Reclams Universal Bibliothek",
   );
@@ -528,7 +589,7 @@ test("a series the library has is filled in", async ({ page }) => {
 test("a refused cover leaves the added book and says so", async ({ page }) => {
   await setupAdmin(page);
   const dialog = await openDialog(page);
-  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Cover Trouble");
   // The form itself refuses a file that is no image, so the server's refusal
   // of a picture the browser can show is answered here.
@@ -582,7 +643,9 @@ test("discarding typed input also returns focus to the Add book control", async 
 }) => {
   await setupAdmin(page);
   const dialog = await openDialog(page);
-  await dialog.getByRole("textbox", { name: "ISBN" }).fill("978");
+  await dialog
+    .getByRole("searchbox", { name: "Title, author or ISBN" })
+    .fill("978");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toBeHidden();

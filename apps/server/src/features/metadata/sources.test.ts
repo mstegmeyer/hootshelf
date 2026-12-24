@@ -23,6 +23,7 @@ describe("Open Library", () => {
       description: null,
       pageCount: 96,
       publishedYear: 1988,
+      publisher: null,
       language: null,
       coverUrl: "https://covers.openlibrary.org/b/id/15152634-L.jpg",
       sources: ["openlibrary"],
@@ -30,6 +31,20 @@ describe("Open Library", () => {
       bindings: [],
       series: null,
     });
+  });
+
+  it("takes the publisher from a record and from a search result's edition", () => {
+    const record = {
+      data: { title: "Momo", publishers: [{ name: "Thienemann" }] },
+    };
+    expect(
+      parseBook({ records: { "/books/OL1M": record } }, "9783522177503")
+        ?.publisher,
+    ).toBe("Thienemann");
+    const [result] = parseSearch({
+      docs: [{ editions: { docs: [{ title: "Momo", publisher: ["Piper"] }] } }],
+    });
+    expect(result?.publisher).toBe("Piper");
   });
 
   it("takes the cover id -1 as no cover", () => {
@@ -125,6 +140,7 @@ describe("Open Library", () => {
       description: null,
       pageCount: null,
       publishedYear: 1997,
+      publisher: null,
       language: "de",
       coverUrl: "https://covers.openlibrary.org/b/id/8782586-L.jpg",
       sources: ["openlibrary"],
@@ -146,6 +162,7 @@ describe("Google Books", () => {
         description: "Three farmers set out to catch a clever fox.",
         pageCount: 112,
         publishedYear: 2007,
+        publisher: "Puffin",
         language: "en",
         coverUrl:
           "https://books.google.com/books/content?id=fixture-mr-fox&printsec=frontcover&img=1&zoom=1&source=gbs_api",
@@ -182,6 +199,7 @@ describe("DNB", () => {
         description: null,
         pageCount: 206,
         publishedYear: 1997,
+        publisher: "Diogenes",
         language: "de",
         coverUrl: null,
         sources: ["dnb"],
@@ -273,6 +291,7 @@ describe("BnF", () => {
       description: expect.stringMatching(/^« Il est une chose admirable/),
       pageCount: 332,
       publishedYear: 2020,
+      publisher: "Gallimard",
       language: "fr",
       coverUrl: null,
       sources: ["bnf"],
@@ -340,6 +359,7 @@ describe("BNE", () => {
       description: null,
       pageCount: 445,
       publishedYear: 2025,
+      publisher: "Diana",
       language: "es",
       coverUrl: null,
       sources: ["bne"],

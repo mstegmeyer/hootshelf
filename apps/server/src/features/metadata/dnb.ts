@@ -49,6 +49,7 @@ function parseRecord(record: Element): Candidate | null {
     publishedYear: yearOf(
       first(record, "264", "c") ?? first(record, "260", "c"),
     ),
+    publisher: clean(first(record, "264", "b") ?? first(record, "260", "b")),
     language: languageOf(first(record, "041", "a")),
     // Subject headings, genre terms and the publisher's keywords, among them
     // the product group as "(VLB-WN)…" and BISAC codes.

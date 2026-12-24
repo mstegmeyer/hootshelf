@@ -225,7 +225,7 @@ test("adding an audiobook from the import folder", async ({
   await placeInImport(audiobookDir, "Two Files", twoFiles);
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload file" }).click();
+  await dialog.getByRole("tab", { name: "Upload a file" }).click();
   await expect(dialog.getByText("From the import folder")).toBeVisible();
   const entry = dialog.getByRole("button", { name: /Two Files/ });
   await expect(entry).toContainText("2 files");
@@ -256,7 +256,7 @@ test("an imported audiobook matching a book attaches to it", async ({
   await placeInImport(audiobookDir, "Two Files", twoFiles);
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload file" }).click();
+  await dialog.getByRole("tab", { name: "Upload a file" }).click();
   await dialog.getByRole("button", { name: /Two Files/ }).click();
 
   await expect(
@@ -308,7 +308,7 @@ test("an import entry already in the library", async ({
   await placeInImport(audiobookDir, "Two Files Again", twoFiles);
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload file" }).click();
+  await dialog.getByRole("tab", { name: "Upload a file" }).click();
   await dialog.getByRole("button", { name: /Two Files Again/ }).click();
   await expect(
     dialog.getByText("This audiobook is already in the library."),
@@ -360,7 +360,7 @@ test("an empty import folder says what to do", async ({ page }) => {
   await setupAdmin(page);
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload file" }).click();
+  await dialog.getByRole("tab", { name: "Upload a file" }).click();
   await expect(dialog.getByText(/Nothing is waiting\./)).toBeVisible();
 });
 
@@ -369,7 +369,7 @@ const fixturePaths = twoFiles.map((name) => join(audiobookFixtures, name));
 async function openUploadTab(page: Page) {
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload file" }).click();
+  await dialog.getByRole("tab", { name: "Upload a file" }).click();
   return dialog;
 }
 
@@ -393,7 +393,7 @@ test("adding the next audiobook stays on the upload tab, and a bad file shows no
 }) => {
   await setupAdmin(page);
   const dialog = await openUploadTab(page);
-  const uploadTab = dialog.getByRole("tab", { name: "Upload file" });
+  const uploadTab = dialog.getByRole("tab", { name: "Upload a file" });
 
   await dialog.getByLabel("Choose files").setInputFiles(fixturePaths);
   await expect(dialog).toContainText(/With the audiobook Two Files/);

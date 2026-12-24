@@ -73,6 +73,7 @@ describe("ISBN lookup", () => {
         "Ein Junge und eine ältere Frau, deren Vergangenheit ihn Jahre später einholt.",
       pageCount: 206,
       publishedYear: 1997,
+      publisher: "Diogenes",
       language: "de",
       coverUrl: dnbCoverUrl("9783257229530"),
       coverPreviewUrl: null,

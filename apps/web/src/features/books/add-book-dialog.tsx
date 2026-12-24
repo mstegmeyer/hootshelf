@@ -7,6 +7,7 @@ import {
 } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,7 +23,8 @@ import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { AddAudiobook, StagedAudiobookCard } from "../audiobooks/add-audiobook";
 import { GenreSelect } from "../genres/genre-select";
-import type { SeriesChoice } from "../series/queries";
+import { useSortedGenres } from "../genres/queries";
+import { type SeriesChoice, seriesQuery } from "../series/queries";
 import { SeriesField } from "../series/series-picker";
 import type { Staged, StagedAudiobook } from "../uploads/queries";
 import { discardUpload, forgetUpload } from "../uploads/upload";
@@ -34,14 +36,14 @@ import {
   planFileOf,
   useAddBook,
 } from "./add-book-flow";
-import { IsbnLookup, TitleSearch } from "./add-book-lookup";
+import { BookSearch } from "./add-book-lookup";
 import { EbookUpload } from "./add-book-upload";
 import { BookForm, useBookErrorMessage } from "./book-form";
-import { CopyFormatSelect } from "./copy-dialogs";
+import { CopyFormatSelect, copyFormat } from "./copy-dialogs";
 import { OwnershipFieldset, type OwnershipKind } from "./ownership";
 import { type BookMatch, bookQuery, type Candidate } from "./queries";
 
-type Tab = "isbn" | "search" | "manual" | "upload";
+type Tab = "search" | "manual" | "upload";
 type Intent = "add" | "next";
 
 const intentOf = (value: string | undefined): Intent =>
@@ -57,12 +59,6 @@ function dropFile(file: Staged | undefined) {
   void discardUpload(file.id);
 }
 
-/** The genre chosen in a lookup result's form. */
-const withGenre = (payload: BookPayload, form: HTMLFormElement) => ({
-  ...payload,
-  genreId: String(new FormData(form).get("genreId") ?? "") || null,
-});
-
 /** The "Add book" control that shows at this width, else the page's heading. */
 function addBookControl() {
   const control = [
@@ -74,7 +70,7 @@ function addBookControl() {
   return heading;
 }
 
-/** "Add a book": by ISBN, by a title search, by hand or from a file. */
+/** "Add a book": by a search, by hand or from a file. */
 export function AddBookDialog({
   open,
   onOpenChange,
@@ -90,9 +86,9 @@ export function AddBookDialog({
   own?: Exclude<OwnershipKind, "library">;
   /** Opens manual entry with this ISBN filled in. */
   isbn?: string;
-  /** Opens the title search and searches the catalogues for this. */
+  /** Searches for this title. */
   title?: string;
-  /** Opens the ISBN lookup and looks this ISBN up. */
+  /** Looks this ISBN up. */
   lookupIsbn?: string;
   /** Called with the confirmation for every book added. */
   onAdded?: (message: string) => void;
@@ -145,10 +141,12 @@ function AddBook({
 }) {
   const { t } = useTranslation("books");
   const { t: tAudiobooks } = useTranslation("audiobooks");
-  const [tab, setTab] = useState<Tab>(
-    isbn ? "manual" : title && !lookupIsbn ? "search" : "isbn",
-  );
-  const [isbnKey, setIsbnKey] = useState(0);
+  const [tab, setTab] = useState<Tab>(isbn ? "manual" : "search");
+  const [searchKey, setSearchKey] = useState(0);
+  /** The search result to confirm, which takes the place of the tabs. */
+  const [chosen, setChosen] = useState<Candidate>();
+  /** Manual entry holds a result that was "Not the right book?". */
+  const rejected = useRef(false);
   /** Remounts the upload tab, so its file input forgets the file before. */
   const [uploadKey, setUploadKey] = useState(0);
   const [manual, setManual] = useState<{
@@ -175,7 +173,9 @@ function AddBook({
   const startNext = () => {
     flow.reset();
     replaceFile(undefined);
-    setIsbnKey((key) => key + 1);
+    setSearchKey((key) => key + 1);
+    setChosen(undefined);
+    rejected.current = false;
     setManual((m) => ({ key: m.key + 1, values: {} }));
     setUploadKey((key) => key + 1);
   };
@@ -225,8 +225,12 @@ function AddBook({
     flow.addToMatch(match, isbn13);
   };
 
-  const openManual = (values: Partial<BookPayload>, coverPreview?: string) => {
+  const fillManual = (values: Partial<BookPayload>, coverPreview?: string) => {
+    rejected.current = false;
     setManual((m) => ({ key: m.key + 1, values, coverPreview }));
+  };
+  const openManual = (values: Partial<BookPayload>, coverPreview?: string) => {
+    fillManual(values, coverPreview);
     setTab("manual");
   };
   /** The EPUB's own cover is used when the book is added without a URL. */
@@ -275,46 +279,40 @@ function AddBook({
     />
   );
 
-  const lookupProps = {
-    onNotRight: (candidate: Candidate) => openManual(fromCandidate(candidate)),
-    onManual: (entered?: string) => {
-      flow.prefillFormat(null);
-      openManual(entered ? { isbns: [entered] } : {});
-    },
-    onFound: (candidate: Candidate) => {
-      flow.reset();
-      flow.prefillFormat(candidate);
-    },
-    children: (candidate: Candidate) =>
-      renderCandidateActions(
-        candidate.matches,
-        candidate.isbn13,
-        candidate.genreId,
-        fromCandidate(candidate),
-      ),
-  };
-
-  // At phone width the four tabs share the row equally, on two lines if need be.
+  // At phone width the tabs share the row equally, under their short names.
   const tabClass =
     "h-10 cursor-pointer font-medium text-ink-muted text-sm data-[state=active]:font-semibold data-[state=active]:text-ink data-[state=active]:shadow-[inset_0_-2px_0_var(--color-accent)] max-sm:h-11 max-sm:px-0.5 max-sm:text-[13px] max-sm:leading-4";
   return (
     <Tabs.Root
       value={tab}
-      onValueChange={(value) => setTab(value as Tab)}
+      onValueChange={(value) => {
+        setChosen(undefined);
+        setTab(value as Tab);
+      }}
       className="flex flex-col gap-5"
     >
-      <Tabs.List className="flex gap-6 overflow-x-auto border-border border-b max-sm:grid max-sm:grid-cols-4 max-sm:gap-1">
-        <Tabs.Trigger value="isbn" className={tabClass}>
-          {t("add.tabs.isbn")}
-        </Tabs.Trigger>
+      <Tabs.List
+        hidden={chosen !== undefined}
+        className="flex gap-6 overflow-x-auto border-border border-b max-sm:grid max-sm:grid-cols-3 max-sm:gap-1"
+      >
         <Tabs.Trigger value="search" className={tabClass}>
           {t("add.tabs.search")}
         </Tabs.Trigger>
-        <Tabs.Trigger value="manual" className={tabClass}>
-          {t("add.tabs.manual")}
+        <Tabs.Trigger
+          value="manual"
+          aria-label={t("add.tabs.manual")}
+          className={tabClass}
+        >
+          <span className="sm:hidden">{t("add.tabs.manualShort")}</span>
+          <span className="max-sm:hidden">{t("add.tabs.manual")}</span>
         </Tabs.Trigger>
-        <Tabs.Trigger value="upload" className={tabClass}>
-          {t("add.tabs.upload")}
+        <Tabs.Trigger
+          value="upload"
+          aria-label={t("add.tabs.upload")}
+          className={tabClass}
+        >
+          <span className="sm:hidden">{t("add.tabs.uploadShort")}</span>
+          <span className="max-sm:hidden">{t("add.tabs.upload")}</span>
         </Tabs.Trigger>
       </Tabs.List>
       {added && (
@@ -322,16 +320,41 @@ function AddBook({
           {added}
         </p>
       )}
-      <Tabs.Content value="isbn">
-        <IsbnLookup
-          key={isbnKey}
-          // "Add and enter next" starts with an empty field.
-          initialIsbn={isbnKey === 0 ? lookupIsbn : undefined}
-          {...lookupProps}
-        />
-      </Tabs.Content>
       <Tabs.Content value="search">
-        <TitleSearch initialQuery={title} {...lookupProps} />
+        <BookSearch
+          key={searchKey}
+          // "Add and enter next" starts with an empty field.
+          initialQuery={searchKey === 0 ? (lookupIsbn ?? title) : undefined}
+          chosen={chosen}
+          onChoose={(candidate) => {
+            flow.reset();
+            flow.prefillFormat(candidate);
+            setChosen(candidate);
+          }}
+          onNotRight={(candidate) => {
+            setChosen(undefined);
+            fillManual(fromCandidate(candidate));
+            rejected.current = true;
+          }}
+          onNewSearch={() => {
+            if (rejected.current) fillManual({});
+          }}
+          onManual={(entered) => {
+            // What was "not the right book" is there to be corrected.
+            if (rejected.current) return setTab("manual");
+            flow.prefillFormat(null);
+            openManual(entered ? { isbns: [entered] } : {});
+          }}
+        >
+          {(candidate) =>
+            renderCandidateActions(
+              candidate.matches,
+              candidate.isbn13,
+              candidate.genreId,
+              fromCandidate(candidate),
+            )
+          }
+        </BookSearch>
       </Tabs.Content>
       <Tabs.Content value="manual">
         <BookForm
@@ -465,6 +488,7 @@ function CandidateActions({
   const [selectedId, setSelectedId] = useState<string | null>(
     () => choices[0]?.book.id ?? null,
   );
+  const [genreId, setGenreId] = useState(defaultGenreId ?? "");
   const [series, setSeries] = useState<SeriesChoice | null>(payload.series);
   const [seriesPosition, setSeriesPosition] = useState<number | null>(
     payload.seriesPosition,
@@ -534,7 +558,8 @@ function CandidateActions({
           const { seriesSuggestion: _, ...rest } = payload;
           onCreate(
             {
-              ...withGenre(rest, event.currentTarget),
+              ...rest,
+              genreId: genreId || null,
               series,
               seriesPosition: series ? seriesPosition : null,
             },
@@ -552,18 +577,6 @@ function CandidateActions({
           hasIsbn={isbn13 !== null}
           onOpenBook={onOpenBook}
         />
-      )}
-      {!selectedMatch && (
-        <>
-          <GenreSelect name="genreId" defaultValue={defaultGenreId ?? ""} />
-          <SeriesField
-            value={series}
-            position={seriesPosition}
-            suggestion={payload.seriesSuggestion}
-            onChange={setSeries}
-            onPositionChange={setSeriesPosition}
-          />
-        </>
       )}
       {replacesFile && file && (
         <div
@@ -595,7 +608,27 @@ function CandidateActions({
         onRemoveFile={onRemoveFile}
         flow={flow}
         onOpenBook={onOpenBook}
+        withFormat={selectedMatch !== null}
       />
+      {!selectedMatch && (
+        <Details
+          genreId={genreId}
+          onGenreChange={setGenreId}
+          series={series}
+          seriesPosition={seriesPosition}
+          seriesSuggestion={payload.seriesSuggestion}
+          onSeriesChange={setSeries}
+          onSeriesPositionChange={setSeriesPosition}
+          format={
+            !file && flow.ownership.kind === "library"
+              ? flow.ownership.format
+              : null
+          }
+          onFormatChange={(value) =>
+            flow.setOwnership({ ...flow.ownership, format: value })
+          }
+        />
+      )}
       {readingKept && (
         <p className="text-ink-muted text-sm">
           {t("duplicate.readingUnchanged")}
@@ -621,12 +654,97 @@ function CandidateActions({
   );
 }
 
+/** What can be left as it is, folded away under a line saying what is set. */
+function Details({
+  genreId,
+  onGenreChange,
+  series,
+  seriesPosition,
+  seriesSuggestion,
+  onSeriesChange,
+  onSeriesPositionChange,
+  format,
+  onFormatChange,
+}: {
+  genreId: string;
+  onGenreChange: (genreId: string) => void;
+  series: SeriesChoice | null;
+  seriesPosition: number | null;
+  seriesSuggestion: BookPayload["seriesSuggestion"];
+  onSeriesChange: (series: SeriesChoice | null) => void;
+  onSeriesPositionChange: (position: number | null) => void;
+  /** The new copy's format; null when no copy is added. */
+  format: string | null;
+  onFormatChange: (format: string) => void;
+}) {
+  const { t } = useTranslation("books");
+  const genres = useSortedGenres();
+  const { data: allSeries } = useQuery(seriesQuery);
+  const seriesName =
+    series &&
+    ("name" in series
+      ? series.name
+      : allSeries?.find((known) => known.id === series.id)?.name);
+  const chosenFormat = copyFormat(format ?? "");
+  const summary = [
+    genres.find((genre) => genre.id === genreId)?.label,
+    seriesName &&
+      (seriesPosition !== null
+        ? `${seriesName} #${seriesPosition}`
+        : seriesName),
+    chosenFormat && t(`copies.formats.${chosenFormat}`),
+  ].filter(Boolean);
+
+  return (
+    // A suggested series is there to be taken, so it is not folded away.
+    <details
+      open={Boolean(seriesSuggestion)}
+      className="group border-border border-y"
+    >
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden">
+        <span className="font-semibold">{t("add.details")}</span>
+        <span className="flex min-w-0 items-center gap-1.5 text-ink-muted">
+          <span className="truncate">
+            {summary.length > 0 ? summary.join(" · ") : t("add.noneSet")}
+          </span>
+          <ChevronDown
+            aria-hidden
+            size={16}
+            className="shrink-0 group-open:rotate-180"
+          />
+        </span>
+      </summary>
+      <div className="flex flex-col gap-4 pt-1 pb-4">
+        <GenreSelect
+          value={genreId}
+          onChange={(event) => onGenreChange(event.target.value)}
+        />
+        <SeriesField
+          value={series}
+          position={seriesPosition}
+          suggestion={seriesSuggestion}
+          onChange={onSeriesChange}
+          onPositionChange={onSeriesPositionChange}
+        />
+        {format !== null && (
+          <CopyFormatSelect
+            value={format}
+            onChange={(event) => onFormatChange(event.target.value)}
+          />
+        )}
+      </div>
+    </details>
+  );
+}
+
 function OwnershipOrFile({
   file,
   onRemoveFile,
   flow,
   onOpenBook,
+  withFormat = true,
 }: {
+  withFormat?: boolean;
   file?: Staged;
   onRemoveFile: () => void;
   flow: AddBookFlow;
@@ -670,7 +788,7 @@ function OwnershipOrFile({
           onChange={flow.setOwnership}
         />
       )}
-      {!file && flow.ownership.kind === "library" && (
+      {withFormat && !file && flow.ownership.kind === "library" && (
         <CopyFormatSelect
           value={flow.ownership.format}
           onChange={(event) =>

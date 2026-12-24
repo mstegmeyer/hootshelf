@@ -95,8 +95,10 @@ test("the Add dialog fits the phone in German, without small fields", async ({
     await expectInside(dialog);
     await expectFieldsZoomFree(page);
   }
-  await dialog.getByRole("tab", { name: "ISBN" }).click();
-  await expectInside(dialog.getByRole("button", { name: "Nachschlagen" }));
+  await dialog.getByRole("tab", { name: "Suchen" }).click();
+  await expectInside(
+    dialog.getByRole("button", { name: "Suchen", exact: true }),
+  );
 });
 
 test("sheets and dialogs keep clear of the safe areas", async ({ page }) => {

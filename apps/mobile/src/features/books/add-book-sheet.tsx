@@ -2,7 +2,9 @@ import {
   extraIsbns,
   hasReadingUnchanged,
   isbnMatchOf,
+  isInLibrary,
   matchesToChoose,
+  parseBookQuery,
   replacesExistingFile,
 } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
@@ -10,13 +12,17 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { listGenres } from "../../data/genres.ts";
 import { getToAdd, removeToAdd } from "../../data/to-add.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useThemed } from "../../use-colors.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { useGenreName } from "../genres/genre-name.ts";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { toOwnership } from "../scan/destination.ts";
 import { errorCode, useErrorMessage } from "../server/call.ts";
+import { Chevron } from "../shell/chevron.tsx";
 import { openBook } from "../shell/chosen-book.ts";
 import {
   Field,
@@ -50,9 +56,9 @@ import { reportAdded } from "./added.ts";
 import { BookCover } from "./book-cover.tsx";
 import { BookFormFields, useBookForm } from "./book-form.tsx";
 import { CandidateCard } from "./candidate.tsx";
-import { type Ownership, OwnershipFields } from "./ownership.tsx";
+import { FormatRow, type Ownership, OwnershipFields } from "./ownership.tsx";
 
-type Tab = "isbn" | "search" | "manual" | "upload";
+type Tab = "search" | "manual" | "upload";
 type Intent = "add" | "next";
 
 const borrowed: Ownership = {
@@ -63,10 +69,10 @@ const borrowed: Ownership = {
 };
 
 /**
- * "Add a book" by ISBN, by a title search, by hand or from an e-book file,
- * as the web's Add dialog without the cover image. `isbn` opens manual entry
- * with it; `lookupIsbn` opens the ISBN lookup and looks it up; `title` opens
- * the title search and searches for it; `entry` is a book of the "To add"
+ * "Add a book" by a search, by hand or from an e-book file, as the web's Add
+ * dialog without the cover image. `tab` "upload" opens on the file; `isbn`
+ * opens manual entry with it; `lookupIsbn` looks it up and `title` searches
+ * for it; `entry` is a book of the "To add"
  * list, whose choice of where it goes is filled in and which leaves the list
  * once added; `own` is "borrowed" to start with a book someone lent us;
  * `locationId` is the place to start with instead of the last one used.
@@ -74,6 +80,7 @@ const borrowed: Ownership = {
 export function AddBookSheet() {
   const styles = useThemed(themedStyles);
   const params = useLocalSearchParams<{
+    tab?: "upload";
     isbn?: string;
     lookupIsbn?: string;
     title?: string;
@@ -89,11 +96,16 @@ export function AddBookSheet() {
   );
   const isbn = entry?.isbn13 ?? params.isbn;
   const [tab, setTab] = useState<Tab>(
-    isbn ? "manual" : params.title && !params.lookupIsbn ? "search" : "isbn",
+    isbn ? "manual" : (params.tab ?? "search"),
   );
-  const [initialIsbn, setInitialIsbn] = useState(params.lookupIsbn);
-  const [initialTitle, setInitialTitle] = useState(params.title);
-  const [isbnKey, setIsbnKey] = useState(0);
+  const [initialQuery, setInitialQuery] = useState(
+    params.lookupIsbn ?? params.title,
+  );
+  const [searchKey, setSearchKey] = useState(0);
+  /** The search result to confirm, which takes the place of the segments. */
+  const [chosen, setChosen] = useState<Candidate>();
+  /** Manual entry holds a result that was "Not the right book?". */
+  const rejected = useRef(false);
   const [manual, setManual] = useState<{
     key: number;
     values: Partial<BookPayload>;
@@ -107,10 +119,10 @@ export function AddBookSheet() {
   const startNext = () => {
     flow.reset();
     setEbook(undefined);
-    setInitialIsbn(undefined);
-    setInitialTitle(undefined);
-    setTab("isbn");
-    setIsbnKey((key) => key + 1);
+    setInitialQuery(undefined);
+    setChosen(undefined);
+    setTab("search");
+    setSearchKey((key) => key + 1);
   };
 
   const close = useCloseWhileOpen();
@@ -200,8 +212,12 @@ export function AddBookSheet() {
     />
   );
 
-  const openManual = (values: Partial<BookPayload>) => {
+  const fillManual = (values: Partial<BookPayload>) => {
+    rejected.current = false;
     setManual((m) => ({ key: m.key + 1, values }));
+  };
+  const openManual = (values: Partial<BookPayload>) => {
+    fillManual(values);
     setTab("manual");
   };
   /** The EPUB's own cover is used when the book is added without a URL. */
@@ -209,19 +225,6 @@ export function AddBookSheet() {
     ...fromCandidate(candidate),
     coverUrl: ebook?.coverUrl ? undefined : (candidate.coverUrl ?? undefined),
   });
-  const lookupProps: LookupProps = {
-    onNotRight: (candidate) => openManual(fromCandidate(candidate)),
-    onManual: (entered) => {
-      flow.prefillFormat(null);
-      openManual(entered ? { isbns: [entered] } : {});
-    },
-    onFound: (candidate) => {
-      flow.reset();
-      flow.prefillFormat(candidate);
-    },
-    children: (candidate) => renderCandidateActions(candidate, fromCandidate),
-  };
-
   return (
     <>
       <Stack.Screen options={{ title: t("add.title") }} />
@@ -231,32 +234,49 @@ export function AddBookSheet() {
         </Toolbar.Button>
       </Toolbar>
       <ModalScroll contentContainerStyle={styles.content}>
-        <SegmentedControl
-          label={t("add.title")}
-          value={tab}
-          options={[
-            { value: "isbn", label: t("add.tabs.isbn") },
-            { value: "search", label: t("add.tabs.search") },
-            { value: "manual", label: t("add.tabs.manual") },
-            { value: "upload", label: t("add.tabs.upload") },
-          ]}
-          onChange={(next) => {
-            setInitialIsbn(undefined);
-            setInitialTitle(undefined);
-            setTab(next);
-          }}
-          lines={2}
-        />
-        {added && <Text style={styles.added}>{added}</Text>}
-        {tab === "isbn" && (
-          <IsbnLookup
-            key={isbnKey}
-            initialIsbn={isbnKey === 0 ? initialIsbn : undefined}
-            {...lookupProps}
+        {!chosen && (
+          <SegmentedControl
+            label={t("add.title")}
+            value={tab}
+            options={[
+              { value: "search", label: t("add.tabs.search") },
+              { value: "manual", label: t("add.tabs.manualShort") },
+              { value: "upload", label: t("add.tabs.uploadShort") },
+            ]}
+            onChange={(next) => {
+              setInitialQuery(undefined);
+              setTab(next);
+            }}
           />
         )}
+        {added && <Text style={styles.added}>{added}</Text>}
         {tab === "search" && (
-          <TitleSearch initialQuery={initialTitle} {...lookupProps} />
+          <BookSearch
+            key={searchKey}
+            initialQuery={searchKey === 0 ? initialQuery : undefined}
+            chosen={chosen}
+            onChoose={(candidate) => {
+              flow.reset();
+              flow.prefillFormat(candidate);
+              setChosen(candidate);
+            }}
+            onNotRight={(candidate) => {
+              setChosen(undefined);
+              fillManual(fromCandidate(candidate));
+              rejected.current = true;
+            }}
+            onNewSearch={() => {
+              if (rejected.current) fillManual({});
+            }}
+            onManual={(entered) => {
+              // What was "not the right book" is there to be corrected.
+              if (rejected.current) return setTab("manual");
+              flow.prefillFormat(null);
+              openManual(entered ? { isbns: [entered] } : {});
+            }}
+          >
+            {(candidate) => renderCandidateActions(candidate, fromCandidate)}
+          </BookSearch>
         )}
         {tab === "manual" && (
           <ManualEntry key={manual.key} values={manual.values}>
@@ -353,7 +373,6 @@ function CandidateActions({
           hasIsbn={candidate.isbn13 !== null}
         />
       )}
-      {!selectedMatch && <GenreRow value={genreId} onChange={setGenreId} />}
       {replacesFile && ebook && (
         <View style={styles.notice}>
           <Text style={styles.noticeTitle}>
@@ -368,7 +387,16 @@ function CandidateActions({
         flow={flow}
         format={format}
         bookErrorMessage={bookErrorMessage}
+        withFormat={selectedMatch !== null}
       />
+      {!selectedMatch && (
+        <Details
+          genreId={genreId}
+          onGenreChange={setGenreId}
+          ownership={ebook ? undefined : flow.ownership}
+          onOwnershipChange={flow.setOwnership}
+        />
+      )}
       {readingKept && (
         <Text style={styles.muted}>{t("duplicate.readingUnchanged")}</Text>
       )}
@@ -405,13 +433,71 @@ function CandidateActions({
   );
 }
 
+/** What can be left as it is, folded away under a line saying what is set. */
+function Details({
+  genreId,
+  onGenreChange,
+  ownership,
+  onOwnershipChange,
+}: {
+  genreId: string | null;
+  onGenreChange: (genreId: string | null) => void;
+  /** Where the book goes; not given when it comes with a file. */
+  ownership: Ownership | undefined;
+  onOwnershipChange: (ownership: Ownership) => void;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("books");
+  const genreName = useGenreName();
+  const genre = useLocalData(listGenres).find((g) => g.id === genreId);
+  const [open, setOpen] = useState(false);
+  const copy = ownership?.kind === "library" ? ownership : undefined;
+  const summary = [
+    genre && genreName(genre),
+    copy?.format && t(`copies.formats.${copy.format}`),
+  ].filter(Boolean);
+
+  return (
+    <View style={[styles.details, open && styles.detailsOpen]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={({ pressed }) => [
+          styles.detailsHeading,
+          pressed && styles.pressed,
+        ]}
+      >
+        <Text style={styles.detailsTitle}>{t("add.detailsWithoutSeries")}</Text>
+        <Text style={styles.detailsSummary} numberOfLines={1}>
+          {summary.length > 0 ? summary.join(" · ") : t("add.noneSet")}
+        </Text>
+        <Chevron direction={open ? "down" : "right"} />
+      </Pressable>
+      {open && (
+        <>
+          <GenreRow value={genreId} onChange={onGenreChange} />
+          {copy && (
+            <FormatRow
+              value={copy.format}
+              onChange={(format) => onOwnershipChange({ ...copy, format })}
+            />
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
 function OwnershipOrFile({
   ebook,
   onRemoveFile,
   flow,
   format,
   bookErrorMessage,
+  withFormat = true,
 }: {
+  withFormat?: boolean;
   ebook: Staged | undefined;
   onRemoveFile: () => void;
   flow: AddBookFlow;
@@ -433,7 +519,11 @@ function OwnershipOrFile({
           <TextButton label={t("upload.removeFile")} onPress={onRemoveFile} />
         </View>
       ) : (
-        <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
+        <OwnershipFields
+          value={flow.ownership}
+          onChange={flow.setOwnership}
+          withFormat={withFormat}
+        />
       )}
       <RefusalText
         message={flow.personMissing ? t("add.choosePerson") : null}
@@ -466,18 +556,24 @@ function ManualEntry({
   );
 }
 
-type LookupProps = {
-  /** "Not the right book?": correct the result by hand. */
+type SearchProps = {
+  /** Fills the field with this and looks it up or searches for it. */
+  initialQuery?: string;
+  /** The book to confirm; the results show while there is none. */
+  chosen: Candidate | undefined;
+  /** A book was found or picked. */
+  onChoose: (candidate: Candidate) => void;
+  /** "Not the right book?": back to the results. */
   onNotRight: (candidate: Candidate) => void;
+  /** Something else is being looked for. */
+  onNewSearch: () => void;
   /** Manual entry, with the ISBN when there is one. */
   onManual: (isbn?: string) => void;
-  /** A book was found or picked. */
-  onFound: (candidate: Candidate) => void;
   /** Where it goes and the add buttons for the chosen book. */
   children: (candidate: Candidate) => ReactNode;
 };
 
-/** Runs `run` once when the lookup opens with a value, as if it was entered. */
+/** Runs `run` once when the search opens with a value, as if it was entered. */
 function useInitialRun(
   value: string | undefined,
   run: (value: string) => void,
@@ -491,60 +587,82 @@ function useInitialRun(
   }, []);
 }
 
-/** Look a book up by its ISBN. */
-function IsbnLookup({
-  initialIsbn,
+/**
+ * One field for both ways of finding a book: an ISBN is looked up, anything
+ * else is searched for by title or author.
+ */
+function BookSearch({
+  initialQuery,
+  chosen,
+  onChoose,
   onNotRight,
+  onNewSearch,
   onManual,
-  onFound,
   children,
-}: LookupProps & {
-  /** Fills the field with this ISBN and looks it up. */
-  initialIsbn?: string;
-}) {
+}: SearchProps) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const errorMessage = useErrorMessage();
-  const [isbn, setIsbn] = useState(initialIsbn ?? "");
-  const lookup = useMutation({
-    mutationFn: (value: string) => lookupIsbn(value.replace(/\s/g, "")),
-    onSuccess: onFound,
-  });
-  useInitialRun(initialIsbn, lookup.mutate);
-  const code = errorCode(lookup.error);
+  const [query, setQuery] = useState(initialQuery ?? "");
+  const lookup = useMutation({ mutationFn: lookupIsbn, onSuccess: onChoose });
+  const search = useMutation({ mutationFn: searchCatalogues });
+  /** The ISBN that was looked up last, if it was one. */
+  const isbn = lookup.variables;
+  // The field's own text: the last keystrokes may not be in the state yet.
+  const run = (value: string) => {
+    const asked = parseBookQuery(value);
+    if (!asked) return;
+    lookup.reset();
+    search.reset();
+    onNewSearch();
+    if (asked.kind === "isbn") lookup.mutate(asked.isbn13);
+    else search.mutate(asked.text);
+  };
+  useInitialRun(initialQuery, run);
+
+  if (chosen) {
+    return (
+      <View style={styles.tab}>
+        <CandidateCard
+          candidate={chosen}
+          onNotRight={() => onNotRight(chosen)}
+        />
+        {children(chosen)}
+      </View>
+    );
+  }
+
+  const error = lookup.error ?? search.error;
+  const code = errorCode(error);
+  const results = lookup.data ? [lookup.data] : search.data;
   const manual = (
     <SecondaryButton
       label={t("lookup.enterManually")}
-      onPress={() => onManual(isbn.trim())}
+      onPress={() => onManual(isbn)}
     />
   );
-  // The field's own text: the last keystrokes may not be in the state yet.
-  const submit = (value = isbn) => {
-    if (value.trim()) lookup.mutate(value);
-  };
 
   return (
     <View style={styles.tab}>
       <View style={styles.searchRow}>
         <View style={styles.searchField}>
           <Field
-            label={t("lookup.isbn")}
-            value={isbn}
-            onChangeText={setIsbn}
-            keyboardType="numbers-and-punctuation"
+            label={t("add.field")}
+            value={query}
+            onChangeText={setQuery}
+            maxLength={200}
             returnKeyType="search"
             autoCorrect={false}
-            onSubmitEditing={(event) => submit(event.nativeEvent.text)}
+            onSubmitEditing={(event) => run(event.nativeEvent.text)}
           />
         </View>
         <RowButton
-          label={t("lookup.lookUp")}
-          disabled={lookup.isPending}
-          onPress={() => submit()}
+          label={t("lookup.search")}
+          disabled={lookup.isPending || search.isPending}
+          onPress={() => run(query)}
         />
       </View>
-      {code === "invalid_isbn" && <RefusalText message={t("lookup.invalid")} />}
-      {lookup.isPending && (
+      {(lookup.isPending || search.isPending) && (
         <Text style={styles.muted}>{t("lookup.searching")}</Text>
       )}
       {code === "metadata_not_found" && (
@@ -554,151 +672,95 @@ function IsbnLookup({
         <Problem text={t("lookup.unavailable")}>
           <SecondaryButton
             label={t("lookup.tryAgain")}
-            onPress={() => lookup.mutate(isbn)}
+            onPress={() => run(query)}
           />
           {manual}
         </Problem>
       )}
-      {lookup.error &&
-        ![
-          "invalid_isbn",
-          "metadata_not_found",
-          "metadata_unavailable",
-        ].includes(code ?? "") && (
-          <RefusalText message={errorMessage(lookup.error)} />
+      {error &&
+        code !== "metadata_not_found" &&
+        code !== "metadata_unavailable" && (
+          <RefusalText message={errorMessage(error)} />
         )}
-      {lookup.data && (
+      {results?.length === 0 && (
+        <Problem text={t("lookup.noResults")}>{manual}</Problem>
+      )}
+      {results && results.length > 0 && (
         <>
-          <CandidateCard
-            candidate={lookup.data}
-            onNotRight={() => lookup.data && onNotRight(lookup.data)}
-          />
-          {children(lookup.data)}
+          <View accessibilityLabel={t("lookup.results")}>
+            {results.map((candidate, index) => (
+              <Result
+                // A result list is replaced as a whole, never reordered, and
+                // results without an ISBN have nothing else unique.
+                // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                key={index}
+                candidate={candidate}
+                onPress={() => onChoose(candidate)}
+              />
+            ))}
+          </View>
+          <View style={styles.notInList}>
+            <Text style={styles.muted}>{t("lookup.notInList")}</Text>
+            <TextButton
+              label={t("lookup.enterByHand")}
+              onPress={() => onManual(isbn)}
+            />
+          </View>
         </>
       )}
     </View>
   );
 }
 
-/** Search the catalogues by title or author and pick one of the results. */
-function TitleSearch({
-  initialQuery,
-  onNotRight,
-  onManual,
-  onFound,
-  children,
-}: LookupProps & {
-  /** Fills the field with this query and searches for it. */
-  initialQuery?: string;
+/** A search result, told apart from others by what its edition states. */
+function Result({
+  candidate,
+  onPress,
+}: {
+  candidate: Candidate;
+  onPress: () => void;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
-  const errorMessage = useErrorMessage();
-  const [query, setQuery] = useState(initialQuery ?? "");
-  const [chosen, setChosen] = useState<Candidate>();
-  const search = useMutation({ mutationFn: searchCatalogues });
-  useInitialRun(initialQuery, (value) => search.mutate(value.trim()));
-  const code = errorCode(search.error);
-  const manual = (
-    <SecondaryButton
-      label={t("lookup.enterManually")}
-      onPress={() => onManual()}
-    />
-  );
-  const submit = (value = query) => {
-    setChosen(undefined);
-    if (value.trim()) search.mutate(value.trim());
-  };
+  const format = useFormat();
+  const edition = [
+    candidate.publisher,
+    candidate.format && t(`copies.formats.${candidate.format}`),
+    candidate.language && format.language(candidate.language),
+  ].filter(Boolean);
 
   return (
-    <View style={styles.tab}>
-      <View style={styles.searchRow}>
-        <View style={styles.searchField}>
-          <Field
-            label={t("lookup.query")}
-            value={query}
-            onChangeText={setQuery}
-            maxLength={200}
-            returnKeyType="search"
-            autoCorrect={false}
-            onSubmitEditing={(event) => submit(event.nativeEvent.text)}
-          />
-        </View>
-        <RowButton
-          label={t("lookup.search")}
-          disabled={search.isPending}
-          onPress={() => submit()}
-        />
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.result, pressed && styles.resultPressed]}
+    >
+      <BookCover
+        id={candidate.isbn13 ?? candidate.title}
+        title={candidate.title}
+        authors={candidate.authors}
+        thumbnailUrl={null}
+        previewUrl={candidate.coverPreviewUrl}
+        size="spine"
+        width={40}
+      />
+      <View style={styles.resultText}>
+        <Text style={styles.resultTitle} numberOfLines={2}>
+          {candidate.title}
+        </Text>
+        <Text style={styles.resultAuthor} numberOfLines={1}>
+          {[candidate.authors.join(", "), candidate.publishedYear]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
+        {edition.length > 0 && (
+          <Text style={styles.resultDetail}>{edition.join(" · ")}</Text>
+        )}
+        {isInLibrary(candidate.matches) && (
+          <Text style={styles.inLibrary}>{t("add.inYourLibrary")}</Text>
+        )}
       </View>
-      {search.isPending && (
-        <Text style={styles.muted}>{t("lookup.searching")}</Text>
-      )}
-      {code === "metadata_unavailable" && (
-        <Problem text={t("lookup.unavailable")}>
-          <SecondaryButton
-            label={t("lookup.tryAgain")}
-            onPress={() => search.mutate(query.trim())}
-          />
-          {manual}
-        </Problem>
-      )}
-      {search.error && code !== "metadata_unavailable" && (
-        <RefusalText message={errorMessage(search.error)} />
-      )}
-      {search.data?.length === 0 && (
-        <Problem text={t("lookup.noResults")}>{manual}</Problem>
-      )}
-      {chosen ? (
-        <>
-          <CandidateCard
-            candidate={chosen}
-            onNotRight={() => onNotRight(chosen)}
-          />
-          {children(chosen)}
-        </>
-      ) : (
-        search.data &&
-        search.data.length > 0 && (
-          <View accessibilityLabel={t("lookup.results")}>
-            {search.data.map((candidate, index) => (
-              <Pressable
-                // A result list is replaced as a whole, never reordered, and
-                // results without an ISBN have nothing else unique.
-                // biome-ignore lint/suspicious/noArrayIndexKey: see above
-                key={index}
-                accessibilityRole="button"
-                onPress={() => {
-                  setChosen(candidate);
-                  onFound(candidate);
-                }}
-                style={({ pressed }) => [
-                  styles.result,
-                  pressed && styles.resultPressed,
-                ]}
-              >
-                <BookCover
-                  id={candidate.isbn13 ?? candidate.title}
-                  title={candidate.title}
-                  authors={candidate.authors}
-                  thumbnailUrl={null}
-                  previewUrl={candidate.coverPreviewUrl}
-                  size="spine"
-                  width={28}
-                />
-                <View style={styles.resultText}>
-                  <Text style={styles.resultTitle}>{candidate.title}</Text>
-                  <Text style={styles.resultDetail}>
-                    {[candidate.authors.join(", "), candidate.publishedYear]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                </View>
-              </Pressable>
-            ))}
-          </View>
-        )
-      )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -711,6 +773,36 @@ const themedStyles = themed((colors) =>
     searchRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
     searchField: { flex: 1 },
     text: { fontSize: 14, lineHeight: 20, color: colors.ink },
+    details: {
+      gap: 12,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+      paddingBottom: 1,
+    },
+    detailsOpen: { paddingBottom: 12 },
+    detailsHeading: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      minHeight: 48,
+      // The turned chevron reaches past its box, and so past the rows' edge.
+      paddingRight: 3,
+    },
+    pressed: { opacity: 0.5 },
+    detailsTitle: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    detailsSummary: {
+      flex: 1,
+      textAlign: "right",
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.inkMuted,
+    },
     muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     added: { fontSize: 14, lineHeight: 20, color: colors.accent },
     notice: {
@@ -731,9 +823,10 @@ const themedStyles = themed((colors) =>
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
-      paddingHorizontal: 8,
-      paddingVertical: 8,
-      borderRadius: 8,
+      minHeight: 84,
+      paddingVertical: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
     },
     resultPressed: { backgroundColor: colors.sidebar },
     resultText: { flex: 1 },
@@ -743,6 +836,27 @@ const themedStyles = themed((colors) =>
       fontWeight: "600",
       color: colors.ink,
     },
+    resultAuthor: { fontSize: 14, lineHeight: 20, color: colors.ink },
     resultDetail: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    inLibrary: {
+      alignSelf: "flex-start",
+      marginTop: 2,
+      paddingHorizontal: 10,
+      paddingVertical: 2,
+      borderRadius: 999,
+      overflow: "hidden",
+      backgroundColor: colors.sidebar,
+      fontSize: 12,
+      fontWeight: "500",
+      color: colors.accent,
+    },
+    notInList: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      columnGap: 6,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
   }),
 );

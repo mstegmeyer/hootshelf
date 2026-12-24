@@ -87,7 +87,7 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
     .getByRole("link", { name: "Add book" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Dune");
   await dialog.getByLabel("Authors").fill("Frank Herbert");
   await dialog.getByLabel("Pages").fill("612");
@@ -105,7 +105,7 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
     .getByRole("navigation")
     .getByRole("link", { name: "Add book" })
     .click();
-  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await expect(dialog.getByLabel("Shelf")).toHaveValue(/.+/);
   await expect(dialog.getByLabel("Shelf").locator("option:checked")).toHaveText(
     "Home › Shelf A",
@@ -255,11 +255,12 @@ test("a search that finds nothing looks the title up in the catalogues", async (
     .click();
 
   const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await expect(dialog.getByRole("tab", { name: "Search" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expect(
-    dialog.getByRole("tab", { name: "Search by title" }),
-  ).toHaveAttribute("aria-selected", "true");
-  await expect(
-    dialog.getByRole("searchbox", { name: "Title or author" }),
+    dialog.getByRole("searchbox", { name: "Title, author or ISBN" }),
   ).toHaveValue("Der Vorleser");
   const results = dialog.getByRole("list", { name: "Search results" });
   await expect(results.getByRole("listitem")).toHaveCount(7);
@@ -288,13 +289,6 @@ test("a search for an ISBN that finds nothing looks the ISBN up", async ({
     .click();
 
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await expect(dialog.getByRole("tab", { name: "ISBN" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(dialog.getByRole("textbox", { name: "ISBN" })).toHaveValue(
-    "9780140328721",
-  );
   await expect(dialog).toContainText("Fantastic Mr. Fox");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();

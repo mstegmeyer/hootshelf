@@ -25,6 +25,7 @@ export const Candidate = z
     description: z.string().nullable(),
     pageCount: z.number().int().nullable(),
     publishedYear: z.number().int().nullable(),
+    publisher: z.string().nullable(),
     language: z.string().nullable().openapi({ description: "BCP 47" }),
     coverUrl: z.string().nullable().openapi({
       description: "Sent back when the book is added, so the server stores it",

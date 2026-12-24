@@ -14,6 +14,7 @@ type Book = {
   authors?: { name: string }[];
   number_of_pages?: number;
   publish_date?: string;
+  publishers?: { name: string }[];
   cover?: { large?: string };
   subjects?: { name: string }[];
 };
@@ -24,6 +25,7 @@ type Edition = {
   isbn?: string[];
   language?: string[];
   publish_date?: string[];
+  publisher?: string[];
   cover_i?: number;
 };
 
@@ -103,6 +105,7 @@ export function parseBook(
     authors: book.authors?.map((a) => a.name),
     pageCount: book.number_of_pages,
     publishedYear: yearOf(book.publish_date),
+    publisher: book.publishers?.[0]?.name,
     coverUrl: hasCover(coverIdOf(book.cover?.large)) ? book.cover?.large : null,
     categories: book.subjects?.map((subject) => subject.name),
     bindings: binding ? [binding] : [],
@@ -130,6 +133,7 @@ export function parseSearch(
         publishedYear: yearOf(
           edition?.publish_date?.[0] ?? work.first_publish_year,
         ),
+        publisher: edition?.publisher?.[0],
         language: languageOf(edition?.language?.[0]),
         coverUrl: coverUrl(edition?.cover_i ?? work.cover_i),
       }),
@@ -149,6 +153,7 @@ const searchFields = [
   "editions.isbn",
   "editions.language",
   "editions.publish_date",
+  "editions.publisher",
   "editions.cover_i",
 ].join(",");
 

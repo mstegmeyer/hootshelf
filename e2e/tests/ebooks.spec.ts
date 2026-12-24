@@ -33,7 +33,7 @@ const pdf = (text?: string) => ({
 async function uploadInDialog(page: Page, file: ReturnType<typeof epub>) {
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload file" }).click();
+  await dialog.getByRole("tab", { name: "Upload a file" }).click();
   await dialog.getByLabel("EPUB or PDF file").setInputFiles(file);
   return dialog;
 }
@@ -65,7 +65,7 @@ test("adding the next file stays on the upload tab, and a bad file shows no old 
   await setupAdmin(page);
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  const uploadTab = dialog.getByRole("tab", { name: "Upload file" });
+  const uploadTab = dialog.getByRole("tab", { name: "Upload a file" });
   await uploadTab.click();
   const input = dialog.getByLabel("EPUB or PDF file");
 
