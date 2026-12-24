@@ -77,7 +77,7 @@ test("the first steps guide a new household and check themselves off", async ({
   await expect(page.getByRole("button", { name: /^Sort/ })).toBeVisible();
 
   await card.getByRole("link", { name: steps.phone }).click();
-  await expect(page).toHaveURL(/\/account#phone-app$/);
+  await expect(page).toHaveURL(/\/settings\/apps#phone-app$/);
   await expect(
     page.getByRole("region", { name: "Phone app" }),
   ).toBeInViewport();

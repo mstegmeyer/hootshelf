@@ -1,9 +1,9 @@
-/** The anchor of the Account page's phone section, linked from elsewhere. */
+/** The anchor of the phone app's section in the settings, linked from elsewhere. */
 export const phoneAppSectionId = "phone-app";
 
 /**
  * Where the phone apps can be installed. They are not in the stores yet; a
- * link shows on the Account page once its address is set here.
+ * link shows in the settings once its address is set here.
  */
 export const appStoreUrl: string | null = null;
 export const playStoreUrl: string | null = null;

@@ -5,8 +5,8 @@ as batches of e-books from the server's import folder.
 
 ## Reading history from Goodreads and StoryGraph
 
-Each household member imports their own reading history from the **Account**
-page (**Import reading history**). An import only adds reading entries for your
+Each household member imports their own reading history in the web app, under
+**Settings → Import & export**. An import only adds reading entries for your
 account; it never touches another member's reading and never creates physical
 copies.
 
@@ -24,9 +24,9 @@ copies.
 
 ### Importing into Hootshelf
 
-1. Open **Account → Import reading history** and choose the CSV file. Hootshelf
-   detects whether the file came from Goodreads or StoryGraph automatically and
-   shows a preview without writing anything yet.
+1. Open **Settings → Import & export → Import reading history** and choose the
+   CSV file. Hootshelf detects whether the file came from Goodreads or
+   StoryGraph automatically and shows a preview without writing anything yet.
 2. Books already in your household library are matched by ISBN or by title and
    first author. For unmatched books, you can optionally click **Look up in
    catalogues** to fetch details and covers in batches; large exports can be

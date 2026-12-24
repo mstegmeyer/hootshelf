@@ -14,9 +14,6 @@ test("each signed-in page names itself in the document title", async ({
     ["/statistics", "Statistics · Hootshelf"],
     ["/loans", "Loans · Hootshelf"],
     ["/locations", "Locations · Hootshelf"],
-    ["/genres", "Genres · Hootshelf"],
-    ["/account", "Account · Hootshelf"],
-    ["/users", "Users · Hootshelf"],
   ] as const) {
     await page.goto(path);
     await expect(page).toHaveTitle(title);

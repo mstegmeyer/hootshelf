@@ -1,12 +1,10 @@
 import { type ReactNode, useId } from "react";
-import { cn } from "../../lib/cn";
 
 export function Section({
   title,
   intro,
   anchor,
   action,
-  className,
   children,
 }: {
   title: string;
@@ -15,7 +13,6 @@ export function Section({
   anchor?: string;
   /** Beside the title. */
   action?: ReactNode;
-  className?: string;
   children: ReactNode;
 }) {
   const id = useId();
@@ -23,10 +20,7 @@ export function Section({
     <section
       id={anchor}
       aria-labelledby={id}
-      className={cn(
-        "flex scroll-mt-6 flex-col gap-4 rounded-xl border border-border bg-surface p-5",
-        className,
-      )}
+      className="flex scroll-mt-6 flex-col gap-4 rounded-xl border border-border bg-surface p-5"
     >
       <div className="flex flex-col gap-1">
         <div className="flex items-baseline justify-between gap-3">

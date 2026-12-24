@@ -172,6 +172,17 @@ export async function openAccountMenu(page: Page) {
   await page.getByRole("button", { name: /^(Account|Konto):/ }).click();
 }
 
+/** Opens a page of the settings, by its name in the list there. */
+export async function openSettings(page: Page, name: string) {
+  const settings = /^(Settings|Einstellungen)$/;
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: settings }).click();
+  await page
+    .getByRole("navigation", { name: settings })
+    .getByRole("link", { name })
+    .click();
+}
+
 /**
  * Opens "Edit details" or "Remove from library…" on a book's page: a header
  * button (the latter in its "More actions" menu) on wider screens, an item of

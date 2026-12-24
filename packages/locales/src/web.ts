@@ -16,6 +16,7 @@ import deOnboarding from "./de/onboarding.ts";
 import deReader from "./de/reader.ts";
 import deReading from "./de/reading.ts";
 import deSeries from "./de/series.ts";
+import deSettings from "./de/settings.ts";
 import deStatistics from "./de/statistics.ts";
 import deSupport from "./de/support.ts";
 import deUploads from "./de/uploads.ts";
@@ -39,6 +40,7 @@ import onboarding from "./en/onboarding.ts";
 import reader from "./en/reader.ts";
 import reading from "./en/reading.ts";
 import series from "./en/series.ts";
+import settings from "./en/settings.ts";
 import statistics from "./en/statistics.ts";
 import support from "./en/support.ts";
 import uploads from "./en/uploads.ts";
@@ -70,6 +72,7 @@ export const resources = {
     reader,
     reading,
     series,
+    settings,
     statistics,
     support,
     uploads,
@@ -95,6 +98,7 @@ export const resources = {
     reader: deReader,
     reading: deReading,
     series: deSeries,
+    settings: deSettings,
     statistics: deStatistics,
     support: deSupport,
     uploads: deUploads,

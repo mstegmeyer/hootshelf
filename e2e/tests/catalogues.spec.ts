@@ -13,9 +13,9 @@ test.describe("catalogue settings without environment key", () => {
     page,
   }) => {
     await setupAdmin(page);
-    await page.goto("/catalogues");
+    await page.goto("/settings/catalogues");
     const items = page
-      .getByRole("region", { name: "Book catalogues" })
+      .getByRole("region", { name: "Order" })
       .getByRole("listitem");
     const name = "Deutsche Nationalbibliothek (DNB)";
     const up = page.getByRole("button", { name: `Move ${name} up` });
@@ -54,10 +54,10 @@ test.describe("catalogue settings without environment key", () => {
     page,
   }) => {
     await setupAdmin(page);
-    await page.goto("/catalogues");
+    await page.goto("/settings/catalogues");
 
     await expect(
-      page.getByRole("heading", { name: "Catalogues", level: 1 }),
+      page.getByRole("heading", { name: "Book catalogues", level: 1 }),
     ).toBeVisible();
     await expect(page.getByText("Needs a key")).toBeVisible();
 
@@ -84,7 +84,7 @@ test.describe("catalogue settings without environment key", () => {
       .click();
     await page.reload();
     const items = page
-      .getByRole("region", { name: "Book catalogues" })
+      .getByRole("region", { name: "Order" })
       .getByRole("listitem");
     await expect(items.nth(1)).toContainText("Deutsche Nationalbibliothek");
 
@@ -106,7 +106,7 @@ test("shows environment-configured key and DNB covers as read-only", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/catalogues");
+  await page.goto("/settings/catalogues");
 
   await expect(
     page.getByText(

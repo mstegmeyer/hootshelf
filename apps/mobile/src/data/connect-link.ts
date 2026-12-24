@@ -48,7 +48,7 @@ function decode(part: string): string | undefined {
 
 /**
  * Reads `hootshelf://connect?server=<address>&email=<e-mail>`, as in the QR
- * code on the web app's Account page. Anything else is refused: another
+ * code on the web app's settings. Anything else is refused: another
  * scheme or host, or a server that is not an http(s) address. Parsed by hand,
  * as Hermes has no `URL`.
  */

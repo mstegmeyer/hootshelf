@@ -15,8 +15,8 @@ test("importing a Goodreads CSV adds books to Reading and Statistics", async ({
     `2,"Piranesi",Susanna Clarke,"Clarke, Susanna",,="",="",0,4.20,Bloomsbury,Hardcover,272,2020,2020,,${year}/03/01,,,currently-reading,"",,,,0,0`,
   ].join("\n");
 
-  // Open from the Account page.
-  await page.goto("/account");
+  // Open from the settings.
+  await page.goto("/settings/import-export");
   await page.getByRole("link", { name: "Import reading history" }).click();
   await expect(
     page.getByRole("heading", { name: "Import reading history" }),

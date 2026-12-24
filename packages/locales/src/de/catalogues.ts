@@ -1,17 +1,16 @@
 import type { Translation } from "../types.ts";
 
 export default {
-  title: "Kataloge",
+  title: "Buchkataloge",
   subtitle:
     "Welche Buchkataloge gefragt werden, in welcher Reihenfolge und ob sie erreichbar sind",
-  menu: "Kataloge",
   demoNotice:
     "In der Demo können die Katalogeinstellungen nicht geändert werden.",
   test: "Kataloge testen",
   testing: "Teste…",
   testedIsbn:
     "Getestet mit ISBN {{isbn}}, BnF und BNE mit einer französischen und einer spanischen",
-  orderTitle: "Buchkataloge",
+  orderTitle: "Reihenfolge",
   orderIntro:
     "Ziehen zum Sortieren. Abfragen fragen die aktiven Kataloge in dieser Reihenfolge und füllen Lücken aus den nächsten.",
   moveUp: "{{name}} nach oben",

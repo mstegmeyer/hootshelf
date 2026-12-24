@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { createBook } from "../catalogue.ts";
-import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
+import { expect, openSettings, setupAdmin, test } from "../fixtures.ts";
 
-test("exporting the library and reading history as CSV from the account page", async ({
+test("exporting the library and reading history as CSV from the settings", async ({
   page,
 }) => {
   await setupAdmin(page);
@@ -13,10 +13,9 @@ test("exporting the library and reading history as CSV from the account page", a
   });
 
   await page.goto("/library");
-  await openAccountMenu(page);
-  await page.getByRole("menuitem", { name: "Account" }).click();
+  await openSettings(page, "Import & export");
 
-  const section = page.getByRole("region", { name: "Import & export" });
+  const section = page.getByRole("region", { name: "Export as CSV" });
   await expect(section).toBeVisible();
 
   const libraryDownloadPromise = page.waitForEvent("download");

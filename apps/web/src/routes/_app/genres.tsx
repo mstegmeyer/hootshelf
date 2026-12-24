@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { GenresPage } from "../../features/genres/genres-page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app/genres")({
-  component: GenresPage,
+  beforeLoad: ({ location: { hash } }) => {
+    throw redirect({ to: "/settings/genres", hash });
+  },
 });

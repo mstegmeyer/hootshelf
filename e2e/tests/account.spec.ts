@@ -4,7 +4,7 @@ import {
   admin,
   createMember,
   expect,
-  openAccountMenu,
+  openSettings,
   setupAdmin,
   test,
 } from "../fixtures.ts";
@@ -25,8 +25,7 @@ test("changing one's own name and password", async ({
   await expect(otherPage).toHaveURL(/\/library$/);
 
   await page.goto("/library");
-  await openAccountMenu(page);
-  await page.getByRole("menuitem", { name: "Account" }).click();
+  await openSettings(page, "Account");
   await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
 
   const name = page.getByRole("region", { name: "Name" });
@@ -77,8 +76,7 @@ test("a member finds what to enter in the phone app", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/library$/);
 
-  await openAccountMenu(page);
-  await page.getByRole("menuitem", { name: "Account" }).click();
+  await openSettings(page, "Apps & e-readers");
   const phone = page.getByRole("region", { name: "Phone app" });
   const origin = new URL(baseURL ?? "").origin;
   await expect(
@@ -119,13 +117,13 @@ test("the phone app's QR code shows for an address on the network", async ({
   url.hostname = lan ?? "";
 
   await setupAdmin(page);
-  // Signing in leads straight to the account page: a page.goto right after
+  // Signing in leads straight to the page: a page.goto right after
   // signing in can be cut short by the app's own move to the library.
-  await page.goto(`${url.origin}/login?redirect=/account`);
+  await page.goto(`${url.origin}/login?redirect=/settings/apps`);
   await page.getByLabel("Email").fill(admin.email);
   await page.getByLabel("Password").fill(admin.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/settings\/apps$/);
 
   const phone = page.getByRole("region", { name: "Phone app" });
   await expect(phone.getByRole("img", { name: /QR code/ })).toBeVisible();
@@ -138,7 +136,7 @@ test("creating and revoking an app password", async ({
   baseURL,
 }, testInfo) => {
   await setupAdmin(page);
-  await page.goto("/account");
+  await page.goto("/settings/apps");
 
   const card = page.getByRole("region", { name: "E-readers" });
   const origin = new URL(baseURL ?? "").origin;
@@ -184,7 +182,7 @@ test("creating and revoking an app password", async ({
 
 test("setting up KOReader", async ({ page }) => {
   await setupAdmin(page);
-  await page.goto("/account");
+  await page.goto("/settings/apps");
   const card = page.getByRole("region", { name: "E-readers" });
   const toggle = card.locator("button[aria-expanded]");
   const firstStep = card.getByText("Open a book downloaded from Hootshelf");
@@ -232,7 +230,7 @@ test("a long address wraps whole in the phone app and OPDS fields", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/account");
+  await page.goto("/settings/apps");
 
   const longAddress = `https://books.example.com/${"shelf/".repeat(12)}opds`;
   const addresses = [

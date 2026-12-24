@@ -189,7 +189,7 @@ export function KoreaderSetup({
       className="flex flex-col gap-3 border-border border-t pt-4"
     >
       {needs && <p className="font-semibold text-sm">{t(needs)}</p>}
-      <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {steps.map(({ key, screen }, index) => (
           <li key={key} className="flex flex-col gap-2">
             {screen}
