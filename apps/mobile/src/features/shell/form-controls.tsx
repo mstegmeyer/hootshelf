@@ -172,11 +172,14 @@ export function TextButton({
   label,
   disabled = false,
   danger = false,
+  color,
   onPress,
 }: {
   label: string;
   disabled?: boolean;
   danger?: boolean;
+  /** Where the app's own colours do not fit the ground, as over an open book. */
+  color?: string;
   onPress: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -193,6 +196,7 @@ export function TextButton({
           styles.textButtonLabel,
           danger && styles.dangerLabel,
           disabled && styles.textButtonDisabled,
+          color !== undefined && { color },
         ]}
       >
         {label}

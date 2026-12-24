@@ -6,7 +6,7 @@ import { StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { getMark } from "../../data/marks.ts";
 import { saveReaderSettings } from "../../data/reader-settings.ts";
 import { localDb } from "../../local-db.ts";
-import { fonts } from "../../theme.ts";
+import { darkColors, fonts, lightColors } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useReaderLook } from "../reader/look.ts";
@@ -76,6 +76,7 @@ export function HighlightSheet() {
           <PrimaryButton label={t("done")} onPress={() => router.back()} />
           <TextButton
             danger
+            color={theme ? dangerOn[theme.statusBar] : undefined}
             label={t("removeHighlight")}
             onPress={() => {
               latest.current = { mark: undefined, note };
@@ -144,6 +145,9 @@ export function HighlightSheet() {
     </SheetContent>
   );
 }
+
+// The palette's status bar tells which ground the sheet has.
+const dangerOn = { dark: lightColors.danger, light: darkColors.danger };
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
