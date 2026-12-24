@@ -26,6 +26,7 @@ export const errorCodes = [
   "day_in_future",
   "due_before_start",
   "reading_changed",
+  "already_taken",
   "not_reading",
   "already_finished",
   "not_finished",

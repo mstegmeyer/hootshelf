@@ -10,6 +10,7 @@ import {
   listFinished,
   listHouseholdActivity,
   listHouseholdCurrent,
+  listHouseholdWishlists,
   listWanted,
 } from "./reading.ts";
 import type { LocalDb } from "./schema.ts";
@@ -185,6 +186,13 @@ describe("reading parity", () => {
           ),
         );
       }
+      const wishlists = await ok(reading.household.wishlists.$get());
+      expect(listHouseholdWishlists(db, user.id), "wishlists").toEqual({
+        items: wishlists.items.map(({ user, wishes }) => ({
+          user,
+          wishes: wishes.map(({ id, book }) => ({ id, book })),
+        })),
+      });
       expect(listAbandoned(db, user.id), "abandoned").toEqual(
         await allPages((cursor) =>
           ok(reading.abandoned.$get({ query: { cursor, limit } })),
@@ -213,6 +221,9 @@ describe("reading parity", () => {
       books.wanted,
     ]);
     expect(bookIds(listWanted(db, member.id, "within"))).toContain(books.ebook);
+    expect(
+      listHouseholdWishlists(db, admin.id).items.map((list) => list.user.id),
+    ).toEqual([member.id]);
 
     const lenders = await ok(admin.api.loans.borrowed.$get({ query: {} }));
     const firstLoan = lenders.items

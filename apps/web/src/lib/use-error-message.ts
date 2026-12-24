@@ -32,6 +32,7 @@ export const errorHandling = {
   day_in_future: "common",
   due_before_start: "screen",
   reading_changed: "screen",
+  already_taken: "screen",
   not_reading: "generic",
   already_finished: "generic",
   not_finished: "generic",

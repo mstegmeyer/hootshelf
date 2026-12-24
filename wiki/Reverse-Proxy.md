@@ -74,7 +74,8 @@ services:
 
 ## The client address
 
-Sign-in and the other account requests are rate limited per client address.
+Sign-in and the other account requests are rate limited per client address,
+and so is what visitors of a shared wishlist do.
 With `TRUST_PROXY=off` (the default), that is the address of the connection and
 `X-Forwarded-For` is ignored even when `BASE_URL` is set. Behind a proxy,
 everyone would then share one limit.

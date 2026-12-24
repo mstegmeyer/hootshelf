@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { SessionUser as AuthSessionUser } from "../../api/router.ts";
+import { createSlidingWindow } from "../../api/sliding-window.ts";
 import type { Clock } from "../../clock.ts";
 import type { Db } from "../../db/client.ts";
 import { appPassword, user } from "../../db/schema.ts";
@@ -181,36 +182,12 @@ export function createBasicAuthRateLimiter(
   maxFailuresPerAddress = basicAuthRateLimit.maxFailuresPerAddress,
   maxEntries = basicAuthRateLimit.maxEntries,
 ) {
-  // Keys are an address alone or an address with an email; times ascend.
-  const attempts = new Map<string, number[]>();
+  // Keys are an address alone or an address with an email.
+  const attempts = createSlidingWindow(windowMs, maxEntries);
 
   const addressKey = (ip: string) => `a\0${ip}`;
   const pairKey = (ip: string, email: string) =>
     `p\0${ip}\0${email.trim().toLowerCase()}`;
-
-  const recentFor = (key: string, now: number) => {
-    const cutoff = now - windowMs;
-    return attempts.get(key)?.filter((at) => at > cutoff) ?? [];
-  };
-
-  const limitFor = (
-    key: string,
-    ceiling: number,
-    now: number,
-  ): number | null => {
-    const recent = recentFor(key, now);
-    if (recent.length < ceiling) return null;
-    const oldest = recent[0] ?? now;
-    return Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
-  };
-
-  const record = (key: string, now: number) => {
-    const recent = recentFor(key, now);
-    recent.push(now);
-    // Delete first so the key moves to the end of the map's order.
-    attempts.delete(key);
-    attempts.set(key, recent);
-  };
 
   return {
     check(
@@ -219,28 +196,17 @@ export function createBasicAuthRateLimiter(
       now: number,
     ): { limited: false } | { limited: true; retryAfterSeconds: number } {
       const waits = [
-        limitFor(pairKey(ip, email), maxFailures, now),
-        limitFor(addressKey(ip), maxFailuresPerAddress, now),
+        attempts.wait(pairKey(ip, email), maxFailures, now),
+        attempts.wait(addressKey(ip), maxFailuresPerAddress, now),
       ].filter((wait) => wait !== null);
       if (waits.length === 0) return { limited: false };
       return { limited: true, retryAfterSeconds: Math.max(...waits) };
     },
     recordFailure(ip: string, email: string, now: number) {
-      const cutoff = now - windowMs;
-      for (const [key, list] of attempts) {
-        const last = list[list.length - 1];
-        if (last === undefined || last <= cutoff) attempts.delete(key);
-      }
-      record(pairKey(ip, email), now);
-      record(addressKey(ip), now);
-      // Keys of a flood of addresses stay bounded: the least recent go.
-      for (const key of attempts.keys()) {
-        if (attempts.size <= maxEntries) break;
-        attempts.delete(key);
-      }
+      attempts.record(now, pairKey(ip, email), addressKey(ip));
     },
     /** How many keys are kept, for tests. */
-    size: () => attempts.size,
+    size: attempts.size,
   };
 }
 

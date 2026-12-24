@@ -21,6 +21,8 @@ import { features } from "./features/index.ts";
 import { createInstanceRoutes } from "./features/instance/routes.ts";
 import { createOpdsRoutes } from "./features/opds/routes.ts";
 import { publicSessionRoutes } from "./features/session/routes.ts";
+import { wishPage } from "./features/wishlist/page.ts";
+import { createPublicWishlistRoutes } from "./features/wishlist/public-routes.ts";
 
 /** API endpoints that OPDS entries link to (e-book downloads and book covers). */
 const isOpdsLinkedAsset = (method: string, path: string) =>
@@ -102,6 +104,17 @@ const securityHeaders = {
   "referrer-policy": "same-origin",
 };
 
+/**
+ * For a shared wishlist's page and routes, which strangers open: kept out of
+ * search engines, and its address, which is the key, out of the bookshop's
+ * referrer.
+ */
+const sharedPageHeaders = createMiddleware(async (c, next) => {
+  await next();
+  c.res.headers.set("x-robots-tag", "noindex, nofollow");
+  c.res.headers.set("referrer-policy", "no-referrer");
+});
+
 const isApiPath = (path: string) => path === "/api" || path.startsWith("/api/");
 const isOpdsPath = (path: string) =>
   path === "/opds" || path.startsWith("/opds/");
@@ -129,6 +142,13 @@ export function createApp(deps: Deps) {
     }
   });
   app.use("/api/*", limitRequestBodies);
+  app.use("/api/v1/wishlist/*", sharedPageHeaders, async (c, next) => {
+    await next();
+    if (!c.res.headers.has("cache-control")) {
+      c.res.headers.set("cache-control", "no-store");
+    }
+  });
+  app.use("/wish/*", sharedPageHeaders);
   app.use("/api/*", attachDeps);
   app.use("/opds", attachDeps);
   app.use("/opds/*", attachDeps);
@@ -143,6 +163,7 @@ export function createApp(deps: Deps) {
   const routes = app
     .route("/api/v1", createInstanceRoutes())
     .route("/api/v1", publicSessionRoutes)
+    .route("/api/v1", createPublicWishlistRoutes())
     .use("/api/v1/*", requireUser)
     .route("/api/v1", features);
 
@@ -197,6 +218,7 @@ export function createApp(deps: Deps) {
         }
       }
     });
+    app.get("/wish/:token", (c) => c.html(wishPage(root, c.req.raw.headers)));
     app.get("*", serveStatic({ root }));
     app.get("*", serveStatic({ root, path: "index.html" }));
   }

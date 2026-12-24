@@ -25,6 +25,8 @@ import {
   session,
   user,
   verification,
+  wishlistLink,
+  wishMark,
 } from "../../db/schema.ts";
 
 type SyncValue = string | number | boolean | null | string[];
@@ -260,6 +262,10 @@ export const neverExported = [
   // their own through the reading routes.
   hidden(readingPosition, "all"),
   hidden(meta, "all"),
+  // A sync sends every phone the same rows, the wisher's included: what is
+  // taken must never be among them.
+  hidden(wishMark, "all"),
+  hidden(wishlistLink, "all"),
   // Secrets for OPDS Basic auth; phones use Better Auth sessions instead.
   hidden(appPassword, "all"),
 ];

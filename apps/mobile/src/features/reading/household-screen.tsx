@@ -1,5 +1,6 @@
 import { fromIsoDate, localTimeZone } from "@hootshelf/core";
-import { router, Stack } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import {
@@ -24,12 +25,20 @@ import { Section } from "../books/section.tsx";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { openBook } from "../shell/chosen-book.ts";
+import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { NotLoaded } from "../sync/not-loaded.tsx";
-import { useLoadState, usePullToRefresh } from "../sync/refresh.ts";
+import {
+  useLoadState,
+  usePullToRefresh,
+  useSyncState,
+} from "../sync/refresh.ts";
+import { HouseholdWishlists } from "../wishlist/household-wishlists.tsx";
+import { householdWishlistsKey } from "../wishlist/queries.ts";
 import { Stars } from "./stars.tsx";
 
 const pageSize = 10;
+const views = ["activity", "wishlists"] as const;
 
 const singleKeys = {
   started: {
@@ -70,7 +79,53 @@ export function HouseholdScreen() {
 
 function HouseholdFeed() {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["reading", "common"]);
+  const { t } = useTranslation(["common", "wishlist"]);
+  const { refreshing, onRefresh } = usePullToRefresh();
+  const queryClient = useQueryClient();
+  const { wishlistSharing } = useSyncState();
+  const params = useLocalSearchParams<{ view?: string }>();
+  const view =
+    wishlistSharing && params.view === "wishlists" ? "wishlists" : "activity";
+  const miniInset = useMiniPlayerInset();
+
+  return (
+    <>
+      <Stack.Screen options={{ title: t("common:nav.household") }} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              void queryClient.invalidateQueries({
+                queryKey: householdWishlistsKey,
+              });
+              void onRefresh();
+            }}
+          />
+        }
+      >
+        {wishlistSharing && (
+          <SegmentedControl
+            label={t("wishlist:household.switchLabel")}
+            value={view}
+            options={views.map((value) => ({
+              value,
+              label: t(`wishlist:household.${value}`),
+            }))}
+            onChange={(value) => router.setParams({ view: value })}
+          />
+        )}
+        {view === "wishlists" ? <HouseholdWishlists /> : <Activity />}
+      </ScrollView>
+    </>
+  );
+}
+
+function Activity() {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("reading");
   const format = useFormat();
   const userId = useSession().user?.id ?? "";
   const { items: readingNow } = useLocalData((db) =>
@@ -80,8 +135,6 @@ function HouseholdFeed() {
     listHouseholdActivity(db, userId, localTimeZone()),
   );
   const [visibleCount, setVisibleCount] = useState(pageSize);
-  const { refreshing, onRefresh } = usePullToRefresh();
-  const miniInset = useMiniPlayerInset();
 
   const visibleEvents = allEvents.slice(0, visibleCount);
   const hasMore = visibleCount < allEvents.length;
@@ -89,92 +142,83 @@ function HouseholdFeed() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t("common:nav.household") }} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        <Text style={styles.subtitle}>{t("household.subtitle")}</Text>
+      <Text style={styles.subtitle}>{t("household.subtitle")}</Text>
 
-        {readingNow.length > 0 && (
-          <Section title={t("household.readingNow")}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.nowRow}
-            >
-              {readingNow.map((item) => (
-                <Pressable
-                  key={item.id}
-                  accessibilityRole="button"
-                  onPress={() => openBook("/household", item.book.id)}
-                  style={({ pressed }) => [
-                    styles.nowCard,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <BookCover
-                    id={item.book.id}
-                    title={item.book.title}
-                    authors={item.book.authors}
-                    thumbnailUrl={item.book.thumbnailUrl}
-                    size="spine"
-                    width={28}
-                  />
-                  <View style={styles.nowText}>
-                    <Text numberOfLines={1} style={styles.nowTitle}>
-                      {item.book.title}
-                    </Text>
-                    <Text numberOfLines={1} style={styles.nowUser}>
-                      {item.user.name}
-                    </Text>
-                  </View>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </Section>
-        )}
-
-        <Section title={t("household.recentActivity")}>
-          {allEvents.length === 0 ? (
-            <Text style={styles.empty}>{t("household.empty")}</Text>
-          ) : (
-            <View style={styles.feed}>
-              {visibleEvents.map((event) => {
-                const date = eventDate(event);
-                const formattedDate =
-                  date.getFullYear() === thisYear
-                    ? format.dayMonth(date)
-                    : format.date(date);
-                return (
-                  <FeedCard
-                    key={`${event.kind}:${event.id}`}
-                    event={event}
-                    formattedDate={formattedDate}
-                  />
-                );
-              })}
-              {hasMore && (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setVisibleCount((n) => n + pageSize)}
-                  style={({ pressed }) => [
-                    styles.showMore,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.showMoreText}>
-                    {t("household.showMore")}
+      {readingNow.length > 0 && (
+        <Section title={t("household.readingNow")}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.nowRow}
+          >
+            {readingNow.map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                onPress={() => openBook("/household", item.book.id)}
+                style={({ pressed }) => [
+                  styles.nowCard,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <BookCover
+                  id={item.book.id}
+                  title={item.book.title}
+                  authors={item.book.authors}
+                  thumbnailUrl={item.book.thumbnailUrl}
+                  size="spine"
+                  width={28}
+                />
+                <View style={styles.nowText}>
+                  <Text numberOfLines={1} style={styles.nowTitle}>
+                    {item.book.title}
                   </Text>
-                </Pressable>
-              )}
-            </View>
-          )}
+                  <Text numberOfLines={1} style={styles.nowUser}>
+                    {item.user.name}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </ScrollView>
         </Section>
-      </ScrollView>
+      )}
+
+      <Section title={t("household.recentActivity")}>
+        {allEvents.length === 0 ? (
+          <Text style={styles.empty}>{t("household.empty")}</Text>
+        ) : (
+          <View style={styles.feed}>
+            {visibleEvents.map((event) => {
+              const date = eventDate(event);
+              const formattedDate =
+                date.getFullYear() === thisYear
+                  ? format.dayMonth(date)
+                  : format.date(date);
+              return (
+                <FeedCard
+                  key={`${event.kind}:${event.id}`}
+                  event={event}
+                  formattedDate={formattedDate}
+                />
+              );
+            })}
+            {hasMore && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setVisibleCount((n) => n + pageSize)}
+                style={({ pressed }) => [
+                  styles.showMore,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.showMoreText}>
+                  {t("household.showMore")}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+      </Section>
     </>
   );
 }

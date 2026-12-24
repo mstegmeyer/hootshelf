@@ -1,0 +1,204 @@
+import type { Page } from "@playwright/test";
+import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
+import { dismissToast, toasts } from "../toast.ts";
+
+async function wishFor(page: Page, title: string, isbns: string[] = []) {
+  const res = await page.request.post("/api/v1/books", {
+    data: { title, authors: ["Michael Ende"], isbns, wantToRead: true },
+  });
+  expect(res.status()).toBe(201);
+}
+
+async function openShareDialog(page: Page) {
+  await page.goto("/reading");
+  // At phone width the wishlist is on the "Want to read" tab.
+  const tab = page.getByRole("button", { name: "Want to read", exact: true });
+  if ((page.viewportSize()?.width ?? 1280) < 768) await tab.click();
+  await page.getByRole("button", { name: "Share wishlist" }).click();
+  return page.getByRole("dialog", { name: "Share wishlist" });
+}
+
+const book = (page: Page, title: string) =>
+  page.getByRole("listitem").filter({ has: page.getByText(title) });
+
+test("a shared book is taken for everybody but its wisher", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await setupAdmin(page);
+  await wishFor(page, "Momo", ["9783522202107"]);
+  await wishFor(page, "Emma");
+
+  const dialog = await openShareDialog(page);
+  await dialog.getByRole("button", { name: "Create link" }).click();
+  const url = await dialog.getByLabel("Link to your wishlist").inputValue();
+  expect(url).toMatch(new RegExp(`^${baseURL}/wish/[\\w-]{32}$`));
+  // Served from localhost, which nobody else can reach.
+  await expect(dialog.getByText("only works at home")).toBeVisible();
+
+  const visitor = await browser.newContext({ baseURL, locale: "en-US" });
+  const theirs = await visitor.newPage();
+  await theirs.goto(url);
+  await expect(theirs).toHaveTitle("Mara’s wishlist · Hootshelf");
+  await expect(
+    theirs.getByRole("heading", { name: "Mara’s wishlist" }),
+  ).toBeVisible();
+  await expect(
+    theirs.getByRole("link", { name: "Buy this book: Momo" }),
+  ).toHaveAttribute("href", /9783522202107/);
+  await theirs.getByRole("button", { name: "I’ll get this one: Momo" }).click();
+  await expect(
+    book(theirs, "Momo").getByText("You’re getting this one"),
+  ).toBeVisible();
+
+  // The same browser, on a second visit, knows its own mark.
+  await theirs.reload();
+  await expect(
+    theirs.getByRole("button", { name: "Undo: Momo" }),
+  ).toBeVisible();
+
+  const another = await browser.newContext({ baseURL, locale: "en-US" });
+  const other = await another.newPage();
+  await other.goto(url);
+  await expect(book(other, "Momo").getByText("Taken")).toBeVisible();
+  await expect(
+    other.getByRole("link", { name: "Buy this book: Momo" }),
+  ).toHaveCount(0);
+
+  // Its wisher, signed in, is told nothing and can change nothing.
+  await page.goto(url);
+  await expect(page.getByText("This is your own wishlist")).toBeVisible();
+  await expect(book(page, "Momo")).toBeVisible();
+  await expect(page.getByText("Taken", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button")).toHaveCount(0);
+
+  const member = await createMember(page);
+  const bens = await browser.newContext({ baseURL, locale: "en-US" });
+  const ben = await bens.newPage();
+  await ben.request.post("/api/v1/session", { data: member });
+  await ben.goto("/household");
+  await ben.getByRole("button", { name: "Wishlists" }).click();
+  await expect(ben).toHaveURL(/\/household\?view=wishlists$/);
+  await expect(book(ben, "Momo").getByText("Taken")).toBeVisible();
+  // No book here offers to be bought: Momo is taken and Emma has no ISBN.
+  await expect(ben.getByText("earns a commission")).toHaveCount(0);
+  await ben.getByRole("button", { name: "I’ll get this one: Emma" }).click();
+  await expect(
+    book(ben, "Emma").getByText("You’re getting this one"),
+  ).toBeVisible();
+
+  await other.reload();
+  await expect(book(other, "Emma").getByText("Taken")).toBeVisible();
+  await other
+    .getByRole("button", { name: "Make available again: Emma" })
+    .click();
+  const question = other.getByRole("dialog", {
+    name: "Make this book available again?",
+  });
+  await expect(
+    question.getByRole("button", { name: "Keep as taken" }),
+  ).toBeFocused();
+  await question.getByRole("button", { name: "Make available again" }).click();
+  await expect(
+    other.getByRole("button", { name: "I’ll get this one: Emma" }),
+  ).toBeVisible();
+
+  await visitor.close();
+  await another.close();
+  await bens.close();
+});
+
+test("the household's wishlists explain the buy link once", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await setupAdmin(page);
+  await wishFor(page, "Momo", ["9783522202107"]);
+  await wishFor(page, "Emma", ["9780141439587"]);
+  const member = await createMember(page);
+  const bens = await browser.newContext({ baseURL, locale: "en-US" });
+  const ben = await bens.newPage();
+  await ben.request.post("/api/v1/session", { data: member });
+  await ben.goto("/household?view=wishlists");
+  await expect(ben.getByRole("link", { name: /^Buy this book/ })).toHaveCount(
+    2,
+  );
+  await expect(ben.getByText("earns a commission")).toHaveCount(1);
+  await bens.close();
+});
+
+test("a mark that came too late says so", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await setupAdmin(page);
+  await wishFor(page, "Momo");
+  const created = await page.request.post("/api/v1/reading/wishlist-link");
+  const { token } = await created.json();
+  const pages = await Promise.all(
+    [0, 1].map(async () => {
+      const context = await browser.newContext({ baseURL, locale: "en-US" });
+      const visitor = await context.newPage();
+      await visitor.goto(`/wish/${token}`);
+      return visitor;
+    }),
+  );
+  const [first, second] = pages as [Page, Page];
+  const take = (on: Page) =>
+    on.getByRole("button", { name: "I’ll get this one: Momo" }).click();
+  await expect(second.getByRole("heading", { level: 3 })).toBeVisible();
+  await take(first);
+  await expect(first.getByText("You’re getting this one")).toBeVisible();
+  await take(second);
+  await expect(
+    second.getByText("Somebody else marked this book a moment ago."),
+  ).toBeVisible();
+  await expect(second.getByText("Taken", { exact: true })).toBeVisible();
+  for (const visitor of pages) await visitor.context().close();
+});
+
+test("copying the link copies nothing but the link", async ({
+  page,
+  context,
+  baseURL,
+}, testInfo) => {
+  // Only Chromium lets a test grant clipboard access.
+  test.skip(testInfo.project.name !== "desktop", "needs clipboard access");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: baseURL,
+  });
+  await setupAdmin(page);
+  await wishFor(page, "Momo");
+  const dialog = await openShareDialog(page);
+  await dialog.getByRole("button", { name: "Create link" }).click();
+  const url = await dialog.getByLabel("Link to your wishlist").inputValue();
+
+  await dialog.getByRole("button", { name: "Copy link" }).click();
+  await expect(toasts(page)).toContainText("Link copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+});
+
+test("a link that is switched off shows nothing", async ({ page }) => {
+  await setupAdmin(page);
+  await wishFor(page, "Momo");
+  const dialog = await openShareDialog(page);
+  await dialog.getByRole("button", { name: "Create link" }).click();
+  const url = await dialog.getByLabel("Link to your wishlist").inputValue();
+
+  await dialog.getByRole("button", { name: "Switch off link" }).click();
+  const question = page.getByRole("dialog", { name: "Switch off the link?" });
+  await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await question.getByRole("button", { name: "Switch off link" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Create link" }),
+  ).toBeVisible();
+  await dismissToast(page);
+
+  await page.goto(url);
+  await expect(
+    page.getByRole("heading", { name: "This link no longer works" }),
+  ).toBeVisible();
+});

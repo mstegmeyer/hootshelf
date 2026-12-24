@@ -20,6 +20,7 @@ import deStatistics from "./de/statistics.ts";
 import deSupport from "./de/support.ts";
 import deUploads from "./de/uploads.ts";
 import deUsers from "./de/users.ts";
+import deWishlist from "./de/wishlist.ts";
 import account from "./en/account.ts";
 import audiobooks from "./en/audiobooks.ts";
 import auth from "./en/auth.ts";
@@ -42,6 +43,7 @@ import statistics from "./en/statistics.ts";
 import support from "./en/support.ts";
 import uploads from "./en/uploads.ts";
 import users from "./en/users.ts";
+import wishlist from "./en/wishlist.ts";
 
 export type { Namespaces, Translation } from "./types.ts";
 
@@ -72,6 +74,7 @@ export const resources = {
     support,
     uploads,
     users,
+    wishlist,
   },
   de: {
     account: deAccount,
@@ -96,5 +99,6 @@ export const resources = {
     support: deSupport,
     uploads: deUploads,
     users: deUsers,
+    wishlist: deWishlist,
   },
 };

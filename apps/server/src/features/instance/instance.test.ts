@@ -71,10 +71,13 @@ describe("instance", () => {
     });
   });
 
-  it("reports only buyLink under capabilities", async () => {
+  it("reports its features under capabilities", async () => {
     const { request } = createTestApp();
     const body = await (await request("/api/v1/instance")).json();
-    expect(body.capabilities).toEqual({ buyLink: true });
+    expect(body.capabilities).toEqual({
+      buyLink: true,
+      wishlistSharing: true,
+    });
   });
 
   it("describes the demo accounts with DEMO=on", async () => {

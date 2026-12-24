@@ -48,7 +48,16 @@ export const queryKeys = {
     finished: (year: number | "undated") =>
       ["reading", "finished", year] as const,
     abandoned: () => ["reading", "abandoned"] as const,
+    wishlistLink: () => ["reading", "wishlist-link"] as const,
+    wishlistBooks: () => ["reading", "wishlist-books"] as const,
+    householdWishlists: () => ["reading", "household", "wishlists"] as const,
     position: (fileId: string) => ["reading", "position", fileId] as const,
+  },
+
+  /** A wishlist seen through its link, by whoever has it. */
+  sharedWishlist: {
+    all: ["shared-wishlist"] as const,
+    list: (token: string) => ["shared-wishlist", token] as const,
   },
 
   loans: {

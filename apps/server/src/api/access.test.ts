@@ -10,6 +10,10 @@ const publicRoutes = [
   "GET /api/v1/health",
   "GET /api/v1/instance",
   "GET /api/v1/openapi.json",
+  "GET /api/v1/wishlist/:token",
+  "GET /api/v1/wishlist/:token/books/:id/cover",
+  "PUT /api/v1/wishlist/:token/books/:id/mark",
+  "DELETE /api/v1/wishlist/:token/books/:id/mark",
   "POST /api/v1/session",
   "POST /api/v1/setup",
 ];
