@@ -1,5 +1,11 @@
 import type { Page } from "@playwright/test";
-import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
+import {
+  createMember,
+  expect,
+  openSettings,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
 async function wishFor(page: Page, title: string, isbns: string[] = []) {
@@ -11,11 +17,31 @@ async function wishFor(page: Page, title: string, isbns: string[] = []) {
 
 async function openShareDialog(page: Page) {
   await page.goto("/reading");
+  return shareWishlist(page);
+}
+
+/** Opens the dialog on the Reading page, which is already there. */
+async function shareWishlist(page: Page) {
   // At phone width the wishlist is on the "Want to read" tab.
   const tab = page.getByRole("button", { name: "Want to read", exact: true });
   if ((page.viewportSize()?.width ?? 1280) < 768) await tab.click();
   await page.getByRole("button", { name: "Share wishlist" }).click();
   return page.getByRole("dialog", { name: "Share wishlist" });
+}
+
+const linksSwitch = (page: Page) =>
+  page.getByRole("switch", {
+    name: "Let people without an account open wishlists",
+  });
+
+/** Turns wishlist links on or off in the settings, without loading the page. */
+async function turnLinks(page: Page, on: boolean) {
+  await openSettings(page, "Sharing");
+  await expect(linksSwitch(page)).toBeChecked({ checked: !on });
+  const saved = page.waitForResponse("**/wishlist-link/setting");
+  await linksSwitch(page).click();
+  expect((await saved).status()).toBe(204);
+  await expect(linksSwitch(page)).toBeChecked({ checked: on });
 }
 
 const book = (page: Page, title: string) =>
@@ -181,7 +207,7 @@ test("copying the link copies nothing but the link", async ({
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
 });
 
-test("with links turned off, only the list as text is offered", async ({
+test("an admin turns links off and on again in the settings", async ({
   page,
   browser,
   baseURL,
@@ -193,17 +219,10 @@ test("with links turned off, only the list as text is offered", async ({
   let dialog = await openShareDialog(page);
   await dialog.getByRole("button", { name: "Create link" }).click();
   const url = await dialog.getByLabel("Link to your wishlist").inputValue();
-  const turn = async (enabled: boolean) => {
-    const res = await page.request.put(
-      "/api/v1/reading/wishlist-link/setting",
-      {
-        data: { enabled },
-      },
-    );
-    expect(res.status()).toBe(204);
-  };
-  await turn(false);
-  dialog = await openShareDialog(page);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await turnLinks(page, false);
+  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  dialog = await shareWishlist(page);
   await expect(dialog.getByText("turned off here")).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Copy as text" }),
@@ -228,14 +247,53 @@ test("with links turned off, only the list as text is offered", async ({
   await expect(bensDialog.getByText("turned off here")).toBeVisible();
 
   // Turned on again, the old link works.
-  await turn(true);
-  dialog = await openShareDialog(page);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await turnLinks(page, true);
+  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  dialog = await shareWishlist(page);
   await expect(dialog.getByLabel("Link to your wishlist")).toHaveValue(url);
+  // Ben's dialog, still open, catches up when he comes back to its tab.
+  await ben.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await expect(
+    bensDialog.getByRole("button", { name: "Create link" }),
+  ).toBeVisible();
   await theirs.reload();
   await expect(book(theirs, "Momo").getByText("Taken")).toBeVisible();
 
   await visitor.close();
   await bens.close();
+});
+
+test("the switch for links goes back when it cannot be saved", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/sharing");
+  let fail = () => {};
+  const failing = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  await page.route("**/wishlist-link/setting", async (route) => {
+    await failing;
+    await route.abort();
+  });
+
+  await linksSwitch(page).focus();
+  await page.keyboard.press("Space");
+  await expect(linksSwitch(page)).not.toBeChecked();
+  fail();
+  await expect(page.getByRole("alert")).toHaveText(
+    "The server cannot be reached.",
+  );
+  await expect(linksSwitch(page)).toBeChecked();
+
+  await page.unroute("**/wishlist-link/setting");
+  await expect(linksSwitch(page)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(linksSwitch(page)).not.toBeChecked();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.reload();
+  await expect(linksSwitch(page)).not.toBeChecked();
 });
 
 test("a link that is switched off shows nothing", async ({ page }) => {

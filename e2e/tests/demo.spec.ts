@@ -44,6 +44,21 @@ test("explains that a demo password cannot change", async ({ page }) => {
   );
 });
 
+test("shows wishlist links as on, and nobody can turn them off", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Sign in as Mara" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await page.goto("/settings/sharing");
+  await expect(
+    page.getByText("Sharing settings cannot be changed in the demo."),
+  ).toBeVisible();
+  await expect(page.getByRole("switch")).toBeChecked();
+  await expect(page.getByRole("switch")).toBeDisabled();
+});
+
 test("shows the demo library without first steps", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in as Mara" }).click();

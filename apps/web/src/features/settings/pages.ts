@@ -3,6 +3,7 @@ import {
   FolderInput,
   Globe,
   type LucideIcon,
+  Share2,
   Smartphone,
   Tags,
   UserRound,
@@ -23,6 +24,12 @@ export const settingsGroups = [
     key: "household",
     pages: [
       { key: "users", to: "/settings/users", icon: Users, adminOnly: true },
+      {
+        key: "sharing",
+        to: "/settings/sharing",
+        icon: Share2,
+        adminOnly: true,
+      },
       { key: "genres", to: "/settings/genres", icon: Tags },
       {
         key: "catalogues",
