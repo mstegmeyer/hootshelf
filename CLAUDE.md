@@ -19,7 +19,7 @@ Everything runs through pnpm, which also provides the pinned Node runtime (`pnpm
 
 ### Interface text (`packages/locales`)
 
-- The web app and the phone app share their texts: one file per feature and language, `src/en/<feature>.ts` (the source, which declares its namespace type, see `users.ts`) and `src/de/<feature>.ts` (`satisfies Translation<"<feature>">`). Never put a feature's strings in another feature's file.
+- The web app and the phone app share their texts: one file per feature and language, `src/en/<feature>.ts` (the source, which declares its namespace type, see `users.ts`) and `src/<language>/<feature>.ts` for each other one (`satisfies Translation<"<feature>">`). A new or changed text goes into every language: German "du", French "vous", Spanish "tú", Italian "tu", Dutch "je". In French and Spanish, a space before `? ! : ; %` or inside « » is a no-break one. Never put a feature's strings in another feature's file.
 - Add a new file to `src/web.ts` if the web app uses it. One that only the phone uses goes into `src/index.ts` and `mobileOnlyNamespaces` in `src/index.test.ts`, which fails when a file is missing.
 
 ## Wiki

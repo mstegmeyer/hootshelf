@@ -1,0 +1,41 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  title: "Connexion à votre bibliothèque",
+  intro: "Saisissez l’adresse du serveur qui héberge votre bibliothèque.",
+  address: "Adresse du serveur",
+  addressPlaceholder: "books.example.net",
+  connect: "Se connecter au serveur",
+  tryAgain: "Réessayer",
+  found: "Serveur trouvé · version {{version}}",
+  setupInBrowser:
+    "Ce serveur n’a pas encore d’administrateur. Créez le compte administrateur dans un navigateur web, puis connectez-vous ici.",
+  openInBrowser: "Ouvrir dans le navigateur",
+  checkAgain: "Vérifier à nouveau",
+  scanQr: "Scanner le QR code",
+  scanQrPrompt:
+    "Ouvrez Hootshelf dans un navigateur web et visez le QR code avec l’appareil photo. Il se trouve sous « Paramètres » > « Applis et liseuses » ou, sur un serveur plus ancien, sur la page « Compte ».",
+  scanQrCancel: "Annuler",
+  scanQrDenied:
+    "L’accès à l’appareil photo est refusé. Autorisez-le dans Réglages ou saisissez l’adresse.",
+  scanQrDeniedAndroid:
+    "L’accès à l’appareil photo est refusé. Autorisez-le ou saisissez l’adresse.",
+  scanQrAllow: "Autoriser l’accès",
+  scanQrSettings: "Ouvrir les réglages",
+  invalidLink:
+    "Ce n’est pas un code de connexion Hootshelf. Utilisez le QR code de l’application web, sous « Paramètres » > « Applis et liseuses » ou, sur un serveur plus ancien, sur la page « Compte ».",
+  problems: {
+    invalidAddress:
+      "Saisissez l’adresse de votre serveur, par exemple books.example.net.",
+    needsHTTPS:
+      "Cette adresse est en dehors de votre réseau domestique : la connexion doit passer par HTTPS. Utilisez une adresse qui commence par https://.",
+    unreachable:
+      "Le serveur est injoignable. Vérifiez l’adresse et assurez-vous que le serveur est en marche.",
+    noAnswer: "Aucune réponse au bout de {{seconds}} secondes.",
+    notHootshelf: "Le serveur à cette adresse n’est pas un serveur Hootshelf.",
+    updateServer:
+      "Cette application nécessite un serveur plus récent. Mettez à jour Hootshelf sur votre serveur, puis réessayez.",
+    updateApp:
+      "Ce serveur nécessite une version plus récente de l’application. Mettez à jour l’application, puis réessayez.",
+  },
+} satisfies Translation<"connect">;

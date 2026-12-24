@@ -1,5 +1,5 @@
 import type { ExpoConfig } from "expo/config";
-import { withHomeWidget } from "./modules/home-widget/plugin.ts";
+import { widgetTexts, withHomeWidget } from "./modules/home-widget/plugin.ts";
 import { withAccentColor } from "./plugins/accent-color.ts";
 import { withAccentTheme } from "./plugins/accent-theme.ts";
 import { withAndroidAuto } from "./plugins/android-auto.ts";
@@ -20,6 +20,9 @@ const homeDomain = {
   NSExceptionAllowsInsecureHTTPLoads: true,
 };
 
+/** The languages of packages/locales. */
+const languages = Object.keys(widgetTexts);
+
 const config: ExpoConfig = {
   name: "Hootshelf",
   slug: "hootshelf",
@@ -33,7 +36,9 @@ const config: ExpoConfig = {
   // The system's permission questions, in the phone's language: the keys are
   // Info.plist's usage descriptions, which the config and the plugins below
   // set in English (the fallback for any other language).
-  locales: { en: "./locales/en.json", de: "./locales/de.json" },
+  locales: Object.fromEntries(
+    languages.map((language) => [language, `./locales/${language}.json`]),
+  ),
   ios: {
     icon: "./assets/AppIcon.icon",
     supportsTablet: true,
@@ -130,11 +135,11 @@ const config: ExpoConfig = {
         },
       },
     ],
-    // The languages of packages/locales, so that the system shows its own
-    // texts in the app, such as menus and network errors, in the same language.
+    // So that the system shows its own texts in the app, such as menus and
+    // network errors, in the same language.
     [
       "expo-localization",
-      { supportedLocales: { ios: ["en", "de"], android: ["en", "de"] } },
+      { supportedLocales: { ios: languages, android: languages } },
     ],
     // Scanning records no sound, so the app does not ask for the microphone.
     ["expo-camera", { microphonePermission: false, recordAudioAndroid: false }],

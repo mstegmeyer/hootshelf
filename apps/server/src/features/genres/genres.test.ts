@@ -103,6 +103,9 @@ describe("genres", () => {
       "reiseführer",
       "Reisefuhrer",
       "Children's book",
+      "Novela negra",
+      "fantascienza",
+      "Kookboek",
     ]) {
       const res = await call("/genres", "POST", { name });
       expect(res.status, name).toBe(409);

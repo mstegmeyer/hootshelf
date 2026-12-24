@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Hootshelf usa la fotocamera per scansionare i codici a barre dei tuoi libri e fotografarne le copertine.",
+    "NSLocalNetworkUsageDescription": "Hootshelf si collega al server della tua biblioteca quando si trova nella tua rete domestica.",
+    "NSPhotoLibraryUsageDescription": "Hootshelf usa le tue foto quando scegli un’immagine come copertina di un libro."
+  }
+}

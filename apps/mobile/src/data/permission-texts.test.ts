@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+import { languages } from "@hootshelf/locales";
 import { describe, expect, it } from "vitest";
+import config from "../../app.config.ts";
 
 const file = (language: string): Record<string, unknown> =>
   JSON.parse(
@@ -13,13 +15,20 @@ const read = (language: string) => file(language).ios as Record<string, string>;
 
 describe("iOS permission texts (locales/)", () => {
   const en = read("en");
-  const de = read("de");
+  const translated = Object.keys(languages).filter((code) => code !== "en");
 
-  it("are for iOS only", () => {
+  it("are set for every language of the app", () => {
+    expect(config.locales).toEqual(
+      Object.fromEntries(
+        Object.keys(languages).map((code) => [code, `./locales/${code}.json`]),
+      ),
+    );
+  });
+
+  it.each(Object.keys(languages))("are for iOS only in %s", (language) => {
     // Top-level entries also become Android strings, and Android's release
-    // lint refuses a German string that has no default.
-    expect(Object.keys(file("en"))).toEqual(["ios"]);
-    expect(Object.keys(file("de"))).toEqual(["ios"]);
+    // lint refuses a translated string that has no default.
+    expect(Object.keys(file(language))).toEqual(["ios"]);
   });
 
   it("name only Info.plist usage descriptions", () => {
@@ -28,14 +37,12 @@ describe("iOS permission texts (locales/)", () => {
     }
   });
 
-  it("have the same keys in English and German", () => {
-    expect(Object.keys(de).sort()).toEqual(Object.keys(en).sort());
-  });
-
-  it("translate every text", () => {
+  it.each(translated)("translate every text into %s", (language) => {
+    const texts = read(language);
+    expect(Object.keys(texts).sort()).toEqual(Object.keys(en).sort());
     for (const key of Object.keys(en)) {
-      expect(de[key]).toBeTruthy();
-      expect(de[key]).not.toBe(en[key]);
+      expect(texts[key]).toBeTruthy();
+      expect(texts[key]).not.toBe(en[key]);
     }
   });
 });

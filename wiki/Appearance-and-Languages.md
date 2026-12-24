@@ -6,5 +6,6 @@ in the account menu. The phone apps follow the device's appearance.
 
 ![The library in the dark appearance](images/library-dark.webp)
 
-Everything is in English and German. In the browser, choose the language in
-the account menu; the phone apps use the device's language.
+Everything is in English, German, French, Spanish, Italian and Dutch. In the
+browser, choose the language in the account menu; the phone apps use the
+device's language.

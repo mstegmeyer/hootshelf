@@ -1,0 +1,54 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  title: "Utilisateurs",
+  subtitle: "Toutes les personnes du foyer qui peuvent se connecter",
+  add: "Ajouter un utilisateur",
+  addTitle: "Ajouter un utilisateur",
+  addSubmit: "Ajouter",
+  emailTaken: "Un utilisateur avec cette adresse e-mail existe déjà.",
+  roles: { admin: "Admin", member: "Membre" },
+  added: "Depuis le {{date}}",
+  resetPassword: "Mot de passe",
+  resetTitle: "Nouveau mot de passe pour {{name}}",
+  resetDone: "Mot de passe modifié pour {{name}}.",
+  newPassword: "Nouveau mot de passe",
+  showPassword: "Afficher le mot de passe",
+  generate: "Générer",
+  copyPassword: "Copier le mot de passe",
+  passwordCopied: "Mot de passe copié",
+  passwordCopyFailed:
+    "Le mot de passe n’a pas pu être copié. Il est dans le champ : copiez-le vous-même.",
+  detailsTitle: "Identifiants pour {{name}}",
+  detailsIntro:
+    "Transmettez-les à cette personne. Le mot de passe n’est affiché que maintenant et n’est conservé nulle part.",
+  detailsAddress: "Adresse",
+  detailsEmail: "E-mail",
+  detailsPassword: "Mot de passe",
+  detailsCopy: "Copier",
+  detailsShare: "Partager",
+  detailsCopied: "Identifiants copiés",
+  detailsCopyFailed:
+    "Les identifiants n’ont pas pu être copiés. Le texte est sélectionné : copiez-le vous-même.",
+  detailsMessageLabel: "Texte à envoyer",
+  detailsMessage:
+    "Compte Hootshelf : {{address}} · {{email}} · mot de passe {{password}}. Le mot de passe peut être changé sous « Compte ».",
+  resetSignsOut: "{{name}} devra se reconnecter sur tous ses appareils.",
+  makeAdmin: "Donner le rôle d’admin",
+  makeAdminTitle: "Donner le rôle d’admin à {{name}} ?",
+  makeAdminText:
+    "{{name}} pourra gérer les utilisateurs : les ajouter, réinitialiser leurs mots de passe, changer leurs rôles et les supprimer.",
+  removeAdmin: "Retirer le rôle d’admin",
+  removeAdminTitle: "Retirer le rôle d’admin à {{name}} ?",
+  removeAdminText:
+    "{{name}} restera membre, mais ne pourra plus gérer les utilisateurs.",
+  lastAdmin: "Il doit rester au moins un admin.",
+  remove: "Supprimer",
+  removeTitle: "Supprimer {{name}} ?",
+  removeText:
+    "{{name}} ne pourra plus se connecter et son historique de lecture sera supprimé. Les livres et exemplaires ajoutés par cette personne restent dans la bibliothèque. Cette action est irréversible.",
+  removeSubmit: "Supprimer l’utilisateur",
+  loadMore: "Charger plus",
+  menu: "Options pour {{name}}",
+  done: "OK",
+} satisfies Translation<"users">;
