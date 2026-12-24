@@ -134,6 +134,13 @@
       "when": 1798109768360,
       "tag": "0018_productive_proemial_gods",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1798116359868,
+      "tag": "0019_clammy_klaw",
+      "breakpoints": true
     }
   ]
 }
