@@ -31,6 +31,7 @@ export function DialogContent({
   initialFocus,
   dirty = false,
   returnFocus,
+  closeFocus,
   className,
   children,
 }: {
@@ -59,6 +60,11 @@ export function DialogContent({
    * loaded) was opened from nothing, so focus would fall to the page's body.
    */
   returnFocus?: () => HTMLElement | null | undefined;
+  /**
+   * What takes focus when the dialog closes, instead of the element that
+   * opened it: what the dialog made, such as a new row in a list.
+   */
+  closeFocus?: () => HTMLElement | null | undefined;
   className?: string;
   children: ReactNode;
 }) {
@@ -125,6 +131,13 @@ export function DialogContent({
           initialFocus.current.focus();
         }}
         onCloseAutoFocus={(event) => {
+          const made = closeFocus?.();
+          if (made) {
+            opener.current = null;
+            event.preventDefault();
+            made.focus();
+            return;
+          }
           // Radix gives focus back to whatever had it before the dialog
           // opened, which is the body when nothing did.
           const from = opener.current;

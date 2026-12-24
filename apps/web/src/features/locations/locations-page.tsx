@@ -29,18 +29,48 @@ import { useLocationErrorMessage } from "./location-error-message";
 import { LocationSelect } from "./location-select";
 import { type LocationNode, locationsQuery } from "./queries";
 
+const menuButtonId = (locationId: string) => `location-menu-${locationId}`;
+
+/** What a row needs to show a place that was just added. */
+type Added = {
+  onAdded: (id: string) => void;
+  /** The new place's menu button, once, for the closing dialog's focus. */
+  takeAddedFocus: () => HTMLElement | null;
+};
+
 export function LocationsPage() {
   const { t } = useTranslation("locations");
   useDocumentTitle(t("title"));
   const query = useQuery(locationsQuery);
   const locations = query.data;
+  const [addedId, setAddedId] = useState<string>();
+  const focusNext = useRef<string | undefined>(undefined);
+  // The dialog that added a place gives its focus to the new row's menu,
+  // which also scrolls the row into view wherever it lands in the tree.
+  const added: Added = {
+    onAdded: (id) => {
+      focusNext.current = id;
+      setAddedId(id);
+    },
+    takeAddedFocus: () => {
+      const id = focusNext.current;
+      focusNext.current = undefined;
+      return id ? document.getElementById(menuButtonId(id)) : null;
+    },
+  };
 
   return (
     <>
       <PageHeader
         title={t("title")}
         subtitle={t("subtitle")}
-        actions={<AddLocationDialog trigger={<Button>{t("add")}</Button>} />}
+        actions={
+          <AddLocationDialog
+            trigger={<Button>{t("add")}</Button>}
+            onCreated={added.onAdded}
+            closeFocus={added.takeAddedFocus}
+          />
+        }
       />
       {query.isError && (
         <QueryError error={query.error} onRetry={() => void query.refetch()} />
@@ -58,6 +88,8 @@ export function LocationsPage() {
               childCount={
                 locations.filter((n) => n.parentId === node.id).length
               }
+              justAdded={node.id === addedId}
+              added={added}
             />
           ))}
         </ul>
@@ -70,9 +102,13 @@ export function LocationsPage() {
 function TreeRow({
   node,
   childCount,
+  justAdded,
+  added,
 }: {
   node: LocationNode;
   childCount: number;
+  justAdded: boolean;
+  added: Added;
 }) {
   const { t } = useTranslation("locations");
   const depth = node.path.length - 1;
@@ -97,7 +133,12 @@ function TreeRow({
     </>
   );
   return (
-    <li className="flex items-center border-border border-t pr-1 first:border-t-0">
+    <li
+      className={cn(
+        "flex items-center border-border border-t pr-1 first:border-t-0",
+        justAdded && "animate-added",
+      )}
+    >
       {node.bookCount > 0 ? (
         <Link
           to="/library"
@@ -114,7 +155,7 @@ function TreeRow({
       ) : (
         <div {...layout}>{content}</div>
       )}
-      <LocationMenu node={node} childCount={childCount} />
+      <LocationMenu node={node} childCount={childCount} added={added} />
     </li>
   );
 }
@@ -122,9 +163,11 @@ function TreeRow({
 function LocationMenu({
   node,
   childCount,
+  added,
 }: {
   node: LocationNode;
   childCount: number;
+  added: Added;
 }) {
   const { t } = useTranslation("locations");
   const queryClient = useQueryClient();
@@ -142,6 +185,7 @@ function LocationMenu({
       <DropdownMenu>
         <DropdownMenuTrigger
           ref={trigger}
+          id={menuButtonId(node.id)}
           aria-label={t("menu", { name: node.name })}
           className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-10"
         >
@@ -173,7 +217,9 @@ function LocationMenu({
           parent={node}
           open
           onOpenChange={dialog.onClose}
+          onCreated={added.onAdded}
           returnFocus={dialog.returnFocus}
+          closeFocus={added.takeAddedFocus}
         />
       )}
       {open === "move" && (

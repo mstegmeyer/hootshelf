@@ -26,6 +26,7 @@ export function AddLocationDialog({
   open: controlledOpen,
   onOpenChange,
   returnFocus,
+  closeFocus,
 }: {
   parent?: LocationNode;
   trigger?: ReactNode;
@@ -34,6 +35,7 @@ export function AddLocationDialog({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   returnFocus?: () => HTMLElement | null;
+  closeFocus?: () => HTMLElement | null;
 }) {
   const { t } = useTranslation(["locations", "common"]);
   const [ownOpen, setOwnOpen] = useState(false);
@@ -84,6 +86,7 @@ export function AddLocationDialog({
         }
         initialFocus={nameRef}
         returnFocus={returnFocus}
+        closeFocus={closeFocus}
       >
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field

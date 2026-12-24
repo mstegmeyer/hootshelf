@@ -72,6 +72,42 @@ test("creating, renaming, moving and deleting locations", async ({ page }) => {
   await expect(rows).toHaveText([/^Lake house/, /^Lounge/]);
 });
 
+test("a place added far down the list is scrolled to, with focus on its menu", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await setupAdmin(page);
+  for (const name of [
+    "Attic",
+    "Bedroom",
+    "Cellar",
+    "Garage",
+    "Hall",
+    "Kitchen",
+    "Lounge",
+    "Nursery",
+    "Office",
+    "Pantry",
+    "Study",
+  ]) {
+    await createLocation(page, name);
+  }
+  await page.goto("/locations");
+  const tree = page.getByRole("list", { name: "Locations" });
+
+  await page.getByRole("button", { name: "Add location" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a location" });
+  await dialog.getByLabel("Name").fill("Workshop");
+  await dialog.getByRole("button", { name: "Add" }).click();
+
+  await expect(
+    page.getByRole("button", { name: "More for Workshop" }),
+  ).toBeFocused();
+  await expect(
+    tree.getByRole("listitem").filter({ hasText: "Workshop" }),
+  ).toBeInViewport({ ratio: 1 });
+});
+
 test("a place opens its books and those of the places inside it", async ({
   page,
 }) => {
