@@ -236,6 +236,15 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen name="locations" options={screen} />
+            <Stack.Screen
+              name="shelf-check"
+              options={{
+                ...screen,
+                headerLargeTitle: false,
+                // The list's headings would stick behind a see-through one.
+                headerTransparent: false,
+              }}
+            />
             <Stack.Screen name="location" options={changeSheet} />
             <Stack.Screen name="delete-location" options={changeSheet} />
             <Stack.Screen name="move-location-books" options={changeSheet} />
