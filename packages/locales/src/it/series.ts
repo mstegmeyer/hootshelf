@@ -1,0 +1,26 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  series: "Serie",
+  any: "Tutte le serie",
+  number: "Numero",
+  placeholder: "Scegli o crea una serie",
+  clear: "Rimuovi serie",
+  create: "Crea “{{name}}”",
+  bookOf: "<1>{{name}}</1>, volume {{position}}",
+  partOf: "Serie: <1>{{name}}</1>",
+  bookNumber: "Volume {{position}}",
+  missingVolume: "Volume {{position}} · non in biblioteca",
+  noBooks: "{{name}} (nessun libro)",
+  menu: "Altre azioni per {{name}}",
+  rename: "Rinomina…",
+  renameTitle: "Rinomina {{name}}",
+  name: "Nome",
+  save: "Salva",
+  delete: "Elimina serie",
+  deleteTitle: "Eliminare {{name}}?",
+  deleteSubmit: "Elimina",
+  exists: "Esiste già una serie con questo nome.",
+  notEmpty: "Prima rimuovi tutti i libri da questa serie.",
+  suggested: "Suggerimento:",
+} satisfies Translation<"series">;

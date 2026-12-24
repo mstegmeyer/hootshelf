@@ -1,0 +1,139 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  title: "Importa e-book",
+  subtitle:
+    "EPUB e PDF copiati nella cartella di importazione sul server, anche una biblioteca di Calibre",
+  empty:
+    "Nella cartella di importazione non ci sono e-book. Copia file EPUB o PDF, oppure una biblioteca di Calibre, in _import nella cartella degli audiolibri, poi controlla di nuovo.",
+  checkAgain: "Controlla di nuovo",
+  reading: "Lettura della cartella di importazione…",
+  actionLabel: "Cosa fare con {{title}}",
+  actions: {
+    new: "Nuovo libro",
+    attach: "Aggiungi a “{{title}}”",
+    skip: "Salta",
+  },
+  series: "{{name}}, volume {{position}}",
+  calibre: "Calibre",
+  catalogues: "Cataloghi",
+  fetch: {
+    action: "Recupera i dettagli di {{title}} dai cataloghi",
+    revert: "Torna ai dettagli di {{source}}",
+    files: "questo file",
+    notFound: "Nessun catalogo conosce questo ISBN",
+    unavailable: "I cataloghi non sono raggiungibili. Riprova più tardi.",
+  },
+  problems: {
+    duplicate_file: "Già nella biblioteca",
+    format_exists: "Il libro corrispondente ha già un file in questo formato",
+    unsupported_file: "Non è un EPUB o un PDF",
+    unreadable_file: "Impossibile leggere il file",
+    file_too_large: "Troppo grande",
+    isbn_taken: "Un altro libro ha questo ISBN",
+    not_found: "Non è più nella cartella di importazione",
+    other: "Impossibile aggiungerlo",
+  },
+  openBook: "Apri libro",
+  start_one: "Importa {{count}} libro",
+  start_other: "Importa {{count}} libri",
+  nothingChosen: "Nessun libro selezionato",
+  progress: "Importati {{done}} di {{count}}",
+  stop: "Interrompi",
+  stopped:
+    "Importazione interrotta. Ciò che non è stato importato è ancora nella cartella di importazione.",
+  done_one: "{{count}} libro importato.",
+  done_other: "{{count}} libri importati.",
+  failed_one:
+    "{{count}} libro non è stato importato e resta nella cartella di importazione:",
+  failed_other:
+    "{{count}} libri non sono stati importati e restano nella cartella di importazione:",
+  toLibrary: "Vai alla biblioteca",
+  readingHistory: {
+    title: "Importa cronologia di lettura",
+    subtitle:
+      "Importa libri, date, valutazioni e recensioni da Goodreads o StoryGraph nella tua cronologia di lettura",
+    uploadTitle: "Scegli un’esportazione CSV",
+    uploadHint:
+      "Carica un file CSV esportato da Goodreads o StoryGraph. Non viene aggiunto nulla finché non controlli e confermi l’anteprima.",
+    chooseFile: "Scegli file CSV",
+    parsing: "Lettura del CSV e confronto con la biblioteca…",
+    unsupportedFormat:
+      "Questo file non è un’esportazione CSV di Goodreads o StoryGraph riconosciuta.",
+    emptyCsv: "Questo file CSV non contiene libri da importare.",
+    source: {
+      goodreads: "CSV di Goodreads",
+      storygraph: "CSV di StoryGraph",
+    },
+    filters: {
+      all: "Tutti ({{count}})",
+      matched: "Abbinati ({{count}})",
+      lookedUp: "Nei cataloghi ({{count}})",
+      notFound: "Non trovati ({{count}})",
+      alreadyImported: "Già importati ({{count}})",
+    },
+    lookup: {
+      pending_one: "{{count}} libro non ancora cercato nei cataloghi.",
+      pending_other: "{{count}} libri non ancora cercati nei cataloghi.",
+      running: "Ricerca dei dettagli nei cataloghi ({{done}} di {{total}})…",
+      start: "Cerca nei cataloghi",
+      resume: "Riprendi la ricerca",
+      stop: "Interrompi la ricerca",
+      unavailable:
+        "Non è stato possibile raggiungere i cataloghi. Puoi riprendere più tardi o importare con i dettagli del CSV.",
+    },
+    badges: {
+      matchedIsbn: "In biblioteca (ISBN)",
+      matchedTitle: "In biblioteca (titolo e autore)",
+      lookedUp: "Trovato nei cataloghi",
+      notFound: "Non trovato nei cataloghi",
+      pending: "Non ancora cercato",
+      alreadyImported: "Già nella tua cronologia di lettura",
+    },
+    statuses: {
+      read: "Letto",
+      reading: "In lettura",
+      want: "Da leggere",
+      abandoned: "Abbandonato",
+    },
+    notices: {
+      skipped_one:
+        "{{count}} riga del file non ha un titolo ed è stata esclusa.",
+      skipped_other:
+        "{{count}} righe del file non hanno un titolo e sono state escluse.",
+      repeated_one: "{{count}} libro compare più di una volta nel file.",
+      repeated_other: "{{count}} libri compaiono più di una volta nel file.",
+      unreadable_one:
+        "{{count}} voce ha una data, un numero di pagine o una valutazione illeggibile.",
+      unreadable_other:
+        "{{count}} voci hanno una data, un numero di pagine o una valutazione illeggibile.",
+    },
+    hints: {
+      repeated: "Stesso libro della riga {{line}} del file",
+      dates: "Data illeggibile",
+      pages: "Numero di pagine illeggibile",
+      rating: "Valutazione illeggibile",
+    },
+    fromReading: "Importa cronologia di lettura",
+    columns: {
+      book: "Libro",
+      match: "Abbinamento",
+      action: "Azione",
+    },
+    actions: {
+      match: "Abbina a “{{title}}”",
+      create: "Aggiungi libro (non posseduto)",
+      skip: "Salta",
+    },
+    actionLabel: "Cosa fare con {{title}}",
+    start_one: "Importa {{count}} voce",
+    start_other: "Importa {{count}} voci",
+    nothingChosen: "Nessuna voce selezionata",
+    importing: "Importazione della cronologia di lettura…",
+    discard: "Ricomincia",
+    doneSummary:
+      "Voci di lettura importate: {{readings}} (nuovi libri: {{books}}, voci saltate: {{skipped}}).",
+    toReading: "Vai a Lettura",
+    toStatistics: "Vai a Statistiche",
+  },
+} satisfies Translation<"imports">;

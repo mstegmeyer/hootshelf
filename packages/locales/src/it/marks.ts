@@ -1,0 +1,36 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  bookmarkPage: "Aggiungi segnalibro a questa pagina",
+  bookmarkMoment: "Aggiungi segnalibro in questo punto",
+  removeBookmark: "Rimuovi segnalibro",
+  pageBookmarked: "Questa pagina ha un segnalibro",
+  added: "Segnalibro aggiunto",
+  removed: "Segnalibro rimosso",
+  undo: "Annulla",
+  addNote: "Aggiungi nota",
+  editNote: "Modifica nota",
+  note: "Nota",
+  done: "Fine",
+  yourNote: "La tua nota",
+  remove: "Rimuovi",
+  bookmarks: "Segnalibri",
+  empty: "Ancora nessun segnalibro",
+  emptyReading: "Tocca il segnalibro mentre leggi per ricordare una pagina.",
+  emptyListening: "Tocca il segnalibro mentre ascolti per ricordare un punto.",
+  failed: "Impossibile salvare il segnalibro.",
+  backToPlace: "Torna dov’eri",
+  earlier: "Da un file precedente",
+  earlierText:
+    "Il file è stato sostituito e questi punti non ci sono in quello nuovo. Il testo e le note restano.",
+  noEbook: "Questo libro non ha più un file e-book. I tuoi segnalibri restano.",
+  noAudiobook:
+    "Questo libro non ha più un file audiolibro. I tuoi segnalibri restano.",
+  yours: "I tuoi segnalibri",
+  count_one: "{{formatted}} segnalibro",
+  count_other: "{{formatted}} segnalibri",
+  show: "Mostra",
+  page: "Pagina {{page}}",
+  pageInApp: "Pagina {{page}} · si apre nell’app mobile",
+  notSent: "Segnalibro in {{title}}",
+} satisfies Translation<"marks">;
