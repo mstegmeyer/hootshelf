@@ -78,6 +78,7 @@ describe("instance", () => {
       buyLink: true,
       wishlistSharing: true,
       wishlistLinks: true,
+      marks: true,
     });
   });
 
