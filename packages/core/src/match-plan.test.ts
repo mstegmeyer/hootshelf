@@ -3,6 +3,7 @@ import {
   extraIsbns,
   hasReadingUnchanged,
   isbnMatchOf,
+  isInLibrary,
   matchesToChoose,
   type PlanMatch,
   type PlanOwnership,
@@ -192,5 +193,23 @@ describe("planAddToMatch", () => {
       patchIsbns: null,
       action: { kind: "file", bookId: "b1", upload: "u2", replace: false },
     });
+  });
+});
+
+describe("isInLibrary", () => {
+  const match = { reason: "isbn", copies: [], files: [], borrowed: null };
+
+  it("is true for a copy, a file or a borrowed book with the ISBN", () => {
+    expect(isInLibrary([{ ...match, copies: [{}] }])).toBe(true);
+    expect(isInLibrary([{ ...match, files: [{}] }])).toBe(true);
+    expect(isInLibrary([{ ...match, borrowed: {} }])).toBe(true);
+  });
+
+  it("is false for a book only known, or only the same title and author", () => {
+    expect(isInLibrary([match])).toBe(false);
+    expect(isInLibrary([{ ...match, reason: "title", copies: [{}] }])).toBe(
+      false,
+    );
+    expect(isInLibrary([])).toBe(false);
   });
 });
