@@ -30,7 +30,7 @@ import {
   TopBar,
 } from "./controls.tsx";
 import { ReaderEngine } from "./engine.tsx";
-import type { EngineHandle, Look } from "./engine-types.ts";
+import type { EngineHandle, Look, Place } from "./engine-types.ts";
 import { FinishOffer } from "./finish-offer.tsx";
 import { ReaderFooter } from "./footer.tsx";
 import { useReaderHighlights } from "./highlights.tsx";
@@ -41,6 +41,7 @@ import {
   jumpInReader,
   keepReaderControls,
   openReaderSession,
+  readerCounted,
   readerJumping,
   readerLinking,
   readerMoved,
@@ -79,6 +80,7 @@ export function ReaderScreen() {
   // Readium searches an EPUB on both platforms; a PDF is searched only where its engine can.
   const canSearch = format !== "pdf" || pdfCanSearch;
   const filePages = useRef<number | null>(null);
+  const uncounted = useRef({ save: false, turned: false });
   const [failed, setFailed] = useState(false);
 
   const { palette, theme, settings } = useReaderLook();
@@ -201,6 +203,26 @@ export function ReaderScreen() {
     return () => clearTimeout(timer);
   }, [chosen, arrived]);
 
+  /** Keeps the place; its page is logged only once it is counted. */
+  const keepPlace = (
+    place: Place,
+    { save, turned }: { save: boolean; turned: boolean },
+  ) => {
+    const counted = place.epub?.counted ?? true;
+    uncounted.current = counted
+      ? { save: false, turned: false }
+      : { save, turned };
+    if (save) {
+      savePosition(localDb, fileId, {
+        locator: place.locator,
+        fraction: place.fraction,
+      });
+    }
+    if (turned && counted) {
+      logTurn(bookId, pageCount, place.fraction, filePages.current);
+    }
+  };
+
   const closeButton = (
     <ReaderButton
       label={t("close")}
@@ -232,10 +254,11 @@ export function ReaderScreen() {
           start={start}
           look={look}
           hit={session?.hit ?? null}
-          onReady={({ chapters, pages }) => {
+          onReady={({ chapters, files, pages }) => {
             filePages.current = pages;
             updateReaderSession({
               chapters,
+              files,
               ...(pages !== null && { pageCount: pages }),
             });
           }}
@@ -244,16 +267,10 @@ export function ReaderScreen() {
           onStartingOver={readerStartingOver}
           onReturning={readerReflowing}
           onLandingAgain={readerStillJumping}
-          onMove={(place) => {
-            const { save, turned } = readerMoved(place);
-            if (save) {
-              savePosition(localDb, fileId, {
-                locator: place.locator,
-                fraction: place.fraction,
-              });
-            }
-            if (turned)
-              logTurn(bookId, pageCount, place.fraction, filePages.current);
+          onMove={(place) => keepPlace(place, readerMoved(place))}
+          onCounted={(place) => {
+            readerCounted(place);
+            keepPlace(place, uncounted.current);
           }}
           onPage={(shown) => updateReaderSession({ shown })}
           onVisibleRange={(range) =>

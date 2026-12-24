@@ -108,6 +108,7 @@ export function PdfEngine(props: EngineProps) {
             readiumOutline(publication.tableOfContents),
             count,
           ),
+          files: [],
           pages: count,
         });
         const start = latest.current.start;

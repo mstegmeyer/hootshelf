@@ -131,6 +131,64 @@ async function readElsewhere(page: Page, fileId: string, fraction: number) {
   expect(save.status()).toBe(200);
 }
 
+/** The first of the numbered words on the page, once there is one. */
+const firstWord = (page: Page) =>
+  page.evaluate(() => {
+    const view = document.querySelector("foliate-view") as unknown as {
+      lastLocation?: { range?: Range };
+    };
+    return view.lastLocation?.range?.toString().match(/w\d{4}/)?.[0];
+  });
+
+test("a passage has the same page number whatever the size of the window", async ({
+  page,
+}) => {
+  const words = Array.from(
+    { length: 1998 },
+    (_, i) => `w${String(i).padStart(4, "0")} `,
+  ).join("");
+  const gap = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="400"></svg>`;
+  // Its 12000 characters are 24 for each of 500 pages.
+  const text = `The words${words}End`;
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Emma",
+    pageCount: 500,
+    copy: {},
+  });
+  const added = await addFile(page, book.id, {
+    name: "book.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from(
+      buildEpub({
+        title: "Emma",
+        text: `<h1>The words</h1>${gap.repeat(6)}<p>${words}</p><p>End</p>`,
+      }),
+    ),
+  });
+  const progress = page.getByTestId("reader-progress");
+  const next = page.getByRole("button", { name: "Next page" });
+
+  await page.goto(`/read/${added.files[0]?.id}`);
+  await page.getByRole("button", { name: "Just looking" }).click();
+  await expect(progress).toHaveText("Page 1 of 500");
+  for (const size of [
+    { width: 390, height: 700 },
+    { width: 1280, height: 900 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect(async () => {
+      await next.click();
+      const word = (await firstWord(page)) ?? "none yet";
+      expect(Number(word.slice(1))).toBeGreaterThan(200);
+      const number = Math.floor(text.indexOf(word) / 24) + 1;
+      await expect(progress).toHaveText(`Page ${number} of 500`, {
+        timeout: 500,
+      });
+    }).toPass();
+  }
+});
+
 test("a reload keeps the place in a book opened from the beginning", async ({
   page,
 }) => {

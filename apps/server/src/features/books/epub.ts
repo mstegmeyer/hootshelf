@@ -1,9 +1,12 @@
 import { posix } from "node:path";
 import {
   type EpubPlace,
+  fileMarks,
+  findQuote,
   isSamePassage,
   normalizeIsbn,
   quoteFinder,
+  totalAt,
 } from "@hootshelf/core";
 import {
   DOMParser,
@@ -293,8 +296,8 @@ function pathAt(body: Element, offset: number) {
 
 /**
  * crengine's XPointer, as KOReader takes it, for the place `fraction` of the
- * way into the book: by the size of the spine's files, as foliate-js counts,
- * and by text within one. Null when the file cannot tell.
+ * way into the book, counted as `totalAt` in core does: by the size of the
+ * spine's files, and by text within one. Null when the file cannot tell.
  */
 export function xpointerAt(bytes: Uint8Array, fraction: number) {
   const epub = open(bytes);
@@ -342,9 +345,9 @@ export function xpointerAt(bytes: Uint8Array, fraction: number) {
 }
 
 /**
- * Each chapter of the reading order with its path and its body's text, as a
- * reader's `textContent` has it; of a chapter that is not well-formed, what is
- * left without its tags.
+ * Each chapter of the reading order with its path, what it weighs in the page
+ * count and its body's text, as a reader's `textContent` has it; of a chapter
+ * that is not well-formed, what is left without its tags.
  */
 function chaptersOf(epub: Epub) {
   const manifest = new Map(
@@ -372,9 +375,15 @@ function chaptersOf(epub: Epub) {
     }
     const text =
       body ?? withoutTags(strFromU8(data).replace(hiddenElements, " "));
-    return [{ path, text }];
+    const size = itemref.getAttribute("linear") === "no" ? 0 : data.length;
+    return [{ path, size, text }];
   });
 }
+
+const marksOf = (chapters: { path: string; size: number }[]) =>
+  fileMarks(
+    chapters.map(({ path, size }) => ({ href: encodeURI(path), size })),
+  );
 
 const decoded = (href: string) => {
   try {
@@ -403,7 +412,7 @@ export function findPlaces(
     ...chapter,
     find: quoteFinder(chapter.text),
   }));
-  const total = chapters.reduce((sum, chapter) => sum + chapter.text.length, 0);
+  const files = marksOf(chapters);
   return places.map(({ isHighlight, ...place }) => {
     let best: {
       score: number;
@@ -411,12 +420,13 @@ export function findPlaces(
       distance: number;
       at: EpubPlace;
     } | null = null;
-    let before = 0;
     for (const { path, text, find } of chapters) {
       const found = find(place.text);
       if (found && (!isHighlight || isSamePassage(place.text, found.score))) {
         const same = decoded(place.href) === path;
-        const totalProgression = (before + found.start) / total;
+        const href = encodeURI(path);
+        const progression = found.start / text.length;
+        const totalProgression = totalAt(files, href, progression) ?? 0;
         const distance = Math.abs(
           totalProgression - (place.locations.totalProgression ?? 0),
         );
@@ -429,18 +439,42 @@ export function findPlaces(
         ) {
           const at = {
             ...place,
-            href: encodeURI(path),
-            locations: {
-              progression: found.start / text.length,
-              totalProgression,
-            },
+            href,
+            locations: { progression, totalProgression, byText: true },
           };
           best = { score: found.score, same, distance, at };
         }
       }
-      before += text.length;
     }
     return best?.at ?? null;
+  });
+}
+
+/**
+ * Places in this very file whose app counted them by its screen, counted by the
+ * text: null for one whose chapter is not in the file, and for all of a
+ * copy-protected one.
+ */
+export function countPlaces(
+  bytes: Uint8Array,
+  places: EpubPlace[],
+): (EpubPlace | null)[] {
+  const epub = open(bytes);
+  if (epub.isProtected) return places.map(() => null);
+  const chapters = chaptersOf(epub);
+  const files = marksOf(chapters);
+  return places.map((place) => {
+    const chapter = chapters.find(({ path }) => path === decoded(place.href));
+    if (!chapter) return null;
+    const found = findQuote(chapter.text, place.text);
+    const progression = found
+      ? found.start / chapter.text.length
+      : place.locations.progression;
+    const totalProgression = totalAt(files, place.href, progression) ?? 0;
+    return {
+      ...place,
+      locations: { progression, totalProgression, byText: true },
+    };
   });
 }
 
