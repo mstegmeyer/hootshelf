@@ -38,7 +38,7 @@ type Lookup = {
   publishedYear: number | null;
   language: string | null;
   coverUrl: string | null;
-  sources: ("openlibrary" | "googlebooks" | "dnb" | "epub")[];
+  sources: ("openlibrary" | "googlebooks" | "dnb" | "bnf" | "bne" | "epub")[];
   series: { name: string; position: number | null } | null;
 };
 

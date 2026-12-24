@@ -28,6 +28,13 @@ export function normalizeIsbn(input: string): string | null {
   return null;
 }
 
+/** The ISBN-10 of the same book, or null for a 979 ISBN, which has none. */
+export function isbn10Of(isbn13: string): string | null {
+  if (!isbn13.startsWith("978")) return null;
+  const digits = isbn13.slice(3, 12);
+  return digits + isbn10Check(digits);
+}
+
 const isbn13Pattern = /(?<![0-9])97[89](?:[\s-]?[0-9]){10}(?![0-9])/g;
 const isbn10Pattern =
   /(?<![0-9A-Za-z])(?:[0-9][\s-]?){9}[0-9Xx](?![0-9A-Za-z])/g;

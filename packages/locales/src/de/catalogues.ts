@@ -9,7 +9,8 @@ export default {
     "In der Demo können die Katalogeinstellungen nicht geändert werden.",
   test: "Kataloge testen",
   testing: "Teste…",
-  testedIsbn: "Getestet mit ISBN {{isbn}}",
+  testedIsbn:
+    "Getestet mit ISBN {{isbn}}, BnF und BNE mit einer französischen und einer spanischen",
   orderTitle: "Buchkataloge",
   orderIntro:
     "Ziehen zum Sortieren. Abfragen fragen die aktiven Kataloge in dieser Reihenfolge und füllen Lücken aus den nächsten.",
@@ -20,6 +21,8 @@ export default {
     openlibrary: "Open Library",
     googlebooks: "Google Books",
     dnb: "Deutsche Nationalbibliothek (DNB)",
+    bnf: "Bibliothèque nationale de France (BnF)",
+    bne: "Biblioteca Nacional de España (BNE)",
     dnb_covers: "DNB-Cover",
   },
   descriptions: {
@@ -27,6 +30,8 @@ export default {
     googlebooks:
       "Breite Abdeckung englischsprachiger und internationaler Bücher",
     dnb: "Katalog der Deutschen Nationalbibliothek",
+    bnf: "Katalog der französischen Nationalbibliothek, nur für französische ISBNs gefragt",
+    bne: "Katalog der spanischen Nationalbibliothek, nur für spanische ISBNs gefragt",
   },
   status: {
     on: "An",
@@ -36,9 +41,9 @@ export default {
   googleNeedsKeyNote:
     "Google Books wird übersprungen, bis ein API-Schlüssel hinterlegt ist.",
   googleKeyLink: "So bekommst du einen Google-Books-API-Schlüssel",
-  dnbFirstLabel: "Deutsche ISBNs: DNB zuerst",
-  dnbFirstHint:
-    "Fragt bei ISBNs ab 978-3 zuerst die Deutsche Nationalbibliothek.",
+  nationalFirstLabel: "Nationalkatalog zuerst",
+  nationalFirstHint:
+    "Fragt bei deutschen ISBNs (978-3) zuerst die DNB, bei französischen (978-2, 979-10) die BnF und bei spanischen (978-84, 979-13) die BNE.",
   keyTitle: "Google-Books-API-Schlüssel",
   keyIntro:
     "Google verlangt für jede Abfrage einen API-Schlüssel. Einmal gespeichert, wird der Schlüssel nie wieder an Browser gesendet.",

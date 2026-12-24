@@ -307,7 +307,13 @@ export async function deleteReadingImport(
 }
 
 function isLocalCatalogues(catalogues: Catalogues): boolean {
-  const urls = [catalogues.openLibrary, catalogues.googleBooks, catalogues.dnb];
+  const urls = [
+    catalogues.openLibrary,
+    catalogues.googleBooks,
+    catalogues.dnb,
+    catalogues.bnf,
+    catalogues.bne,
+  ];
   return urls.every((raw) => {
     try {
       const host = new URL(raw).hostname;

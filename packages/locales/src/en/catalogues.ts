@@ -6,7 +6,8 @@ const catalogues = {
   demoNotice: "Catalogue settings cannot be changed in the demo.",
   test: "Test catalogues",
   testing: "Testing…",
-  testedIsbn: "Tested with ISBN {{isbn}}",
+  testedIsbn:
+    "Tested with ISBN {{isbn}}, the BnF and the BNE with a French and a Spanish one",
   orderTitle: "Book catalogues",
   orderIntro:
     "Drag to change the order. Lookups ask the enabled catalogues in this order and fill gaps from the ones after.",
@@ -17,12 +18,16 @@ const catalogues = {
     openlibrary: "Open Library",
     googlebooks: "Google Books",
     dnb: "Deutsche Nationalbibliothek (DNB)",
+    bnf: "Bibliothèque nationale de France (BnF)",
+    bne: "Biblioteca Nacional de España (BNE)",
     dnb_covers: "DNB covers",
   },
   descriptions: {
     openlibrary: "International book catalogue and covers",
     googlebooks: "Broad coverage of English and international books",
     dnb: "Catalogue of the German National Library",
+    bnf: "Catalogue of the French National Library, asked only for French ISBNs",
+    bne: "Catalogue of the Spanish National Library, asked only for Spanish ISBNs",
   },
   status: {
     on: "On",
@@ -31,9 +36,9 @@ const catalogues = {
   },
   googleNeedsKeyNote: "Google Books is skipped until an API key is set.",
   googleKeyLink: "How to get a Google Books API key",
-  dnbFirstLabel: "German ISBNs: DNB first",
-  dnbFirstHint:
-    "Asks the Deutsche Nationalbibliothek first for ISBNs starting with 978-3.",
+  nationalFirstLabel: "National catalogue first",
+  nationalFirstHint:
+    "Asks the DNB first for German ISBNs (978-3), the BnF for French ones (978-2, 979-10) and the BNE for Spanish ones (978-84, 979-13).",
   keyTitle: "Google Books API key",
   keyIntro:
     "Google requires an API key for every request. The key is never sent back to browsers once saved.",

@@ -256,7 +256,14 @@
           },
           "sources": {
             "items": {
-              "enum": ["openlibrary", "googlebooks", "dnb", "epub"],
+              "enum": [
+                "openlibrary",
+                "googlebooks",
+                "dnb",
+                "bnf",
+                "bne",
+                "epub"
+              ],
               "type": "string"
             },
             "type": "array"
@@ -766,7 +773,7 @@
                   "type": "boolean"
                 },
                 "id": {
-                  "enum": ["openlibrary", "googlebooks", "dnb"],
+                  "enum": ["openlibrary", "googlebooks", "dnb", "bnf", "bne"],
                   "type": "string"
                 },
                 "status": {
@@ -793,7 +800,7 @@
             "type": "object"
           },
           "dnbFirstForGerman": {
-            "description": "Whether 978-3 ISBNs ask the DNB first regardless of the configured order",
+            "description": "Whether ISBNs ask the national catalogue of their country first regardless of the configured order: 978-3 the DNB, 978-2 and 979-10 the BnF, 978-84 and 979-13 the BNE",
             "type": "boolean"
           },
           "googleBooksKey": {
@@ -837,7 +844,14 @@
                   "type": "integer"
                 },
                 "id": {
-                  "enum": ["openlibrary", "googlebooks", "dnb", "dnb_covers"],
+                  "enum": [
+                    "openlibrary",
+                    "googlebooks",
+                    "dnb",
+                    "bnf",
+                    "bne",
+                    "dnb_covers"
+                  ],
                   "type": "string"
                 },
                 "status": {
@@ -2035,7 +2049,14 @@
           },
           "sources": {
             "items": {
-              "enum": ["openlibrary", "googlebooks", "dnb", "epub"],
+              "enum": [
+                "openlibrary",
+                "googlebooks",
+                "dnb",
+                "bnf",
+                "bne",
+                "epub"
+              ],
               "type": "string"
             },
             "type": "array"
@@ -2357,7 +2378,14 @@
           },
           "sources": {
             "items": {
-              "enum": ["openlibrary", "googlebooks", "dnb", "epub"],
+              "enum": [
+                "openlibrary",
+                "googlebooks",
+                "dnb",
+                "bnf",
+                "bne",
+                "epub"
+              ],
               "type": "string"
             },
             "type": "array"
@@ -3822,7 +3850,14 @@
                   },
                   "sources": {
                     "items": {
-                      "enum": ["openlibrary", "googlebooks", "dnb", "epub"],
+                      "enum": [
+                        "openlibrary",
+                        "googlebooks",
+                        "dnb",
+                        "bnf",
+                        "bne",
+                        "epub"
+                      ],
                       "type": "string"
                     },
                     "type": "array"
@@ -5783,6 +5818,12 @@
                   },
                   "enabled": {
                     "properties": {
+                      "bne": {
+                        "type": "boolean"
+                      },
+                      "bnf": {
+                        "type": "boolean"
+                      },
                       "dnb": {
                         "type": "boolean"
                       },
@@ -5801,10 +5842,19 @@
                     "type": "string"
                   },
                   "order": {
+                    "description": "Catalogues left out are asked last",
                     "items": {
-                      "enum": ["openlibrary", "googlebooks", "dnb"],
+                      "enum": [
+                        "openlibrary",
+                        "googlebooks",
+                        "dnb",
+                        "bnf",
+                        "bne"
+                      ],
                       "type": "string"
                     },
+                    "maxItems": 5,
+                    "minItems": 1,
                     "type": "array"
                   }
                 },
@@ -5882,14 +5932,21 @@
     },
     "/api/v1/catalogues/test": {
       "post": {
-        "description": "Asks each enabled catalogue (and DNB covers, when enabled) for a known ISBN and reports how long each took or why it failed. Pass `?target=` to test a single catalogue.",
+        "description": "Asks each enabled catalogue (and DNB covers, when enabled) for a known ISBN, the BnF and the BNE for one of their own country, and reports how long each took or why it failed. Pass `?target=` to test a single catalogue.",
         "parameters": [
           {
             "in": "query",
             "name": "target",
             "required": false,
             "schema": {
-              "enum": ["openlibrary", "googlebooks", "dnb", "dnb_covers"],
+              "enum": [
+                "openlibrary",
+                "googlebooks",
+                "dnb",
+                "bnf",
+                "bne",
+                "dnb_covers"
+              ],
               "type": "string"
             }
           }

@@ -34,6 +34,25 @@ export function recordedResponse(url: URL) {
   // Only digits reach the file name.
   const isbn = (value: string | undefined) =>
     value && /^\d{13}$/.test(value) ? value : "unknown";
+  if (url.pathname.endsWith("/api/SRU")) {
+    const asked = /^bib\.isbn any "(\d{13})/.exec(params.get("query") ?? "");
+    return {
+      source: "bnf" as SourceName,
+      status: 200,
+      body:
+        read(`bnf-isbn-${isbn(asked?.[1])}.xml`) ?? read("bnf-empty.xml") ?? "",
+      contentType: "text/xml",
+    };
+  }
+  if (url.pathname.endsWith("/view/sru/34BNE_INST")) {
+    const asked = params.get("query")?.replace("alma.isbn=", "");
+    return {
+      source: "bne" as SourceName,
+      status: 200,
+      body: read(`bne-isbn-${isbn(asked)}.xml`) ?? read("bne-empty.xml") ?? "",
+      contentType: "text/xml",
+    };
+  }
   const [source, file, fallback, contentType]: [
     SourceName,
     string,

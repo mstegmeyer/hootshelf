@@ -39,7 +39,7 @@ test.describe("catalogue settings without environment key", () => {
 
     for (const toggle of [
       page.getByRole("switch", { name: `Use ${name}` }),
-      page.getByRole("switch", { name: /978-3|German/ }),
+      page.getByRole("switch", { name: "National catalogue first" }),
       page.getByRole("switch", { name: "Use DNB covers" }),
     ]) {
       const before = await toggle.getAttribute("aria-checked");
@@ -91,7 +91,14 @@ test.describe("catalogue settings without environment key", () => {
     // Run catalogue test and check results appear.
     await page.getByRole("button", { name: "Test catalogues" }).click();
     await expect(page.getByText(/Tested with ISBN/)).toBeVisible();
-    await expect(page.getByText(/OK · \d+ ms/).first()).toBeVisible();
+    for (const name of [
+      "Bibliothèque nationale de France (BnF)",
+      "Biblioteca Nacional de España (BNE)",
+    ]) {
+      await expect(
+        items.filter({ hasText: name }).getByText(/OK · \d+ ms/),
+      ).toBeVisible();
+    }
   });
 });
 

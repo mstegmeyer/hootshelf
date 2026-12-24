@@ -38,6 +38,7 @@ From 1.0.0 on, every 1.x app works with every 1.x server, because phones update 
 
 - After raising `syncFormat`, keep taking the older formats down to the one of 1.0.0, both in `sync.ts` and in `src/features/connect/server.ts`. Hide what the server does not have, and load the tables again once it offers a newer format.
 - A field added to an answer after 1.0.0 may be missing, although the typed client says it is always there.
+- A server newer than the app may name a catalogue the app does not know. Show sources only through `sourceNames` in `src/features/books/source-names.ts`.
 - When the app must not send something to an older server, hold back only that action, by a flag in `capabilities` of `GET /instance`. Never raise the format for it, as format 8 did.
 
 ### Queue of offline changes

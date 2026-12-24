@@ -564,14 +564,14 @@ export function CataloguesPage() {
             <div className="flex items-start justify-between gap-4 border-border border-t pt-4">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="font-semibold text-sm">
-                  {t("dnbFirstLabel")}
+                  {t("nationalFirstLabel")}
                 </span>
                 <p className="text-[13px] text-ink-muted leading-[18px]">
-                  {t("dnbFirstHint")}
+                  {t("nationalFirstHint")}
                 </p>
               </div>
               <Switch
-                aria-label={t("dnbFirstLabel")}
+                aria-label={t("nationalFirstLabel")}
                 checked={settings.dnbFirstForGerman}
                 disabled={readOnly}
                 onCheckedChange={(checked) =>

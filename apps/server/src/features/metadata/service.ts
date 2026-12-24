@@ -3,6 +3,8 @@ import {
   type Catalogues,
   catalogueIds,
 } from "../../config.ts";
+import { bne } from "./bne.ts";
+import { bnf } from "./bnf.ts";
 import { dnb } from "./dnb.ts";
 import { googleBooks } from "./google-books.ts";
 import { openLibrary } from "./open-library.ts";
@@ -19,35 +21,60 @@ const imageHosts = [
   "books.google.com",
 ];
 
-/** 978-3 is the registration group of the German-speaking countries. */
-const isGermanLanguageGroup = (isbn13: string) => isbn13.startsWith("9783");
+/** How the ISBNs of a national catalogue's own country or language start. */
+const ownIsbns: Partial<Record<CatalogueId, string[]>> = {
+  dnb: ["9783"],
+  bnf: ["9782", "97910"],
+  bne: ["97884", "97913"],
+};
 
-function orderedSources(catalogues: Catalogues, dnbFirst: boolean) {
-  const isOn = (id: CatalogueId) => catalogues.enabled?.[id] ?? true;
-  const ol = isOn("openlibrary")
-    ? openLibrary(catalogues.openLibrary, catalogues.openLibraryCovers)
-    : null;
-  const gb =
-    isOn("googlebooks") && catalogues.googleBooksApiKey
-      ? googleBooks(catalogues.googleBooks, catalogues.googleBooksApiKey)
-      : null;
-  const dnbSource = isOn("dnb")
-    ? dnb(catalogues.dnb, catalogues.dnbCovers)
-    : null;
-  const byId: Record<CatalogueId, Source | null> = {
-    openlibrary: ol,
-    googlebooks: gb,
-    dnb: dnbSource,
-  };
-  const baseOrder = catalogues.order ?? catalogueIds;
-  const order =
-    dnbFirst && baseOrder.includes("dnb")
-      ? (["dnb", ...baseOrder.filter((id) => id !== "dnb")] as CatalogueId[])
-      : baseOrder;
-  return {
-    list: order.flatMap((id) => (byId[id] ? [byId[id]] : [])),
-    openLibrary: ol,
-  };
+/** Not asked for other ISBNs, to spare every other lookup the request. */
+const onlyOwnIsbns: CatalogueId[] = ["bnf", "bne"];
+
+const isOwnIsbn = (id: CatalogueId, isbn13: string) =>
+  ownIsbns[id]?.some((start) => isbn13.startsWith(start)) ?? false;
+
+/** A catalogue as a source, or null for Google Books without a key. */
+export function sourceOf(
+  id: CatalogueId,
+  catalogues: Catalogues,
+): Source | null {
+  switch (id) {
+    case "openlibrary":
+      return openLibrary(catalogues.openLibrary, catalogues.openLibraryCovers);
+    case "googlebooks":
+      return catalogues.googleBooksApiKey
+        ? googleBooks(catalogues.googleBooks, catalogues.googleBooksApiKey)
+        : null;
+    case "dnb":
+      return dnb(catalogues.dnb, catalogues.dnbCovers);
+    case "bnf":
+      return bnf(catalogues.bnf);
+    case "bne":
+      return bne(catalogues.bne);
+  }
+}
+
+const isOn = (id: CatalogueId, catalogues: Catalogues) =>
+  catalogues.enabled?.[id] ?? true;
+
+const enabledSources = (ids: readonly CatalogueId[], catalogues: Catalogues) =>
+  ids
+    .filter((id) => isOn(id, catalogues))
+    .flatMap((id) => sourceOf(id, catalogues) ?? []);
+
+function sourcesForIsbn(catalogues: Catalogues, isbn13: string) {
+  const ids = (catalogues.order ?? catalogueIds).filter(
+    (id) => !onlyOwnIsbns.includes(id) || isOwnIsbn(id, isbn13),
+  );
+  if (!(catalogues.dnbFirstForGerman ?? true)) {
+    return enabledSources(ids, catalogues);
+  }
+  const isNational = (id: CatalogueId) => isOwnIsbn(id, isbn13);
+  return enabledSources(
+    [...ids.filter(isNational), ...ids.filter((id) => !isNational(id))],
+    catalogues,
+  );
 }
 
 async function askAll<T>(list: Source[], ask: (source: Source) => Promise<T>) {
@@ -102,19 +129,18 @@ export async function lookupIsbn(
   catalogues: Catalogues,
   isbn13: string,
 ): Promise<Candidate | "not_found" | "unavailable"> {
-  const dnbFirst =
-    (catalogues.dnbFirstForGerman ?? true) && isGermanLanguageGroup(isbn13);
-  const { list, openLibrary: ol } = orderedSources(catalogues, dnbFirst);
-  const { anyFailed, answers } = await askAll(list, (source) =>
-    source.byIsbn(isbn13),
+  const { anyFailed, answers } = await askAll(
+    sourcesForIsbn(catalogues, isbn13),
+    (source) => source.byIsbn(isbn13),
   );
   const found = answers.filter((answer) => answer !== null);
   const [base, ...rest] = found;
   // A source that did not answer might know the book, so it is not "not found".
   if (!base) return anyFailed ? "unavailable" : "not_found";
   const merged = rest.reduce(merge, base);
-  if (merged.coverUrl || !ol) return merged;
+  if (merged.coverUrl || !isOn("openlibrary", catalogues)) return merged;
   // Asked only now, so that lookups that already have a cover cost nothing extra.
+  const ol = openLibrary(catalogues.openLibrary, catalogues.openLibraryCovers);
   try {
     const coverUrl = await ol.otherEditionCover(isbn13);
     if (!coverUrl) return merged;
@@ -132,9 +158,13 @@ export async function searchBooks(
   catalogues: Catalogues,
   query: string,
 ): Promise<Candidate[] | "unavailable"> {
-  const { list } = orderedSources(catalogues, false);
-  const { anyFailed, answers } = await askAll(list, (source) =>
-    source.search(query),
+  const searchable = enabledSources(
+    catalogues.order ?? catalogueIds,
+    catalogues,
+  ).filter((source) => source.search);
+  const { anyFailed, answers } = await askAll(
+    searchable,
+    async (source) => (await source.search?.(query)) ?? [],
   );
   if (anyFailed && answers.every((list) => list.length === 0)) {
     return "unavailable";

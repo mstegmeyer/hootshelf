@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setMeta } from "../../db/meta.ts";
 import { createTestApp } from "../../test/app.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import type { SourceName } from "../metadata/source.ts";
@@ -46,6 +47,8 @@ describe("catalogue settings", () => {
         { id: "openlibrary", enabled: true, status: "on" },
         { id: "googlebooks", enabled: true, status: "needs_key" },
         { id: "dnb", enabled: true, status: "on" },
+        { id: "bnf", enabled: true, status: "on" },
+        { id: "bne", enabled: true, status: "on" },
       ],
       dnbFirstForGerman: true,
       googleBooksKey: { source: "none", lastFour: null },
@@ -184,6 +187,9 @@ describe("catalogue settings", () => {
         { id: "googlebooks", enabled: true, status: "on" },
         { id: "dnb", enabled: true, status: "on" },
         { id: "openlibrary", enabled: false, status: "off" },
+        // Not named by a client from before they existed, so they come last.
+        { id: "bnf", enabled: true, status: "on" },
+        { id: "bne", enabled: true, status: "on" },
       ],
       dnbFirstForGerman: false,
       googleBooksKey: { source: "env", lastFour: "-key" },
@@ -201,6 +207,45 @@ describe("catalogue settings", () => {
     ).toEqual(["googlebooks", "dnb"]);
     // DNB cover HEAD request was made because dnbCovers was enabled in DB.
     expect(asked.some((r) => r.method === "HEAD")).toBe(true);
+  });
+
+  it("keeps an order saved before the BnF and the BNE were added", async () => {
+    const { db, request, setupAdmin } = createTestApp({});
+    const token = await setupAdmin();
+    setMeta(
+      db,
+      "catalogue.order",
+      JSON.stringify(["dnb", "openlibrary", "googlebooks"]),
+    );
+    const res = await request("/api/v1/catalogues", { token });
+    const { catalogues } = await res.json();
+    expect(catalogues.map(({ id }: { id: string }) => id)).toEqual([
+      "dnb",
+      "openlibrary",
+      "googlebooks",
+      "bnf",
+      "bne",
+    ]);
+  });
+
+  it("follows the order and the switch for a French ISBN", async () => {
+    const { request, setupAdmin } = createTestApp({});
+    const token = await setupAdmin();
+    const askedWith = async (body: unknown) => {
+      await request("/api/v1/catalogues", { method: "PATCH", token, body });
+      const asked = stubSources();
+      await request("/api/v1/metadata/isbn/9782072895098", { token });
+      return [...new Set(asked.map(({ source }) => source))];
+    };
+    expect(await askedWith({ dnbFirstForGerman: false })).toEqual([
+      "openlibrary",
+      "dnb",
+      "bnf",
+    ]);
+    expect(await askedWith({ enabled: { bnf: false } })).toEqual([
+      "openlibrary",
+      "dnb",
+    ]);
   });
 
   it("rejects an invalid order list", async () => {
@@ -270,6 +315,18 @@ describe("catalogue tests", () => {
           httpStatus: null,
         },
         {
+          id: "bnf",
+          status: "ok",
+          durationMs: expect.any(Number),
+          httpStatus: null,
+        },
+        {
+          id: "bne",
+          status: "ok",
+          durationMs: expect.any(Number),
+          httpStatus: null,
+        },
+        {
           id: "dnb_covers",
           status: "disabled",
           durationMs: null,
@@ -330,6 +387,18 @@ describe("catalogue tests", () => {
         },
         {
           id: "dnb",
+          status: "error",
+          durationMs: expect.any(Number),
+          httpStatus: 503,
+        },
+        {
+          id: "bnf",
+          status: "error",
+          durationMs: expect.any(Number),
+          httpStatus: 503,
+        },
+        {
+          id: "bne",
           status: "error",
           durationMs: expect.any(Number),
           httpStatus: 503,

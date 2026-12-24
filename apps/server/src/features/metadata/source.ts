@@ -5,6 +5,8 @@ export const sourceNames = [
   "openlibrary",
   "googlebooks",
   "dnb",
+  "bnf",
+  "bne",
   "epub",
 ] as const;
 export type SourceName = (typeof sourceNames)[number];
@@ -31,7 +33,8 @@ export type Candidate = {
 export type Source = {
   name: SourceName;
   byIsbn: (isbn13: string) => Promise<Candidate | null>;
-  search: (query: string) => Promise<Candidate[]>;
+  /** Missing when the catalogue is asked by ISBN only. */
+  search?: (query: string) => Promise<Candidate[]>;
 };
 
 export const userAgent = `Hootshelf/${version}`;

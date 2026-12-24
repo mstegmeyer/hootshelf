@@ -240,6 +240,66 @@ describe("ISBN lookup", () => {
     });
   });
 
+  it.each([
+    ["9782072895098", "bnf", "L'anomalie"],
+    ["9791095373384", "bnf", "Sambala"],
+    ["9788411192477", "bne", "Hábitos atómicos"],
+    ["9791387729202", "bne", "El universo freudiano de Dalí"],
+  ])(
+    "asks the national catalogue of %s first",
+    async (isbn, national, title) => {
+      const get = await signedIn({});
+      const asked = stubSources();
+      const res = await get(`/isbn/${isbn}`);
+      expect(await res.json()).toMatchObject({
+        isbn13: isbn,
+        title,
+        sources: [national],
+      });
+      expect(asked.slice(0, 3)).toEqual([national, "openlibrary", "dnb"]);
+    },
+  );
+
+  it.each(["9780140328721", "9783257229530", "9788806219451"])(
+    "leaves the BnF and the BNE alone for %s from another country",
+    async (isbn) => {
+      const get = await signedIn();
+      const asked = stubSources();
+      await get(`/isbn/${isbn}`);
+      expect(new Set(asked)).toEqual(
+        new Set(["openlibrary", "googlebooks", "dnb"]),
+      );
+    },
+  );
+
+  it("asks the BnF for the ISBN-10 of an older book too", async () => {
+    const get = await signedIn({});
+    stubSources();
+    const res = await get("/isbn/9782070360024");
+    expect(await res.json()).toMatchObject({ title: "L'Étranger" });
+    const [asked] = requestedUrls();
+    expect(new URL(asked ?? "").searchParams.get("query")).toBe(
+      'bib.isbn any "9782070360024 2070360024"',
+    );
+  });
+
+  it("states the binding of a French and a Spanish book", async () => {
+    const get = await signedIn({});
+    stubSources();
+    expect(await (await get("/isbn/9782072895098")).json()).toMatchObject({
+      format: "paperback",
+    });
+    expect(await (await get("/isbn/9791387729202")).json()).toMatchObject({
+      format: "hardcover",
+    });
+  });
+
+  it("answers 502 when the BnF failed and the others do not know the book", async () => {
+    const get = await signedIn({});
+    stubSources(["bnf"]);
+    expect((await get("/isbn/9782072895098")).status).toBe(502);
+  });
+
   it("skips a failed source and logs it", async () => {
     const get = await signedIn();
     stubSources(["openlibrary"]);
@@ -557,6 +617,13 @@ describe("matches in the library", () => {
 });
 
 describe("search", () => {
+  it("leaves the BnF and the BNE alone, whose results are mostly other books", async () => {
+    const get = await signedIn({});
+    const asked = stubSources();
+    expect((await get("/search?q=patria%20aramburu")).status).toBe(200);
+    expect(asked).toEqual(["openlibrary", "dnb"]);
+  });
+
   it("combines the sources and removes duplicates", async () => {
     const get = await signedIn();
     stubSources();

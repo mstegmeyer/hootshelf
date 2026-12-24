@@ -28,7 +28,7 @@ const CatalogueSettingsSchema = z
     }),
     dnbFirstForGerman: z.boolean().openapi({
       description:
-        "Whether 978-3 ISBNs ask the DNB first regardless of the configured order",
+        "Whether ISBNs ask the national catalogue of their country first regardless of the configured order: 978-3 the DNB, 978-2 and 979-10 the BnF, 978-84 and 979-13 the BNE",
     }),
     googleBooksKey: z.object({
       source: SettingSourceSchema,
@@ -47,17 +47,21 @@ const CatalogueSettingsSchema = z
 const UpdateCataloguesSchema = z.object({
   order: z
     .array(CatalogueIdSchema)
-    .length(catalogueIds.length)
+    .min(1)
+    .max(catalogueIds.length)
     .refine(
-      (list) => new Set(list).size === catalogueIds.length,
+      (list) => new Set(list).size === list.length,
       "order must list each catalogue once",
     )
-    .optional(),
+    .optional()
+    .openapi({ description: "Catalogues left out are asked last" }),
   enabled: z
     .object({
       openlibrary: z.boolean().optional(),
       googlebooks: z.boolean().optional(),
       dnb: z.boolean().optional(),
+      bnf: z.boolean().optional(),
+      bne: z.boolean().optional(),
     })
     .optional(),
   dnbFirstForGerman: z.boolean().optional(),
@@ -135,7 +139,7 @@ export const cataloguesRoutes = router
       tags: ["Catalogues"],
       summary: "Test all catalogues",
       description:
-        "Asks each enabled catalogue (and DNB covers, when enabled) for a known ISBN and reports how long each took or why it failed. Pass `?target=` to test a single catalogue.",
+        "Asks each enabled catalogue (and DNB covers, when enabled) for a known ISBN, the BnF and the BNE for one of their own country, and reports how long each took or why it failed. Pass `?target=` to test a single catalogue.",
       request: {
         query: z.object({
           target: z.enum(testTargetIds).optional(),

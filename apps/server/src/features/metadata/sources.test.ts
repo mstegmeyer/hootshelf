@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseBneBook } from "./bne.ts";
+import { parseBnfBook } from "./bnf.ts";
 import { parseRecords } from "./dnb.ts";
 import { parseVolumes } from "./google-books.ts";
 import { parseBook, parseSearch, parseSeries } from "./open-library.ts";
@@ -224,5 +226,142 @@ describe("DNB", () => {
     expect(cookbook?.categories).toEqual(
       expect.arrayContaining(["Kochbuch", "Kindersachbuch"]),
     );
+  });
+});
+
+describe("BnF", () => {
+  const book = (isbn13: string) =>
+    parseBnfBook(fixture(`bnf-isbn-${isbn13}.xml`), isbn13);
+
+  it("parses a UNIMARC record", () => {
+    expect(book("9782072895098")).toEqual({
+      isbn13: "9782072895098",
+      title: "L'anomalie",
+      subtitle: "roman",
+      authors: ["Hervé Le Tellier"],
+      description: expect.stringMatching(/^« Il est une chose admirable/),
+      pageCount: 332,
+      publishedYear: 2020,
+      language: "fr",
+      coverUrl: null,
+      sources: ["bnf"],
+      categories: [],
+      bindings: ["br."],
+      series: null,
+    });
+  });
+
+  it("parses a book listed under its ISBN-10 and its publisher's series as none", () => {
+    expect(book("9782070360024")).toMatchObject({
+      isbn13: "9782070360024",
+      title: "L'Étranger",
+      authors: ["Albert Camus"],
+      pageCount: 191,
+      publishedYear: 1971,
+      series: null,
+    });
+    expect(book("9791095373384")).toMatchObject({
+      title: "Sambala",
+      series: null,
+    });
+  });
+
+  it("puts the volume in the title and takes the series with it", () => {
+    expect(book("9782723478991")).toMatchObject({
+      title: "One Piece 56",
+      authors: ["Eiichirō Oda"],
+      pageCount: 208,
+      series: { name: "One piece", position: 56 },
+    });
+  });
+
+  it("reads this year's records, which name no code for the author", () => {
+    expect(book("9782344068922")).toMatchObject({
+      title: "One Piece 112",
+      authors: ["Eiichirō Oda"],
+      pageCount: 208,
+      series: { name: "One Piece", position: 112 },
+    });
+  });
+
+  it("takes every author and the binding", () => {
+    expect(book("9782012101753")).toMatchObject({
+      authors: ["René Goscinny", "Albert Uderzo"],
+      bindings: ["rel."],
+    });
+  });
+
+  it("returns null for an unknown ISBN", () => {
+    expect(parseBnfBook(fixture("bnf-empty.xml"), "9782000000006")).toBeNull();
+  });
+});
+
+describe("BNE", () => {
+  const book = (isbn13: string) =>
+    parseBneBook(fixture(`bne-isbn-${isbn13}.xml`), isbn13);
+
+  it("parses a MARC21 record without its trailing punctuation", () => {
+    expect(book("9788411192477")).toEqual({
+      isbn13: "9788411192477",
+      title: "Hábitos atómicos",
+      subtitle: "cambios pequeños, resultados extraordinarios",
+      authors: ["James Clear"],
+      description: null,
+      pageCount: 445,
+      publishedYear: 2025,
+      language: "es",
+      coverUrl: null,
+      sources: ["bne"],
+      categories: ["Hábitos (Psicología)", "Publicaciones de autoayuda"],
+      bindings: [],
+      series: null,
+    });
+  });
+
+  it("takes the printed book, not the e-book that also names its ISBN", () => {
+    expect(book("9788408258360")).toMatchObject({
+      title: "Romper el círculo",
+      authors: ["Colleen Hoover"],
+      pageCount: 399,
+      publishedYear: 2022,
+    });
+  });
+
+  it("prefers the record with a page count when two are about the ISBN", () => {
+    expect(book("9788466373005")).toMatchObject({
+      authors: ["Robert T. Kiyosaki"],
+      pageCount: 377,
+    });
+  });
+
+  it("parses a book listed under its ISBN-10", () => {
+    expect(book("9788478888610")).toMatchObject({
+      isbn13: "9788478888610",
+      title: "Harry Potter y la piedra filosofal",
+      authors: ["J. K. Rowling"],
+      pageCount: 255,
+      publishedYear: 2004,
+    });
+  });
+
+  it("takes the binding of the ISBN asked for and names an author once", () => {
+    expect(book("9791387729202")).toMatchObject({
+      authors: [
+        "Salvador Dalí",
+        "Dawn Ades",
+        "Jaime Brihuega",
+        "Ignacio Gómez de Liaño",
+        "William Jeffet",
+      ],
+      bindings: ["tapa dura"],
+    });
+    const xml = fixture("bne-isbn-9791387729202.xml");
+    expect(parseBneBook(xml, "9791387729219")?.bindings).toEqual([
+      "tapa blanda",
+    ]);
+  });
+
+  it("returns null for an unknown ISBN", () => {
+    expect(parseBneBook(fixture("bne-empty.xml"), "9788408999997")).toBeNull();
   });
 });
