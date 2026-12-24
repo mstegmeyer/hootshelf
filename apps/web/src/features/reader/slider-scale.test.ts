@@ -9,6 +9,12 @@ describe("sliderScale", () => {
     }
   });
 
+  test("a key moves a hundredth of the book, a page at least", () => {
+    expect(sliderScale(896).keyStep).toBe(9);
+    expect(sliderScale(40).keyStep).toBe(1);
+    expect(sliderScale(null).keyStep).toBe(1);
+  });
+
   test("goes by percent without a page count", () => {
     const scale = sliderScale(null);
     expect([scale.min, scale.max]).toEqual([0, 100]);

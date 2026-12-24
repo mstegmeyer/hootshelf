@@ -705,8 +705,8 @@ test("the slider moves through the book and offers the way back", async ({
   await expect(progress).toHaveText("Page 1 of 100");
   await expect(slider).toHaveValue("1");
 
-  // Each press is one page further, and turns none besides. A screen holds
-  // several pages, so the first ones may stay on it.
+  // In a book of 100 pages each press is one page further, and turns none
+  // besides. A screen holds several pages, so the first ones may stay on it.
   await slider.focus();
   for (let value = 2; value <= 30; value++) {
     await slider.press("ArrowRight");

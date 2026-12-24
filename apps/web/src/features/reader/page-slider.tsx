@@ -63,6 +63,16 @@ export function PageSlider({
         value={shown}
         onChange={(event) => setDragged(Number(event.target.value))}
         onBlur={() => setDragged(null)}
+        onKeyDown={(event) => {
+          const forward = event.key === "ArrowRight" || event.key === "ArrowUp";
+          const backward =
+            event.key === "ArrowLeft" || event.key === "ArrowDown";
+          if (!forward && !backward) return;
+          event.preventDefault();
+          const moved = shown + (forward ? scale.keyStep : -scale.keyStep);
+          const next = Math.min(scale.max, Math.max(scale.min, moved));
+          if (next !== shown) onJump(next);
+        }}
         aria-label={t("position")}
         aria-valuetext={`${position}, ${name}`}
         className="reader-slider"
