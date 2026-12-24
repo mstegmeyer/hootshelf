@@ -45,6 +45,12 @@ bookmarks with a note.
 
 - Turn the page with the arrows at the sides or the arrow keys.
 - "Contents" lists the chapters.
+- "Search", or Ctrl+F (Cmd+F on a Mac), opens a search beside the page. Press
+  Enter to search; the hits are marked in the book, and choosing one goes there.
+  Case and accents do not matter.
+- The slider below the page goes to any page of the book.
+- After a contents entry, a hit or the slider, "Back to page" returns you to
+  where you were.
 - "Text and theme" has the text size, the theme (Light, Sepia, Dark or Auto) and
   the typeface.
 
