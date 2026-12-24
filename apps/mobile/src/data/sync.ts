@@ -73,6 +73,8 @@ export type SyncState = {
   syncedAt: number | null;
   /** The server offers the buy link on wishlist books. */
   buyLink: boolean;
+  /** The server shares wishlists and keeps what is taken. */
+  wishlistSharing: boolean;
 };
 
 const stateKey = "sync";
@@ -81,6 +83,7 @@ const unknownState: SyncState = {
   update: null,
   syncedAt: null,
   buyLink: false,
+  wishlistSharing: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -415,7 +418,11 @@ async function checkInstance(
     remember(db, { update });
     return { status: "unsupported", update };
   }
-  remember(db, { update: null, buyLink: info.capabilities.buyLink });
+  remember(db, {
+    update: null,
+    buyLink: info.capabilities.buyLink,
+    wishlistSharing: info.capabilities.wishlistSharing === true,
+  });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,
     fetch: server.fetch,

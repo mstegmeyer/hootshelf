@@ -185,6 +185,67 @@ export function listWanted(
   );
 }
 
+type HouseholdWishlistsAnswer = InferResponseType<
+  ReadingApi["household"]["wishlists"]["$get"],
+  200
+>;
+
+/** The other members' wishlists without what is taken, which only the server says. */
+export function listHouseholdWishlists(db: LocalDb, userId: string) {
+  const rows = db
+    .select({
+      id: reading.id,
+      userId: member.id,
+      userName: member.name,
+      bookId: book.id,
+      title: book.title,
+      authors: book.authors,
+      coverPath: book.coverPath,
+    })
+    .from(reading)
+    .innerJoin(book, eq(book.id, reading.bookId))
+    .innerJoin(member, eq(member.id, reading.userId))
+    .where(
+      and(
+        ne(reading.userId, userId),
+        eq(reading.status, "want"),
+        not(sql`(${owned} or ${borrowed})`),
+      ),
+    )
+    .orderBy(
+      asc(member.name),
+      asc(member.id),
+      desc(reading.createdAt),
+      desc(reading.id),
+    )
+    .all();
+  type List = HouseholdWishlistsAnswer["items"][number];
+  const lists = new Map<
+    string,
+    {
+      user: List["user"];
+      wishes: Pick<List["wishes"][number], "id" | "book">[];
+    }
+  >();
+  for (const row of rows) {
+    const list = lists.get(row.userId) ?? {
+      user: { id: row.userId, name: row.userName },
+      wishes: [],
+    };
+    lists.set(row.userId, list);
+    list.wishes.push({
+      id: row.id,
+      book: {
+        id: row.bookId,
+        title: row.title,
+        authors: row.authors,
+        thumbnailUrl: coverUrls(row.bookId, row.coverPath).thumbnailUrl,
+      },
+    });
+  }
+  return { items: [...lists.values()] };
+}
+
 /** Finished read-throughs, of one year or without a date. */
 export function listFinished(
   db: LocalDb,

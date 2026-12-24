@@ -1588,6 +1588,7 @@ describe("what the runs found", () => {
       update: null,
       syncedAt: null,
       buyLink: false,
+      wishlistSharing: false,
     };
     expect(syncState(h.db)).toEqual(unknown);
 
@@ -1600,6 +1601,7 @@ describe("what the runs found", () => {
       update: null,
       syncedAt,
       buyLink: true,
+      wishlistSharing: true,
     });
 
     h.net.fault = () => "fail";
@@ -1609,6 +1611,7 @@ describe("what the runs found", () => {
       update: null,
       syncedAt,
       buyLink: true,
+      wishlistSharing: true,
     });
     prepareLocalDb(h.db);
     expect(syncState(h.db)).toEqual({
@@ -1616,6 +1619,7 @@ describe("what the runs found", () => {
       update: null,
       syncedAt,
       buyLink: true,
+      wishlistSharing: true,
     });
 
     const offeringNewerFormat = {
@@ -1637,6 +1641,7 @@ describe("what the runs found", () => {
       update: "app",
       syncedAt,
       buyLink: true,
+      wishlistSharing: true,
     });
     await sync(h.db, h.server);
     expect(syncState(h.db)).toEqual({
@@ -1644,6 +1649,7 @@ describe("what the runs found", () => {
       update: "app",
       syncedAt,
       buyLink: true,
+      wishlistSharing: true,
     });
 
     h.net.fault = (request) =>
@@ -1654,6 +1660,7 @@ describe("what the runs found", () => {
       update: null,
       syncedAt,
       buyLink: true,
+      wishlistSharing: true,
     });
 
     setReadingStatus(h.db, h.actor, {
@@ -1668,6 +1675,7 @@ describe("what the runs found", () => {
       update: null,
       syncedAt,
       buyLink: true,
+      wishlistSharing: true,
     });
 
     await expectSynced(h);
@@ -1676,6 +1684,7 @@ describe("what the runs found", () => {
       update: null,
       syncedAt: expect.any(Number),
       buyLink: true,
+      wishlistSharing: true,
     });
     expect(syncState(h.db).syncedAt).toBeGreaterThanOrEqual(syncedAt ?? 0);
 
@@ -1699,6 +1708,8 @@ describe("what the runs found", () => {
     };
     await sync(h.db, withoutBuyLink);
     expect(syncState(h.db).buyLink).toBe(false);
+    // As a server from before wishlists could be shared.
+    expect(syncState(h.db).wishlistSharing).toBe(false);
   });
 });
 
