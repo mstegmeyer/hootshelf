@@ -11,6 +11,10 @@ looking" only opens it.
 Your place is saved, and the book opens there in the browser and on your other
 devices too.
 
+Page numbers follow the book's page count and its text, so a passage is on the
+same page in the browser and in the phone apps, at any text size. A screen with
+only a picture keeps the number of the text before it.
+
 ## Bookmarks
 
 The bookmark button bookmarks the page you are on, and removes the bookmark

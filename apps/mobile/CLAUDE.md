@@ -76,6 +76,7 @@ From 1.0.0 on, every 1.x app works with every 1.x server, because phones update 
 - EPUBs and PDFs open in the same full-screen route `/read`; its sheets reach it through `reader-session.ts`.
 - `react-native-readium` is imported only by `engine.tsx` (EPUBs) and `pdf-engine.android.tsx`, the iOS PDF view (`modules/pdf-reader`) only through `pdf-engine.tsx`.
 - `selectionActions` only add "Highlight" and "Note": the patch keeps the platform's own entries beside them on iOS, and on Android, where the list replaces the menu, `highlights.tsx` names Copy, Share and Select all too.
+- An EPUB's pages are counted by its text as on the web (`epub-place.ts` in `packages/core`), never by Readium's total. The text of a page arrives a moment after its place: until then `src/data/counted-screen.ts` estimates, and only the counted page is logged.
 - Page maths is in `src/data/pages.ts` and `src/data/pdf-pages.ts` (a PDF's locator is its page index as text), settings in `src/data/reader-settings.ts`, "Just looking" answers in `src/data/reader-question.ts`.
 - The number of pages side by side is `readerColumns` in `src/features/shell/layout.ts`, which the footer has to agree with.
 - A move that the reader did not announce and that lands more than three screens away is a jump with a way back, not a page turn, and logs no progress (`moves.ts`).
