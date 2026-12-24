@@ -31,20 +31,31 @@ const targetOf = (bookId: string, file: BookFile) => ({
   size: file.size,
 });
 
-/** "Read" or "Continue" for an e-book file. */
-export function useReadButton(bookId: string, file: BookFile): OpenButton {
+/**
+ * "Read" or "Continue" for an e-book file. `plain` keeps it at "Read": beside
+ * a Listen button, two "Continue" would differ only by their icon.
+ */
+export function useReadButton(
+  bookId: string,
+  file: BookFile,
+  plain = false,
+): OpenButton {
   const { t } = useTranslation("reader");
   const underway = useReadUnderway(bookId, file.id);
   const open = useOpenFile();
   return {
-    label: underway ? t("continue") : t("read"),
+    label: underway && !plain ? t("continue") : t("read"),
     accessibilityLabel: t("readLabel", { format: file.format.toUpperCase() }),
     onPress: () => open(targetOf(bookId, file)),
   };
 }
 
-/** "Listen", "Continue" or "Pause" for an audiobook. */
-export function useListenButton(bookId: string, file: BookFile): OpenButton {
+/** "Listen", "Continue" or "Pause" for an audiobook; `plain` as for reading. */
+export function useListenButton(
+  bookId: string,
+  file: BookFile,
+  plain = false,
+): OpenButton {
   const { t } = useTranslation("audiobooks");
   const resume = useLocalData((db) => positionToOpen(db, file.id) !== null);
   const listen = useOpenAudiobook();
@@ -52,7 +63,7 @@ export function useListenButton(bookId: string, file: BookFile): OpenButton {
   return {
     label: listening
       ? t("player.pause")
-      : resume
+      : resume && !plain
         ? t("continueShort")
         : t("listen"),
     onPress: () => listen(targetOf(bookId, file)),
@@ -76,18 +87,32 @@ export function OpenActions({ book }: { book: BookDetail }) {
   const styles = useThemed(themedStyles);
   const { audio, ebook } = useOpenableFiles(book);
   if (!audio && !ebook) return null;
+  const both = Boolean(audio && ebook);
   return (
     <View style={styles.actions}>
-      {audio && <ListenAction bookId={book.id} file={audio} />}
+      {audio && <ListenAction bookId={book.id} file={audio} plain={both} />}
       {ebook && (
-        <ReadAction bookId={book.id} file={ebook} secondary={!!audio} />
+        <ReadAction
+          bookId={book.id}
+          file={ebook}
+          secondary={!!audio}
+          plain={both}
+        />
       )}
     </View>
   );
 }
 
-function ListenAction({ bookId, file }: { bookId: string; file: BookFile }) {
-  const button = useListenButton(bookId, file);
+function ListenAction({
+  bookId,
+  file,
+  plain,
+}: {
+  bookId: string;
+  file: BookFile;
+  plain: boolean;
+}) {
+  const button = useListenButton(bookId, file, plain);
   return <HeaderButton fileId={file.id} symbol="headphones" button={button} />;
 }
 
@@ -95,12 +120,14 @@ function ReadAction({
   bookId,
   file,
   secondary,
+  plain,
 }: {
   bookId: string;
   file: BookFile;
   secondary: boolean;
+  plain: boolean;
 }) {
-  const button = useReadButton(bookId, file);
+  const button = useReadButton(bookId, file, plain);
   return (
     <HeaderButton
       fileId={file.id}
