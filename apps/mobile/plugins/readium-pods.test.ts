@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
-import { addReadiumPods, screenRounding } from "./readium-pods.ts";
+import { describe, expect, test, vi } from "vitest";
+import { addReadiumPods, pageDrawn } from "./readium-pods.ts";
 
 const podfile = `require File.join(x, "scripts/react_native_pods")
 target 'App' do
@@ -33,32 +33,50 @@ describe("Readium's pods", () => {
   });
 });
 
-describe("Readium's rounding of a place to a whole screen", () => {
-  // As the script of Readium 3.11.1 has it: T tells right-to-left, O is the
-  // screen's width, 0 until a frame after the file has loaded.
-  const shipped = "function I(t){const e=t+(T()?-1:1);return e-e%O}";
-  const rounded = (script: string, offset: number, knownWidth: number) =>
-    new Function("window", "T", "O", `${script};return I(${offset})`)(
-      { innerWidth: 402 },
-      () => false,
-      knownWidth,
+describe("Going to a place in a file", () => {
+  function wait() {
+    const frames: (() => void)[] = [];
+    const timers: (() => void)[] = [];
+    const over = vi.fn();
+    new Function(
+      "requestAnimationFrame",
+      "setTimeout",
+      `return (async () => { ${pageDrawn} })()`,
+    )(
+      (frame: () => void) => frames.push(frame),
+      (timer: () => void) => timers.push(timer),
+    ).then(over);
+    const settled = () => new Promise((resolve) => setTimeout(resolve));
+    return {
+      over,
+      frame: () => {
+        for (const frame of frames.splice(0)) frame();
+        return settled();
+      },
+      timeout: () => {
+        for (const timer of timers.splice(0)) timer();
+        return settled();
+      },
+    };
+  }
+
+  test("waits until the page's first frame is on screen", async () => {
+    const { over, frame } = wait();
+    await frame();
+    expect(over).not.toHaveBeenCalled();
+    await frame();
+    expect(over).toHaveBeenCalled();
+  });
+
+  test("does not wait for ever for a page without frames", async () => {
+    const { over, timeout } = wait();
+    await timeout();
+    expect(over).toHaveBeenCalled();
+  });
+
+  test("gets that wait when the pods are installed", () => {
+    expect(addReadiumPods(podfile)).toContain(
+      `'try? await Task.sleep(seconds: 0.2); _ = try? await webView.callAsyncJavaScript("${pageDrawn}", contentWorld: .page)'`,
     );
-  const fixed = shipped.replace(screenRounding.shipped, screenRounding.live);
-
-  test("finds the saved place before the width is known", () => {
-    expect(rounded(shipped, 4880, 0)).toBeNaN();
-    expect(rounded(fixed, 4880, 0)).toBe(4824);
-  });
-
-  test("stays as it was once the width is known", () => {
-    for (const offset of [0, 401, 402, 4880]) {
-      expect(rounded(fixed, offset, 402)).toBe(rounded(shipped, offset, 402));
-    }
-  });
-
-  test("is put right when the pods are installed", () => {
-    const patched = addReadiumPods(podfile);
-    expect(patched).toContain(`'${screenRounding.shipped}'`);
-    expect(patched).toContain(`'${screenRounding.live}'`);
   });
 });
