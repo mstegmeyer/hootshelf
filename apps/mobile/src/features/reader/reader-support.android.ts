@@ -1,8 +1,11 @@
 import { requireNativeModule } from "expo";
 import { DeviceEventEmitter } from "react-native";
+import type { ShownText } from "../../data/reader-marks.ts";
 import { type Viewport, visibleRangeOf } from "./viewport.ts";
 
 export type VisibleRange = { start: number; end: number };
+
+export type { ShownText };
 
 // The patched react-native-readium sends these as device events (it is not
 // an Expo module); the device's appearance comes from the local module.
@@ -17,6 +20,12 @@ export function onVisibleRange(listener: (range: VisibleRange) => void): {
     "HootshelfReaderViewport",
     (viewport: Viewport) => listener(visibleRangeOf(viewport)),
   );
+}
+
+export function onPage(listener: (page: ShownText) => void): {
+  remove(): void;
+} {
+  return DeviceEventEmitter.addListener("HootshelfReaderPage", listener);
 }
 
 export function deviceAppearance(): Promise<"light" | "dark"> {

@@ -18,6 +18,7 @@ import {
   kosyncPlace,
   loan,
   location,
+  mark,
   meta,
   reading,
   readingGoal,
@@ -263,6 +264,8 @@ export const neverExported = [
   // Private to its owner and rewritten on every page turn; phones fetch
   // their own through the reading routes.
   hidden(readingPosition, "all"),
+  // Private to their owner; phones fetch their own through the marks routes.
+  hidden(mark, "all"),
   hidden(meta, "all"),
   // A sync sends every phone the same rows, the wisher's included: what is
   // taken must never be among them.

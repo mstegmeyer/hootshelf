@@ -1,6 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { book, copy, reading, readingProgress, user } from "../../db/schema.ts";
+import {
+  book,
+  copy,
+  mark,
+  reading,
+  readingProgress,
+  user,
+} from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { removeUser, resetPassword } from "./service.ts";
 
@@ -324,6 +332,24 @@ describe("users", () => {
     read(id, onlyRead);
     read(id, sharedRead);
     read(adminId ?? "", sharedRead);
+    const bookmark = (userId: string, bookId: string) =>
+      db
+        .insert(mark)
+        .values({
+          id: randomUUID(),
+          userId,
+          bookId,
+          format: "pdf",
+          locator: "1",
+        })
+        .run();
+    bookmark(id, onlyRead);
+    const onlyMarked = db
+      .insert(book)
+      .values({ title: "Only bookmarked by Ben" })
+      .returning()
+      .get().id;
+    bookmark(id, onlyMarked);
 
     const res = await request(`/api/v1/users/${id}`, {
       method: "DELETE",

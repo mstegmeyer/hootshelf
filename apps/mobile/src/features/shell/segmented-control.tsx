@@ -15,7 +15,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { darkColors, lightColors } from "../../theme.ts";
+import { themed, useIsDark } from "../../use-colors.ts";
 import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 import { TouchHold } from "./touch-hold";
 
@@ -52,6 +53,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   lines = 1,
+  dark,
 }: {
   label: string;
   options: {
@@ -63,9 +65,13 @@ export function SegmentedControl<T extends string>({
   value: T | undefined;
   onChange: (value: T) => void;
   lines?: number;
+  /** For a surface whose appearance is not the device's, such as the reader's. */
+  dark?: boolean;
 }) {
-  const colors = useColors();
-  const styles = useThemed(themedStyles);
+  const deviceDark = useIsDark();
+  const isDark = dark ?? deviceDark;
+  const colors = isDark ? darkColors : lightColors;
+  const styles = themedStyles[isDark ? "dark" : "light"];
   const [tapped, setTapped] = useState<T | null>(null);
   const [holding, setHolding] = useState(false);
   const shown = tapped ?? value;

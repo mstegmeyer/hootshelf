@@ -38,6 +38,7 @@ import {
   partialMd5,
   recordDigests,
 } from "../kosync/digests.ts";
+import { relocateMarks } from "../marks/relocate.ts";
 
 export const maxFileBytes = 300 * 1024 * 1024;
 
@@ -310,6 +311,7 @@ async function storeInTurn(
     }
     await swap.finish();
   });
+  await relocateMarks(db, paths, bookId, staged.format);
   // Asked again: a cover set meanwhile stays.
   const hasCover = target.coverPath || findBook(db, bookId).coverPath;
   if (!hasCover && staged.epub?.cover) {

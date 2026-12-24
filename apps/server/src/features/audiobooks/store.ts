@@ -24,6 +24,7 @@ import {
   createSwapper,
   recordPending,
 } from "../files/replacements.ts";
+import { relocateMarks } from "../marks/relocate.ts";
 import { type Staged, stagedCover } from "./staged.ts";
 
 const reservedTopLevel = [importFolder, uploadsFolder];
@@ -166,6 +167,7 @@ export async function storeAudiobook(
   }
 
   await swap.finish();
+  await relocateMarks(db, paths, bookId, "audio");
   if (cover) {
     try {
       await saveCover(db, paths, bookId, cover);

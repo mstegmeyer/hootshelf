@@ -67,6 +67,29 @@ export {
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isOverdue, loanChanges } from "./loans.ts";
 export {
+  type AudioPlace,
+  type EpubPlace,
+  excerpt,
+  findQuote,
+  isOnPage,
+  justMarkedMs,
+  markAtMoment,
+  markLeadMs,
+  markPlace,
+  maxMarkNote,
+  normalizeHref,
+  type PageText,
+  pageQuote,
+  pageQuoteLength,
+  parseAudioPlace,
+  parseEpubPlace,
+  type Quote,
+  quoteAt,
+  quoteOnPage,
+  sameRecording,
+  sortMarks,
+} from "./marks.ts";
+export {
   type AddToMatchPlan,
   extraIsbns,
   hasReadingUnchanged,
@@ -86,6 +109,7 @@ export {
 } from "./open-player.ts";
 export {
   type Chapter,
+  certainChapterAt,
   chapterAtFraction,
   isAtEnd,
   mapContents,

@@ -28,6 +28,7 @@ const androidSymbols = {
   "arrow.up.right": "arrow_outward",
   mappin: "location_on",
   bookmark: "bookmark",
+  "bookmark.fill": "bookmark_added",
   book: "menu_book",
   "checkmark.circle": "check_circle",
   "stop.circle": "stop_circle",

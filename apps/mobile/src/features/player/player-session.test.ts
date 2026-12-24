@@ -416,3 +416,17 @@ test("a sleep timer that ran out in the pause does not stop a play from outside"
   expect(phone.engine.pause).not.toHaveBeenCalled();
   expect(player.getPlayerSession()).toMatchObject({ playing: true });
 });
+
+test("a jump to a bookmark keeps the way back until the next move", async () => {
+  const h = await setup();
+  await h.open();
+  await h.pauseAt(1500);
+
+  player.jumpToMark(13_000);
+  expect(player.getPlayerSession()).toMatchObject({
+    time: 3000,
+    backTo: 1500,
+  });
+  player.seekTo(0);
+  expect(player.getPlayerSession()?.backTo).toBeNull();
+});

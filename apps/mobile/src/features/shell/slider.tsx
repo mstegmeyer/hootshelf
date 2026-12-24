@@ -15,6 +15,7 @@ export function ReaderSlider({
   label,
   valueText,
   palette,
+  ticks,
   onChange,
   onRelease,
 }: {
@@ -25,6 +26,8 @@ export function ReaderSlider({
   label: string;
   valueText: string;
   palette: Palette;
+  /** Values marked on the track. */
+  ticks?: number[];
   onChange(value: number): void;
   onRelease(value: number): void;
 }) {
@@ -128,6 +131,18 @@ export function ReaderSlider({
               { backgroundColor: palette.accent, width: `${clamped * 100}%` },
             ]}
           />
+          {ticks?.map((tick) => (
+            <View
+              key={tick}
+              style={[
+                styles.tick,
+                {
+                  backgroundColor: palette.ink,
+                  left: `${((tick - min) / Math.max(1, max - min)) * 100}%`,
+                },
+              ]}
+            />
+          ))}
           <View style={[styles.thumb, { left: `${clamped * 100}%` }]} />
         </View>
       </View>
@@ -145,6 +160,7 @@ const themedStyles = themed((colors) =>
     },
     track: { height: 4, borderRadius: 2 },
     filled: { height: 4, borderRadius: 2 },
+    tick: { position: "absolute", top: -4, width: 2, height: 12 },
     thumb: {
       position: "absolute",
       top: -(thumb - 4) / 2,

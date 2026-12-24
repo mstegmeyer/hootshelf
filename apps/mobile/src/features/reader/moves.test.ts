@@ -8,6 +8,7 @@ import {
   noRanges,
   reflowed,
   startMoves,
+  stillJumping,
 } from "./moves.ts";
 
 const opened = (place = "p1") => moved(startMoves<string>(), place, 0).moves;
@@ -175,4 +176,34 @@ describe("a move that does not adjoin the screen it left", () => {
     const back = moved(jumped(opened(), false, 5), "p9", 10, true);
     expect(back.moves.backTo).toBeNull();
   });
+});
+
+test("keeps the jump under way while the reader goes there a second time", () => {
+  const again = stillJumping(jumped(opened(), true, 100), 2000);
+  const arrival = moved(again, "p9", 2900);
+  expect([arrival.moves.backTo, arrival.turned]).toEqual(["p1", false]);
+  const late = moved(arrival.moves, "p9b", 2950);
+  expect([late.moves.backTo, late.turned]).toEqual(["p1", false]);
+});
+
+test("an arrival on the page of the way back leaves none", () => {
+  const samePage = (a: string, b: string) => a[1] === b[1];
+  const stayed = moved(
+    jumped(opened(), true, 100),
+    "p1b",
+    200,
+    false,
+    samePage,
+  );
+  expect(stayed.moves.backTo).toBeNull();
+
+  const away = moved(jumped(opened(), true, 100), "p9", 200).moves;
+  const home = moved(jumped(away, true, 300), "p1b", 400, false, samePage);
+  expect(home.moves.backTo).toBeNull();
+});
+
+test("a jump home that arrives after its time leaves no way back either", () => {
+  const away = moved(jumped(opened(), true, 100), "p9", 200).moves;
+  const late = moved(jumped(away, true, 300), "p1", 5000, true);
+  expect(late.moves.backTo).toBeNull();
 });

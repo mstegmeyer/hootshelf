@@ -92,6 +92,25 @@ export function chapterAtFraction(
   return found;
 }
 
+/**
+ * The chapter the fraction is in, when that is certain: only a file's first
+ * contents entry has a place, so where further ones share its file, any of
+ * them may be the one.
+ */
+export function certainChapterAt(
+  chapters: Chapter[],
+  fraction: number,
+): string | undefined {
+  const index = chapterAtFraction(chapters, fraction);
+  const chapter = index === null ? undefined : chapters[index];
+  if (!chapter) return undefined;
+  const file = withoutFragment(chapter.href);
+  const shared = chapters.some(
+    (other) => other !== chapter && withoutFragment(other.href) === file,
+  );
+  return shared ? undefined : chapter.title;
+}
+
 export function pagesLeftInChapter(
   chapters: Chapter[],
   fraction: number,

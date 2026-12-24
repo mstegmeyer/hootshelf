@@ -31,11 +31,13 @@ import {
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
+import { NoteDialog } from "../marks/note-dialog";
 import { DateDialog } from "../reading/date-dialog";
 import { myReadingQuery } from "../reading/queries";
 import { ChapterList, useChapterName } from "./chapter-list";
 import { usePlayer, usePlayerTime } from "./player";
 import { backMs, forwardMs, speeds } from "./player-controller";
+import { MarkButton, type PlayerMarks, usePlayerMarks } from "./player-marks";
 import { seekKeyTarget } from "./seek-keys";
 import type { PlayerBook } from "./tracking";
 
@@ -123,7 +125,13 @@ function Skips() {
 }
 
 /** The scrubber over the current chapter, with the time into it and what is left. */
-function Scrubber({ className }: { className?: string }) {
+function Scrubber({
+  marks,
+  className,
+}: {
+  marks: PlayerMarks;
+  className?: string;
+}) {
   const { t } = useTranslation("audiobooks");
   const { seek, save } = usePlayer();
   const time = usePlayerTime();
@@ -157,6 +165,23 @@ function Scrubber({ className }: { className?: string }) {
       >
         <Slider.Track className="relative h-1 grow rounded-full bg-border">
           <Slider.Range className="absolute h-full rounded-full bg-accent" />
+          {marks.marks.map(
+            (mark) =>
+              mark.found &&
+              mark.time !== null &&
+              mark.time >= start &&
+              mark.time < max && (
+                <span
+                  key={mark.id}
+                  aria-hidden
+                  data-testid="bookmark-tick"
+                  className="-translate-x-1/2 -top-1 absolute h-3 w-0.5 rounded-full bg-ink"
+                  style={{
+                    left: `${((mark.time - start) / (max - start)) * 100}%`,
+                  }}
+                />
+              ),
+          )}
         </Slider.Track>
         <Slider.Thumb
           aria-label={t("player.position")}
@@ -326,7 +351,21 @@ function Status({ className }: { className?: string }) {
   );
 }
 
-function DesktopBar() {
+/** After a jump to a bookmark, until the next move. */
+function BackToPlace({ className }: { className?: string }) {
+  const { t } = useTranslation("marks");
+  const { backTo, seek } = usePlayer();
+  if (backTo === null) return null;
+  return (
+    <div className={cn("flex", className)}>
+      <Button variant="secondary" onClick={() => seek(backTo)} className="h-8">
+        {t("backToPlace")}
+      </Button>
+    </div>
+  );
+}
+
+function DesktopBar({ marks }: { marks: PlayerMarks }) {
   const { t } = useTranslation("audiobooks");
   const now = useNow();
   if (!now) return null;
@@ -352,18 +391,20 @@ function DesktopBar() {
         <Skips />
       </div>
       <div className="order-first flex min-w-0 basis-full flex-col justify-center xl:order-none xl:flex-1 xl:basis-0">
-        <Scrubber />
+        <Scrubber marks={marks} />
         <Status className="justify-center" />
+        <BackToPlace className="justify-center" />
       </div>
+      <MarkButton marks={marks} />
       <SpeedMenu />
       <SleepMenu />
-      <ChapterList />
+      <ChapterList marks={marks} />
       <CloseButton />
     </div>
   );
 }
 
-function CompactBar() {
+function CompactBar({ marks }: { marks: PlayerMarks }) {
   const { t } = useTranslation(["audiobooks", "common"]);
   const [expanded, setExpanded] = useState(false);
   const now = useNow();
@@ -390,26 +431,30 @@ function CompactBar() {
           <div className="flex flex-col items-center gap-4">
             <Cover book={book} size="page" />
             <p className="font-semibold text-base">{now.name}</p>
-            <Scrubber className="w-full" />
+            <Scrubber marks={marks} className="w-full" />
             <Status />
+            <BackToPlace />
             <div className="relative flex items-center gap-4">
               <Skips />
             </div>
             <div className="flex items-center gap-2">
               <SpeedMenu />
               <SleepMenu />
-              <ChapterList />
+              <MarkButton marks={marks} />
+              <ChapterList marks={marks} />
+            </div>
+            <div className="flex w-full flex-wrap items-center justify-between gap-x-4">
+              <Link
+                to="/books/$bookId"
+                params={{ bookId: book.id }}
+                onClick={() => setExpanded(false)}
+                className="flex items-center gap-1 text-sm"
+              >
+                <ChevronDown aria-hidden size={16} className="-rotate-90" />
+                {t("player.openBook")}
+              </Link>
               <CloseButton withText />
             </div>
-            <Link
-              to="/books/$bookId"
-              params={{ bookId: book.id }}
-              onClick={() => setExpanded(false)}
-              className="flex items-center gap-1 text-sm"
-            >
-              <ChevronDown aria-hidden size={16} className="-rotate-90" />
-              {t("player.openBook")}
-            </Link>
           </div>
         </DialogContent>
       </Dialog>
@@ -421,14 +466,20 @@ function CompactBar() {
 export function PlayerBar() {
   const { t } = useTranslation("audiobooks");
   const { playing } = usePlayer();
+  const marks = usePlayerMarks();
   if (!playing) return null;
   return (
     <section
       aria-label={t("player.region")}
       className="fixed inset-x-0 bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] z-20 border-border border-t bg-surface md:bottom-0 md:left-[232px]"
     >
-      <DesktopBar />
-      <CompactBar />
+      <DesktopBar marks={marks} />
+      <CompactBar marks={marks} />
+      <NoteDialog
+        mark={marks.noted}
+        onClose={() => marks.setNoted(null)}
+        onSave={(mark) => void marks.actions.put(mark)}
+      />
     </section>
   );
 }

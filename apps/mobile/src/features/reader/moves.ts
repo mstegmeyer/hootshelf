@@ -34,6 +34,19 @@ export function reflowed<P>(moves: Moves<P>, now: number): Moves<P> {
 const farScreens = 3;
 const tolerance = 1e-6;
 
+/**
+ * The reader goes to the same place a second time before the first arrival
+ * counts: the jump is still under way, and no event of it is a page turn.
+ */
+export function stillJumping<P>(moves: Moves<P>, now: number): Moves<P> {
+  const until = now + arrivalWithin;
+  return {
+    ...moves,
+    pending: moves.pending && { ...moves.pending, until },
+    reflowUntil: until,
+  };
+}
+
 export type Range = { start: number; end: number };
 /** The last two distinct screens the engine reported, oldest first. */
 export type Ranges = { older: Range | null; newer: Range | null };
@@ -83,13 +96,27 @@ export function farMove(fraction: number, { older, newer }: Ranges): boolean {
 /**
  * A location event: whether to save it and whether it was the person turning
  * a page. `far` (see `farMove`) makes an unannounced move a jump with a way
- * back: Readium reports a followed link only as a location.
+ * back: Readium reports a followed link only as a location. On the page the
+ * way back would lead to, there is none, however reading got there.
  */
 export function moved<P>(
   moves: Moves<P>,
   place: P,
   now: number,
   far = false,
+  samePage: (a: P, b: P) => boolean = Object.is,
+): { moves: Moves<P>; save: boolean; turned: boolean } {
+  const result = arrived(moves, place, now, far);
+  const { backTo } = result.moves;
+  if (backTo === null || !samePage(backTo, place)) return result;
+  return { ...result, moves: { ...result.moves, backTo: null } };
+}
+
+function arrived<P>(
+  moves: Moves<P>,
+  place: P,
+  now: number,
+  far: boolean,
 ): { moves: Moves<P>; save: boolean; turned: boolean } {
   if (moves.last === null) {
     return {

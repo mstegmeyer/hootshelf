@@ -1,4 +1,5 @@
 import { isUnauthorizedError } from "../../lib/query-client";
+import { randomId } from "../../lib/random-id";
 import { userPrefixes } from "../../lib/storage";
 
 export type StorageReadWrite = Pick<
@@ -75,7 +76,7 @@ export function entryIdFor(
   owner: EntryOwner,
   bookId: string,
   today: string,
-  createId: () => string = () => crypto.randomUUID(),
+  createId: () => string = randomId,
 ) {
   pruneEntryKeys(storage, owner, today);
   const key = entryKey(owner, bookId, today);

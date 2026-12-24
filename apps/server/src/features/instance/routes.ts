@@ -75,6 +75,10 @@ export function createInstanceRoutes() {
                     description:
                       "People without an account may open wishlists by link; an admin can turn this off",
                   }),
+                  marks: z.boolean().openapi({
+                    description:
+                      "Whether the server keeps bookmarks (`/marks`); absent on older servers",
+                  }),
                 })
                 .openapi({
                   description: "Features this server supports and has enabled",
@@ -111,6 +115,7 @@ export function createInstanceRoutes() {
               buyLink: c.var.config.buyLink,
               wishlistSharing: true,
               wishlistLinks: linksEnabled(c.var.db, c.var.config.demo),
+              marks: true,
             },
             ...(c.var.config.demo && {
               demo: {

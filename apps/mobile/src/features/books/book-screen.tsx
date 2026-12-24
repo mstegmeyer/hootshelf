@@ -19,6 +19,7 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
 import { showSeriesInLibrary } from "../library/library-query.ts";
+import { BookMarks } from "../marks/book-marks.tsx";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
@@ -103,7 +104,12 @@ export function BookPage({
   const header = <BookHeader key={book.id} book={book} />;
   const files = <Files book={book} upload={ebookUpload} onLeave={onLeave} />;
   const yourReading = <YourReading book={book} onLeave={onLeave} />;
-  const household = <HouseholdReading book={book} />;
+  const household = (
+    <>
+      <HouseholdReading book={book} />
+      <BookMarks bookId={book.id} />
+    </>
+  );
   const contents = (
     <BookContents book={book} ebookUpload={ebookUpload} onLeave={onLeave} />
   );

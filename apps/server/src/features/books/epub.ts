@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { normalizeIsbn } from "@hootshelf/core";
+import { type EpubPlace, findQuote, normalizeIsbn } from "@hootshelf/core";
 import {
   DOMParser,
   type Document,
@@ -334,6 +334,103 @@ export function xpointerAt(bytes: Uint8Array, fraction: number) {
   } catch {
     return `${start}/body`;
   }
+}
+
+/**
+ * Each chapter of the reading order with its path and its body's text, as a
+ * reader's `textContent` has it; of a chapter that is not well-formed, what is
+ * left without its tags.
+ */
+function chaptersOf(epub: Epub) {
+  const manifest = new Map(
+    elements(epub.opf, ns.opf, "item").map((item) => [
+      item.getAttribute("id"),
+      item.getAttribute("href"),
+    ]),
+  );
+  return elements(epub.opf, ns.opf, "itemref").flatMap((itemref) => {
+    const href = manifest.get(itemref.getAttribute("idref"));
+    if (!href) return [];
+    let path: string;
+    try {
+      path = resolve(epub, href);
+    } catch {
+      return [];
+    }
+    const data = epub.entries.get(path)?.data;
+    if (!data) return [];
+    let body: string | null | undefined;
+    try {
+      body = parseXml(data).getElementsByTagName("body")[0]?.textContent;
+    } catch {
+      body = null;
+    }
+    const text =
+      body ?? withoutTags(strFromU8(data).replace(hiddenElements, " "));
+    return [{ path, text }];
+  });
+}
+
+const decoded = (href: string) => {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return href;
+  }
+};
+
+/**
+ * Where the places of another edition of the book are in this file, by their
+ * text: null for one that is not in it, and for all of a copy-protected file.
+ * A passage found more than once is taken by the text around it, then in the
+ * chapter it was in, then nearest to where it was in the book.
+ */
+export function findPlaces(
+  bytes: Uint8Array,
+  places: EpubPlace[],
+): (EpubPlace | null)[] {
+  const epub = open(bytes);
+  if (epub.isProtected) return places.map(() => null);
+  const chapters = chaptersOf(epub);
+  const total = chapters.reduce((sum, chapter) => sum + chapter.text.length, 0);
+  return places.map((place) => {
+    let best: {
+      score: number;
+      same: boolean;
+      distance: number;
+      at: EpubPlace;
+    } | null = null;
+    let before = 0;
+    for (const { path, text } of chapters) {
+      const found = findQuote(text, place.text);
+      if (found) {
+        const same = decoded(place.href) === path;
+        const totalProgression = (before + found.start) / total;
+        const distance = Math.abs(
+          totalProgression - (place.locations.totalProgression ?? 0),
+        );
+        if (
+          !best ||
+          found.score > best.score ||
+          (found.score === best.score &&
+            (Number(same) > Number(best.same) ||
+              (same === best.same && distance < best.distance)))
+        ) {
+          const at = {
+            ...place,
+            href: encodeURI(path),
+            locations: {
+              progression: found.start / text.length,
+              totalProgression,
+            },
+          };
+          best = { score: found.score, same, distance, at };
+        }
+      }
+      before += text.length;
+    }
+    return best?.at ?? null;
+  });
 }
 
 /** What a package document says about the book, apart from the cover. */

@@ -1,4 +1,5 @@
 import {
+  markLeadMs,
   newerPlaceWaitMs,
   opensAt,
   type SleepChoice,
@@ -68,6 +69,8 @@ export type PlayerSession = {
   atEnd: boolean;
   /** A track file is missing from the device. */
   failed: boolean;
+  /** Where "Back to where you were" leads after a jump to a bookmark, until the next move. */
+  backTo: number | null;
 };
 
 const saveEvery = 10_000;
@@ -326,6 +329,7 @@ export async function openPlayer(file: {
     sleep: null,
     atEnd: false,
     failed: false,
+    backTo: null,
   });
   const appState = AppState.addEventListener("change", (state) => {
     if (state !== "background" || !session) return;
@@ -480,11 +484,19 @@ export function seekTo(time: number) {
   } else {
     loadTrack(target, s.playing);
   }
-  update({ sleep: sleepAfterMove(s.sleep, s.line, target) });
+  update({ sleep: sleepAfterMove(s.sleep, s.line, target), backTo: null });
   lastSeek = Date.now();
   // Moved on purpose: log it now, since closing the player sheet or pausing may
   // never come, and the next timed log may be a minute away or never (paused).
   flush(s, target);
+}
+
+/** Plays a bookmarked moment from a little before it, keeping the way back. */
+export function jumpToMark(at: number) {
+  if (!session) return;
+  const from = session.backTo ?? session.time;
+  seekTo(at - markLeadMs);
+  update({ backTo: from });
 }
 
 export function skip(by: number) {

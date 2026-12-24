@@ -77,6 +77,8 @@ export type SyncState = {
   wishlistSharing: boolean;
   /** An admin lets people without an account open them by link. */
   wishlistLinks: boolean;
+  /** The server keeps bookmarks. */
+  marks: boolean;
 };
 
 const stateKey = "sync";
@@ -87,6 +89,7 @@ const unknownState: SyncState = {
   buyLink: false,
   wishlistSharing: false,
   wishlistLinks: false,
+  marks: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -285,6 +288,12 @@ function send(
         param: { bookId, id },
       });
     }
+    case "markPut": {
+      const { id, ...json } = change.intent;
+      return api.marks[":id"].$put({ param: { id }, json });
+    }
+    case "markDelete":
+      return api.marks[":id"].$delete({ param: change.intent });
     case "goal": {
       const { year, books, pages } = change.intent;
       return books === null && pages === null
@@ -427,6 +436,7 @@ async function checkInstance(
     wishlistSharing: info.capabilities.wishlistSharing === true,
     // A server with sharing but without the switch has them on.
     wishlistLinks: info.capabilities.wishlistLinks !== false,
+    marks: info.capabilities.marks ?? false,
   });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,

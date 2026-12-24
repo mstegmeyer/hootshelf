@@ -7,14 +7,21 @@ import { readerBusy, readerRequested } from "./reader-session.ts";
 export function useOpenFile() {
   const downloadThenOpen = useDownloadThenOpen();
 
-  const open = ({ bookId, fileId }: DownloadTarget) => {
+  const open = ({ bookId, fileId }: DownloadTarget, markId?: string) => {
     if (readerBusy()) return;
     readerRequested();
-    router.push({ pathname: "/read", params: { bookId, fileId } });
+    const route = {
+      pathname: "/read",
+      params: { bookId, fileId, markId },
+    } as const;
+    // From the list of bookmarks, the reader takes the list's place.
+    if (markId) router.replace(route);
+    else router.push(route);
   };
 
-  return async (file: DownloadTarget) => {
+  /** With `markId`, the reader goes on to that bookmark. */
+  return async (file: DownloadTarget, markId?: string) => {
     if (file.format === "audio") return;
-    return downloadThenOpen(file, open);
+    return downloadThenOpen(file, (target) => open(target, markId));
   };
 }

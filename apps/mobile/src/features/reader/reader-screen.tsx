@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { getBook } from "../../data/library.ts";
+import { getMark } from "../../data/marks.ts";
 import { isAtEnd } from "../../data/pages.ts";
 import { positionToOpen, savePosition } from "../../data/positions.ts";
 import { localDb } from "../../local-db.ts";
@@ -19,8 +20,10 @@ import { sendPositions } from "../reading/tracking.ts";
 import { readerColumns } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { syncWidget } from "../widget/widget.ts";
+import { PageRibbon, useReaderBookmark } from "./bookmark.tsx";
 import {
   BackTo,
+  Capsule,
   CapsuleRow,
   ReaderButton,
   ScrubPanel,
@@ -34,6 +37,7 @@ import { useReaderLook } from "./look.ts";
 import { PdfEngine, pdfCanSearch } from "./pdf-engine";
 import {
   closeReaderSession,
+  jumpInReader,
   keepReaderControls,
   openReaderSession,
   readerJumping,
@@ -41,6 +45,7 @@ import {
   readerMoved,
   readerReflowing,
   readerStartingOver,
+  readerStillJumping,
   updateReaderSession,
   useReaderSession,
 } from "./reader-session.ts";
@@ -51,11 +56,14 @@ import {
   useReaderTracking,
 } from "./tracking.tsx";
 
+const openingSettlesMs = 1000;
+
 export function ReaderScreen() {
   const { t } = useTranslation("reader");
-  const { bookId, fileId } = useLocalSearchParams<{
+  const { bookId, fileId, markId } = useLocalSearchParams<{
     bookId: string;
     fileId: string;
+    markId?: string;
   }>();
   // Read once when the reader opens: an open reader does not jump.
   // A constant to key the effect that must run only at unmount.
@@ -174,6 +182,23 @@ export function ReaderScreen() {
     };
   }, []);
 
+  const bookmark = useReaderBookmark(session, format);
+
+  // A bookmark chosen on the book's page: the reader opens where reading was
+  // and goes there, which leaves the way back.
+  const [chosen] = useState(() => markId && getMark(localDb, markId));
+  const arrived = session?.place != null;
+  useEffect(() => {
+    if (!chosen || !arrived) return;
+    // The first location can be the file's start, reported while the reader is
+    // still on its way to the saved place: a jump made then gets lost on iOS.
+    const timer = setTimeout(
+      () => jumpInReader({ locator: chosen.locator }),
+      openingSettlesMs,
+    );
+    return () => clearTimeout(timer);
+  }, [chosen, arrived]);
+
   const closeButton = (
     <ReaderButton
       label={t("close")}
@@ -216,6 +241,7 @@ export function ReaderScreen() {
           onRestoring={readerJumping}
           onStartingOver={readerStartingOver}
           onReturning={readerReflowing}
+          onLandingAgain={readerStillJumping}
           onMove={(place) => {
             const { save, turned } = readerMoved(place);
             if (save) {
@@ -227,6 +253,7 @@ export function ReaderScreen() {
             if (turned)
               logTurn(bookId, pageCount, place.fraction, filePages.current);
           }}
+          onPage={(shown) => updateReaderSession({ shown })}
           onVisibleRange={(range) =>
             updateReaderSession({ range, atEnd: isAtEnd(range) })
           }
@@ -253,7 +280,9 @@ export function ReaderScreen() {
           pointerEvents="box-none"
         >
           <TopBar title={title} palette={palette} onClose={() => router.back()}>
-            {(format !== "pdf" || (session?.chapters.length ?? 0) > 0) && (
+            {(format !== "pdf" ||
+              bookmark.offered ||
+              (session?.chapters.length ?? 0) > 0) && (
               <ReaderButton
                 label={t("contents")}
                 palette={palette}
@@ -279,14 +308,26 @@ export function ReaderScreen() {
             )}
             {!reading && <StartMenuButton palette={palette} />}
           </TopBar>
-          {session && <ScrubPanel session={session} palette={palette} />}
+          {session && (
+            <ScrubPanel
+              session={session}
+              palette={palette}
+              bookmark={bookmark.button}
+            />
+          )}
         </Animated.View>
       )}
       {session && !controlsShown && (
         <ReaderFooter session={session} palette={palette} />
       )}
+      {!controlsShown && bookmark.button?.marked && (
+        <PageRibbon color={palette.accent} />
+      )}
       {session && (
         <CapsuleRow session={session}>
+          {bookmark.notice && (
+            <Capsule {...bookmark.notice} palette={palette} />
+          )}
           <BackTo session={session} palette={palette} />
           <FinishOffer palette={palette} />
         </CapsuleRow>

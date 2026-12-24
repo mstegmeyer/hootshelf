@@ -14,3 +14,4 @@ overrides:
 
 patchedDependencies:
   react-native-readium@5.3.0: patches/react-native-readium@5.3.0.patch
+  react-native-screens@4.31.0: patches/react-native-screens@4.31.0.patch

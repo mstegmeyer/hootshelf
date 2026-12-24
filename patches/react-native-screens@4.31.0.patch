@@ -1,0 +1,18 @@
+diff --git a/ios/RNSScreenWindowTraits.mm b/ios/RNSScreenWindowTraits.mm
+index 6e96bd338c64e69afaa1a1f8fe00ef8c395cb1f7..98b9019d8a0513f6bd5e8bf1eeb37a6faf55938f 100644
+--- a/ios/RNSScreenWindowTraits.mm
++++ b/ios/RNSScreenWindowTraits.mm
+@@ -25,7 +25,12 @@
+ #if !TARGET_OS_TV && !TARGET_OS_VISION
+   [UIView animateWithDuration:0.4
+                    animations:^{ // duration based on "Programming iOS 13" p. 311 implementation
+-                     [RCTKeyWindow().rootViewController setNeedsStatusBarAppearanceUpdate];
++                     // Hootshelf: after a sheet over a full screen modal is swiped away, asking the root alone
++                     // no longer reaches that modal, and the status bar stays as it was.
++                     for (UIViewController *controller = RCTKeyWindow().rootViewController; controller != nil;
++                          controller = controller.presentedViewController) {
++                       [controller setNeedsStatusBarAppearanceUpdate];
++                     }
+                    }];
+ #endif
+ }

@@ -28,7 +28,7 @@ import {
 import { hitMarks } from "../../data/search-mark.ts";
 import { arrivedAt, relaidOut, startAnchor } from "./anchor.ts";
 import type { EngineProps, HitPage, Look, Target } from "./engine-types.ts";
-import { onCenterTap, onVisibleRange } from "./reader-support";
+import { onCenterTap, onPage, onVisibleRange } from "./reader-support";
 
 function parseLocator(json: string): Locator | null {
   try {
@@ -152,31 +152,71 @@ export function ReaderEngine(props: EngineProps) {
     const ranges = onVisibleRange((range) =>
       latest.current.onVisibleRange(range),
     );
+    const pages = onPage((page) => latest.current.onPage?.(page));
     return () => {
+      pages.remove();
       taps.remove();
       ranges.remove();
     };
   }, []);
 
-  const goTo = useCallback((target: Target) => {
-    if ("locator" in target) {
-      const locator = parseLocator(target.locator);
-      if (locator) view.current?.goTo(locator);
-    } else if ("fraction" in target) {
-      const position =
-        positions.current[positionAt(marks.current, target.fraction)];
-      const place = position && {
-        ...position,
-        locations: {
-          ...position.locations,
-          progression: progressionAt(marks.current, target.fraction),
-        },
-      };
-      if (place) view.current?.goTo(place);
-    } else {
-      view.current?.goTo({ href: target.href, type: "application/xhtml+xml" });
-    }
+  // A jump into another file can land elsewhere in it (Readium Kotlin at its
+  // end when going back, Readium Swift now and then), so once that file shows
+  // the reader goes there again. No event follows where it already was right.
+  const shown = useRef<string | null>(null);
+  const landing = useRef<{
+    target: Locator;
+    held?: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  const forgetLanding = useCallback(() => {
+    clearTimeout(landing.current?.held);
+    landing.current = null;
   }, []);
+  useEffect(() => forgetLanding, [forgetLanding]);
+
+  const report = (locator: Locator) => {
+    const fraction = locator.locations?.totalProgression;
+    if (fraction === undefined) return;
+    latest.current.onMove({
+      locator: JSON.stringify(locator),
+      href: locator.href,
+      fraction,
+    });
+  };
+
+  const goTo = useCallback(
+    (target: Target) => {
+      forgetLanding();
+      // Where the person goes now is not the opening's arrival.
+      opening.current = null;
+      if ("locator" in target) {
+        const locator = parseLocator(target.locator);
+        if (locator) {
+          if (locator.href !== shown.current) {
+            landing.current = { target: locator };
+          }
+          view.current?.goTo(locator);
+        }
+      } else if ("fraction" in target) {
+        const position =
+          positions.current[positionAt(marks.current, target.fraction)];
+        const place = position && {
+          ...position,
+          locations: {
+            ...position.locations,
+            progression: progressionAt(marks.current, target.fraction),
+          },
+        };
+        if (place) view.current?.goTo(place);
+      } else {
+        view.current?.goTo({
+          href: target.href,
+          type: "application/xhtml+xml",
+        });
+      }
+    },
+    [forgetLanding],
+  );
 
   useImperativeHandle(
     props.ref,
@@ -238,9 +278,9 @@ export function ReaderEngine(props: EngineProps) {
       }}
       onLocationChange={(locator) => {
         if (mounts !== current.current) return;
-        const report = openingReport(opening.current, locator);
-        opening.current = report.opening;
-        if (report.replacesStart) latest.current.onStartingOver();
+        const opened = openingReport(opening.current, locator);
+        opening.current = opened.opening;
+        if (opened.replacesStart) latest.current.onStartingOver();
         const arrival = arrivedAt(anchor.current, locator, Date.now());
         anchor.current = arrival.anchor;
         if (arrival.returnTo) {
@@ -248,13 +288,21 @@ export function ReaderEngine(props: EngineProps) {
           view.current?.goTo(arrival.returnTo);
           return;
         }
-        const fraction = locator.locations?.totalProgression;
-        if (fraction === undefined) return;
-        latest.current.onMove({
-          locator: JSON.stringify(locator),
-          href: locator.href,
-          fraction,
-        });
+        shown.current = locator.href;
+        const jump = landing.current;
+        if (jump && jump.target.href === locator.href) {
+          if (!jump.held) {
+            jump.held = setTimeout(() => {
+              landing.current = null;
+              report(locator);
+            }, 1000);
+            latest.current.onLandingAgain?.();
+            view.current?.goTo(jump.target);
+            return;
+          }
+          forgetLanding();
+        }
+        report(locator);
       }}
       onPublicationError={() => latest.current.onError()}
     />

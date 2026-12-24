@@ -18,8 +18,11 @@ export function Field({
   required = false,
   disabled = false,
   ref,
+  ink,
   ...input
 }: TextInputProps & {
+  /** The label's colour over a ground that is not the app's. */
+  ink?: string;
   label: string;
   hint?: string;
   required?: boolean;
@@ -32,7 +35,7 @@ export function Field({
   const requiredText = t("form.required");
   return (
     <View style={[styles.field, disabled && styles.disabled]}>
-      <Text style={styles.label}>
+      <Text style={[styles.label, ink !== undefined && { color: ink }]}>
         {label}
         {required && (
           <Text style={styles.requiredMark}>{` ${requiredText}`}</Text>

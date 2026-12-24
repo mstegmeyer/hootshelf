@@ -61,6 +61,8 @@ export function waitingIds(db: LocalDb) {
       case "pageCount":
       case "remove":
       case "goal":
+      case "markPut":
+      case "markDelete":
         break;
       case "lend":
       case "return":
@@ -136,6 +138,12 @@ type Attempt =
       page: number | null;
       time: number | null;
       date: string;
+    }
+  | {
+      kind: "markPut" | "markDelete";
+      page: number | null;
+      time: number | null;
+      note: string | null;
     };
 
 /** A change the server refused, as the "Not sent" list shows it. */
@@ -221,6 +229,14 @@ function attemptOf(change: Change): Attempt {
         page: change.refs.page,
         time: change.refs.time,
         date: change.refs.date,
+      };
+    case "markPut":
+    case "markDelete":
+      return {
+        kind: change.kind,
+        page: change.refs.page,
+        time: change.refs.time,
+        note: change.refs.note,
       };
   }
 }

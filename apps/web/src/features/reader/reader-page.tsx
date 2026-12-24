@@ -1,14 +1,20 @@
 import {
   type Chapter,
+  certainChapterAt,
   chapterAtFraction,
+  isOnPage,
+  markPlace,
   pageAt,
+  pageQuote,
   percentAt,
+  type Quote,
   startFractionFromProgress,
   todayIso,
 } from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   List,
@@ -21,10 +27,16 @@ import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
+import { Segmented } from "../../components/ui/segmented";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
+import { MarkList } from "../marks/mark-list";
+import type { Mark } from "../marks/marks";
+import { NoteDialog } from "../marks/note-dialog";
+import { marksQuery } from "../marks/queries";
+import { useMarkActions } from "../marks/use-mark-actions";
 import { myReadingQuery, refreshReading } from "../reading/queries";
 import {
   entryIdFor,
@@ -59,10 +71,29 @@ const lasting = { init: { keepalive: true } };
 
 type Panel = "contents" | "appearance" | null;
 
+/** A page as the reader can go back to it. */
+type Spot = {
+  href: string;
+  quote: Quote;
+  progression: number;
+  start: number;
+};
+
+const noQuote: Quote = { before: "", highlight: "", after: "" };
+
+const spotOf = (place: ReaderPlace): Spot => ({
+  href: place.href,
+  quote: pageQuote(place.text, place.from, place.to)?.quote ?? noQuote,
+  progression: place.progression,
+  start: place.start,
+});
+
 export function ReaderPage() {
-  const { t } = useTranslation(["reader", "common"]);
+  const { t } = useTranslation(["reader", "common", "marks"]);
   const { fileId } = useParams({ from: "/_app/read/$fileId" });
-  const { fromStart } = useSearch({ from: "/_app/read/$fileId" });
+  const { fromStart, mark: openMark } = useSearch({
+    from: "/_app/read/$fileId",
+  });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -93,6 +124,15 @@ export function ReaderPage() {
   });
 
   useDocumentTitle(infoQuery.data?.title);
+
+  const marks = useQuery({
+    ...marksQuery(bookId ?? ""),
+    enabled: Boolean(bookId),
+  });
+  const epubMarks = (marks.data ?? []).filter((m) => m.format === "epub");
+  const [noted, setNoted] = useState<Mark | null>(null);
+  const markActions = useMarkActions(setNoted);
+  const [tab, setTab] = useState<"contents" | "bookmarks">("contents");
 
   const [settings, setSettings] = useState<ReaderSettings>(() =>
     parseReaderSettings(
@@ -241,9 +281,23 @@ export function ReaderPage() {
     };
   }, [flushPosition, flushProgress]);
 
+  // Where "Back to page" leads after a jump, until the next page turn.
+  const [back, setBack] = useState<Spot | null>(null);
+  const landed = useRef<number | null>(null);
+  const shownStart = useRef<number | null>(null);
+
   const handleRelocate = useCallback(
     (next: ReaderPlace) => {
       setPlace(next);
+      shownStart.current = next.start;
+      if (
+        next.moved &&
+        landed.current !== null &&
+        next.start !== landed.current
+      ) {
+        landed.current = null;
+        setBack(null);
+      }
       // The beginning replaces the old place, or a reload would reopen there.
       if (!next.moved && !startsOver.current) return;
       startsOver.current = false;
@@ -273,6 +327,55 @@ export function ReaderPage() {
     },
     [flushPosition, flushProgress],
   );
+
+  const jump = useCallback(
+    async (go: (engine: FoliateHandle) => Promise<void>) => {
+      const engine = engineRef.current;
+      if (!engine || !place) return;
+      const from = back ?? spotOf(place);
+      landed.current = null;
+      await go(engine);
+      landed.current = shownStart.current;
+      // Nothing to lead back to from the page it would lead to.
+      setBack(shownStart.current === from.start ? null : from);
+    },
+    [place, back],
+  );
+
+  const jumpToMark = useCallback(
+    (mark: Mark) => {
+      const at = markPlace(mark);
+      if (at?.format !== "epub") return;
+      void jump((engine) =>
+        engine.goToPlace(at.href, at.text, at.locations.progression),
+      );
+    },
+    [jump],
+  );
+
+  const returnToSpot = async () => {
+    if (!back) return;
+    landed.current = null;
+    setBack(null);
+    await engineRef.current?.goToPlace(back.href, back.quote, back.progression);
+  };
+
+  // A bookmark chosen on the book's page: the reader opens where reading was
+  // and goes there, which leaves the way back.
+  const marked = marks.data?.find((mark) => mark.id === openMark);
+  const jumpedTo = useRef<string | null>(null);
+  useEffect(() => {
+    // The jump turns the page before the address has lost the mark.
+    if (!marked || !place || jumpedTo.current === marked.id) return;
+    jumpedTo.current = marked.id;
+    jumpToMark(marked);
+    void navigate({
+      to: "/read/$fileId",
+      params: { fileId },
+      search: {},
+      replace: true,
+    });
+  }, [marked, place, jumpToMark, navigate, fileId]);
 
   const goBack = () => {
     flushPosition(true);
@@ -392,6 +495,30 @@ export function ReaderPage() {
   const activeChapter =
     activeChapterIndex !== null ? chapters[activeChapterIndex] : null;
 
+  const bookmarked = place && epubMarks.find((mark) => isOnPage(mark, place));
+
+  const toggleBookmark = () => {
+    if (!place || !bookId) return;
+    if (bookmarked) return markActions.remove(bookmarked);
+    const spot = spotOf(place);
+    markActions.add({
+      bookId,
+      format: "epub",
+      locator: JSON.stringify({
+        href: spot.href,
+        type: "application/xhtml+xml",
+        title: certainChapterAt(chapters, place.start),
+        locations: {
+          progression: spot.progression,
+          totalProgression: spot.start,
+        },
+        text: spot.quote,
+      }),
+      time: null,
+      duration: null,
+    });
+  };
+
   const progressLabel =
     place === null
       ? ""
@@ -433,6 +560,25 @@ export function ReaderPage() {
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
+            onClick={toggleBookmark}
+            disabled={!place || !marks.data}
+            aria-pressed={Boolean(bookmarked)}
+            aria-label={
+              bookmarked ? t("marks:removeBookmark") : t("marks:bookmarkPage")
+            }
+            title={
+              bookmarked ? t("marks:removeBookmark") : t("marks:bookmarkPage")
+            }
+            className="flex size-9 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-75"
+          >
+            <Bookmark
+              aria-hidden
+              size={20}
+              fill={bookmarked ? "currentColor" : "none"}
+            />
+          </button>
+          <button
+            type="button"
             onClick={() => setPanel("contents")}
             aria-label={t("contents")}
             title={t("contents")}
@@ -472,7 +618,9 @@ export function ReaderPage() {
               start={savedPosition}
               fallbackFraction={fallbackFraction}
               settings={settings}
-              controlsBlocked={panel !== null || question.asked !== null}
+              controlsBlocked={
+                panel !== null || noted !== null || question.asked !== null
+              }
               onReady={({ chapters: toc }) => setChapters(toc)}
               onRelocate={handleRelocate}
               onError={() => setEngineFailed(true)}
@@ -489,6 +637,23 @@ export function ReaderPage() {
         >
           <ChevronRight aria-hidden size={24} />
         </button>
+
+        {back && (
+          <button
+            type="button"
+            onClick={() => void returnToSpot()}
+            className="-translate-x-1/2 absolute bottom-3 left-1/2 z-20 h-9 cursor-pointer whitespace-nowrap rounded-full border px-4 font-medium text-sm shadow-lg"
+            style={{
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              color: palette.ink,
+            }}
+          >
+            {pageCount !== null && pageCount > 0
+              ? t("backToPage", { page: pageAt(back.start, pageCount) })
+              : t("backToPercent", { percent: percentAt(back.start) })}
+          </button>
+        )}
       </div>
 
       {/* Footer */}
@@ -515,7 +680,46 @@ export function ReaderPage() {
           title={t("contents")}
           className="max-h-[80dvh] flex flex-col"
         >
-          {chapters.length === 0 ? (
+          <Segmented
+            kind="switch"
+            label={t("contents")}
+            items={[
+              { value: "contents", label: t("contents") },
+              { value: "bookmarks", label: t("marks:bookmarks") },
+            ]}
+            value={tab}
+            onChange={setTab}
+            className="flex shrink-0"
+            itemClassName="h-9 flex-1 text-sm"
+          />
+          {tab === "bookmarks" ? (
+            <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
+              {marks.isError && !marks.data ? (
+                <QueryError
+                  error={marks.error}
+                  onRetry={() => void marks.refetch()}
+                />
+              ) : epubMarks.length === 0 ? (
+                <div className="flex flex-col gap-1 py-4 text-center">
+                  <p className="font-semibold text-sm">{t("marks:empty")}</p>
+                  <p className="text-ink-muted text-sm">
+                    {t("marks:emptyReading")}
+                  </p>
+                </div>
+              ) : (
+                <MarkList
+                  marks={epubMarks}
+                  pageCount={pageCount}
+                  onJump={(mark) => () => {
+                    jumpToMark(mark);
+                    setPanel(null);
+                  }}
+                  onEdit={setNoted}
+                  onRemove={markActions.remove}
+                />
+              )}
+            </div>
+          ) : chapters.length === 0 ? (
             <p className="text-ink-muted text-sm">{t("noContents")}</p>
           ) : (
             <nav
@@ -531,7 +735,7 @@ export function ReaderPage() {
                     key={`${chapter.href}-${index}`}
                     type="button"
                     onClick={() => {
-                      engineRef.current?.goToHref(chapter.href);
+                      void jump((engine) => engine.goToHref(chapter.href));
                       setPanel(null);
                     }}
                     style={{ paddingLeft: `${12 + chapter.depth * 16}px` }}
@@ -661,6 +865,11 @@ export function ReaderPage() {
         </DialogContent>
       </Dialog>
 
+      <NoteDialog
+        mark={noted}
+        onClose={() => setNoted(null)}
+        onSave={(mark) => void markActions.put(mark)}
+      />
       <ReadQuestion question={question} onAnswer={answerQuestion} />
     </div>
   );

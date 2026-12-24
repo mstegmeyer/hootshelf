@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  certainChapterAt,
   chapterAtFraction,
   isAtEnd,
   mapContents,
@@ -187,4 +188,20 @@ test("derives a start fraction from logged page progress", () => {
   expect(startFractionFromProgress(1, 200)).toBeNull();
   expect(startFractionFromProgress(200, 200)).toBeNull();
   expect(startFractionFromProgress(51, 200)).toBeCloseTo(0.25);
+});
+
+test("names a chapter only when its file holds no other contents entry", () => {
+  const chapters = mapContents(
+    [
+      { href: "one.html", title: "One" },
+      { href: "rest.html#two", title: "Two" },
+      { href: "rest.html#three", title: "Three" },
+    ],
+    [
+      { href: "one.html", fraction: 0 },
+      { href: "rest.html", fraction: 0.5 },
+    ],
+  );
+  expect(certainChapterAt(chapters, 0.2)).toBe("One");
+  expect(certainChapterAt(chapters, 0.7)).toBeUndefined();
 });

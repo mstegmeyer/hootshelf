@@ -1,10 +1,12 @@
 import {
   type Chapter,
   mapContents,
+  normalizeHref,
   type PositionMark,
   type TocLink,
-  withoutFragment,
 } from "@hootshelf/core";
+
+export { normalizeHref };
 
 /**
  * A Readium locator as exchanged with the phone apps (without `text`, matching
@@ -35,16 +37,6 @@ export type StartLocation =
 
 const clamp01 = (value: number) =>
   Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
-
-/** Strips any leading slash and fragment so Readium and foliate-js hrefs compare equal. */
-export function normalizeHref(href: string): string {
-  const withoutFrag = withoutFragment(href).replace(/^\/+/, "");
-  try {
-    return decodeURIComponent(withoutFrag);
-  } catch {
-    return withoutFrag;
-  }
-}
 
 export function parseReadiumLocator(json: string): ReadiumLocator | null {
   let parsed: unknown;

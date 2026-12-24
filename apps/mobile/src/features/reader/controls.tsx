@@ -24,6 +24,7 @@ import { largeTextScale, readableColumn } from "../shell/layout.ts";
 import type { Palette } from "../shell/palette.ts";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
+import { useSyncState } from "../sync/refresh.ts";
 import { footerBottom, sideMargin } from "./footer-bottom.ts";
 import { jumpInReader, type ReaderSession } from "./reader-session.ts";
 
@@ -85,11 +86,14 @@ function Glass({
 export function ScrubPanel({
   session,
   palette,
+  bookmark,
 }: {
   session: ReaderSession;
   palette: Palette;
+  /** The button that bookmarks the page, where the server keeps bookmarks. */
+  bookmark?: { marked: boolean; disabled: boolean; onPress(): void } | null;
 }) {
-  const { t } = useTranslation("reader");
+  const { t } = useTranslation(["reader", "marks"]);
   const { number } = useFormat();
   const insets = useSafeAreaInsets();
   const [dragged, setDragged] = useState<number | null>(null);
@@ -161,21 +165,41 @@ export function ScrubPanel({
             giveUp.current = setTimeout(() => setDragged(null), 2000);
           }}
         />
-        {pageCount !== null && (
-          <View style={styles.scrubRow}>
-            <Text style={[styles.small, { color: palette.muted }]}>
-              {t("pageLine", {
-                page: number(pageAt(f, pageCount)),
-                count: number(pageCount),
-              })}
-            </Text>
-            {left !== null && (
-              <Text style={[styles.small, { color: palette.muted }]}>
-                {t("leftInChapter", { count: left, formatted: number(left) })}
-              </Text>
+        <View style={styles.scrubFoot}>
+          <View style={styles.scrubPages}>
+            {pageCount !== null && (
+              <View style={styles.scrubRow}>
+                <Text style={[styles.small, { color: palette.muted }]}>
+                  {t("pageLine", {
+                    page: number(pageAt(f, pageCount)),
+                    count: number(pageCount),
+                  })}
+                </Text>
+                {left !== null && (
+                  <Text style={[styles.small, { color: palette.muted }]}>
+                    {t("leftInChapter", {
+                      count: left,
+                      formatted: number(left),
+                    })}
+                  </Text>
+                )}
+              </View>
             )}
           </View>
-        )}
+          {bookmark && (
+            <ReaderButton
+              label={
+                bookmark.marked
+                  ? t("marks:removeBookmark")
+                  : t("marks:bookmarkPage")
+              }
+              palette={palette}
+              symbol={bookmark.marked ? "bookmark.fill" : "bookmark"}
+              disabled={bookmark.disabled}
+              onPress={bookmark.onPress}
+            />
+          )}
+        </View>
       </Glass>
     </View>
   );
@@ -237,8 +261,10 @@ export function CapsuleRow({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  // The bookmark button makes the scrub panel taller.
+  const panel = scrubPanelHeight + (useSyncState().marks ? 24 : 0);
   const bottom = session.controlsShown
-    ? insets.bottom + 8 + scrubPanelHeight + 12
+    ? insets.bottom + 8 + panel + 12
     : footerBottom(insets.bottom) + 32;
   return (
     <View style={[styles.backWrap, { bottom }]} pointerEvents="box-none">
@@ -254,10 +280,12 @@ export function ReaderButton({
   onPress,
   symbol,
   text,
+  disabled,
 }: {
   label: string;
   palette: Palette;
   onPress(): void;
+  disabled?: boolean;
   symbol?: SymbolName;
   text?: string;
 }) {
@@ -265,8 +293,13 @@ export function ReaderButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.button,
+        (pressed || disabled) && styles.pressed,
+      ]}
     >
       {symbol ? (
         <PlatformSymbol
@@ -396,6 +429,8 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     columnGap: 12,
   },
+  scrubFoot: { flexDirection: "row", alignItems: "center", gap: 8 },
+  scrubPages: { flex: 1 },
   chapter: { flex: 1, fontSize: 15, fontWeight: "600" },
   small: { fontSize: 13, fontVariant: ["tabular-nums"] },
   backWrap: {

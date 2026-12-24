@@ -12,8 +12,9 @@ import {
   type Ranges,
   reflowed,
   startMoves,
+  stillJumping,
 } from "./moves.ts";
-import type { VisibleRange } from "./reader-support";
+import type { ShownText, VisibleRange } from "./reader-support";
 import { createSearchStore, type ReaderSearch } from "./search-store.ts";
 
 export type { ReaderSearch };
@@ -27,6 +28,8 @@ export type ReaderSession = {
   columns: 1 | 2;
   chapters: Chapter[];
   place: Place | null;
+  /** The text of the page shown (EPUB), for bookmarks. */
+  shown: ShownText | null;
   range: VisibleRange | null;
   atEnd: boolean;
   backTo: Place | null;
@@ -101,6 +104,7 @@ export function openReaderSession(
     ...base,
     chapters: [],
     place: null,
+    shown: null,
     range: null,
     atEnd: false,
     backTo: null,
@@ -139,7 +143,13 @@ export function readerMoved(place: Place): { save: boolean; turned: boolean } {
   // A reader still on screen after its session ended keeps nothing.
   if (identity === null) return { save: false, turned: false };
   const far = moves.last !== null && farMove(place.fraction, ranges);
-  const result = moved(moves, place, Date.now(), far);
+  const result = moved(
+    moves,
+    place,
+    Date.now(),
+    far,
+    (a, b) => Math.abs(a.fraction - b.fraction) < 1e-6,
+  );
   moves = result.moves;
   updateReaderSession({
     place,
@@ -158,6 +168,11 @@ export function readerJumping() {
 /** The reader is about to arrive somewhere the person did not turn to, with the way back kept (a link in a PDF). */
 export function readerLinking() {
   moves = jumped(moves, true, Date.now());
+}
+
+/** The engine goes to a jump's place a second time, see `stillJumping`. */
+export function readerStillJumping() {
+  moves = stillJumping(moves, Date.now());
 }
 
 /** The text is about to relay out (text size, typeface or room changed): the locations it reports for a moment are not page turns. */

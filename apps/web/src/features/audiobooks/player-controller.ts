@@ -1,6 +1,7 @@
 import {
   type Timeline as CoreTimeline,
   chapterAt,
+  markLeadMs,
   newerPlaceWaitMs,
   opensAt,
   parseOpenPlayer,
@@ -47,6 +48,8 @@ export type PlayerState = {
   failed: boolean;
   /** The sleep timer that will pause the audio, if one runs. */
   sleep: SleepTimer;
+  /** Where the person was before a jump to a bookmark, until the next move. */
+  backTo: number | null;
 };
 
 type AudioElement = Pick<
@@ -117,6 +120,7 @@ export function createPlayer({
     rate: storedRate(storage),
     failed: false,
     sleep: null,
+    backTo: null,
   });
   /** The place on the book's line, in milliseconds; apart from the state because it changes all the time. */
   const time = createStore(0);
@@ -303,6 +307,7 @@ export function createPlayer({
     const { line } = loaded;
     asking = null;
     untouched = false;
+    update({ backTo: null });
     const place = Math.round(Math.min(Math.max(target, 0), line.duration));
     const atEnd = place >= line.duration;
     setSleepTimer(sleepAfterMove(sleep, line, place));
@@ -314,6 +319,13 @@ export function createPlayer({
       setPlaying(false);
     }
     if (options?.save !== false) void savePlace(place);
+  };
+
+  /** Goes a little before a bookmark's moment. */
+  const jumpToMark = (at: number) => {
+    const from = state.get().backTo ?? time.get();
+    seek(at - markLeadMs);
+    update({ backTo: from });
   };
 
   /** Plays on, from a newer place when the person listened on elsewhere since. */
@@ -374,7 +386,7 @@ export function createPlayer({
     storage.removeItem(openKey);
     stopAudio();
     setSleepTimer(null);
-    update({ loaded: null, failed: false });
+    update({ loaded: null, failed: false, backTo: null });
     setPlaying(false);
     setTime(0);
     return flushed;
@@ -425,7 +437,7 @@ export function createPlayer({
     lastLogged = null;
     setSleepTimer(null);
     untouched = !autoplay;
-    update({ loaded: { book, fileId, line }, failed: false });
+    update({ loaded: { book, fileId, line }, failed: false, backTo: null });
     setTime(start);
     const { index, offset } = trackAt(line, start);
     goTo(index, offset, autoplay);
@@ -585,6 +597,7 @@ export function createPlayer({
     pause,
     toggle: () => (state.get().isPlaying ? pause() : play()),
     seek,
+    jumpToMark,
     save,
     skip: (ms: number) => seek(time.get() + ms),
     jumpToChapter: (index: number) =>
