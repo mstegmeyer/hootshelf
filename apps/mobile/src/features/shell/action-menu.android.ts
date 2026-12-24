@@ -7,4 +7,12 @@ export const showActionMenu: typeof showSystemActionMenu = ({
   message,
   actions,
   onCancel,
-}) => presentMenu({ title, message, items: actions, onCancel });
+}) =>
+  presentMenu({
+    title,
+    message,
+    items: actions.map((action) =>
+      action.checked ? { ...action, icon: "check" } : action,
+    ),
+    onCancel,
+  });
