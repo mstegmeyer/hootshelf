@@ -20,7 +20,11 @@ import {
   progressionAt,
   startTarget,
 } from "../../data/pages.ts";
-import { reopensAtPlace } from "../../data/restore.ts";
+import {
+  type Opening,
+  openingReport,
+  reopensAtPlace,
+} from "../../data/restore.ts";
 import { hitMarks } from "../../data/search-mark.ts";
 import { arrivedAt, relaidOut, startAnchor } from "./anchor.ts";
 import type { EngineProps, HitPage, Look, Target } from "./engine-types.ts";
@@ -114,8 +118,15 @@ export function ReaderEngine(props: EngineProps) {
       : null;
     return { url: props.uri, ...(initialLocation && { initialLocation }) };
   });
+  const opening = useRef<Opening | null>(
+    file.initialLocation
+      ? { at: file.initialLocation, startShown: false }
+      : null,
+  );
   // Bumped to mount the view again, see reopensAtPlace.
   const [mounts, setMounts] = useState(0);
+  // The view in charge: what a replaced one still reports is dropped.
+  const current = useRef(0);
   const reopened = useRef(false);
   const preferences = useMemo(() => preferencesFor(props.look), [props.look]);
   const decorations = useMemo(
@@ -199,54 +210,37 @@ export function ReaderEngine(props: EngineProps) {
           chapters: mapContents(publication.tableOfContents, marks.current),
           pages: null,
         });
-        if (reopened.current) {
-          // The reopened view's first location ends the jump begun before it.
-          latest.current.onRestoring();
-          return;
-        }
-        const opening = latest.current.start;
-        if (!opening) return;
+        const start = latest.current.start;
+        if (reopened.current || !start) return;
         const target = startTarget(
           {
-            href: parseLocator(opening.locator)?.href ?? null,
-            fraction: opening.fraction,
+            href: parseLocator(start.locator)?.href ?? null,
+            fraction: start.fraction,
           },
           marks.current,
         );
         if (target === "locator") return;
-        const progression = progressionAt(marks.current, opening.fraction);
-        // Android: Readium Kotlin reports no more locations after an unknown
-        // initial href, so the book is opened again at the place instead of
-        // going there (iOS does).
-        const reopenAt = positions.current[target];
-        if (
-          reopenAt &&
-          reopensAtPlace(process.env.EXPO_OS, target, reopened.current)
-        ) {
-          reopened.current = true;
-          latest.current.onRestoring();
-          setFile({
-            url: props.uri,
-            initialLocation: {
-              ...reopenAt,
-              locations: { ...reopenAt.locations, progression },
-            },
-          });
-          setMounts((count) => count + 1);
-          return;
-        }
-        // The book opens at its start anyway, and a goTo to where it already
-        // is posts no location event to end the jump.
-        if (target === 0 && progression === 0) return;
         const position = positions.current[target];
-        if (!position) return;
-        latest.current.onRestoring();
-        view.current?.goTo({
+        if (!position || !reopensAtPlace(target, reopened.current)) return;
+        reopened.current = true;
+        latest.current.onStartingOver();
+        current.current += 1;
+        const initialLocation = {
           ...position,
-          locations: { ...position.locations, progression },
-        });
+          locations: {
+            ...position.locations,
+            progression: progressionAt(marks.current, start.fraction),
+          },
+        };
+        opening.current = { at: initialLocation, startShown: false };
+        setFile({ url: props.uri, initialLocation });
+        setMounts(current.current);
       }}
       onLocationChange={(locator) => {
+        if (mounts !== current.current) return;
+        const report = openingReport(opening.current, locator);
+        opening.current = report.opening;
+        if (report.replacesStart) latest.current.onStartingOver();
         const arrival = arrivedAt(anchor.current, locator, Date.now());
         anchor.current = arrival.anchor;
         if (arrival.returnTo) {
