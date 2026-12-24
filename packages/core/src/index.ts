@@ -43,6 +43,13 @@ export {
   plannedCount,
 } from "./goal.ts";
 export {
+  type HighlightColour,
+  highlightColours,
+  highlightTints,
+  marksMarkdown,
+  planHighlight,
+} from "./highlights.ts";
+export {
   extractIsbn,
   extractIsbns,
   isbn10Of,

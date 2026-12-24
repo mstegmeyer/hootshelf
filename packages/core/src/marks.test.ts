@@ -209,6 +209,23 @@ describe("isOnPage", () => {
 });
 
 describe("sortMarks", () => {
+  it("orders passages of one page by where they are in the chapter", () => {
+    const passage = (id: string, progression: number) => ({
+      id,
+      format: "epub",
+      time: null,
+      found: true,
+      locator: JSON.stringify({
+        href: "a",
+        type: "application/xhtml+xml",
+        locations: { progression, totalProgression: 0.5 },
+        text: { before: "", highlight: id, after: "" },
+      }),
+    });
+    const { found } = sortMarks([passage("b", 0.6), passage("a", 0.4)]);
+    expect(found.map((mark) => mark.id)).toEqual(["a", "b"]);
+  });
+
   it("lists them as they come in the book, lost ones apart", () => {
     const late = epub("b", "late", 0.9);
     const early = epub("a", "early", 0.1);

@@ -248,20 +248,30 @@ export function isOnPage(mark: StoredMark, page: PageText) {
 
 const formats = ["epub", "audio", "pdf"];
 
+// Passages on one page share its `totalProgression`, so that the place in the
+// chapter decides between them.
 function position(mark: StoredMark) {
   const place = markPlace(mark);
-  if (place?.format === "epub") return place.locations.totalProgression ?? 0;
-  if (place?.format === "pdf") return place.index;
-  return mark.time ?? 0;
+  if (place?.format === "epub") {
+    const { totalProgression = 0, progression } = place.locations;
+    return [totalProgression, progression] as const;
+  }
+  if (place?.format === "pdf") return [place.index, 0] as const;
+  return [mark.time ?? 0, 0] as const;
+}
+
+function inBook(a: StoredMark, b: StoredMark) {
+  const [first, second] = [position(a), position(b)];
+  return (
+    formats.indexOf(a.format) - formats.indexOf(b.format) ||
+    first[0] - second[0] ||
+    first[1] - second[1]
+  );
 }
 
 /** The marks as they come in the book; those a new file does not have apart. */
 export function sortMarks<Mark extends StoredMark>(marks: readonly Mark[]) {
-  const sorted = [...marks].sort(
-    (a, b) =>
-      formats.indexOf(a.format) - formats.indexOf(b.format) ||
-      position(a) - position(b),
-  );
+  const sorted = [...marks].sort(inBook);
   return {
     found: sorted.filter((mark) => mark.found),
     earlier: sorted.filter((mark) => !mark.found),
