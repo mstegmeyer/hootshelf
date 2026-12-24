@@ -1,15 +1,13 @@
 import { normalizeIsbn } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
-import { type BarcodeScanningResult, CameraView } from "expo-camera";
 import { ImpactFeedbackStyle, impactAsync } from "expo-haptics";
-import { router, useIsFocused } from "expo-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { router } from "expo-router";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -17,7 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { bookIdForIsbn, toAddCount } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { lookupIsbn, useAddBook } from "../books/add-book-flow.ts";
 import {
@@ -26,19 +24,22 @@ import {
   startSession,
   useAdded,
 } from "../books/added.ts";
-import { useCameraAccess } from "../camera/use-camera-access.ts";
 import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { AlertText, useAnnounce } from "../shell/announce.tsx";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { Problem } from "../shell/problem.tsx";
-import { PlatformSymbol } from "../shell/symbol.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { FoundCard } from "./found-card.tsx";
 import { KeepForLater, KnownOffline } from "./offline-isbn.tsx";
-
-type Camera = "asking" | "running" | "denied" | "unavailable";
+import {
+  CameraProblem,
+  isBookBarcode,
+  ScannerCamera,
+  ScannerHeader,
+  useScanner,
+} from "./scanner.tsx";
 
 /** What a barcode read without the server found in the phone's copy. */
 type OfflineScan = {
@@ -49,44 +50,24 @@ type OfflineScan = {
   unreachable: boolean;
 };
 
-// The camera sees a code many times a second: it counts once while it stays
-// in view, and again once it was gone for 1.5 seconds.
-const goneAfter = 1500;
-
-function useBarcodeReader(onCode: (code: string) => void) {
-  const last = useRef({ code: "", seenAt: 0 });
-  return ({ data }: BarcodeScanningResult) => {
-    const now = Date.now();
-    if (data !== last.current.code || now - last.current.seenAt > goneAfter) {
-      onCode(data);
-    }
-    last.current = { code: data, seenAt: now };
-  };
-}
-
 /**
  * Adds books one after another by their barcodes, as the scan board and the
  * web's scan screen. While the server cannot be reached, a book the phone's
  * copy knows is shown, and an unknown one goes on the "To add" list.
  */
 export function ScanScreen() {
-  const colors = useColors();
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["scan", "books", "common"]);
   const insets = useSafeAreaInsets();
-  const focused = useIsFocused();
   const reachable = useServerReachable();
   const errorMessage = useErrorMessage();
   const { count, message } = useAdded();
   const waiting = useLocalData(toAddCount);
-  const { step, request, openSettings } = useCameraAccess();
-  const [unavailable, setUnavailable] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [torch, setTorch] = useState(false);
+  const scanner = useScanner();
+  const { camera } = scanner;
   const [notIsbn, setNotIsbn] = useState(false);
   const [genreId, setGenreId] = useState<string | null>(null);
   const [offline, setOffline] = useState<OfflineScan>();
-  const cameraView = useRef<CameraView>(null);
 
   const flow = useAddBook({
     onAdded: (added) => {
@@ -126,27 +107,7 @@ export function ScanScreen() {
     refresh();
   }, []);
 
-  const camera: Camera =
-    step === "granted"
-      ? unavailable
-        ? "unavailable"
-        : ready
-          ? "running"
-          : "asking"
-      : step === "denied-retry" || step === "denied-settings"
-        ? "denied"
-        : "asking";
   useAnnounce(camera === "running" && notIsbn && t("notIsbn"));
-
-  // A phone without a camera, such as the simulator, never gets the camera
-  // ready; it lists no lenses either.
-  useEffect(() => {
-    if (step !== "granted") return;
-    cameraView.current
-      ?.getAvailableLensesAsync()
-      .then((lenses) => setUnavailable(lenses.length === 0))
-      .catch(() => {});
-  }, [step]);
 
   useEffect(() => {
     if (!notIsbn) return;
@@ -162,7 +123,7 @@ export function ScanScreen() {
   const onCode = (code: string) => {
     impactAsync(ImpactFeedbackStyle.Medium);
     if (showing) return;
-    if (!/^97[89]\d{10}$/.test(code)) {
+    if (!isBookBarcode(code)) {
       setNotIsbn(true);
       return;
     }
@@ -172,7 +133,6 @@ export function ScanScreen() {
     if (reachable) lookup.mutate(code);
     else showOffline(code, false);
   };
-  const readBarcode = useBarcodeReader(onCode);
 
   const addWithoutScanningLink = (
     <TextButton
@@ -250,17 +210,7 @@ export function ScanScreen() {
   } else if (camera === "denied" || camera === "unavailable") {
     sheet = (
       <>
-        <AlertText style={styles.text}>
-          {camera === "denied"
-            ? t(process.env.EXPO_OS === "android" ? "deniedAndroid" : "denied")
-            : t("unavailable")}
-        </AlertText>
-        {camera === "denied" &&
-          (step === "denied-retry" ? (
-            <SecondaryButton label={t("allowCamera")} onPress={request} />
-          ) : (
-            <SecondaryButton label={t("openSettings")} onPress={openSettings} />
-          ))}
+        <CameraProblem scanner={scanner} />
         {waitingLine}
         {addWithoutScanningWithHint}
       </>
@@ -316,53 +266,9 @@ export function ScanScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* The screen option for this works only on iOS. */}
-      {process.env.EXPO_OS === "android" && (
-        <StatusBar barStyle="light-content" />
-      )}
-      {step === "granted" && !unavailable && (
-        <CameraView
-          ref={cameraView}
-          style={StyleSheet.absoluteFill}
-          active={focused}
-          enableTorch={torch}
-          barcodeScannerSettings={{ barcodeTypes: ["ean13", "ean8"] }}
-          onBarcodeScanned={focused ? readBarcode : undefined}
-          onCameraReady={() => setReady(true)}
-          onMountError={() => setUnavailable(true)}
-        />
-      )}
+      <ScannerCamera scanner={scanner} onCode={onCode} />
       <KeyboardAvoidingView behavior="padding" style={styles.layout}>
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("close")}
-            onPress={() => router.back()}
-            style={styles.headerButton}
-          >
-            <PlatformSymbol name="xmark" size={22} color={colors.white} />
-          </Pressable>
-          <Text style={styles.title} accessibilityRole="header">
-            {t("title")}
-          </Text>
-          {camera === "running" ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("torch")}
-              accessibilityState={{ selected: torch }}
-              onPress={() => setTorch(!torch)}
-              style={styles.headerButton}
-            >
-              <PlatformSymbol
-                name={torch ? "bolt.fill" : "bolt"}
-                size={22}
-                color={torch ? colors.scanHighlight : colors.white}
-              />
-            </Pressable>
-          ) : (
-            <View style={styles.headerButton} />
-          )}
-        </View>
+        <ScannerHeader scanner={scanner} title={t("title")} />
         <View style={styles.middle}>
           {camera === "running" && (
             <>
@@ -407,25 +313,6 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.scanner },
     layout: { flex: 1 },
-    header: {
-      height: 44,
-      paddingHorizontal: 8,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    headerButton: {
-      width: 44,
-      height: 44,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    title: {
-      fontSize: 16,
-      lineHeight: 22,
-      fontWeight: "600",
-      color: colors.white,
-    },
     // Clipped when the card leaves it little room.
     middle: {
       flex: 1,
