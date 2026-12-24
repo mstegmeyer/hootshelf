@@ -76,6 +76,8 @@ export default {
   highlightCount_other: "{{formatted}} subrayados",
   notSentHighlight: "Subrayado en {{title}}",
   saveFailed: "No se pudo guardar el subrayado.",
+  tooLong: "Esto es demasiado largo para un solo subrayado.",
+  notesTooLong: "Las notas juntas son demasiado largas para un solo subrayado.",
   exportMarkdown: "Exportar como texto (Markdown)",
   exportName: "{{title}} – subrayados.md",
 } satisfies Translation<"marks">;

@@ -76,6 +76,9 @@ export default {
   highlightCount_other: "{{formatted}} surlignages",
   notSentHighlight: "Surlignage dans {{title}}",
   saveFailed: "Le surlignage n’a pas pu être enregistré.",
+  tooLong: "C’est trop long pour un seul surlignage.",
+  notesTooLong:
+    "Les annotations réunies sont trop longues pour un seul surlignage.",
   exportMarkdown: "Exporter en texte (Markdown)",
   exportName: "{{title}} – surlignages.md",
 } satisfies Translation<"marks">;

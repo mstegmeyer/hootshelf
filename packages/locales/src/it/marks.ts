@@ -74,6 +74,9 @@ export default {
   highlightCount_other: "{{formatted}} evidenziazioni",
   notSentHighlight: "Evidenziazione in {{title}}",
   saveFailed: "Impossibile salvare l’evidenziazione.",
+  tooLong: "È troppo lungo per una sola evidenziazione.",
+  notesTooLong:
+    "Le note insieme sono troppo lunghe per una sola evidenziazione.",
   exportMarkdown: "Esporta come testo (Markdown)",
   exportName: "{{title}} – evidenziazioni.md",
 } satisfies Translation<"marks">;

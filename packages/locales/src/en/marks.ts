@@ -71,6 +71,8 @@ const marks = {
   highlightCount_other: "{{formatted}} highlights",
   notSentHighlight: "Highlight in {{title}}",
   saveFailed: "Could not save the highlight.",
+  tooLong: "This is too long for one highlight.",
+  notesTooLong: "The notes together are too long for one highlight.",
   exportMarkdown: "Export as text (Markdown)",
   exportName: "{{title}} – highlights.md",
 };

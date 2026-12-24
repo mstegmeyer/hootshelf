@@ -13,6 +13,8 @@ export type HighlightPaint = {
   tints: Record<HighlightColour, string>;
   /** The line under a highlight with a note. */
   ink: string;
+  /** The page's own colour, which the blending has to make up for. */
+  paper: string;
   dark: boolean;
 };
 
@@ -33,13 +35,33 @@ export const highlightOf = (key: string | undefined) =>
 const svg = (tag: string) =>
   document.createElementNS("http://www.w3.org/2000/svg", tag);
 
+/**
+ * What to fill with, so that blended with the paper the tint itself is seen:
+ * multiplied onto a light one, screened onto a dark one.
+ */
+export function fillFor(tint: string, paper: string, dark: boolean) {
+  const channel = (hex: string, at: number) => {
+    const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return dark ? 1 - value : value;
+  };
+  return `#${[1, 3, 5]
+    .map((at) => {
+      const share = Math.min(1, channel(tint, at) / channel(paper, at));
+      return Math.round((dark ? 1 - share : share) * 255)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+}
+
 function painter({ colour, noted }: ShownHighlight, paint: HighlightPaint) {
+  const tint = fillFor(paint.tints[colour], paint.paper, paint.dark);
   return (rects: Rects) => {
     const group = svg("g") as SVGGElement;
     // The layer lies on the text: the tint colours the paper and leaves the ink.
     group.style.mixBlendMode = paint.dark ? "screen" : "multiply";
     for (const { left, top, width, height, bottom } of rects) {
-      const boxes = [[top, height, paint.tints[colour]] as const];
+      const boxes = [[top, height, tint] as const];
       if (noted) boxes.push([bottom - 2, 2, paint.ink]);
       for (const [y, tall, fill] of boxes) {
         const box = svg("rect");

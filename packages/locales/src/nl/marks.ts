@@ -75,6 +75,8 @@ export default {
   highlightCount_other: "{{formatted}} markeringen",
   notSentHighlight: "Markering in {{title}}",
   saveFailed: "De markering kon niet worden opgeslagen.",
+  tooLong: "Dit is te lang voor één markering.",
+  notesTooLong: "De notities samen zijn te lang voor één markering.",
   exportMarkdown: "Exporteren als tekst (Markdown)",
   exportName: "{{title}} – markeringen.md",
 } satisfies Translation<"marks">;

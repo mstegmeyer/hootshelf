@@ -27,7 +27,7 @@ export const highlightTints: Record<
   Record<HighlightColour, string>
 > = {
   light: {
-    yellow: "#feda4b",
+    yellow: "#fbda4b",
     green: "#c2e3c9",
     blue: "#c7dcf4",
     pink: "#f6cfdf",
@@ -35,11 +35,11 @@ export const highlightTints: Record<
   sepia: {
     yellow: "#e9c886",
     green: "#b9d7b0",
-    blue: "#c2d0dc",
+    blue: "#c2d0d8",
     pink: "#f0c3c7",
   },
   dark: {
-    yellow: "#5f5214",
+    yellow: "#5f521c",
     green: "#2b5138",
     blue: "#304a69",
     pink: "#5f364a",

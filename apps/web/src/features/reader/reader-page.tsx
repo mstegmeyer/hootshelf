@@ -33,6 +33,7 @@ import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { Segmented } from "../../components/ui/segmented";
+import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
@@ -153,6 +154,7 @@ export function ReaderPage() {
   const epubMarks = (marks.data ?? []).filter((m) => m.format === "epub");
   const [noted, setNoted] = useState<Mark | null>(null);
   const markActions = useMarkActions(setNoted);
+  const toast = useToast();
   const [tab, setTab] = useState<"contents" | "bookmarks">("contents");
   const [popover, setPopover] = useState<Popover | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -187,6 +189,7 @@ export function ReaderPage() {
     () => ({
       tints: highlightTints[settings.theme],
       ink: readerPalettes[settings.theme].ink,
+      paper: readerPalettes[settings.theme].page,
       dark: readerPalettes[settings.theme].colorScheme === "dark",
     }),
     [settings.theme],
@@ -601,8 +604,19 @@ export function ReaderPage() {
       totalProgression: place.start,
     });
     if (!plan) return;
+    if (plan.kind === "tooLong") {
+      toast({
+        message: t(
+          plan.what === "notes" ? "marks:notesTooLong" : "marks:tooLong",
+        ),
+      });
+      return;
+    }
     if (plan.kind === "same") {
       if (withNote) setNoted(plan.mark);
+      else if (plan.mark.colour !== colour) {
+        void markActions.edit({ ...plan.mark, colour });
+      }
       return;
     }
     const added = markActions.highlight(
