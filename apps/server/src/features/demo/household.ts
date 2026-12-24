@@ -338,7 +338,8 @@ export const wished: NotOwned = {
   genre: "guide",
 };
 
-export type Member = "mara" | "ben" | "theo";
+export type Member =
+  "mara" | "ben" | "theo" | "lea" | "lucia" | "giulia" | "sanne";
 
 /** The audiobooks' keys: their sources in `apps/server/demo`. */
 const aesop = "aesop_aesops-fables.m4b";
@@ -380,6 +381,22 @@ export const finished: Record<Member, [book: string, date: string][]> = {
     [fairyTales, "2026-08-03"],
   ],
   theo: [],
+  lea: [
+    ["gatsby", "2026-03-14"],
+    ["parfum", "2026-08-22"],
+  ],
+  lucia: [
+    ["1984", "2026-05-09"],
+    ["kite", "2026-10-03"],
+  ],
+  giulia: [
+    ["potter", "2026-04-18"],
+    ["mockingbird", "2026-09-12"],
+  ],
+  sanne: [
+    ["martian", "2026-06-20"],
+    ["sapiens", "2026-10-11"],
+  ],
 };
 
 /** Reading goals for the year of the household's day. */
@@ -434,6 +451,10 @@ export const reviews: Record<
     schwarm: { rating: 2 },
   },
   theo: {},
+  lea: { parfum: { rating: 5 } },
+  lucia: { "1984": { rating: 4 }, kite: { rating: 5 } },
+  giulia: { potter: { rating: 5 } },
+  sanne: { martian: { rating: 4 }, sapiens: { rating: 4 } },
 };
 
 /**
@@ -477,6 +498,30 @@ export const reading: {
     progress: [["2026-11-14", { page: 95 }]],
   },
   {
+    member: "lea",
+    book: "persepolis",
+    since: "2026-11-09",
+    progress: [["2026-11-13", { page: 64 }]],
+  },
+  {
+    member: "lucia",
+    book: "solitude",
+    since: "2026-11-03",
+    progress: [["2026-11-12", { page: 178 }]],
+  },
+  {
+    member: "giulia",
+    book: "crime",
+    since: "2026-10-25",
+    progress: [["2026-11-15", { page: 302 }]],
+  },
+  {
+    member: "sanne",
+    book: "hitchhiker",
+    since: "2026-11-12",
+    progress: [["2026-11-14", { page: 57 }]],
+  },
+  {
     member: "mara",
     book: aesop,
     since: "2026-11-02",
@@ -496,6 +541,10 @@ export const wanted: { member: Member; book: string }[] = [
   { member: "ben", book: "kite" },
   { member: "theo", book: "dune" },
   { member: "theo", book: "1984" },
+  { member: "lea", book: "sapiens" },
+  { member: "lucia", book: "hobbit" },
+  { member: "giulia", book: "thrones" },
+  { member: "sanne", book: "gatsby" },
 ];
 
 export const abandoned: { member: Member; book: string; on: string }[] = [

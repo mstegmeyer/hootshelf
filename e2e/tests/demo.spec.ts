@@ -44,6 +44,44 @@ test("explains that a demo password cannot change", async ({ page }) => {
   );
 });
 
+test("has a person for each language, and keeps a visitor's choice in the browser", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await expect(page.getByText("Nederlands")).toBeVisible();
+  await page.getByRole("button", { name: "Sign in as Theo" }).click();
+  await expect(page.getByRole("heading", { name: "Bibliothek" })).toBeVisible();
+
+  await page.goto("/settings/account");
+  await page
+    .getByRole("combobox", { name: "Sprache" })
+    .selectOption("Italiano");
+  await expect(page.getByRole("combobox", { name: "Lingua" })).toHaveValue(
+    "it",
+  );
+  await page.goto("/library");
+  await expect(page.getByRole("heading", { name: "Biblioteca" })).toBeVisible();
+
+  const session = await page.request.get("/api/v1/session");
+  expect((await session.json()).user.language).toBe("de");
+  await page.getByRole("button", { name: /^Account/ }).click();
+  await page.getByRole("menuitem", { name: "Esci" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("keeps the language new users start with", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Sign in as Mara" }).click();
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await page.goto("/settings/users");
+  await expect(
+    page.getByRole("combobox", { name: "Language for new users" }),
+  ).toBeDisabled();
+  await expect(
+    page.getByText("This cannot be changed in the demo."),
+  ).toBeVisible();
+});
+
 test("shows wishlist links as on, and nobody can turn them off", async ({
   page,
 }) => {

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { languages } from "@hootshelf/locales/web";
 import { and, asc, desc, eq, isNotNull, like } from "drizzle-orm";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
@@ -46,7 +47,7 @@ describe("demo seed", () => {
     expect(daysBetween("2026-11-16", "2026-12-12")).toBe(26);
   });
 
-  it("creates the three accounts", async () => {
+  it("creates the accounts, one of them an admin", async () => {
     const { request, signIn } = await seeded();
     const mara = await signIn("mara@example.com", "hootshelf");
     expect((await signIn("theo@example.com", "hootshelf")).res.status).toBe(
@@ -60,7 +61,23 @@ describe("demo seed", () => {
       Mara: "admin",
       Ben: "member",
       Theo: "member",
+      Léa: "member",
+      Lucía: "member",
+      Giulia: "member",
+      Sanne: "member",
     });
+  });
+
+  it("has a person for each language, and leaves the admin's to the browser", async () => {
+    const { db } = await seeded();
+    const people = db
+      .select({ role: user.role, language: user.language })
+      .from(user)
+      .all();
+    expect(people.find((p) => p.role === "admin")?.language).toBeNull();
+    expect(people.map((p) => p.language)).toEqual(
+      expect.arrayContaining(Object.keys(languages)),
+    );
   });
 
   it("fills the library", async () => {

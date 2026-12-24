@@ -1,6 +1,7 @@
 import type { InferResponseType } from "hono/client";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
+import { isLanguage, languages } from "../../i18n";
 import type { api } from "../../lib/api";
 
 export type Demo = NonNullable<
@@ -34,7 +35,9 @@ export function DemoAccounts({
               <span className="font-medium text-sm">
                 {account.name}{" "}
                 <span className="font-normal text-ink-muted">
-                  {t(`roles.${account.role}`)}
+                  {isLanguage(account.language)
+                    ? languages[account.language]
+                    : t(`roles.${account.role}`)}
                 </span>
               </span>
               <span className="truncate text-ink-muted text-sm">

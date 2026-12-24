@@ -8158,6 +8158,11 @@
                               "email": {
                                 "type": "string"
                               },
+                              "language": {
+                                "description": "The language of the web app, as an ISO 639-1 code; null follows the browser",
+                                "nullable": true,
+                                "type": "string"
+                              },
                               "name": {
                                 "type": "string"
                               },
@@ -8166,7 +8171,7 @@
                                 "type": "string"
                               }
                             },
-                            "required": ["name", "email", "role"],
+                            "required": ["name", "email", "role", "language"],
                             "type": "object"
                           },
                           "type": "array"

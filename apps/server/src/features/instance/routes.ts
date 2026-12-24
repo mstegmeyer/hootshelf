@@ -5,6 +5,7 @@ import { createPublicRouter } from "../../api/router.ts";
 import { version } from "../../config.ts";
 import { demoAccounts, demoPassword } from "../demo/accounts.ts";
 import { syncFormats } from "../sync/service.ts";
+import { LanguageCode } from "../users/language.ts";
 import { NewUser } from "../users/routes.ts";
 import { countUsers, createUser } from "../users/service.ts";
 import { linksEnabled } from "../wishlist/links.ts";
@@ -91,6 +92,7 @@ export function createInstanceRoutes() {
                       name: z.string(),
                       email: z.string(),
                       role: z.enum(["admin", "member"]),
+                      language: LanguageCode,
                     }),
                   ),
                 })
@@ -120,11 +122,14 @@ export function createInstanceRoutes() {
             ...(c.var.config.demo && {
               demo: {
                 password: demoPassword,
-                accounts: demoAccounts.map(({ name, email, role }) => ({
-                  name,
-                  email,
-                  role,
-                })),
+                accounts: demoAccounts.map(
+                  ({ name, email, role, language }) => ({
+                    name,
+                    email,
+                    role,
+                    language,
+                  }),
+                ),
               },
             }),
           },

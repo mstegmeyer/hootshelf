@@ -2,17 +2,23 @@
 
 With `DEMO=on` (boolean settings accept `on`/`true`/`1` and `off`/`false`/`0`),
 every start of the server empties the instance and fills it
-with a demo household: three members, a library of books (including
+with a demo household: a person for each language, a library of books (including
 public-domain e-books and audiobooks) with reading history, loans and a
 wishlist. A cron job restarts the container every 4 hours, so whatever visitors
 do is gone by the next reset. The sign-in pages list the demo accounts and say
 when the demo resets.
 
-| Account            | Role   | Password    |
-| ------------------ | ------ | ----------- |
-| `mara@example.com` | admin  | `hootshelf` |
-| `ben@example.com`  | member | `hootshelf` |
-| `theo@example.com` | member | `hootshelf` |
+| Account              | Role   | Language      | Password    |
+| -------------------- | ------ | ------------- | ----------- |
+| `mara@example.com`   | admin  | the browser's | `hootshelf` |
+| `ben@example.com`    | member | English       | `hootshelf` |
+| `theo@example.com`   | member | German        | `hootshelf` |
+| `lea@example.com`    | member | French        | `hootshelf` |
+| `lucia@example.com`  | member | Spanish       | `hootshelf` |
+| `giulia@example.com` | member | Italian       | `hootshelf` |
+| `sanne@example.com`  | member | Dutch         | `hootshelf` |
+
+Visitors who pick another language see it in their own browser only.
 
 The demo accounts can share their wishlists, so anybody can open such a link
 until the next reset.
