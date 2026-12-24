@@ -1,9 +1,8 @@
 import { extname, join } from "node:path";
 import { Worker } from "node:worker_threads";
-import type { EpubPlace } from "@hootshelf/core";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import { inTurn } from "../files/turns.ts";
-import { EpubError, type EpubMetadata } from "./epub.ts";
+import { EpubError, type EpubMetadata, type SoughtPlace } from "./epub.ts";
 import type { EpubAnswer, EpubJob } from "./epub-worker.ts";
 
 // Unpacking and packing a large EPUB takes seconds and several times its size
@@ -157,7 +156,7 @@ export async function koreaderPlaceInFile(path: string, fraction: number) {
 }
 
 /** Where the places are in the EPUB at `path`, as `findPlaces` does. */
-export async function findEpubPlaces(path: string, find: EpubPlace[]) {
+export async function findEpubPlaces(path: string, find: SoughtPlace[]) {
   const answer = await answerTo({ path, find });
   return "places" in answer ? (answer.places ?? []) : [];
 }

@@ -1,5 +1,10 @@
 import { posix } from "node:path";
-import { type EpubPlace, findQuote, normalizeIsbn } from "@hootshelf/core";
+import {
+  type EpubPlace,
+  isSamePassage,
+  normalizeIsbn,
+  quoteFinder,
+} from "@hootshelf/core";
 import {
   DOMParser,
   type Document,
@@ -379,6 +384,9 @@ const decoded = (href: string) => {
   }
 };
 
+/** A place to look up; a highlight's short passage needs its surroundings too. */
+export type SoughtPlace = EpubPlace & { isHighlight?: boolean };
+
 /**
  * Where the places of another edition of the book are in this file, by their
  * text: null for one that is not in it, and for all of a copy-protected file.
@@ -387,13 +395,16 @@ const decoded = (href: string) => {
  */
 export function findPlaces(
   bytes: Uint8Array,
-  places: EpubPlace[],
+  places: SoughtPlace[],
 ): (EpubPlace | null)[] {
   const epub = open(bytes);
   if (epub.isProtected) return places.map(() => null);
-  const chapters = chaptersOf(epub);
+  const chapters = chaptersOf(epub).map((chapter) => ({
+    ...chapter,
+    find: quoteFinder(chapter.text),
+  }));
   const total = chapters.reduce((sum, chapter) => sum + chapter.text.length, 0);
-  return places.map((place) => {
+  return places.map(({ isHighlight, ...place }) => {
     let best: {
       score: number;
       same: boolean;
@@ -401,9 +412,9 @@ export function findPlaces(
       at: EpubPlace;
     } | null = null;
     let before = 0;
-    for (const { path, text } of chapters) {
-      const found = findQuote(text, place.text);
-      if (found) {
+    for (const { path, text, find } of chapters) {
+      const found = find(place.text);
+      if (found && (!isHighlight || isSamePassage(place.text, found.score))) {
         const same = decoded(place.href) === path;
         const totalProgression = (before + found.start) / total;
         const distance = Math.abs(

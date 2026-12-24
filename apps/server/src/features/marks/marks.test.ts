@@ -369,6 +369,39 @@ describe("highlights", () => {
     }
   });
 
+  it("look for a short passage in another file only with the text around it", async () => {
+    const { admin, attach, bookId } = await household();
+    const short = (kind: "bookmark" | "highlight") => ({
+      ...(kind === "highlight" ? highlight(bookId) : bookmark(bookId)),
+      locator: JSON.stringify({
+        href: "OEBPS/one.xhtml",
+        type: "application/xhtml+xml",
+        locations: { progression: 0 },
+        text: { before: "And the ", highlight: "spice", after: " must flow" },
+      }),
+    });
+    const [highlighted, marked] = [randomUUID(), randomUUID()];
+    await admin.put(short("highlight"), highlighted);
+    await admin.put(short("bookmark"), marked);
+    const found = async (id: string) =>
+      (await admin.call("/marks?highlights=true")).body.items.find(
+        (mark: { id: string }) => mark.id === id,
+      ).found;
+    await attach(
+      bookId,
+      "b.epub",
+      epub(chapter("two.xhtml", "A spice rack stood there.")),
+    );
+    expect(await found(highlighted)).toBe(false);
+    expect(await found(marked)).toBe(true);
+    await attach(
+      bookId,
+      "c.epub",
+      epub(chapter("two.xhtml", "And the spice must flow on.")),
+    );
+    expect(await found(highlighted)).toBe(true);
+  });
+
   it("move with their text, stay shared, and keep it without a file", async () => {
     const { admin, attach, removeFile, bookId, id, shared } = await household();
     await admin.put({ ...highlight(bookId), shared: true }, id);
