@@ -1,9 +1,12 @@
 # Adding books
 
-Type an ISBN or scan the barcode with the phone app, search by title, or enter
-the book by hand. Title, authors, cover,
-genre, binding and series come from Open Library, the national catalogues of
-Germany, France and Spain, and from Google Books if you set an API key (see
+"Add book" has one field for a title, author or ISBN, and two more ways: enter
+the book by hand, or upload a file. In the phone app, "+" in the Library offers
+"Scan barcodes", "Search or enter by hand" and "Upload an e-book". Search
+results show publisher, binding and language, on the web also the ISBN, and mark
+books you already have. Title, authors, cover, genre, binding and series come
+from Open Library, the national catalogues of Germany, France and Spain, and
+from Google Books if you set an API key (see
 [Book catalogues and covers](Book-Catalogues-and-Covers.md)).
 
 <img src="images/phone-add.webp" width="32%" alt="Adding a book by its ISBN on a phone, with genre and format filled in">
@@ -14,7 +17,7 @@ Germany, France and Spain, and from Google Books if you set an API key (see
   "Want to read" unless you choose otherwise.
 - An unknown ISBN scanned offline waits on a "To add" list in the phone app
   until the server can be reached.
-- To add an e-book or audiobook, choose its file first, then look the book up
-  or enter it; it is added with the file. See [E-books](E-books.md) and
+- To add an e-book or audiobook (the latter on the web), choose its file first,
+  then search for the book or enter it; it is added with the file. See [E-books](E-books.md) and
   [Audiobooks](Audiobooks.md).
 - To bring in a whole collection, see [Importing](Importing.md).
