@@ -16,7 +16,7 @@ export {
   isValidPublishedYear,
   latestPublishedYear,
 } from "./book-numbers.ts";
-export { type BookQuery, bookQuery } from "./book-query.ts";
+export { type BookQuery, parseBookQuery } from "./book-query.ts";
 export { closeMatches } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
