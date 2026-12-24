@@ -227,6 +227,42 @@ describe("sortMarks", () => {
     expect(found.map((mark) => mark.id)).toEqual(["a", "b"]);
   });
 
+  it("orders one file by the place in it, however its readers count", () => {
+    const at = (
+      id: string,
+      href: string,
+      progression: number,
+      totalProgression: number,
+    ) => ({
+      id,
+      format: "epub",
+      time: null,
+      found: true,
+      locator: JSON.stringify({
+        href,
+        type: "application/xhtml+xml",
+        locations: { progression, totalProgression },
+        text: { before: "", highlight: id, after: "" },
+      }),
+    });
+    const { found } = sortMarks([
+      at("phone bookmark", "OEBPS/two.xhtml", 0.03, 0.0603),
+      at("web", "OEBPS/two.xhtml", 0.028, 0.0691),
+      at("phone", "/OEBPS/two.xhtml", 0.045, 0.0668),
+      at("next file", "OEBPS/three.xhtml", 0, 0.07),
+      at("web bookmark", "OEBPS/two.xhtml", 0.5, 0.09),
+      at("file before", "OEBPS/one.xhtml", 0.9, 0.05),
+    ]);
+    expect(found.map((mark) => mark.id)).toEqual([
+      "file before",
+      "web",
+      "phone bookmark",
+      "phone",
+      "web bookmark",
+      "next file",
+    ]);
+  });
+
   it("lists them as they come in the book, lost ones apart", () => {
     const late = epub("b", "late", 0.9);
     const early = epub("a", "early", 0.1);

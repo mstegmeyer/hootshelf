@@ -158,7 +158,10 @@ const epubMark = (
     href: "one.xhtml",
     type: "application/xhtml+xml",
     title: more.title,
-    locations: { progression: 0, totalProgression: more.total ?? 0 },
+    locations: {
+      progression: more.total ?? 0,
+      totalProgression: more.total ?? 0,
+    },
     text: { before: "", highlight: passage, after: "" },
   }),
 });
@@ -170,42 +173,6 @@ const labels = {
 };
 
 const book = { title: "Pride and Prejudice", authors: ["Jane Austen"] };
-
-describe("planSelection", () => {
-  const select = (
-    chapter: string,
-    notes: string[] = [],
-    end = chapter.length,
-  ) =>
-    planSelection(
-      notes.map((note, i) => ({
-        ...highlight(`${i}`, i === 0 ? "first" : "last", { note }),
-        kind: "highlight",
-        found: true,
-      })),
-      { href: "one.xhtml", text: chapter, start: 0, end },
-      "blue",
-      { chapter: undefined, totalProgression: 0 },
-    );
-
-  it("refuses a passage too long to be stored", () => {
-    expect(select("a ".repeat(33_000))).toEqual({
-      kind: "tooLong",
-      what: "passage",
-    });
-  });
-
-  it("refuses to join notes that are too long together", () => {
-    const note = "x".repeat(1_500);
-    expect(select("first and last", [note, note])).toEqual({
-      kind: "tooLong",
-      what: "notes",
-    });
-    expect(select("first and last", [note, "y"])).toMatchObject({
-      kind: "add",
-    });
-  });
-});
 
 describe("marksMarkdown", () => {
   it("lists highlights and noted bookmarks in book order, earlier ones last", () => {
@@ -310,7 +277,7 @@ Page 12
   });
 });
 
-describe("planSelection's limits", () => {
+describe("planSelection", () => {
   const selection = { href: "one.xhtml", text, ...at("universally") };
   const page = { chapter: "Chapter I", totalProgression: 0.5 };
   const stored = (id: string, passage: string, more = {}) => ({
@@ -368,5 +335,39 @@ describe("planSelection's limits", () => {
       plan?.kind === "add" &&
         JSON.parse(plan.locator).locations.totalProgression,
     ).toBe(0.4);
+  });
+
+  const selectIn = (
+    chapter: string,
+    notes: string[] = [],
+    end = chapter.length,
+  ) =>
+    planSelection(
+      notes.map((note, i) => ({
+        ...highlight(`${i}`, i === 0 ? "first" : "last", { note }),
+        kind: "highlight",
+        found: true,
+      })),
+      { href: "one.xhtml", text: chapter, start: 0, end },
+      "blue",
+      { chapter: undefined, totalProgression: 0 },
+    );
+
+  it("refuses a passage too long to be stored", () => {
+    expect(selectIn("a ".repeat(33_000))).toEqual({
+      kind: "tooLong",
+      what: "passage",
+    });
+  });
+
+  it("refuses to join notes that are too long together", () => {
+    const note = "x".repeat(1_500);
+    expect(selectIn("first and last", [note, note])).toEqual({
+      kind: "tooLong",
+      what: "notes",
+    });
+    expect(selectIn("first and last", [note, "y"])).toMatchObject({
+      kind: "add",
+    });
   });
 });

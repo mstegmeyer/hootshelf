@@ -269,32 +269,39 @@ export function isOnPage(mark: StoredMark, page: PageText) {
 
 const formats = ["epub", "audio", "pdf"];
 
-// Passages on one page share its `totalProgression`, so that the place in the
-// chapter decides between them.
-function position(mark: StoredMark) {
-  const place = markPlace(mark);
-  if (place?.format === "epub") {
+/**
+ * The readers count `totalProgression` differently, so it only orders an
+ * EPUB's files: each stands where the earliest of its marks is, and within it
+ * the place in the file decides.
+ */
+function inBook<Mark extends StoredMark>(marks: readonly Mark[]) {
+  const files = new Map<string, number>();
+  const placed = marks.map((mark) => {
+    const place = markPlace(mark);
+    if (place?.format !== "epub") {
+      const at = place?.format === "pdf" ? place.index : (mark.time ?? 0);
+      return { mark, file: "", total: at, within: 0 };
+    }
+    const file = normalizeHref(place.href);
     const { totalProgression = 0, progression } = place.locations;
-    return [totalProgression, progression] as const;
-  }
-  if (place?.format === "pdf") return [place.index, 0] as const;
-  return [mark.time ?? 0, 0] as const;
-}
-
-function inBook(a: StoredMark, b: StoredMark) {
-  const [first, second] = [position(a), position(b)];
-  return (
-    formats.indexOf(a.format) - formats.indexOf(b.format) ||
-    first[0] - second[0] ||
-    first[1] - second[1]
-  );
+    files.set(file, Math.min(totalProgression, files.get(file) ?? 1));
+    return { mark, file, total: totalProgression, within: progression };
+  });
+  return placed
+    .sort(
+      (a, b) =>
+        formats.indexOf(a.mark.format) - formats.indexOf(b.mark.format) ||
+        (files.get(a.file) ?? a.total) - (files.get(b.file) ?? b.total) ||
+        a.file.localeCompare(b.file) ||
+        a.within - b.within,
+    )
+    .map(({ mark }) => mark);
 }
 
 /** The marks as they come in the book; those a new file does not have apart. */
 export function sortMarks<Mark extends StoredMark>(marks: readonly Mark[]) {
-  const sorted = [...marks].sort(inBook);
   return {
-    found: sorted.filter((mark) => mark.found),
-    earlier: sorted.filter((mark) => !mark.found),
+    found: inBook(marks.filter((mark) => mark.found)),
+    earlier: inBook(marks.filter((mark) => !mark.found)),
   };
 }
