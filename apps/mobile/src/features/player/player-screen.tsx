@@ -26,6 +26,7 @@ import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { appPalettes } from "../shell/palette.ts";
 import { ReaderSlider } from "../shell/slider.tsx";
+import { useScreenReader } from "../shell/snackbar.tsx";
 import { IconButton, PillButton, skipBackBadge } from "./controls.tsx";
 import {
   openPlayer,
@@ -82,6 +83,7 @@ export function PlayerScreen() {
   }, [bookId, fileId]);
 
   const bookmarks = usePlayerMarks(session);
+  const screenReader = useScreenReader();
 
   useEffect(() => {
     if (!session && !launching && focused) router.back();
@@ -216,11 +218,12 @@ export function PlayerScreen() {
             .map((mark) => (mark.time ?? 0) - chapter.start)
             .filter((tick) => tick >= 0 && tick <= length)}
         />
-        {/* Its room is kept free: the sheet is as high as its content, so a
-          button that came would move the bookmark button under the finger. */}
+        {/* Room for one is kept free: the sheet is as high as its content, so a
+          line that came would move the bookmark button under the finger. With
+          a screen reader the notice stays, so both are there. */}
         {bookmarks.offered && (
           <View style={styles.offers}>
-            {session.backTo !== null && (
+            {session.backTo !== null && (!bookmarks.notice || screenReader) && (
               <RowButton
                 label={t("marks:backToPlace")}
                 onPress={() => seekTo(session.backTo ?? 0)}
