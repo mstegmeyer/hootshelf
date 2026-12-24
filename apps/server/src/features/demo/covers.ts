@@ -7,24 +7,18 @@ import { downloadCover, lookupIsbn } from "../metadata/service.ts";
 
 type Printed = { bookId: string; isbn: string };
 
+/** The cover, or the reason why there is none. */
 export async function lookUpDemoCover(
   catalogues: Catalogues,
   isbn: string,
-): Promise<Uint8Array | null> {
+): Promise<Uint8Array | string> {
   try {
     const found = await lookupIsbn(catalogues, isbn);
-    if (typeof found === "string") {
-      console.warn(`No demo cover for ${isbn}: ${found}`);
-      return null;
-    }
-    if (!found.coverUrl) {
-      console.warn(`No demo cover for ${isbn}: the catalogues list no cover`);
-      return null;
-    }
+    if (typeof found === "string") return found;
+    if (!found.coverUrl) return "the catalogues list no cover";
     return (await downloadCover(catalogues, found.coverUrl)).bytes;
   } catch (error) {
-    console.warn(`No demo cover for ${isbn}: ${error}`);
-    return null;
+    return String(error);
   }
 }
 
@@ -41,12 +35,16 @@ export async function addDemoCovers(
   fetchCover = (isbn: string) => lookUpDemoCover(catalogues, isbn),
 ): Promise<void> {
   const cache = join(paths.demoCacheDir, "covers");
+  const missing = new Map<string, string[]>();
   for (const { bookId, isbn } of books) {
     const file = join(cache, isbn);
     const cached = await readFile(file).catch(() => null);
     try {
       const image = cached ?? (await fetchCover(isbn));
-      if (!image) continue;
+      if (typeof image === "string") {
+        missing.set(image, [...(missing.get(image) ?? []), isbn]);
+        continue;
+      }
       if (!cached) {
         await mkdir(cache, { recursive: true });
         await writeFile(file, image);
@@ -58,4 +56,6 @@ export async function addDemoCovers(
       if (cached) await rm(file, { force: true });
     }
   }
+  for (const [reason, isbns] of missing)
+    console.warn(`No demo cover for ${isbns.join(", ")}: ${reason}`);
 }

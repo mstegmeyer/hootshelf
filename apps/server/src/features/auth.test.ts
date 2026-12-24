@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createAuth, handleAuthRequest } from "../auth.ts";
 import { session } from "../db/schema.ts";
 import { createTestApp } from "../test/app.ts";
@@ -28,6 +28,14 @@ describe("auth", () => {
     expect(
       (await request("/api/v1/users", { token: token ?? "" })).status,
     ).toBe(200);
+  });
+
+  it("warns about a failed sign-in, but not about a missing BASE_URL", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { signIn } = createTestApp();
+    await signIn("nobody@example.com", "password123");
+    expect(warn.mock.calls).toEqual([["[Better Auth]", "User not found"]]);
+    warn.mockRestore();
   });
 
   it("keeps a session for 90 days", async () => {

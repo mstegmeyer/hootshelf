@@ -46,11 +46,11 @@ describe("createRunSlots", () => {
     const { owner, runs, request } = setup();
     const first = request(owner, "a");
     expect(runs).toHaveLength(1);
-    runs[0]!.done.resolve("one");
+    runs[0]?.done.resolve("one");
     expect(await first).toBe("one");
     const second = request(owner, "b");
     expect(runs).toHaveLength(2);
-    runs[1]!.done.resolve("two");
+    runs[1]?.done.resolve("two");
     expect(await second).toBe("two");
   });
 
@@ -61,13 +61,13 @@ describe("createRunSlots", () => {
     const third = request(owner, "c");
     expect(second).toBe(third);
     expect(runs).toHaveLength(1);
-    runs[0]!.done.resolve("one");
+    runs[0]?.done.resolve("one");
     expect(await first).toBe("one");
     await Promise.resolve();
     await Promise.resolve();
     expect(runs).toHaveLength(2);
-    expect(runs[1]!.target).toBe("c");
-    runs[1]!.done.resolve("two");
+    expect(runs[1]?.target).toBe("c");
+    runs[1]?.done.resolve("two");
     expect(await second).toBe("two");
   });
 
@@ -75,12 +75,12 @@ describe("createRunSlots", () => {
     const { owner, runs, request } = setup();
     const first = request(owner, "a");
     const second = request(owner, "b");
-    runs[0]!.done.reject(new Error("boom"));
+    runs[0]?.done.reject(new Error("boom"));
     await expect(first).rejects.toThrow("boom");
     await Promise.resolve();
     await Promise.resolve();
     expect(runs).toHaveLength(2);
-    runs[1]!.done.resolve("two");
+    runs[1]?.done.resolve("two");
     expect(await second).toBe("two");
   });
 
@@ -89,7 +89,7 @@ describe("createRunSlots", () => {
     const first = request(owner, "a");
     const second = request(owner, "b");
     wipe();
-    runs[0]!.done.resolve("one");
+    runs[0]?.done.resolve("one");
     await first;
     expect(await second).toBe("stopped");
     expect(runs).toHaveLength(1);
