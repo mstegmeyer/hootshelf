@@ -16,9 +16,23 @@
           },
           "name": {
             "type": "string"
+          },
+          "syncs": {
+            "type": "boolean"
+          },
+          "unknownBookAt": {
+            "nullable": true,
+            "type": "integer"
           }
         },
-        "required": ["id", "name", "createdAt", "lastUsedAt"],
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "lastUsedAt",
+          "syncs",
+          "unknownBookAt"
+        ],
         "type": "object"
       },
       "AudiobookContents": {
@@ -3327,7 +3341,7 @@
             "description": "Conflict"
           }
         },
-        "summary": "Create an app password for OPDS e-reader apps",
+        "summary": "Create an app password for e-readers",
         "tags": ["Account"]
       }
     },
