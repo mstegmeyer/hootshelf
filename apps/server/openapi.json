@@ -763,6 +763,67 @@
           }
         ]
       },
+      "Bookmark": {
+        "properties": {
+          "bookId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "duration": {
+            "description": "The audiobook's length when the bookmark was set",
+            "nullable": true,
+            "type": "integer"
+          },
+          "fileId": {
+            "description": "The file it was set in; null once that file is deleted",
+            "nullable": true,
+            "type": "string"
+          },
+          "format": {
+            "enum": ["epub", "pdf", "audio"],
+            "type": "string"
+          },
+          "found": {
+            "description": "False when the book's file was replaced by one that does not have the place",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "locator": {
+            "description": "An EPUB's Readium locator, whose text is the page's `textContent`; a PDF's page index; an audiobook's chapter title and time in the chapter",
+            "type": "string"
+          },
+          "note": {
+            "nullable": true,
+            "type": "string"
+          },
+          "time": {
+            "description": "Where in the audiobook, in milliseconds",
+            "nullable": true,
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "bookId",
+          "fileId",
+          "format",
+          "locator",
+          "time",
+          "duration",
+          "note",
+          "found",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "CatalogueSettings": {
         "properties": {
           "catalogues": {
@@ -4610,6 +4671,93 @@
         "tags": ["Books"]
       }
     },
+    "/api/v1/books/{bookId}/marks": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/Bookmark"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Oldest first"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Your bookmarks in a book",
+        "tags": ["Bookmarks"]
+      }
+    },
     "/api/v1/books/{id}": {
       "get": {
         "parameters": [
@@ -7861,6 +8009,10 @@
                           "description": "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
                           "type": "boolean"
                         },
+                        "marks": {
+                          "description": "Whether the server keeps bookmarks (`/marks`); absent on older servers",
+                          "type": "boolean"
+                        },
                         "wishlistLinks": {
                           "description": "People without an account may open wishlists by link; an admin can turn this off",
                           "type": "boolean"
@@ -7873,7 +8025,8 @@
                       "required": [
                         "buyLink",
                         "wishlistSharing",
-                        "wishlistLinks"
+                        "wishlistLinks",
+                        "marks"
                       ],
                       "type": "object"
                     },
@@ -9277,6 +9430,296 @@
         },
         "summary": "Move all copies out of a location",
         "tags": ["Locations"]
+      }
+    },
+    "/api/v1/marks": {
+      "get": {
+        "parameters": [
+          {
+            "description": "The `hash` of the list the client has",
+            "in": "query",
+            "name": "known",
+            "required": false,
+            "schema": {
+              "description": "The `hash` of the list the client has",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "hash": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "description": "Null when the list is still the one of `known`",
+                      "items": {
+                        "$ref": "#/components/schemas/Bookmark"
+                      },
+                      "nullable": true,
+                      "type": "array"
+                    }
+                  },
+                  "required": ["hash", "items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The list and its hash"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "All your bookmarks, for a device that keeps a copy",
+        "tags": ["Bookmarks"]
+      }
+    },
+    "/api/v1/marks/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It is gone"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Remove a bookmark",
+        "tags": ["Bookmarks"]
+      },
+      "put": {
+        "description": "The client makes the id, so sending a bookmark again adds nothing. For an existing one only `note` changes.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "bookId": {
+                    "type": "string"
+                  },
+                  "duration": {
+                    "maximum": 3600000000,
+                    "minimum": 0,
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "format": {
+                    "enum": ["epub", "pdf", "audio"],
+                    "type": "string"
+                  },
+                  "found": {
+                    "description": "False to bring back a bookmark whose place was not found",
+                    "type": "boolean"
+                  },
+                  "locator": {
+                    "maxLength": 65536,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "note": {
+                    "maxLength": 2000,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "time": {
+                    "maximum": 3600000000,
+                    "minimum": 0,
+                    "nullable": true,
+                    "type": "integer"
+                  }
+                },
+                "required": ["bookId", "format", "locator"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bookmark"
+                }
+              }
+            },
+            "description": "What is stored"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Set a bookmark, or change its note",
+        "tags": ["Bookmarks"]
       }
     },
     "/api/v1/metadata/isbn/{isbn}": {
