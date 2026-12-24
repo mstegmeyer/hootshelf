@@ -2,14 +2,19 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-// The release's version, which the Docker image takes from the release's tag.
-export const version = process.env.HOOTSHELF_VERSION || "dev";
-
 // Resolved from this module, which sits one level below the package root both
 // as src/config.ts and inside the production bundle dist/main.js.
 export const migrationsFolder = join(import.meta.dirname, "../drizzle");
 export const webRoot = join(import.meta.dirname, "../../web/dist");
 export const demoFolder = join(import.meta.dirname, "../demo");
+
+// The release's version, which only the Docker image has. A file and not a
+// variable: a Synology NAS keeps a container's variables when its image is
+// updated, so it would go on naming the old version.
+const versionFile = join(import.meta.dirname, "../version");
+export const version = existsSync(versionFile)
+  ? readFileSync(versionFile, "utf8").trim()
+  : "dev";
 
 /** The folders inside the audiobook folder that hold no audiobook. */
 export const importFolder = "_import";
