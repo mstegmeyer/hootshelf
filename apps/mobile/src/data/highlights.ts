@@ -22,33 +22,39 @@ export const highlightIdOf = (decorationId: string) =>
     : decorationId;
 
 /**
- * The reader's decoration group for the highlights; a noted one is underlined
- * too. Sent also when empty, as `hitMarks` is.
+ * The reader's decoration groups for the highlights: their fills, and the
+ * underlines of the noted ones in a group of their own, which lies on top also
+ * after a fill was drawn again. Sent also when empty, as `hitMarks` is.
  */
 export function highlightDecorations(
   marks: readonly Marked[],
   { tints, ink }: { tints: Record<HighlightColour, string>; ink: string },
 ) {
-  const decorations = marks.flatMap((mark) => {
-    if (mark.kind !== "highlight" || !mark.found || !mark.colour) return [];
-    const locator = JSON.parse(mark.locator);
-    const fill = {
-      id: mark.id,
-      locator,
-      style: { type: "highlight", tint: tints[mark.colour] },
-    };
-    return mark.note
-      ? [
-          fill,
-          {
-            id: `${mark.id}${noteSuffix}`,
-            locator,
-            style: { type: "underline", tint: ink },
-          },
-        ]
-      : [fill];
-  });
-  return [{ name: "highlights", decorations }];
+  const drawn = marks.flatMap((mark) =>
+    mark.kind === "highlight" && mark.found && mark.colour
+      ? [{ ...mark, colour: mark.colour, place: JSON.parse(mark.locator) }]
+      : [],
+  );
+  return [
+    {
+      name: "highlights",
+      decorations: drawn.map(({ id, place, colour }) => ({
+        id,
+        locator: place,
+        style: { type: "highlight", tint: tints[colour] },
+      })),
+    },
+    {
+      name: "highlight-notes",
+      decorations: drawn
+        .filter((mark) => mark.note)
+        .map(({ id, place }) => ({
+          id: `${id}${noteSuffix}`,
+          locator: place,
+          style: { type: "underline", tint: ink },
+        })),
+    },
+  ];
 }
 
 /** The page-turning edge `x` lies in, as Readium's own adapter has it. */

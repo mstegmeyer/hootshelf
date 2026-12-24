@@ -95,7 +95,7 @@ export function HighlightSheet() {
         numberOfLines={6}
         style={[styles.passage, { color: ink, borderLeftColor: muted }]}
       >
-        {passage}
+        {passage.replace(/\s+/g, " ")}
       </Text>
       <ColourChoice
         value={mark.colour}

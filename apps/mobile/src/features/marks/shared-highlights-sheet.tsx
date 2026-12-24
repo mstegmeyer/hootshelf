@@ -61,7 +61,9 @@ export function SharedHighlightsSheet() {
         <View key={id} style={styles.entry}>
           {chapter && <Text style={styles.chapter}>{chapter}</Text>}
           <Text style={styles.passage}>
-            <Text style={{ backgroundColor: tints[colour] }}>{passage}</Text>
+            <Text style={{ backgroundColor: tints[colour] }}>
+              {passage.replace(/\s+/g, " ")}
+            </Text>
           </Text>
           {note && <Text style={styles.note}>{note}</Text>}
           {mark && (

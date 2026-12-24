@@ -64,6 +64,7 @@ export function BookMarks({ book }: { book: BookDetail }) {
             {markdown && (
               <SecondaryButton
                 label={t("exportMarkdown")}
+                symbol="square.and.arrow.up"
                 onPress={() =>
                   void exportMarks(
                     t("exportName", { title: book.title }),

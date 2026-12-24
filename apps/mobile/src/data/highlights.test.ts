@@ -21,7 +21,7 @@ const tints = { yellow: "#yy", green: "#gg", blue: "#bb", pink: "#pp" };
 
 describe("highlightDecorations", () => {
   it("draws the found highlights, a noted one also underlined", () => {
-    const [group] = highlightDecorations(
+    const groups = highlightDecorations(
       [
         mark("a"),
         mark("b", { note: "so" }),
@@ -30,18 +30,23 @@ describe("highlightDecorations", () => {
       ],
       { tints, ink: "#000" },
     );
-    expect(group?.decorations.map((d) => [d.id, d.style])).toEqual([
-      ["a", { type: "highlight", tint: "#gg" }],
-      ["b", { type: "highlight", tint: "#gg" }],
-      ["b:note", { type: "underline", tint: "#000" }],
+    expect(
+      groups.map((group) => group.decorations.map((d) => [d.id, d.style])),
+    ).toEqual([
+      [
+        ["a", { type: "highlight", tint: "#gg" }],
+        ["b", { type: "highlight", tint: "#gg" }],
+      ],
+      [["b:note", { type: "underline", tint: "#000" }]],
     ]);
     expect(highlightIdOf("b:note")).toBe("b");
     expect(highlightIdOf("a")).toBe("a");
   });
 
-  it("sends the group when nothing is left, so that the page is cleared", () => {
+  it("sends the groups when nothing is left, so that the page is cleared", () => {
     expect(highlightDecorations([], { tints, ink: "#000" })).toEqual([
       { name: "highlights", decorations: [] },
+      { name: "highlight-notes", decorations: [] },
     ]);
   });
 });

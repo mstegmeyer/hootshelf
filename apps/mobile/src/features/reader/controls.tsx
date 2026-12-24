@@ -440,12 +440,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     gap: 8,
+    paddingHorizontal: 16,
   },
-  back: { minHeight: 36, borderRadius: 18 },
+  back: { minHeight: 36, borderRadius: 18, flexShrink: 1 },
   backPress: {
     minHeight: 36,
     paddingHorizontal: 16,
+    paddingVertical: 8,
     justifyContent: "center",
   },
-  backText: { fontSize: 14, fontWeight: "600" },
+  backText: { fontSize: 14, fontWeight: "600", textAlign: "center" },
 });

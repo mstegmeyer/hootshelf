@@ -267,7 +267,7 @@ export function ReaderEngine(props: EngineProps) {
       decorations={decorations}
       selectionActions={selectionActions}
       onDecorationActivated={({ decoration, group, point }) => {
-        if (group !== "highlights") return;
+        if (!group.startsWith("highlight")) return;
         // Android reports pixels.
         const scale = process.env.EXPO_OS === "android" ? PixelRatio.get() : 1;
         // A tap on a highlight near an edge turns the page, as beside it.
