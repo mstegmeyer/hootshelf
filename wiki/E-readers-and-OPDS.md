@@ -49,17 +49,21 @@ It works with books downloaded from Hootshelf. **Account → E-readers → Set u
 KOReader** shows these steps with drawings.
 
 1. Open a book downloaded from Hootshelf, open the top menu, then the tools tab
-   (the wrench) and **Progress sync**.
+   (the crossed wrench and screwdriver) and **Progress sync**.
 2. **Custom sync server:** enter your server's address followed by `/kosync`,
-   such as `https://books.example.net/kosync`.
+   such as `https://books.example.net/kosync`. The field already holds
+   `https://`: replace it, so that the address is not doubled and a plain
+   `http://` address at home stays `http://`.
 3. **Register / Login:** enter your e-mail address as the username and the app
    password, then tap **Login**. Do not tap **Register**: accounts are created in
    Hootshelf only.
 4. Turn on **Automatically keep documents in sync**, then tap **Push progress
    from this device now**. The book now shows under **Reading** in Hootshelf.
 
-So that KOReader can send when Wi-Fi is off, open the top menu, then the gear,
-**Network** and **Action when Wi-Fi is off**, and choose **turn on**.
+If KOReader asks you to switch the _Action when Wi-Fi is off_ setting before it
+turns the sync on, open the top menu, then the gear, **Network** and **Action
+when Wi-Fi is off**, and choose **turn on**. It also lets KOReader send when
+Wi-Fi is off.
 
 Leave **Document matching method** on **Binary**, KOReader's default. With
 **Filename**, a book is found only while it has the name Hootshelf or KOReader
@@ -79,8 +83,9 @@ gave it, and not when two books in the library share that name.
 - The day is the day the server receives your place, in its time zone (see
   `TZ` under [Configuration](Configuration.md)). Reading offline counts for the
   day the e-reader is online again.
-- In Hootshelf's readers you continue at about the same place, and KOReader
-  asks before it jumps to where you got in Hootshelf.
+- In Hootshelf's readers you continue at about the same place. KOReader asks
+  before it jumps to where you got in Hootshelf, and lands on about the same
+  paragraph of an EPUB or page of a PDF.
 
 ### Books Hootshelf does not know
 
