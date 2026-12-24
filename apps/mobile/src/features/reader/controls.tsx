@@ -91,7 +91,7 @@ export function ScrubPanel({
   session: ReaderSession;
   palette: Palette;
   /** The button that bookmarks the page, where the server keeps bookmarks. */
-  bookmark?: { marked: boolean; onPress(): void } | null;
+  bookmark?: { marked: boolean; disabled: boolean; onPress(): void } | null;
 }) {
   const { t } = useTranslation(["reader", "marks"]);
   const { number } = useFormat();
@@ -195,6 +195,7 @@ export function ScrubPanel({
               }
               palette={palette}
               symbol={bookmark.marked ? "bookmark.fill" : "bookmark"}
+              disabled={bookmark.disabled}
               onPress={bookmark.onPress}
             />
           )}
@@ -279,10 +280,12 @@ export function ReaderButton({
   onPress,
   symbol,
   text,
+  disabled,
 }: {
   label: string;
   palette: Palette;
   onPress(): void;
+  disabled?: boolean;
   symbol?: SymbolName;
   text?: string;
 }) {
@@ -290,8 +293,13 @@ export function ReaderButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.button,
+        (pressed || disabled) && styles.pressed,
+      ]}
     >
       {symbol ? (
         <PlatformSymbol

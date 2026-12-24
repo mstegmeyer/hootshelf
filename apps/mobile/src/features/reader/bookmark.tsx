@@ -3,7 +3,11 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { epubMarkLocator, markOnPage } from "../../data/reader-marks.ts";
+import {
+  epubMarkLocator,
+  markOnPage,
+  showsPlace,
+} from "../../data/reader-marks.ts";
 import { useNotice } from "../marks/notice.ts";
 import {
   deleteMark,
@@ -29,7 +33,10 @@ export function useReaderBookmark(
   const { notice, show } = useNotice();
   const place = session?.place ?? null;
   const shown = session?.shown ?? null;
-  const ready = place !== null && (format === "pdf" || shown !== null);
+  // Until the page's text has followed the place, there is nothing to keep.
+  const ready =
+    place !== null &&
+    (format === "pdf" || (shown !== null && showsPlace(place, shown)));
 
   const current = () => {
     if (!session || !place) return undefined;
@@ -45,7 +52,7 @@ export function useReaderBookmark(
   const marked = current();
 
   const toggle = () => {
-    if (!session || !place) return;
+    if (!session || !place || !ready) return;
     if (marked) {
       deleteMark(marked.id);
       show(t("removed"), {
@@ -76,7 +83,9 @@ export function useReaderBookmark(
   return {
     offered,
     button:
-      offered && ready ? { marked: Boolean(marked), onPress: toggle } : null,
+      offered && place
+        ? { marked: Boolean(marked), disabled: !ready, onPress: toggle }
+        : null,
     notice,
   };
 }

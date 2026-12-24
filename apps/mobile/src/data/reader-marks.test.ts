@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Mark } from "./marks.ts";
-import { epubMarkLocator, markOnPage } from "./reader-marks.ts";
+import { epubMarkLocator, markOnPage, showsPlace } from "./reader-marks.ts";
 
 const place = {
   locator: JSON.stringify({
@@ -12,6 +12,7 @@ const place = {
 
 const shown = {
   href: "OEBPS/one.xhtml",
+  progression: 0.25,
   before: "The night was over. ",
   text: "The ferry left at noon.",
   after: " Nobody waved.",
@@ -57,4 +58,10 @@ describe("a bookmark on an EPUB's page", () => {
       markOnPage([mark], place, { ...shown, href: "OEBPS/two.xhtml" }),
     ).toBeUndefined();
   });
+});
+
+test("the text of the page before does not go with the new place", () => {
+  expect(showsPlace(place, shown)).toBe(true);
+  expect(showsPlace(place, { ...shown, progression: 0.2 })).toBe(false);
+  expect(showsPlace(place, { ...shown, href: "OEBPS/two.xhtml" })).toBe(false);
 });

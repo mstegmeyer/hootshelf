@@ -36,7 +36,7 @@ public class ReaderSupportModule: Module {
       self.pages = NotificationCenter.default.addObserver(
         forName: Notification.Name("HootshelfReaderPage"), object: nil, queue: .main
       ) { [weak self] note in
-        guard let page = note.userInfo as? [String: String] else { return }
+        guard let page = note.userInfo as? [String: Any] else { return }
         self?.sendEvent("onPage", page)
       }
     }

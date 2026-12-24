@@ -116,7 +116,7 @@ index 2f3fecec2da207f4b4726f0d2f20a8495dd05639..d83512d3997cb0253999aedc37d13fb1
      // Apply any pending decorations now that navigator is ready
      pendingDecorations?.let { applyDecorations(it) }
 diff --git a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
-index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..ac6da72b0e01c334d6224fef22ec49c7d3a451db 100644
+index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..8745cb68ab99dc47640078a15025dbd8a3b02388 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 @@ -14,22 +14,32 @@ import androidx.fragment.app.commitNow
@@ -179,7 +179,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..ac6da72b0e01c334d6224fef22ec49c7
 +    var onViewport: ((Map<String, Double>) -> Unit)? = null
 +
 +    /** Hootshelf: the text of the page shown, for bookmarks. Set by HybridReadiumView. */
-+    var onPage: ((Map<String, String>) -> Unit)? = null
++    var onPage: ((Map<String, Any>) -> Unit)? = null
 +
      private lateinit var userPreferences: EpubPreferences
  
@@ -251,7 +251,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..ac6da72b0e01c334d6224fef22ec49c7
          super.onDestroyView()
      }
  
-@@ -271,6 +345,61 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -271,6 +345,62 @@ class EpubReaderFragment : VisualReaderFragment() {
          super.onViewCreated(view, savedInstanceState)
          applyReadingMargin(R.dimen.rnr_reader_vertical_padding)
          viewLifecycleOwner.lifecycleScope.launch { followNavigatorColors() }
@@ -285,17 +285,18 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..ac6da72b0e01c334d6224fef22ec49c7
 +                    "resourceStart" to resourceStart,
 +                    "resourceEnd" to resourceEnd,
 +                ))
-+                reportPage(epub, locator.href.toString())
++                reportPage(epub, locator)
 +            }
 +    }
 +
-+    private suspend fun reportPage(epub: EpubNavigatorFragment, href: String) {
++    private suspend fun reportPage(epub: EpubNavigatorFragment, locator: Locator) {
 +        val report = onPage ?: return
 +        // A location can be announced before the WebView has scrolled to it.
 +        delay(300)
 +        val page = runCatching { JSONObject(epub.evaluateJavascript(PAGE_TEXT_SCRIPT)!!) }.getOrNull() ?: return
 +        report(mapOf(
-+            "href" to href,
++            "href" to locator.href.toString(),
++            "progression" to (locator.locations.progression ?: 0.0),
 +            "before" to page.getString("before"),
 +            "text" to page.getString("text"),
 +            "after" to page.getString("after"),
@@ -313,7 +314,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..ac6da72b0e01c334d6224fef22ec49c7
      }
  
      /**
-@@ -429,6 +558,12 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -429,6 +559,12 @@ class EpubReaderFragment : VisualReaderFragment() {
           */
          private const val PAGE_REPAINT_TIMEOUT_MS = 500L
  
@@ -525,7 +526,7 @@ index 16800d7f0fca94366cf5529da93a50e6551e5dc7..b7a8c07c088ef0b241389cc25dee7dea
      })
      toggleToken.store(in: &navigatorInputObserverTokens)
 diff --git a/ios/Reader/EPUB/EPUBViewController.swift b/ios/Reader/EPUB/EPUBViewController.swift
-index a512a19e8b41cc15b9331d3070119e0d2551e753..74e8367691b166d7e04059f3d7b1f018be84cb28 100644
+index a512a19e8b41cc15b9331d3070119e0d2551e753..8f416b649f6c16acd0283c19844793c473c18452 100644
 --- a/ios/Reader/EPUB/EPUBViewController.swift
 +++ b/ios/Reader/EPUB/EPUBViewController.swift
 @@ -13,8 +13,29 @@ protocol SelectionActionDelegate: AnyObject {
@@ -568,7 +569,7 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..74e8367691b166d7e04059f3d7b1f018
          )
        )
  
-@@ -124,7 +146,28 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+@@ -124,7 +146,29 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
  
  }
  
@@ -586,10 +587,11 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..74e8367691b166d7e04059f3d7b1f018
 +  private func reportPage() {
 +    Task { @MainActor in
 +      guard let epub = navigator as? EPUBNavigatorViewController,
-+            let href = epub.currentLocation?.href.string,
++            let location = epub.currentLocation,
 +            case let .success(result) = await epub.evaluateJavaScript(Self.pageTextScript),
-+            var page = result as? [String: String] else { return }
-+      page["href"] = href
++            var page = result as? [String: Any] else { return }
++      page["href"] = location.href.string
++      page["progression"] = location.locations.progression ?? 0
 +      NotificationCenter.default.post(
 +        name: Notification.Name("HootshelfReaderPage"), object: nil, userInfo: page)
 +    }

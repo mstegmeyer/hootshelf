@@ -6,7 +6,9 @@ import type { Mark } from "./marks.ts";
 
 /** The text an EPUB's page shows, with what surrounds it in its file. */
 export type ShownText = {
+  /** The place the text was read at, which it may trail by a moment. */
   href: string;
+  progression: number;
   before: string;
   text: string;
   after: string;
@@ -24,16 +26,25 @@ type Locator = {
 const locatorOf = (place: Place) => JSON.parse(place.locator) as Locator;
 
 /**
- * The bookmark on an EPUB's page; `shown` may still be of the file before, and
- * then there is nothing to say yet.
+ * Whether the text is that of the page the reader is at. Right after a turn or
+ * a jump it is still the one before.
  */
+export function showsPlace(place: Place, shown: ShownText) {
+  const { href, locations } = locatorOf(place);
+  return (
+    normalizeHref(href) === normalizeHref(shown.href) &&
+    Math.abs((locations?.progression ?? 0) - shown.progression) < 1e-6
+  );
+}
+
+/** The bookmark on an EPUB's page, none while its text is still to come. */
 export function markOnPage(
   marks: readonly Mark[],
   place: Place,
   shown: ShownText,
 ) {
-  const { href, locations } = locatorOf(place);
-  if (normalizeHref(href) !== normalizeHref(shown.href)) return undefined;
+  if (!showsPlace(place, shown)) return undefined;
+  const { locations } = locatorOf(place);
   const page = {
     href: shown.href,
     text: shown.before + shown.text + shown.after,
