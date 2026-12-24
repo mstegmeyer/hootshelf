@@ -28,9 +28,7 @@ import { openBook } from "../shell/chosen-book.ts";
 import { TextButton } from "../shell/form-controls.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
-import { Toolbar } from "../shell/toolbar";
 import { TwoPane } from "../shell/two-pane.tsx";
-import { useAccountMenu } from "../sync/account-menu.tsx";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import {
   useLoadState,
@@ -67,12 +65,10 @@ function LoanLists() {
   const [showReturned, setShowReturned] = useState(false);
   const { refreshing, onRefresh } = usePullToRefresh();
   const miniInset = useMiniPlayerInset();
-  const accountMenu = useAccountMenu();
 
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.loans") }} />
-      <Toolbar placement="right">{accountMenu}</Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.content, { marginBottom: miniInset }]}

@@ -9,19 +9,11 @@ import { useGenreName } from "../genres/genre-name.ts";
 import { useSession } from "../session/session.ts";
 import {
   changeLibraryQuery,
+  type FilterKey,
   formats,
   readingFilters,
   useLibraryQuery,
 } from "./library-query.ts";
-
-export const filterKeys = [
-  "locationId",
-  "genre",
-  "reading",
-  "format",
-  "series",
-] as const;
-export type FilterKey = (typeof filterKeys)[number];
 
 export type FilterOption = {
   value: string;
@@ -86,16 +78,6 @@ export function useFilters(): Filter[] {
     };
   };
 
-  const seriesFilter = filter(
-    "series",
-    facets.series,
-    t("series:series"),
-    t("series:any"),
-    series.map((s) => ({ value: s.id, label: s.name })),
-  );
-  // Narrowing is not the point of a series: it also sorts by number.
-  seriesFilter.visible = seriesFilter.options.length > 0;
-
   return [
     filter(
       "locationId",
@@ -133,6 +115,12 @@ export function useFilters(): Filter[] {
         format: value,
       })),
     ),
-    seriesFilter,
+    filter(
+      "series",
+      facets.series,
+      t("series:series"),
+      t("series:any"),
+      series.map((s) => ({ value: s.id, label: s.name })),
+    ),
   ];
 }

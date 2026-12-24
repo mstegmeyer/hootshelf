@@ -1,11 +1,9 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { type Format, FormatSymbol } from "../books/format-symbol.tsx";
-import { Chevron } from "../shell/chevron.tsx";
 
 /**
- * A row of the sort-and-filter sheet: a choice with its number of books
- * (`selected` given), or one that leads to a list.
+ * A choice in a list of the Library's chips, with its number of books.
  */
 export function OptionRow({
   label,
@@ -19,16 +17,15 @@ export function OptionRow({
   detail?: string;
   depth?: number;
   format?: Format;
-  selected?: boolean;
+  selected: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
   const styles = useThemed(themedStyles);
-  const choice = selected !== undefined;
   return (
     <Pressable
-      accessibilityRole={choice ? "radio" : "button"}
-      accessibilityState={choice ? { checked: selected } : undefined}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
       accessibilityLabel={label}
       accessibilityValue={{ text: detail }}
       onPress={onPress}
@@ -51,7 +48,6 @@ export function OptionRow({
           {detail}
         </Text>
       )}
-      {!choice && <Chevron direction="right" />}
     </Pressable>
   );
 }

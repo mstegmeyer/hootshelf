@@ -38,6 +38,7 @@ export default {
     abandoned: "Gestopt",
     none: "Geen status",
   },
+  clearAll: "Alles wissen",
   anyGenre: "Alle genres",
   sort: {
     label: "Sorteren",

@@ -38,6 +38,7 @@ export default {
     abandoned: "Abbandonato",
     none: "Nessuno stato",
   },
+  clearAll: "Cancella tutto",
   anyGenre: "Tutti i generi",
   sort: {
     label: "Ordine",

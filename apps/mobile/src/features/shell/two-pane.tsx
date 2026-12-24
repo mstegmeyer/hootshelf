@@ -1,4 +1,4 @@
-import { router, useNavigation, usePathname } from "expo-router";
+import { router, useNavigation, usePathname, useRoute } from "expo-router";
 import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
@@ -17,18 +17,18 @@ import { PaneWidthProvider, usePaneWidth } from "./pane-width.tsx";
 const rootPath: Record<BookTab, string> = {
   library: "/",
   reading: "/reading",
-  household: "/household",
+  household: "/more/household",
   loans: "/loans",
 };
 const bookRoute: Record<BookTab, RegExp> = {
   library: /^\/books\/([^/]+)$/,
   reading: /^\/reading\/books\/([^/]+)$/,
-  household: /^\/household\/books\/([^/]+)$/,
+  household: /^\/more\/household\/books\/([^/]+)$/,
   loans: /^\/loans\/books\/([^/]+)$/,
 };
 
 /**
- * A tab's first screen: where the window is wide enough, its list stays on
+ * A list of books on a tab: where the window is wide enough, its list stays on
  * the left and the chosen book's page shows on the right.
  */
 export function TwoPane({
@@ -95,6 +95,7 @@ function Placeholder() {
 function useKeepPlace(tab: BookTab, wide: boolean, chosenId: string | null) {
   const pathname = usePathname();
   const navigation = useNavigation();
+  const route = useRoute();
   useEffect(() => setPaneShown(wide), [wide]);
 
   useEffect(() => {
@@ -106,12 +107,12 @@ function useKeepPlace(tab: BookTab, wide: boolean, chosenId: string | null) {
 
   useEffect(() => {
     const id = bookRoute[tab].exec(pathname)?.[1];
-    // Only a page directly above the first screen: further ones stay a stack.
-    if (wide && id && navigation.getState()?.routes.length === 2) {
+    // Only a page directly above the list: further ones stay a stack.
+    if (wide && id && navigation.getState()?.routes.at(-2)?.key === route.key) {
       chooseBook(tab, id);
       router.back();
     }
-  }, [wide, pathname, tab, navigation]);
+  }, [wide, pathname, tab, navigation, route]);
 }
 
 const themedStyles = themed((colors) =>

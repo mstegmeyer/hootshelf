@@ -10,6 +10,7 @@ const common = {
     loans: "Loans",
     locations: "Locations",
     addBook: "Add book",
+    more: "More",
     skipToContent: "Skip to content",
   },
   account: {

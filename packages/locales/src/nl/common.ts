@@ -12,6 +12,7 @@ export default {
     loans: "Uitleen",
     locations: "Locaties",
     addBook: "Boek toevoegen",
+    more: "Meer",
     skipToContent: "Naar de inhoud",
   },
   account: {

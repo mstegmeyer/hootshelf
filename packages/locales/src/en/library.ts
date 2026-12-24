@@ -36,6 +36,7 @@ const library = {
     abandoned: "Abandoned",
     none: "No status",
   },
+  clearAll: "Clear all",
   anyGenre: "Any genre",
   sort: {
     label: "Sort",

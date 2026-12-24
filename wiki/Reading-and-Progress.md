@@ -33,7 +33,7 @@ a rating or a note to lose.
 
 With two or more people in the household, the Household page shows what
 everyone is reading now, and what was started, finished, abandoned and added
-lately.
+lately. The phone apps have it under **More**.
 
 ## Buying a book
 

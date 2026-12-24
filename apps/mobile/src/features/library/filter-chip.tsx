@@ -1,19 +1,26 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { Chevron } from "../shell/chevron.tsx";
-import { PlatformSymbol } from "../shell/symbol.tsx";
+import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 
-/** A Library filter, as the web's chip at phone width: dark when set. */
+/** A chip above the Library's books, as the web's at phone width. */
 export function FilterChip({
   label,
-  chosen,
+  icon,
+  chosen = false,
+  trailing,
   accessibilityLabel = label,
+  accessibilityValue,
   onPress,
 }: {
-  label: string;
-  /** Set: pressing clears the choice rather than opening the list. */
-  chosen: boolean;
+  label?: string;
+  icon?: SymbolName;
+  /** Dark: what the chip names is in effect. */
+  chosen?: boolean;
+  /** Whether pressing opens a list or clears the choice; else neither sign. */
+  trailing?: "list" | "clear";
   accessibilityLabel?: string;
+  accessibilityValue?: string;
   onPress: () => void;
 }) {
   const colors = useColors();
@@ -23,6 +30,7 @@ export function FilterChip({
       accessibilityRole="button"
       accessibilityState={{ selected: chosen }}
       accessibilityLabel={accessibilityLabel}
+      accessibilityValue={{ text: accessibilityValue }}
       onPress={onPress}
       style={styles.target}
     >
@@ -34,10 +42,23 @@ export function FilterChip({
             pressed && !chosen && styles.pressed,
           ]}
         >
-          <Text style={[styles.label, chosen && styles.labelOn]}>{label}</Text>
-          {chosen ? (
+          {icon && (
+            <PlatformSymbol
+              name={icon}
+              size={15}
+              color={chosen ? colors.onInk : colors.ink}
+              contain
+            />
+          )}
+          {label && (
+            <Text style={[styles.label, chosen && styles.labelOn]}>
+              {label}
+            </Text>
+          )}
+          {trailing === "clear" && (
             <PlatformSymbol name="xmark" size={11} color={colors.onInk} />
-          ) : (
+          )}
+          {trailing === "list" && (
             <View style={styles.arrow}>
               <Chevron direction="down" />
             </View>

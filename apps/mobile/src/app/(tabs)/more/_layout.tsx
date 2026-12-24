@@ -1,11 +1,11 @@
 import { Stack } from "expo-router";
 import { TabStack } from "../../../features/shell/tab-stack.tsx";
 
-export default function HouseholdLayout() {
+export default function MoreLayout() {
   return (
     <TabStack>
       <Stack.Screen
-        name="books/[id]"
+        name="household/books/[id]"
         options={{ title: "", headerLargeTitle: false }}
       />
     </TabStack>

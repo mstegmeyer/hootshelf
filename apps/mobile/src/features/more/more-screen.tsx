@@ -1,0 +1,231 @@
+import { type Href, router, Stack } from "expo-router";
+import { useTranslation } from "react-i18next";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { hasHousehold } from "../../data/household.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { Rows, rowStylesThemed } from "../books/section.tsx";
+import { useMiniPlayerInset } from "../player/mini-player.tsx";
+import { unsent, useConfirmSignOut } from "../session/confirm-sign-out.ts";
+import { signOut, useSession } from "../session/session.ts";
+import { Chevron } from "../shell/chevron.tsx";
+import { readableColumn } from "../shell/layout.ts";
+import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
+import { usePullToRefresh } from "../sync/refresh.ts";
+import { useStatus } from "../sync/status.ts";
+
+type Entry = {
+  key: string;
+  icon: SymbolName;
+  title: string;
+  subtitle?: string;
+  detail?: string;
+  href?: Href;
+  onPress?: () => void;
+  destructive?: boolean;
+};
+
+/**
+ * What has no tab of its own: how the phone stands with the server, the
+ * household, the library's management, the account and signing out.
+ */
+export function MoreScreen() {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation([
+    "common",
+    "genres",
+    "downloads",
+    "account",
+    "support",
+  ]);
+  const user = useSession().user;
+  const { lines } = useStatus();
+  const household = useLocalData(hasHousehold);
+  const confirmSignOut = useConfirmSignOut();
+  const miniInset = useMiniPlayerInset();
+  const { refreshing, onRefresh } = usePullToRefresh();
+
+  const askToSignOut = async () => {
+    if (user && (await confirmSignOut(user.name, unsent()))) signOut();
+  };
+
+  const groups: { key: string; entries: Entry[] }[] = [
+    { key: "status", entries: lines },
+    {
+      key: "household",
+      entries: household
+        ? [
+            {
+              key: "household",
+              icon: "person.2",
+              title: t("common:nav.household"),
+              href: "/more/household",
+            },
+          ]
+        : [],
+    },
+    {
+      key: "library",
+      entries: [
+        {
+          key: "locations",
+          icon: "mappin.and.ellipse",
+          title: t("common:nav.locations"),
+          href: "/locations",
+        },
+        {
+          key: "genres",
+          icon: "tag",
+          title: t("genres:title"),
+          href: "/genres",
+        },
+        {
+          key: "downloads",
+          icon: "tray.and.arrow.down",
+          title: t("downloads:title"),
+          href: "/downloads",
+        },
+      ],
+    },
+    {
+      key: "account",
+      entries: [
+        {
+          key: "account",
+          icon: "person.crop.circle",
+          title: t("account:title"),
+          detail: user?.name,
+          href: "/account",
+        },
+        ...(user?.role === "admin"
+          ? [
+              {
+                key: "users",
+                icon: "person.2" as const,
+                title: t("common:account.users"),
+                href: "/users" as const,
+              },
+            ]
+          : []),
+        {
+          key: "support",
+          icon: "heart",
+          title: t("support:menu"),
+          href: "/support",
+        },
+      ],
+    },
+    {
+      key: "signOut",
+      entries: [
+        {
+          key: "signOut",
+          icon: "rectangle.portrait.and.arrow.right",
+          title: t("common:account.signOut"),
+          destructive: true,
+          onPress: askToSignOut,
+        },
+      ],
+    },
+  ];
+
+  return (
+    <>
+      <Stack.Screen options={{ title: t("common:nav.more") }} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        {groups
+          .filter((group) => group.entries.length > 0)
+          .map((group) => (
+            <Rows key={group.key}>
+              {group.entries.map(({ key, ...entry }, index) => (
+                <EntryRow key={key} {...entry} first={index === 0} />
+              ))}
+            </Rows>
+          ))}
+      </ScrollView>
+    </>
+  );
+}
+
+/** A row without a target or an action only informs. */
+function EntryRow({
+  icon,
+  title,
+  subtitle,
+  detail,
+  href,
+  onPress,
+  destructive,
+  first,
+}: Omit<Entry, "key"> & { first: boolean }) {
+  const rowStyles = useThemed(rowStylesThemed);
+  const styles = useThemed(themedStyles);
+  const colors = useColors();
+  const press = href ? () => router.push(href) : onPress;
+  // Otherwise iOS reads out the symbol's own name in between.
+  const label = [title, subtitle, detail].filter(Boolean).join(", ");
+  const rowStyle = [rowStyles.row, styles.row, !first && rowStyles.rowLine];
+  const content = (
+    <>
+      <PlatformSymbol
+        name={icon}
+        size={20}
+        color={destructive ? colors.danger : colors.accent}
+        contain
+      />
+      <View style={rowStyles.rowBeside}>
+        <Text style={[styles.title, destructive && styles.destructive]}>
+          {title}
+        </Text>
+        {subtitle && <Text style={rowStyles.rowDetail}>{subtitle}</Text>}
+      </View>
+      {detail && (
+        <Text style={styles.detail} numberOfLines={1}>
+          {detail}
+        </Text>
+      )}
+      {href && <Chevron direction="right" />}
+    </>
+  );
+  if (!press) {
+    return (
+      <View accessible accessibilityLabel={label} style={rowStyle}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={press}
+      style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    row: { flexWrap: "nowrap", columnGap: 12, minHeight: 48 },
+    pressed: { opacity: 0.5 },
+    title: { fontSize: 15, lineHeight: 20, color: colors.ink },
+    destructive: { color: colors.danger },
+    detail: { flexShrink: 1, fontSize: 15, color: colors.inkMuted },
+  }),
+);

@@ -17,6 +17,7 @@ import {
 import { useQuickActionNavigation } from "../../features/quick-actions/quick-actions.ts";
 import { SnackbarHost } from "../../features/shell/snackbar.tsx";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
+import { useStatus } from "../../features/sync/status.ts";
 import { localDb } from "../../local-db.ts";
 import { useColors } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -34,8 +35,9 @@ export default function TabsLayout() {
   const playing = usePlayerSession() !== null;
   const tabBarsHeight = useTabBarsHeight();
   const household = useLocalData(hasHousehold);
-  // The tab set must not change while the app opens: it starts from the last
-  // known answer, and only a real change of the household alters it.
+  const { lines, badgeColor } = useStatus();
+  // More lists Household from the last known answer until the members have
+  // arrived.
   useEffect(() => {
     if (household !== null) rememberHousehold(localDb, household);
   }, [household]);
@@ -46,6 +48,7 @@ export default function TabsLayout() {
         tintColor={colors.accent}
         indicatorColor={colors.accentTint}
         labelVisibilityMode="labeled"
+        badgeBackgroundColor={badgeColor}
         backgroundColor={
           process.env.EXPO_OS === "android" ? colors.ground : undefined
         }
@@ -73,15 +76,6 @@ export default function TabsLayout() {
             {t("nav.reading")}
           </NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="household" hidden={!household}>
-          <NativeTabs.Trigger.Icon
-            sf={{ default: "person.2", selected: "person.2.fill" }}
-            md="group"
-          />
-          <NativeTabs.Trigger.Label>
-            {t("nav.household")}
-          </NativeTabs.Trigger.Label>
-        </NativeTabs.Trigger>
         <NativeTabs.Trigger name="loans">
           <NativeTabs.Trigger.Icon
             sf="arrow.left.arrow.right"
@@ -97,6 +91,27 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Label>
             {t("nav.statistics")}
           </NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger
+          name="more"
+          // The badge alone says nothing to a screen reader.
+          accessibilityLabel={[
+            t("nav.more"),
+            ...lines.map((line) => line.title),
+          ].join(", ")}
+        >
+          <NativeTabs.Trigger.Icon
+            // The bare ellipsis is so low that the badge would lie on its dots.
+            sf={{
+              default: "ellipsis.circle",
+              selected: "ellipsis.circle.fill",
+            }}
+            md="more_horiz"
+          />
+          <NativeTabs.Trigger.Label>{t("nav.more")}</NativeTabs.Trigger.Label>
+          {badgeColor && (
+            <NativeTabs.Trigger.Badge selectedBackgroundColor={badgeColor} />
+          )}
         </NativeTabs.Trigger>
       </NativeTabs>
       {!hasTabBarAccessory && <MiniPlayerBar />}
