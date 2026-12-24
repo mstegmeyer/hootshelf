@@ -3190,6 +3190,11 @@
                         "id": {
                           "type": "string"
                         },
+                        "language": {
+                          "description": "The language of the web app, as an ISO 639-1 code; null follows the browser",
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "name": {
                           "type": "string"
                         },
@@ -3198,7 +3203,7 @@
                           "type": "string"
                         }
                       },
-                      "required": ["id", "name", "email", "role"],
+                      "required": ["id", "name", "email", "role", "language"],
                       "type": "object"
                     }
                   },
@@ -3504,6 +3509,120 @@
           }
         },
         "summary": "Revoke an app password",
+        "tags": ["Account"]
+      }
+    },
+    "/api/v1/account/language": {
+      "put": {
+        "description": "403 `demo_locked` for demo accounts.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "language": {
+                    "enum": ["en", "de", "fr", "es", "it", "nl", null],
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": ["language"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "user": {
+                      "properties": {
+                        "email": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "language": {
+                          "description": "The language of the web app, as an ISO 639-1 code; null follows the browser",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "enum": ["admin", "member"],
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "name", "email", "role", "language"],
+                      "type": "object"
+                    }
+                  },
+                  "required": ["user"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Account updated"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Set the signed-in user's language of the web app",
         "tags": ["Account"]
       }
     },
@@ -12919,6 +13038,11 @@
                         "id": {
                           "type": "string"
                         },
+                        "language": {
+                          "description": "The language of the web app, as an ISO 639-1 code; null follows the browser",
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "name": {
                           "type": "string"
                         },
@@ -12927,7 +13051,7 @@
                           "type": "string"
                         }
                       },
-                      "required": ["id", "name", "email", "role"],
+                      "required": ["id", "name", "email", "role", "language"],
                       "type": "object"
                     }
                   },
@@ -13035,6 +13159,11 @@
                         "id": {
                           "type": "string"
                         },
+                        "language": {
+                          "description": "The language of the web app, as an ISO 639-1 code; null follows the browser",
+                          "nullable": true,
+                          "type": "string"
+                        },
                         "name": {
                           "type": "string"
                         },
@@ -13043,7 +13172,7 @@
                           "type": "string"
                         }
                       },
-                      "required": ["id", "name", "email", "role"],
+                      "required": ["id", "name", "email", "role", "language"],
                       "type": "object"
                     }
                   },
@@ -14976,6 +15105,160 @@
           }
         },
         "summary": "Create a member",
+        "tags": ["Users"]
+      }
+    },
+    "/api/v1/users/default-language": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "language": {
+                      "description": "The language of the web app, as an ISO 639-1 code; null follows the browser",
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": ["language"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The language"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Get the language new users start with",
+        "tags": ["Users"]
+      },
+      "put": {
+        "description": "Existing users keep theirs. 403 `demo_locked` in demo mode.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "language": {
+                    "enum": ["en", "de", "fr", "es", "it", "nl", null],
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": ["language"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Set"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Set the language new users start with",
         "tags": ["Users"]
       }
     },

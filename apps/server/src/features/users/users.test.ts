@@ -37,6 +37,50 @@ describe("users", () => {
     expect((await signIn(member.email, member.password)).res.status).toBe(200);
   });
 
+  it("starts new users in the language an admin set for them", async () => {
+    const { request, setupAdmin, signIn } = createTestApp();
+    const admin = await setupAdmin();
+    const path = "/api/v1/users/default-language";
+    const add = async (name: string) => {
+      const email = `${name}@example.com`;
+      await request("/api/v1/users", {
+        method: "POST",
+        token: admin,
+        body: { ...member, name, email },
+      });
+      return (await signIn(email, member.password)).token ?? "";
+    };
+    const languageOf = async (token: string) =>
+      (
+        (await (await request("/api/v1/session", { token })).json()) as {
+          user: { language: string | null };
+        }
+      ).user.language;
+    const set = (token: string, language: string | null) =>
+      request(path, { method: "PUT", token, body: { language } });
+
+    expect(await (await request(path, { token: admin })).json()).toEqual({
+      language: null,
+    });
+    const before = await add("before");
+    expect((await set(before, "de")).status).toBe(403);
+
+    expect((await set(admin, "de")).status).toBe(204);
+    expect(await (await request(path, { token: admin })).json()).toEqual({
+      language: "de",
+    });
+    const during = await add("during");
+    expect((await set(admin, null)).status).toBe(204);
+    const after = await add("after");
+
+    expect(await Promise.all([before, during, after].map(languageOf))).toEqual([
+      null,
+      "de",
+      null,
+    ]);
+    expect(await languageOf(admin)).toBeNull();
+  });
+
   it("rejects a duplicate email", async () => {
     const { request, setupAdmin } = createTestApp();
     const token = await setupAdmin();

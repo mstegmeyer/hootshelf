@@ -68,12 +68,16 @@ export function countUsers(db: Db) {
 /** Without `headers` Better Auth trusts the call; first-run setup relies on that. */
 export async function createUser(
   auth: Auth,
-  input: NewUser & { role: Role },
+  { language, ...input }: NewUser & { role: Role; language?: string | null },
   headers?: Headers,
 ) {
   try {
     const { user: created } = await auth.api.createUser({
-      body: { ...input, email: input.email.toLowerCase() },
+      body: {
+        ...input,
+        email: input.email.toLowerCase(),
+        data: { language },
+      },
       headers,
     });
     return toDto(created);

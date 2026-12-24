@@ -3,11 +3,13 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { errors, json } from "../../api/openapi.ts";
 import { createPublicRouter, createRouter } from "../../api/router.ts";
 import { appPasswordsRoutes } from "../app-passwords/routes.ts";
+import { LanguageChoice, LanguageCode } from "../users/language.ts";
 import {
   changeAccountPassword,
   signInWithEmail,
   signOutSession,
   toSessionUser,
+  updateAccountLanguage,
   updateAccountName,
 } from "./service.ts";
 
@@ -16,6 +18,7 @@ const SessionUserSchema = z.object({
   name: z.string(),
   email: z.string(),
   role: z.enum(["admin", "member"]),
+  language: LanguageCode,
 });
 
 /** Public sign-in route, mounted before `requireUser`. */
@@ -143,6 +146,35 @@ export const accountRoutes = createRouter()
         toSessionUser(c.var.user),
         c.var.config.demo,
         name,
+      );
+      return c.json({ user }, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "put",
+      path: "/language",
+      tags: ["Account"],
+      summary: "Set the signed-in user's language of the web app",
+      description: "403 `demo_locked` for demo accounts.",
+      request: {
+        body: {
+          required: true,
+          content: { "application/json": { schema: LanguageChoice } },
+        },
+      },
+      responses: {
+        200: json(z.object({ user: SessionUserSchema }), "Account updated"),
+        ...errors,
+      },
+    }),
+    (c) => {
+      const user = updateAccountLanguage(
+        c.var.db,
+        c.var.clock,
+        toSessionUser(c.var.user),
+        c.var.config.demo,
+        c.req.valid("json").language,
       );
       return c.json({ user }, 200);
     },

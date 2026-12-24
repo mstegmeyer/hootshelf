@@ -156,6 +156,19 @@ describe("demo locks", () => {
     expect(body.user.email).toBe("ben@example.com");
   });
 
+  it("keeps the languages of the accounts and of new users", async () => {
+    const t = await demoApp();
+    for (const path of ["/account/language", "/users/default-language"]) {
+      const res = await t.request(`/api/v1${path}`, {
+        method: "PUT",
+        token: t.mara,
+        body: { language: "de" },
+      });
+      expect(res.status).toBe(403);
+      expect(await errorCode(res)).toBe("demo_locked");
+    }
+  });
+
   it("lets a visitor's own account change its password", async () => {
     const t = await demoApp();
     const created = await t.request("/api/v1/users", {
