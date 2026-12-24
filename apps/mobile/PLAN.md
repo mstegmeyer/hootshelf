@@ -52,6 +52,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - In a check, any ISBN of a book stands for the book. "31 of 34" counts only copies that should be here and are not lent out; lent and borrowed books found here are listed without counting. A copy without a location belongs elsewhere, a known book without a copy is not in the library. When "Add" finds a book not scanned yet under another ISBN, it asks "Same book?" first; "It is this one" counts it as found and leaves the library as it is.
 - Moving a copy from a check works offline and is queued. It wins over a move made elsewhere in the meantime, since the person stood in front of the shelf. "Not sent" names a copy or a place that was deleted meanwhile.
 - A loan can have a due day, set when lending or borrowing and in "Edit loan", offline too. Loans past it are marked overdue and listed first. "Remind me when loans are due" at the bottom of Loans is a switch per phone, off by default, for every loan of the household: a local notification at 9:00 on the due day. The first time a due day is saved on a phone where nobody has decided, the system asks for permission and the answer sets the switch.
+- An open loan's row has a check mark beside its "…", which marks it returned. "Lend" in the heading of the lent books lends one, "Add" in the heading of the borrowed ones adds one (only with the server in reach); the navigation bar has no "+" on Loans.
 
 ## Behaviour I assumed (say if any should differ)
 

@@ -25,8 +25,9 @@ import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 import { openBook } from "../shell/chosen-book.ts";
-import { RowButton, TextButton } from "../shell/form-controls.tsx";
+import { TextButton } from "../shell/form-controls.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
+import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { useAccountMenu } from "../sync/account-menu.tsx";
@@ -71,14 +72,7 @@ function LoanLists() {
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.loans") }} />
-      <Toolbar placement="right">
-        {accountMenu}
-        <Toolbar.Button
-          icon="plus"
-          accessibilityLabel={t("lendBook")}
-          onPress={() => router.push("/lend-book")}
-        />
-      </Toolbar>
+      <Toolbar placement="right">{accountMenu}</Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
@@ -149,17 +143,25 @@ function LoanSection({ list, items }: { list: LoanList; items: LoanItem[] }) {
     <Section
       title={`${t(`sections.${list}`)}${list === "returned" ? "" : ` · ${items.length}`}`}
       aside={
-        list === "borrowed" && (
+        list === "lent" ? (
           <TextButton
-            label={t("add")}
-            disabled={!reachable}
-            onPress={() =>
-              router.push({
-                pathname: "/add-book",
-                params: { own: "borrowed" },
-              })
-            }
+            label={t("lend.submit")}
+            accessibilityLabel={t("lendBook")}
+            onPress={() => router.push("/lend-book")}
           />
+        ) : (
+          list === "borrowed" && (
+            <TextButton
+              label={t("add")}
+              disabled={!reachable}
+              onPress={() =>
+                router.push({
+                  pathname: "/add-book",
+                  params: { own: "borrowed" },
+                })
+              }
+            />
+          )
         )
       }
     >
@@ -191,6 +193,7 @@ function LoanRow({
   loan: LoanItem;
   first: boolean;
 }) {
+  const colors = useColors();
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["loans", "books"]);
   const format = useFormat();
@@ -300,13 +303,19 @@ function LoanRow({
         </View>
       </Pressable>
       {list !== "returned" && (
-        <RowButton
-          label={t("markReturnedShort")}
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel={t("markReturned")}
           onPress={() =>
             router.push({ pathname: "/return", params: { loanId: loan.id } })
           }
-        />
+          style={({ pressed }) => [
+            styles.returnButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <PlatformSymbol name="checkmark" size={20} color={colors.inkMuted} />
+        </Pressable>
       )}
       <MoreButton
         label={t("menu.label", { title: loan.book.title })}
@@ -331,6 +340,12 @@ const themedStyles = themed((colors) =>
     book: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
     line: { borderTopWidth: 1, borderTopColor: colors.border },
     pressed: { opacity: 0.7 },
+    returnButton: {
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     text: { flex: 1, gap: 2 },
     title: {
       fontSize: 15,
