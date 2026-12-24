@@ -98,9 +98,12 @@ function Row({
       : []),
     { label: removeLabel, destructive: true, onPress: remove },
   ];
+  // The rows of one page would share its number as their title.
+  const passage = main.length > 80 ? `${main.slice(0, 80).trimEnd()}…` : main;
   const menu = () =>
     showActionMenu({
-      title: page === null ? main : t("page", { page: number(page) }),
+      title:
+        colour || page === null ? passage : t("page", { page: number(page) }),
       cancel: t("common:form.cancel"),
       actions,
     });
