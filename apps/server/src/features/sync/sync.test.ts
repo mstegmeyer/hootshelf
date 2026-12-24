@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as schema from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { buildPdf } from "../../test/epub.ts";
-import { formats, neverExported } from "./service.ts";
+import { formats, neverExported, pull as pullTables } from "./service.ts";
 
 type SyncTable = { hash: string; columns?: string[]; rows?: unknown[][] };
 type Pull = { format: number; tables: Record<string, SyncTable> };
@@ -584,12 +584,13 @@ describe("sync", () => {
     const first = await pull();
     expect(txSpy).toHaveBeenCalledTimes(1);
 
-    // Unchanged pulls reuse the cached snapshot without re-scanning the DB.
+    // Unchanged pulls answer from the cached hashes without re-scanning the DB.
     const second = await pull(hashes(first));
     expect(txSpy).toHaveBeenCalledTimes(1);
     expect(sent(second)).toEqual([]);
+    // Only the hashes are kept, so a phone that needs the rows has them read again.
     const fullAgain = await pull();
-    expect(txSpy).toHaveBeenCalledTimes(1);
+    expect(txSpy).toHaveBeenCalledTimes(2);
     expect(fullAgain).toEqual(first);
 
     // Any write immediately invalidates the cache.
@@ -599,5 +600,30 @@ describe("sync", () => {
     expect(txSpy).toHaveBeenCalledTimes(1);
     expect(sent(after)).toEqual(["book", "copy"]);
     expect(records(after.tables.book).map((b) => b.id)).toContain(momo.id);
+  });
+
+  it("reads only the tables a phone lacks while nothing changed", async () => {
+    const { db, addBook } = await setup();
+    await addBook({ ...dune, copy: {} });
+    const first = pullTables(db, 3);
+    const known = Object.fromEntries(
+      Object.entries(first.tables).map(([name, { hash }]) => [name, hash]),
+    );
+
+    const prepare = vi.spyOn(db.$client, "prepare");
+    const tablesRead = () =>
+      prepare.mock.calls.flatMap(
+        ([sql]) => /\bfrom "(\w+)"/.exec(sql)?.[1] ?? [],
+      );
+
+    const upToDate = pullTables(db, 3, known);
+    expect(tablesRead()).toEqual([]);
+    expect(upToDate.tables.book).toEqual({ hash: known.book });
+
+    const { book: _, ...withoutBook } = known;
+    const lacking = pullTables(db, 3, withoutBook);
+    expect(tablesRead()).toEqual(["book"]);
+    expect(lacking.tables.book).toEqual(first.tables.book);
+    expect(lacking.tables.copy).toEqual({ hash: known.copy });
   });
 });

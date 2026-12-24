@@ -286,19 +286,21 @@ const hashOf = (columns: string[], rows: SyncValue[][]) =>
     .update(JSON.stringify([columns, rows]))
     .digest("hex");
 
-type CachedTable = {
-  name: string;
+type PulledTable = {
   hash: string;
-  columns: string[];
-  rows: SyncValue[][];
+  columns?: string[];
+  rows?: SyncValue[][];
 };
 
-type CachedSnapshot = {
+/** A format's hash of every table, as the database stood at `revision`. */
+type CachedHashes = {
   revision: string;
-  tables: CachedTable[];
+  hashes: Record<string, string>;
 };
 
-const snapshotCache = new WeakMap<Db, Map<number, CachedSnapshot>>();
+// Only the hashes are kept: the rows of a library take megabytes per format,
+// and most pulls come from a phone that is up to date and needs none of them.
+const hashCache = new WeakMap<Db, Map<number, CachedHashes>>();
 
 /**
  * Changes whenever any connection modifies the database: `PRAGMA data_version`
@@ -334,41 +336,50 @@ export function pull(
       `This server supports sync format ${syncFormats.join(", ")}`,
     );
   }
-  const byFormat = snapshotCache.get(db);
-  let snapshot = byFormat?.get(format);
-  if (!snapshot || snapshot.revision !== dbRevision(db)) {
-    // One read transaction, so all tables show the same moment and a loan never
-    // arrives without its book.
-    snapshot = db.transaction((tx) => {
-      const revision = dbRevision(db);
-      const entries = Object.entries(tables).map(
-        ([name, { source, columns, selection }]) => {
-          const records = tx
-            .select(selection)
-            .from(source)
-            .orderBy(asc(source.id))
-            .all();
-          const rows = records.map((record) =>
-            columns.map((column) => record[column] as SyncValue),
-          );
-          return { name, hash: hashOf(columns, rows), columns, rows };
-        },
-      );
-      return { revision, tables: entries };
-    });
-    if (byFormat) {
-      byFormat.set(format, snapshot);
-    } else {
-      snapshotCache.set(db, new Map([[format, snapshot]]));
-    }
+  const byFormat = hashCache.get(db) ?? new Map<number, CachedHashes>();
+  hashCache.set(db, byFormat);
+  const cached = byFormat.get(format);
+  if (
+    cached?.revision === dbRevision(db) &&
+    Object.entries(cached.hashes).every(([name, hash]) => have[name] === hash)
+  ) {
+    return {
+      format,
+      tables: Object.fromEntries(
+        Object.entries(cached.hashes).map(
+          ([name, hash]): [string, PulledTable] => [name, { hash }],
+        ),
+      ),
+    };
   }
-  return {
-    format,
-    tables: Object.fromEntries(
-      snapshot.tables.map(({ name, hash, columns, rows }) => [
-        name,
-        have[name] === hash ? { hash } : { hash, columns, rows },
-      ]),
-    ),
-  };
+  // One read transaction, so all tables show the same moment and a loan never
+  // arrives without its book.
+  return db.transaction((tx) => {
+    const revision = dbRevision(db);
+    const known = cached?.revision === revision ? cached.hashes : {};
+    const hashes: Record<string, string> = {};
+    const pulled = Object.entries(tables).map(
+      ([name, { source, columns, selection }]): [string, PulledTable] => {
+        const knownHash = known[name];
+        if (knownHash !== undefined && have[name] === knownHash) {
+          hashes[name] = knownHash;
+          return [name, { hash: knownHash }];
+        }
+        const records = tx
+          .select(selection)
+          .from(source)
+          .orderBy(asc(source.id))
+          .all();
+        const rows = records.map((record) =>
+          columns.map((column) => record[column] as SyncValue),
+        );
+        // While the database is unchanged, so is the table: its known hash holds.
+        const hash = knownHash ?? hashOf(columns, rows);
+        hashes[name] = hash;
+        return [name, have[name] === hash ? { hash } : { hash, columns, rows }];
+      },
+    );
+    byFormat.set(format, { revision, hashes });
+    return { format, tables: Object.fromEntries(pulled) };
+  });
 }
