@@ -322,3 +322,52 @@ removeProgress
     "time": null
   }
 }
+
+markPut
+{
+  "intent": {
+    "bookId": "<momo>",
+    "format": "epub",
+    "locator": "{\"href\":\"one.xhtml\",\"type\":\"application/xhtml+xml\",\"locations\":{\"progression\":0},\"text\":{\"before\":\"\",\"highlight\":\"The ferry left\",\"after\":\"\"}}",
+    "note": "Here",
+    "id": "id-18"
+  },
+  "refs": {
+    "bookId": "<momo>",
+    "title": "Momo",
+    "page": null,
+    "time": null,
+    "note": "Here"
+  }
+}
+
+markPut
+{
+  "intent": {
+    "bookId": "<momo>",
+    "format": "epub",
+    "locator": "{\"href\":\"one.xhtml\",\"type\":\"application/xhtml+xml\",\"locations\":{\"progression\":0},\"text\":{\"before\":\"\",\"highlight\":\"The ferry left\",\"after\":\"\"}}",
+    "id": "id-19"
+  },
+  "refs": {
+    "bookId": "<momo>",
+    "title": "Momo",
+    "page": null,
+    "time": null,
+    "note": null
+  }
+}
+
+markDelete
+{
+  "intent": {
+    "id": "id-19"
+  },
+  "refs": {
+    "bookId": "<momo>",
+    "title": "Momo",
+    "page": null,
+    "time": null,
+    "note": null
+  }
+}

@@ -5,7 +5,13 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { applyChange } from "./apply.ts";
 import { asChange, type Change, type Of } from "./queue-types.ts";
-import { type LocalDb, queuedChange, syncHash } from "./schema.ts";
+import {
+  type LocalDb,
+  marksHashKey,
+  meta,
+  queuedChange,
+  syncHash,
+} from "./schema.ts";
 
 /** The waiting automatic changes of an entry, oldest first. */
 export const waitingAutomatic = (db: LocalDb, progressId: string) =>
@@ -46,6 +52,8 @@ function droppedWhenRefused(change: Change, code: string): boolean {
     case "pageCount":
     case "remove":
     case "goal":
+    case "markPut":
+    case "markDelete":
       return false;
   }
 }
@@ -153,6 +161,10 @@ export function takeOut(
   for (let item = pending.shift(); item; item = pending.shift()) {
     const { change: next, error: refusal } = item;
     tx.delete(syncHash).where(inArray(syncHash.tableName, next.tables)).run();
+    // The bookmarks have their own hash; forgetting it fetches them again.
+    if (next.kind === "markPut" || next.kind === "markDelete") {
+      tx.delete(meta).where(eq(meta.key, marksHashKey)).run();
+    }
     const row = eq(queuedChange.seq, next.seq);
     if (refusal && !droppedWhenRefused(next, refusal.code)) {
       tx.update(queuedChange)
@@ -217,9 +229,14 @@ export const waiting = (db: LocalDb) =>
     .all()
     .map(asChange);
 
-/** Applies every waiting change again, in order, on top of a pull. */
-export function reapplyWaiting(db: LocalDb) {
-  for (const change of waiting(db)) applyChange(db, change);
+/**
+ * Applies every waiting change again, in order, on top of a pull; with `kinds`,
+ * on top of what was fetched for those.
+ */
+export function reapplyWaiting(db: LocalDb, kinds?: Change["kind"][]) {
+  for (const change of waiting(db)) {
+    if (!kinds || kinds.includes(change.kind)) applyChange(db, change);
+  }
 }
 
 /** The oldest waiting change, which decides when a run can send anything. */

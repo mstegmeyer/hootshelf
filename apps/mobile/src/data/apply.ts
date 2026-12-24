@@ -39,6 +39,7 @@ import {
   copy,
   type LocalDb,
   loan,
+  mark,
   reading,
   readingGoal,
   readingProgress,
@@ -492,10 +493,48 @@ function applyRemove(db: LocalDb, { intent }: Of<"remove">) {
     )
     .run();
   for (const id of ids) {
-    if (isInHistories(db, id) || isOwned(db, id)) continue;
+    if (isInHistories(db, id) || isOwned(db, id) || isMarked(db, id)) continue;
     db.delete(bookIdentifier).where(eq(bookIdentifier.bookId, id)).run();
     db.delete(book).where(eq(book.id, id)).run();
   }
+}
+
+const isMarked = (db: LocalDb, bookId: string) =>
+  db.select({ id: mark.id }).from(mark).where(eq(mark.bookId, bookId)).get() !==
+  undefined;
+
+/** As the server: sent again under the same id, only the note changes. */
+function applyMarkPut(db: LocalDb, { intent, queuedAt }: Of<"markPut">) {
+  const { id, note: typed, ...input } = intent;
+  const note = typed?.trim() || null;
+  const file = db
+    .select({ id: bookFile.id })
+    .from(bookFile)
+    .where(
+      and(eq(bookFile.bookId, input.bookId), eq(bookFile.format, input.format)),
+    )
+    .get();
+  db.insert(mark)
+    .values({
+      ...input,
+      id,
+      note,
+      fileId: file?.id ?? null,
+      time: input.time ?? null,
+      duration: input.duration ?? null,
+      found: input.found ?? true,
+      createdAt: queuedAt,
+      updatedAt: queuedAt,
+    })
+    .onConflictDoUpdate({
+      target: mark.id,
+      set: { note, updatedAt: queuedAt },
+    })
+    .run();
+}
+
+function applyMarkDelete(db: LocalDb, { intent }: Of<"markDelete">) {
+  db.delete(mark).where(eq(mark.id, intent.id)).run();
 }
 
 function applyGoal(db: LocalDb, { intent, userId }: Of<"goal">) {
@@ -552,6 +591,10 @@ export function applyChange(db: LocalDb, change: Change) {
       return applyEditLoan(db, change);
     case "removeProgress":
       return applyRemoveProgress(db, change);
+    case "markPut":
+      return applyMarkPut(db, change);
+    case "markDelete":
+      return applyMarkDelete(db, change);
     default: {
       const unhandled: never = change;
       return unhandled;

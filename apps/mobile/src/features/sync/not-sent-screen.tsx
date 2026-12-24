@@ -141,6 +141,7 @@ function ChangeCard({
     "reading",
     "loans",
     "statistics",
+    "marks",
     "common",
   ]);
   const format = useFormat();
@@ -148,7 +149,9 @@ function ChangeCard({
     ? t("notSent.madeToday", { time: format.time(change.queuedAt) })
     : t("notSent.madeOn", { date: format.dateTime(change.queuedAt) });
   const title = change.book
-    ? change.book.title
+    ? change.kind === "markPut" || change.kind === "markDelete"
+      ? t("marks:notSent", { title: change.book.title })
+      : change.book.title
     : change.kind === "goal"
       ? t("statistics:goal.dialogTitle", { year: change.year })
       : "";
@@ -220,11 +223,23 @@ function ChangeCard({
 }
 
 function attempt(
-  t: TFunction<["sync", "reading", "common"]>,
+  t: TFunction<["sync", "reading", "marks", "common"]>,
   day: (value: string) => string,
   change: RefusedChange,
 ): string {
   switch (change.kind) {
+    case "markPut":
+    case "markDelete": {
+      const place =
+        change.time !== null
+          ? clock(change.time)
+          : change.page !== null
+            ? t("marks:page", { page: change.page })
+            : "";
+      return change.kind === "markPut"
+        ? place
+        : `${t("marks:remove")} · ${place}`;
+    }
     case "status":
       return t(`notSent.attempts.${change.status}`, { date: day(change.date) });
     case "progress":
@@ -276,7 +291,7 @@ function attempt(
 
 /** What was typed into the change and `attempt` does not say, with its label. */
 function typedDetails(
-  t: TFunction<["sync", "reading", "loans", "statistics", "common"]>,
+  t: TFunction<["sync", "reading", "loans", "statistics", "marks", "common"]>,
   format: ReturnType<typeof useFormat>,
   change: RefusedChange,
 ): { label: string; value: string | null }[] {
@@ -284,6 +299,8 @@ function typedDetails(
     value === null ? null : format.number(value);
   const day = (value: string | null) => value && format.day(value);
   switch (change.kind) {
+    case "markPut":
+      return [{ label: t("marks:note"), value: change.note }];
     case "progress":
     case "finish":
       return [

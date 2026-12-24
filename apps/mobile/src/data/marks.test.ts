@@ -1,0 +1,140 @@
+import { describe, expect, test } from "vitest";
+import { fetchMarks, listMarks } from "./marks.ts";
+import { LocalRefusal, putMark, removeBooks, removeMark } from "./queue.ts";
+import { listRefused, waitingCount } from "./queue-list.ts";
+import { sync } from "./sync.ts";
+import { ok } from "./test/fixture.ts";
+import { expectSynced, type Household, setup } from "./test/queue-setup.ts";
+
+const locator = JSON.stringify({
+  href: "one.xhtml",
+  type: "application/xhtml+xml",
+  locations: { progression: 0, totalProgression: 0.5 },
+  text: { before: "", highlight: "The ferry left", after: "" },
+});
+
+const draft = (h: Household) => ({
+  bookId: h.books.momo,
+  format: "epub" as const,
+  locator,
+});
+
+const serverMarks = async (h: Household) =>
+  (
+    await ok(
+      h.admin.api.books[":bookId"].marks.$get({
+        param: { bookId: h.books.momo },
+      }),
+    )
+  ).items;
+
+async function offline(h: Household) {
+  h.net.fault = () => "fail";
+  expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+}
+
+/** The server's answer as the phone's copy, and the same from both. */
+async function expectSameMarks(h: Household) {
+  await fetchMarks(h.db, h.server);
+  expect(listMarks(h.db, h.books.momo)).toEqual(await serverMarks(h));
+}
+
+describe("bookmarks", () => {
+  test("set, noted and removed offline, then sent", async () => {
+    const h = await setup();
+    await sync(h.db, h.server);
+    await offline(h);
+
+    const first = putMark(h.db, h.actor, draft(h));
+    const second = putMark(h.db, h.actor, draft(h));
+    putMark(h.db, h.actor, { ...draft(h), id: first, note: " Here " });
+    removeMark(h.db, h.actor, { id: second });
+    expect(listMarks(h.db, h.books.momo)).toEqual([
+      expect.objectContaining({ id: first, note: "Here" }),
+    ]);
+    expect(waitingCount(h.db)).toBe(4);
+
+    await expectSynced(h);
+    await expectSameMarks(h);
+    expect(listMarks(h.db, h.books.momo)).toHaveLength(1);
+  });
+
+  test("undoing a removal brings it back under its id", async () => {
+    const h = await setup();
+    await sync(h.db, h.server);
+    const id = putMark(h.db, h.actor, draft(h));
+    await expectSynced(h);
+    await expectSameMarks(h);
+
+    await offline(h);
+    removeMark(h.db, h.actor, { id });
+    putMark(h.db, h.actor, { ...draft(h), id });
+    await expectSynced(h);
+    await expectSameMarks(h);
+    expect(listMarks(h.db, h.books.momo).map((m) => m.id)).toEqual([id]);
+  });
+
+  test("a change made elsewhere arrives, under what still waits", async () => {
+    const h = await setup();
+    await sync(h.db, h.server);
+    await fetchMarks(h.db, h.server);
+    const id = crypto.randomUUID();
+    await ok(h.admin.api.marks[":id"].$put({ param: { id }, json: draft(h) }));
+    await offline(h);
+    const own = putMark(h.db, h.actor, draft(h));
+
+    h.net.fault = () => undefined;
+    await fetchMarks(h.db, h.server);
+    expect(
+      listMarks(h.db, h.books.momo)
+        .map((m) => m.id)
+        .sort(),
+    ).toEqual([id, own].sort());
+  });
+
+  test("a removed book keeps its place on the phone while it has a bookmark", async () => {
+    const h = await setup();
+    await sync(h.db, h.server);
+    putMark(h.db, h.actor, draft(h));
+    removeBooks(h.db, h.actor, { bookIds: [h.books.momo] });
+    await expectSynced(h);
+  });
+
+  test("a note the server would refuse is not queued", async () => {
+    const h = await setup();
+    await sync(h.db, h.server);
+    expect(() =>
+      putMark(h.db, h.actor, { ...draft(h), note: "x".repeat(2001) }),
+    ).toThrow(LocalRefusal);
+  });
+
+  test("a refused one is listed, and the next fetch takes it out", async () => {
+    const h = await setup();
+    await sync(h.db, h.server);
+    await fetchMarks(h.db, h.server);
+    putMark(h.db, h.actor, { ...draft(h), locator: "nowhere" });
+    await sync(h.db, h.server);
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({ kind: "markPut" }),
+    ]);
+    await expectSameMarks(h);
+  });
+
+  test("a server without bookmarks is not asked", async () => {
+    const h = await setup();
+    let asked = 0;
+    const fetchWithout: typeof fetch = async (input, init) => {
+      const res = await (h.server.fetch ?? fetch)(input, init);
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.includes("/marks")) asked += 1;
+      if (!url.endsWith("/instance")) return res;
+      const body = await res.json();
+      delete body.capabilities.marks;
+      return Response.json(body);
+    };
+    const server = { ...h.server, fetch: fetchWithout };
+    await sync(h.db, server);
+    await fetchMarks(h.db, server);
+    expect(asked).toBe(0);
+  });
+});

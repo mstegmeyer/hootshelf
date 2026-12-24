@@ -16,6 +16,7 @@ import {
   maxGoalBooks,
   maxGoalPages,
   maxLoanNote,
+  maxMarkNote,
   maxPages,
   maxReviewNote,
   raisesProgress,
@@ -24,6 +25,7 @@ import {
 } from "@hootshelf/core";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { applyChange } from "./apply.ts";
+import { markPage } from "./marks.ts";
 import {
   activeLoan,
   type Current,
@@ -66,6 +68,7 @@ import {
   copy,
   type LocalDb,
   loan,
+  mark,
   queuedChange,
   reading,
   readingProgress,
@@ -191,6 +194,8 @@ const changesReading: Record<ChangeKind, boolean> = {
   goal: false,
   editLoan: false,
   removeProgress: false,
+  markPut: false,
+  markDelete: false,
 };
 
 /**
@@ -301,6 +306,8 @@ const affectsProgress: Record<ChangeKind, boolean> = {
   goal: false,
   editLoan: false,
   removeProgress: false,
+  markPut: false,
+  markDelete: false,
 };
 
 /**
@@ -1347,6 +1354,67 @@ export function removeBooks(
         actor.userId,
         (c) => c.kind === "return" && ids.includes(c.refs.bookId),
       ),
+    };
+  });
+}
+
+/** A bookmark as it is set; `id` names one there is already, or was. */
+export type MarkDraft = Omit<Intents["markPut"], "id"> & { id?: string };
+
+const isMarkChange =
+  (id: string) =>
+  (c: Change): boolean =>
+    (c.kind === "markPut" || c.kind === "markDelete") && c.intent.id === id;
+
+function markRefs(
+  db: LocalDb,
+  input: {
+    bookId: string;
+    format: string;
+    locator: string;
+    time?: number | null;
+    note?: string | null;
+  },
+) {
+  const found = findBook(db, input.bookId);
+  return {
+    bookId: input.bookId,
+    title: found?.title ?? "",
+    page: markPage(input, found?.pageCount ?? null),
+    time: input.time ?? null,
+    note: input.note ?? null,
+  };
+}
+
+/**
+ * Sets a bookmark, changes its note, or brings back a removed one; returns its
+ * id. For one that exists only the note changes.
+ */
+export function putMark(db: LocalDb, actor: Actor, input: MarkDraft) {
+  check((input.note?.length ?? 0) <= maxMarkNote);
+  return enqueue(db, actor, (tx) => {
+    requireBook(tx, input.bookId);
+    const id = input.id ?? actor.newId();
+    return {
+      kind: "markPut",
+      intent: { ...input, id },
+      tables: [],
+      refs: markRefs(tx, input),
+      dependsOn: lastWaiting(tx, actor.userId, isMarkChange(id)),
+    };
+  }).intent.id;
+}
+
+export function removeMark(db: LocalDb, actor: Actor, input: { id: string }) {
+  enqueue(db, actor, (tx) => {
+    const found = tx.select().from(mark).where(eq(mark.id, input.id)).get();
+    if (!found) throw new LocalRefusal("not_found");
+    return {
+      kind: "markDelete",
+      intent: { id: input.id },
+      tables: [],
+      refs: markRefs(tx, found),
+      dependsOn: lastWaiting(tx, actor.userId, isMarkChange(input.id)),
     };
   });
 }

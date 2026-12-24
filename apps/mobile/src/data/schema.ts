@@ -256,6 +256,9 @@ export const meta = sqliteTable("meta", {
   value: text("value").notNull(),
 });
 
+/** Under this key `meta` keeps the hash of the bookmarks last fetched. */
+export const marksHashKey = "marks";
+
 /** The kinds of change the phone can make while offline. */
 export type ChangeKind =
   | "status"
@@ -269,7 +272,9 @@ export type ChangeKind =
   | "remove"
   | "goal"
   | "editLoan"
-  | "removeProgress";
+  | "removeProgress"
+  | "markPut"
+  | "markDelete";
 
 /**
  * Changes made on the phone that the server has not accepted yet, sent in
@@ -373,6 +378,26 @@ export const download = sqliteTable("download", {
   downloadedAt: integer("downloaded_at").notNull(),
 });
 
+/**
+ * The signed-in person's bookmarks, as `GET /marks` last sent them, with the
+ * changes still waiting on top. Never part of a pull.
+ */
+export const mark = sqliteTable("mark", {
+  id: text("id").primaryKey(),
+  bookId: text("book_id").notNull(),
+  fileId: text("file_id"),
+  format: text("format")
+    .$type<(typeof bookFile.$inferSelect)["format"]>()
+    .notNull(),
+  locator: text("locator").notNull(),
+  time: integer("time"),
+  duration: integer("duration"),
+  note: text("note"),
+  found: integer("found", { mode: "boolean" }).notNull(),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
 /** Choices made on this device, by key. */
 export const setting = sqliteTable("setting", {
   key: text("key").primaryKey(),
@@ -396,6 +421,7 @@ export const keptTables: SQLiteTable[] = [
   toAdd,
   readingPosition,
   download,
+  mark,
   setting,
   meta,
 ];
@@ -458,6 +484,14 @@ export const keptMigrations: ((tx: LocalDb) => void)[] = [
   // 3: content hash on each downloaded file, so a same-size replacement is detected.
   (tx) => {
     tx.run(sql.raw(`alter table "download" add column "sha256" text`));
+  },
+  // 4: bookmarks, which no pull brings.
+  (tx) => {
+    tx.run(
+      sql.raw(
+        `create table "mark" ("id" text primary key, "book_id" text, "file_id" text, "format" text, "locator" text, "time" integer, "duration" integer, "note" text, "found" integer, "created_at" integer, "updated_at" integer)`,
+      ),
+    );
   },
 ];
 

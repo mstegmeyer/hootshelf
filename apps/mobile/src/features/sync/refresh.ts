@@ -2,6 +2,7 @@ import { addNetworkStateListener } from "expo-network";
 import { t } from "i18next";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
+import { fetchMarks } from "../../data/marks.ts";
 import { syncPositions } from "../../data/positions.ts";
 import { hasLoaded } from "../../data/pull.ts";
 import { firstWaiting } from "../../data/queue-send.ts";
@@ -30,7 +31,8 @@ function readState() {
     next.syncedAt === found.syncedAt &&
     next.buyLink === found.buyLink &&
     next.wishlistSharing === found.wishlistSharing &&
-    next.wishlistLinks === found.wishlistLinks
+    next.wishlistLinks === found.wishlistLinks &&
+    next.marks === found.marks
   ) {
     return;
   }
@@ -151,6 +153,7 @@ async function run({
       token,
       () => getSession().server === server && getSession().token === token,
     );
+    fetchMarks(localDb, { baseUrl: server, token }).catch(() => {});
     // Positions decide which file of a book the automatic pass fetches.
     const positions = syncPositions(localDb, { baseUrl: server, token })
       .then(() => {

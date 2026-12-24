@@ -7,7 +7,9 @@ import {
   lendCopy,
   logPageReached,
   logProgress,
+  putMark,
   removeBooks,
+  removeMark,
   removeProgress,
   removeReadingGoal,
   returnLoan,
@@ -26,6 +28,13 @@ type Household = Omit<Awaited<ReturnType<typeof queueHousehold>>, "actor"> & {
   /** Books made on the server before the samples: a finished one, a spare. */
   extra: { emma: string; spare: string; spareCopy: string };
 };
+
+const markLocator = JSON.stringify({
+  href: "one.xhtml",
+  type: "application/xhtml+xml",
+  locations: { progression: 0 },
+  text: { before: "", highlight: "The ferry left", after: "" },
+});
 
 // A change is stored as its intent and refs JSON and may wait through an app
 // update, so what is stored has to stay readable. One sample per kind, made
@@ -162,6 +171,22 @@ export const samples: Record<keyof Intents, (h: Household) => Promise<void>> = {
       bookId: h.books.dune,
       progressId: entry.id,
     });
+  },
+  markPut: async (h) => {
+    putMark(h.db, h.actor, {
+      bookId: h.books.momo,
+      format: "epub",
+      locator: markLocator,
+      note: "Here",
+    });
+  },
+  markDelete: async (h) => {
+    const id = putMark(h.db, h.actor, {
+      bookId: h.books.momo,
+      format: "epub",
+      locator: markLocator,
+    });
+    removeMark(h.db, h.actor, { id });
   },
 };
 

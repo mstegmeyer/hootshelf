@@ -20,6 +20,7 @@ export type ApiBodies = {
   pageCount: InferRequestType<Api["books"][":id"]["$patch"]>["json"];
   remove: InferRequestType<Api["books"]["remove"]["$post"]>["json"];
   goal: InferRequestType<Api["statistics"]["goals"][":year"]["$put"]>["json"];
+  markPut: InferRequestType<Api["marks"][":id"]["$put"]>["json"];
 };
 export type ApiParams = {
   removeProgress: InferRequestType<
@@ -116,6 +117,15 @@ export type Intents = {
   } & ApiBodies["goal"];
   /** `id` names the progress entry. */
   removeProgress: { bookId: string; id: string } & ApiParams["removeProgress"];
+  markPut: { id: string } & ApiBodies["markPut"];
+  markDelete: { id: string };
+};
+
+/** A bookmark as the "Not sent" list names it: a page or a time. */
+type MarkRefs = About & {
+  page: number | null;
+  time: number | null;
+  note: string | null;
 };
 
 export type About = { bookId: string; title: string };
@@ -169,6 +179,8 @@ export type Refs = {
     time: number | null;
     reopens?: true;
   };
+  markPut: MarkRefs;
+  markDelete: MarkRefs;
 };
 
 export type NewChange = {
