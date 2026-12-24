@@ -4,15 +4,9 @@ export default {
   share: "Wunschliste teilen",
   heading: "Wunschliste von {{name}}",
   dialog: {
-    lead: "Wer den Link hat, sieht deine Wunschliste ohne Anmeldung: Cover, Titel, Autoren, deinen Namen und zu jedem Buch einen Kauflink.",
-    leadNoBuy:
-      "Wer den Link hat, sieht deine Wunschliste ohne Anmeldung: Cover, Titel, Autoren und deinen Namen.",
+    lead: "Wer den Link hat, sieht deine Wunschliste ohne Anmeldung.",
     surprise:
-      "Dort lässt sich ein Buch vormerken, damit es niemand doppelt kauft. Welches, erfährst du nicht. Öffne den Link deshalb nicht selbst: Im Browser siehst du sonst vielleicht, was schon vergeben ist.",
-    reachCopy:
-      "Außerhalb eures Zuhauses lässt sich der Link nur öffnen, wenn euer Hootshelf aus dem Internet erreichbar ist. Sonst kopiere die Liste als Text.",
-    reachSend:
-      "Außerhalb eures Zuhauses lässt sich der Link nur öffnen, wenn euer Hootshelf aus dem Internet erreichbar ist. Sonst sende die Liste als Text.",
+      "Andere können vormerken, was sie kaufen. Was, erfährst du nicht, also öffne den Link nicht selbst.",
     homeOnly:
       "Diese Adresse funktioniert offenbar nur zu Hause. Außerhalb eures Netzwerks lässt sie sich nicht öffnen.",
     linkLabel: "Link zu deiner Wunschliste",

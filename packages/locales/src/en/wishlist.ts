@@ -2,15 +2,9 @@ const wishlist = {
   share: "Share wishlist",
   heading: "{{name}}’s wishlist",
   dialog: {
-    lead: "Anyone with the link sees your wishlist without signing in: covers, titles, authors, your name and a link to buy each book.",
-    leadNoBuy:
-      "Anyone with the link sees your wishlist without signing in: covers, titles, authors and your name.",
+    lead: "Anyone with the link sees your wishlist without signing in.",
     surprise:
-      "They can mark a book, so that nobody buys it twice. You are not shown which. So do not open the link yourself: your browser may show what is taken.",
-    reachCopy:
-      "People outside your home can open the link only if your Hootshelf can be reached from the internet. If not, copy the list as text.",
-    reachSend:
-      "People outside your home can open the link only if your Hootshelf can be reached from the internet. If not, send the list as text.",
+      "Others can mark what they buy. You are not shown which, so do not open the link yourself.",
     homeOnly:
       "This address looks like it only works at home. People outside your network cannot open it.",
     linkLabel: "Link to your wishlist",

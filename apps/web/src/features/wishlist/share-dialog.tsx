@@ -101,6 +101,7 @@ function ShareWishlist() {
     }
   }
 
+  const surprise = <p className={muted}>{t("dialog.surprise")}</p>;
   const copyText = (primary: boolean) => (
     <Button
       key="text"
@@ -124,19 +125,20 @@ function ShareWishlist() {
       </Button>
     );
     return (
-      <DialogFooter>
-        {homeOnly
-          ? [copyText(true), linkButton]
-          : [linkButton, copyText(false)]}
-      </DialogFooter>
+      <>
+        <DialogFooter>
+          {homeOnly
+            ? [copyText(true), linkButton]
+            : [linkButton, copyText(false)]}
+        </DialogFooter>
+        {surprise}
+      </>
     );
   };
-  const reach = homeOnly ? (
+  const reach = homeOnly && (
     <p className="rounded-lg bg-lent-tint px-3 py-2 text-lent text-sm leading-5">
       {t("dialog.homeOnly")}
     </p>
-  ) : (
-    <p className={muted}>{t("dialog.reachCopy")}</p>
   );
   const failure = (message: string) => (
     <p role="alert" className="text-danger text-sm leading-5">
@@ -171,12 +173,7 @@ function ShareWishlist() {
 
   return (
     <>
-      <p className={body}>
-        {instance.capabilities.buyLink === false
-          ? t("dialog.leadNoBuy")
-          : t("dialog.lead")}
-      </p>
-      <p className={muted}>{t("dialog.surprise")}</p>
+      <p className={body}>{t("dialog.lead")}</p>
       {link.isError && !link.data ? (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className={muted}>
@@ -185,6 +182,7 @@ function ShareWishlist() {
           <Button variant="secondary" onClick={() => void link.refetch()}>
             {tCommon("errors.retry")}
           </Button>
+          {surprise}
         </div>
       ) : url ? (
         <>
