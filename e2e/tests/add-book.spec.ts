@@ -533,9 +533,10 @@ test("a series the library lacks is suggested, not filled in", async ({
   const dialog = await openDialog(page);
   await lookUp(dialog, "9783150000014");
   await expect(dialog).toContainText("Die Leiden des jungen Werther");
-  await openDetails(dialog);
 
+  // The details are open, since there is a suggestion to take.
   const series = dialog.getByRole("combobox", { name: "Series" });
+  await expect(series).toBeVisible();
   await expect(series).toHaveValue("");
   await expect(dialog.getByLabel("Number")).toBeDisabled();
   await dialog
@@ -547,6 +548,23 @@ test("a series the library lacks is suggested, not filled in", async ({
   await expect(
     dialog.getByRole("button", { name: "Reclams Universal Bibliothek" }),
   ).toBeHidden();
+});
+
+test("a held book with the same title and author is marked in the results", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: "Der Vorleser",
+    authors: ["Bernhard Schlink"],
+    copy: {},
+  });
+  const dialog = await openDialog(page);
+  await lookUp(dialog, "Der Vorleser");
+  const results = dialog.getByRole("list", { name: "Search results" });
+  await expect(
+    results.getByRole("button", { name: /ISBN 9783257229530/ }),
+  ).toContainText("In your library");
 });
 
 test("a series the library has is filled in", async ({ page }) => {

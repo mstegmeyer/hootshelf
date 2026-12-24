@@ -696,7 +696,11 @@ function Details({
   ].filter(Boolean);
 
   return (
-    <details className="group border-border border-y">
+    // A suggested series is there to be taken, so it is not folded away.
+    <details
+      open={Boolean(seriesSuggestion)}
+      className="group border-border border-y"
+    >
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden">
         <span className="font-semibold">{t("add.details")}</span>
         <span className="flex min-w-0 items-center gap-1.5 text-ink-muted">
