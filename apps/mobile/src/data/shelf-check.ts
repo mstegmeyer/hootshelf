@@ -18,6 +18,7 @@ import {
 import {
   type CheckInput,
   compareShelf,
+  isOpen,
   type ShelfRow,
   takeBack,
 } from "./shelf-check-rules.ts";
@@ -295,6 +296,12 @@ export function undoMoves(
     }),
   );
 }
+
+/** The books a check has not found yet, by their ids. */
+export const unscannedBooks = (db: LocalDb, locationId: string) =>
+  (getCheck(db, locationId)?.rows ?? []).flatMap((row) =>
+    row.group === "missing" && isOpen(row) && row.book ? [row.book.id] : [],
+  );
 
 /** Takes an unknown ISBN for another edition of a book in the library. */
 export function takeAsSame(
