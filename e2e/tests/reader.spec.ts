@@ -157,6 +157,36 @@ test("a reload keeps the place in a book opened from the beginning", async ({
   await expect(progress).toHaveText(reached ?? "");
 });
 
+test("a reload the moment the place is being saved keeps it", async ({
+  page,
+}) => {
+  // Leaving the page can cancel a request without `keepalive` before it is out.
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    window.fetch = (input, init) => {
+      const saves =
+        init?.method === "PUT" && String(input).includes("/reading/positions/");
+      if (!saves || sessionStorage.getItem("reloaded")) {
+        return send(input, init);
+      }
+      sessionStorage.setItem("reloaded", "yes");
+      location.reload();
+      return init.keepalive ? send(input, init) : new Promise(() => {});
+    };
+  });
+  // Without a page count no logged page can stand in for the lost place.
+  await openEpub(page, "Emma", { text: paragraph("Only chapter", 60) });
+  const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText("0%");
+
+  const reloaded = page.waitForEvent("load");
+  await page.keyboard.press("ArrowRight");
+  await expect(progress).not.toHaveText("0%");
+  const reached = await progress.textContent();
+  await reloaded;
+  await expect(progress).toHaveText(reached ?? "");
+});
+
 /** Holds back what the app loads from this address until the returned function is called. */
 async function holdBack(page: Page, address: string) {
   let release = () => {};
