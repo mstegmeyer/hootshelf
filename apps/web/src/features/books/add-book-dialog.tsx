@@ -279,7 +279,7 @@ function AddBook({
     />
   );
 
-  // At phone width the tabs share the row equally.
+  // At phone width the tabs share the row equally, under their short names.
   const tabClass =
     "h-10 cursor-pointer font-medium text-ink-muted text-sm data-[state=active]:font-semibold data-[state=active]:text-ink data-[state=active]:shadow-[inset_0_-2px_0_var(--color-accent)] max-sm:h-11 max-sm:px-0.5 max-sm:text-[13px] max-sm:leading-4";
   return (
@@ -298,11 +298,21 @@ function AddBook({
         <Tabs.Trigger value="search" className={tabClass}>
           {t("add.tabs.search")}
         </Tabs.Trigger>
-        <Tabs.Trigger value="manual" className={tabClass}>
-          {t("add.tabs.manual")}
+        <Tabs.Trigger
+          value="manual"
+          aria-label={t("add.tabs.manual")}
+          className={tabClass}
+        >
+          <span className="sm:hidden">{t("add.tabs.manualShort")}</span>
+          <span className="max-sm:hidden">{t("add.tabs.manual")}</span>
         </Tabs.Trigger>
-        <Tabs.Trigger value="upload" className={tabClass}>
-          {t("add.tabs.upload")}
+        <Tabs.Trigger
+          value="upload"
+          aria-label={t("add.tabs.upload")}
+          className={tabClass}
+        >
+          <span className="sm:hidden">{t("add.tabs.uploadShort")}</span>
+          <span className="max-sm:hidden">{t("add.tabs.upload")}</span>
         </Tabs.Trigger>
       </Tabs.List>
       {added && (
