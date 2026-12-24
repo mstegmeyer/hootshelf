@@ -3,7 +3,11 @@ import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
 
 const fetchMarks = async (bookId: string) =>
-  (await unwrap(api.books[":bookId"].marks.$get({ param: { bookId }, query: {} }))).items;
+  (
+    await unwrap(
+      api.books[":bookId"].marks.$get({ param: { bookId }, query: {} }),
+    )
+  ).items;
 
 export type BookMarks = Awaited<ReturnType<typeof fetchMarks>>;
 
