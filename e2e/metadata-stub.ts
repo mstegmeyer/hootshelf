@@ -19,8 +19,7 @@ const cover = Buffer.from(
 const coverHosts = /https?:\/\/(covers\.openlibrary\.org|books\.google\.com)/g;
 
 /**
- * Serves the recorded Open Library, Google Books and DNB responses on a free
- * local port, with their cover URLs pointing here as well. The DNB cover
+ * Serves the recorded responses of the catalogues on a free local port, with their cover URLs pointing here as well. The DNB cover
  * service has covers only for `dnbCoverIsbns` from the recording. Pass `env` to the
  * server so its lookups go here instead of to the real services.
  */
@@ -57,6 +56,8 @@ export async function startMetadataStub() {
       GOOGLE_BOOKS_API_KEY: "stub",
       DNB_SRU_URL: `${url}/sru/dnb`,
       DNB_COVERS_URL: `${url}/opac/mvb/cover`,
+      BNF_SRU_URL: `${url}/api/SRU`,
+      BNE_SRU_URL: `${url}/view/sru/34BNE_INST`,
     },
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

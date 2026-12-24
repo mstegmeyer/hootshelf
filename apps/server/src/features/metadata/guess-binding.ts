@@ -15,6 +15,9 @@ const rules: [RegExp, Binding | null][] = [
   // In the book trade's product group, 2 is "Taschenbuch"; 1 says nothing.
   [/^\(vlb-wn\)2\d{3}/, "paperback"],
   [/^\(vlb-wn\)/, null],
+  // What the BnF and the BNE note next to the ISBN.
+  [/^br\b|^tapa blanda|^rúst/, "paperback"],
+  [/^rel\b|^cart|^tapa dura/, "hardcover"],
   // Open Library's physical format, as people typed it.
   [/paperback|softcover|taschenbuch|broschiert/, "paperback"],
   [/hardcover|hardback|hard cover|gebunden/, "hardcover"],

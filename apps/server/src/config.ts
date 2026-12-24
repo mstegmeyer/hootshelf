@@ -54,7 +54,13 @@ export type Paths = {
 };
 
 /** The metadata catalogues the server can ask. */
-export const catalogueIds = ["openlibrary", "googlebooks", "dnb"] as const;
+export const catalogueIds = [
+  "openlibrary",
+  "googlebooks",
+  "dnb",
+  "bnf",
+  "bne",
+] as const;
 export type CatalogueId = (typeof catalogueIds)[number];
 
 /** The DNB's cover service, used when enabled in settings without `DNB_COVERS_URL`. */
@@ -73,11 +79,16 @@ export type Catalogues = {
    * libraries and sends everyone else to the VLB for re-use.
    */
   dnbCovers: string | null;
-  /** Order in which catalogues are asked; defaults to Open Library, Google Books, DNB. */
+  bnf: string;
+  bne: string;
+  /** Order in which catalogues are asked; defaults to that of `catalogueIds`. */
   order?: readonly CatalogueId[];
   /** Which catalogues are turned on; all on by default. */
   enabled?: Record<CatalogueId, boolean>;
-  /** Ask the DNB first for 978-3 ISBNs regardless of `order`; on by default. */
+  /**
+   * Ask the national catalogue of the ISBN first regardless of `order`; on by
+   * default. Named after the DNB, which was the only one in 1.0.
+   */
   dnbFirstForGerman?: boolean;
 };
 
@@ -319,6 +330,10 @@ export function loadCatalogues(env: Env = {}): Catalogues {
     googleBooksApiKey: env.GOOGLE_BOOKS_API_KEY || null,
     dnb: withoutSlash(env.DNB_SRU_URL || "https://services.dnb.de/sru/dnb"),
     dnbCovers: env.DNB_COVERS_URL ? withoutSlash(env.DNB_COVERS_URL) : null,
+    bnf: withoutSlash(env.BNF_SRU_URL || "https://catalogue.bnf.fr/api/SRU"),
+    bne: withoutSlash(
+      env.BNE_SRU_URL || "https://catalogo.bne.es/view/sru/34BNE_INST",
+    ),
   };
 }
 

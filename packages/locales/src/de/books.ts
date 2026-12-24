@@ -86,6 +86,8 @@ export default {
     openlibrary: "Open Library",
     googlebooks: "Google Books",
     dnb: "Deutsche Nationalbibliothek",
+    bnf: "Bibliothèque nationale de France",
+    bne: "Biblioteca Nacional de España",
     epub: "der EPUB-Datei",
   },
   upload: {

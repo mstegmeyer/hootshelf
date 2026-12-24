@@ -34,6 +34,19 @@ async function bookWithIsbn(page: Page, isbn: string) {
   return (await page.request.get(`/api/v1/books/${item.id}`)).json();
 }
 
+test("a French ISBN is looked up in the BnF", async ({ page }) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await lookUp(dialog, "2-07-289509-X");
+
+  await expect(dialog).toContainText("L'anomalie");
+  await expect(dialog).toContainText("Hervé Le Tellier");
+  await expect(dialog).toContainText("2020 · 332 pages · French");
+  await expect(dialog).toContainText(
+    "Found on Bibliothèque nationale de France",
+  );
+});
+
 test("adding a book by ISBN into the library", async ({ page }) => {
   await setupAdmin(page);
   await createLocation(page, "Home");

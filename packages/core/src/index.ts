@@ -42,7 +42,12 @@ export {
   isLeapYear,
   plannedCount,
 } from "./goal.ts";
-export { extractIsbn, extractIsbns, normalizeIsbn } from "./isbn.ts";
+export {
+  extractIsbn,
+  extractIsbns,
+  isbn10Of,
+  normalizeIsbn,
+} from "./isbn.ts";
 export {
   type CommonLanguage,
   commonLanguages,

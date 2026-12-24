@@ -7,9 +7,7 @@ import {
 } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { deleteMeta, getMeta, setMeta } from "../../db/meta.ts";
-import { dnb } from "../metadata/dnb.ts";
-import { googleBooks } from "../metadata/google-books.ts";
-import { openLibrary } from "../metadata/open-library.ts";
+import { sourceOf } from "../metadata/service.ts";
 import { HttpStatusError, timeoutMs, userAgent } from "../metadata/source.ts";
 
 const keys = {
@@ -22,6 +20,12 @@ const keys = {
 
 /** Known ISBN present in Open Library, Google Books, DNB and DNB covers. */
 export const testIsbn = "9783257229530";
+
+/** Catalogues that are only asked for their own country's ISBNs. */
+const ownTestIsbns: Partial<Record<CatalogueId, string>> = {
+  bnf: "9782072895098",
+  bne: "9788411192477",
+};
 
 export type CatalogueStatus = "on" | "off" | "needs_key";
 export type SettingSource = "env" | "database" | "none";
@@ -82,17 +86,17 @@ const isCatalogueId = (value: unknown): value is CatalogueId =>
   typeof value === "string" &&
   (catalogueIds as readonly string[]).includes(value);
 
+/** Catalogues the list does not name yet are asked last. */
+const completeOrder = (order: CatalogueId[]) => [
+  ...new Set([...order, ...catalogueIds]),
+];
+
 function parseOrder(raw: string | undefined): CatalogueId[] {
   if (!raw) return [...catalogueIds];
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (
-      Array.isArray(parsed) &&
-      parsed.length === catalogueIds.length &&
-      parsed.every(isCatalogueId) &&
-      new Set(parsed).size === catalogueIds.length
-    ) {
-      return parsed;
+    if (Array.isArray(parsed)) {
+      return completeOrder(parsed.filter(isCatalogueId));
     }
   } catch {
     // Fall back to default order on malformed stored value.
@@ -130,11 +134,9 @@ function readStored(db: Db) {
  */
 export function resolveCatalogues(db: Db, env: Catalogues): Catalogues {
   const stored = readStored(db);
-  const enabled: Record<CatalogueId, boolean> = {
-    openlibrary: !stored.disabled.has("openlibrary"),
-    googlebooks: !stored.disabled.has("googlebooks"),
-    dnb: !stored.disabled.has("dnb"),
-  };
+  const enabled = Object.fromEntries(
+    catalogueIds.map((id) => [id, !stored.disabled.has(id)]),
+  ) as Record<CatalogueId, boolean>;
   return {
     ...env,
     googleBooksApiKey: env.googleBooksApiKey ?? stored.googleBooksApiKey,
@@ -254,22 +256,14 @@ async function testSource(
   if (resolved.enabled && !resolved.enabled[id]) {
     return { id, status: "disabled", durationMs: null, httpStatus: null };
   }
-  if (id === "googlebooks" && !resolved.googleBooksApiKey) {
+  const source = sourceOf(id, { ...resolved, dnbCovers: null });
+  if (!source) {
     return { id, status: "no_key", durationMs: null, httpStatus: null };
   }
-  const source =
-    id === "openlibrary"
-      ? openLibrary(resolved.openLibrary, resolved.openLibraryCovers)
-      : id === "googlebooks"
-        ? googleBooks(
-            resolved.googleBooks,
-            resolved.googleBooksApiKey as string,
-          )
-        : dnb(resolved.dnb, null);
 
   const start = performance.now();
   try {
-    const found = await source.byIsbn(testIsbn);
+    const found = await source.byIsbn(ownTestIsbns[id] ?? testIsbn);
     const durationMs = Math.round(performance.now() - start);
     return found
       ? { id, status: "ok", durationMs, httpStatus: null }

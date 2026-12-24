@@ -111,6 +111,8 @@ test("the catalogues default to the public services, without Google", () => {
     googleBooksApiKey: null,
     dnb: "https://services.dnb.de/sru/dnb",
     dnbCovers: null,
+    bnf: "https://catalogue.bnf.fr/api/SRU",
+    bne: "https://catalogo.bne.es/view/sru/34BNE_INST",
   });
 });
 
