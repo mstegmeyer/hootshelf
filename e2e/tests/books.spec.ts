@@ -496,7 +496,6 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
     name: "Load details from the catalogue?",
   });
   await expect(update).toContainText("will be replaced");
-  // Not with Escape: pressed the moment a dialog appears, it still goes to what lies below.
   await update.getByRole("button", { name: "Cancel" }).click();
   await expect(update).toBeHidden();
   // Only the confirmation closes; the form stays.
@@ -513,6 +512,50 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
   await menu.getByRole("menuitem", { name: "Edit details" }).click();
   await expect(details).toBeVisible();
   await expect(load).toHaveCount(0);
+});
+
+test("Escape closes a question over the edit form as soon as it has focus, keeping the form", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Der Teepalast",
+    isbns: [dnbOnlyIsbn],
+    copy: {},
+  });
+  await page.goto(`/books/${book.id}`);
+  await openBookAction(page, "Edit details");
+  const details = page.getByRole("dialog", { name: "Edit details" });
+  const title = details.getByLabel("Title", { exact: true });
+  await title.fill("Half a title");
+
+  await details
+    .getByRole("button", { name: "Load details from the catalogue" })
+    .focus();
+  // A real key press only sometimes arrives before Radix has handed Escape on
+  // to the new dialog, a few milliseconds after its focus.
+  await page.evaluate(() =>
+    document.addEventListener(
+      "focusin",
+      ({ target }) =>
+        queueMicrotask(() =>
+          target?.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Escape",
+              bubbles: true,
+              cancelable: true,
+            }),
+          ),
+        ),
+      { once: true },
+    ),
+  );
+  await page.keyboard.press("Enter");
+
+  await expect(
+    page.getByRole("dialog", { name: "Load details from the catalogue?" }),
+  ).toBeHidden();
+  await expect(title).toHaveValue("Half a title");
 });
 
 test("a book leaves the library with all its copies in one step", async ({

@@ -81,9 +81,22 @@ export function DialogContent({
       <Primitive.Content
         aria-describedby={describedBy}
         onEscapeKeyDown={(event) => {
+          const target = event.target;
+          // A dialog opened from this one has focus a few milliseconds before
+          // Radix hands Escape on to it. Until then Escape still arrives here,
+          // where it would close this dialog and lose what was entered.
+          const focusedClose =
+            target instanceof HTMLElement &&
+            target
+              .closest('[role="dialog"]')
+              ?.querySelector<HTMLElement>("[data-dialog-close]");
+          if (focusedClose && focusedClose !== closeButton.current) {
+            event.preventDefault();
+            focusedClose.click();
+            return;
+          }
           // Radix hears Escape before the field does: an open list (a
           // combobox) closes first, and a second Escape closes the dialog.
-          const target = event.target;
           if (
             target instanceof HTMLElement &&
             target.getAttribute("role") === "combobox" &&
@@ -140,6 +153,7 @@ export function DialogContent({
           </Primitive.Title>
           <Primitive.Close
             ref={closeButton}
+            data-dialog-close
             aria-label={t("form.close")}
             onClick={(event) => {
               // Radix skips closing when the click is prevented.
