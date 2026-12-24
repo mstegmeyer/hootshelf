@@ -90,6 +90,7 @@ export function PdfEngine(props: EngineProps) {
         pageCount.current = nativeEvent.pageCount;
         latest.current.onReady({
           chapters: outlineChapters(nativeEvent.outline, nativeEvent.pageCount),
+          files: [],
           pages: nativeEvent.pageCount,
         });
         const start = latest.current.start;

@@ -279,7 +279,13 @@ Page 12
 
 describe("planSelection", () => {
   const selection = { href: "one.xhtml", text, ...at("universally") };
-  const page = { chapter: "Chapter I", totalProgression: 0.5 };
+  const book = {
+    chapter: "Chapter I",
+    files: [
+      { href: "one.xhtml", fraction: 0 },
+      { href: "two.xhtml", fraction: 0.5 },
+    ],
+  };
   const stored = (id: string, passage: string, more = {}) => ({
     ...highlight(id, passage),
     kind: "highlight",
@@ -288,14 +294,15 @@ describe("planSelection", () => {
   });
 
   it("keeps where the passage starts in its chapter and in the book", () => {
-    const plan = planSelection([], selection, "blue", page);
+    const plan = planSelection([], selection, "blue", book);
     expect(plan?.kind === "add" && JSON.parse(plan.locator)).toEqual({
       href: "one.xhtml",
       type: "application/xhtml+xml",
       title: "Chapter I",
       locations: {
         progression: selection.start / text.length,
-        totalProgression: 0.5,
+        totalProgression: selection.start / text.length / 2,
+        byText: true,
       },
       text: expect.objectContaining({ highlight: "universally" }),
     });
@@ -303,7 +310,7 @@ describe("planSelection", () => {
 
   it("joins only highlights of this chapter that are still found", () => {
     const covering = stored("a", "universally acknowledged");
-    expect(planSelection([covering], selection, "blue", page)?.kind).toBe(
+    expect(planSelection([covering], selection, "blue", book)?.kind).toBe(
       "same",
     );
     for (const other of [
@@ -311,30 +318,24 @@ describe("planSelection", () => {
       { ...covering, kind: "bookmark" },
       { ...covering, locator: covering.locator.replace("one", "two") },
     ]) {
-      expect(planSelection([other], selection, "blue", page)).toMatchObject({
+      expect(planSelection([other], selection, "blue", book)).toMatchObject({
         kind: "add",
         replaced: [],
       });
     }
   });
 
-  it("starts no later than what it takes the place of", () => {
-    const earlier = stored("a", "truth universally", {
-      locator: highlight("a", "truth universally").locator.replace(
-        '"progression":0',
-        '"progression":0,"totalProgression":0.4',
-      ),
-    });
+  it("starts where the highlight it takes the place of does", () => {
     const plan = planSelection(
-      [earlier],
+      [stored("a", "truth universally")],
       { ...selection, ...at("universally acknowledged") },
       "blue",
-      page,
+      book,
     );
     expect(
       plan?.kind === "add" &&
         JSON.parse(plan.locator).locations.totalProgression,
-    ).toBe(0.4);
+    ).toBe(at("truth").start / text.length / 2);
   });
 
   const selectIn = (
@@ -350,7 +351,7 @@ describe("planSelection", () => {
       })),
       { href: "one.xhtml", text: chapter, start: 0, end },
       "blue",
-      { chapter: undefined, totalProgression: 0 },
+      { chapter: undefined, files: [] },
     );
 
   it("refuses a passage too long to be stored", () => {

@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import type { highlightDecorations } from "../../data/highlights.ts";
-import type { Chapter } from "../../data/pages.ts";
+import type { Chapter, PositionMark } from "../../data/pages.ts";
 import type {
   LineSpacing,
   Margins,
@@ -28,8 +28,21 @@ export type Look = {
   columns: 1 | 2;
 };
 
-/** Where the reader is: its locator (the Readium locator as JSON; for a PDF the page index as text), its file (for a PDF the page index too) and its total progression. */
-export type Place = { locator: string; href: string; fraction: number };
+/** Where the reader is: its locator (the Readium locator as JSON; for a PDF the page index as text), its file (for a PDF the page index too) and the share of the book before it. */
+export type Place = {
+  locator: string;
+  href: string;
+  fraction: number;
+  /** An EPUB's `fraction` is counted by the text, which visible ranges are not. */
+  epub?: {
+    /** The share of the book before the end of the screen. */
+    end: number;
+    /** Readium's total progression, as in the visible ranges. */
+    screen: number;
+    /** False until the text of the page is known: `fraction` and `end` are estimates. */
+    counted: boolean;
+  };
+};
 
 export type Target =
   | { locator: string }
@@ -53,6 +66,8 @@ export type EngineProps = {
   hit: string | null;
   onReady(publication: {
     chapters: Chapter[];
+    /** Where an EPUB's files start, see `fileMarks` in core; empty for a PDF. */
+    files: PositionMark[];
     /** The file's own page count where the reader shows the file's pages (a PDF); null where it shows the library's (an EPUB). */
     pages: number | null;
   }): void;
@@ -67,6 +82,8 @@ export type EngineProps = {
   /** Right before the engine goes to a jump's place a second time (EPUB). */
   onLandingAgain?(): void;
   onMove(place: Place): void;
+  /** The last place again, now that the text of its page is known (EPUB). */
+  onCounted?(place: Place): void;
   onVisibleRange(range: VisibleRange): void;
   /** The text of the page shown (EPUB). */
   onPage?(page: ShownText): void;

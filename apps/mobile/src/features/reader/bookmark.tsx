@@ -65,7 +65,7 @@ export function useReaderBookmark(
     if (format !== "pdf") {
       if (!shown) return;
       const chapter = certainChapterAt(session.chapters, place.fraction);
-      locator = epubMarkLocator(place, shown, chapter);
+      locator = epubMarkLocator(session.files, place, shown, chapter);
     }
     const id = saveMark({
       bookId: session.bookId,

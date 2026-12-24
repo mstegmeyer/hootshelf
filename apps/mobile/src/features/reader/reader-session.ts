@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { Chapter } from "../../data/pages.ts";
+import type { Chapter, PositionMark } from "../../data/pages.ts";
 import { onSessionReset } from "../session/session.ts";
 import type { EngineHandle, Place, Target } from "./engine-types.ts";
 import {
@@ -27,6 +27,8 @@ export type ReaderSession = {
   pageCount: number | null;
   columns: 1 | 2;
   chapters: Chapter[];
+  /** Where an EPUB's files start in the book; empty for a PDF. */
+  files: PositionMark[];
   place: Place | null;
   /** The text of the page shown (EPUB), for bookmarks. */
   shown: ShownText | null;
@@ -103,6 +105,7 @@ export function openReaderSession(
   publish({
     ...base,
     chapters: [],
+    files: [],
     place: null,
     shown: null,
     range: null,
@@ -134,6 +137,9 @@ export function updateReaderSession(change: Partial<ReaderSession>) {
   if (session) publish({ ...session, ...change });
 }
 
+/** Where a place is by the engine's screens, as the visible ranges are. */
+const screenOf = (place: Place) => place.epub?.screen ?? place.fraction;
+
 /**
  * Records a location event; says whether to save it and whether the person
  * turned a page. A page turn hides the controls. A move that does not adjoin
@@ -142,13 +148,13 @@ export function updateReaderSession(change: Partial<ReaderSession>) {
 export function readerMoved(place: Place): { save: boolean; turned: boolean } {
   // A reader still on screen after its session ended keeps nothing.
   if (identity === null) return { save: false, turned: false };
-  const far = moves.last !== null && farMove(place.fraction, ranges);
+  const far = moves.last !== null && farMove(screenOf(place), ranges);
   const result = moved(
     moves,
     place,
     Date.now(),
     far,
-    (a, b) => Math.abs(a.fraction - b.fraction) < 1e-6,
+    (a, b) => Math.abs(screenOf(a) - screenOf(b)) < 1e-6,
   );
   moves = result.moves;
   updateReaderSession({
@@ -158,6 +164,13 @@ export function readerMoved(place: Place): { save: boolean; turned: boolean } {
   });
   if (result.turned) hideReaderControls();
   return { save: result.save, turned: result.turned };
+}
+
+/** The place last recorded, now counted by the text of its page. */
+export function readerCounted(place: Place) {
+  if (identity === null) return;
+  moves = { ...moves, last: place };
+  updateReaderSession({ place });
 }
 
 /** The engine is about to go to the saved place itself: its arrival is not a page turn and leaves no way back. */

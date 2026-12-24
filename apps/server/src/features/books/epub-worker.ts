@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { parentPort } from "node:worker_threads";
 import type { EpubPlace } from "@hootshelf/core";
 import {
+  countPlaces,
   EpubError,
   type EpubMetadata,
   findPlaces,
@@ -24,6 +25,8 @@ export type EpubJob = {
   at?: number;
   /** Set to look these places up in the file. */
   find?: SoughtPlace[];
+  /** Set to count these places of the file by its text. */
+  count?: EpubPlace[];
 };
 
 export type EpubAnswer =
@@ -52,13 +55,16 @@ function koreaderPlace(path: string, bytes: Buffer, fraction: number) {
     : null;
 }
 
-function work({ path, write, at, find }: EpubJob): EpubAnswer {
+function work({ path, write, at, find, count }: EpubJob): EpubAnswer {
   const bytes = readFileSync(path);
   if (at !== undefined) {
     return { size: bytes.length, place: koreaderPlace(path, bytes, at) };
   }
   if (find) {
     return { ...fileOf(bytes), epub: null, places: findPlaces(bytes, find) };
+  }
+  if (count) {
+    return { ...fileOf(bytes), epub: null, places: countPlaces(bytes, count) };
   }
   if (!write) return { ...fileOf(bytes), epub: readEpub(bytes) };
   const written = writeEpub(bytes, write.book);

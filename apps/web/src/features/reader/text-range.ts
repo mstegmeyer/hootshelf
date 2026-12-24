@@ -19,6 +19,15 @@ export function rangeAt(doc: Document, start: number, end: number) {
   return null;
 }
 
+/** The first character after this share of the text; null when none follows. */
+export function characterAt(doc: Document, share: number) {
+  const text = doc.body.textContent ?? "";
+  const from = Math.round(share * text.length);
+  const first = text.slice(from).search(/\S/);
+  if (first === -1) return null;
+  return rangeAt(doc, from + first, from + first + 1);
+}
+
 /** Where the visible range starts and ends in the body's `textContent`. */
 export function offsetsOf(visible: Range) {
   const doc = visible.startContainer.ownerDocument;

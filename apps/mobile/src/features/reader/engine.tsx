@@ -13,6 +13,19 @@ import {
   type ReadiumViewRef,
   type SearchPage,
 } from "react-native-readium";
+import {
+  type CountedScreen,
+  correction,
+  countedScreen,
+  isCounted,
+  progressionFor,
+  type Sought,
+  seek,
+  shareShown,
+  showsShare,
+  soughtAfter,
+} from "../../data/counted-screen.ts";
+import { filesOf } from "../../data/epub-files.ts";
 import { blend, edgeAt, highlightIdOf } from "../../data/highlights.ts";
 import {
   mapContents,
@@ -20,6 +33,7 @@ import {
   positionAt,
   progressionAt,
   startTarget,
+  totalAt,
 } from "../../data/pages.ts";
 import {
   type Opening,
@@ -29,7 +43,14 @@ import {
 import { hitMarks } from "../../data/search-mark.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { arrivedAt, relaidOut, startAnchor } from "./anchor.ts";
-import type { EngineProps, HitPage, Look, Target } from "./engine-types.ts";
+import type {
+  EngineProps,
+  HitPage,
+  Look,
+  Place,
+  Target,
+} from "./engine-types.ts";
+import { fileSizes } from "./file-sizes.ts";
 import {
   onCenterTap,
   onPage,
@@ -87,12 +108,16 @@ const noHits: HitPage = {
  * the text where short ones gather (a list of illustrations), and Readium
  * Kotlin the hit's share of the chapter's text, which leaves out pictures.
  */
-function hitPage(page: SearchPage | undefined): HitPage {
+function hitPage(page: SearchPage | undefined, files: PositionMark[]): HitPage {
   if (!page) return noHits;
   return {
     hits: page.results.map(({ locator, before, highlight, after }) => ({
       locator: JSON.stringify(locator),
-      fraction: locator.locations?.totalProgression ?? null,
+      fraction: totalAt(
+        files,
+        locator.href,
+        locator.locations?.progression ?? 0,
+      ),
       chapter: locator.title ?? null,
       before: before ?? "",
       match: highlight ?? "",
@@ -117,7 +142,7 @@ function hitPage(page: SearchPage | undefined): HitPage {
 export function ReaderEngine(props: EngineProps) {
   const view = useRef<ReadiumViewRef>(null);
   const positions = useRef<Locator[]>([]);
-  const marks = useRef<PositionMark[]>([]);
+  const files = useRef<PositionMark[]>([]);
   // The latest callbacks, so that the subscriptions are made once.
   const latest = useRef(props);
   latest.current = props;
@@ -157,6 +182,10 @@ export function ReaderEngine(props: EngineProps) {
   const width = usePaneWidth();
   const leftToRight = useRef(true);
   const anchor = useRef(startAnchor<Locator>());
+  /** The last page whose text is known. */
+  const counted = useRef<CountedScreen | null>(null);
+  const sought = useRef<Sought | null>(null);
+  const countAgain = useRef((_: CountedScreen) => {});
   const { textSize, typeface, lineSpacing, margins, columns } = props.look;
   const layout = `${textSize}|${typeface}|${lineSpacing}|${margins}|${columns}`;
   const shownLayout = useRef(layout);
@@ -175,7 +204,12 @@ export function ReaderEngine(props: EngineProps) {
     const ranges = onVisibleRange((range) =>
       latest.current.onVisibleRange(range),
     );
-    const pages = onPage((page) => latest.current.onPage?.(page));
+    const pages = onPage((page) => {
+      latest.current.onPage?.(page);
+      const last = countedScreen(page);
+      counted.current = last;
+      countAgain.current(last);
+    });
     const selections = onSelection((selection) =>
       latest.current.highlights?.onSelection(selection),
     );
@@ -201,19 +235,79 @@ export function ReaderEngine(props: EngineProps) {
   }, []);
   useEffect(() => forgetLanding, [forgetLanding]);
 
-  const report = (locator: Locator) => {
-    const fraction = locator.locations?.totalProgression;
-    if (fraction === undefined) return;
-    latest.current.onMove({
-      locator: JSON.stringify(locator),
-      href: locator.href,
+  const placeOf = (locator: Locator, screen: number): Place => {
+    const { href, locations } = locator;
+    const at = { href, progression: locations?.progression ?? 0 };
+    const { share, reach } = shareShown(counted.current, at);
+    const fraction = totalAt(files.current, href, share) ?? screen;
+    return {
+      locator: JSON.stringify({
+        ...locator,
+        locations: { ...locations, totalProgression: fraction },
+      }),
+      href,
       fraction,
-    });
+      epub: {
+        end: totalAt(files.current, href, reach) ?? screen,
+        screen,
+        counted: isCounted(counted.current, at),
+      },
+    };
+  };
+
+  const reported = useRef<Locator | null>(null);
+  const report = (locator: Locator) => {
+    const screen = locator.locations?.totalProgression;
+    if (screen === undefined) return;
+    reported.current = locator;
+    sought.current = soughtAfter(sought.current, locator, Date.now());
+    latest.current.onMove(placeOf(locator, screen));
+  };
+
+  const positionOf = useCallback(
+    (href: string | undefined) =>
+      positions.current.find((position) => position.href === href),
+    [],
+  );
+
+  const goToText = useCallback(
+    (text: { href: string; share: number }) => {
+      const position = positionOf(text.href);
+      if (!position) return;
+      view.current?.goTo({
+        ...position,
+        locations: {
+          ...position.locations,
+          progression: progressionFor(counted.current, text),
+        },
+      });
+    },
+    [positionOf],
+  );
+
+  // The text of the page last reported has come.
+  countAgain.current = (last) => {
+    const locator = reported.current;
+    const screen = locator?.locations?.totalProgression;
+    if (!locator || screen === undefined) return;
+    const place = placeOf(locator, screen);
+    if (!place.epub?.counted) return;
+    latest.current.onCounted?.(place);
+    const { sought: next, again } = correction(
+      sought.current,
+      last,
+      Date.now(),
+    );
+    sought.current = next;
+    if (!next || !again) return;
+    latest.current.onLandingAgain?.();
+    goToText(next);
   };
 
   const goTo = useCallback(
     (target: Target) => {
       forgetLanding();
+      sought.current = null;
       // Where the person goes now is not the opening's arrival.
       opening.current = null;
       if ("locator" in target) {
@@ -225,16 +319,14 @@ export function ReaderEngine(props: EngineProps) {
           view.current?.goTo(locator);
         }
       } else if ("fraction" in target) {
-        const position =
-          positions.current[positionAt(marks.current, target.fraction)];
-        const place = position && {
-          ...position,
-          locations: {
-            ...position.locations,
-            progression: progressionAt(marks.current, target.fraction),
-          },
-        };
-        if (place) view.current?.goTo(place);
+        const file = files.current[positionAt(files.current, target.fraction)];
+        const share = progressionAt(files.current, target.fraction);
+        if (!file) return;
+        const text = { href: file.href, share };
+        if (share > 0 && !showsShare(counted.current, text)) {
+          sought.current = seek(text, Date.now());
+        }
+        goToText(text);
       } else {
         view.current?.goTo({
           href: target.href,
@@ -242,16 +334,17 @@ export function ReaderEngine(props: EngineProps) {
         });
       }
     },
-    [forgetLanding],
+    [forgetLanding, goToText],
   );
 
   useImperativeHandle(
     props.ref,
     () => ({
       goTo,
-      search: async (query) => hitPage(await view.current?.search(query)),
+      search: async (query) =>
+        hitPage(await view.current?.search(query), files.current),
       searchMore: async () =>
-        hitPage(await view.current?.loadMoreSearchResults()),
+        hitPage(await view.current?.loadMoreSearchResults(), files.current),
       cancelSearch: () => view.current?.cancelSearch(),
     }),
     [goTo],
@@ -284,12 +377,16 @@ export function ReaderEngine(props: EngineProps) {
         const language = publication.metadata.language?.[0]?.slice(0, 2);
         leftToRight.current = !rightToLeft.includes(language ?? "");
         positions.current = publication.positions;
-        marks.current = publication.positions.map((position) => ({
-          href: position.href,
-          fraction: position.locations?.totalProgression ?? 0,
-        }));
+        files.current = filesOf(
+          publication.positions.map((position) => ({
+            href: position.href,
+            fraction: position.locations?.totalProgression ?? 0,
+          })),
+          fileSizes(props.uri),
+        );
         latest.current.onReady({
-          chapters: mapContents(publication.tableOfContents, marks.current),
+          chapters: mapContents(publication.tableOfContents, files.current),
+          files: files.current,
           pages: null,
         });
         const start = latest.current.start;
@@ -299,10 +396,10 @@ export function ReaderEngine(props: EngineProps) {
             href: parseLocator(start.locator)?.href ?? null,
             fraction: start.fraction,
           },
-          marks.current,
+          files.current,
         );
         if (target === "locator") return;
-        const position = positions.current[target];
+        const position = positionOf(files.current[target]?.href);
         if (!position || !reopensAtPlace(target, reopened.current)) return;
         reopened.current = true;
         latest.current.onStartingOver();
@@ -311,7 +408,7 @@ export function ReaderEngine(props: EngineProps) {
           ...position,
           locations: {
             ...position.locations,
-            progression: progressionAt(marks.current, start.fraction),
+            progression: progressionAt(files.current, start.fraction),
           },
         };
         opening.current = { at: initialLocation, startShown: false };

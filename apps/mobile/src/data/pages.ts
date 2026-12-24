@@ -18,6 +18,7 @@ export {
   shownPages,
   startTarget,
   type TocLink,
+  totalAt,
   withoutFragment,
 } from "@hootshelf/core";
 

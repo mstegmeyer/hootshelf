@@ -76,7 +76,7 @@ export function useReaderHighlights(
       readerSettings(localDb).highlightColour,
       {
         chapter: certainChapterAt(session.chapters, place.fraction),
-        totalProgression: place.fraction,
+        files: session.files,
       },
     );
     if (!plan) return;

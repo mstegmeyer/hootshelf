@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../test/app.ts";
 import { buildEpub, buildPdf } from "../../test/epub.ts";
+import { recountMarks } from "./recount.ts";
 
 async function setup() {
   const app = createTestApp();
@@ -53,7 +54,7 @@ async function setup() {
     const { token } = await app.signIn("member@example.com", "password123");
     return as(token ?? "");
   };
-  return { admin, addBook, attach, fileId, removeFile, addMember };
+  return { app, admin, addBook, attach, fileId, removeFile, addMember };
 }
 
 const audio = (name: string) =>
@@ -77,7 +78,7 @@ const place = (href: string, highlight: string) =>
     href: `OEBPS/${href}`,
     type: "application/xhtml+xml",
     title: "One",
-    locations: { progression: 0, totalProgression: 0 },
+    locations: { progression: 0, totalProgression: 0, byText: true },
     text: { before: "", highlight, after: "" },
   });
 
@@ -170,6 +171,52 @@ describe("bookmarks", () => {
     expect(locator.text.highlight).toBe("the spice must flow");
     expect(lost.found).toBe(false);
     expect(JSON.parse(lost.locator).href).toBe("OEBPS/one.xhtml");
+  });
+
+  it("saved by an older app are counted by the text at the start", async () => {
+    const { app, admin, addBook } = await setup();
+    const words = "And the spice must flow, he said.";
+    const bookId = await addBook(
+      "a.epub",
+      epub(chapter("one.xhtml", words), chapter("two.xhtml", words)),
+    );
+    const at = (href: string, highlight: string) =>
+      JSON.stringify({
+        ...JSON.parse(place(href, highlight)),
+        locations: { progression: 0.9, totalProgression: 0.95 },
+      });
+    const sent = [
+      at("two.xhtml", "the spice must flow"),
+      at("two.xhtml", ""),
+      at("gone.xhtml", "the spice must flow"),
+    ];
+    for (const locator of sent) {
+      await admin.put({ ...bookmark(bookId), locator });
+    }
+    await recountMarks(app.db, app.paths);
+    const [quoted, textless, unknown] = (await admin.of(bookId)).map(
+      (mark: { locator: string }) => JSON.parse(mark.locator),
+    );
+    const share = words.indexOf("the spice") / words.length;
+    expect(quoted.locations.progression).toBeCloseTo(share);
+    expect(quoted.locations.totalProgression).toBeCloseTo(0.5 + share / 2);
+    expect(quoted.text.highlight).toBe("the spice must flow");
+    expect(textless.locations.progression).toBe(0.9);
+    expect(textless.locations.totalProgression).toBeCloseTo(0.95);
+    expect(textless.locations.byText).toBe(true);
+    expect(JSON.stringify(unknown)).toBe(sent[2]);
+  });
+
+  it("are counted by the text when an older app sends them", async () => {
+    const { admin, addBook } = await setup();
+    const bookId = await addBook("a.epub", first);
+    const older = JSON.parse(place("one.xhtml", "the spice must flow"));
+    older.locations = { progression: 0.9, totalProgression: 0.9 };
+    await admin.put({ ...bookmark(bookId), locator: JSON.stringify(older) });
+    await vi.waitFor(async () => {
+      const [mark] = await admin.of(bookId);
+      expect(JSON.parse(mark.locator).locations.byText).toBe(true);
+    });
   });
 
   it("are kept without a file and found in the next one", async () => {

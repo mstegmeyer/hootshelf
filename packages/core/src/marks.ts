@@ -40,7 +40,12 @@ export type EpubPlace = {
   type: string;
   /** The chapter's title. */
   title?: string;
-  locations: { progression: number; totalProgression?: number };
+  locations: {
+    progression: number;
+    totalProgression?: number;
+    /** Missing where an older app counted by the screen instead, see `epub-place.ts`. */
+    byText?: boolean;
+  };
   /** Text is the page's own (`textContent`), never as displayed. */
   text: Quote;
 };
@@ -270,7 +275,7 @@ export function isOnPage(mark: StoredMark, page: PageText) {
 const formats = ["epub", "audio", "pdf"];
 
 /**
- * The readers count `totalProgression` differently, so it only orders an
+ * Older apps count `totalProgression` differently, so it only orders an
  * EPUB's files: each stands where the earliest of its marks is, and within it
  * the place in the file decides.
  */
