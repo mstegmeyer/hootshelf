@@ -193,21 +193,23 @@ function chooseToOpen(ofBook: FileRow[], reachedAt: Map<string, number>) {
   );
 }
 
-/** The file "Continue" opens: the one read last among those that open here, else the EPUB, the PDF, the audiobook; null when none opens. */
-export function fileToOpen(db: LocalDb, bookId: string): DownloadTarget | null {
-  const ofBook = db
-    .select()
-    .from(bookFile)
-    .where(eq(bookFile.bookId, bookId))
-    .all();
-  const reachedAt = new Map(
+function filesOf(db: LocalDb, bookId: string) {
+  return db.select().from(bookFile).where(eq(bookFile.bookId, bookId)).all();
+}
+
+function reachedTimes(db: LocalDb) {
+  return new Map(
     db
       .select()
       .from(readingPosition)
       .all()
       .map((position) => [position.fileId, position.reachedAt]),
   );
-  const file = chooseToOpen(ofBook, reachedAt);
+}
+
+/** The file "Continue" opens: the one read last among those that open here, else the EPUB, the PDF, the audiobook; null when none opens. */
+export function fileToOpen(db: LocalDb, bookId: string): DownloadTarget | null {
+  const file = chooseToOpen(filesOf(db, bookId), reachedTimes(db));
   return file
     ? {
         fileId: file.id,
@@ -217,6 +219,12 @@ export function fileToOpen(db: LocalDb, bookId: string): DownloadTarget | null {
         sha256: file.sha256,
       }
     : null;
+}
+
+/** The e-book file that the book page's "Read" opens: the one `fileToOpen` would pick among the e-books. */
+export function ebookToOpen(db: LocalDb, bookId: string): string | null {
+  const ebooks = filesOf(db, bookId).filter((file) => file.format !== "audio");
+  return chooseToOpen(ebooks, reachedTimes(db))?.id ?? null;
 }
 
 /** The plan without the files in `held`: a file that is open is neither fetched again nor removed. */

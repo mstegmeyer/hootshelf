@@ -12,6 +12,7 @@ import {
   decodeJobMeta,
   downloadedFileNames,
   earlierDownload,
+  ebookToOpen,
   encodeJobMeta,
   extraTrackFiles,
   fileToOpen,
@@ -403,6 +404,19 @@ test("opens nothing for a book without files", () => {
   const db = localCopy();
   addBook(db, "Dune");
   expect(fileToOpen(db, "Dune")).toBe(null);
+});
+
+test("reads the e-book read last, never the audiobook", () => {
+  const db = localCopy();
+  addBook(db, "Dune");
+  addFile(db, "Dune", "audio");
+  expect(ebookToOpen(db, "Dune")).toBe(null);
+  addFile(db, "Dune", "pdf");
+  addFile(db, "Dune", "epub");
+  savePosition(db, "Dune.audio", { locator: "{}", fraction: 0.2 }, 2000);
+  expect(ebookToOpen(db, "Dune")).toBe("Dune.epub");
+  savePosition(db, "Dune.pdf", { locator: "{}", fraction: 0.2 }, 1000);
+  expect(ebookToOpen(db, "Dune")).toBe("Dune.pdf");
 });
 
 test("knows which files open here", () => {
