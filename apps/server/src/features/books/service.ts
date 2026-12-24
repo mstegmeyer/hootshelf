@@ -16,6 +16,7 @@ import {
   genre,
   loan,
   location,
+  mark,
   reading,
   readingProgress,
   type readingStatuses,
@@ -327,10 +328,20 @@ export function deleteUnreferencedBook(
   bookId: string,
 ) {
   const referenced = (
-    table: typeof copy | typeof bookFile | typeof reading | typeof loan,
+    table:
+      | typeof copy
+      | typeof bookFile
+      | typeof reading
+      | typeof loan
+      | typeof mark,
   ) => countRows(tx, table, eq(table.bookId, bookId));
   const inLibrary = referenced(copy) > 0 || referenced(bookFile) > 0;
-  if (inLibrary || referenced(reading) || referenced(loan)) {
+  if (
+    inLibrary ||
+    referenced(reading) ||
+    referenced(loan) ||
+    referenced(mark)
+  ) {
     return { kept: true as const, inLibrary, coverPath: null };
   }
   try {
@@ -354,7 +365,7 @@ export function deleteUnreferencedBook(
 
 /**
  * Deletes a book (with its ISBNs and cover) once nothing refers to it any
- * more: no copies, files, reading records or loan records. Call it after
+ * more: no copies, files, reading records, loan records or bookmarks. Call it after
  * removing any of those. Returns whether the book was kept, and whether it is
  * still in the library, with a copy or a file.
  */

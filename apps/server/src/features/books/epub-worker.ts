@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parentPort } from "node:worker_threads";
+import type { EpubPlace } from "@hootshelf/core";
 import {
   EpubError,
   type EpubMetadata,
+  findPlaces,
   readEpub,
   writeEpub,
   xpointerAt,
@@ -19,10 +21,17 @@ export type EpubJob = {
   write?: { to: string; book: Parameters<typeof writeEpub>[1] };
   /** Set to ask where KOReader is this share of the way into the file. */
   at?: number;
+  /** Set to look these places up in the file. */
+  find?: EpubPlace[];
 };
 
 export type EpubAnswer =
-  | { size: number; sha256: string; epub: EpubMetadata | null }
+  | {
+      size: number;
+      sha256: string;
+      epub: EpubMetadata | null;
+      places?: (EpubPlace | null)[];
+    }
   | { size: number; place: string | null }
   /** Why the file is no EPUB the library can use. */
   | { refused: string };
@@ -42,10 +51,13 @@ function koreaderPlace(path: string, bytes: Buffer, fraction: number) {
     : null;
 }
 
-function work({ path, write, at }: EpubJob): EpubAnswer {
+function work({ path, write, at, find }: EpubJob): EpubAnswer {
   const bytes = readFileSync(path);
   if (at !== undefined) {
     return { size: bytes.length, place: koreaderPlace(path, bytes, at) };
+  }
+  if (find) {
+    return { ...fileOf(bytes), epub: null, places: findPlaces(bytes, find) };
   }
   if (!write) return { ...fileOf(bytes), epub: readEpub(bytes) };
   const written = writeEpub(bytes, write.book);
