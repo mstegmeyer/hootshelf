@@ -14,6 +14,20 @@ export const markLeadMs = 10_000;
 /** How long the player's button takes a new bookmark back. */
 export const justMarkedMs = 10_000;
 
+const sameMomentMs = 1000;
+
+/** The audiobook's bookmark at this moment, so that none is set twice. */
+export function markAtMoment<
+  Mark extends { time: number | null; found: boolean },
+>(marks: readonly Mark[], time: number): Mark | undefined {
+  return marks.find(
+    (mark) =>
+      mark.found &&
+      mark.time !== null &&
+      Math.abs(mark.time - time) < sameMomentMs,
+  );
+}
+
 /** A passage with the text around it, as a Readium locator holds it. */
 export type Quote = { before: string; highlight: string; after: string };
 

@@ -1,4 +1,4 @@
-import { chapterAt, justMarkedMs } from "@hootshelf/core";
+import { chapterAt, justMarkedMs, markAtMoment } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -43,6 +43,18 @@ export function usePlayerMarks(session: PlayerSession | null) {
     }
     const chapter = chapterAt(session.line, session.time);
     const time = Math.round(session.time);
+    const offerNote = (id: string) => {
+      setJustSet(id);
+      show(t("added"), {
+        label: t("addNote"),
+        onPress: () => router.push(editNote(id)),
+      });
+    };
+    const there = markAtMoment(marks, time);
+    if (there) {
+      offerNote(there.id);
+      return;
+    }
     const id = saveMark({
       bookId: session.bookId,
       format: "audio",
@@ -53,12 +65,7 @@ export function usePlayerMarks(session: PlayerSession | null) {
       time,
       duration: session.line.duration,
     });
-    if (!id) return;
-    setJustSet(id);
-    show(t("added"), {
-      label: t("addNote"),
-      onPress: () => router.push(editNote(id)),
-    });
+    if (id) offerNote(id);
   };
 
   return { offered, marks, notice, justSet: Boolean(set), toggle };

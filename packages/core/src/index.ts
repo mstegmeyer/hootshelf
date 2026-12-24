@@ -73,6 +73,7 @@ export {
   findQuote,
   isOnPage,
   justMarkedMs,
+  markAtMoment,
   markLeadMs,
   markPlace,
   maxMarkNote,

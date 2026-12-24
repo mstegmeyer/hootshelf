@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import {
   excerpt,
   findQuote,
   isOnPage,
+  markAtMoment,
   markPlace,
   pageQuote,
   parseAudioPlace,
@@ -124,6 +125,15 @@ describe("excerpt", () => {
   it("is the passage on one line", () => {
     expect(excerpt("  It is a\ntruth\u00ad. ")).toBe("It is a truth.");
   });
+});
+
+test("finds the bookmark a second press at the same moment means", () => {
+  const set = { time: 36_900, found: true };
+  const earlierFile = { time: 90_000, found: false };
+  expect(markAtMoment([set, earlierFile], 36_900)).toBe(set);
+  expect(markAtMoment([set, earlierFile], 37_899)).toBe(set);
+  expect(markAtMoment([set, earlierFile], 37_900)).toBeUndefined();
+  expect(markAtMoment([set, earlierFile], 90_000)).toBeUndefined();
 });
 
 describe("sameRecording", () => {

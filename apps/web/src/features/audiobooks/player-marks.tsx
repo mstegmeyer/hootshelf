@@ -1,4 +1,4 @@
-import { chapterAt, justMarkedMs } from "@hootshelf/core";
+import { chapterAt, justMarkedMs, markAtMoment } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Bookmark } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -61,6 +61,12 @@ export function MarkButton({
       return;
     }
     if (!playing || !line) return;
+    const there = markAtMoment(marks.marks, time);
+    if (there) {
+      marks.setJustSet(there.id);
+      marks.actions.offerNote(there);
+      return;
+    }
     const chapter = chapterAt(line, time);
     const added = marks.actions.add({
       bookId: playing.bookId,
