@@ -81,6 +81,8 @@ test("a shared book is taken for everybody but its wisher", async ({
   await ben.getByRole("button", { name: "Wishlists" }).click();
   await expect(ben).toHaveURL(/\/household\?view=wishlists$/);
   await expect(book(ben, "Momo").getByText("Taken")).toBeVisible();
+  // No book here offers to be bought: Momo is taken and Emma has no ISBN.
+  await expect(ben.getByText("earns a commission")).toHaveCount(0);
   await ben.getByRole("button", { name: "I’ll get this one: Emma" }).click();
   await expect(
     book(ben, "Emma").getByText("You’re getting this one"),
@@ -104,6 +106,26 @@ test("a shared book is taken for everybody but its wisher", async ({
 
   await visitor.close();
   await another.close();
+  await bens.close();
+});
+
+test("the household's wishlists explain the buy link once", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await setupAdmin(page);
+  await wishFor(page, "Momo", ["9783522202107"]);
+  await wishFor(page, "Emma", ["9780141439587"]);
+  const member = await createMember(page);
+  const bens = await browser.newContext({ baseURL, locale: "en-US" });
+  const ben = await bens.newPage();
+  await ben.request.post("/api/v1/session", { data: member });
+  await ben.goto("/household?view=wishlists");
+  await expect(ben.getByRole("link", { name: /^Buy this book/ })).toHaveCount(
+    2,
+  );
+  await expect(ben.getByText("earns a commission")).toHaveCount(1);
   await bens.close();
 });
 

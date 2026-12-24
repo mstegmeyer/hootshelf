@@ -15,6 +15,7 @@ const panel =
 export function HouseholdWishlists() {
   const { t } = useTranslation("wishlist");
   const { t: tCommon } = useTranslation("common");
+  const { t: tReading } = useTranslation("reading");
   const { data, isError, refetch } = useQuery(householdWishlistsQuery);
   const id = useId();
 
@@ -36,7 +37,10 @@ export function HouseholdWishlists() {
   if (data.items.length === 0) {
     return <p className={panel}>{t("household.empty")}</p>;
   }
-  return data.items.map(({ user, wishes }) => (
+  const offersToBuy = data.items.some(({ wishes }) =>
+    wishes.some((wish) => wish.isbn && wish.mark !== "taken"),
+  );
+  const lists = data.items.map(({ user, wishes }) => (
     <section
       key={user.id}
       aria-labelledby={`${id}-${user.id}`}
@@ -77,4 +81,14 @@ export function HouseholdWishlists() {
       </ul>
     </section>
   ));
+  return (
+    <>
+      {offersToBuy && (
+        <p className="-mt-3 -mb-2 text-[13px] text-ink-muted leading-5">
+          {tReading("buy.note")}
+        </p>
+      )}
+      {lists}
+    </>
+  );
 }

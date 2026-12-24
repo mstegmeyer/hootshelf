@@ -45,6 +45,7 @@ type Book = ReturnType<
 export function HouseholdWishlists() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["wishlist", "common"]);
+  const { t: tReading } = useTranslation("reading");
   const userId = useSession().user?.id ?? "";
   const lists = useLocalData((db) => listHouseholdWishlists(db, userId)).items;
   const reachable = useServerReachable();
@@ -62,13 +63,24 @@ export function HouseholdWishlists() {
         )
       : [],
   );
+  const offersToBuy = lists.some(({ wishes }) =>
+    wishes.some(({ id }) => {
+      const state = states.get(id);
+      return state?.isbn && state.mark !== "taken";
+    }),
+  );
 
   return (
     <>
       {!reachable ? (
         <Text style={styles.banner}>{t("household.offline")}</Text>
       ) : (
-        <Text style={styles.hint}>{t("household.hint")}</Text>
+        <View style={styles.intro}>
+          <Text style={styles.hint}>{t("household.hint")}</Text>
+          {offersToBuy && (
+            <Text style={styles.note}>{tReading("buy.note")}</Text>
+          )}
+        </View>
       )}
       {reachable && answer.isError && !answer.data && (
         <View style={styles.failed}>
@@ -279,6 +291,8 @@ const themedStyles = themed((colors) =>
       backgroundColor: colors.accentTint,
     },
     failed: { gap: 8 },
+    intro: { gap: 8 },
+    note: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     member: { gap: 10 },
     name: { flexDirection: "row", alignItems: "center", gap: 10 },
     avatar: {
