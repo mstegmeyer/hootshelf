@@ -59,6 +59,8 @@ export type EngineProps = {
   onStartingOver(): void;
   /** Right before the engine goes back to the place from before a relayout: its arrival is not a page turn and the way back stays. */
   onReturning(): void;
+  /** Right before the engine goes to a jump's place a second time (EPUB). */
+  onLandingAgain?(): void;
   onMove(place: Place): void;
   onVisibleRange(range: VisibleRange): void;
   onCenterTap(): void;

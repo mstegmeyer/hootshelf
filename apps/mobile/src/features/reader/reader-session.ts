@@ -12,6 +12,7 @@ import {
   type Ranges,
   reflowed,
   startMoves,
+  stillJumping,
 } from "./moves.ts";
 import type { VisibleRange } from "./reader-support";
 import { createSearchStore, type ReaderSearch } from "./search-store.ts";
@@ -158,6 +159,11 @@ export function readerJumping() {
 /** The reader is about to arrive somewhere the person did not turn to, with the way back kept (a link in a PDF). */
 export function readerLinking() {
   moves = jumped(moves, true, Date.now());
+}
+
+/** The engine goes to a jump's place a second time, see `stillJumping`. */
+export function readerStillJumping() {
+  moves = stillJumping(moves, Date.now());
 }
 
 /** The text is about to relay out (text size, typeface or room changed): the locations it reports for a moment are not page turns. */

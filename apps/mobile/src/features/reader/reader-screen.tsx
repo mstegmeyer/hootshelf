@@ -41,6 +41,7 @@ import {
   readerMoved,
   readerReflowing,
   readerStartingOver,
+  readerStillJumping,
   updateReaderSession,
   useReaderSession,
 } from "./reader-session.ts";
@@ -216,6 +217,7 @@ export function ReaderScreen() {
           onRestoring={readerJumping}
           onStartingOver={readerStartingOver}
           onReturning={readerReflowing}
+          onLandingAgain={readerStillJumping}
           onMove={(place) => {
             const { save, turned } = readerMoved(place);
             if (save) {

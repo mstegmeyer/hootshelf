@@ -8,6 +8,7 @@ import {
   noRanges,
   reflowed,
   startMoves,
+  stillJumping,
 } from "./moves.ts";
 
 const opened = (place = "p1") => moved(startMoves<string>(), place, 0).moves;
@@ -175,4 +176,12 @@ describe("a move that does not adjoin the screen it left", () => {
     const back = moved(jumped(opened(), false, 5), "p9", 10, true);
     expect(back.moves.backTo).toBeNull();
   });
+});
+
+test("keeps the jump under way while the reader goes there a second time", () => {
+  const again = stillJumping(jumped(opened(), true, 100), 2000);
+  const arrival = moved(again, "p9", 2900);
+  expect([arrival.moves.backTo, arrival.turned]).toEqual(["p1", false]);
+  const late = moved(arrival.moves, "p9b", 2950);
+  expect([late.moves.backTo, late.turned]).toEqual(["p1", false]);
 });

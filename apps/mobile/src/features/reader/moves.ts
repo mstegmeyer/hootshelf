@@ -34,6 +34,19 @@ export function reflowed<P>(moves: Moves<P>, now: number): Moves<P> {
 const farScreens = 3;
 const tolerance = 1e-6;
 
+/**
+ * The reader goes to the same place a second time before the first arrival
+ * counts: the jump is still under way, and no event of it is a page turn.
+ */
+export function stillJumping<P>(moves: Moves<P>, now: number): Moves<P> {
+  const until = now + arrivalWithin;
+  return {
+    ...moves,
+    pending: moves.pending && { ...moves.pending, until },
+    reflowUntil: until,
+  };
+}
+
 export type Range = { start: number; end: number };
 /** The last two distinct screens the engine reported, oldest first. */
 export type Ranges = { older: Range | null; newer: Range | null };
