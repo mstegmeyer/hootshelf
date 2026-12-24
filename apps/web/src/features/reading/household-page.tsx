@@ -5,10 +5,12 @@ import { Trans, useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
-import { cn } from "../../lib/cn";
+import { Segmented } from "../../components/ui/segmented";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
+import { HouseholdWishlists } from "../wishlist/household-wishlists";
+import { MemberAvatar } from "./member-avatar";
 import {
   type HouseholdActivityEvent,
   householdActivityQuery,
@@ -44,20 +46,6 @@ const inlineBookLink =
 
 function eventDate(event: HouseholdActivityEvent) {
   return event.at !== null ? new Date(event.at) : fromIsoDate(event.day);
-}
-
-function MemberAvatar({ name, own }: { name: string; own: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-full font-semibold text-xs",
-        own ? "bg-ink text-on-ink" : "bg-accent-tint text-accent-hover",
-      )}
-    >
-      {name.charAt(0).toUpperCase()}
-    </span>
-  );
 }
 
 function ActivityHeadline({ event }: { event: HouseholdActivityEvent }) {
@@ -231,10 +219,58 @@ function FeedCard({
   );
 }
 
-export function HouseholdPage() {
+const views = ["activity", "wishlists"] as const;
+export type HouseholdView = (typeof views)[number];
+
+export function HouseholdPage({
+  view,
+  onViewChange,
+}: {
+  view: HouseholdView;
+  onViewChange: (view: HouseholdView) => void;
+}) {
+  const { t } = useTranslation("reading");
+  const { t: tWishlist } = useTranslation("wishlist");
+  useDocumentTitle(t("household.title"));
+  const wishlists = view === "wishlists";
+
+  return (
+    <>
+      <PageHeader
+        title={t("household.title")}
+        subtitle={wishlists ? undefined : t("household.subtitle")}
+      />
+      <Segmented
+        kind="switch"
+        label={tWishlist("household.switchLabel")}
+        className="-mt-2 mb-5 grid w-full max-w-[266px] grid-cols-2"
+        itemClassName="h-11 px-2 text-[13px] leading-4 md:h-9"
+        items={views.map((value) => ({
+          value,
+          label: tWishlist(`household.${value}`),
+        }))}
+        value={view}
+        onChange={onViewChange}
+      />
+      <div className="flex flex-col gap-7">
+        {wishlists ? (
+          <>
+            <p className="-mb-2 text-ink-muted text-sm leading-5">
+              {tWishlist("household.hint")}
+            </p>
+            <HouseholdWishlists />
+          </>
+        ) : (
+          <Activity />
+        )}
+      </div>
+    </>
+  );
+}
+
+function Activity() {
   const { t } = useTranslation("reading");
   const format = useFormat();
-  useDocumentTitle(t("household.title"));
   const current = useQuery(householdCurrentQuery);
   const activity = useInfiniteQuery(householdActivityQuery);
 
@@ -244,110 +280,104 @@ export function HouseholdPage() {
 
   return (
     <>
-      <PageHeader
-        title={t("household.title")}
-        subtitle={t("household.subtitle")}
-      />
-      <div className="flex flex-col gap-7">
-        {current.isError && !current.data && (
-          <QueryError
-            error={current.error}
-            onRetry={() => void current.refetch()}
-          />
-        )}
-        {readingNow.length > 0 && (
-          <section
-            aria-labelledby="household-reading-now"
-            className="flex flex-col gap-3"
-          >
-            <h2 id="household-reading-now" className={sectionTitle}>
-              {t("household.readingNow")}
-            </h2>
-            <ul
-              aria-labelledby="household-reading-now"
-              className="grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-2.5"
-            >
-              {readingNow.map((item) => (
-                <li key={item.id} className="min-w-0">
-                  <Link
-                    to="/books/$bookId"
-                    params={{ bookId: item.book.id }}
-                    className="flex items-center gap-3 rounded-xl border border-border bg-surface p-2.5 text-ink no-underline hover:border-control-hover hover:text-ink"
-                  >
-                    <BookCover
-                      id={item.book.id}
-                      title={item.book.title}
-                      authors={item.book.authors}
-                      imageUrl={item.book.thumbnailUrl}
-                      size="spine"
-                      className="shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold text-sm leading-5">
-                        {item.book.title}
-                      </div>
-                      <div className="truncate text-ink-muted text-xs leading-[18px]">
-                        {item.user.name}
-                      </div>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
+      {current.isError && !current.data && (
+        <QueryError
+          error={current.error}
+          onRetry={() => void current.refetch()}
+        />
+      )}
+      {readingNow.length > 0 && (
         <section
-          aria-labelledby="household-activity-title"
+          aria-labelledby="household-reading-now"
           className="flex flex-col gap-3"
         >
-          <h2 id="household-activity-title" className={sectionTitle}>
-            {t("household.recentActivity")}
+          <h2 id="household-reading-now" className={sectionTitle}>
+            {t("household.readingNow")}
           </h2>
-          {activity.isError ? (
-            <QueryError
-              error={activity.error}
-              onRetry={() => void activity.refetch()}
-            />
-          ) : activity.data && items.length === 0 ? (
-            <p className={muted}>{t("household.empty")}</p>
-          ) : (
-            items.length > 0 && (
-              <>
-                <ul
-                  aria-labelledby="household-activity-title"
-                  className="grid grid-cols-[repeat(auto-fill,minmax(min(420px,100%),1fr))] gap-3 md:gap-4"
+          <ul
+            aria-labelledby="household-reading-now"
+            className="grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-2.5"
+          >
+            {readingNow.map((item) => (
+              <li key={item.id} className="min-w-0">
+                <Link
+                  to="/books/$bookId"
+                  params={{ bookId: item.book.id }}
+                  className="flex items-center gap-3 rounded-xl border border-border bg-surface p-2.5 text-ink no-underline hover:border-control-hover hover:text-ink"
                 >
-                  {items.map((event) => {
-                    const date = eventDate(event);
-                    const formattedDate =
-                      date.getFullYear() === thisYear
-                        ? format.dayMonth(date)
-                        : format.date(date);
-                    return (
-                      <FeedCard
-                        key={`${event.kind}:${event.id}`}
-                        event={event}
-                        formattedDate={formattedDate}
-                      />
-                    );
-                  })}
-                </ul>
-                {activity.hasNextPage && (
-                  <Button
-                    variant="secondary"
-                    disabled={activity.isFetchingNextPage}
-                    onClick={() => void activity.fetchNextPage()}
-                    className="self-center"
-                  >
-                    {t("household.showMore")}
-                  </Button>
-                )}
-              </>
-            )
-          )}
+                  <BookCover
+                    id={item.book.id}
+                    title={item.book.title}
+                    authors={item.book.authors}
+                    imageUrl={item.book.thumbnailUrl}
+                    size="spine"
+                    className="shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold text-sm leading-5">
+                      {item.book.title}
+                    </div>
+                    <div className="truncate text-ink-muted text-xs leading-[18px]">
+                      {item.user.name}
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
-      </div>
+      )}
+
+      <section
+        aria-labelledby="household-activity-title"
+        className="flex flex-col gap-3"
+      >
+        <h2 id="household-activity-title" className={sectionTitle}>
+          {t("household.recentActivity")}
+        </h2>
+        {activity.isError ? (
+          <QueryError
+            error={activity.error}
+            onRetry={() => void activity.refetch()}
+          />
+        ) : activity.data && items.length === 0 ? (
+          <p className={muted}>{t("household.empty")}</p>
+        ) : (
+          items.length > 0 && (
+            <>
+              <ul
+                aria-labelledby="household-activity-title"
+                className="grid grid-cols-[repeat(auto-fill,minmax(min(420px,100%),1fr))] gap-3 md:gap-4"
+              >
+                {items.map((event) => {
+                  const date = eventDate(event);
+                  const formattedDate =
+                    date.getFullYear() === thisYear
+                      ? format.dayMonth(date)
+                      : format.date(date);
+                  return (
+                    <FeedCard
+                      key={`${event.kind}:${event.id}`}
+                      event={event}
+                      formattedDate={formattedDate}
+                    />
+                  );
+                })}
+              </ul>
+              {activity.hasNextPage && (
+                <Button
+                  variant="secondary"
+                  disabled={activity.isFetchingNextPage}
+                  onClick={() => void activity.fetchNextPage()}
+                  className="self-center"
+                >
+                  {t("household.showMore")}
+                </Button>
+              )}
+            </>
+          )
+        )}
+      </section>
     </>
   );
 }

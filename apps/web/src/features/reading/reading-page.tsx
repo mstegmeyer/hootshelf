@@ -11,7 +11,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Plus, Share } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
@@ -34,6 +34,8 @@ import { ReadButton } from "../reader/read-button";
 import { PaceIcon } from "../statistics/goal-card";
 import { GoalDialog } from "../statistics/goal-dialog";
 import { statisticsQuery } from "../statistics/queries";
+import { wishlistLinkQuery } from "../wishlist/queries";
+import { ShareWishlistDialog } from "../wishlist/share-dialog";
 import { placeTranslate, Reached } from "./book-reading";
 import { ProgressDialog } from "./progress-dialog";
 import {
@@ -440,12 +442,19 @@ function WantSection({
   upNext?: boolean;
 }) {
   const { t } = useTranslation("reading");
+  const { t: tWishlist } = useTranslation("wishlist");
   const list = useInfiniteQuery(wantQuery(reach));
   const [expanded, setExpanded] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const isDesktop = useDesktop();
   const { ref, columns } = useColumns();
   const pages = list.data?.pages ?? [];
   const first = pages[0];
   const key = reach === "within" ? "want" : "wishlist";
+  const { data: link } = useQuery({
+    ...wishlistLinkQuery,
+    enabled: key === "wishlist",
+  });
   const id = upNext ? "up-next-title" : `${key}-title`;
   if (list.isError) {
     if (upNext) return null;
@@ -458,31 +467,49 @@ function WantSection({
   if (!first || (upNext && first.total === 0)) return null;
 
   const items = pages.flatMap((page) => page.items);
+  // An empty list is still shared while a link to it is on.
+  const share = key === "wishlist" && (first.total > 0 || link?.token) && (
+    <button
+      type="button"
+      onClick={() => setSharing(true)}
+      className={cn(
+        textButton,
+        "inline-flex items-center gap-1.5 whitespace-nowrap align-bottom max-md:-my-3 max-md:min-h-11",
+      )}
+    >
+      <Share aria-hidden size={16} />
+      {tWishlist("share")}
+    </button>
+  );
+  const total = (
+    <span className={muted}>
+      {t(`${key}.total`, { count: first.total })}
+      {first.total > columns && (
+        <>
+          {" · "}
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+            className={textButton}
+          >
+            {expanded ? t("showLess") : t("showAll")}
+          </button>
+        </>
+      )}
+      {isDesktop && share && <> · {share}</>}
+    </span>
+  );
+  // On a phone the button takes the count's place beside the heading.
+  const shareBeside = !isDesktop && share;
   return (
     <Section
       id={id}
       title={upNext ? t("upNext") : t(`${key}.title`)}
-      aside={
-        !upNext && (
-          <span className={muted}>
-            {t(`${key}.total`, { count: first.total })}
-            {first.total > columns && (
-              <>
-                {" · "}
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded(!expanded)}
-                  className={textButton}
-                >
-                  {expanded ? t("showLess") : t("showAll")}
-                </button>
-              </>
-            )}
-          </span>
-        )
-      }
+      aside={!upNext && (shareBeside || total)}
     >
+      {shareBeside && <p>{total}</p>}
+      {sharing && <ShareWishlistDialog onClose={() => setSharing(false)} />}
       {first.total === 0 && <p className={muted}>{t(`${key}.empty`)}</p>}
       <ul
         ref={ref}
