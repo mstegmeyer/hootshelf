@@ -52,13 +52,14 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
     [client, t, toast],
   );
 
-  const put = useCallback(
-    (mark: Mark) => {
+  const write = useCallback(
+    // `note` left out keeps the one the server has.
+    (mark: Mark, note: Mark["note"] | undefined) => {
       change(mark.bookId, (marks) => [
         ...marks.filter((m) => m.id !== mark.id),
         mark,
       ]);
-      const { id, bookId, format, locator, time, duration, note, found } = mark;
+      const { id, bookId, format, locator, time, duration, found } = mark;
       return send(bookId, () =>
         unwrap(
           api.marks[":id"].$put({
@@ -79,6 +80,19 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
     [change, send],
   );
 
+  const put = useCallback((mark: Mark) => write(mark, mark.note), [write]);
+
+  const offerNote = useCallback(
+    (mark: Mark) =>
+      toast({
+        message: t("marks:added"),
+        actions: [
+          { label: t("marks:addNote"), onClick: () => onAddNote(mark) },
+        ],
+      }),
+    [onAddNote, t, toast],
+  );
+
   const add = useCallback(
     (input: NewMark) => {
       const now = Date.now();
@@ -91,16 +105,12 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
         createdAt: now,
         updatedAt: now,
       };
-      toast({
-        message: t("marks:added"),
-        actions: [
-          { label: t("marks:addNote"), onClick: () => onAddNote(mark) },
-        ],
-      });
-      void put(mark);
+      offerNote(mark);
+      // A repeat must not clear a note written since.
+      void write(mark, undefined);
       return mark;
     },
-    [onAddNote, put, t, toast],
+    [offerNote, write],
   );
 
   const remove = useCallback(
@@ -117,5 +127,5 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
     [change, put, send, t, toast],
   );
 
-  return { add, remove, put };
+  return { add, remove, put, offerNote };
 }
