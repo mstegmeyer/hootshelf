@@ -14,12 +14,25 @@ devices too.
 ## Bookmarks
 
 The bookmark button bookmarks the page you are on, and removes the bookmark
-again. "Add note" then writes a note on it. Your bookmarks are listed beside the
-contents and on the book's page, and only you see them. A PDF's bookmarks are
-set and opened in the phone apps.
+again. "Add note" then writes a note on it. Your bookmarks are listed under
+"Saved" beside the contents and on the book's page, and only you see them. A
+PDF's bookmarks are set and opened in the phone apps.
 
 When the book's file is replaced, a bookmark is found again by its page's text.
 One whose text is not in the new file is listed under "From an earlier file".
+
+## Highlights
+
+Select a passage of an EPUB and choose a colour, or "Add note". Tapping a
+highlight changes its colour or note, or removes it. Highlights are listed with
+your bookmarks, and only you see them.
+
+"Share with household" shows one highlight and its note to the others, on the
+book's page under "Shared highlights". Switching it off, or removing the
+highlight, takes it back.
+
+"Export as text (Markdown)" on the book's page saves your highlights and the
+bookmarks with a note.
 
 ## In the browser
 

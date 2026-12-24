@@ -1,7 +1,13 @@
 import type { Page } from "@playwright/test";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook, importAudiobook } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import {
+  createMember,
+  expect,
+  openAccountMenu,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 import { dismissToast } from "../toast.ts";
 
 const chapter = (number: number, title: string) => ({
@@ -77,7 +83,7 @@ test("bookmarking a page in the browser and finding it again", async ({
   const later = (await progress(page).textContent()) ?? "";
   await page.getByRole("button", { name: "Contents" }).click();
   const dialog = page.getByRole("dialog", { name: "Contents" });
-  await dialog.getByRole("button", { name: "Bookmarks" }).click();
+  await dialog.getByRole("button", { name: "Saved" }).click();
   await dialog.getByRole("button", { name: /Look this up/ }).click();
   await expect(progress(page)).toHaveText(marked);
   await expect(remove).toBeVisible();
@@ -101,6 +107,80 @@ test("bookmarking a page in the browser and finding it again", async ({
   await yours.getByRole("button", { name: /Look this up/ }).click();
   await expect(progress(page)).toHaveText(marked);
   expect(later).not.toBe(marked);
+});
+
+/** Selects words of the shown chapter, as a drag across them would. */
+const select = (page: Page, words: string) =>
+  page.evaluate((words) => {
+    const view = document.querySelector("foliate-view") as unknown as {
+      renderer: { getContents(): { doc: Document }[] };
+    };
+    const [content] = view.renderer.getContents();
+    const paragraph = content?.doc.querySelector("p")?.firstChild;
+    const from = paragraph?.textContent?.indexOf(words) ?? -1;
+    if (!content || !paragraph || from < 0) throw new Error("not shown");
+    const range = content.doc.createRange();
+    range.setStart(paragraph, from);
+    range.setEnd(paragraph, from + words.length);
+    content.doc.getSelection()?.removeAllRanges();
+    content.doc.getSelection()?.addRange(range);
+  }, words);
+
+test("highlighting a passage and sharing it with the household", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Emma",
+    pageCount: 120,
+    copy: {},
+  });
+  const added = await addFile(page, book.id, epub);
+  const member = await createMember(page);
+  await page.goto(`/read/${added.files[0]?.id}`);
+  await page.getByRole("button", { name: "Just looking" }).click();
+  await expect(progress(page)).toHaveText("Page 1 of 120");
+
+  const popover = page.getByRole("dialog", { name: "Highlight" });
+  await expect(async () => {
+    await select(page, "quick brown fox");
+    await expect(popover).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await popover.getByRole("button", { name: "Add note" }).click();
+  await expect(page.getByLabel("Your note")).toBeFocused();
+  await page.keyboard.type("Poor dog");
+  await page.getByRole("button", { name: "Save" }).click();
+  // A highlight is no bookmark of its page.
+  await expect(
+    page.getByRole("button", { name: "Bookmark this page" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Contents" }).click();
+  const contents = page.getByRole("dialog", { name: "Contents" });
+  await contents.getByRole("button", { name: "Saved" }).click();
+  await contents.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Share with household" }).click();
+  await expect(contents.getByText(/Shared with household/)).toBeVisible();
+
+  await page.goto(`/books/${book.id}`);
+  await expect(page.getByText("You: 1 highlight")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Export as text/ }).click();
+  expect((await download).suggestedFilename()).toBe("Emma – highlights.md");
+
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.getByLabel("Email").fill(member.email);
+  await page.getByLabel("Password").fill(member.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await page.goto(`/books/${book.id}`);
+  const shared = page.getByRole("region", { name: "Shared highlights" });
+  await expect(shared.getByText(/: 1 highlight$/)).toBeVisible();
+  await expect(page.getByText("Poor dog")).toBeHidden();
+  await shared.getByRole("button", { name: "Show" }).click();
+  await expect(page.getByRole("dialog")).toContainText("quick brown fox");
+  await expect(page.getByRole("dialog")).toContainText("Poor dog");
 });
 
 test("bookmarking a moment of an audiobook and jumping to it", async ({

@@ -7,7 +7,7 @@ wait on the device and are sent once the server can be reached again:
 - your reading status, progress (also removing a wrong entry), ratings and
   notes, and your reading goal,
 - lending a book, marking it as returned and editing a loan,
-- bookmarks and their notes,
+- bookmarks, highlights and their notes, and sharing a highlight,
 - removing a book from the library.
 
 The ISBN of a book you scan offline waits on a "To add" list if it is not in
