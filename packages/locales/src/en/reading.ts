@@ -37,7 +37,9 @@ const reading = {
     visible: "Your rating and note are visible to everyone in the household.",
   },
   book: {
-    title: "Reading progress",
+    title: "Reading",
+    statusRow: "Status",
+    notSet: "Not set",
     status: "Reading status",
     clear: "Clear status",
     clearTitle: "Clear your reading status?",

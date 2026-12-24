@@ -122,12 +122,11 @@ export default {
     title: "Audiolibro",
   },
   ebook: {
-    title: "E-book",
     upload: "Carica e-book",
     add: "Aggiungi e-book",
     file: "{{format}} · {{size}}",
     download: "Scarica",
-    remove: "Rimuovi",
+    remove: "Rimuovi questo file",
     removeTitle: "Eliminare questo file?",
     removeText: "Il file verrà eliminato dalla cartella della biblioteca.",
     removeLast:
@@ -144,6 +143,7 @@ export default {
     protected:
       "Protetto da copia: titolo, autori e copertina non vengono scritti nel file.",
     uploading: "Caricamento…",
+    name: "E-book · {{format}}",
   },
   same: {
     title: "È lo stesso libro?",
@@ -172,7 +172,6 @@ export default {
     breadcrumb: "Percorso",
     edit: "Modifica",
     editDetails: "Modifica dettagli",
-    downloadEbook: "Scarica e-book",
     pages_one: "{{count}} pagina",
     pages_other: "{{count}} pagine",
     length: "{{length}} di ascolto",
@@ -185,7 +184,6 @@ export default {
     seeLess: "Mostra meno",
   },
   copies: {
-    title: "Copie",
     add: "Aggiungi una copia",
     copy: "Copia",
     formats: {
@@ -199,14 +197,14 @@ export default {
     onShelf: "Sullo scaffale",
     lentTo: "Prestato a {{name}} ({{date}})",
     since: "{{name}} · prestito: {{date}}",
-    move: "Sposta",
+    move: "Sposta in un altro luogo",
     moveTitle: "Sposta questa copia",
     location: "Luogo",
     note: "Nota (facoltativa)",
     save: "Salva",
     addTitle: "Aggiungi una copia",
     addSubmit: "Aggiungi copia",
-    remove: "Rimuovi",
+    remove: "Rimuovi questa copia",
     removeTitle: "Rimuovere questa copia?",
     removeLast:
       "È l’ultima copia, quindi il libro uscirà dalla biblioteca. Se nessuno l’ha letto o preso in prestito, verrà eliminato.",
@@ -218,7 +216,6 @@ export default {
   },
   remove: {
     action: "Rimuovi dalla biblioteca…",
-    more: "Altre azioni",
     title_one: "Rimuovere questo libro dalla biblioteca?",
     title_other: "Rimuovere {{count}} libri dalla biblioteca?",
     summary_one: "Rimuove {{count}} libro dalla biblioteca.",
@@ -244,6 +241,12 @@ export default {
       "{{count}} libro resta nella biblioteca, perché nel frattempo è stato modificato.",
     staysMany_other:
       "{{count}} libri restano nella biblioteca, perché nel frattempo sono stati modificati.",
+  },
+  contents: {
+    title: "Copie e file",
+    add: "Aggiungi",
+    newVersion: "Carica una nuova versione",
+    more: "Altro per {{name}}",
   },
   details: {
     title: "Dettagli",

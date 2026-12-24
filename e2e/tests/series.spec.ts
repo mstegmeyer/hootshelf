@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
-import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
+import { editDetails, expect, setupAdmin, test } from "../fixtures.ts";
 
 test("creating a series from Edit details and viewing it in order with gaps", async ({
   page,
@@ -19,7 +19,7 @@ test("creating a series from Edit details and viewing it in order with gaps", as
 
   // Assign the first book to a new series from Edit details.
   await page.goto(`/books/${first.id}`);
-  await openBookAction(page, "Edit details");
+  await editDetails(page);
   let dialog = page.getByRole("dialog", { name: "Edit details" });
   await dialog.getByRole("combobox", { name: "Series" }).fill("Harry Potter");
   await dialog.getByRole("option", { name: 'Create "Harry Potter"' }).click();
@@ -30,7 +30,7 @@ test("creating a series from Edit details and viewing it in order with gaps", as
 
   // Assign the third book to the existing series with Number 3 (leaving Book 2 as a gap).
   await page.goto(`/books/${third.id}`);
-  await openBookAction(page, "Edit details");
+  await editDetails(page);
   dialog = page.getByRole("dialog", { name: "Edit details" });
   await dialog.getByRole("combobox", { name: "Series" }).fill("Harry");
   await dialog.getByRole("option", { name: "Harry Potter" }).click();
@@ -64,7 +64,7 @@ test("the Series field keeps what is typed when it starts with an existing serie
   const book = await createBook(page, { title: "Heretics", copy: {} });
 
   await page.goto(`/books/${book.id}`);
-  await openBookAction(page, "Edit details");
+  await editDetails(page);
   const dialog = page.getByRole("dialog", { name: "Edit details" });
   const series = dialog.getByRole("combobox", { name: "Series" });
   await series.pressSequentially("Dune Chronicles");
@@ -86,7 +86,7 @@ test("the Series field works from the keyboard and Escape closes its list first"
   const book = await createBook(page, { title: "Heretics", copy: {} });
 
   await page.goto(`/books/${book.id}`);
-  await openBookAction(page, "Edit details");
+  await editDetails(page);
   const dialog = page.getByRole("dialog", { name: "Edit details" });
   const series = dialog.getByRole("combobox", { name: "Series" });
 
@@ -286,7 +286,7 @@ test("an empty series is chosen in the filter, deleted and gone from the Series 
   await expect(page.getByRole("heading", { name: "Hobbits" })).toBeHidden();
 
   await page.getByRole("link", { name: /Dune/ }).click();
-  await openBookAction(page, "Edit details");
+  await editDetails(page);
   const field = page
     .getByRole("dialog", { name: "Edit details" })
     .getByRole("combobox", { name: "Series" });

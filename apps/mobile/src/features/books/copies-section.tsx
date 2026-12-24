@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
@@ -9,59 +9,20 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { formatPath } from "../locations/path.ts";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
-import { NeedsServerHint } from "../server/needs-server.tsx";
-import { RowButton, TextButton } from "../shell/form-controls.tsx";
+import { showActionMenu } from "../shell/action-menu";
+import { RowButton } from "../shell/form-controls.tsx";
+import { MoreButton } from "../shell/more-button.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
-import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { refresh } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
-import { Rows, rowStylesThemed, Section } from "./section.tsx";
+import { FileLine, rowStylesThemed } from "./section.tsx";
 import { StatusLine } from "./status-line.tsx";
 
 type Copy = BookDetail["copies"][number];
 
-/** The book's copies; nothing when it has none, which the line of what is missing offers instead. */
-export function Copies({
-  book,
-  onLeave,
-}: {
-  book: BookDetail;
-  onLeave: () => void;
-}) {
-  const { t } = useTranslation("books");
-  const reachable = useServerReachable();
-  if (book.copies.length === 0) return null;
-  return (
-    <Section
-      title={t("copies.title")}
-      aside={
-        <TextButton
-          label={t("copies.add")}
-          disabled={!reachable}
-          onPress={() =>
-            router.push({ pathname: "/add-copy", params: { bookId: book.id } })
-          }
-        />
-      }
-    >
-      <Rows>
-        {book.copies.map((copy, index) => (
-          <CopyRow
-            key={copy.id}
-            book={book}
-            copy={copy}
-            first={index === 0}
-            reachable={reachable}
-            onLeave={onLeave}
-          />
-        ))}
-      </Rows>
-      {!reachable && <NeedsServerHint />}
-    </Section>
-  );
-}
-
-function CopyRow({
+/** A copy: where it is or who has it, lending, and in "…" moving and removal. */
+export function CopyRow({
   book,
   copy,
   first,
@@ -77,7 +38,7 @@ function CopyRow({
   const rowStyles = useThemed(rowStylesThemed);
   const colors = useColors();
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["books", "loans", "common"]);
+  const { t } = useTranslation(["books", "loans", "common", "sync"]);
   const format = useFormat();
   const errorMessage = useErrorMessage();
   const waiting = useWaitingIds();
@@ -129,16 +90,40 @@ function CopyRow({
       ],
     );
 
+  const name = copy.format
+    ? t(`copies.formats.${copy.format}`)
+    : t("copies.copy");
+  const openMenu = () =>
+    showActionMenu({
+      title: name,
+      message: reachable ? undefined : t("sync:needsServer"),
+      cancel: t("common:form.cancel"),
+      actions: [
+        {
+          label: t("copies.move"),
+          disabled: !reachable,
+          onPress: () =>
+            router.push({
+              pathname: "/move-copy",
+              params: { bookId: book.id, copyId: copy.id },
+            }),
+        },
+        {
+          label: t("copies.remove"),
+          destructive: true,
+          disabled: !reachable || remove.isPending,
+          onPress: confirmRemove,
+        },
+      ],
+    });
+
   return (
-    <View style={[rowStyles.row, !first && rowStyles.rowLine]}>
-      <View style={rowStyles.rowMain}>
-        <FormatSymbol format="print" size={22} color={colors.inkMuted} />
-        <View style={rowStyles.rowBeside}>
-          <Text style={rowStyles.rowTitle}>
-            {copy.format
-              ? t(`copies.formats.${copy.format}`)
-              : t("copies.copy")}
-          </Text>
+    <FileLine
+      first={first}
+      icon={<FormatSymbol format="print" size={22} color={colors.inkMuted} />}
+      title={name}
+      details={
+        <>
           {copy.loan ? (
             <StatusLine
               icon="lent"
@@ -162,52 +147,35 @@ function CopyRow({
             <Text style={rowStyles.rowDetail}>{t("copies.noLocation")}</Text>
           )}
           {pending && <WaitingMark />}
-        </View>
-      </View>
-      <View style={rowStyles.actions}>
-        {lentLoan ? (
-          <RowButton
-            label={t("loans:markReturnedShort")}
-            accessibilityLabel={t("loans:markReturned")}
-            onPress={() =>
-              router.push({
-                pathname: "/return",
-                params: { loanId: lentLoan.id },
-              })
-            }
-          />
-        ) : (
-          <RowButton
-            label={t("loans:lend.submit")}
-            onPress={() =>
-              router.push({
-                pathname: "/lend",
-                params: { bookId: book.id, copyId: copy.id },
-              })
-            }
-          />
-        )}
-        {!copy.loan && (
-          <>
-            <RowButton
-              label={t("copies.move")}
-              disabled={!reachable}
-              onPress={() =>
-                router.push({
-                  pathname: "/move-copy",
-                  params: { bookId: book.id, copyId: copy.id },
-                })
-              }
-            />
-            <RowButton
-              label={t("copies.remove")}
-              disabled={!reachable || remove.isPending}
-              onPress={confirmRemove}
-            />
-          </>
-        )}
-      </View>
-    </View>
+        </>
+      }
+    >
+      {lentLoan ? (
+        <RowButton
+          label={t("loans:markReturnedShort")}
+          accessibilityLabel={t("loans:markReturned")}
+          onPress={() =>
+            router.push({
+              pathname: "/return",
+              params: { loanId: lentLoan.id },
+            })
+          }
+        />
+      ) : (
+        <RowButton
+          label={t("loans:lend.submit")}
+          onPress={() =>
+            router.push({
+              pathname: "/lend",
+              params: { bookId: book.id, copyId: copy.id },
+            })
+          }
+        />
+      )}
+      {!copy.loan && (
+        <MoreButton label={t("contents.more", { name })} onPress={openMenu} />
+      )}
+    </FileLine>
   );
 }
 

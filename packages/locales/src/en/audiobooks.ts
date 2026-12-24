@@ -1,6 +1,5 @@
 const audiobooks = {
   section: {
-    title: "Audiobook",
     add: "Add audiobook",
     replace: "Replace",
   },
@@ -15,6 +14,7 @@ const audiobooks = {
     last: "Its files are deleted from the audiobook folder. It is the book's last copy or file, so the book leaves the library; if nobody has read or borrowed it, it is deleted.",
     submit: "Remove",
     fromLibrary: "Delete from library",
+    action: "Remove this audiobook",
   },
   add: {
     title: "Add an audiobook",

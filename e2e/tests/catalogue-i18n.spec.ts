@@ -22,10 +22,12 @@ test("the library and a book page in German", async ({ page }) => {
   await expect(page.getByText("1 von 1 angezeigt")).toBeVisible();
 
   await page.getByRole("link", { name: /Momo/ }).click();
-  const copies = page.getByRole("region", { name: "Exemplare" });
+  const copies = page.getByRole("region", { name: "Exemplare und Dateien" });
   await expect(copies.getByText("Gebunden")).toBeVisible();
+  await copies.getByRole("button", { name: "Mehr zu Gebunden" }).click();
   await expect(
-    copies.getByRole("button", { name: "Verschieben" }),
+    page.getByRole("menuitem", { name: "An einen anderen Ort verschieben" }),
   ).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByText("304 Seiten · Deutsch")).toBeVisible();
 });

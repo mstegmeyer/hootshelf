@@ -36,10 +36,7 @@ test("Space pauses a playing audiobook and k, j, l move", async ({
     "02 two.mp3",
   ]);
   await page.goto(`/books/${book.id}`);
-  await page
-    .getByRole("region", { name: "Audiobook" })
-    .getByRole("button", { name: "Listen", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Listen", exact: true }).click();
   await page.getByRole("button", { name: "Just looking" }).click();
   await expect(bar(page).getByRole("button", { name: "Pause" })).toBeVisible();
 

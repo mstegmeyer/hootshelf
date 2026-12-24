@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   section: {
-    title: "Luisterboek",
     add: "Luisterboek toevoegen",
     replace: "Vervangen",
   },
@@ -17,6 +16,7 @@ export default {
     last: "De bestanden worden uit de luisterboekenmap verwijderd. Dit is het laatste exemplaar of bestand van het boek, dus het boek verdwijnt uit de bibliotheek. Als niemand het heeft gelezen of geleend, wordt het helemaal gewist.",
     submit: "Verwijderen",
     fromLibrary: "Uit de bibliotheek verwijderen",
+    action: "Dit luisterboek verwijderen",
   },
   add: {
     title: "Luisterboek toevoegen",

@@ -207,10 +207,7 @@ test("bookmarking a moment of an audiobook and jumping to it", async ({
     "02 two.mp3",
   ]);
   await page.goto(`/books/${book.id}`);
-  await page
-    .getByRole("region", { name: "Audiobook" })
-    .getByRole("button", { name: "Listen", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Listen", exact: true }).click();
   await page.getByRole("button", { name: "Just looking" }).click();
   const bar = page.getByRole("region", { name: "Audiobook player" });
   await expect(bar).toBeVisible();

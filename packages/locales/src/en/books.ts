@@ -117,12 +117,11 @@ const books = {
     title: "Audiobook",
   },
   ebook: {
-    title: "E-book",
     upload: "Upload e-book",
     add: "Add e-book",
     file: "{{format}} · {{size}}",
     download: "Download",
-    remove: "Remove",
+    remove: "Remove this file",
     removeTitle: "Delete this file?",
     removeText: "The file is deleted from the library folder.",
     removeLast:
@@ -139,6 +138,7 @@ const books = {
     protected:
       "Copy-protected: title, authors and cover are not written into it.",
     uploading: "Uploading…",
+    name: "E-book · {{format}}",
   },
   same: {
     title: "Same book?",
@@ -165,7 +165,6 @@ const books = {
     breadcrumb: "Breadcrumb",
     edit: "Edit",
     editDetails: "Edit details",
-    downloadEbook: "Download e-book",
     pages_one: "{{count}} page",
     pages_other: "{{count}} pages",
     length: "{{length}} to listen to",
@@ -178,7 +177,6 @@ const books = {
     seeLess: "See less",
   },
   copies: {
-    title: "Copies",
     add: "Add a copy",
     copy: "Copy",
     formats: {
@@ -192,14 +190,14 @@ const books = {
     onShelf: "On the shelf",
     lentTo: "Lent to {{name}} since {{date}}",
     since: "{{name}} · since {{date}}",
-    move: "Move",
+    move: "Move to another place",
     moveTitle: "Move this copy",
     location: "Location",
     note: "Note (optional)",
     save: "Save",
     addTitle: "Add a copy",
     addSubmit: "Add copy",
-    remove: "Remove",
+    remove: "Remove this copy",
     removeTitle: "Remove this copy?",
     removeLast:
       "It is the last copy, so the book leaves the library. If nobody has read or borrowed it, it is deleted.",
@@ -211,7 +209,6 @@ const books = {
   },
   remove: {
     action: "Remove from library…",
-    more: "More actions",
     title_one: "Remove this book from the library?",
     title_other: "Remove {{count}} books from the library?",
     summary_one: "Removes {{count}} book from the library.",
@@ -236,6 +233,12 @@ const books = {
       "{{count}} book stays in the library because it was modified in the meantime.",
     staysMany_other:
       "{{count}} books stay in the library because they were modified in the meantime.",
+  },
+  contents: {
+    title: "Copies and files",
+    add: "Add",
+    newVersion: "Upload a new version",
+    more: "More for {{name}}",
   },
   details: {
     title: "Details",

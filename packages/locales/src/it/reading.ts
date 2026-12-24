@@ -41,7 +41,9 @@ export default {
       "La tua valutazione e la tua nota sono visibili a chiunque viva in casa.",
   },
   book: {
-    title: "Progressi di lettura",
+    title: "Lettura",
+    statusRow: "Stato",
+    notSet: "Non impostato",
     status: "Stato di lettura",
     clear: "Rimuovi stato",
     clearTitle: "Rimuovere il tuo stato di lettura?",

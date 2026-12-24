@@ -119,12 +119,11 @@ export default {
     title: "Hörbuch",
   },
   ebook: {
-    title: "E-Book",
     upload: "E-Book hochladen",
     add: "E-Book hinzufügen",
     file: "{{format}} · {{size}}",
     download: "Herunterladen",
-    remove: "Entfernen",
+    remove: "Diese Datei entfernen",
     removeTitle: "Diese Datei löschen?",
     removeText: "Die Datei wird aus dem Bibliotheksordner gelöscht.",
     removeLast:
@@ -141,6 +140,7 @@ export default {
     protected:
       "Kopiergeschützt: Titel, Autoren und Titelbild werden nicht hineingeschrieben.",
     uploading: "Wird hochgeladen …",
+    name: "E-Book · {{format}}",
   },
   same: {
     title: "Dasselbe Buch?",
@@ -169,7 +169,6 @@ export default {
     breadcrumb: "Brotkrumen",
     edit: "Bearbeiten",
     editDetails: "Angaben bearbeiten",
-    downloadEbook: "E-Book herunterladen",
     pages_one: "{{count}} Seite",
     pages_other: "{{count}} Seiten",
     length: "{{length}} zum Hören",
@@ -182,7 +181,6 @@ export default {
     seeLess: "Weniger anzeigen",
   },
   copies: {
-    title: "Exemplare",
     add: "Exemplar hinzufügen",
     copy: "Exemplar",
     formats: {
@@ -196,14 +194,14 @@ export default {
     onShelf: "Im Regal",
     lentTo: "Verliehen an {{name}} seit {{date}}",
     since: "{{name}} · seit {{date}}",
-    move: "Verschieben",
+    move: "An einen anderen Ort verschieben",
     moveTitle: "Exemplar verschieben",
     location: "Ort",
     note: "Notiz (optional)",
     save: "Speichern",
     addTitle: "Exemplar hinzufügen",
     addSubmit: "Hinzufügen",
-    remove: "Entfernen",
+    remove: "Dieses Exemplar entfernen",
     removeTitle: "Dieses Exemplar entfernen?",
     removeLast:
       "Es ist das letzte Exemplar, das Buch verlässt also die Bibliothek. Wenn niemand es gelesen oder ausgeliehen hat, wird es gelöscht.",
@@ -216,7 +214,6 @@ export default {
   },
   remove: {
     action: "Aus der Bibliothek entfernen …",
-    more: "Weitere Aktionen",
     title_one: "Dieses Buch aus der Bibliothek entfernen?",
     title_other: "{{count}} Bücher aus der Bibliothek entfernen?",
     summary_one: "Entfernt {{count}} Buch aus der Bibliothek.",
@@ -242,6 +239,12 @@ export default {
       "{{count}} Buch bleibt in der Bibliothek, weil es in der Zwischenzeit geändert wurde.",
     staysMany_other:
       "{{count}} Bücher bleiben in der Bibliothek, weil sie in der Zwischenzeit geändert wurden.",
+  },
+  contents: {
+    title: "Exemplare und Dateien",
+    add: "Hinzufügen",
+    newVersion: "Neue Version hochladen",
+    more: "Mehr zu {{name}}",
   },
   details: {
     title: "Angaben",

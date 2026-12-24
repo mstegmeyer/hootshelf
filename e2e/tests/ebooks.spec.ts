@@ -4,7 +4,16 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { buildEpub, buildPdf } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook, createCopy } from "../catalogue.ts";
-import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
+import {
+  addToBook,
+  bookContents,
+  contentsRow,
+  editDetails,
+  expect,
+  rowAction,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
 // EPUBs and PDFs are built in code; the metadata stub knows 9780140328721
@@ -113,8 +122,8 @@ test("the book page shows the file and downloads it", async ({ page }) => {
   await addFile(page, created.id, file);
   await page.goto(`/books/${created.id}`);
 
-  const section = page.getByRole("region", { name: "E-book" });
-  await expect(section.getByText(/^EPUB · /)).toBeVisible();
+  const section = contentsRow(page, "E-book · EPUB");
+  await expect(section).toBeVisible();
   const name = section.getByText("Dune.epub", { exact: true });
   await expect(name).toBeVisible();
   await expect(name).toHaveAttribute("title", "Herbert, Frank/Dune.epub");
@@ -126,7 +135,9 @@ test("the book page shows the file and downloads it", async ({ page }) => {
   expect(saved.subarray(0, 2).toString()).toBe("PK");
 });
 
-test("an e-book-only book offers its download first", async ({ page }) => {
+test("an e-book-only book is read from the header and downloaded from its row", async ({
+  page,
+}) => {
   await setupAdmin(page);
   const dialog = await uploadInDialog(
     page,
@@ -137,24 +148,24 @@ test("an e-book-only book offers its download first", async ({ page }) => {
   await dismissToast(page);
   await page.getByRole("link", { name: /Middlemarch/ }).click();
 
-  const download = page.getByRole("link", { name: "Download e-book" });
-  await expect(download).toBeInViewport();
+  // The first "Read" is the header's, ahead of the reading status.
+  await expect(
+    page.getByRole("button", { name: "Read", exact: true }).first(),
+  ).toBeInViewport();
+  const download = contentsRow(page, "E-book · EPUB").getByRole("link", {
+    name: "Download",
+  });
   await expect(download).toHaveAttribute("download");
   await expect(
     page.getByText("There is no copy of this book in the household."),
   ).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Copies" })).toHaveCount(0);
+  await expect(bookContents(page).getByRole("listitem")).toHaveCount(1);
 
-  // "Add a copy" in the line of what is missing still adds one.
-  await page.getByRole("button", { name: "Add a copy" }).click();
+  await addToBook(page, "Add a copy");
   const add = page.getByRole("dialog", { name: "Add a copy" });
   await add.getByRole("button", { name: "Add copy" }).click();
   await expect(add).toBeHidden();
-  await expect(
-    page.getByRole("region", { name: "Copies" }).getByRole("listitem"),
-  ).toHaveCount(1);
-  // Now only the section's own link offers another copy.
-  await expect(page.getByRole("button", { name: "Add a copy" })).toHaveCount(1);
+  await expect(bookContents(page).getByRole("listitem")).toHaveCount(2);
 });
 
 test("renaming a book moves its file", async ({ page, ebookDir }) => {
@@ -166,12 +177,12 @@ test("renaming a book moves its file", async ({ page, ebookDir }) => {
   });
   await addFile(page, book.id, pdf());
   await page.goto(`/books/${book.id}`);
-  const section = page.getByRole("region", { name: "E-book" });
+  const section = contentsRow(page, "E-book · PDF");
   await expect(
     section.getByTitle("Eco, Umberto/Name of the Rose.pdf"),
   ).toBeVisible();
 
-  await openBookAction(page, "Edit details");
+  await editDetails(page);
   const dialog = page.getByRole("dialog", { name: "Edit details" });
   await dialog.getByLabel("Title", { exact: true }).fill("Der Name der Rose");
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -196,29 +207,28 @@ test("attaching a PDF to a book on its page", async ({ page }) => {
     copy: {},
   });
   await page.goto(`/books/${book.id}`);
-  const section = page.getByRole("region", { name: "E-book" });
+  const section = contentsRow(page, "E-book · PDF");
   await expect(section).toHaveCount(0);
 
   const choosing = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add e-book" }).click();
+  await addToBook(page, "Add e-book");
   await (await choosing).setFiles(pdf());
   await expect(
     section.getByTitle("Eliot, George/Middlemarch.pdf"),
   ).toBeVisible();
-  await expect(section.getByText(/^PDF · /)).toBeVisible();
   await expect(toasts(page)).toContainText("Added the PDF file");
   await dismissToast(page);
 
   // Another PDF asks before it replaces the first.
   const again = page.waitForEvent("filechooser");
-  await section.getByRole("button", { name: "Upload e-book" }).click();
+  await rowAction(page, section, "Upload a new version");
   await (await again).setFiles(pdf("second"));
   const replace = page.getByRole("dialog", {
     name: "This book already has a PDF file",
   });
   await replace.getByRole("button", { name: "Replace the file" }).click();
   await expect(replace).toBeHidden();
-  await expect(section.getByRole("listitem")).toHaveCount(1);
+  await expect(section).toHaveCount(1);
   await expect(toasts(page)).toContainText("Replaced the PDF file");
 });
 
@@ -260,13 +270,12 @@ test("removing a file", async ({ page, ebookDir }) => {
   const { files } = await addFile(page, book.id, pdf());
   await page.goto(`/books/${book.id}`);
 
-  const section = page.getByRole("region", { name: "E-book" });
-  await section.getByRole("button", { name: "Remove" }).click();
+  const section = contentsRow(page, "E-book · PDF");
+  await rowAction(page, section, "Remove this file");
   const dialog = page.getByRole("dialog", { name: "Delete this file?" });
   await dialog.getByRole("button", { name: "Delete file" }).click();
   await expect(dialog).toBeHidden();
   await expect(section).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add e-book" })).toBeVisible();
   expect(existsSync(join(ebookDir, files[0]?.path ?? ""))).toBe(false);
 });
 
@@ -282,10 +291,7 @@ test("removing the last file says that the book stays when a copy was added sinc
   expect(copy.status()).toBe(200);
   await page.goto(`/books/${book.id}`);
 
-  await page
-    .getByRole("region", { name: "E-book" })
-    .getByRole("button", { name: "Remove" })
-    .click();
+  await rowAction(page, contentsRow(page, "E-book · PDF"), "Remove this file");
   const dialog = page.getByRole("dialog", { name: "Delete this file?" });
   await expect(dialog).toContainText("the book leaves the library");
   await createCopy(page, book.id);
@@ -293,7 +299,7 @@ test("removing the last file says that the book stays when a copy was added sinc
   await expect(toasts(page)).toContainText(
     "“Dune” stays in the library because it was modified in the meantime.",
   );
-  await expect(page.getByRole("region", { name: "Copies" })).toBeVisible();
+  await expect(contentsRow(page, "Copy")).toBeVisible();
 });
 
 test("a file replaced while the delete dialog is open stays", async ({
@@ -305,10 +311,7 @@ test("a file replaced while the delete dialog is open stays", async ({
   await addFile(page, book.id, pdf("first"));
   await page.goto(`/books/${book.id}`);
 
-  await page
-    .getByRole("region", { name: "E-book" })
-    .getByRole("button", { name: "Remove" })
-    .click();
+  await rowAction(page, contentsRow(page, "E-book · PDF"), "Remove this file");
   const dialog = page.getByRole("dialog", { name: "Delete this file?" });
   await expect(dialog).toBeVisible();
   const { files } = await addFile(page, book.id, pdf("second"));
@@ -335,10 +338,7 @@ test("the delete dialog says what it deletes and starts on Cancel", async ({
   await addFile(page, book.id, pdf());
   await page.goto(`/books/${book.id}`);
 
-  await page
-    .getByRole("region", { name: "E-book" })
-    .getByRole("button", { name: "Remove" })
-    .click();
+  await rowAction(page, contentsRow(page, "E-book · PDF"), "Remove this file");
   const dialog = page.getByRole("dialog", { name: "Delete this file?" });
   await expect(dialog).toHaveAccessibleDescription(
     "The file is deleted from the library folder.",
@@ -357,7 +357,10 @@ test("the e-book section in German", async ({ page }) => {
   await addFile(page, book.id, epub({ title: "Momo", encryption: "drm" }));
   await page.goto(`/books/${book.id}`);
 
-  const section = page.getByRole("region", { name: "E-Book" });
+  const section = page
+    .getByRole("region", { name: "Exemplare und Dateien" })
+    .getByRole("listitem")
+    .filter({ hasText: "E-Book · EPUB" });
   await expect(section.getByTitle("Ende, Michael/Momo.epub")).toBeVisible();
   await expect(section.getByText(/^Kopiergeschützt/)).toBeVisible();
   await expect(

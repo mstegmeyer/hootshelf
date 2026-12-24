@@ -7,6 +7,7 @@ import {
   type BrowserContext,
   test as base,
   expect,
+  type Locator,
   type Page,
 } from "@playwright/test";
 import { startMetadataStub } from "./metadata-stub.ts";
@@ -191,24 +192,36 @@ export async function openSettings(page: Page, name: string) {
     .click();
 }
 
-/**
- * Opens "Edit details" or "Remove from library…" on a book's page: a header
- * button (the latter in its "More actions" menu) on wider screens, an item of
- * the "Edit" menu at phone width.
- */
-export async function openBookAction(
-  page: Page,
-  name: "Edit details" | "Remove from library…",
-) {
-  if ((page.viewportSize()?.width ?? 1280) < 768) {
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByRole("menuitem", { name }).click();
-  } else if (name === "Remove from library…") {
-    await page.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole("menuitem", { name }).click();
-  } else {
-    await page.getByRole("button", { name }).click();
-  }
+/** "Edit details" from the header, or behind "Edit" on a phone. */
+export async function editDetails(page: Page) {
+  const phone = (page.viewportSize()?.width ?? 1280) < 768;
+  await page
+    .getByRole("button", { name: phone ? "Edit" : "Edit details", exact: true })
+    .click();
+}
+
+/** "Copies and files" on the book page. */
+export const bookContents = (page: Page) =>
+  page.getByRole("region", { name: "Copies and files" });
+
+/** The rows of "Copies and files" with this name, such as "Audiobook". */
+export const contentsRow = (page: Page, name: string | RegExp) =>
+  bookContents(page)
+    .getByRole("listitem")
+    .filter({ has: page.getByText(name, { exact: true }) });
+
+/** Picks an entry from a row's "…". */
+export async function rowAction(page: Page, row: Locator, name: string) {
+  await row.getByRole("button", { name: /^More for / }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
+/** Picks an entry from "Add" above the copies and files. */
+export async function addToBook(page: Page, name: string) {
+  await bookContents(page)
+    .getByRole("button", { name: "Add", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name }).click();
 }
 
 export { expect };

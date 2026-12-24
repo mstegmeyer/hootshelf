@@ -148,7 +148,6 @@ test.describe("at tablet width (768 px)", () => {
       ]);
       await page.goto(`/books/${book.id}`);
       await page
-        .getByRole("region", { name: /^(Audiobook|Hörbuch)$/ })
         .getByRole("button", {
           name: /^(Listen|Continue listening|Anhören|Weiterhören)$/,
         })

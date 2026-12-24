@@ -39,7 +39,9 @@ export default {
     visible: "Votre note et votre commentaire sont visibles par tout le foyer.",
   },
   book: {
-    title: "Progression de lecture",
+    title: "Lecture",
+    statusRow: "Statut",
+    notSet: "Non défini",
     status: "Statut de lecture",
     clear: "Effacer le statut",
     clearTitle: "Effacer votre statut de lecture ?",

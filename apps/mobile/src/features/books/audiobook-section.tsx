@@ -1,31 +1,34 @@
 import { useTranslation } from "react-i18next";
 import { Alert, Text } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
-import { positionToOpen } from "../../data/positions.ts";
 import { useFormat } from "../../format.ts";
 import { useThemed } from "../../use-colors.ts";
-import { useLocalData } from "../../use-local-data.ts";
 import { downloadOrExplain, useRemoveFile } from "../downloads/actions.ts";
 import { FileStatusIcon } from "../downloads/file-status-icon.tsx";
 import { removeDownload } from "../downloads/files.ts";
 import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
-import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
+import { useListenButton } from "./open-actions.tsx";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 
 type BookFile = BookDetail["files"][number];
 
-/** An audiobook of the book: its length, "Listen", download and removal. */
+/**
+ * An audiobook of the book: its length, download and removal. The header
+ * plays it.
+ */
 export function AudiobookRow({
   book,
   file,
+  showListen,
   first,
   reachable,
   onLeave,
 }: {
   book: BookDetail;
   file: BookFile;
+  showListen: boolean;
   first: boolean;
   reachable: boolean;
   onLeave: () => void;
@@ -41,17 +44,15 @@ export function AudiobookRow({
   const format = useFormat();
   const fileDownload = useFileDownload(file.id, reachable);
   const { downloaded, progress } = fileDownload;
-  const resume = useLocalData((db) => positionToOpen(db, file.id) !== null);
-  const listen = useOpenAudiobook();
-  const listening = useIsListening(file.id);
-  const target = {
-    fileId: file.id,
-    bookId: book.id,
-    format: file.format,
-    size: file.size,
-  };
+  const listen = useListenButton(book.id, file);
   const remove = useRemoveFile(book.title, file.id, onLeave);
-  const download = () => downloadOrExplain(target);
+  const download = () =>
+    downloadOrExplain({
+      fileId: file.id,
+      bookId: book.id,
+      format: file.format,
+      size: file.size,
+    });
   const last = book.copies.length === 0 && book.files.length === 1;
   const confirmRemove = () =>
     Alert.alert(t("remove.title"), last ? t("remove.last") : t("remove.text"), [
@@ -81,7 +82,7 @@ export function AudiobookRow({
               onPress: () => void download(),
             },
         {
-          label: t("remove.fromLibrary"),
+          label: t("remove.action"),
           destructive: true,
           disabled: !reachable || remove.isPending,
           onPress: confirmRemove,
@@ -114,14 +115,7 @@ export function AudiobookRow({
       <OpenButtons
         fileId={file.id}
         download={fileDownload}
-        open={{
-          label: listening
-            ? t("player.pause")
-            : resume
-              ? t("continueShort")
-              : t("listen"),
-          onPress: () => listen(target),
-        }}
+        open={showListen ? { ...listen, primary: false } : undefined}
       >
         <MoreButton
           label={t("downloads:fileMenu", {

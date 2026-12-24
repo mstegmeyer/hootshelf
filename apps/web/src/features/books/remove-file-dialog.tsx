@@ -8,7 +8,6 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
-  DialogTrigger,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
@@ -20,34 +19,31 @@ import {
   removeFile,
 } from "./queries";
 
-const removeButton = "ml-3 h-11 text-[15px] md:h-9 md:text-sm";
-
 /** Confirms removing an e-book or audiobook file from the book. */
 export function RemoveFileDialog({
   book,
   file,
-  trigger,
   title,
   text,
   submit,
   onRemoved,
+  onClose,
 }: {
   book: BookDetail;
   file: FileDetail;
-  trigger: string;
   title: string;
   text: string;
   submit: string;
   onRemoved?: () => void | Promise<void>;
+  onClose: () => void;
 }) {
   const { t } = useTranslation(["books", "common"]);
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
   // From when the dialog opened: the book may load again behind it.
-  const [createdAt, setCreatedAt] = useState(file.createdAt);
+  const [createdAt] = useState(file.createdAt);
   const cancel = useRef<HTMLButtonElement>(null);
   const textId = useId();
   const last = book.copies.length === 0 && book.files.length === 1;
@@ -66,23 +62,12 @@ export function RemoveFileDialog({
               : t("books:ebook.removed"),
       });
       await refreshCatalogue(queryClient);
-      setOpen(false);
+      onClose();
     },
   });
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setCreatedAt(file.createdAt);
-        setOpen(next);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="danger" className={removeButton}>
-          {trigger}
-        </Button>
-      </DialogTrigger>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent title={title} describedBy={textId} initialFocus={cancel}>
         <p id={textId} className="text-sm">
           {text}

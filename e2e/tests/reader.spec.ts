@@ -517,7 +517,15 @@ test("DRM-protected EPUBs do not offer a Read button", async ({ page }) => {
     buffer: Buffer.from(buildEpub({ title: "Locked Book", encryption: "drm" })),
   });
   await page.goto(`/books/${book.id}`);
-  await expect(page.getByRole("button", { name: "Read" })).toHaveCount(0);
+  // Only the reading status is left with that name.
+  await expect(
+    page.getByRole("button", { name: "Read", exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    page
+      .getByRole("group", { name: "Reading status" })
+      .getByRole("button", { name: "Read", exact: true }),
+  ).toBeVisible();
 });
 
 /** The section in the reader, whose frame no locator reaches. */

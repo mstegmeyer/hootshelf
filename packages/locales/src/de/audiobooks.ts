@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   section: {
-    title: "Hörbuch",
     add: "Hörbuch hinzufügen",
     replace: "Ersetzen",
   },
@@ -17,6 +16,7 @@ export default {
     last: "Seine Dateien werden aus dem Hörbuch-Ordner gelöscht. Es ist die letzte Kopie oder Datei des Buchs, daher verlässt das Buch die Bibliothek; wenn niemand es gelesen oder geliehen hat, wird es gelöscht.",
     submit: "Entfernen",
     fromLibrary: "Aus der Bibliothek löschen",
+    action: "Dieses Hörbuch entfernen",
   },
   add: {
     title: "Ein Hörbuch hinzufügen",

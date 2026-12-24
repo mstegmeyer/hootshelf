@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import {
   finishBook,
@@ -18,7 +18,7 @@ import {
   type MyReading,
 } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { themed, useThemed } from "../../use-colors.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { coverColor } from "../books/book-cover.tsx";
 import { Section, sectionTitleStyle } from "../books/section.tsx";
@@ -26,10 +26,12 @@ import { StatusLine } from "../books/status-line.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
+import { showActionMenu } from "../shell/action-menu";
+import { Chevron } from "../shell/chevron.tsx";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
-import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
+import { PlatformSymbol } from "../shell/symbol.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
@@ -60,19 +62,22 @@ const statusIcons = {
 } as const;
 
 /**
- * The "Reading progress" card of the book page, as the web's at phone width.
- * `onLeave` is called when clearing the status took the book out of the
- * library.
+ * The "Reading" card of the book page: the status, chosen from a menu, and
+ * what goes with it. `onLeave` is called when clearing the status took the
+ * book out of the library.
  */
 export function YourReading({
   book,
+  canOpen,
   onLeave,
 }: {
   book: BookDetail;
+  /** The header has a Read or Listen button, which stays the only filled one. */
+  canOpen: boolean;
   onLeave: () => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation("reading");
+  const { t } = useTranslation(["reading", "common", "sync"]);
   const refusalMessage = useReadingRefusal();
   const errorMessage = useErrorMessage();
   const reachable = useServerReachable();
@@ -91,6 +96,7 @@ export function YourReading({
       refresh();
     },
   });
+  const clearStatus = useClearStatus(() => clear.mutate());
   if (!data) return null;
   const { current } = data;
 
@@ -108,68 +114,110 @@ export function YourReading({
     );
   };
 
-  return (
-    <Section
-      title={t("book.title")}
-      aside={
-        current && (
-          <ClearStatus
-            current={current}
-            disabled={!reachable || clear.isPending}
-            onClear={() => clear.mutate()}
-          />
-        )
-      }
-    >
-      <SegmentedControl
-        label={t("book.status")}
-        value={current?.status}
-        options={statuses.map((status) => ({
-          value: status,
+  const openMenu = () =>
+    showActionMenu({
+      title: t("book.status"),
+      message: current && !reachable ? t("sync:needsServer") : undefined,
+      cancel: t("common:form.cancel"),
+      actions: [
+        ...statuses.map((status) => ({
           label: t(`statuses.${status}`),
-          icon: statusIcons[status],
+          checked: status === current?.status,
           disabled: status === "abandoned" && current?.status === "read",
-        }))}
-        onChange={choose}
-      />
+          onPress: () => choose(status),
+        })),
+        ...(current
+          ? [
+              {
+                label: t("book.clear"),
+                separated: true,
+                disabled: !reachable || clear.isPending,
+                onPress: () => clearStatus(current),
+              },
+            ]
+          : []),
+      ],
+    });
+
+  return (
+    <Section title={t("book.title")}>
+      <View style={styles.card}>
+        <StatusRow status={current?.status} onPress={openMenu} />
+        {current && (
+          <View style={styles.body}>
+            <StatusBody
+              book={book}
+              current={current}
+              canOpen={canOpen}
+              reachable={reachable}
+            />
+            {data.onWishlist && <BuyLink book={book} />}
+            {waiting.readings.has(current.id) && <WaitingMark />}
+            <History earlier={data.earlier} />
+            {!reachable && <NeedsServerHint />}
+          </View>
+        )}
+      </View>
       <RefusalText message={refusal && refusalMessage(refusal)} />
       <RefusalText message={clear.error && errorMessage(clear.error)} />
-      {current && (
-        <View style={styles.card}>
-          <StatusBody book={book} current={current} reachable={reachable} />
-          {data.onWishlist && <BuyLink book={book} />}
-          {waiting.readings.has(current.id) && <WaitingMark />}
-          <History earlier={data.earlier} />
-          {!reachable && <NeedsServerHint />}
-        </View>
-      )}
     </Section>
   );
 }
 
+/** "Status" and the current one in words; pressing it lists the statuses. */
+function StatusRow({
+  status,
+  onPress,
+}: {
+  status: Status | undefined;
+  onPress: () => void;
+}) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("reading");
+  const name = status ? t(`statuses.${status}`) : t("book.notSet");
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("book.status")}
+      accessibilityValue={{ text: name }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.statusRow, pressed && styles.pressed]}
+    >
+      <Text style={styles.statusLabel}>{t("book.statusRow")}</Text>
+      <View style={styles.statusValue}>
+        {status && (
+          <PlatformSymbol
+            name={statusIcons[status]}
+            size={18}
+            color={colors.accent}
+          />
+        )}
+        <Text style={[styles.statusName, !status && styles.notSet]}>
+          {name}
+        </Text>
+        <Chevron direction="down" />
+      </View>
+    </Pressable>
+  );
+}
+
 /**
- * "Clear status", after the system's confirmation unless clearing loses no
+ * Clearing the status, after the system's confirmation unless it loses no
  * more than a plain status, as the web asks.
  */
-function ClearStatus({
-  current,
-  disabled,
-  onClear,
-}: {
-  current: CurrentReading;
-  disabled: boolean;
-  onClear: () => void;
-}) {
+function useClearStatus(onClear: () => void) {
   const { t } = useTranslation(["reading", "common"]);
   const format = useFormat();
-  const ask =
-    current.page !== null ||
-    current.time !== null ||
-    current.startedOn !== null ||
-    current.status === "read" ||
-    current.status === "abandoned";
 
-  const confirm = () => {
+  return (current: CurrentReading) => {
+    const ask =
+      current.page !== null ||
+      current.time !== null ||
+      current.startedOn !== null ||
+      current.status === "read" ||
+      current.status === "abandoned";
+    if (!ask) return onClear();
     const removed = [
       t("book.clearStatus", { status: t(`statuses.${current.status}`) }),
       current.startedOn &&
@@ -192,23 +240,17 @@ function ClearStatus({
       ],
     );
   };
-
-  return (
-    <TextButton
-      label={t("book.clear")}
-      disabled={disabled}
-      onPress={ask ? confirm : onClear}
-    />
-  );
 }
 
 function StatusBody({
   book,
   current,
+  canOpen,
   reachable,
 }: {
   book: BookDetail;
   current: CurrentReading;
+  canOpen: boolean;
   reachable: boolean;
 }) {
   const styles = useThemed(themedStyles);
@@ -226,8 +268,13 @@ function StatusBody({
       return (
         <>
           <PageReached page={current.page} time={current.time} book={book} />
+          <StartDate
+            bookId={book.id}
+            startedOn={current.startedOn}
+            reachable={reachable}
+          />
           <RowButton
-            primary
+            primary={!canOpen}
             label={t("book.updateProgress")}
             onPress={() =>
               router.push({
@@ -235,11 +282,6 @@ function StatusBody({
                 params: { bookId: book.id },
               })
             }
-          />
-          <StartDate
-            bookId={book.id}
-            startedOn={current.startedOn}
-            reachable={reachable}
           />
         </>
       );
@@ -539,13 +581,36 @@ export function HouseholdReading({ book }: { book: BookDetail }) {
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     card: {
-      gap: 8,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 12,
       backgroundColor: colors.surface,
+    },
+    statusRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "space-between",
+      columnGap: 12,
+      minHeight: 52,
+      paddingHorizontal: 14,
+    },
+    pressed: { opacity: 0.5 },
+    statusLabel: { fontSize: 15, lineHeight: 22, color: colors.ink },
+    statusValue: { flexDirection: "row", alignItems: "center", gap: 8 },
+    statusName: {
+      fontSize: 15,
+      lineHeight: 22,
+      fontWeight: "600",
+      color: colors.accent,
+    },
+    notSet: { color: colors.inkMuted },
+    body: {
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
     },
     strong: {
       fontSize: 15,
