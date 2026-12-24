@@ -33,6 +33,11 @@ import {
   temporaryPath,
 } from "../files/replacements.ts";
 import { inTurn } from "../files/turns.ts";
+import {
+  fileNameDigests,
+  partialMd5,
+  recordDigests,
+} from "../kosync/digests.ts";
 
 export const maxFileBytes = 300 * 1024 * 1024;
 
@@ -231,6 +236,9 @@ async function storeInTurn(
     assertNotInLibrary(db, "ebook", [staged.sha256], existing?.id);
     throw fsErrorCode(error) === "ENOENT" ? gone() : error;
   });
+  // Of the upload too: a download from before the metadata was written has it.
+  const contentDigests = [await partialMd5(staged.path)];
+  if (rewritten) contentDigests.push(await partialMd5(temporary));
   await inTurn(names, async () => {
     const path = place();
 
@@ -268,16 +276,22 @@ async function storeInTurn(
         assertFormatFree(tx, bookId, staged.format, replace);
         assertNotInLibrary(tx, "ebook", [staged.sha256], existing?.id);
         try {
-          if (existing) {
-            tx.update(bookFile)
-              .set(fields)
-              .where(eq(bookFile.id, existing.id))
-              .run();
-          } else {
-            tx.insert(bookFile)
-              .values({ ...fields, bookId, format: staged.format })
-              .run();
-          }
+          const { id } = existing
+            ? tx
+                .update(bookFile)
+                .set(fields)
+                .where(eq(bookFile.id, existing.id))
+                .returning({ id: bookFile.id })
+                .get()
+            : tx
+                .insert(bookFile)
+                .values({ ...fields, bookId, format: staged.format })
+                .returning({ id: bookFile.id })
+                .get();
+          recordDigests(tx, id, [
+            ...contentDigests,
+            ...fileNameDigests(path, target),
+          ]);
           if (pageCount !== null) fillPageCount(tx, bookId, pageCount);
           clearPending(tx, pending);
         } catch (error) {
@@ -348,6 +362,7 @@ async function rewriteFile(
   written: { size: number; sha256: string },
 ) {
   const aside = { path: ebookAside(path), from: path };
+  const digest = await partialMd5(temporary);
   const pending = recordPending(db, {
     root: "ebook",
     fileId,
@@ -359,6 +374,7 @@ async function rewriteFile(
     await swap.run();
     db.transaction((tx) => {
       tx.update(bookFile).set(written).where(eq(bookFile.id, fileId)).run();
+      recordDigests(tx, fileId, [digest]);
       clearPending(tx, pending);
     });
   } catch (error) {
@@ -407,6 +423,8 @@ async function syncInTurn(
       if (free !== file.path) await moveFile(db, ebookDir, file, free);
       return free;
     });
+    // The authors are in KOReader's name even where the path stays.
+    recordDigests(db, file.id, fileNameDigests(path, target));
     if (file.format !== "epub" || file.isProtected) continue;
     if (!write.metadata && !(write.cover && target.coverPath)) continue;
     const { temporary, written } = await writeTempFile(ebookDir, path, (to) =>
