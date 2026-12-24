@@ -129,7 +129,8 @@ export default {
       "Votre progression reste « {{place}} » du {{date}}, car cette entrée est plus récente ou plus avancée. Supprimez-la ci-dessous pour enregistrer moins.",
     entries: "Enregistré jusqu’ici",
     entriesHint: "Supprimez l’entrée erronée, puis enregistrez la bonne.",
-    remove: "Supprimer",
+    entryCount_one: "{{count}} entrée",
+    entryCount_other: "{{count}} entrées",
     removeEntry: "Supprimer « {{place}} » du {{date}}",
   },
   startDate: {

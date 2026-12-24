@@ -17,9 +17,9 @@ by itself; see [Reading e-books](Reading-E-books.md) and
 [Listening](Listening.md).
 
 Your progress is the latest entry: the one on the last day, and on that day
-the one furthest into the book. "Update progress" lists the entries of the
-current read-through. To correct a wrong one, remove it there and log the
-right one. Removing the last page of a finished book makes it a book you are
+the one furthest into the book. "Update progress" holds the entries of the
+current read-through under "Logged so far". To correct a wrong one, remove it
+there and log the right one. Removing the last page of a finished book makes it a book you are
 reading again.
 
 When you have finished a book, you can rate it with one to five stars and add a

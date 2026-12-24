@@ -6,6 +6,7 @@ import {
   todayIso,
 } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -29,8 +30,8 @@ import { useConfirmFinished } from "./use-finish";
 /**
  * Logs progress on a book, or finishes it: with "I finished the book" or by
  * entering its last page. Offered only while the book is being read, so a
- * finish from here can always go back to reading. Lists the read-through's
- * entries, so that a wrong one can be removed and logged again.
+ * finish from here can always go back to reading. Holds the read-through's
+ * entries, folded away, so that a wrong one can be removed and logged again.
  */
 export function ProgressDialog({
   book,
@@ -68,6 +69,8 @@ export function ProgressDialog({
   const [newTime, setNewTime] = useState<number | null>(null);
   const [totalPages, setTotalPages] = useState("");
   const [date, setDate] = useState(todayIso);
+  const [entriesOpen, setEntriesOpen] = useState(false);
+  const [noted, setNoted] = useState(false);
 
   const reading = useQuery({ ...myReadingQuery(book.id), enabled: open });
   const entries = reading.data?.current?.entries ?? [];
@@ -136,6 +139,8 @@ export function ProgressDialog({
     setNewTime(time);
     setTotalPages("");
     setDate(todayIso());
+    setEntriesOpen(false);
+    setNoted(false);
     save.reset();
     remove.reset();
   };
@@ -159,7 +164,10 @@ export function ProgressDialog({
   const timeReached = newTime ?? 0;
   // A lower page than one already logged that day saves, but does not count.
   const outranked =
-    date && (inTime ? newTime !== null : newPage !== "")
+    !beyondEnd &&
+    !beyondLastPage &&
+    date &&
+    (inTime ? newTime !== null : newPage !== "")
       ? outrankedBy(
           entries,
           {
@@ -170,6 +178,12 @@ export function ProgressDialog({
           { pageCount: pageCount ?? null, duration },
         )
       : undefined;
+  // The note points at the list, so it opens it. It stays open when the note
+  // goes, as that happens by removing an entry from it.
+  if (noted !== !!outranked) {
+    setNoted(!!outranked);
+    if (outranked) setEntriesOpen(true);
+  }
 
   return (
     <Dialog open={open} onOpenChange={openChange}>
@@ -293,7 +307,7 @@ export function ProgressDialog({
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />
-          {outranked && !beyondEnd && !beyondLastPage && (
+          {outranked && (
             <p className="text-ink-muted text-sm leading-5">
               {t("progress.outranked", {
                 place: placeOf(outranked),
@@ -302,49 +316,60 @@ export function ProgressDialog({
             </p>
           )}
           {entries.length > 0 && (
-            <section
+            <details
+              open={entriesOpen}
+              onToggle={(event) => setEntriesOpen(event.currentTarget.open)}
               aria-labelledby={`${pageId}-entries`}
-              className="flex flex-col gap-2"
+              className="group border-border border-y"
             >
-              <h3
-                id={`${pageId}-entries`}
-                className="font-semibold text-[13px] leading-[18px]"
-              >
-                {t("progress.entries")}
-              </h3>
-              <p className="text-ink-muted text-sm leading-5">
-                {t("progress.entriesHint")}
-              </p>
-              <ul className="flex max-h-48 flex-col divide-y divide-border overflow-y-auto rounded-xl border border-border">
-                {entries.map((entry) => {
-                  const text = placeOf(entry);
-                  const day = format.date(fromIsoDate(entry.date));
-                  return (
-                    <li
-                      key={entry.id}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2"
-                    >
-                      <span className="flex flex-col text-sm leading-5">
-                        <span className="text-ink tabular-nums">{text}</span>
-                        <span className="text-ink-muted">{day}</span>
-                      </span>
-                      <Button
-                        variant="danger"
-                        className="h-9"
-                        aria-label={t("progress.removeEntry", {
-                          place: text,
-                          date: day,
-                        })}
-                        disabled={remove.isPending}
-                        onClick={() => remove.mutate(entry.id)}
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden">
+                <span id={`${pageId}-entries`} className="font-semibold">
+                  {t("progress.entries")}
+                </span>
+                <span className="flex items-center gap-1.5 text-ink-muted">
+                  {t("progress.entryCount", { count: entries.length })}
+                  <ChevronDown
+                    aria-hidden
+                    size={16}
+                    className="shrink-0 group-open:rotate-180"
+                  />
+                </span>
+              </summary>
+              <div className="flex flex-col gap-2 pt-1 pb-4">
+                <p className="text-ink-muted text-sm leading-5">
+                  {t("progress.entriesHint")}
+                </p>
+                <ul className="flex max-h-48 flex-col divide-y divide-border overflow-y-auto rounded-xl border border-border">
+                  {entries.map((entry) => {
+                    const text = placeOf(entry);
+                    const day = format.date(fromIsoDate(entry.date));
+                    return (
+                      <li
+                        key={entry.id}
+                        className="flex items-center justify-between gap-3 py-1 pr-1.5 pl-3.5"
                       >
-                        {t("progress.remove")}
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+                        <span className="flex flex-col text-sm leading-5">
+                          <span className="text-ink tabular-nums">{text}</span>
+                          <span className="text-ink-muted">{day}</span>
+                        </span>
+                        <Button
+                          variant="ghost"
+                          className="size-11 shrink-0 px-0 text-ink-muted md:size-9"
+                          aria-label={t("progress.removeEntry", {
+                            place: text,
+                            date: day,
+                          })}
+                          disabled={remove.isPending}
+                          onClick={() => remove.mutate(entry.id)}
+                        >
+                          <Trash2 aria-hidden size={16} />
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </details>
           )}
           <FormError>
             {beyondEnd

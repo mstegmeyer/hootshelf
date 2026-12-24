@@ -132,7 +132,8 @@ export default {
     entries: "Bisher eingetragen",
     entriesHint:
       "Entferne einen falschen Eintrag und trage dann den richtigen ein.",
-    remove: "Entfernen",
+    entryCount_one: "{{count}} Eintrag",
+    entryCount_other: "{{count}} Einträge",
     removeEntry: "{{place}} vom {{date}} entfernen",
   },
   startDate: {

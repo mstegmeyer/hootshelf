@@ -131,7 +131,8 @@ export default {
       "{{place}} ({{date}}) resta la tua posizione, perché la voce è più recente o più avanti nel libro. Per registrare un punto precedente, rimuovila qui sotto.",
     entries: "Voci registrate",
     entriesHint: "Rimuovi una voce sbagliata, poi registra quella giusta.",
-    remove: "Rimuovi",
+    entryCount_one: "{{count}} voce",
+    entryCount_other: "{{count}} voci",
     removeEntry: "Rimuovi la voce: {{place}}, {{date}}",
   },
   startDate: {

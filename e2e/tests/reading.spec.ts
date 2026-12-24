@@ -127,25 +127,36 @@ test("a wrong entry is removed and logged again from the dialog", async ({
 
   await card.getByRole("button", { name: "Update progress" }).click();
   const dialog = page.getByRole("dialog", { name: "Update progress" });
-  const entries = dialog.getByRole("region", { name: "Logged so far" });
-  await expect(entries.getByRole("listitem")).toHaveCount(2);
+  const entries = dialog.getByRole("group", { name: "Logged so far" });
+  // Folded away until it is needed.
+  await expect(entries).toContainText("2 entries");
+  await expect(entries.getByRole("listitem").first()).toBeHidden();
   // A lower page that day would not count while the wrong one is there.
   await dialog.getByLabel("I am on page").fill("24");
   await dialog.getByLabel("Read on").fill("2026-01-12");
   await expect(dialog).toContainText(
     "Page 240 of 300 on Jan 12, 2026 stays your progress",
   );
+  // The note points at the list, so it has opened.
+  await expect(entries.getByRole("listitem")).toHaveCount(2);
 
   await entries
     .getByRole("button", { name: "Remove Page 240 of 300 on Jan 12, 2026" })
     .click();
   await expect(entries.getByRole("listitem")).toHaveCount(1);
-  await expect(entries).toContainText("Page 60 of 300");
+  await expect(entries).toContainText("1 entry");
+  await expect(entries.getByText("Page 60 of 300")).toBeVisible();
   await expect(dialog).not.toContainText("stays your progress");
 
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(card).toContainText("Page 24 of 300");
+
+  // Folded again on the next opening, and opened by its row.
+  await card.getByRole("button", { name: "Update progress" }).click();
+  await expect(entries.getByRole("listitem").first()).toBeHidden();
+  await entries.getByText("Logged so far").click();
+  await expect(entries.getByRole("listitem")).toHaveCount(2);
 });
 
 test("a page beyond the book's length is refused and points to Edit details", async ({

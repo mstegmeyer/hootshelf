@@ -126,7 +126,8 @@ const reading = {
       "{{place}} on {{date}} stays your progress, as it is later or further on. Remove it below to log less.",
     entries: "Logged so far",
     entriesHint: "Remove a wrong entry, then log the right one.",
-    remove: "Remove",
+    entryCount_one: "{{count}} entry",
+    entryCount_other: "{{count}} entries",
     removeEntry: "Remove {{place}} on {{date}}",
   },
   startDate: {
