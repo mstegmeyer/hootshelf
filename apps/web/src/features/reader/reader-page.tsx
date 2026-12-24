@@ -1,5 +1,6 @@
 import {
   type Chapter,
+  certainChapterAt,
   chapterAtFraction,
   isOnPage,
   markPlace,
@@ -505,7 +506,7 @@ export function ReaderPage() {
       locator: JSON.stringify({
         href: spot.href,
         type: "application/xhtml+xml",
-        title: activeChapter?.title,
+        title: certainChapterAt(chapters, place.start),
         locations: {
           progression: spot.progression,
           totalProgression: spot.start,

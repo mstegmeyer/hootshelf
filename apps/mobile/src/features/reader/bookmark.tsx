@@ -1,8 +1,8 @@
+import { certainChapterAt } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { chapterAt } from "../../data/pages.ts";
 import { epubMarkLocator, markOnPage } from "../../data/reader-marks.ts";
 import { useNotice } from "../marks/notice.ts";
 import {
@@ -57,8 +57,7 @@ export function useReaderBookmark(
     let locator = place.locator;
     if (format !== "pdf") {
       if (!shown) return;
-      const at = chapterAt(session.chapters, place.fraction);
-      const chapter = at === null ? undefined : session.chapters[at]?.title;
+      const chapter = certainChapterAt(session.chapters, place.fraction);
       locator = epubMarkLocator(place, shown, chapter);
     }
     const id = saveMark({

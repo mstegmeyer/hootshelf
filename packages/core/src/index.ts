@@ -108,6 +108,7 @@ export {
 } from "./open-player.ts";
 export {
   type Chapter,
+  certainChapterAt,
   chapterAtFraction,
   isAtEnd,
   mapContents,
