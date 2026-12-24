@@ -62,10 +62,6 @@ test("the Reading page sections", async ({ page, isMobile }) => {
   const reading = page.getByRole("region", { name: "Currently reading" });
   await expect(reading).toContainText("Middlemarch");
   await expect(reading).toContainText("Page 200 of 800");
-  await expect(
-    page.getByRole("link", { name: "Add a book from outside the library" }),
-  ).toHaveAttribute("href", "/library?add=true&own=reading-list");
-
   await openTab(page, isMobile, "Want to read");
   const want = page.getByRole("region", { name: "Want to read" });
   await expect(want).toContainText("1 book within reach");
@@ -303,4 +299,139 @@ test("the Household page shows what other members are reading and finished", asy
   ).toBeVisible();
   await expect(activity).toContainText("Unforgettable desert epic.");
   await expect(activity).toContainText(/You added .* and .*/);
+});
+
+/** The "Add a book" button on a section's heading. */
+const addTo = (page: Page, section: string) =>
+  page
+    .getByRole("region", { name: section, exact: true })
+    .getByRole("link", { name: "Add a book" });
+
+const addDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Add a book" });
+
+async function lookUp(page: Page, isbn: string) {
+  const dialog = addDialog(page);
+  await dialog
+    .getByRole("searchbox", { name: "Title, author or ISBN" })
+    .fill(isbn);
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(dialog).toContainText("Fantastic Mr. Fox");
+}
+
+test("a book added under Currently reading is being read", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/reading");
+  const reading = page.getByRole("region", { name: "Currently reading" });
+  await expect(reading).toContainText("You are not reading anything");
+
+  await addTo(page, "Currently reading").click();
+  const dialog = addDialog(page);
+  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
+  await expect(dialog.getByRole("radio", { name: /^Borrowed/ })).toBeChecked();
+  await expect(dialog).toContainText("Starts as “Reading” today.");
+  await dialog.getByLabel("Title", { exact: true }).fill("Field Notes");
+  await dialog.getByRole("radio", { name: "In our library" }).check();
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/reading$/);
+  await expect(reading).toContainText("Field Notes");
+  await expect(
+    reading.getByRole("button", { name: "Update progress" }),
+  ).toBeVisible();
+});
+
+test("a wanted book added under Currently reading is started", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: "Fantastic Mr. Fox",
+    isbns: ["9780140328721"],
+    wantToRead: true,
+  });
+  await page.goto("/reading");
+  await addTo(page, "Currently reading").click();
+  await lookUp(page, "9780140328721");
+  const dialog = addDialog(page);
+  await dialog.getByRole("radio", { name: /reading list/i }).check();
+  await expect(dialog).toContainText("Starts as “Reading” today.");
+  await dialog.getByRole("button", { name: "Add to this book" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("region", { name: "Currently reading" }),
+  ).toContainText("Fantastic Mr. Fox");
+});
+
+test("a finished book added under Currently reading stays finished", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Fantastic Mr. Fox",
+    isbns: ["9780140328721"],
+    copy: {},
+  });
+  await finishBook(page.request, book.id, null);
+  await page.goto("/reading");
+  await addTo(page, "Currently reading").click();
+  await lookUp(page, "9780140328721");
+  const dialog = addDialog(page);
+  await dialog.getByRole("radio", { name: "In our library" }).check();
+  await expect(dialog).not.toContainText("Starts as “Reading” today.");
+  await dialog.getByRole("button", { name: "Add another copy" }).click();
+
+  await expect(toasts(page)).toContainText("already has a reading status");
+  await expect(
+    page.getByRole("region", { name: "Currently reading" }),
+  ).toContainText("You are not reading anything");
+});
+
+test("a book added under Wishlist is wished for", async ({
+  page,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/reading");
+  await openTab(page, isMobile, "Want to read");
+  await expect(addTo(page, "Want to read")).toHaveCount(0);
+
+  await addTo(page, "Wishlist").click();
+  const dialog = addDialog(page);
+  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
+  await expect(
+    dialog.getByRole("radio", { name: /reading list/i }),
+  ).toBeChecked();
+  await expect(dialog).not.toContainText("Starts as");
+  await dialog.getByLabel("Title", { exact: true }).fill("Field Notes");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+
+  await expect(dialog).toBeHidden();
+  const wishlist = page.getByRole("region", { name: "Wishlist" });
+  await expect(wishlist).toContainText("Field Notes");
+
+  // On the narrowest phone both buttons stay beside the heading.
+  await page.setViewportSize({ width: 375, height: 700 });
+  await openTab(page, true, "Want to read");
+  const boxes = await Promise.all(
+    [
+      wishlist.getByRole("heading", { name: "Wishlist" }),
+      wishlist.getByRole("button", { name: "Share wishlist" }),
+      addTo(page, "Wishlist"),
+    ].map((locator) => locator.boundingBox()),
+  );
+  const middles = boxes.map((box) => (box ? box.y + box.height / 2 : 0));
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(4);
+});
+
+test("the header menu leads to the reading history import", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/reading");
+  await page.getByRole("button", { name: "More for Reading" }).click();
+  await page.getByRole("menuitem", { name: "Import reading history" }).click();
+  await expect(page).toHaveURL(/\/reading-import$/);
 });

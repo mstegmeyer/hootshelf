@@ -4,7 +4,7 @@ export default {
   title: "Lezen",
   subtitle_one: "{{name}} · {{count}} boek uitgelezen in {{year}}",
   subtitle_other: "{{name}} · {{count}} boeken uitgelezen in {{year}}",
-  addOutside: "Boek van buiten de bibliotheek toevoegen",
+  menu: "Meer voor {{name}}",
   statuses: {
     want: "Wil ik lezen",
     reading: "Aan het lezen",

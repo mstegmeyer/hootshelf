@@ -66,6 +66,7 @@ export default {
     readingListShort: "Alleen leeslijst",
     readingListHint:
       "Het komt op je leeslijst bij “Wil ik lezen” en blijft buiten de bibliotheek.",
+    startsReading: "Begint vandaag als “Aan het lezen”.",
     submit: "Toevoegen",
     submitNext: "Toevoegen en volgende",
     added: "“{{title}}” is toegevoegd.",

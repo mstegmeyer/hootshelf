@@ -6,7 +6,8 @@ as batches of e-books from the server's import folder.
 ## Reading history from Goodreads and StoryGraph
 
 Each household member imports their own reading history in the web app, under
-**Settings → Import & export**. An import only adds reading entries for your
+**Settings → Import & export**, or from the "..." menu on the Reading page. An
+import only adds reading entries for your
 account; it never touches another member's reading and never creates physical
 copies.
 

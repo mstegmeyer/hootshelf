@@ -65,9 +65,15 @@ it("keeps the sort by date added only under a series", () => {
 });
 
 it("counts only the filters as filters, not the add dialog's state", () => {
-  const search = parseLibrarySearch({ add: true, own: "borrowed", isbn: "1" });
+  const search = parseLibrarySearch({
+    add: true,
+    own: "borrowed",
+    start: true,
+    isbn: "1",
+  });
 
   expect(filtersOf(search)).not.toHaveProperty("add");
+  expect(filtersOf(search)).not.toHaveProperty("start");
   expect(hasFilters(filtersOf(search))).toBe(false);
   expect(hasFilters(filtersOf({ ...search, sort: "title" }))).toBe(true);
 });

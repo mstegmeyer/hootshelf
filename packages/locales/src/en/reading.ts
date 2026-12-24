@@ -2,7 +2,7 @@ const reading = {
   title: "Reading",
   subtitle_one: "{{name}} · {{count}} book finished in {{year}}",
   subtitle_other: "{{name}} · {{count}} books finished in {{year}}",
-  addOutside: "Add a book from outside the library",
+  menu: "More for {{name}}",
   statuses: {
     want: "Want to read",
     reading: "Reading",

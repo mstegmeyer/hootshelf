@@ -11,12 +11,18 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Plus, Share } from "lucide-react";
+import { MoreHorizontal, Plus, Share } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { LoadMore } from "../../components/ui/load-more";
 import { Segmented } from "../../components/ui/segmented";
 import { Select } from "../../components/ui/select";
@@ -50,12 +56,6 @@ import { reachedText } from "./reached-text";
 import { Stars } from "./review";
 import { useFinish } from "./use-finish";
 
-/** Opens the add dialog of the Library for a book that is only wanted. */
-const addOutside = {
-  to: "/library",
-  search: { add: true, own: "reading-list" },
-} as const;
-
 const tabs = ["reading", "want", "finished", "abandoned"] as const;
 type Tab = (typeof tabs)[number];
 
@@ -64,6 +64,11 @@ const sectionTitle =
 const muted = "text-ink-muted text-sm leading-5";
 const textButton =
   "cursor-pointer font-semibold text-accent text-sm hover:text-accent-hover";
+/** A text button beside a heading, tall enough to tap on a phone. */
+const headingButton = cn(
+  textButton,
+  "inline-flex items-center gap-1.5 whitespace-nowrap align-bottom no-underline max-md:-my-3 max-md:min-h-11",
+);
 
 export function ReadingPage() {
   const { t } = useTranslation("reading");
@@ -105,23 +110,21 @@ export function ReadingPage() {
             : undefined
         }
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Link
-              to="/reading-import"
-              className={buttonVariants({ variant: "ghost" })}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={t("menu", { name: t("title") })}
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-10"
             >
-              {tImports("readingHistory.fromReading")}
-            </Link>
-            <Link
-              {...addOutside}
-              className={cn(
-                buttonVariants({ variant: "secondary" }),
-                "max-md:hidden",
-              )}
-            >
-              {t("addOutside")}
-            </Link>
-          </div>
+              <MoreHorizontal aria-hidden size={18} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild>
+                <Link to="/reading-import">
+                  {tImports("readingHistory.fromReading")}
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         }
       />
       {stats.data && (
@@ -192,16 +195,7 @@ export function ReadingPage() {
       <div className="flex flex-col gap-7">
         {shows("reading") && <CurrentlyReading />}
         {!isDesktop && tab === "reading" && (
-          <>
-            <WantSection reach="within" upNext />
-            <Link
-              {...addOutside}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl border border-control border-dashed font-medium text-[15px] text-ink no-underline hover:text-ink"
-            >
-              <Plus aria-hidden size={18} />
-              {t("addOutside")}
-            </Link>
-          </>
+          <WantSection reach="within" upNext />
         )}
         {shows("want") && (
           <>
@@ -254,6 +248,39 @@ function Section({
   );
 }
 
+/** Opens the add dialog over this page. */
+function AddBookLink({
+  describedBy,
+  own,
+  start,
+  compact,
+}: {
+  /** The section's heading, which tells the buttons apart. */
+  describedBy: string;
+  own: "borrowed" | "reading-list";
+  start?: boolean;
+  /** Only a plus, where the words do not fit beside the heading. */
+  compact?: boolean;
+}) {
+  const { t } = useTranslation("books");
+  return (
+    <Link
+      to="/reading"
+      search={{ add: true, own, start }}
+      resetScroll={false}
+      aria-label={compact ? t("add.title") : undefined}
+      aria-describedby={describedBy}
+      className={
+        compact
+          ? "-my-3 -mr-3 flex size-11 items-center justify-center text-accent hover:text-accent-hover"
+          : headingButton
+      }
+    >
+      {compact ? <Plus aria-hidden size={22} /> : t("add.title")}
+    </Link>
+  );
+}
+
 function BookTitleLink({ book }: { book: ReadingItem["book"] }) {
   return (
     <Link
@@ -273,9 +300,10 @@ function CurrentlyReading() {
   const finish = useFinish();
   const toast = useToast();
   const errorMessage = useErrorMessage();
+  const add = <AddBookLink describedBy="current-title" own="borrowed" start />;
   if (current.isError) {
     return (
-      <Section id="current-title" title={t("current.title")}>
+      <Section id="current-title" title={t("current.title")} aside={add}>
         <QueryError
           error={current.error}
           onRetry={() => void current.refetch()}
@@ -287,7 +315,7 @@ function CurrentlyReading() {
   if (!data) return null;
 
   return (
-    <Section id="current-title" title={t("current.title")}>
+    <Section id="current-title" title={t("current.title")} aside={add}>
       {data.items.length === 0 ? (
         <p className={muted}>{t("current.empty")}</p>
       ) : (
@@ -473,10 +501,7 @@ function WantSection({
     <button
       type="button"
       onClick={() => setSharing(true)}
-      className={cn(
-        textButton,
-        "inline-flex items-center gap-1.5 whitespace-nowrap align-bottom max-md:-my-3 max-md:min-h-11",
-      )}
+      className={headingButton}
     >
       <Share aria-hidden size={16} />
       {tWishlist("share")}
@@ -501,15 +526,24 @@ function WantSection({
       {isDesktop && share && <> · {share}</>}
     </span>
   );
-  // On a phone the button takes the count's place beside the heading.
-  const shareBeside = !isDesktop && share;
+  // On a phone the wishlist's buttons take the count's place beside the heading.
+  const buttonsBeside = !isDesktop && key === "wishlist";
+  const aside =
+    key === "wishlist" ? (
+      <div className="flex items-center gap-4">
+        {isDesktop ? total : share}
+        <AddBookLink describedBy={id} own="reading-list" compact={!isDesktop} />
+      </div>
+    ) : (
+      total
+    );
   return (
     <Section
       id={id}
       title={upNext ? t("upNext") : t(`${key}.title`)}
-      aside={!upNext && (shareBeside || total)}
+      aside={!upNext && aside}
     >
-      {shareBeside && <p>{total}</p>}
+      {buttonsBeside && <p>{total}</p>}
       {sharing && <ShareWishlistDialog onClose={() => setSharing(false)} />}
       {first.total === 0 && <p className={muted}>{t(`${key}.empty`)}</p>}
       <ul

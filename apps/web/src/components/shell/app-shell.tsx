@@ -145,6 +145,7 @@ function Shell() {
       <AddBookDialog
         open={search.add === true}
         own={search.own}
+        start={search.start}
         isbn={search.isbn}
         title={search.title}
         lookupIsbn={search.lookupIsbn}
@@ -155,11 +156,13 @@ function Shell() {
               ...prev,
               add: open || undefined,
               own: undefined,
+              start: undefined,
               isbn: undefined,
               title: undefined,
               lookupIsbn: undefined,
             }),
             replace: true,
+            resetScroll: false,
           })
         }
       />

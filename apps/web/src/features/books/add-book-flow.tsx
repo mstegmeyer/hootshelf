@@ -86,6 +86,33 @@ export type Added = {
   message: string;
 };
 
+/** Whether a book starting as "Reading" leaves this status of it as it is. */
+export const keepsStatus = (reading: BookMatch["reading"]) =>
+  reading !== null && reading.status !== "want";
+
+/** Starts a book of the library; false when its status stays as it is. */
+async function startReading({ book, reading }: BookMatch) {
+  if (keepsStatus(reading)) return false;
+  try {
+    await unwrap(
+      api.reading.books[":bookId"].$put({
+        param: { bookId: book.id },
+        json: {
+          status: "reading",
+          date: todayIso(),
+          ifCurrent: reading && { id: reading.id, status: reading.status },
+        },
+      }),
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "reading_changed") {
+      return false;
+    }
+    throw error;
+  }
+}
+
 /**
  * The ownership (with the remembered shelf) and saving: either creating a new
  * book (`POST /books`) or adding to a matched book through that book's own
@@ -94,12 +121,15 @@ export type Added = {
 export function useAddBook({
   own,
   file,
+  start,
   onAdded,
 }: {
   /** Preselects how the book is owned; "In our library" otherwise. */
   own?: OwnershipKind;
   /** An e-book or audiobook the book is added with, instead of an ownership. */
   file?: Staged;
+  /** The book starts as "Reading" today. */
+  start?: boolean;
   onAdded: (added: Added) => void;
 }) {
   const { t } = useTranslation("books");
@@ -138,96 +168,115 @@ export function useAddBook({
     onAdded(added);
   };
 
-  const save = useMutation({
-    mutationFn: async (request: Save) => {
-      if (request.kind === "create") {
-        const { series, seriesPosition, ...rest } = request.payload;
-        const seriesFields = await resolveSeriesPayload(
-          queryClient,
-          series,
-          seriesPosition,
-        );
-        const book = await unwrap(
-          api.books.$post({
-            json: {
-              ...rest,
-              ...seriesFields,
-              ...(file ? { upload: file.id } : ownershipJson(current)),
-            },
-          }),
-        );
-        // The book exists now, so a refused cover is no failed add.
-        let coverError: string | undefined;
-        if (request.cover) {
-          try {
-            await uploadCover(book.id, request.cover);
-          } catch (error) {
-            coverError = errorMessage(
-              error instanceof Error ? error : new Error(String(error)),
-            );
-          }
+  const add = async (request: Save) => {
+    if (request.kind === "create") {
+      const { series, seriesPosition, ...rest } = request.payload;
+      const seriesFields = await resolveSeriesPayload(
+        queryClient,
+        series,
+        seriesPosition,
+      );
+      const book = await unwrap(
+        api.books.$post({
+          json: {
+            ...rest,
+            ...seriesFields,
+            ...(file ? { upload: file.id } : ownershipJson(current)),
+            ...(start ? { startedOn: todayIso() } : {}),
+          },
+        }),
+      );
+      // The book exists now, so a refused cover is no failed add.
+      let coverError: string | undefined;
+      if (request.cover) {
+        try {
+          await uploadCover(book.id, request.cover);
+        } catch (error) {
+          coverError = errorMessage(
+            error instanceof Error ? error : new Error(String(error)),
+          );
         }
-        return {
-          bookId: book.id,
-          title: book.title,
-          statusKept: false,
-          coverError,
-        };
       }
+      return {
+        bookId: book.id,
+        title: book.title,
+        statusKept: false,
+        coverError,
+      };
+    }
 
-      const plan = planAddToMatch(request.match, {
-        file: file && planFileOf(file),
-        ownership: {
-          ...current,
-          locationId: current.locationId || null,
-          format: copyFormat(current.format),
-          dueOn: current.dueOn || null,
-        },
-        isbn13: request.isbn13,
-        today: todayIso(),
-      });
-      if (plan.patchIsbns) {
+    const plan = planAddToMatch(request.match, {
+      file: file && planFileOf(file),
+      ownership: {
+        ...current,
+        locationId: current.locationId || null,
+        format: copyFormat(current.format),
+        dueOn: current.dueOn || null,
+      },
+      isbn13: request.isbn13,
+      today: todayIso(),
+    });
+    if (plan.patchIsbns) {
+      await unwrap(
+        api.books[":id"].$patch({
+          param: { id: request.match.book.id },
+          json: { isbns: plan.patchIsbns },
+        }),
+      );
+    }
+    const { action } = plan;
+    if (action.kind === "file") {
+      const updated = await attachUpload(
+        action.bookId,
+        action.upload,
+        action.replace,
+      );
+      return {
+        bookId: action.bookId,
+        title: updated.title,
+        statusKept: false,
+      };
+    }
+    if (action.kind === "copy") {
+      const updated = await unwrap(
+        api.books[":id"].copies.$post({
+          param: { id: action.bookId },
+          json: { locationId: action.locationId, format: action.format },
+        }),
+      );
+      return {
+        bookId: action.bookId,
+        title: updated.title,
+        statusKept: false,
+      };
+    }
+    if (action.kind === "borrowed") {
+      await unwrap(
+        api.loans.borrowed.$post({
+          json: {
+            bookId: action.bookId,
+            contact: action.contact,
+            startedOn: action.startedOn,
+            dueOn: action.dueOn,
+          },
+        }),
+      );
+      return {
+        bookId: request.match.book.id,
+        title: request.match.book.title,
+        statusKept: false,
+      };
+    }
+    // Starting it replaces "want to read".
+    if (action.kind === "want" && !start) {
+      try {
         await unwrap(
-          api.books[":id"].$patch({
-            param: { id: request.match.book.id },
-            json: { isbns: plan.patchIsbns },
-          }),
-        );
-      }
-      const { action } = plan;
-      if (action.kind === "file") {
-        const updated = await attachUpload(
-          action.bookId,
-          action.upload,
-          action.replace,
-        );
-        return {
-          bookId: action.bookId,
-          title: updated.title,
-          statusKept: false,
-        };
-      }
-      if (action.kind === "copy") {
-        const updated = await unwrap(
-          api.books[":id"].copies.$post({
-            param: { id: action.bookId },
-            json: { locationId: action.locationId, format: action.format },
-          }),
-        );
-        return {
-          bookId: action.bookId,
-          title: updated.title,
-          statusKept: false,
-        };
-      }
-      if (action.kind === "borrowed") {
-        await unwrap(
-          api.loans.borrowed.$post({
+          api.reading.books[":bookId"].$put({
+            param: { bookId: action.bookId },
             json: {
-              bookId: action.bookId,
-              contact: action.contact,
-              startedOn: action.startedOn,
-              dueOn: action.dueOn,
+              status: "want",
+              date: action.date,
+              ifCurrent: null,
             },
           }),
         );
@@ -236,40 +285,31 @@ export function useAddBook({
           title: request.match.book.title,
           statusKept: false,
         };
-      }
-      if (action.kind === "want") {
-        try {
-          await unwrap(
-            api.reading.books[":bookId"].$put({
-              param: { bookId: action.bookId },
-              json: {
-                status: "want",
-                date: action.date,
-                ifCurrent: null,
-              },
-            }),
-          );
+      } catch (error) {
+        if (error instanceof ApiError && error.code === "reading_changed") {
           return {
             bookId: request.match.book.id,
             title: request.match.book.title,
-            statusKept: false,
+            statusKept: true,
           };
-        } catch (error) {
-          if (error instanceof ApiError && error.code === "reading_changed") {
-            return {
-              bookId: request.match.book.id,
-              title: request.match.book.title,
-              statusKept: true,
-            };
-          }
-          throw error;
         }
+        throw error;
       }
-      return {
-        bookId: request.match.book.id,
-        title: request.match.book.title,
-        statusKept: true,
-      };
+    }
+    return {
+      bookId: request.match.book.id,
+      title: request.match.book.title,
+      statusKept: true,
+    };
+  };
+
+  const save = useMutation({
+    mutationFn: async (request: Save) => {
+      const result = await add(request);
+      // A new book is started by the request that creates it.
+      return start && request.kind === "match"
+        ? { ...result, statusKept: !(await startReading(request.match)) }
+        : result;
     },
     onSuccess: (result) => {
       const { bookId, title, statusKept } = result;

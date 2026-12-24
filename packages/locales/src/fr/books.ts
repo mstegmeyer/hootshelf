@@ -66,6 +66,7 @@ export default {
     readingListShort: "Sur ma liste",
     readingListHint:
       "Il rejoint votre liste de lecture sous « À lire », sans entrer dans la bibliothèque.",
+    startsReading: "Passe « En cours » à partir d’aujourd’hui.",
     submit: "Ajouter",
     submitNext: "Ajouter et continuer",
     added: "« {{title}} » a été ajouté.",

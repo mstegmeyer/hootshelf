@@ -32,6 +32,7 @@ import {
   type AddBookFlow,
   type BookPayload,
   fromCandidate,
+  keepsStatus,
   MatchesChoice,
   planFileOf,
   useAddBook,
@@ -75,6 +76,7 @@ export function AddBookDialog({
   open,
   onOpenChange,
   own,
+  start,
   isbn,
   title,
   lookupIsbn,
@@ -84,6 +86,8 @@ export function AddBookDialog({
   onOpenChange: (open: boolean) => void;
   /** Preselects how the book is owned; "In our library" otherwise. */
   own?: Exclude<OwnershipKind, "library">;
+  /** The added book starts as "Reading" today. */
+  start?: boolean;
   /** Opens manual entry with this ISBN filled in. */
   isbn?: string;
   /** Searches for this title. */
@@ -112,6 +116,7 @@ export function AddBookDialog({
         <div onInput={() => setTyped(true)} className="contents">
           <AddBook
             own={own}
+            start={start}
             isbn={isbn}
             title={title}
             lookupIsbn={lookupIsbn}
@@ -126,6 +131,7 @@ export function AddBookDialog({
 
 function AddBook({
   own,
+  start,
   isbn,
   title,
   lookupIsbn,
@@ -133,6 +139,7 @@ function AddBook({
   onDone,
 }: {
   own?: OwnershipKind;
+  start?: boolean;
   isbn?: string;
   title?: string;
   lookupIsbn?: string;
@@ -183,6 +190,7 @@ function AddBook({
   const flow = useAddBook({
     own,
     file,
+    start,
     onAdded: ({ bookId, title, statusKept, coverFailed, message }) => {
       onAdded?.(message);
       replaceFile(undefined);
@@ -270,6 +278,7 @@ function AddBook({
       file={file}
       onRemoveFile={() => replaceFile(undefined)}
       flow={flow}
+      start={start}
       onCreate={(nextPayload, nextIntent) =>
         createBook(nextPayload, null, nextIntent)
       }
@@ -380,6 +389,7 @@ function AddBook({
             file={file}
             onRemoveFile={() => replaceFile(undefined)}
             flow={flow}
+            startsReading={start}
             onOpenBook={onDone}
           />
           <CreateButtons isPending={flow.isPending} />
@@ -460,6 +470,7 @@ function CandidateActions({
   file,
   onRemoveFile,
   flow,
+  start,
   onCreate,
   onAddToMatch,
   onSkip,
@@ -472,6 +483,7 @@ function CandidateActions({
   file?: Staged;
   onRemoveFile: () => void;
   flow: AddBookFlow;
+  start?: boolean;
   onCreate: (payload: BookPayload, intent: Intent) => void;
   onAddToMatch: (
     match: BookMatch,
@@ -524,10 +536,14 @@ function CandidateActions({
           format: (fileFormat ?? "").toUpperCase(),
           size: format.fileSize(size),
         });
-  const readingKept = hasReadingUnchanged(selectedMatch, flow.ownership, file);
+  const readingKept = start
+    ? selectedMatch !== null && keepsStatus(selectedMatch.reading)
+    : hasReadingUnchanged(selectedMatch, flow.ownership, file);
   const nothingToAdd =
     selectedMatch !== null &&
     readingKept &&
+    !file &&
+    flow.ownership.kind === "reading-list" &&
     extraIsbns(selectedMatch, isbn13) === null;
 
   const submitLabel = !selectedMatch
@@ -609,6 +625,7 @@ function CandidateActions({
         flow={flow}
         onOpenBook={onOpenBook}
         withFormat={selectedMatch !== null}
+        startsReading={start && !readingKept}
       />
       {!selectedMatch && (
         <Details
@@ -743,8 +760,10 @@ function OwnershipOrFile({
   flow,
   onOpenBook,
   withFormat = true,
+  startsReading,
 }: {
   withFormat?: boolean;
+  startsReading?: boolean;
   file?: Staged;
   onRemoveFile: () => void;
   flow: AddBookFlow;
@@ -786,7 +805,11 @@ function OwnershipOrFile({
         <OwnershipFieldset
           value={flow.ownership}
           onChange={flow.setOwnership}
+          startsReading={startsReading}
         />
+      )}
+      {startsReading && (
+        <p className="text-ink-muted text-sm">{t("add.startsReading")}</p>
       )}
       {withFormat && !file && flow.ownership.kind === "library" && (
         <CopyFormatSelect

@@ -68,6 +68,7 @@ export default {
     readingListShort: "Solo lista",
     readingListHint:
       "Va nella tua lista di lettura, in “Da leggere”, e resta fuori dalla biblioteca.",
+    startsReading: "Parte da oggi come “In lettura”.",
     submit: "Aggiungi",
     submitNext: "Aggiungi e continua",
     added: "“{{title}}” è stato aggiunto.",
