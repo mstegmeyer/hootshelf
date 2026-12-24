@@ -31,7 +31,7 @@ export function ReaderFooter({
     right = t("percent", { percent: number(percentAt(f)) });
   } else {
     const { first, last } = shownPages(
-      { start: f, end: range?.end ?? f },
+      { start: f, end: place.epub?.end ?? range?.end ?? f },
       pageCount,
       columns,
     );

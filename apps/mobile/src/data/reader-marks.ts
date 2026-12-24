@@ -1,7 +1,13 @@
 // What the reader's bookmark button goes by: whether the page shown has a
 // bookmark, and what one set there keeps.
 
-import { isOnPage, normalizeHref, pageQuote } from "@hootshelf/core";
+import {
+  epubLocator,
+  isOnPage,
+  normalizeHref,
+  type PositionMark,
+  pageQuote,
+} from "@hootshelf/core";
 import type { Mark } from "./marks.ts";
 
 /** The text an EPUB's page shows, with what surrounds it in its file. */
@@ -12,6 +18,9 @@ export type ShownText = {
   before: string;
   text: string;
   after: string;
+  /** Where the page starts in the file's text, and how long that text is. */
+  from: number;
+  length: number;
 };
 
 /** Where the reader is: a Readium locator as JSON. */
@@ -19,8 +28,7 @@ type Place = { locator: string };
 
 type Locator = {
   href: string;
-  type: string;
-  locations?: { progression?: number; totalProgression?: number };
+  locations?: { progression?: number };
 };
 
 const locatorOf = (place: Place) => JSON.parse(place.locator) as Locator;
@@ -57,26 +65,29 @@ export function markOnPage(
   return marks.find((mark) => isOnPage(mark, page));
 }
 
-/** The locator of a bookmark set on an EPUB's page. */
+/** The locator of a bookmark set on an EPUB's page; `files` is where the book's files start. */
 export function epubMarkLocator(
+  files: readonly PositionMark[],
   place: Place,
   shown: ShownText,
   chapter: string | undefined,
 ) {
-  const { href, type, locations } = locatorOf(place);
-  const found = pageQuote(
-    shown.before + shown.text + shown.after,
-    shown.before.length,
-    shown.before.length + shown.text.length,
-  );
-  return JSON.stringify({
+  const { href, locations } = locatorOf(place);
+  const { before, text, after, from, length } = shown;
+  const pageEnd = before.length + text.length;
+  const found = pageQuote(before + text + after, before.length, pageEnd);
+  const title = chapter;
+  if (!found) {
+    const progression = locations?.progression ?? 0;
+    const share = length > 0 ? from / length : progression;
+    const quote = { before: "", highlight: "", after: "" };
+    return epubLocator(files, { href, title, share, progression, quote });
+  }
+  const start = from + found.start - before.length;
+  return epubLocator(files, {
     href,
-    type,
-    title: chapter,
-    locations: {
-      progression: locations?.progression ?? 0,
-      totalProgression: locations?.totalProgression,
-    },
-    text: found?.quote ?? { before: "", highlight: "", after: "" },
+    title,
+    share: start / length,
+    quote: found.quote,
   });
 }
