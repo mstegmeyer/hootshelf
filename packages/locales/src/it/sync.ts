@@ -106,6 +106,8 @@ export default {
       "La biblioteca e gli e-book scaricati verranno rimossi da questo dispositivo, insieme a {{count}} libri nella lista “Da aggiungere”, che andranno persi.",
     messageUnsentAndToAdd:
       "La biblioteca e gli e-book scaricati verranno rimossi da questo dispositivo. Andranno perse anche le modifiche non ancora inviate ({{changes}}) e i libri nella lista “Da aggiungere” ({{toAdd}}).",
+    checks_one: "Verrà eliminato anche il controllo aperto.",
+    checks_other: "Verranno eliminati anche i controlli aperti.",
   },
   expired: "La sessione è scaduta.",
   waitingMark: "In attesa di invio",

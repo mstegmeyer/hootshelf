@@ -113,6 +113,8 @@ export default {
       "Hiermee verwijder je de bibliotheek en de gedownloade e-books van dit apparaat, samen met {{count}} boeken op de lijst “Toe te voegen”. Die gaan verloren.",
     messageUnsentAndToAdd:
       "Hiermee verwijder je de bibliotheek en de gedownloade e-books van dit apparaat, samen met wijzigingen die nog niet zijn verzonden ({{changes}}) en boeken op de lijst “Toe te voegen” ({{toAdd}}). Die gaan verloren.",
+    checks_one: "De lopende controle wordt ook gewist.",
+    checks_other: "De lopende controles worden ook gewist.",
   },
   expired: "Je sessie is verlopen.",
   waitingMark: "Wacht op verzending",

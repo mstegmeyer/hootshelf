@@ -102,6 +102,8 @@ const sync = {
       "This removes the library and downloaded e-books from this device, together with {{count}} books on the To add list. They will be lost.",
     messageUnsentAndToAdd:
       "This removes the library and downloaded e-books from this device, together with changes that have not been sent ({{changes}}) and books on the To add list ({{toAdd}}). They will be lost.",
+    checks_one: "The open check will be deleted too.",
+    checks_other: "The open checks will be deleted too.",
   },
   expired: "Your session has expired.",
   waitingMark: "Waiting to send",

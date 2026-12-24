@@ -112,6 +112,8 @@ export default {
       "La bibliothèque et les e-books téléchargés seront supprimés de cet appareil, ainsi que {{count}} livres de la liste « À ajouter ». Ils seront perdus.",
     messageUnsentAndToAdd:
       "La bibliothèque et les e-books téléchargés seront supprimés de cet appareil, ainsi que les modifications non envoyées ({{changes}}) et les livres de la liste « À ajouter » ({{toAdd}}). Ces modifications et ces livres seront perdus.",
+    checks_one: "La vérification en cours sera aussi supprimée.",
+    checks_other: "Les vérifications en cours seront aussi supprimées.",
   },
   expired: "Votre session a expiré.",
   waitingMark: "En attente d’envoi",

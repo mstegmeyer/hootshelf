@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
+import type { CheckInput } from "./shelf-check-rules.ts";
 
 /** The phone's database: expo-sqlite on the phone, better-sqlite3 in tests. */
 export type LocalDb = BaseSQLiteDatabase<"sync", unknown>;
@@ -416,6 +417,21 @@ export const sharedHighlight = sqliteTable("shared_highlight", {
   note: text("note"),
 });
 
+/** The open checks of what stands in a place, one per place. */
+export const shelfCheck = sqliteTable("shelf_check", {
+  locationId: text("location_id").primaryKey(),
+  /** Whether the places inside are checked too. */
+  inside: integer("inside", { mode: "boolean" }).notNull(),
+  // What the person did, as `CheckInput` in shelf-check-rules.ts has it.
+  scans: text("scans", { mode: "json" }).$type<CheckInput["scans"]>().notNull(),
+  ticked: text("ticked", { mode: "json" })
+    .$type<CheckInput["ticked"]>()
+    .notNull(),
+  same: text("same", { mode: "json" }).$type<CheckInput["same"]>().notNull(),
+  moved: text("moved", { mode: "json" }).$type<CheckInput["moved"]>().notNull(),
+  startedAt: integer("started_at").notNull(),
+});
+
 /** Choices made on this device, by key. */
 export const setting = sqliteTable("setting", {
   key: text("key").primaryKey(),
@@ -441,6 +457,7 @@ export const keptTables: SQLiteTable[] = [
   download,
   mark,
   sharedHighlight,
+  shelfCheck,
   setting,
   meta,
 ];
@@ -522,6 +539,14 @@ export const keptMigrations: ((tx: LocalDb) => void)[] = [
     ]) {
       tx.run(sql.raw(statement));
     }
+  },
+  // 6: the open checks of places.
+  (tx) => {
+    tx.run(
+      sql.raw(
+        `create table "shelf_check" ("location_id" text primary key, "inside" integer, "scans" text, "ticked" text, "same" text, "moved" text, "started_at" integer)`,
+      ),
+    );
   },
 ];
 

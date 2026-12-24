@@ -214,7 +214,7 @@ export function takeBack<B extends ShelfBook>(
   const others = rows.filter(
     (row) =>
       row.copy !== null &&
-      row.book === book &&
+      row.book?.id === book.id &&
       (row.group === "here" || row.group === "elsewhere"),
   );
   return {

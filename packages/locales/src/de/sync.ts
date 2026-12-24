@@ -108,6 +108,8 @@ export default {
       "Dadurch werden die Bibliothek und die geladenen E-Books von diesem Gerät entfernt, zusammen mit {{count}} Büchern auf der Liste „Hinzuzufügen“. Sie gehen verloren.",
     messageUnsentAndToAdd:
       "Dadurch werden die Bibliothek und die geladenen E-Books von diesem Gerät entfernt, zusammen mit Änderungen, die noch nicht gesendet wurden ({{changes}}), und Büchern auf der Liste „Hinzuzufügen“ ({{toAdd}}). Sie gehen verloren.",
+    checks_one: "Die offene Prüfung wird ebenfalls gelöscht.",
+    checks_other: "Die offenen Prüfungen werden ebenfalls gelöscht.",
   },
   expired: "Deine Sitzung ist abgelaufen.",
   waitingMark: "Wird noch gesendet",

@@ -4,7 +4,7 @@ import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
 import { copy, type LocalDb, location } from "./schema.ts";
 
-export { pathsOf } from "@hootshelf/queries";
+export { pathsOf, withDescendants } from "@hootshelf/queries";
 
 type Api = ReturnType<typeof createApi>;
 export type LocationNode = InferResponseType<
