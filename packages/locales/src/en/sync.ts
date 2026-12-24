@@ -57,6 +57,8 @@ const sync = {
       setGoal: "Set the {{year}} reading goal",
       removeGoal: "Removed the {{year}} reading goal",
       removeProgress: "Removed the entry of {{date}}: {{place}}",
+      moveCopy: "Moved to {{place}}",
+      clearPlace: "Set to “No location”",
     },
     reasons: {
       copy_lent: "Someone else lent this copy out in the meantime.",
@@ -80,6 +82,7 @@ const sync = {
         pageCount: "Someone logged a page beyond this page count.",
         person: "The person was deleted in the meantime.",
         returnDate: "The loan now starts after this date.",
+        place: "The place was deleted in the meantime.",
         other: "The server did not accept the details.",
       },
       other: "The server did not accept it ({{code}}).",
@@ -99,6 +102,8 @@ const sync = {
       "This removes the library and downloaded e-books from this device, together with {{count}} books on the To add list. They will be lost.",
     messageUnsentAndToAdd:
       "This removes the library and downloaded e-books from this device, together with changes that have not been sent ({{changes}}) and books on the To add list ({{toAdd}}). They will be lost.",
+    checks_one: "The open check will be deleted too.",
+    checks_other: "The open checks will be deleted too.",
   },
   expired: "Your session has expired.",
   waitingMark: "Waiting to send",

@@ -65,6 +65,8 @@ export default {
       setGoal: "Leesdoel voor {{year}} ingesteld",
       removeGoal: "Leesdoel voor {{year}} verwijderd",
       removeProgress: "Vermelding van {{date}} verwijderd: {{place}}",
+      moveCopy: "Verplaatst naar {{place}}",
+      clearPlace: "Op “Geen locatie” gezet",
     },
     reasons: {
       copy_lent: "Iemand anders heeft dit exemplaar intussen uitgeleend.",
@@ -91,6 +93,7 @@ export default {
           "Iemand heeft een pagina ingevoerd die voorbij dit aantal ligt.",
         person: "De persoon is intussen verwijderd.",
         returnDate: "De uitlening begint nu na deze datum.",
+        place: "De locatie is intussen verwijderd.",
         other: "De server heeft de gegevens niet geaccepteerd.",
       },
       other: "De server heeft de wijziging niet geaccepteerd ({{code}}).",
@@ -110,6 +113,8 @@ export default {
       "Hiermee verwijder je de bibliotheek en de gedownloade e-books van dit apparaat, samen met {{count}} boeken op de lijst “Toe te voegen”. Die gaan verloren.",
     messageUnsentAndToAdd:
       "Hiermee verwijder je de bibliotheek en de gedownloade e-books van dit apparaat, samen met wijzigingen die nog niet zijn verzonden ({{changes}}) en boeken op de lijst “Toe te voegen” ({{toAdd}}). Die gaan verloren.",
+    checks_one: "De lopende controle wordt ook gewist.",
+    checks_other: "De lopende controles worden ook gewist.",
   },
   expired: "Je sessie is verlopen.",
   waitingMark: "Wacht op verzending",

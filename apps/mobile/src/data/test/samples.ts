@@ -7,6 +7,7 @@ import {
   lendCopy,
   logPageReached,
   logProgress,
+  moveCopies,
   putMark,
   removeBooks,
   removeMark,
@@ -25,8 +26,8 @@ import { ok, pullInto, queueHousehold, type TestServer } from "./fixture.ts";
 
 type Household = Omit<Awaited<ReturnType<typeof queueHousehold>>, "actor"> & {
   actor: Actor;
-  /** Books made on the server before the samples: a finished one, a spare. */
-  extra: { emma: string; spare: string; spareCopy: string };
+  /** Made on the server before the samples: a finished book, a spare, a place. */
+  extra: { emma: string; spare: string; spareCopy: string; shelf: string };
 };
 
 const markLocator = JSON.stringify({
@@ -188,6 +189,12 @@ export const samples: Record<keyof Intents, (h: Household) => Promise<void>> = {
     });
     removeMark(h.db, h.actor, { id });
   },
+  moveCopy: async (h) => {
+    moveCopies(h.db, h.actor, [
+      { copyId: h.copies.letters, locationId: h.extra.shelf },
+      { copyId: h.copies.momo, locationId: null },
+    ]);
+  },
 };
 
 /** The queue's household with what the samples change besides, pulled. */
@@ -214,6 +221,7 @@ export async function sampleHousehold(server: TestServer): Promise<Household> {
       json: { date: "2026-11-10" },
     }),
   );
+  const shelf = await ok(api.locations.$post({ json: { name: "Shelf A" } }));
   await pullInto(h.db, api);
   return {
     ...h,
@@ -221,6 +229,7 @@ export async function sampleHousehold(server: TestServer): Promise<Household> {
       emma: emma.id,
       spare: spare.id,
       spareCopy: spare.copies[0]?.id ?? "",
+      shelf: shelf.id,
     },
   };
 }

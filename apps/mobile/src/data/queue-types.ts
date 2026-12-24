@@ -21,6 +21,9 @@ export type ApiBodies = {
   remove: InferRequestType<Api["books"]["remove"]["$post"]>["json"];
   goal: InferRequestType<Api["statistics"]["goals"][":year"]["$put"]>["json"];
   markPut: InferRequestType<Api["marks"][":id"]["$put"]>["json"];
+  moveCopy: InferRequestType<
+    Api["books"][":id"]["copies"][":copyId"]["$patch"]
+  >["json"];
 };
 export type ApiParams = {
   removeProgress: InferRequestType<
@@ -119,6 +122,12 @@ export type Intents = {
   removeProgress: { bookId: string; id: string } & ApiParams["removeProgress"];
   markPut: { id: string } & ApiBodies["markPut"];
   markDelete: { id: string };
+  moveCopy: {
+    bookId: string;
+    copyId: string;
+    /** Null for no location. */
+    locationId: string | null;
+  } & ApiBodies["moveCopy"];
 };
 
 /** A mark as the "Not sent" list names it: a page or a time, a highlight's passage. */
@@ -182,6 +191,8 @@ export type Refs = {
   };
   markPut: MarkRefs;
   markDelete: MarkRefs;
+  /** `place`: the names down to where it goes, null for no location. */
+  moveCopy: About & { copyId: string; place: string[] | null };
 };
 
 export type NewChange = {

@@ -64,6 +64,8 @@ export default {
       setGoal: "Objectif de lecture {{year}} défini",
       removeGoal: "Objectif de lecture {{year}} supprimé",
       removeProgress: "Entrée du {{date}} supprimée : {{place}}",
+      moveCopy: "Déplacé vers {{place}}",
+      clearPlace: "Passé en « Sans emplacement »",
     },
     reasons: {
       copy_lent: "Quelqu’un d’autre a prêté cet exemplaire entre-temps.",
@@ -90,6 +92,7 @@ export default {
           "Quelqu’un a enregistré une page au-delà de ce nombre de pages.",
         person: "La personne a été supprimée entre-temps.",
         returnDate: "Le prêt commence maintenant après cette date.",
+        place: "L’emplacement a été supprimé entre-temps.",
         other: "Le serveur n’a pas accepté les informations.",
       },
       other: "Le serveur ne l’a pas acceptée ({{code}}).",
@@ -109,6 +112,8 @@ export default {
       "La bibliothèque et les e-books téléchargés seront supprimés de cet appareil, ainsi que {{count}} livres de la liste « À ajouter ». Ils seront perdus.",
     messageUnsentAndToAdd:
       "La bibliothèque et les e-books téléchargés seront supprimés de cet appareil, ainsi que les modifications non envoyées ({{changes}}) et les livres de la liste « À ajouter » ({{toAdd}}). Ces modifications et ces livres seront perdus.",
+    checks_one: "La vérification en cours sera aussi supprimée.",
+    checks_other: "Les vérifications en cours seront aussi supprimées.",
   },
   expired: "Votre session a expiré.",
   waitingMark: "En attente d’envoi",

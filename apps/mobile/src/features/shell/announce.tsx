@@ -17,6 +17,11 @@ export function announce(message: string) {
   });
 }
 
+/** Speaks a message in place of the one still being spoken. */
+export function announceNow(message: string) {
+  AccessibilityInfo.announceForAccessibility(message);
+}
+
 /** Speaks a message of the screen when it appears or changes. */
 export function useAnnounce(message: string | null | undefined | false) {
   useEffect(() => {

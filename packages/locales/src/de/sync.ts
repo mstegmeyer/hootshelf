@@ -62,6 +62,8 @@ export default {
       setGoal: "Leseziel für {{year}} festgelegt",
       removeGoal: "Leseziel für {{year}} entfernt",
       removeProgress: "Eintrag vom {{date}} entfernt: {{place}}",
+      moveCopy: "Verschoben nach {{place}}",
+      clearPlace: "Auf „Kein Ort“ gesetzt",
     },
     reasons: {
       copy_lent: "Jemand anderes hat dieses Exemplar inzwischen verliehen.",
@@ -86,6 +88,7 @@ export default {
         pageCount: "Jemand hat eine Seite über dieser Seitenzahl eingetragen.",
         person: "Die Person wurde inzwischen gelöscht.",
         returnDate: "Die Ausleihe beginnt inzwischen nach diesem Datum.",
+        place: "Der Ort wurde inzwischen gelöscht.",
         other: "Der Server hat die Angaben nicht angenommen.",
       },
       other: "Der Server hat sie nicht angenommen ({{code}}).",
@@ -105,6 +108,8 @@ export default {
       "Dadurch werden die Bibliothek und die geladenen E-Books von diesem Gerät entfernt, zusammen mit {{count}} Büchern auf der Liste „Hinzuzufügen“. Sie gehen verloren.",
     messageUnsentAndToAdd:
       "Dadurch werden die Bibliothek und die geladenen E-Books von diesem Gerät entfernt, zusammen mit Änderungen, die noch nicht gesendet wurden ({{changes}}), und Büchern auf der Liste „Hinzuzufügen“ ({{toAdd}}). Sie gehen verloren.",
+    checks_one: "Die offene Prüfung wird ebenfalls gelöscht.",
+    checks_other: "Die offenen Prüfungen werden ebenfalls gelöscht.",
   },
   expired: "Deine Sitzung ist abgelaufen.",
   waitingMark: "Wird noch gesendet",

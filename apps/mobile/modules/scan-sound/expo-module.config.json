@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["ScanSoundModule"] },
+  "android": { "modules": ["expo.modules.scansound.ScanSoundModule"] }
+}

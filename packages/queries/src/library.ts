@@ -472,7 +472,7 @@ type LibraryRow = {
   seriesPosition: number | null;
 };
 
-function groupBy<Row>(rows: Row[], keyOf: (row: Row) => string) {
+export function groupBy<Row>(rows: Row[], keyOf: (row: Row) => string) {
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
     const group = groups.get(keyOf(row));

@@ -68,7 +68,8 @@ const borrowed: Ownership = {
  * with it; `lookupIsbn` opens the ISBN lookup and looks it up; `title` opens
  * the title search and searches for it; `entry` is a book of the "To add"
  * list, whose choice of where it goes is filled in and which leaves the list
- * once added; `own` is "borrowed" to start with a book someone lent us.
+ * once added; `own` is "borrowed" to start with a book someone lent us;
+ * `locationId` is the place to start with instead of the last one used.
  */
 export function AddBookSheet() {
   const styles = useThemed(themedStyles);
@@ -78,6 +79,7 @@ export function AddBookSheet() {
     title?: string;
     entry?: string;
     own?: string;
+    locationId?: string;
   }>();
   const { t } = useTranslation(["books", "common"]);
   const format = useFormat();
@@ -117,7 +119,13 @@ export function AddBookSheet() {
       ? toOwnership(entry.destination)
       : params.own === "borrowed"
         ? borrowed
-        : undefined,
+        : params.locationId
+          ? toOwnership({
+              kind: "library",
+              locationId: params.locationId,
+              format: null,
+            })
+          : undefined,
     ebook,
     onAdded: (message) => {
       reportAdded(message);

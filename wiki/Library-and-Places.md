@@ -13,6 +13,29 @@ Places are set up on the Locations page and can be nested as deep as you like
 (room, shelf, box). A book can have several copies in different places and
 formats, so you always know where to find it.
 
+## Checking a shelf
+
+The phone apps can check whether the books of a place really stand there, also
+without a connection:
+
+1. Under **Locations**, open the place's "…" menu and choose **Check books…**.
+   With places inside it, such as the shelves of a room, you decide whether to
+   include them.
+2. Scan the barcode of every book standing there, one after the other. A sound
+   and the card at the bottom tell you whether a book belongs here, belongs
+   elsewhere or is not in your library, so you can put it aside at once.
+3. **Show list** shows what was not scanned, what belongs elsewhere and what is
+   not in your library. Tap a book without a barcode to tick it.
+
+Put the differences right in the list: **Move here** records the new place of a
+book, the "…" menu sets a missing one to "No location", and **Add** adds an
+unknown one. If you scanned another edition of a book you have, choose **It is
+this one**.
+
+You can stop at any time. The check stays on that phone until you choose
+**Finish**; the account menu and the place itself lead back to it. Lent books do
+not count as missing.
+
 ## Genres
 
 Hootshelf comes with a list of genres, such as Crime, Fantasy and Cookbook, and

@@ -2,6 +2,7 @@ import { router, Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -9,8 +10,9 @@ import {
   View,
 } from "react-native";
 import { type LocationNode, listLocations } from "../../data/locations.ts";
+import { listChecks } from "../../data/shelf-check.ts";
 import { useFormat } from "../../format.ts";
-import { themed, useThemed } from "../../use-colors.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox, Rows } from "../books/section.tsx";
 import { callServer, errorCode } from "../server/call.ts";
@@ -18,6 +20,7 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
+import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Toolbar } from "../shell/toolbar";
 import {
   refresh,
@@ -27,6 +30,11 @@ import {
 import { useLocationError } from "./location-error.ts";
 import { directChildCount } from "./targets.ts";
 
+type OpenChecks = ReturnType<typeof listChecks>;
+
+const openCheck = (id: string) =>
+  router.push({ pathname: "/shelf-check", params: { id } });
+
 /** The places, rooms and shelves as a tree with the books in each. */
 export function LocationsScreen() {
   const styles = useThemed(themedStyles);
@@ -34,7 +42,8 @@ export function LocationsScreen() {
   const locations = useLocalData(listLocations);
   const reachable = useServerReachable();
   const { refreshing, onRefresh } = usePullToRefresh();
-  const openMenu = useLocationMenu(locations);
+  const checks = useLocalData(listChecks);
+  const openMenu = useLocationMenu(locations, checks);
 
   return (
     <>
@@ -63,6 +72,7 @@ export function LocationsScreen() {
               <LocationRow
                 key={node.id}
                 node={node}
+                check={checks.find((check) => check.locationId === node.id)}
                 first={index === 0}
                 onMenu={() => openMenu(node)}
               />
@@ -77,29 +87,54 @@ export function LocationsScreen() {
 
 function LocationRow({
   node,
+  check,
   first,
   onMenu,
 }: {
   node: LocationNode;
+  check?: OpenChecks[number];
   first: boolean;
   onMenu: () => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation("locations");
+  const colors = useColors();
+  const { t } = useTranslation(["locations", "shelf-check"]);
   const format = useFormat();
   const depth = node.path.length - 1;
+  const name = (
+    <Text style={[styles.name, depth === 0 && styles.top]} numberOfLines={1}>
+      {node.name}
+    </Text>
+  );
+  const progress =
+    check &&
+    (check.total > 0
+      ? t("shelf-check:open", check)
+      : t("shelf-check:continue"));
+  const nameCell = [styles.nameCell, { paddingLeft: 14 + depth * 20 }];
   return (
     <View style={[styles.row, !first && styles.line]}>
-      <Text
-        style={[
-          styles.name,
-          depth === 0 && styles.top,
-          { paddingLeft: 14 + depth * 20 },
-        ]}
-        numberOfLines={1}
-      >
-        {node.name}
-      </Text>
+      {check ? (
+        <Pressable
+          accessibilityRole="button"
+          // Otherwise iOS reads out the symbol's own name in between.
+          accessibilityLabel={`${node.name}, ${progress}`}
+          onPress={() => openCheck(node.id)}
+          style={nameCell}
+        >
+          {name}
+          <View style={styles.check}>
+            <PlatformSymbol
+              name="barcode.viewfinder"
+              size={13}
+              color={colors.accent}
+            />
+            <Text style={styles.checkText}>{progress}</Text>
+          </View>
+        </Pressable>
+      ) : (
+        <View style={nameCell}>{name}</View>
+      )}
       <Text style={styles.count}>{format.number(node.bookCount)}</Text>
       <MoreButton label={t("menu", { name: node.name })} onPress={onMenu} />
     </View>
@@ -110,11 +145,11 @@ function LocationRow({
  * The menu of a place: rename or move it, add a place inside it, move all its
  * books (when it holds any) and delete it. Empty places ask for confirmation
  * directly; places with books or nested locations open a sheet to pick where
- * their contents go. All actions need the server, so they are disabled, with
- * the reason, while it is out of reach.
+ * their contents go. All but the check of its books need the server, so they
+ * are disabled, with the reason, while it is out of reach.
  */
-function useLocationMenu(locations: LocationNode[]) {
-  const { t } = useTranslation(["locations", "sync", "common"]);
+function useLocationMenu(locations: LocationNode[], checks: OpenChecks) {
+  const { t } = useTranslation(["locations", "shelf-check", "sync", "common"]);
   const reachable = useServerReachable();
   const locationError = useLocationError();
 
@@ -145,6 +180,19 @@ function useLocationMenu(locations: LocationNode[]) {
       message: reachable ? undefined : t("sync:needsServer"),
       cancel: t("common:form.cancel"),
       actions: [
+        checks.some((check) => check.locationId === node.id)
+          ? {
+              label: t("shelf-check:continue"),
+              onPress: () => openCheck(node.id),
+            }
+          : {
+              label: t("shelf-check:menu"),
+              onPress: () =>
+                router.push({
+                  pathname: "/start-check",
+                  params: { id: node.id },
+                }),
+            },
         {
           label: t("edit"),
           disabled: !reachable,
@@ -212,8 +260,16 @@ const themedStyles = themed((colors) =>
       paddingVertical: 2,
     },
     line: { borderTopWidth: 1, borderTopColor: colors.border },
+    nameCell: { flex: 1, gap: 1 },
+    check: { flexDirection: "row", alignItems: "center", gap: 4 },
+    checkText: {
+      flexShrink: 1,
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "500",
+      color: colors.accent,
+    },
     name: {
-      flex: 1,
       fontSize: 15,
       lineHeight: 20,
       color: colors.ink,

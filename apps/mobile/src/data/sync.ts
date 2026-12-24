@@ -297,6 +297,13 @@ function send(
     }
     case "markDelete":
       return api.marks[":id"].$delete({ param: change.intent });
+    case "moveCopy": {
+      const { bookId, copyId, ...json } = change.intent;
+      return api.books[":id"].copies[":copyId"].$patch({
+        param: { id: bookId, copyId },
+        json,
+      });
+    }
     case "goal": {
       const { year, books, pages } = change.intent;
       return books === null && pages === null

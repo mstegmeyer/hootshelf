@@ -13,6 +13,7 @@ import {
   logPageReached,
   logProgress,
   logTimeReached,
+  moveCopies,
   removeBooks,
   removeProgress,
   reopenBook,
@@ -31,7 +32,7 @@ import {
   listCurrent,
   listFinished,
 } from "./reading.ts";
-import { loan, queuedChange } from "./schema.ts";
+import { copy, loan, queuedChange } from "./schema.ts";
 import { sync } from "./sync.ts";
 import {
   addAudiobooks,
@@ -1030,6 +1031,7 @@ describe("removing books", () => {
       readings: new Set(),
       progress: new Set(),
       loans: new Set(),
+      copies: new Set(),
     });
 
     await expectSynced(h);
@@ -2422,5 +2424,122 @@ describe("removing a progress entry", () => {
       ),
     ).toThrow(expect.objectContaining({ code: "not_found" }));
     expect(waitingCount(h.db)).toBe(1);
+  });
+});
+
+describe("moving a copy", () => {
+  const copyRow = (h: Household, id: string) =>
+    h.db.select().from(copy).where(eq(copy.id, id)).get();
+
+  /** Two places, and Dune's copy on the shelf as a hardcover with a note. */
+  async function placed() {
+    const h = await setup();
+    const { api } = h.admin;
+    const place = async (name: string, parentId?: string) =>
+      (await ok(api.locations.$post({ json: { name, parentId } }))).id;
+    const room = await place("Living room");
+    const shelf = await place("Shelf A", room);
+    const study = await place("Study");
+    const dune = { id: h.books.dune, copyId: h.copies.dune };
+    const patch = (json: { locationId: string | null }) =>
+      ok(api.books[":id"].copies[":copyId"].$patch({ param: dune, json }));
+    await ok(
+      api.books[":id"].copies[":copyId"].$patch({
+        param: dune,
+        json: { locationId: shelf, format: "hardcover", note: "Signed" },
+      }),
+    );
+    await pullInto(h.db, api);
+    return { h, room, shelf, study, patch };
+  }
+
+  test.each([true, false])(
+    "made offline shows at once and keeps the format and the note (to a place: %s)",
+    async (toPlace) => {
+      const { h, study } = await placed();
+      const locationId = toPlace ? study : null;
+      moveCopies(h.db, h.actor, [{ copyId: h.copies.dune, locationId }]);
+      const moved = expect.objectContaining({
+        locationId,
+        format: "hardcover",
+        note: "Signed",
+      });
+      await offline(h);
+      expect(copyRow(h, h.copies.dune)).toEqual(moved);
+      expect(waitingIds(h.db).copies).toEqual(new Set([h.copies.dune]));
+
+      await expectSynced(h);
+      expect(copyRow(h, h.copies.dune)).toEqual(moved);
+      expect(waitingIds(h.db).copies).toEqual(new Set());
+    },
+  );
+
+  test("the last of several wins, also over one made elsewhere meanwhile", async () => {
+    const { h, room, shelf, study, patch } = await placed();
+    moveCopies(h.db, h.actor, [{ copyId: h.copies.dune, locationId: study }]);
+    moveCopies(h.db, h.actor, [{ copyId: h.copies.dune, locationId: shelf }]);
+    await patch({ locationId: room });
+
+    await expectSynced(h);
+    expect(copyRow(h, h.copies.dune)?.locationId).toBe(shelf);
+  });
+
+  test("of a copy deleted meanwhile is listed as not sent", async () => {
+    const { h, study } = await placed();
+    moveCopies(h.db, h.actor, [
+      { copyId: h.copies.letters, locationId: study },
+    ]);
+    await ok(
+      h.admin.api.books[":id"].copies[":copyId"].$delete({
+        param: { id: h.books.letters, copyId: h.copies.letters },
+      }),
+    );
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({
+        kind: "moveCopy",
+        place: ["Study"],
+        book: { id: h.books.letters, title: "Letters" },
+        error: { code: "not_found", message: "Copy not found" },
+      }),
+    ]);
+  });
+
+  test("to a place deleted meanwhile is listed as not sent, and the copy is back", async () => {
+    const { h, room, shelf } = await placed();
+    const box = await ok(
+      h.admin.api.locations.$post({ json: { name: "Box", parentId: room } }),
+    );
+    await pullInto(h.db, h.admin.api);
+    moveCopies(h.db, h.actor, [{ copyId: h.copies.dune, locationId: box.id }]);
+    const deleted = await h.admin.api.locations[":id"].$delete({
+      param: { id: box.id },
+      query: {},
+    });
+    expect(deleted.ok).toBe(true);
+
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([
+      expect.objectContaining({
+        kind: "moveCopy",
+        place: ["Living room", "Box"],
+        error: { code: "bad_request", message: "Unknown location" },
+      }),
+    ]);
+    expect(copyRow(h, h.copies.dune)?.locationId).toBe(shelf);
+  });
+
+  test("the phone knows is gone, or to such a place, is not queued", async () => {
+    const { h, study } = await placed();
+    for (const input of [
+      { copyId: "gone", locationId: study },
+      { copyId: h.copies.dune, locationId: "gone" },
+    ]) {
+      expect(() => moveCopies(h.db, h.actor, [input])).toThrow(
+        new LocalRefusal("not_found"),
+      );
+    }
+    expect(waitingCount(h.db)).toBe(0);
   });
 });

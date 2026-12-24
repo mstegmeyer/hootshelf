@@ -61,6 +61,8 @@ export default {
       setGoal: "Objetivo de lectura para {{year}} fijado",
       removeGoal: "Objetivo de lectura para {{year}} quitado",
       removeProgress: "Entrada del {{date}} quitada: {{place}}",
+      moveCopy: "Movido a {{place}}",
+      clearPlace: "Dejado “Sin ubicación”",
     },
     reasons: {
       copy_lent: "Mientras tanto, otra persona prestó este ejemplar.",
@@ -85,6 +87,7 @@ export default {
           "Alguien registró una página posterior a este número de páginas.",
         person: "Mientras tanto se eliminó a esta persona.",
         returnDate: "Ahora el préstamo empieza después de esta fecha.",
+        place: "Mientras tanto se eliminó esta ubicación.",
         other: "El servidor no aceptó los datos.",
       },
       other: "El servidor no lo aceptó ({{code}}).",
@@ -104,6 +107,8 @@ export default {
       "Esto quita de este dispositivo la biblioteca y los e-books descargados, junto con {{count}} libros de la lista “Por añadir”. Se perderán.",
     messageUnsentAndToAdd:
       "Esto quita de este dispositivo la biblioteca y los e-books descargados, junto con los cambios que no se han enviado ({{changes}}) y los libros de la lista “Por añadir” ({{toAdd}}). Se perderán.",
+    checks_one: "También se borrará la revisión abierta.",
+    checks_other: "También se borrarán las revisiones abiertas.",
   },
   expired: "Tu sesión ha expirado.",
   waitingMark: "Pendiente de enviar",

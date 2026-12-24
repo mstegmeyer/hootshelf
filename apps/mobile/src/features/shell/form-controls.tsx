@@ -170,12 +170,14 @@ export function RowButton({
 /** A button that is only its words in the accent colour. */
 export function TextButton({
   label,
+  accessibilityLabel = label,
   disabled = false,
   danger = false,
   color,
   onPress,
 }: {
   label: string;
+  accessibilityLabel?: string;
   disabled?: boolean;
   danger?: boolean;
   /** Where the app's own colours do not fit the ground, as over an open book. */
@@ -186,6 +188,7 @@ export function TextButton({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

@@ -27,7 +27,7 @@ export function waitingCount(db: LocalDb) {
 }
 
 /**
- * The read-throughs, progress entries and loans whose rows in the copy the
+ * The read-throughs, progress entries, loans and copies whose rows in the copy the
  * server has not confirmed: changes still waiting to be sent create or change
  * them, or a refused change did and no pull has brought the server's rows
  * since. A read-through counts when progress waits to be added to it.
@@ -37,6 +37,7 @@ export function waitingIds(db: LocalDb) {
     readings: new Set<string>(),
     progress: new Set<string>(),
     loans: new Set<string>(),
+    copies: new Set<string>(),
   };
   const pulled = new Set(
     db
@@ -81,6 +82,9 @@ export function waitingIds(db: LocalDb) {
         break;
       case "removeProgress":
         ids.readings.add(change.refs.readingId);
+        break;
+      case "moveCopy":
+        ids.copies.add(change.refs.copyId);
         break;
       default: {
         const unhandled: never = change;
@@ -146,7 +150,8 @@ type Attempt =
       note: string | null;
       /** A highlight's; null for a bookmark. */
       passage: string | null;
-    };
+    }
+  | { kind: "moveCopy"; place: string[] | null };
 
 /** A change the server refused, as the "Not sent" list shows it. */
 export type RefusedChange = Attempt & {
@@ -241,6 +246,8 @@ function attemptOf(change: Change): Attempt {
         note: change.refs.note,
         passage: change.refs.passage ?? null,
       };
+    case "moveCopy":
+      return { kind: "moveCopy", place: change.refs.place };
   }
 }
 

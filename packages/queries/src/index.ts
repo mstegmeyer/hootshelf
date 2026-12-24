@@ -1,6 +1,7 @@
 export { copyDetails, getBook } from "./detail.ts";
 export {
   coverUrls,
+  groupBy,
   type LibraryFilters,
   type LibrarySort,
   type LibrarySource,

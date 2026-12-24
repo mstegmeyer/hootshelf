@@ -161,6 +161,13 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="shelf-scan"
+              options={{
+                presentation: "fullScreenModal",
+                statusBarStyle: "light",
+              }}
+            />
+            <Stack.Screen
               name="read"
               options={{
                 presentation: "fullScreenModal",
@@ -229,6 +236,16 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen name="locations" options={screen} />
+            <Stack.Screen
+              name="shelf-check"
+              options={{
+                ...screen,
+                headerLargeTitle: false,
+                // The list's headings would stick behind a see-through one.
+                headerTransparent: false,
+              }}
+            />
+            <Stack.Screen name="start-check" options={changeSheet} />
             <Stack.Screen name="location" options={changeSheet} />
             <Stack.Screen name="delete-location" options={changeSheet} />
             <Stack.Screen name="move-location-books" options={changeSheet} />

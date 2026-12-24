@@ -374,3 +374,35 @@ markDelete
     "passage": null
   }
 }
+
+moveCopy
+{
+  "intent": {
+    "bookId": "<letters>",
+    "copyId": "<copy-letters>",
+    "locationId": "<shelf>"
+  },
+  "refs": {
+    "bookId": "<letters>",
+    "title": "Letters",
+    "copyId": "<copy-letters>",
+    "place": [
+      "Shelf A"
+    ]
+  }
+}
+
+moveCopy
+{
+  "intent": {
+    "bookId": "<momo>",
+    "copyId": "<copy-momo>",
+    "locationId": null
+  },
+  "refs": {
+    "bookId": "<momo>",
+    "title": "Momo",
+    "copyId": "<copy-momo>",
+    "place": null
+  }
+}
