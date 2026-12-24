@@ -21,11 +21,7 @@ export function UsersPage() {
 
   return (
     <>
-      <PageHeader
-        title={t("title")}
-        subtitle={t("subtitle")}
-        actions={<AddUserDialog />}
-      />
+      <PageHeader title={t("title")} actions={<AddUserDialog />} />
       {users.isError ? (
         <QueryError error={users.error} onRetry={() => void users.refetch()} />
       ) : (

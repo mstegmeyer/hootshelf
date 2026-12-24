@@ -137,7 +137,7 @@ export function AccountPage() {
   useDocumentTitle(t("title"));
   return (
     <>
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader title={t("title")} />
       <div className="flex max-w-2xl flex-col gap-5">
         <NameForm />
         <LanguageForm />

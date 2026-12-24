@@ -405,7 +405,6 @@ export function CataloguesPage() {
     <>
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         actions={
           <Button
             disabled={testMutation.isPending || query.isPending}

@@ -63,7 +63,6 @@ export function LocationsPage() {
     <>
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         actions={
           <AddLocationDialog
             trigger={<Button>{t("add")}</Button>}

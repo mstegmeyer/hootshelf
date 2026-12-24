@@ -1,7 +1,5 @@
 const catalogues = {
   title: "Book catalogues",
-  subtitle:
-    "Which book catalogues are asked, in what order, and whether they can be reached",
   demoNotice: "Catalogue settings cannot be changed in the demo.",
   test: "Test catalogues",
   testing: "Testing…",

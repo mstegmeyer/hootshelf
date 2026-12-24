@@ -2,8 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Buchkataloge",
-  subtitle:
-    "Welche Buchkataloge gefragt werden, in welcher Reihenfolge und ob sie erreichbar sind",
   demoNotice:
     "In der Demo können die Katalogeinstellungen nicht geändert werden.",
   test: "Kataloge testen",

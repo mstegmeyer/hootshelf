@@ -52,8 +52,7 @@ export default {
   toLibrary: "Zur Bibliothek",
   readingHistory: {
     title: "Leseverlauf importieren",
-    subtitle:
-      "Importiere Bücher, Daten, Bewertungen und Notizen aus Goodreads oder StoryGraph in deinen Leseverlauf",
+    subtitle: "Aus Goodreads oder StoryGraph",
     uploadTitle: "CSV-Export auswählen",
     uploadHint:
       "Lade eine aus Goodreads oder StoryGraph exportierte CSV-Datei hoch. Erst nach deiner Bestätigung in der Vorschau wird etwas gespeichert.",

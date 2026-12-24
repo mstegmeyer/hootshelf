@@ -2,8 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Catalogues de livres",
-  subtitle:
-    "Les catalogues de livres interrogés, leur ordre et leur disponibilité",
   demoNotice:
     "Dans la démo, les réglages des catalogues ne peuvent pas être modifiés.",
   test: "Tester les catalogues",

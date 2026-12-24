@@ -50,7 +50,6 @@ export function GenresPage() {
     <>
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         actions={<AddGenreDialog onCreated={setSelectedId} />}
       />
       {query.isError && (

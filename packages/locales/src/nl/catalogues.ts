@@ -2,8 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Boekencatalogi",
-  subtitle:
-    "Welke boekencatalogi worden geraadpleegd, in welke volgorde en of ze bereikbaar zijn",
   demoNotice:
     "In de demo kun je de instellingen van de catalogi niet wijzigen.",
   test: "Catalogi testen",

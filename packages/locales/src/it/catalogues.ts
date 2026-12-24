@@ -2,8 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Cataloghi di libri",
-  subtitle:
-    "Quali cataloghi di libri vengono consultati, in che ordine e se sono raggiungibili",
   demoNotice:
     "Nella demo non è possibile modificare le impostazioni dei cataloghi.",
   test: "Verifica cataloghi",

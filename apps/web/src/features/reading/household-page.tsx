@@ -236,10 +236,7 @@ export function HouseholdPage({
 
   return (
     <>
-      <PageHeader
-        title={t("household.title")}
-        subtitle={wishlists ? undefined : t("household.subtitle")}
-      />
+      <PageHeader title={t("household.title")} />
       <Segmented
         kind="switch"
         label={tWishlist("household.switchLabel")}

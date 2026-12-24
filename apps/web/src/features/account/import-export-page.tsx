@@ -17,10 +17,7 @@ export function ImportExportPage() {
   useDocumentTitle(title);
   return (
     <>
-      <PageHeader
-        title={title}
-        subtitle={t("settings:pages.importExport.description")}
-      />
+      <PageHeader title={title} />
       <div className="flex max-w-2xl flex-col gap-5">
         <Section
           title={t("readingImportTitle")}
