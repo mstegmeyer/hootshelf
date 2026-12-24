@@ -1,10 +1,11 @@
-import type { Chapter } from "@hootshelf/core";
+import { type Chapter, findQuote, type Quote } from "@hootshelf/core";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import {
   bookRangeOf,
   buildReadiumLocator,
   type FoliateTocItem,
   flattenToc,
+  normalizeHref,
   resolveStartLocation,
 } from "./locator";
 import {
@@ -12,12 +13,20 @@ import {
   type ReaderSettings,
   readerCss,
 } from "./settings";
+import { offsetsOf, rangeAt } from "./text-range";
 
 export type ReaderPlace = {
   locator: string;
   start: number;
   end: number;
   progression: number;
+  /** The chapter's file, its text and the part of it on the page. */
+  href: string;
+  text: string;
+  from: number;
+  to: number;
+  /** How much of the chapter the page shows, 0 to 1. */
+  size: number;
   /** False when opening and when the pages are only laid out again, such as for a new window size. */
   moved: boolean;
 };
@@ -25,7 +34,9 @@ export type ReaderPlace = {
 export type FoliateHandle = {
   goLeft(): void;
   goRight(): void;
-  goToHref(href: string): void;
+  goToHref(href: string): Promise<void>;
+  /** Goes to the passage in the chapter, or, when it has no text, to `progression` in it. */
+  goToPlace(href: string, quote: Quote, progression: number): Promise<void>;
   /** Asked for while the book is still loading, it goes there once it is open. */
   goToFraction(fraction: number): void;
 };
@@ -75,6 +86,7 @@ type RendererRelocateDetail = {
   index: number;
   fraction: number;
   size: number;
+  range?: Range;
 };
 
 type LoadDetail = {
@@ -151,8 +163,22 @@ export function FoliateEngine({
       goRight: () => {
         void viewRef.current?.goRight();
       },
-      goToHref: (href: string) => {
-        void viewRef.current?.goTo(href);
+      goToHref: async (href: string) => {
+        await viewRef.current?.goTo(href);
+      },
+      goToPlace: async (href: string, quote: Quote, progression: number) => {
+        const view = viewRef.current;
+        const index = view?.book?.sections.findIndex(
+          (section) => normalizeHref(section.id) === normalizeHref(href),
+        );
+        if (index === undefined || index === -1) return;
+        await view?.renderer?.goTo({
+          index,
+          anchor: (doc) => {
+            const at = findQuote(doc.body.textContent ?? "", quote);
+            return (at && rangeAt(doc, at.start, at.end)) ?? progression;
+          },
+        });
       },
       goToFraction: (fraction: number) => {
         if (openedRef.current) void viewRef.current?.goToFraction(fraction);
@@ -256,7 +282,13 @@ export function FoliateEngine({
             progression: range.progression,
             totalProgression: range.start,
           });
+          const shown = detail.range && offsetsOf(detail.range);
           latest.current.onRelocate({
+            href,
+            text: shown?.text ?? "",
+            from: shown?.from ?? 0,
+            to: shown?.to ?? 0,
+            size: detail.size ?? 0,
             locator,
             start: range.start,
             end: range.end,

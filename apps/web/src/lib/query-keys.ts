@@ -37,6 +37,11 @@ export const queryKeys = {
     info: (fileId: string) => ["files", "info", fileId] as const,
   },
 
+  marks: {
+    all: ["marks"] as const,
+    book: (bookId: string) => ["marks", bookId] as const,
+  },
+
   reading: {
     all: ["reading"] as const,
     book: (bookId: string) => ["reading", "book", bookId] as const,
@@ -119,6 +124,7 @@ export const invalidations = {
     queryKeys.genres.all,
     queryKeys.series.all,
     queryKeys.reading.all,
+    queryKeys.marks.all,
   ],
   /** A book was added, possibly with a borrowed loan, new contact or reading status. */
   bookAdded: [
@@ -144,6 +150,7 @@ export const invalidations = {
     queryKeys.reading.all,
     queryKeys.loans.all,
     queryKeys.statistics.all,
+    queryKeys.marks.all,
   ],
   /** A book's metadata was refreshed from the catalogues (including page count and genre). */
   bookMetadata: [
