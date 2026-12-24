@@ -3,7 +3,7 @@ import { expect, openBookAction, setupAdmin, test } from "../fixtures.ts";
 import { lendCopy } from "../loans.ts";
 import { dnbOnlyIsbn, unknownIsbn } from "../metadata-stub.ts";
 import { addProgress, setStatus, today } from "../reading.ts";
-import { toasts } from "../toast.ts";
+import { dismissToast, toasts } from "../toast.ts";
 
 test.describe("looking for a cover", () => {
   test("finds one and shows it on the page and in the library", async ({
@@ -180,6 +180,7 @@ test("removing the last copy says that the book stays when another was added sin
   );
   await expect(dialog).toBeHidden();
   await expect(remove).toHaveCount(1);
+  await dismissToast(page);
 
   // Now it stays in the reading history only.
   await remove.click();
