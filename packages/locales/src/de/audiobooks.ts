@@ -69,8 +69,6 @@ export default {
       "Die Dateien dieses Hörbuchs fehlen auf dem Server. Füge das Hörbuch auf seiner Buchseite noch einmal hinzu.",
     open: "Öffnen",
     startListening: "Anfangen zu hören",
-    listenAgain: "Noch einmal hören",
-    pickUp: "Wieder aufnehmen",
     justLooking: "Nur reinschauen",
     sleep: "Einschlaftimer",
     sleepPill: "Timer",
@@ -79,14 +77,6 @@ export default {
     sleepChapter: "Ende des Kapitels",
     sleepOn: "Stoppt in {{time}}",
     sleepOnChapter: "Stoppt am Ende des Kapitels",
-    question: {
-      start: "Hörst du dieses Buch?",
-      startText: "Dann trägt Hootshelf deinen Fortschritt beim Hören ein.",
-      again: "Dieses Buch noch einmal hören?",
-      pickUp: "Dieses Buch wieder aufnehmen?",
-      againText:
-        "Dann springt Hootshelf an den Anfang und trägt deinen Fortschritt beim Hören ein.",
-    },
   },
   car: {
     continue: "Weiterhören",

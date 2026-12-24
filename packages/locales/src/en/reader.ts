@@ -34,14 +34,6 @@ const reader = {
   margins: "Margins",
   marginOptions: { narrow: "Narrow", book: "As in the book", wide: "Wide" },
   position: "Position in the book",
-  question: {
-    start: "Are you reading this book?",
-    startText: "Hootshelf then logs your progress as you turn the pages.",
-    again: "Read this book again?",
-    pickUp: "Pick this book up again?",
-    againText:
-      "Hootshelf then goes to the beginning and logs your progress as you turn the pages.",
-  },
   startReading: "Start reading",
   readAgain: "Read again",
   justLooking: "Just looking",

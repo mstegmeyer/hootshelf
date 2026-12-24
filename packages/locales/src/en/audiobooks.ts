@@ -67,8 +67,6 @@ const audiobooks = {
       "The files of this audiobook are missing on the server. Add the audiobook again from its book page.",
     open: "Open",
     startListening: "Start listening",
-    listenAgain: "Listen again",
-    pickUp: "Pick up again",
     justLooking: "Just looking",
     sleep: "Sleep timer",
     sleepPill: "Sleep timer",
@@ -77,14 +75,6 @@ const audiobooks = {
     sleepChapter: "End of chapter",
     sleepOn: "Stops in {{time}}",
     sleepOnChapter: "Stops at the end of the chapter",
-    question: {
-      start: "Are you listening to this book?",
-      startText: "Hootshelf then logs your progress as you listen.",
-      again: "Listen to this book again?",
-      pickUp: "Pick this book up again?",
-      againText:
-        "Hootshelf then goes to the beginning and logs your progress as you listen.",
-    },
   },
   car: {
     continue: "Continue",

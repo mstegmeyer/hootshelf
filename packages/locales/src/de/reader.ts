@@ -36,14 +36,6 @@ export default {
   margins: "Ränder",
   marginOptions: { narrow: "Schmal", book: "Wie im Buch", wide: "Breit" },
   position: "Stelle im Buch",
-  question: {
-    start: "Liest du dieses Buch?",
-    startText: "Dann trägt Hootshelf deinen Fortschritt beim Umblättern ein.",
-    again: "Dieses Buch noch einmal lesen?",
-    pickUp: "Dieses Buch wieder aufnehmen?",
-    againText:
-      "Dann springt Hootshelf an den Anfang und trägt deinen Fortschritt beim Umblättern ein.",
-  },
   startReading: "Lesen beginnen",
   readAgain: "Noch einmal lesen",
   justLooking: "Nur reinschauen",

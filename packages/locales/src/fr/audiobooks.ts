@@ -69,8 +69,6 @@ export default {
       "Les fichiers de ce livre audio sont absents du serveur. Ajoutez à nouveau le livre audio depuis la page du livre.",
     open: "Ouvrir",
     startListening: "Commencer l’écoute",
-    listenAgain: "Réécouter",
-    pickUp: "Reprendre",
     justLooking: "Juste un coup d’œil",
     sleep: "Minuteur de veille",
     sleepPill: "Minuteur",
@@ -79,15 +77,6 @@ export default {
     sleepChapter: "Fin du chapitre",
     sleepOn: "Arrêt dans {{time}}",
     sleepOnChapter: "Arrêt à la fin du chapitre",
-    question: {
-      start: "Écoutez-vous ce livre ?",
-      startText:
-        "Hootshelf enregistre alors votre progression au fil de l’écoute.",
-      again: "Réécouter ce livre ?",
-      pickUp: "Reprendre ce livre ?",
-      againText:
-        "Hootshelf revient alors au début et enregistre votre progression au fil de l’écoute.",
-    },
   },
   car: {
     continue: "Continuer",

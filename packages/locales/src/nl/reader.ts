@@ -36,15 +36,6 @@ export default {
   margins: "Marges",
   marginOptions: { narrow: "Smal", book: "Origineel", wide: "Breed" },
   position: "Positie in het boek",
-  question: {
-    start: "Lees je dit boek?",
-    startText:
-      "Hootshelf houdt dan je voortgang bij terwijl je de pagina’s omslaat.",
-    again: "Dit boek opnieuw lezen?",
-    pickUp: "Dit boek weer oppakken?",
-    againText:
-      "Hootshelf gaat dan naar het begin en houdt je voortgang bij terwijl je de pagina’s omslaat.",
-  },
   startReading: "Beginnen met lezen",
   readAgain: "Opnieuw lezen",
   justLooking: "Alleen even kijken",
