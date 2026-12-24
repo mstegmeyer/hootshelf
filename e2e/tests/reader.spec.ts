@@ -377,6 +377,45 @@ test("opening a position saved through the API with a Readium locator", async ({
   await expect(progress).toHaveText("Page 1 of 100");
 });
 
+test("the footer names the page's chapter when chapters share a file", async ({
+  page,
+}) => {
+  await openEpub(page, "A Christmas Carol", {
+    chapters: [
+      {
+        href: "text/book.xhtml",
+        title: "About this edition",
+        body: `<h1>About this edition</h1>${paragraph("Front matter", 16)}
+          <h2 id="ghost">Marley's Ghost</h2>${paragraph("Ghost", 60)}
+          <h2 id="spirit">The First Spirit</h2>${paragraph("Spirit", 16)}`,
+        parts: [
+          { id: "ghost", title: "Marley's Ghost" },
+          { id: "spirit", title: "The First Spirit" },
+        ],
+      },
+    ],
+  });
+  const footer = page.getByRole("contentinfo");
+  await expect(footer).toContainText("About this edition");
+
+  const goTo = async (title: string) => {
+    await page.getByRole("button", { name: "Contents" }).click();
+    const contents = page.getByRole("dialog", { name: "Contents" });
+    await contents.getByRole("button", { name: title }).click();
+    await expect(contents).toBeHidden();
+  };
+  await goTo("The First Spirit");
+  await expect(footer).toContainText("The First Spirit");
+  await goTo("Marley's Ghost");
+  await expect(footer).toContainText("Marley's Ghost");
+
+  const progress = page.getByTestId("reader-progress");
+  const chapterStart = (await progress.textContent()) ?? "";
+  await page.keyboard.press("ArrowRight");
+  await expect(progress).not.toHaveText(chapterStart);
+  await expect(footer).toContainText("Marley's Ghost");
+});
+
 test("DRM-protected EPUBs do not offer a Read button", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, {

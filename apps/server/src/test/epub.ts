@@ -37,7 +37,13 @@ export function buildEpub(
     /** The chapter's body markup, inserted unescaped. */
     text?: string;
     /** Multi-chapter EPUB content with an EPUB 3 navigation document (TOC). */
-    chapters?: { href: string; title: string; body: string }[];
+    chapters?: {
+      href: string;
+      title: string;
+      body: string;
+      /** Contents entries below the chapter's own, each at an id in its body. */
+      parts?: { id: string; title: string }[];
+    }[];
     /** More files, each with an id that `spine` can name. */
     files?: { id: string; href: string; type: string; text: string }[];
     /** More spine entries: ids of `files`, or of no manifest item or file. */
@@ -131,7 +137,7 @@ ${options.cover ? `<item id="cover-img" href="images/cover.${coverExt}" media-ty
   const navFile: Zippable = options.chapters
     ? {
         "OEBPS/nav.xhtml": strToU8(
-          `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol>${chapters.map((ch) => `<li><a href="${ch.href}">${escapeXml(ch.title)}</a></li>`).join("")}</ol></nav></body></html>`,
+          `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol>${options.chapters.map((ch) => `<li><a href="${ch.href}">${escapeXml(ch.title)}</a>${ch.parts ? `<ol>${ch.parts.map((part) => `<li><a href="${ch.href}#${part.id}">${escapeXml(part.title)}</a></li>`).join("")}</ol>` : ""}</li>`).join("")}</ol></nav></body></html>`,
         ),
       }
     : {};

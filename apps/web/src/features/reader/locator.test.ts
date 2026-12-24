@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   bookRangeOf,
   buildReadiumLocator,
+  chapterIndexOf,
   flattenToc,
   normalizeHref,
   parseReadiumLocator,
@@ -173,4 +174,21 @@ describe("flattenToc", () => {
       },
     ]);
   });
+});
+
+test("finds foliate-js's contents entry among the chapters", () => {
+  const toc = [
+    { label: "Preface", href: "/OEBPS/book.xhtml" },
+    { label: " ", href: "OEBPS/book.xhtml#plate" },
+    { label: " Stave One ", href: "OEBPS/book.xhtml#one" },
+    { label: "Marley's Ghost", href: "OEBPS/book.xhtml#one" },
+  ];
+  const chapters = flattenToc(toc, ["OEBPS/book.xhtml"], [0, 1]);
+  expect(toc.map((entry) => chapterIndexOf(chapters, entry))).toEqual([
+    0,
+    null,
+    1,
+    2,
+  ]);
+  expect(chapterIndexOf(chapters, undefined)).toBe(null);
 });

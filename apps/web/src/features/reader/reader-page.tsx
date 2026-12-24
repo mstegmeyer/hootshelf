@@ -1,7 +1,6 @@
 import {
   type Chapter,
   certainChapterAt,
-  chapterAtFraction,
   type HighlightColour,
   highlightColours,
   highlightTints,
@@ -549,8 +548,7 @@ export function ReaderPage() {
         )
       : null;
 
-  const activeChapterIndex =
-    place !== null ? chapterAtFraction(chapters, place.start) : null;
+  const activeChapterIndex = place?.chapter ?? null;
   const activeChapter =
     activeChapterIndex !== null ? chapters[activeChapterIndex] : null;
 
