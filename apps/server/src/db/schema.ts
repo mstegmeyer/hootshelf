@@ -513,6 +513,41 @@ export const readingGoal = sqliteTable(
   ],
 );
 
+/** The link that shows a person's wishlist without signing in; none while switched off. */
+export const wishlistLink = sqliteTable(
+  "wishlist_link",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // Kept readable, unlike an app password: its owner copies the link again.
+    token: text("token").notNull(),
+    createdAt: timestamp("created_at"),
+  },
+  (t) => [uniqueIndex("wishlist_link_token_idx").on(t.token)],
+);
+
+/**
+ * Somebody is going to give the wished book. It shows only while the book is on
+ * the wishlist, and nothing about it ever reaches the book's wisher.
+ */
+export const wishMark = sqliteTable(
+  "wish_mark",
+  {
+    readingId: text("reading_id")
+      .primaryKey()
+      .references(() => reading.id, { onDelete: "cascade" }),
+    // Made by the client that marked, which can so take its mark back.
+    markId: text("mark_id").notNull(),
+    // Set for a household member, to show them their own mark on any device.
+    memberId: text("member_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at"),
+  },
+  (t) => [index("wish_mark_member_id_idx").on(t.memberId)],
+);
+
 /** App passwords for HTTP Basic authentication on OPDS feeds; phones never get it. */
 export const appPassword = sqliteTable(
   "app_password",
