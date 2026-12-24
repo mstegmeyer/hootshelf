@@ -68,7 +68,7 @@ export function LibraryScreen() {
 function LibraryGrid() {
   const styles = useThemed(themedStyles);
   const colors = useColors();
-  const { t } = useTranslation(["library", "common"]);
+  const { t } = useTranslation(["library", "common", "books"]);
   const user = useSession().user;
   const query = useLibraryQuery();
   const { items, total } = useLocalData((db) =>
@@ -163,11 +163,33 @@ function LibraryGrid() {
         >
           {hasSortOrFilters(query) && <Toolbar.Badge style={styles.dot} />}
         </Toolbar.Button>
-        <Toolbar.Button
-          icon="plus"
-          accessibilityLabel={t("common:nav.addBook")}
-          onPress={() => router.push("/scan")}
-        />
+        <Toolbar.Menu icon="plus" accessibilityLabel={t("common:nav.addBook")}>
+          <Toolbar.MenuAction
+            icon="barcode.viewfinder"
+            onPress={() => router.push("/scan")}
+          >
+            {t("books:add.menu.scan")}
+          </Toolbar.MenuAction>
+          <Toolbar.MenuAction
+            icon="magnifyingglass"
+            disabled={!reachable}
+            onPress={() => router.push("/add-book")}
+          >
+            {t("books:add.menu.search")}
+          </Toolbar.MenuAction>
+          <Toolbar.MenuAction
+            icon="square.and.arrow.up"
+            disabled={!reachable}
+            onPress={() =>
+              router.push({
+                pathname: "/add-book",
+                params: { tab: "upload" },
+              })
+            }
+          >
+            {t("books:add.menu.upload")}
+          </Toolbar.MenuAction>
+        </Toolbar.Menu>
       </Toolbar>
       <FlashList
         data={items}

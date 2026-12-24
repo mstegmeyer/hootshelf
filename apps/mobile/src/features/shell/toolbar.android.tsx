@@ -14,6 +14,8 @@ import { type MenuItem, presentMenu } from "./action-menu-host.android.tsx";
 /** The Material symbols for the SF Symbols the screens name. */
 const symbols: Record<string, AndroidSymbol> = {
   plus: "add",
+  magnifyingglass: "search",
+  "square.and.arrow.up": "upload",
   "line.3.horizontal.decrease": "filter_list",
   "person.crop.circle": "account_circle",
   "wifi.slash": "wifi_off",
@@ -164,7 +166,7 @@ function Menu({
       {symbol && (
         <SymbolView
           name={{ android: symbol }}
-          size={28}
+          size={symbol === "account_circle" ? 28 : 24}
           tintColor={colors.accent}
         />
       )}
