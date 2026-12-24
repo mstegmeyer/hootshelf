@@ -413,3 +413,27 @@ describe("seriesName on add and edit", () => {
     expect((await call("/series")).body.items).toHaveLength(1);
   });
 });
+
+describe("starting to read a book while adding it", () => {
+  it("gives it the status reading, also a wanted one", async () => {
+    const { add, reading } = await setup();
+    const added = await add({
+      title: "Momo",
+      wantToRead: true,
+      startedOn: "2020-05-01",
+    });
+    expect(added.status).toBe(201);
+    expect(await reading(added.body.id)).toBe("reading");
+  });
+
+  it("creates nothing for a day in the future", async () => {
+    const { add, call } = await setup();
+    const refused = await add({
+      title: "Momo",
+      copy: {},
+      startedOn: "2999-01-01",
+    });
+    expect(refused.body.error.code).toBe("day_in_future");
+    expect((await call("/books", "GET")).body.items ?? []).toEqual([]);
+  });
+});
