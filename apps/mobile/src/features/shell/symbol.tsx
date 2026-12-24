@@ -34,6 +34,7 @@ const androidSymbols = {
   timer: "timer",
   "exclamationmark.triangle.fill": "warning",
   target: "track_changes",
+  "square.and.arrow.up": "share",
 } as const satisfies Record<string, AndroidSymbol>;
 
 export type SymbolName = keyof typeof androidSymbols;

@@ -1,14 +1,18 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { listWanted, type ReadingItem } from "../../data/reading.ts";
-import { themed, useThemed } from "../../use-colors.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
+import { PlatformSymbol } from "../shell/symbol.tsx";
+import { useSyncState } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
+import { useWishlistLink } from "../wishlist/queries.ts";
 import { openBook } from "./open-book.ts";
 
 // The screen's margin and the web's grid: columns at least as wide as a
@@ -99,33 +103,54 @@ export function WantSection({ reach }: { reach: "within" | "wishlist" }) {
   const { columns } = useColumns();
   const [expanded, setExpanded] = useState(false);
   const key = reach === "within" ? "want" : "wishlist";
+  const { t: tWishlist } = useTranslation("wishlist");
+  const colors = useColors();
+  const { wishlistSharing } = useSyncState();
+  const { data: link } = useWishlistLink({
+    enabled: reach === "wishlist" && total === 0,
+  });
+  // An empty list is still shared while a link to it is on.
+  const shareButton = reach === "wishlist" &&
+    wishlistSharing &&
+    (total > 0 || link?.token) && (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push("/share-wishlist")}
+        style={({ pressed }) => [styles.share, pressed && styles.pressed]}
+      >
+        <PlatformSymbol
+          name="square.and.arrow.up"
+          size={16}
+          color={colors.accent}
+          contain
+        />
+        <Text style={styles.toggleText}>{tWishlist("share")}</Text>
+      </Pressable>
+    );
+  const count = (
+    <View style={styles.aside}>
+      <Text style={styles.total}>{t(`${key}.total`, { count: total })}</Text>
+      {total > columns && (
+        <>
+          <Text style={styles.total}>·</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            onPress={() => setExpanded(!expanded)}
+            style={styles.toggle}
+          >
+            <Text style={styles.toggleText}>
+              {expanded ? t("showLess") : t("showAll")}
+            </Text>
+          </Pressable>
+        </>
+      )}
+    </View>
+  );
 
   return (
-    <Section
-      title={t(`${key}.title`)}
-      aside={
-        <View style={styles.aside}>
-          <Text style={styles.total}>
-            {t(`${key}.total`, { count: total })}
-          </Text>
-          {total > columns && (
-            <>
-              <Text style={styles.total}>·</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded }}
-                onPress={() => setExpanded(!expanded)}
-                style={styles.toggle}
-              >
-                <Text style={styles.toggleText}>
-                  {expanded ? t("showLess") : t("showAll")}
-                </Text>
-              </Pressable>
-            </>
-          )}
-        </View>
-      }
-    >
+    <Section title={t(`${key}.title`)} aside={shareButton || count}>
+      {shareButton && count}
       {total === 0 ? (
         <Text style={styles.empty}>{t(`${key}.empty`)}</Text>
       ) : (
@@ -156,6 +181,12 @@ const themedStyles = themed((colors) =>
     total: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     aside: { flexDirection: "row", alignItems: "center", gap: 6 },
     toggle: { minHeight: 44, justifyContent: "center" },
+    share: {
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
     toggleText: { fontSize: 14, fontWeight: "600", color: colors.accent },
     empty: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   }),
