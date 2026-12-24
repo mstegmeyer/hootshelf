@@ -36,3 +36,30 @@ lately.
 A book on your wishlist links to a page on stegmeyer.dev with links to several
 bookshops; purchases through some of them earn the developer a commission.
 `BUY_LINK=off` removes the link (see [Configuration](Configuration.md)).
+
+## Sharing your wishlist
+
+"Share wishlist" on the Reading page creates a link to your wishlist that works
+without signing in. Send it to whoever wants to give you a book.
+
+A visitor sees your name and, for each book, the cover, title, authors and,
+unless `BUY_LINK=off`, the buy link. Nothing else about your household. The
+page asks search engines not to list it.
+
+With "I'll get this one", a visitor marks a book, so that nobody buys it twice.
+Everybody else then sees it as taken. No name is asked for, and anybody with the
+link can make a book available again. You are told that books can be taken, but
+never which ones: Hootshelf leaves it out for you, also when you open your own
+link signed in. Opened signed out, the link shows you what anybody sees.
+
+"Make a new link" ends the old one, and "Switch off link" ends sharing. Taken
+books stay taken.
+
+The link works only where your server can be reached. For people outside your
+home network, it has to be reachable from the internet, for example through a
+[reverse proxy](Reverse-Proxy.md). If it is not, "Copy as text" ("Send as text"
+in the apps) gives you the list to paste into a message.
+
+Household members need no link: the Household page has a "Wishlists" view with
+the others' wishlists, where they can mark books too. The marks are the same as
+on the shared page.

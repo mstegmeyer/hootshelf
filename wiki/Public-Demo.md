@@ -14,6 +14,9 @@ when the demo resets.
 | `ben@example.com`  | member | `hootshelf` |
 | `theo@example.com` | member | `hootshelf` |
 
+The demo accounts can share their wishlists, so anybody can open such a link
+until the next reset.
+
 The demo accounts cannot be locked out: their password, address and role are
 fixed. Uploads are capped at 20 MB per file and 1 GB for the data, e-book and
 audiobook folders together.

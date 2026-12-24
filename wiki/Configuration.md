@@ -28,7 +28,7 @@ services:
 | `BASE_URL`            | unset                                    | Public `http://` or `https://` address, such as `https://books.example.net`. Set it behind an HTTPS reverse proxy; then only that address is accepted and cookies are secure. |
 | `TRUSTED_ORIGINS`     | unset                                    | Comma-separated extra `http://` or `https://` origins accepted alongside `BASE_URL`, e.g. for households reaching the server over both LAN and an external proxy              |
 | `TRUST_PROXY`         | `off`                                    | Reverse-proxy hops to trust for `X-Forwarded-For`: `off`/`false`/`0` (ignore it), `on`/`true`/`1` (1 hop), or a positive integer `N` (`N` hops from the right)                |
-| `BUY_LINK`            | `on`                                     | Whether wishlist books show a buy link (`on`/`true`/`1` or `off`/`false`/`0`)                                                                                                 |
+| `BUY_LINK`            | `on`                                     | Whether wishlist books show a buy link, also on a shared wishlist (`on`/`true`/`1` or `off`/`false`/`0`)                                                                      |
 | `DEMO`                | `off`                                    | Turns the instance into a [public demo](Public-Demo.md) that empties itself on every start                                                                                    |
 
 Boolean settings (`BUY_LINK`, `DEMO`) accept `on`/`true`/`1` and `off`/`false`/`0` (case-insensitive) and refuse other values on startup.
