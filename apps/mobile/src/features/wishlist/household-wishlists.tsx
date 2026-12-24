@@ -275,7 +275,10 @@ function WishCard({
   );
 }
 
+// With large text a chip is wider than its card unless it may shrink and wrap.
 const chip = {
+  flexShrink: 1,
+  maxWidth: "100%",
   paddingHorizontal: 12,
   paddingVertical: 3,
   borderRadius: 12,
@@ -344,6 +347,7 @@ const themedStyles = themed((colors) =>
     chipBox: { ...chip, flexDirection: "row", alignItems: "center", gap: 6 },
     mine: { backgroundColor: colors.accentTint },
     mineText: {
+      flexShrink: 1,
       fontSize: 13,
       lineHeight: 18,
       fontWeight: "600",
