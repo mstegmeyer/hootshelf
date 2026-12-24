@@ -16,6 +16,7 @@ test("starts with the defaults", () => {
     typeface: "book",
     lineSpacing: "book",
     margins: "book",
+    highlightColour: "yellow",
   });
 });
 test("keeps what was chosen", () => {
@@ -30,6 +31,7 @@ test("keeps what was chosen", () => {
     typeface: "book",
     lineSpacing: "widest",
     margins: "narrow",
+    highlightColour: "yellow",
   });
 });
 test("rounds and limits the text size", () => {
@@ -57,6 +59,7 @@ test("falls back per field on stored values it does not know", () => {
     typeface: "literata",
     lineSpacing: "book",
     margins: "wide",
+    highlightColour: "yellow",
   });
   db.update(setting).set({ value: "not json" }).run();
   expect(readerSettings(db)).toEqual(defaultReaderSettings);

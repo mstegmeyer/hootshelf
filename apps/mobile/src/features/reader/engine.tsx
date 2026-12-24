@@ -6,13 +6,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { StyleSheet } from "react-native";
+import { PixelRatio, StyleSheet } from "react-native";
 import {
   type Locator,
   ReadiumView,
   type ReadiumViewRef,
   type SearchPage,
 } from "react-native-readium";
+import { blend, edgeAt, highlightIdOf } from "../../data/highlights.ts";
 import {
   mapContents,
   type PositionMark,
@@ -26,9 +27,15 @@ import {
   reopensAtPlace,
 } from "../../data/restore.ts";
 import { hitMarks } from "../../data/search-mark.ts";
+import { usePaneWidth } from "../shell/pane-width.tsx";
 import { arrivedAt, relaidOut, startAnchor } from "./anchor.ts";
 import type { EngineProps, HitPage, Look, Target } from "./engine-types.ts";
-import { onCenterTap, onPage, onVisibleRange } from "./reader-support";
+import {
+  onCenterTap,
+  onPage,
+  onSelection,
+  onVisibleRange,
+} from "./reader-support";
 
 function parseLocator(json: string): Locator | null {
   try {
@@ -62,6 +69,8 @@ function preferencesFor(look: Look) {
     ...(look.margins !== "book" && { pageMargins: pageMargins[look.margins] }),
   };
 }
+
+const rightToLeft = ["ar", "fa", "he", "ur", "yi"];
 
 const noHits: HitPage = {
   hits: [],
@@ -101,7 +110,9 @@ function hitPage(page: SearchPage | undefined): HitPage {
  * without a position label, lets only the left and right edges turn pages,
  * sends middle taps and the visible range to `modules/reader-support`, adds
  * Literata, and gives the generated iOS view default props, without which React
- * Native 0.88 asserts in debug builds.
+ * Native 0.88 asserts in debug builds. For highlights it draws them behind the
+ * text and keeps the system's selection actions beside the given ones, which
+ * arrive through `modules/reader-support` with their place in the chapter.
  */
 export function ReaderEngine(props: EngineProps) {
   const view = useRef<ReadiumViewRef>(null);
@@ -129,10 +140,22 @@ export function ReaderEngine(props: EngineProps) {
   const current = useRef(0);
   const reopened = useRef(false);
   const preferences = useMemo(() => preferencesFor(props.look), [props.look]);
+  const drawn = props.highlights?.decorations;
   const decorations = useMemo(
-    () => hitMarks(props.hit ? parseLocator(props.hit) : null, props.look.mark),
-    [props.hit, props.look.mark],
+    () => [
+      ...(drawn ?? []),
+      ...hitMarks(
+        props.hit ? parseLocator(props.hit) : null,
+        // The patch draws decorations opaque, so the mark is mixed here.
+        blend(props.look.mark, props.look.page, 0.3),
+      ),
+    ],
+    [drawn, props.hit, props.look.mark, props.look.page],
   );
+  // Once per mount: Readium takes the menu's entries when the book opens.
+  const [selectionActions] = useState(() => props.highlights?.actions ?? []);
+  const width = usePaneWidth();
+  const leftToRight = useRef(true);
   const anchor = useRef(startAnchor<Locator>());
   const { textSize, typeface, lineSpacing, margins, columns } = props.look;
   const layout = `${textSize}|${typeface}|${lineSpacing}|${margins}|${columns}`;
@@ -153,7 +176,11 @@ export function ReaderEngine(props: EngineProps) {
       latest.current.onVisibleRange(range),
     );
     const pages = onPage((page) => latest.current.onPage?.(page));
+    const selections = onSelection((selection) =>
+      latest.current.highlights?.onSelection(selection),
+    );
     return () => {
+      selections.remove();
       pages.remove();
       taps.remove();
       ranges.remove();
@@ -230,8 +257,6 @@ export function ReaderEngine(props: EngineProps) {
     [goTo],
   );
 
-  // Without `selectionActions`, which would replace the platform's own selection
-  // menu (with Look Up on iOS).
   return (
     <ReadiumView
       key={mounts}
@@ -240,7 +265,24 @@ export function ReaderEngine(props: EngineProps) {
       file={file}
       preferences={preferences}
       decorations={decorations}
+      selectionActions={selectionActions}
+      onDecorationActivated={({ decoration, group, point }) => {
+        if (group !== "highlights") return;
+        // Android reports pixels.
+        const scale = process.env.EXPO_OS === "android" ? PixelRatio.get() : 1;
+        // A tap on a highlight near an edge turns the page, as beside it.
+        const edge = point && edgeAt(point.x / scale, width);
+        if (!edge) {
+          latest.current.highlights?.onTap(highlightIdOf(decoration.id));
+        } else if ((edge === "right") === leftToRight.current) {
+          view.current?.goForward();
+        } else {
+          view.current?.goBackward();
+        }
+      }}
       onPublicationReady={(publication) => {
+        const language = publication.metadata.language?.[0]?.slice(0, 2);
+        leftToRight.current = !rightToLeft.includes(language ?? "");
         positions.current = publication.positions;
         marks.current = publication.positions.map((position) => ({
           href: position.href,

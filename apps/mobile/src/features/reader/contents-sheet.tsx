@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
+import type { Mark } from "../../data/marks.ts";
 import { chapterAt, pageAt } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
@@ -17,7 +18,7 @@ import { useNotice } from "../marks/notice.ts";
 import { RemovedLine } from "../marks/removed-line.tsx";
 import { draftOf, saveMark, useMarks } from "../marks/use-marks.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
-import { useSyncState } from "../sync/refresh.ts";
+import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { useReaderLook } from "./look.ts";
 import {
   hideReaderControls,
@@ -36,6 +37,21 @@ export function ContentsSheet() {
   const all = useMarks(session?.bookId ?? "");
   const [chosen, setChosen] = useState<"contents" | "bookmarks">("contents");
   const { notice, show } = useNotice();
+  const reachable = useServerReachable();
+  const [removed, setRemoved] = useState("");
+  const onRemoved = (mark: Mark) => {
+    const message =
+      mark.kind !== "highlight"
+        ? t("marks:removed")
+        : !reachable && mark.shared
+          ? t("marks:highlightRemovedOffline")
+          : t("marks:highlightRemoved");
+    setRemoved(message);
+    show(message, {
+      label: t("marks:undo"),
+      onPress: () => saveMark(draftOf(mark)),
+    });
+  };
   if (!session) return null;
   const { chapters, place, pageCount } = session;
   const current = place ? chapterAt(chapters, place.fraction) : null;
@@ -65,7 +81,7 @@ export function ContentsSheet() {
       />
       {!tabs && (
         <Text style={[styles.heading, { color: palette.ink }]}>
-          {tab === "contents" ? t("contents") : t("marks:bookmarks")}
+          {tab === "contents" ? t("contents") : t("marks:saved")}
         </Text>
       )}
       {tabs && (
@@ -74,7 +90,7 @@ export function ContentsSheet() {
             label={t("contents")}
             options={[
               { value: "contents", label: t("contents") },
-              { value: "bookmarks", label: t("marks:bookmarks") },
+              { value: "bookmarks", label: t("marks:saved") },
             ]}
             value={tab}
             onChange={setChosen}
@@ -86,6 +102,7 @@ export function ContentsSheet() {
       {notice && (
         <RemovedLine
           notice={notice}
+          message={removed}
           ink={palette.ink}
           accent={palette.accent}
         />
@@ -103,12 +120,7 @@ export function ContentsSheet() {
                 jumpInReader({ locator: mark.locator });
                 leave();
               }}
-              onRemoved={(mark) =>
-                show(t("marks:removed"), {
-                  label: t("marks:undo"),
-                  onPress: () => saveMark(draftOf(mark)),
-                })
-              }
+              onRemoved={onRemoved}
             />
           )}
         </ScrollView>

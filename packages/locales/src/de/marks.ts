@@ -53,6 +53,7 @@ export default {
   shareOfflineOff:
     "Gilt, sobald dieses Telefon wieder online ist. Bis dahin sehen andere es noch.",
   shareOfflineOn: "Andere sehen es, sobald dieses Telefon wieder online ist.",
+  shareSelection: "Teilen",
   noteField: "Notiz hinzufügen",
   removeHighlight: "Markierung entfernen",
   highlightRemoved: "Markierung entfernt",

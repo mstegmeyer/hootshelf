@@ -33,6 +33,7 @@ import { ReaderEngine } from "./engine.tsx";
 import type { EngineHandle, Look } from "./engine-types.ts";
 import { FinishOffer } from "./finish-offer.tsx";
 import { ReaderFooter } from "./footer.tsx";
+import { useReaderHighlights } from "./highlights.tsx";
 import { useReaderLook } from "./look.ts";
 import { PdfEngine, pdfCanSearch } from "./pdf-engine";
 import {
@@ -183,6 +184,7 @@ export function ReaderScreen() {
   }, []);
 
   const bookmark = useReaderBookmark(session, format);
+  const highlights = useReaderHighlights(session, { theme, ink });
 
   // A bookmark chosen on the book's page: the reader opens where reading was
   // and goes there, which leaves the way back.
@@ -257,6 +259,7 @@ export function ReaderScreen() {
           onVisibleRange={(range) =>
             updateReaderSession({ range, atEnd: isAtEnd(range) })
           }
+          highlights={highlights.engine}
           onCenterTap={() => {
             if (!screenReader.current) {
               updateReaderSession({ controlsShown: !controls.current });
@@ -327,6 +330,9 @@ export function ReaderScreen() {
         <CapsuleRow session={session}>
           {bookmark.notice && (
             <Capsule {...bookmark.notice} palette={palette} />
+          )}
+          {highlights.notice && (
+            <Capsule {...highlights.notice} palette={palette} />
           )}
           <BackTo session={session} palette={palette} />
           <FinishOffer palette={palette} />

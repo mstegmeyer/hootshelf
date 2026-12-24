@@ -130,6 +130,11 @@ export default function RootLayout() {
             <Stack.Screen name="finish-date" options={changeSheet} />
             <Stack.Screen name="review-note" options={changeSheet} />
             <Stack.Screen name="mark-note" options={changeSheet} />
+            <Stack.Screen name="highlight" options={changeSheet} />
+            <Stack.Screen
+              name="shared-highlights"
+              options={{ ...modal, contentStyle: surface }}
+            />
             <Stack.Screen
               name="book-marks"
               options={{ ...modal, contentStyle: surface }}

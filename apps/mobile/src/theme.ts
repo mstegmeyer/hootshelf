@@ -137,4 +137,9 @@ export const coverCloths = [
  */
 export const fonts = {
   title: "Literata-SemiBold",
+  /** A book's own words. Android names an asset font by its file. */
+  passage:
+    process.env.EXPO_OS === "android"
+      ? "Literata_400Regular"
+      : "Literata-Regular",
 };

@@ -1,4 +1,4 @@
-import { clock } from "@hootshelf/core";
+import { clock, excerpt } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -150,7 +150,10 @@ function ChangeCard({
     : t("notSent.madeOn", { date: format.dateTime(change.queuedAt) });
   const title = change.book
     ? change.kind === "markPut" || change.kind === "markDelete"
-      ? t("marks:notSent", { title: change.book.title })
+      ? t(
+          change.passage === null ? "marks:notSent" : "marks:notSentHighlight",
+          { title: change.book.title },
+        )
       : change.book.title
     : change.kind === "goal"
       ? t("statistics:goal.dialogTitle", { year: change.year })
@@ -230,6 +233,12 @@ function attempt(
   switch (change.kind) {
     case "markPut":
     case "markDelete": {
+      if (change.passage !== null) {
+        const passage = `"${excerpt(change.passage)}"`;
+        return change.kind === "markPut"
+          ? passage
+          : `${t("marks:removeHighlight")} · ${passage}`;
+      }
       const place =
         change.time !== null
           ? clock(change.time)

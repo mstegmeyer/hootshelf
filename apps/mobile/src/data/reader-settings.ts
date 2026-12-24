@@ -1,3 +1,4 @@
+import { type HighlightColour, highlightColours } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import { type LocalDb, setting } from "./schema.ts";
 import { dataChanged } from "./version.ts";
@@ -12,6 +13,8 @@ export type ReaderSettings = {
   typeface: Typeface;
   lineSpacing: LineSpacing;
   margins: Margins;
+  /** The colour chosen last, which the selection menu takes. */
+  highlightColour: HighlightColour;
 };
 
 export const textSizes = { min: 0.8, max: 2, step: 0.1 } as const;
@@ -21,6 +24,7 @@ export const defaultReaderSettings: ReaderSettings = {
   typeface: "book",
   lineSpacing: "book",
   margins: "book",
+  highlightColour: "yellow",
 };
 
 const READER = "reader";
@@ -52,6 +56,9 @@ function normalize(stored: Record<string, unknown>): ReaderSettings {
     margins:
       marginOptions.find((known) => known === margins) ??
       defaultReaderSettings.margins,
+    highlightColour:
+      highlightColours.find((known) => known === stored.highlightColour) ??
+      defaultReaderSettings.highlightColour,
   };
 }
 

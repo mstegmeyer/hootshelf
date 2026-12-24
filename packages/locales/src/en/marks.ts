@@ -49,6 +49,7 @@ const marks = {
   shareOfflineOff:
     "Takes effect when this phone is online again. Until then others still see it.",
   shareOfflineOn: "Others see it once this phone is online again.",
+  shareSelection: "Share",
   noteField: "Add a note",
   removeHighlight: "Remove highlight",
   highlightRemoved: "Highlight removed",

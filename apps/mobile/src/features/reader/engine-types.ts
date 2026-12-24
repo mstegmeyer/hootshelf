@@ -1,11 +1,16 @@
 import type { Ref } from "react";
+import type { highlightDecorations } from "../../data/highlights.ts";
 import type { Chapter } from "../../data/pages.ts";
 import type {
   LineSpacing,
   Margins,
   Typeface,
 } from "../../data/reader-settings.ts";
-import type { ShownText, VisibleRange } from "./reader-support";
+import type {
+  ReaderSelection,
+  ShownText,
+  VisibleRange,
+} from "./reader-support";
 import type { Hit, HitPage } from "./search-store.ts";
 
 export type { Hit, HitPage };
@@ -66,5 +71,13 @@ export type EngineProps = {
   /** The text of the page shown (EPUB). */
   onPage?(page: ShownText): void;
   onCenterTap(): void;
+  /** The highlights to draw, and what they offer (EPUB). */
+  highlights?: {
+    decorations: ReturnType<typeof highlightDecorations>;
+    /** The selection menu's own entries; empty leaves the platform's menu. */
+    actions: { id: string; label: string }[];
+    onSelection(selection: ReaderSelection): void;
+    onTap(id: string): void;
+  };
   onError(): void;
 };

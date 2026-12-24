@@ -28,7 +28,7 @@ export function useReaderBookmark(
   const { t } = useTranslation("marks");
   const offered = useSyncState().marks;
   const marks = useMarks(session?.bookId ?? "").filter(
-    (mark) => mark.format === format,
+    (mark) => mark.format === format && mark.kind === "bookmark",
   );
   const { notice, show } = useNotice();
   const place = session?.place ?? null;
