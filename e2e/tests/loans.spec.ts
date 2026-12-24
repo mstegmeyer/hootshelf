@@ -606,19 +606,26 @@ test("an overdue due date is never cut off on the phone, in German", async ({
   );
 });
 
-/** Whether the scroll box around each table of the page scrolls sideways. */
-const tablesScrollSideways = (page: Page) =>
+/** How many loan actions reach beyond the window or a box that scrolls. */
+const clippedActions = (page: Page) =>
   page
-    .getByRole("table")
-    .evaluateAll((tables) =>
-      tables.map(
-        (table) =>
-          (table.parentElement?.scrollWidth ?? 0) >
-          (table.parentElement?.clientWidth ?? 0),
-      ),
+    .getByRole("button", {
+      name: /as returned|zurückgegeben|rendu|devuelto|restituito|teruggebracht|More for|Mehr zu|Options pour|Opciones de|Altre azioni|Meer voor/,
+    })
+    .evaluateAll(
+      (buttons) =>
+        buttons.filter((button) => {
+          const { left, right } = button.getBoundingClientRect();
+          const box = button.closest("table")?.parentElement;
+          return (
+            left < 0 ||
+            right > document.documentElement.clientWidth ||
+            (box ? box.scrollWidth > box.clientWidth : false)
+          );
+        }).length,
     );
 
-test("the loans tables fit without scrolling sideways", async ({
+test("loan actions are never clipped or scrolled out of view", async ({
   page,
   isMobile,
 }) => {
@@ -636,7 +643,14 @@ test("the loans tables fit without scrolling sideways", async ({
       authors: [author ?? ""],
       copy: { locationId: shelf.id, format: "hardcover" },
     });
-    await lendCopy(page, book.copies[0]?.id ?? "", { name: `${author} Jr.` });
+    // An overdue due date is the widest thing a table holds.
+    await lendCopy(
+      page,
+      book.copies[0]?.id ?? "",
+      { name: `${author} Jr.` },
+      await daysAgo(page, 400),
+      await daysAgo(page, 80),
+    );
   }
   await createBook(page, {
     title: "Klara and the Sun",
@@ -664,15 +678,17 @@ test("the loans tables fit without scrolling sideways", async ({
 
   for (const language of ["en", "de", "fr", "es", "it", "nl"]) {
     await page.evaluate((l) => localStorage.setItem("language", l), language);
-    for (const width of [1024, 1280, 1440]) {
+    for (const width of [1024, 1100, 1280, 1440]) {
       await page.setViewportSize({ width, height: 720 });
       await page.reload();
-      await expect(page.getByRole("table")).toHaveCount(3);
+      await expect(
+        page.getByRole("link", { name: "Invisible Cities" }),
+      ).toBeVisible();
+      await expect(page.getByRole("link", { name: "Momo" })).toBeVisible();
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
-      expect(
-        await tablesScrollSideways(page),
-        `${language} at ${width} px`,
-      ).toEqual([false, false, false]);
+      // Rows where a table does not fit, tables where it does.
+      await expect(page.getByRole("table")).toHaveCount(width < 1280 ? 0 : 3);
+      expect(await clippedActions(page), `${language} at ${width} px`).toBe(0);
     }
   }
 });

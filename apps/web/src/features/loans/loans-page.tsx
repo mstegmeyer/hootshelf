@@ -86,10 +86,9 @@ export function LoansPage() {
       />
 
       <div className="flex flex-wrap items-start gap-3 md:gap-8">
-        {/* The tables' basis is wide enough for the lent table in English
-            and German, so the People card wraps below them until there is
-            room beside them (from about 1330 px). */}
-        <div className="flex min-w-0 flex-[999_1_720px] flex-col gap-3 md:gap-8">
+        {/* The basis is the width from which the tables show, so the People
+            card wraps below them until there is room beside them. */}
+        <div className="flex min-w-0 flex-[999_1_832px] flex-col gap-3 md:gap-8">
           <Section list="lent" title={t("sections.lent")} query={lent} />
           <Section
             list="borrowed"
@@ -159,7 +158,7 @@ function Section({
   return (
     <section
       aria-labelledby={headingId}
-      className={cn("flex flex-col gap-2 md:gap-3", className)}
+      className={cn("@container flex flex-col gap-2 md:gap-3", className)}
     >
       <div className="flex items-center justify-between gap-3">
         <h2
@@ -275,7 +274,15 @@ function BookTitle({ loan, className }: { loan: Loan; className?: string }) {
   );
 }
 
-function MarkReturned({ loan, className }: { loan: Loan; className: string }) {
+function MarkReturned({
+  loan,
+  label,
+  className,
+}: {
+  loan: Loan;
+  label: string;
+  className: string;
+}) {
   const { t } = useTranslation("loans");
   const text = useLoanText();
   return (
@@ -290,16 +297,17 @@ function MarkReturned({ loan, className }: { loan: Loan; className: string }) {
           aria-label={t("returnedFor", { title: loan.book.title })}
           className={cn("whitespace-nowrap", className)}
         >
-          <span className="lg:hidden">{t("returnedShort")}</span>
-          <span className="hidden lg:inline">{t("markReturned")}</span>
+          {label}
         </Button>
       }
     />
   );
 }
 
-// Narrower gaps between the columns than at the table's edges keep the lent
-// table within its column at desktop widths.
+// The lists are tables from 832 px of their own width, which the lent table
+// needs in German and Dutch, and rows below that.
+// Narrower gaps between the columns than at the table's edges keep that width
+// small.
 const cell = "px-3 py-2.5 first:pl-4 last:pr-4";
 const th = cn(
   cell,
@@ -313,7 +321,7 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
   if (loans.length === 0) return null;
 
   return (
-    <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface lg:block">
+    <div className="@min-[832px]:block hidden overflow-x-auto rounded-xl border border-border bg-surface">
       <table
         className={cn(
           "w-full border-collapse text-sm leading-5",
@@ -395,7 +403,11 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
               <td className={td}>
                 <div className="flex items-center justify-end gap-1">
                   {list !== "returned" && (
-                    <MarkReturned loan={loan} className="h-9 px-3.5" />
+                    <MarkReturned
+                      loan={loan}
+                      label={t("markReturned")}
+                      className="h-9 px-3.5"
+                    />
                   )}
                   <LoanMenu loan={loan} />
                 </div>
@@ -437,7 +449,7 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
     );
 
   return (
-    <ul className="rounded-xl border border-border bg-surface lg:hidden">
+    <ul className="@min-[832px]:hidden rounded-xl border border-border bg-surface">
       {loans.map((loan) => (
         <li
           key={loan.id}
@@ -456,7 +468,11 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
             )}
           </div>
           {list !== "returned" && (
-            <MarkReturned loan={loan} className="h-11 rounded-[10px] px-3" />
+            <MarkReturned
+              loan={loan}
+              label={t("returnedShort")}
+              className="h-11 rounded-[10px] px-3"
+            />
           )}
           <LoanMenu loan={loan} />
         </li>
