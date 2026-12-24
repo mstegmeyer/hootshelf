@@ -24,7 +24,7 @@ The screenshots show a made-up household, the same one as the
 
 ## Where to start
 
-- Try it first in the [public demo](https://hootshelf-demo.stegmeyer.dev).
+- Try it first in the [public demo](https://demo.hootshelf.com).
 - Run your own: [Installation](Installation.md), then
   [Configuration](Configuration.md).
 - Add the people you live with: [Household members](Household-Members.md).

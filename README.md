@@ -5,7 +5,7 @@ library shared by everyone who lives with you: which books you own and where
 they stand, who borrowed what, and what each of you is reading.
 
 <p align="center">
-  <a href="https://hootshelf-demo.stegmeyer.dev"><b>Try the demo</b></a> ·
+  <a href="https://demo.hootshelf.com"><b>Try the demo</b></a> ·
   <a href="https://github.com/mstegmeyer/hootshelf/wiki"><b>Documentation</b></a> ·
   <a href="https://github.com/mstegmeyer/hootshelf/releases/latest"><b>Latest release</b></a>
 </p>
