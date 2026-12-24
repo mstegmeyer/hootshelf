@@ -48,11 +48,121 @@ import support from "./en/support.ts";
 import uploads from "./en/uploads.ts";
 import users from "./en/users.ts";
 import wishlist from "./en/wishlist.ts";
+import esAccount from "./es/account.ts";
+import esAudiobooks from "./es/audiobooks.ts";
+import esAuth from "./es/auth.ts";
+import esBooks from "./es/books.ts";
+import esCatalogues from "./es/catalogues.ts";
+import esCommon from "./es/common.ts";
+import esContacts from "./es/contacts.ts";
+import esDemo from "./es/demo.ts";
+import esExport from "./es/export.ts";
+import esGenres from "./es/genres.ts";
+import esImports from "./es/imports.ts";
+import esLibrary from "./es/library.ts";
+import esLoans from "./es/loans.ts";
+import esLocations from "./es/locations.ts";
+import esMarks from "./es/marks.ts";
+import esOnboarding from "./es/onboarding.ts";
+import esReader from "./es/reader.ts";
+import esReading from "./es/reading.ts";
+import esSeries from "./es/series.ts";
+import esSettings from "./es/settings.ts";
+import esStatistics from "./es/statistics.ts";
+import esSupport from "./es/support.ts";
+import esUploads from "./es/uploads.ts";
+import esUsers from "./es/users.ts";
+import esWishlist from "./es/wishlist.ts";
+import frAccount from "./fr/account.ts";
+import frAudiobooks from "./fr/audiobooks.ts";
+import frAuth from "./fr/auth.ts";
+import frBooks from "./fr/books.ts";
+import frCatalogues from "./fr/catalogues.ts";
+import frCommon from "./fr/common.ts";
+import frContacts from "./fr/contacts.ts";
+import frDemo from "./fr/demo.ts";
+import frExport from "./fr/export.ts";
+import frGenres from "./fr/genres.ts";
+import frImports from "./fr/imports.ts";
+import frLibrary from "./fr/library.ts";
+import frLoans from "./fr/loans.ts";
+import frLocations from "./fr/locations.ts";
+import frMarks from "./fr/marks.ts";
+import frOnboarding from "./fr/onboarding.ts";
+import frReader from "./fr/reader.ts";
+import frReading from "./fr/reading.ts";
+import frSeries from "./fr/series.ts";
+import frSettings from "./fr/settings.ts";
+import frStatistics from "./fr/statistics.ts";
+import frSupport from "./fr/support.ts";
+import frUploads from "./fr/uploads.ts";
+import frUsers from "./fr/users.ts";
+import frWishlist from "./fr/wishlist.ts";
+import itAccount from "./it/account.ts";
+import itAudiobooks from "./it/audiobooks.ts";
+import itAuth from "./it/auth.ts";
+import itBooks from "./it/books.ts";
+import itCatalogues from "./it/catalogues.ts";
+import itCommon from "./it/common.ts";
+import itContacts from "./it/contacts.ts";
+import itDemo from "./it/demo.ts";
+import itExport from "./it/export.ts";
+import itGenres from "./it/genres.ts";
+import itImports from "./it/imports.ts";
+import itLibrary from "./it/library.ts";
+import itLoans from "./it/loans.ts";
+import itLocations from "./it/locations.ts";
+import itMarks from "./it/marks.ts";
+import itOnboarding from "./it/onboarding.ts";
+import itReader from "./it/reader.ts";
+import itReading from "./it/reading.ts";
+import itSeries from "./it/series.ts";
+import itSettings from "./it/settings.ts";
+import itStatistics from "./it/statistics.ts";
+import itSupport from "./it/support.ts";
+import itUploads from "./it/uploads.ts";
+import itUsers from "./it/users.ts";
+import itWishlist from "./it/wishlist.ts";
+import nlAccount from "./nl/account.ts";
+import nlAudiobooks from "./nl/audiobooks.ts";
+import nlAuth from "./nl/auth.ts";
+import nlBooks from "./nl/books.ts";
+import nlCatalogues from "./nl/catalogues.ts";
+import nlCommon from "./nl/common.ts";
+import nlContacts from "./nl/contacts.ts";
+import nlDemo from "./nl/demo.ts";
+import nlExport from "./nl/export.ts";
+import nlGenres from "./nl/genres.ts";
+import nlImports from "./nl/imports.ts";
+import nlLibrary from "./nl/library.ts";
+import nlLoans from "./nl/loans.ts";
+import nlLocations from "./nl/locations.ts";
+import nlMarks from "./nl/marks.ts";
+import nlOnboarding from "./nl/onboarding.ts";
+import nlReader from "./nl/reader.ts";
+import nlReading from "./nl/reading.ts";
+import nlSeries from "./nl/series.ts";
+import nlSettings from "./nl/settings.ts";
+import nlStatistics from "./nl/statistics.ts";
+import nlSupport from "./nl/support.ts";
+import nlUploads from "./nl/uploads.ts";
+import nlUsers from "./nl/users.ts";
+import nlWishlist from "./nl/wishlist.ts";
 
 export type { Namespaces, Translation } from "./types.ts";
 
-export const languages = { en: "English", de: "Deutsch" } as const;
+export const languages = {
+  en: "English",
+  de: "Deutsch",
+  fr: "Français",
+  es: "Español",
+  it: "Italiano",
+  nl: "Nederlands",
+} as const;
 export type Language = keyof typeof languages;
+
+export const isLanguage = (code: string | null): code is Language =>
+  code !== null && Object.hasOwn(languages, code);
 
 export const resources = {
   en: {
@@ -108,5 +218,113 @@ export const resources = {
     uploads: deUploads,
     users: deUsers,
     wishlist: deWishlist,
+  },
+  fr: {
+    account: frAccount,
+    audiobooks: frAudiobooks,
+    auth: frAuth,
+    books: frBooks,
+    catalogues: frCatalogues,
+    common: frCommon,
+    contacts: frContacts,
+    demo: frDemo,
+    export: frExport,
+    genres: frGenres,
+    imports: frImports,
+    library: frLibrary,
+    loans: frLoans,
+    locations: frLocations,
+    marks: frMarks,
+    onboarding: frOnboarding,
+    reader: frReader,
+    reading: frReading,
+    series: frSeries,
+    settings: frSettings,
+    statistics: frStatistics,
+    support: frSupport,
+    uploads: frUploads,
+    users: frUsers,
+    wishlist: frWishlist,
+  },
+  es: {
+    account: esAccount,
+    audiobooks: esAudiobooks,
+    auth: esAuth,
+    books: esBooks,
+    catalogues: esCatalogues,
+    common: esCommon,
+    contacts: esContacts,
+    demo: esDemo,
+    export: esExport,
+    genres: esGenres,
+    imports: esImports,
+    library: esLibrary,
+    loans: esLoans,
+    locations: esLocations,
+    marks: esMarks,
+    onboarding: esOnboarding,
+    reader: esReader,
+    reading: esReading,
+    series: esSeries,
+    settings: esSettings,
+    statistics: esStatistics,
+    support: esSupport,
+    uploads: esUploads,
+    users: esUsers,
+    wishlist: esWishlist,
+  },
+  it: {
+    account: itAccount,
+    audiobooks: itAudiobooks,
+    auth: itAuth,
+    books: itBooks,
+    catalogues: itCatalogues,
+    common: itCommon,
+    contacts: itContacts,
+    demo: itDemo,
+    export: itExport,
+    genres: itGenres,
+    imports: itImports,
+    library: itLibrary,
+    loans: itLoans,
+    locations: itLocations,
+    marks: itMarks,
+    onboarding: itOnboarding,
+    reader: itReader,
+    reading: itReading,
+    series: itSeries,
+    settings: itSettings,
+    statistics: itStatistics,
+    support: itSupport,
+    uploads: itUploads,
+    users: itUsers,
+    wishlist: itWishlist,
+  },
+  nl: {
+    account: nlAccount,
+    audiobooks: nlAudiobooks,
+    auth: nlAuth,
+    books: nlBooks,
+    catalogues: nlCatalogues,
+    common: nlCommon,
+    contacts: nlContacts,
+    demo: nlDemo,
+    export: nlExport,
+    genres: nlGenres,
+    imports: nlImports,
+    library: nlLibrary,
+    loans: nlLoans,
+    locations: nlLocations,
+    marks: nlMarks,
+    onboarding: nlOnboarding,
+    reader: nlReader,
+    reading: nlReading,
+    series: nlSeries,
+    settings: nlSettings,
+    statistics: nlStatistics,
+    support: nlSupport,
+    uploads: nlUploads,
+    users: nlUsers,
+    wishlist: nlWishlist,
   },
 };

@@ -1,5 +1,6 @@
 import { readdirSync } from "node:fs";
 import { commonLanguages } from "@hootshelf/core";
+import i18next from "i18next";
 import { describe, expect, it } from "vitest";
 import { type Language, languages, resources } from "./index.ts";
 import { resources as webResources } from "./web.ts";
@@ -188,6 +189,29 @@ describe("translation integrity", () => {
           `${language}: ${code}`,
         ).toBeGreaterThan(0);
       }
+    },
+  );
+
+  it.each(languageCodes)(
+    "counts a million, for which some languages have a form of their own, in %s",
+    async (lng) => {
+      const i18n = i18next.createInstance();
+      await i18n.init({ lng, fallbackLng: "en", resources });
+      expect(i18n.t("library:books", { count: 1_000_000 })).toBe(
+        resources[lng].library.books_other.replace("{{count}}", "1000000"),
+      );
+    },
+  );
+
+  it.each(["fr", "es"] as const)(
+    "keeps spaced punctuation on the line of its word in %s",
+    (language) => {
+      const breaking = [
+        ...flattenStrings(resources[language] as TranslationTree),
+      ]
+        .filter(([, text]) => / [?!:;%»]|« /.test(text))
+        .map(([key]) => key);
+      expect(breaking).toEqual([]);
     },
   );
 

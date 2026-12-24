@@ -1,10 +1,7 @@
-import { type Language, languages, resources } from "@hootshelf/locales";
+import { isLanguage, resources } from "@hootshelf/locales";
 import { getLocales } from "expo-localization";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-
-const isLanguage = (code: string | null): code is Language =>
-  code !== null && Object.hasOwn(languages, code);
 
 // The first of the phone's preferred languages the app has, as iOS itself
 // picks the language of the app's system texts.
