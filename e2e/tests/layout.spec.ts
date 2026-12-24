@@ -72,6 +72,28 @@ test("a long unbroken title does not make pages scroll sideways", async ({
   if (isMobile) await expectNoSidewaysScroll(page);
 });
 
+test("the user list shows full names in German", async ({ page }) => {
+  await setupAdmin(page);
+  await createMember(page, {
+    name: "Katharina",
+    email: "katharina@example.com",
+    password: "password123",
+  });
+  await page.goto("/settings/users");
+  await openAccountMenu(page);
+  await page.getByRole("menuitemradio", { name: "Deutsch" }).click();
+  await expect(
+    page.getByRole("button", { name: "Passwort zurücksetzen" }),
+  ).toBeVisible();
+
+  const name = page.getByRole("listitem").getByText("Katharina", {
+    exact: true,
+  });
+  expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+});
+
 test.describe("at tablet width (768 px)", () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 

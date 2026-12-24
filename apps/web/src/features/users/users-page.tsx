@@ -36,7 +36,7 @@ export function UsersPage() {
                 key={user.id}
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 border-border border-t px-4 py-3 first:border-t-0"
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 grow basis-48">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-semibold text-sm">
                       {user.name}
