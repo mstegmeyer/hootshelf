@@ -2,7 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Compte",
-  subtitle: "Votre nom et votre mot de passe",
+  subtitle: "Votre nom, votre langue et votre mot de passe",
   serverTitle: "Serveur",
   serverIntro:
     "Modifiez l’adresse si votre serveur a changé d’hôte ou de port. Pour utiliser un autre serveur, déconnectez-vous.",
@@ -13,6 +13,11 @@ export default {
     "Cette adresse ne correspond pas à votre serveur actuel, ou votre session a expiré. Déconnectez-vous pour utiliser un autre serveur.",
   nameTitle: "Nom",
   nameSaved: "Votre nom a été modifié.",
+  languageTitle: "Langue",
+  languageIntro:
+    "Elle s’applique dans tous les navigateurs où vous vous connectez. L’application mobile utilise la langue du téléphone.",
+  languageDemo:
+    "Dans la démo, elle ne s’applique que dans ce navigateur, jusqu’à votre déconnexion.",
   passwordTitle: "Mot de passe",
   passwordIntro:
     "Si vous changez de mot de passe, vos autres appareils seront déconnectés.",

@@ -7,7 +7,7 @@ const settings = {
   pages: {
     account: {
       title: "Account",
-      description: "Name and password",
+      description: "Name, language and password",
     },
     apps: {
       title: "Apps & e-readers",

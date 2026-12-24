@@ -17,6 +17,7 @@ export default {
   account: {
     menu: "Cuenta: {{name}}",
     language: "Idioma",
+    languageAuto: "Automático (navegador)",
     appearance: "Apariencia",
     appearanceAuto: "Automática",
     appearanceLight: "Clara",

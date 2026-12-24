@@ -3,7 +3,7 @@ import { createBook, importAudiobook } from "../catalogue.ts";
 import {
   createMember,
   expect,
-  openAccountMenu,
+  setLanguage,
   setupAdmin,
   test,
 } from "../fixtures.ts";
@@ -79,9 +79,8 @@ test("the user list shows full names in German", async ({ page }) => {
     email: "katharina@example.com",
     password: "password123",
   });
+  await setLanguage(page, "de");
   await page.goto("/settings/users");
-  await openAccountMenu(page);
-  await page.getByRole("menuitemradio", { name: "Deutsch" }).click();
   await expect(
     page.getByRole("button", { name: "Passwort zurücksetzen" }),
   ).toBeVisible();
@@ -97,17 +96,16 @@ test("the user list shows full names in German", async ({ page }) => {
 test.describe("at tablet width (768 px)", () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 
-  for (const language of ["English", "Deutsch"] as const) {
+  for (const [language, code] of [
+    ["English", "en"],
+    ["Deutsch", "de"],
+  ] as const) {
     test(`nothing is cut or overflows in ${language}`, async ({
       page,
       audiobookDir,
     }) => {
       await setupAdmin(page);
-      if (language !== "English") {
-        await page.goto("/library");
-        await openAccountMenu(page);
-        await page.getByRole("menuitemradio", { name: language }).click();
-      }
+      await setLanguage(page, code);
 
       const lena = await createContact(page, "Lena Kowalski-Brandenburg");
       const today = await daysAgo(page, 0);

@@ -17,6 +17,7 @@ export default {
   account: {
     menu: "Konto: {{name}}",
     language: "Sprache",
+    languageAuto: "Automatisch (wie im Browser)",
     appearance: "Darstellung",
     appearanceAuto: "Automatisch",
     appearanceLight: "Hell",

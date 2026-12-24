@@ -48,6 +48,12 @@ export default {
   removeText:
     "{{name}} non potrà più accedere e la sua cronologia di lettura verrà eliminata. I libri e le copie che ha aggiunto restano nella biblioteca. L’operazione non si può annullare.",
   removeSubmit: "Rimuovi utente",
+  defaultLanguage: {
+    title: "Lingua dei nuovi utenti",
+    intro:
+      "Chi aggiungi inizia con questa lingua e può cambiarla in “Impostazioni” > “Account”. Gli utenti esistenti mantengono la loro.",
+    demo: "Nella demo non si può modificare.",
+  },
   loadMore: "Carica altri",
   menu: "Altre azioni per {{name}}",
   done: "Fine",

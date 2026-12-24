@@ -168,6 +168,14 @@ export async function createMember(
   return member;
 }
 
+/** Sets the signed-in user's language; the next page load shows it. */
+export async function setLanguage(page: Page, language: string | null) {
+  const res = await page.request.put("/api/v1/account/language", {
+    data: { language },
+  });
+  expect(res.status()).toBe(200);
+}
+
 export async function openAccountMenu(page: Page) {
   await page.getByRole("button", { name: /^(Account|Konto):/ }).click();
 }

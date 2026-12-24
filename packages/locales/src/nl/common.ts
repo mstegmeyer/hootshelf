@@ -17,6 +17,7 @@ export default {
   account: {
     menu: "Account: {{name}}",
     language: "Taal",
+    languageAuto: "Automatisch (zoals de browser)",
     appearance: "Weergave",
     appearanceAuto: "Automatisch",
     appearanceLight: "Licht",

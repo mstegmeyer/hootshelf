@@ -41,10 +41,12 @@ test("the document title follows the interface language", async ({ page }) => {
   await page.goto("/library");
   await expect(page).toHaveTitle("Library · Hootshelf");
 
-  await openAccountMenu(page);
-  await page.getByRole("menuitemradio", { name: "Deutsch" }).click();
-  await expect(page).toHaveTitle("Bibliothek · Hootshelf");
+  await page.goto("/settings/account");
+  await page
+    .getByRole("combobox", { name: "Language" })
+    .selectOption("Deutsch");
+  await expect(page).toHaveTitle("Konto · Hootshelf");
 
-  await page.reload();
+  await page.goto("/library");
   await expect(page).toHaveTitle("Bibliothek · Hootshelf");
 });

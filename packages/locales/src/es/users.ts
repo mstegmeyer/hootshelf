@@ -48,6 +48,12 @@ export default {
   removeText:
     "{{name}} ya no podrá iniciar sesión y se eliminará su historial de lectura. Los libros y ejemplares que añadió siguen en la biblioteca. Esto no se puede deshacer.",
   removeSubmit: "Quitar usuario",
+  defaultLanguage: {
+    title: "Idioma de los usuarios nuevos",
+    intro:
+      "Las personas que añadas empiezan con este idioma y pueden cambiarlo en “Ajustes” > “Cuenta”. Los usuarios actuales conservan el suyo.",
+    demo: "Esto no se puede cambiar en la demo.",
+  },
   loadMore: "Cargar más",
   menu: "Opciones de {{name}}",
   done: "Listo",

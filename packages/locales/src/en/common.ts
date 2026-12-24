@@ -15,6 +15,7 @@ const common = {
   account: {
     menu: "Account: {{name}}",
     language: "Language",
+    languageAuto: "Automatic (as in the browser)",
     appearance: "Appearance",
     appearanceAuto: "Automatic",
     appearanceLight: "Light",

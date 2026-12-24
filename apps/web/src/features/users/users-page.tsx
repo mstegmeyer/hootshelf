@@ -7,6 +7,7 @@ import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
 import { AddUserDialog } from "./add-user-dialog";
+import { DefaultLanguage } from "./default-language";
 import { usersQuery } from "./queries";
 import { ResetPasswordDialog } from "./reset-password-dialog";
 import { UserMenu } from "./user-actions";
@@ -64,6 +65,9 @@ export function UsersPage() {
       <LoadMore list={users} className="mx-auto mt-4 flex">
         {t("loadMore")}
       </LoadMore>
+      <div className="mt-6">
+        <DefaultLanguage />
+      </div>
     </>
   );
 }

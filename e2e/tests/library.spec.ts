@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { createBook, createCopy, createLocation } from "../catalogue.ts";
-import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
+import { expect, setLanguage, setupAdmin, test } from "../fixtures.ts";
 import { setStatus } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
@@ -188,9 +188,8 @@ test("the header counts the books shown of the whole while searching", async ({
 
 test("the German search placeholder fits its field", async ({ page }) => {
   await setupAdmin(page);
+  await setLanguage(page, "de");
   await page.goto("/library");
-  await openAccountMenu(page);
-  await page.getByRole("menuitemradio", { name: "Deutsch" }).click();
 
   const search = page.getByRole("searchbox", {
     name: "Bibliothek durchsuchen",

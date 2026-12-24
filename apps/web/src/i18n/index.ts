@@ -1,31 +1,28 @@
-import { languages, resources } from "@hootshelf/locales/web";
+import { resources } from "@hootshelf/locales/web";
 import i18n from "i18next";
-import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
+import { languageFor } from "./language";
 
-export { type Language, languages } from "@hootshelf/locales/web";
+export { isLanguage, type Language, languages } from "@hootshelf/locales/web";
 
-i18n
-  .use(LanguageDetector)
-  .use(initReactI18next)
-  .init({
-    resources,
-    supportedLngs: Object.keys(languages),
-    nonExplicitSupportedLngs: true,
-    fallbackLng: "en",
-    defaultNS: "common",
-    interpolation: { escapeValue: false },
-    detection: {
-      order: ["localStorage", "navigator"],
-      lookupLocalStorage: "language",
-      caches: ["localStorage"],
-    },
-  });
+i18n.use(initReactI18next).init({
+  resources,
+  lng: languageFor(null),
+  fallbackLng: "en",
+  defaultNS: "common",
+  interpolation: { escapeValue: false },
+});
 
 const syncDocumentLanguage = (language: string) => {
   document.documentElement.lang = language;
 };
 syncDocumentLanguage(i18n.resolvedLanguage ?? "en");
 i18n.on("languageChanged", syncDocumentLanguage);
+
+/** Switches to the language of an account, or of the browser for null. */
+export async function showLanguage(account: string | null) {
+  const language = languageFor(account);
+  if (language !== i18n.resolvedLanguage) await i18n.changeLanguage(language);
+}
 
 export default i18n;
