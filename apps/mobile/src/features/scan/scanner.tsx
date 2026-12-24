@@ -14,13 +14,13 @@ import { PlatformSymbol } from "../shell/symbol.tsx";
 const goneAfter = 1500;
 
 function useBarcodeReader(onCode: (code: string) => void) {
-  const last = useRef({ code: "", seenAt: 0 });
+  // By code, since a shop's sticker may be in view beside the ISBN.
+  const seenAt = useRef(new Map<string, number>());
   return ({ data }: BarcodeScanningResult) => {
     const now = Date.now();
-    if (data !== last.current.code || now - last.current.seenAt > goneAfter) {
-      onCode(data);
-    }
-    last.current = { code: data, seenAt: now };
+    const before = seenAt.current.get(data) ?? 0;
+    seenAt.current.set(data, now);
+    if (now - before > goneAfter) onCode(data);
   };
 }
 
