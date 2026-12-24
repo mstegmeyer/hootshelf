@@ -49,7 +49,10 @@ test("bookmarking a page in the browser and finding it again", async ({
   const remove = page.getByRole("button", { name: "Remove bookmark" });
   await expect(remove).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Add note" }).click();
-  await page.getByLabel("Your note").fill("Look this up");
+  // Typed, not filled: the field has to hold the cursor by itself.
+  const note = page.getByLabel("Your note");
+  await expect(note).toBeFocused();
+  await page.keyboard.type("Look this up");
   await page.getByRole("button", { name: "Save" }).click();
 
   // It stays after a reload, and only on its page.
@@ -86,10 +89,12 @@ test("bookmarking a page in the browser and finding it again", async ({
   await page.goto(`/books/${book.id}`);
   await expect(page.getByText("1 bookmark", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Show" }).click();
-  await page
-    .getByRole("dialog", { name: "Your bookmarks" })
-    .getByRole("button", { name: /Look this up/ })
-    .click();
+  const yours = page.getByRole("dialog", { name: "Your bookmarks" });
+  await yours.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Edit note" }).click();
+  await expect(note).toBeFocused();
+  await page.keyboard.press("Escape");
+  await yours.getByRole("button", { name: /Look this up/ }).click();
   await expect(progress(page)).toHaveText(marked);
   expect(later).not.toBe(marked);
 });
