@@ -29,11 +29,14 @@ export function SheetContent({
   subtitle,
   children,
   footer,
+  ink,
 }: {
   title: string;
   subtitle?: string;
   children: ReactNode;
   footer: ReactNode;
+  /** The title's colour over a ground that is not the app's, as the reader's. */
+  ink?: string;
 }) {
   const styles = useThemed(themedStyles);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -70,7 +73,10 @@ export function SheetContent({
       keyboardDismissMode="interactive"
     >
       <View style={styles.heading}>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text
+          style={[styles.title, ink !== undefined && { color: ink }]}
+          accessibilityRole="header"
+        >
           {title}
         </Text>
         {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
