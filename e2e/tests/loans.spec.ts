@@ -662,7 +662,7 @@ test("the loans tables fit without scrolling sideways", async ({
     return;
   }
 
-  for (const language of ["en", "de"]) {
+  for (const language of ["en", "de", "fr", "es", "it", "nl"]) {
     await page.evaluate((l) => localStorage.setItem("language", l), language);
     for (const width of [1024, 1280, 1440]) {
       await page.setViewportSize({ width, height: 720 });
