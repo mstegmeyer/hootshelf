@@ -458,7 +458,7 @@ function Details({
   ].filter(Boolean);
 
   return (
-    <View style={styles.details}>
+    <View style={[styles.details, open && styles.detailsOpen]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
@@ -780,11 +780,14 @@ const themedStyles = themed((colors) =>
       borderColor: colors.border,
       paddingBottom: 1,
     },
+    detailsOpen: { paddingBottom: 12 },
     detailsHeading: {
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
       minHeight: 48,
+      // The turned chevron reaches past its box, and so past the rows' edge.
+      paddingRight: 3,
     },
     pressed: { opacity: 0.5 },
     detailsTitle: {
