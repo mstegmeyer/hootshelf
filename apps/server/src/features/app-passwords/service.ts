@@ -14,6 +14,9 @@ export type AppPasswordSummary = {
   name: string;
   createdAt: number;
   lastUsedAt: number | null;
+  /** False for a password from before KOReader could sync. */
+  syncs: boolean;
+  unknownBookAt: number | null;
 };
 
 const hashSecret = (secret: string) =>
@@ -26,19 +29,53 @@ function matchesHash(secret: string, storedHex: string): boolean {
   return timingSafeEqual(actual, expected);
 }
 
-/** Lists a user's app passwords, newest first. Never returns the hash. */
+// Without the look-alikes l, o, 0 and 1; 32 of them, so a byte masks to one
+// without bias: 100 bits.
+const secretAlphabet = "abcdefghijkmnpqrstuvwxyz23456789";
+const secretLength = 20;
+
+const newSecret = () =>
+  [...randomBytes(secretLength)]
+    .map((byte) => secretAlphabet[byte & 31])
+    .join("");
+
+const md5 = (text: string) => createHash("md5").update(text).digest("hex");
+
+/**
+ * KOReader sends only the MD5 of what was typed, so the spellings a password
+ * is accepted in are fixed when it is made: bare, and in the groups of four it
+ * is shown in.
+ */
+const keyHashes = (secret: string) =>
+  [secret, secret.match(/.{1,4}/g)?.join(" ") ?? secret]
+    .map((spelling) => hashSecret(md5(spelling)))
+    .join(" ");
+
+const summary = {
+  id: appPassword.id,
+  name: appPassword.name,
+  createdAt: appPassword.createdAt,
+  lastUsedAt: appPassword.lastUsedAt,
+  keyHashes: appPassword.keyHashes,
+  unknownBookAt: appPassword.unknownBookAt,
+};
+
+const toSummary = ({
+  keyHashes,
+  ...row
+}: Omit<AppPasswordSummary, "syncs"> & {
+  keyHashes: string | null;
+}): AppPasswordSummary => ({ ...row, syncs: keyHashes !== null });
+
+/** Lists a user's app passwords, newest first. Never returns a hash. */
 export function listAppPasswords(db: Db, userId: string): AppPasswordSummary[] {
   return db
-    .select({
-      id: appPassword.id,
-      name: appPassword.name,
-      createdAt: appPassword.createdAt,
-      lastUsedAt: appPassword.lastUsedAt,
-    })
+    .select(summary)
     .from(appPassword)
     .where(eq(appPassword.userId, userId))
     .orderBy(desc(appPassword.createdAt), desc(appPassword.id))
-    .all();
+    .all()
+    .map(toSummary);
 }
 
 /** Creates an app password and returns the plaintext secret once. */
@@ -50,23 +87,19 @@ export function createAppPassword(
   name: string,
 ): { appPassword: AppPasswordSummary; secret: string } {
   assertChangeable(demo, accountUser.email);
-  const secret = randomBytes(24).toString("base64url");
+  const secret = newSecret();
   const created = db
     .insert(appPassword)
     .values({
       userId: accountUser.id,
       name,
       hash: hashSecret(secret),
+      keyHashes: keyHashes(secret),
       createdAt: clock.now(),
     })
-    .returning({
-      id: appPassword.id,
-      name: appPassword.name,
-      createdAt: appPassword.createdAt,
-      lastUsedAt: appPassword.lastUsedAt,
-    })
+    .returning(summary)
     .get();
-  return { appPassword: created, secret };
+  return { appPassword: toSummary(created), secret };
 }
 
 /** Revokes an app password owned by the user. */
@@ -89,9 +122,42 @@ export function revokeAppPassword(
 /** `lastUsedAt` is rewritten only when the stored time is this old. */
 const lastUsedGraceMs = 60_000;
 
+/** The user with this address who may sign in, and their app passwords. */
+function findSigningIn(db: Db, email: string) {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return null;
+  const found = db.select().from(user).where(eq(user.email, normalized)).get();
+  if (!found || found.banned) return null;
+  const passwords = db
+    .select()
+    .from(appPassword)
+    .where(eq(appPassword.userId, found.id))
+    .all();
+  return { user: found, passwords };
+}
+
+/** Covers and files are requested in bursts: a recent time is not rewritten. */
+function touch(
+  db: Db,
+  clock: Clock,
+  password: { id: string; lastUsedAt: number | null },
+) {
+  const now = clock.now();
+  if (
+    password.lastUsedAt === null ||
+    now - password.lastUsedAt >= lastUsedGraceMs
+  ) {
+    db.update(appPassword)
+      .set({ lastUsedAt: now })
+      .where(eq(appPassword.id, password.id))
+      .run();
+  }
+}
+
 /**
- * Verifies an email and app password. Updates `lastUsedAt` (at most once a
- * minute) and returns the user on success, or null when invalid or banned.
+ * Verifies an email and app password, typed with or without spaces. Updates
+ * `lastUsedAt` (at most once a minute) and returns the user on success, or
+ * null when invalid or banned.
  */
 export function verifyAppPassword(
   db: Db,
@@ -99,44 +165,34 @@ export function verifyAppPassword(
   email: string,
   secret: string,
 ): AuthSessionUser | null {
-  const normalized = email.trim().toLowerCase();
-  if (!normalized || !secret) return null;
-  const found = db.select().from(user).where(eq(user.email, normalized)).get();
-  if (!found || found.banned) return null;
+  const found = findSigningIn(db, email);
+  if (!found || !secret) return null;
+  const spellings = [secret, secret.replaceAll(" ", "")];
+  const matched = found.passwords.filter((row) =>
+    spellings.some((spelling) => matchesHash(spelling, row.hash)),
+  )[0];
+  if (!matched) return null;
+  touch(db, clock, matched);
+  return found.user;
+}
 
-  const passwords = db
-    .select({
-      id: appPassword.id,
-      hash: appPassword.hash,
-      lastUsedAt: appPassword.lastUsedAt,
-    })
-    .from(appPassword)
-    .where(eq(appPassword.userId, found.id))
-    .all();
-
-  let matchedId: string | null = null;
-  let matchedLastUsedAt: number | null = null;
-  for (const row of passwords) {
-    if (matchesHash(secret, row.hash)) {
-      matchedId = row.id;
-      matchedLastUsedAt = row.lastUsedAt;
-    }
-  }
-  if (!matchedId) return null;
-
-  // Covers and files are requested in bursts: skip the write when the stored
-  // time is recent.
-  const now = clock.now();
-  if (
-    matchedLastUsedAt === null ||
-    now - matchedLastUsedAt >= lastUsedGraceMs
-  ) {
-    db.update(appPassword)
-      .set({ lastUsedAt: now })
-      .where(eq(appPassword.id, matchedId))
-      .run();
-  }
-  return found;
+/**
+ * Verifies what KOReader sends: an email and the MD5 of an app password.
+ * Returns the user and the password used.
+ */
+export function verifyKosyncKey(
+  db: Db,
+  clock: Clock,
+  email: string,
+  key: string,
+): { user: AuthSessionUser; passwordId: string } | null {
+  const found = findSigningIn(db, email);
+  const matched = found?.passwords.find((row) =>
+    row.keyHashes?.split(" ").some((hash) => matchesHash(key, hash)),
+  );
+  if (!found || !matched) return null;
+  touch(db, clock, matched);
+  return { user: found.user, passwordId: matched.id };
 }
 
 /** Parses an HTTP `Authorization: Basic ...` header. */

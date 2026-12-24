@@ -383,6 +383,7 @@ function StatusBody({
             <StartDate bookId={book.id} startedOn={current.startedOn} />
           </div>
           <YourReview book={book} current={current} />
+          <NotFinished book={book} current={current} />
         </>
       );
     case "abandoned":
@@ -402,6 +403,119 @@ function StatusBody({
         </>
       );
   }
+}
+
+/**
+ * Puts a finished book back to Reading: at once, with Undo, unless a rating or
+ * a note would go with it.
+ */
+function NotFinished({
+  book,
+  current,
+}: {
+  book: BookDetail;
+  current: CurrentReading;
+}) {
+  const { t } = useTranslation("reading");
+  const { t: tCommon } = useTranslation("common");
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const errorMessage = useErrorMessage();
+  const cancel = useRef<HTMLButtonElement>(null);
+  const textId = useId();
+  const [asking, setAsking] = useState(false);
+  const param = { bookId: book.id };
+  const failed = (error: Error) => toast({ message: errorMessage(error) });
+  const losesReview = current.rating !== null || current.note !== null;
+
+  const finishAgain = async () => {
+    try {
+      await unwrap(
+        api.reading.books[":bookId"].finish.$post({
+          param,
+          json: {
+            date: current.endedOn,
+            ifCurrent: { id: current.id, status: "reading" },
+          },
+        }),
+      );
+    } catch (error) {
+      failed(error as Error);
+    }
+    await refreshReading(queryClient);
+  };
+  const reopen = useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.reading.books[":bookId"].reopen.$post({
+          param,
+          json: {
+            status: "reading",
+            ifCurrent: { id: current.id, status: "read" },
+          },
+        }),
+      ),
+    onSuccess: () => {
+      // Undo could not bring back a rating or a note.
+      if (!losesReview) {
+        toast({
+          message: t("book.notFinishedDone"),
+          actions: [
+            {
+              label: t("finishedToast.undo"),
+              onClick: () => void finishAgain(),
+            },
+          ],
+        });
+      }
+      return refreshReading(queryClient);
+    },
+    onError: failed,
+  });
+  const button = (onClick?: () => void) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(textButton, "self-start")}
+    >
+      {t("book.notFinished")}
+    </button>
+  );
+  const send = () => {
+    if (!reopen.isPending) reopen.mutate();
+  };
+  if (!losesReview) return button(send);
+
+  return (
+    <Dialog open={asking} onOpenChange={setAsking}>
+      <DialogTrigger asChild>{button()}</DialogTrigger>
+      <DialogContent
+        title={t("book.notFinishedTitle")}
+        describedBy={textId}
+        initialFocus={cancel}
+      >
+        <p id={textId} className="text-sm">
+          {t("book.notFinishedText")}
+        </p>
+        <DialogFooter>
+          <Button
+            variant="dangerSolid"
+            onClick={() => {
+              setAsking(false);
+              send();
+            }}
+          >
+            {t("book.notFinished")}
+          </Button>
+          <DialogClose asChild>
+            <Button ref={cancel} variant="secondary">
+              {tCommon("form.cancel")}
+            </Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 const textButton =

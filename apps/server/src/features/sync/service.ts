@@ -10,10 +10,12 @@ import {
   audioTrack,
   book,
   bookFile,
+  bookFileDigest,
   bookIdentifier,
   contact,
   copy,
   genre,
+  kosyncPlace,
   loan,
   location,
   meta,
@@ -266,6 +268,9 @@ export const neverExported = [
   // taken must never be among them.
   hidden(wishMark, "all"),
   hidden(wishlistLink, "all"),
+  // What KOReader syncs with; phones have no use for it.
+  hidden(bookFileDigest, "all"),
+  hidden(kosyncPlace, "all"),
   // Secrets for OPDS Basic auth; phones use Better Auth sessions instead.
   hidden(appPassword, "all"),
 ];

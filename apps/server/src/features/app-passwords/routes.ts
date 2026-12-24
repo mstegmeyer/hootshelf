@@ -14,6 +14,8 @@ const AppPassword = z
     name: z.string(),
     createdAt: z.number().int(),
     lastUsedAt: z.number().int().nullable(),
+    syncs: z.boolean(),
+    unknownBookAt: z.number().int().nullable(),
   })
   .openapi("AppPassword");
 
@@ -40,7 +42,7 @@ export const appPasswordsRoutes = createRouter()
       method: "post",
       path: "/",
       tags: ["Account"],
-      summary: "Create an app password for OPDS e-reader apps",
+      summary: "Create an app password for e-readers",
       description:
         "Returns the secret once; it cannot be retrieved again. Answers 403 `demo_locked` for demo accounts.",
       request: {

@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
@@ -558,8 +559,56 @@ export const appPassword = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     hash: text("hash").notNull(),
+    // For KOReader, which sends the MD5 of what was typed: the SHA-256 of
+    // each accepted spelling's MD5, separated by a space. Null for a password
+    // from before, which cannot sync.
+    keyHashes: text("key_hashes"),
+    // When KOReader last sent a book that no file matched, until it sends one
+    // that does.
+    unknownBookAt: integer("unknown_book_at"),
     createdAt: timestamp("created_at"),
     lastUsedAt: integer("last_used_at"),
   },
   (t) => [index("app_password_user_id_idx").on(t.userId)],
+);
+
+// What KOReader calls an e-book: the partial MD5 of its bytes, or the MD5 of
+// its file name. Rows are only added, so that an older download still matches.
+export const bookFileDigest = sqliteTable(
+  "book_file_digest",
+  {
+    fileId: text("file_id")
+      .notNull()
+      .references(() => bookFile.id, { onDelete: "cascade" }),
+    digest: text("digest").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.fileId, t.digest] }),
+    index("book_file_digest_digest_idx").on(t.digest),
+  ],
+);
+
+// The last place each KOReader device sent for a file.
+export const kosyncPlace = sqliteTable(
+  "kosync_place",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    fileId: text("file_id")
+      .notNull()
+      .references(() => bookFile.id, { onDelete: "cascade" }),
+    deviceId: text("device_id").notNull(),
+    device: text("device").notNull(),
+    // Which of the file's digests the device knows it by.
+    digest: text("digest").notNull(),
+    percentage: real("percentage").notNull(),
+    // KOReader's own description of the place (an XPointer or a page).
+    progress: text("progress").notNull(),
+    reachedAt: integer("reached_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.fileId, t.deviceId] }),
+    index("kosync_place_file_id_idx").on(t.fileId),
+  ],
 );

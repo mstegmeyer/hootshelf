@@ -166,6 +166,11 @@ export function readerReflowing() {
   ranges = noRanges;
 }
 
+/** Nothing reported so far was read: the next location is a first one. */
+export function readerStartingOver() {
+  moves = startMoves();
+}
+
 /** Goes somewhere from the controls or a sheet, keeping the way back unless `remember` is false. */
 export function jumpInReader(target: Target, remember = true) {
   moves = jumped(moves, remember, Date.now());

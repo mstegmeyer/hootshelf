@@ -53,8 +53,10 @@ export type EngineProps = {
   }): void;
   /** The reader is about to arrive somewhere the person did not turn to, and the way back is kept (a link in a PDF). */
   onJumping(): void;
-  /** Right before the engine goes to the saved place itself, because the saved one is gone from a replaced file. */
+  /** Right before the engine goes to the saved place itself, because the saved one is gone from a replaced file (PDF). */
   onRestoring(): void;
+  /** What was reported so far is not where the person is: the next location is a first one. */
+  onStartingOver(): void;
   /** Right before the engine goes back to the place from before a relayout: its arrival is not a page turn and the way back stays. */
   onReturning(): void;
   onMove(place: Place): void;

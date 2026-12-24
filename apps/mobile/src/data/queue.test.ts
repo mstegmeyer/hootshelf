@@ -15,6 +15,7 @@ import {
   logTimeReached,
   removeBooks,
   removeProgress,
+  reopenBook,
   reopenLoan,
   returnLoan,
   setReadingStatus,
@@ -306,6 +307,27 @@ describe("undoing a finish", () => {
       h.hobbitLoan,
     ]);
     await expectSynced(h);
+  });
+
+  test("a book not finished yet is being read again, and undone, finished", async () => {
+    const h = await setup();
+    finishBook(h.db, h.actor, { bookId: h.books.dune, date: "2026-11-21" });
+    await expectSynced(h);
+    h.net.fault = () => "fail";
+
+    const current = () => getMyReading(h.db, h.admin.id, h.books.dune)?.current;
+    reopenBook(h.db, h.actor, { bookId: h.books.dune });
+    expect(current()).toEqual(
+      expect.objectContaining({ status: "reading", endedOn: null }),
+    );
+    expect(() => reopenBook(h.db, h.actor, { bookId: h.books.dune })).toThrow(
+      new LocalRefusal("not_finished"),
+    );
+    finishBook(h.db, h.actor, { bookId: h.books.dune, date: "2026-11-21" });
+    await expectSynced(h);
+    expect(current()).toEqual(
+      expect.objectContaining({ status: "read", endedOn: "2026-11-21" }),
+    );
   });
 
   test("after the finish was sent queues a reopen that the server makes the same", async () => {

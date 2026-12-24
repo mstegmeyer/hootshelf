@@ -52,7 +52,7 @@ describe("app passwords", () => {
       createdAt: 1_700_000_000_000,
       lastUsedAt: null,
     });
-    expect(created.secret.length).toBeGreaterThanOrEqual(24);
+    expect(created.secret).toHaveLength(20);
 
     // Listing does not return the secret or hash, and isolates per user.
     const adminList = await request("/api/v1/account/app-passwords", {
