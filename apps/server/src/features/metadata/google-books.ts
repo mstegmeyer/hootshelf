@@ -14,6 +14,7 @@ type Volume = {
     subtitle?: string;
     authors?: string[];
     publishedDate?: string;
+    publisher?: string;
     description?: string;
     industryIdentifiers?: { type: string; identifier: string }[];
     pageCount?: number;
@@ -38,6 +39,7 @@ export function parseVolumes(json: { items?: Volume[] }): Candidate[] {
         description: info.description,
         pageCount: info.pageCount,
         publishedYear: yearOf(info.publishedDate),
+        publisher: info.publisher,
         language: languageOf(info.language),
         coverUrl: info.imageLinks?.thumbnail?.replace(/^http:/, "https:"),
         categories: info.categories,

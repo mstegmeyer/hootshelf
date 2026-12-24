@@ -2106,6 +2106,10 @@
             "nullable": true,
             "type": "integer"
           },
+          "publisher": {
+            "nullable": true,
+            "type": "string"
+          },
           "series": {
             "description": "The series the sources state, if any",
             "nullable": true,
@@ -2156,6 +2160,7 @@
           "description",
           "pageCount",
           "publishedYear",
+          "publisher",
           "language",
           "coverUrl",
           "coverPreviewUrl",

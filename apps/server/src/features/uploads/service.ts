@@ -492,6 +492,7 @@ async function candidateOf(
         publishedYear: epub.publishedYear,
         language: epub.language,
         coverUrl: null,
+        publisher: null,
         sources: ["epub"],
         categories: [],
         bindings: [],

@@ -19,6 +19,7 @@ export type Candidate = {
   description: string | null;
   pageCount: number | null;
   publishedYear: number | null;
+  publisher: string | null;
   language: string | null;
   coverUrl: string | null;
   sources: SourceName[];
@@ -74,6 +75,7 @@ export function candidate(
     description: fields.description || null,
     pageCount: fields.pageCount || null,
     publishedYear: fields.publishedYear ?? null,
+    publisher: fields.publisher || null,
     language: fields.language ?? null,
     coverUrl: fields.coverUrl ?? null,
     sources: [source],

@@ -71,6 +71,7 @@ function parseRecord(record: Element, isbnFields: Element[]): Candidate | null {
     publishedYear: yearOf(
       first(record, "214", "d") ?? first(record, "210", "d"),
     ),
+    publisher: clean(first(record, "214", "c") ?? first(record, "210", "c")),
     language: languageOf(first(record, "101", "a")),
     categories: ["606", "608"].flatMap((tag) => allValues(record, tag, "a")),
     bindings: isbnFields.flatMap((field) => values(field, "b")),

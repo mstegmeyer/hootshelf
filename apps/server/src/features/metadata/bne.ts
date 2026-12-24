@@ -53,6 +53,9 @@ function parseRecord(record: Element, isbnFields: Element[]): Candidate | null {
     publishedYear: yearOf(
       first(record, "264", "c") ?? first(record, "260", "c"),
     ),
+    publisher: withoutPunctuation(
+      first(record, "264", "b") ?? first(record, "260", "b"),
+    ),
     language: languageOf(first(record, "041", "a") ?? codedLanguage(record)),
     categories: ["650", "653", "655"].flatMap((tag) =>
       allValues(record, tag, "a"),
