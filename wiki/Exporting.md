@@ -1,7 +1,7 @@
 # Exporting
 
 You can take your data out as CSV files, which any spreadsheet opens. In the
-web app, open **Account** and find **Export as CSV**:
+web app, open **Settings → Import & export** and find **Export as CSV**:
 
 - **Library CSV**: the books of the household, one row for each copy and each
   e-book or audiobook file, with title, authors, series, ISBNs, genre, place,

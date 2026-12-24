@@ -54,8 +54,8 @@ one on the server with the `reset-password` command; see
 
 ## A book has no cover or is not found
 
-An admin can test each catalogue on the **Catalogues** page. For German books,
-turning on DNB covers there helps. See
+An admin can test each catalogue under **Settings → Book catalogues** in the
+web app. For German books, turning on DNB covers there helps. See
 [Book catalogues and covers](Book-Catalogues-and-Covers.md).
 
 ## A file is missing from the library folder

@@ -22,8 +22,8 @@ Each backup is a folder named after its day (in UTC), such as `2026-12-22`,
 with `library.db`, the covers and the sign-in secret `auth-secret` (not if you
 set `AUTH_SECRET`). It contains the password hashes of your household and that
 secret, so keep it where others cannot read it. If you saved a Google Books API
-key on the **Catalogues** page, it is stored in `library.db` and therefore
-included in backups too.
+key under **Settings → Book catalogues**, it is stored in `library.db` and
+therefore included in backups too.
 
 The first backup is made as soon as the server starts with the folder mounted,
 then one every day shortly after midnight UTC.

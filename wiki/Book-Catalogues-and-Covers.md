@@ -10,8 +10,8 @@ not asked for other ISBNs, nor when you search by title:
 - the Bibliothèque nationale de France (BnF) for 978-2 and 979-10,
 - the Biblioteca Nacional de España (BNE) for 978-84 and 979-13.
 
-Admins can view and change catalogue settings in the web app under **Catalogues**
-in the account menu:
+Admins can view and change catalogue settings in the web app under
+**Settings → Book catalogues**:
 
 - **Status and testing**: see whether each catalogue is on, off, or waiting for
   a Google Books API key, and run a test lookup against a known ISBN to check
@@ -37,8 +37,8 @@ of the same work on Open Library is taken. A book without a cover offers "Look
 for a cover" on its page, which runs the same lookup for its ISBNs.
 
 The DNB has covers for most German books, but the server does not ask for them
-unless you turn on DNB covers on the **Catalogues** page or set `DNB_COVERS_URL`
-to `https://portal.dnb.de/opac/mvb/cover`.
+unless you turn on DNB covers on the **Book catalogues** page or set
+`DNB_COVERS_URL` to `https://portal.dnb.de/opac/mvb/cover`.
 The DNB [shows these covers](https://www.dnb.de/EN/catalogueimage) in its own
 catalogue through the cover service of the VLB, under an agreement for
 libraries, and refers anyone who wants to re-use them to the VLB. Whether your
