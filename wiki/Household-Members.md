@@ -13,7 +13,10 @@ and notes, and your statistics.
 
 ## What only admins can do
 
-In the web app, admins also find **Users**, **Book catalogues** (see
+In the web app, admins also find **Users**, **Sharing** (whether people without
+an account can open wishlists, see
+[Sharing your wishlist](Reading-and-Progress.md#sharing-your-wishlist)),
+**Book catalogues** (see
 [Book catalogues and covers](Book-Catalogues-and-Covers.md)) and **Import
 e-books** (see [E-books](E-books.md#importing-many-e-books-at-once)) under
 **Settings**. The phone apps have **Users** in the account menu. On the Users
