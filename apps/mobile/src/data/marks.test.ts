@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { fetchMarks, listMarks } from "./marks.ts";
+import { fetchMarks, listMarks, listSharedHighlights } from "./marks.ts";
 import { LocalRefusal, putMark, removeBooks, removeMark } from "./queue.ts";
 import { listRefused, waitingCount } from "./queue-list.ts";
 import { sync } from "./sync.ts";
@@ -24,6 +24,7 @@ const serverMarks = async (h: Household) =>
     await ok(
       h.admin.api.books[":bookId"].marks.$get({
         param: { bookId: h.books.momo },
+        query: {},
       }),
     )
   ).items;
@@ -136,5 +137,104 @@ describe("bookmarks", () => {
     await sync(h.db, server);
     await fetchMarks(h.db, server);
     expect(asked).toBe(0);
+  });
+});
+
+const highlight = (h: Household) => ({
+  ...draft(h),
+  kind: "highlight" as const,
+  colour: "yellow" as const,
+});
+
+const serverHighlights = async (h: Household) =>
+  (
+    await ok(
+      h.admin.api.books[":bookId"].marks.$get({
+        param: { bookId: h.books.momo },
+        query: { highlights: "true" },
+      }),
+    )
+  ).items;
+
+/** The server as one from before highlights answers for itself. */
+function withoutHighlights(h: Household) {
+  const asked: string[] = [];
+  const fetchWithout: typeof fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const res = await (h.server.fetch ?? fetch)(request.clone());
+    asked.push(`${request.method} ${new URL(request.url).pathname}`);
+    if (!request.url.endsWith("/instance")) return res;
+    const body = await res.json();
+    delete body.capabilities.highlights;
+    return Response.json(body);
+  };
+  return { asked, server: { ...h.server, fetch: fetchWithout } };
+}
+
+describe("highlights", () => {
+  test("made, shared and removed offline, then sent", async () => {
+    const h = await setup();
+    await sync(h.db, h.server);
+    await offline(h);
+
+    const kept = putMark(h.db, h.actor, highlight(h));
+    const gone = putMark(h.db, h.actor, highlight(h));
+    putMark(h.db, h.actor, {
+      ...highlight(h),
+      id: kept,
+      colour: "pink",
+      shared: true,
+    });
+    removeMark(h.db, h.actor, { id: gone });
+    expect(listMarks(h.db, h.books.momo)).toMatchObject([
+      { id: kept, kind: "highlight", colour: "pink", shared: true },
+    ]);
+
+    await expectSynced(h);
+    await fetchMarks(h.db, h.server);
+    expect(listMarks(h.db, h.books.momo)).toEqual(await serverHighlights(h));
+    expect(listMarks(h.db, h.books.momo)).toMatchObject([{ shared: true }]);
+  });
+
+  test("shared by someone else are copied, and go when taken back", async () => {
+    const h = await setup();
+    await sync(h.db, h.server);
+    const id = crypto.randomUUID();
+    const put = (shared: boolean) =>
+      ok(
+        h.member.api.marks[":id"].$put({
+          param: { id },
+          json: { ...highlight(h), shared },
+        }),
+      );
+
+    await put(true);
+    await fetchMarks(h.db, h.server);
+    expect(listSharedHighlights(h.db, h.books.momo)).toMatchObject([
+      { id, userName: "Ben", passage: "The ferry left", note: null },
+    ]);
+    expect(listMarks(h.db, h.books.momo)).toEqual([]);
+
+    await put(false);
+    await fetchMarks(h.db, h.server);
+    expect(listSharedHighlights(h.db, h.books.momo)).toEqual([]);
+  });
+
+  test("wait for a server that knows them, which is asked for none", async () => {
+    const h = await setup();
+    await sync(h.db, h.server);
+    const old = withoutHighlights(h);
+    await offline(h);
+    const id = putMark(h.db, h.actor, highlight(h));
+    removeMark(h.db, h.actor, { id });
+    putMark(h.db, h.actor, { ...highlight(h), id });
+    putMark(h.db, h.actor, draft(h));
+    h.net.fault = () => undefined;
+
+    await sync(h.db, old.server);
+    await fetchMarks(h.db, old.server);
+    expect(old.asked.filter((a) => a.includes("/marks/"))).toHaveLength(1);
+    expect(old.asked.some((a) => a.endsWith("/marks/shared"))).toBe(false);
+    expect(waitingCount(h.db)).toBe(3);
   });
 });

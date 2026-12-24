@@ -2,11 +2,16 @@ import {
   type Chapter,
   certainChapterAt,
   chapterAtFraction,
+  type HighlightColour,
+  highlightColours,
+  highlightTints,
   isOnPage,
   markPlace,
   pageAt,
   pageQuote,
+  parseEpubPlace,
   percentAt,
+  planSelection,
   type Quote,
   startFractionFromProgress,
   todayIso,
@@ -22,12 +27,13 @@ import {
   Plus,
   Type,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { Segmented } from "../../components/ui/segmented";
+import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
@@ -45,10 +51,13 @@ import {
 } from "../reading/tracking";
 import { type Answer, useTrackingQuestion } from "../reading/tracking-question";
 import {
+  type Box,
   FoliateEngine,
   type FoliateHandle,
   type ReaderPlace,
+  type Selected,
 } from "./foliate-engine";
+import { HighlightPopover } from "./highlight-popover";
 import { fileInfoQuery, positionQuery } from "./queries";
 import { ReadQuestion } from "./read-question";
 import {
@@ -78,6 +87,19 @@ type Spot = {
   progression: number;
   start: number;
 };
+
+const colourKey = "reader.highlightColour";
+
+/** The colour chosen last, which "Add note" takes. */
+const lastColour = (): HighlightColour => {
+  const stored = localStorage.getItem(colourKey);
+  return highlightColours.find((colour) => colour === stored) ?? "yellow";
+};
+
+/** What floats over the page: the choices for a selection or a highlight. */
+type Popover =
+  | { kind: "selection"; selected: Selected }
+  | { kind: "highlight"; id: string; box: Box };
 
 const noQuote: Quote = { before: "", highlight: "", after: "" };
 
@@ -132,7 +154,13 @@ export function ReaderPage() {
   const epubMarks = (marks.data ?? []).filter((m) => m.format === "epub");
   const [noted, setNoted] = useState<Mark | null>(null);
   const markActions = useMarkActions(setNoted);
+  const toast = useToast();
   const [tab, setTab] = useState<"contents" | "bookmarks">("contents");
+  const [popover, setPopover] = useState<Popover | null>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [docked] = useState(
+    () => window.matchMedia("(pointer: coarse)").matches,
+  );
 
   const [settings, setSettings] = useState<ReaderSettings>(() =>
     parseReaderSettings(
@@ -157,6 +185,36 @@ export function ReaderPage() {
   }, []);
 
   const palette = readerPalettes[settings.theme];
+  const paint = useMemo(
+    () => ({
+      tints: highlightTints[settings.theme],
+      ink: readerPalettes[settings.theme].ink,
+      paper: readerPalettes[settings.theme].page,
+      dark: readerPalettes[settings.theme].colorScheme === "dark",
+    }),
+    [settings.theme],
+  );
+  const highlights = useMemo(
+    () =>
+      (marks.data ?? []).flatMap((mark) => {
+        const place =
+          mark.kind === "highlight" && mark.found
+            ? parseEpubPlace(mark.locator)
+            : null;
+        return place && mark.colour
+          ? [
+              {
+                id: mark.id,
+                href: place.href,
+                quote: place.text,
+                colour: mark.colour,
+                noted: Boolean(mark.note),
+              },
+            ]
+          : [];
+      }),
+    [marks.data],
+  );
   const engineRef = useRef<FoliateHandle>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [place, setPlace] = useState<ReaderPlace | null>(null);
@@ -290,6 +348,7 @@ export function ReaderPage() {
     (next: ReaderPlace) => {
       setPlace(next);
       shownStart.current = next.start;
+      if (next.moved) setPopover(null);
       if (
         next.moved &&
         landed.current !== null &&
@@ -495,7 +554,9 @@ export function ReaderPage() {
   const activeChapter =
     activeChapterIndex !== null ? chapters[activeChapterIndex] : null;
 
-  const bookmarked = place && epubMarks.find((mark) => isOnPage(mark, place));
+  const bookmarked =
+    place &&
+    epubMarks.find((mark) => mark.kind === "bookmark" && isOnPage(mark, place));
 
   const toggleBookmark = () => {
     if (!place || !bookId) return;
@@ -517,6 +578,82 @@ export function ReaderPage() {
       time: null,
       duration: null,
     });
+  };
+
+  const onSelect = (selected: Selected | null) => {
+    setPopover((shown) =>
+      selected
+        ? { kind: "selection", selected }
+        : shown?.kind === "selection"
+          ? null
+          : shown,
+    );
+  };
+
+  /** Saves the selection in a colour, then opens the note when asked. */
+  const highlightSelection = (
+    selected: Selected,
+    colour: HighlightColour,
+    withNote: boolean,
+  ) => {
+    setPopover(null);
+    engineRef.current?.clearSelection();
+    if (!place || !bookId) return;
+    const plan = planSelection(epubMarks, selected, colour, {
+      chapter: selected.chapter,
+      totalProgression: place.start,
+    });
+    if (!plan) return;
+    if (plan.kind === "tooLong") {
+      toast({
+        message: t(
+          plan.what === "notes" ? "marks:notesTooLong" : "marks:tooLong",
+        ),
+      });
+      return;
+    }
+    if (plan.kind === "same") {
+      if (withNote) setNoted(plan.mark);
+      else if (plan.mark.colour !== colour) {
+        void markActions.edit({ ...plan.mark, colour });
+      }
+      return;
+    }
+    const added = markActions.highlight(
+      {
+        bookId,
+        colour: plan.colour,
+        note: plan.note,
+        locator: plan.locator,
+      },
+      plan.replaced,
+    );
+    if (withNote) setNoted(added);
+  };
+
+  const tapped =
+    popover?.kind === "highlight"
+      ? epubMarks.find((mark) => mark.id === popover.id)
+      : undefined;
+
+  const chooseColour = (colour: HighlightColour) => {
+    try {
+      localStorage.setItem(colourKey, colour);
+    } catch {
+      // Ignore storage quota / private-mode errors.
+    }
+    if (popover?.kind === "selection") {
+      highlightSelection(popover.selected, colour, false);
+    } else if (tapped) {
+      void markActions.edit({ ...tapped, colour });
+    }
+  };
+
+  const focusPopover = () => {
+    const first = popoverRef.current?.querySelector("button");
+    if (popover?.kind !== "selection" || !first) return false;
+    first.focus();
+    return true;
   };
 
   const progressLabel =
@@ -579,7 +716,10 @@ export function ReaderPage() {
           </button>
           <button
             type="button"
-            onClick={() => setPanel("contents")}
+            onClick={() => {
+              setPopover(null);
+              setPanel("contents");
+            }}
             aria-label={t("contents")}
             title={t("contents")}
             className="flex size-9 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-75"
@@ -621,7 +761,15 @@ export function ReaderPage() {
               controlsBlocked={
                 panel !== null || noted !== null || question.asked !== null
               }
+              highlights={highlights}
+              paint={paint}
               onReady={({ chapters: toc }) => setChapters(toc)}
+              onSelect={onSelect}
+              onHighlight={(id, box) =>
+                setPopover({ kind: "highlight", id, box })
+              }
+              onDismiss={() => setPopover(null)}
+              onTab={focusPopover}
               onRelocate={handleRelocate}
               onError={() => setEngineFailed(true)}
             />
@@ -671,6 +819,45 @@ export function ReaderPage() {
         </span>
       </footer>
 
+      {popover?.kind === "selection" && !noted && (
+        <HighlightPopover
+          ref={popoverRef}
+          box={popover.selected.box}
+          theme={settings.theme}
+          docked={docked}
+          noted={false}
+          onColour={chooseColour}
+          onNote={() =>
+            highlightSelection(popover.selected, lastColour(), true)
+          }
+          onClose={() => {
+            setPopover(null);
+            engineRef.current?.clearSelection();
+          }}
+        />
+      )}
+      {popover?.kind === "highlight" && tapped?.colour && !noted && (
+        <HighlightPopover
+          box={popover.box}
+          theme={settings.theme}
+          docked={docked}
+          colour={tapped.colour}
+          noted={Boolean(tapped.note)}
+          shared={tapped.shared}
+          onColour={chooseColour}
+          onNote={() => {
+            setPopover(null);
+            setNoted(tapped);
+          }}
+          onShare={(shared) => void markActions.share(tapped, shared)}
+          onRemove={() => {
+            setPopover(null);
+            markActions.remove(tapped);
+          }}
+          onClose={() => setPopover(null)}
+        />
+      )}
+
       {/* Table of contents dialog */}
       <Dialog
         open={panel === "contents"}
@@ -685,7 +872,7 @@ export function ReaderPage() {
             label={t("contents")}
             items={[
               { value: "contents", label: t("contents") },
-              { value: "bookmarks", label: t("marks:bookmarks") },
+              { value: "bookmarks", label: t("marks:saved") },
             ]}
             value={tab}
             onChange={setTab}
@@ -715,6 +902,10 @@ export function ReaderPage() {
                     setPanel(null);
                   }}
                   onEdit={setNoted}
+                  onColour={(mark) => void markActions.edit(mark)}
+                  onShare={(mark, shared) =>
+                    void markActions.share(mark, shared)
+                  }
                   onRemove={markActions.remove}
                 />
               )}
@@ -868,7 +1059,7 @@ export function ReaderPage() {
       <NoteDialog
         mark={noted}
         onClose={() => setNoted(null)}
-        onSave={(mark) => void markActions.put(mark)}
+        onSave={(mark) => void markActions.edit(mark)}
       />
       <ReadQuestion question={question} onAnswer={answerQuestion} />
     </div>

@@ -1,3 +1,4 @@
+import { highlightColours } from "@hootshelf/core";
 import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
@@ -484,9 +485,12 @@ export const readingPosition = sqliteTable(
   ],
 );
 
+export const markKinds = ["bookmark", "highlight"] as const;
+
 /**
- * A bookmark in a book. Its owner's alone: phones get their own through the
- * marks routes, never through sync.
+ * A bookmark or highlight in a book. Its owner's, but for a highlight they
+ * share with the household; phones get them through the marks routes, never
+ * through sync.
  */
 export const mark = sqliteTable(
   "mark",
@@ -503,6 +507,11 @@ export const mark = sqliteTable(
       onDelete: "set null",
     }),
     format: text("format", { enum: fileFormats }).notNull(),
+    kind: text("kind", { enum: markKinds }).notNull().default("bookmark"),
+    // A highlight's, which no bookmark has.
+    colour: text("colour", { enum: highlightColours }),
+    // Since when the household sees a highlight; null while its owner alone does.
+    sharedAt: integer("shared_at"),
     // An EPUB's Readium locator, a PDF's page index, or an audiobook's chapter
     // and time in it (`@hootshelf/core`).
     locator: text("locator").notNull(),
@@ -523,6 +532,15 @@ export const mark = sqliteTable(
     check(
       "mark_time_check",
       sql`(${t.time} is null) = (${t.duration} is null) and (${t.format} = 'audio') = (${t.time} is not null)`,
+    ),
+    check("mark_kind_check", sql`${t.kind} in ('bookmark', 'highlight')`),
+    check(
+      "mark_highlight_check",
+      sql`(${t.kind} = 'highlight') = (${t.colour} is not null) and (${t.kind} = 'highlight' or ${t.sharedAt} is null) and (${t.kind} = 'bookmark' or ${t.format} = 'epub')`,
+    ),
+    check(
+      "mark_colour_check",
+      sql`${t.colour} in ('yellow', 'green', 'blue', 'pink')`,
     ),
   ],
 );

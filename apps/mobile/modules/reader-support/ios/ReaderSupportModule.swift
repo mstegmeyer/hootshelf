@@ -5,10 +5,11 @@ public class ReaderSupportModule: Module {
   private var centerTaps: NSObjectProtocol?
   private var viewports: NSObjectProtocol?
   private var pages: NSObjectProtocol?
+  private var selections: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
     Name("ReaderSupport")
-    Events("onCenterTap", "onVisibleRange", "onPage")
+    Events("onCenterTap", "onVisibleRange", "onPage", "onSelection")
 
     OnStartObserving("onCenterTap") {
       self.centerTaps = NotificationCenter.default.addObserver(
@@ -43,6 +44,19 @@ public class ReaderSupportModule: Module {
     OnStopObserving("onPage") {
       if let token = self.pages { NotificationCenter.default.removeObserver(token) }
       self.pages = nil
+    }
+
+    OnStartObserving("onSelection") {
+      self.selections = NotificationCenter.default.addObserver(
+        forName: Notification.Name("HootshelfReaderSelection"), object: nil, queue: .main
+      ) { [weak self] note in
+        guard let selection = note.userInfo as? [String: Any] else { return }
+        self?.sendEvent("onSelection", selection)
+      }
+    }
+    OnStopObserving("onSelection") {
+      if let token = self.selections { NotificationCenter.default.removeObserver(token) }
+      self.selections = nil
     }
 
     // The screen's traits follow the device, while the app's windows are held light by UIUserInterfaceStyle.

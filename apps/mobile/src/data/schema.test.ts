@@ -259,6 +259,7 @@ describe("kept tables", () => {
     db.run(sql`drop table "queued_change"`);
     db.run(sql`drop table "download"`);
     db.run(sql`drop table "mark"`);
+    db.run(sql`drop table "shared_highlight"`);
     db.run(sql`pragma user_version = 0`);
     keptMigrations[0]?.(db);
     db.update(meta)

@@ -20,6 +20,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
 import { showSeriesInLibrary } from "../library/library-query.ts";
 import { BookMarks } from "../marks/book-marks.tsx";
+import { SharedHighlights } from "../marks/shared-highlights.tsx";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
@@ -107,7 +108,8 @@ export function BookPage({
   const household = (
     <>
       <HouseholdReading book={book} />
-      <BookMarks bookId={book.id} />
+      <SharedHighlights bookId={book.id} />
+      <BookMarks book={book} />
     </>
   );
   const contents = (

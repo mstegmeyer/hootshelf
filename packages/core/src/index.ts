@@ -43,6 +43,14 @@ export {
   plannedCount,
 } from "./goal.ts";
 export {
+  type HighlightColour,
+  highlightColours,
+  highlightTints,
+  marksMarkdown,
+  planHighlight,
+  planSelection,
+} from "./highlights.ts";
+export {
   extractIsbn,
   extractIsbns,
   isbn10Of,
@@ -72,10 +80,12 @@ export {
   excerpt,
   findQuote,
   isOnPage,
+  isSamePassage,
   justMarkedMs,
   markAtMoment,
   markLeadMs,
   markPlace,
+  maxMarkLocator,
   maxMarkNote,
   normalizeHref,
   type PageText,
@@ -85,6 +95,7 @@ export {
   parseEpubPlace,
   type Quote,
   quoteAt,
+  quoteFinder,
   quoteOnPage,
   sameRecording,
   sortMarks,

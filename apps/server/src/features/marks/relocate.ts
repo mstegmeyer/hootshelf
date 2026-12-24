@@ -38,12 +38,17 @@ export async function relocateMarks(
         .where(eq(bookFile.id, file.id))
         .get() as { path: string; isProtected: boolean };
       const before = marks.map((m) => parseEpubPlace(m.locator));
-      const readable = before.filter((place) => place !== null);
+      const readable = before.flatMap((place, index) =>
+        place
+          ? [{ ...place, isHighlight: marks[index]?.kind === "highlight" }]
+          : [],
+      );
       const found = isProtected
         ? []
         : await findEpubPlaces(join(paths.ebookDir, path), readable);
+      let next = 0;
       places = before.map((place) => {
-        const at = place && found[readable.indexOf(place)];
+        const at = place && found[next++];
         return at ? JSON.stringify(at) : null;
       });
     }

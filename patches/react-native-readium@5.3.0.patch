@@ -12,7 +12,7 @@ index fab540e82f02c974e0d9979aeea8da53299e67d4..99b8c57952db8b847afa4a0e29556802
    repositories {
      google()
 diff --git a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
-index 0ec3afe33087e6d2b08235d5307c09d623616a15..93644b039cd3f44346573ae90fbe210f1cd4c792 100644
+index 0ec3afe33087e6d2b08235d5307c09d623616a15..83e0f53877f363514d338e81e7e05e993037ac7b 100644
 --- a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
 +++ b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
 @@ -16,6 +16,7 @@ import com.reactnativereadium.reader.ReaderViewModel
@@ -62,7 +62,7 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..93644b039cd3f44346573ae90fbe210f
    private fun addFragment(frag: BaseReaderFragment) {
      if (isFragmentAdded) return
  
-@@ -495,6 +514,17 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -495,6 +514,18 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
        }
      }
  
@@ -72,6 +72,7 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..93644b039cd3f44346573ae90fbe210f
 +      frag.onCenterTap = { emitDeviceEvent("HootshelfReaderCenterTap", null) }
 +      frag.onViewport = { viewport -> emitDeviceEvent("HootshelfReaderViewport", Arguments.makeNativeMap(viewport)) }
 +      frag.onPage = { page -> emitDeviceEvent("HootshelfReaderPage", Arguments.makeNativeMap(page)) }
++      frag.onSelection = { selection -> emitDeviceEvent("HootshelfReaderSelection", Arguments.makeNativeMap(selection)) }
 +    }
 +    if (frag is PdfReaderFragment) {
 +      frag.onCenterTap = { emitDeviceEvent("HootshelfReaderCenterTap", null) }
@@ -80,7 +81,7 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..93644b039cd3f44346573ae90fbe210f
      activity.supportFragmentManager
        .beginTransaction()
        .replace(containerId, frag, containerId.toString())
-@@ -524,9 +554,11 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -524,9 +555,11 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
      frag.channel.receive(frag) { event ->
        when (event) {
          is ReaderViewModel.Event.LocatorUpdate -> {
@@ -116,7 +117,7 @@ index 2f3fecec2da207f4b4726f0d2f20a8495dd05639..d83512d3997cb0253999aedc37d13fb1
      // Apply any pending decorations now that navigator is ready
      pendingDecorations?.let { applyDecorations(it) }
 diff --git a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
-index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..8745cb68ab99dc47640078a15025dbd8a3b02388 100644
+index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..b2bcea9e35e105037f4aefddf3fa54de74c2fd29 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 @@ -14,22 +14,32 @@ import androidx.fragment.app.commitNow
@@ -184,7 +185,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..8745cb68ab99dc47640078a15025dbd8
      private lateinit var userPreferences: EpubPreferences
  
      // Accessibility
-@@ -212,6 +247,11 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -212,7 +247,30 @@ class EpubReaderFragment : VisualReaderFragment() {
              navigatorFactory.createFragmentFactory(
                initialLocator = model.initialLocation,
                initialPreferences = userPreferences,
@@ -194,9 +195,28 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..8745cb68ab99dc47640078a15025dbd8
 +                }
 +              },
                configuration = EpubNavigatorFragment.Configuration {
++                // Hootshelf: highlights lie behind the text, so their tint is what shows. A note's
++                // underline stays in front, whichever of the two is drawn first.
++                decorationTemplates = org.readium.r2.navigator.html.HtmlDecorationTemplates.defaultTemplates(
++                  alpha = 1.0,
++                  experimentalPositioning = true
++                ).apply {
++                  set(
++                    org.readium.r2.navigator.Decoration.Style.Underline::class,
++                    org.readium.r2.navigator.html.HtmlDecorationTemplate.underline(
++                      defaultTint = android.graphics.Color.YELLOW,
++                      lineWeight = 2,
++                      cornerRadius = 3,
++                      alpha = 1.0,
++                      experimentalPositioning = false
++                    )
++                  )
++                }
++
                  if (selectionActions.isNotEmpty()) {
                    selectionActionModeCallback = customSelectionActionModeCallback
-@@ -227,6 +267,27 @@ class EpubReaderFragment : VisualReaderFragment() {
+                 }
+@@ -227,6 +285,27 @@ class EpubReaderFragment : VisualReaderFragment() {
                  // (40dp portrait, 20dp landscape, Readium's own dimension);
                  // what it no longer does is guess at the window.
                  shouldApplyInsetsPadding = false
@@ -224,7 +244,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..8745cb68ab99dc47640078a15025dbd8
                }
              )
  
-@@ -254,6 +315,17 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -254,6 +333,17 @@ class EpubReaderFragment : VisualReaderFragment() {
          tapInputListener = tapListener
          navigatorFragment.addInputListener(tapListener)
  
@@ -242,7 +262,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..8745cb68ab99dc47640078a15025dbd8
          applyPendingPreferencesIfNeeded()
  
          return view
-@@ -264,6 +336,8 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -264,6 +354,8 @@ class EpubReaderFragment : VisualReaderFragment() {
          // Via the nullable field: onCreateView can fail before navigatorFragment is assigned.
          tapInputListener?.let { navigatorFragment.removeInputListener(it) }
          tapInputListener = null
@@ -251,7 +271,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..8745cb68ab99dc47640078a15025dbd8
          super.onDestroyView()
      }
  
-@@ -271,6 +345,62 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -271,6 +363,62 @@ class EpubReaderFragment : VisualReaderFragment() {
          super.onViewCreated(view, savedInstanceState)
          applyReadingMargin(R.dimen.rnr_reader_vertical_padding)
          viewLifecycleOwner.lifecycleScope.launch { followNavigatorColors() }
@@ -314,7 +334,117 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..8745cb68ab99dc47640078a15025dbd8
      }
  
      /**
-@@ -429,6 +559,12 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -352,6 +500,48 @@ class EpubReaderFragment : VisualReaderFragment() {
+         (navigator as? EpubNavigatorFragment)?.submitPreferences(userPreferences)
+     }
+ 
++    /** Hootshelf: a highlight or note asked for on the selection. Set by HybridReadiumView. */
++    var onSelection: ((Map<String, Any>) -> Unit)? = null
++
++    private fun sendSelection(actionId: String, mode: ActionMode) {
++        val epub = navigator as? EpubNavigatorFragment ?: return
++        lifecycleScope.launch {
++            val answer = runCatching { JSONObject(epub.evaluateJavascript(SELECTION_SCRIPT)!!) }.getOrNull()
++            mode.finish()
++            val selection = answer ?: return@launch
++            onSelection?.invoke(mapOf(
++                "action" to actionId,
++                "href" to epub.currentLocator.value.href.toString(),
++                "text" to selection.getString("text"),
++                "start" to selection.getInt("start"),
++                "end" to selection.getInt("end")
++            ))
++            (epub as? SelectableNavigator)?.clearSelection()
++        }
++    }
++
++    /** Hootshelf: the WebView's own Copy and Share go with its menu, which the custom one replaces. */
++    private fun useSelectedText(mode: ActionMode, use: (String) -> Unit) {
++        val epub = navigator as? EpubNavigatorFragment ?: return
++        lifecycleScope.launch {
++            val text = epub.currentSelection()?.locator?.text?.highlight
++            mode.finish()
++            if (!text.isNullOrEmpty()) use(text)
++        }
++    }
++
++    private fun copy(text: String) {
++        val clipboard = requireContext().getSystemService(android.content.ClipboardManager::class.java)
++        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(null, text))
++    }
++
++    private fun share(text: String) {
++        val send = android.content.Intent(android.content.Intent.ACTION_SEND)
++            .setType("text/plain")
++            .putExtra(android.content.Intent.EXTRA_TEXT, text)
++        startActivity(android.content.Intent.createChooser(send, null))
++    }
++
+     private inner class SelectionActionModeCallback : ActionMode.Callback {
+         // Store action IDs mapped to their menu item IDs for lookup
+         private val actionIdMap = mutableMapOf<Int, String>()
+@@ -371,15 +561,14 @@ class EpubReaderFragment : VisualReaderFragment() {
+                 val menuItemId = action.id.hashCode()
+                 actionIdMap[menuItemId] = action.id
+ 
+-                // Add menu item with the action's label
+-                menu.add(Menu.NONE, menuItemId, index, action.label).apply {
+-                    // Show as action button if there's space
+-                    setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+-                    // Use star icon for highlight action, otherwise use default
+-                    if (action.id == "highlight") {
+-                        setIcon(android.R.drawable.btn_star_big_on)
+-                    }
++                // Hootshelf: the system's words for its own actions.
++                val label: CharSequence = when (action.id) {
++                    "copy" -> getString(android.R.string.copy)
++                    "selectAll" -> getString(android.R.string.selectAll)
++                    else -> action.label
+                 }
++                menu.add(Menu.NONE, menuItemId, index, label)
++                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+             }
+ 
+             return true
+@@ -390,29 +579,16 @@ class EpubReaderFragment : VisualReaderFragment() {
+         }
+ 
+         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+-            val actionId = actionIdMap[item.itemId]
+-            if (actionId != null) {
+-                // Get the current selection from the navigator
+-                lifecycleScope.launch {
+-                    val selectableNavigator = navigator as? SelectableNavigator
+-                    val selection = selectableNavigator?.currentSelection()
+-
+-                    if (selection != null) {
+-                        // Emit generic SelectionAction event to React Native
+-                        channel.send(
+-                            ReaderViewModel.Event.SelectionAction(
+-                                actionId = actionId,
+-                                locator = selection.locator,
+-                                selectedText = selection.locator.text.highlight ?: ""
+-                            )
+-                        )
+-                    }
++            val actionId = actionIdMap[item.itemId] ?: return false
++            when (actionId) {
++                "copy" -> useSelectedText(mode, ::copy)
++                "share" -> useSelectedText(mode, ::share)
++                "selectAll" -> (navigator as? EpubNavigatorFragment)?.let { epub ->
++                    lifecycleScope.launch { epub.evaluateJavascript("document.execCommand('selectAll')") }
+                 }
+-
+-                mode.finish()
+-                return true
++                else -> sendSelection(actionId, mode)
+             }
+-            return false
++            return true
+         }
+ 
+         override fun onDestroyActionMode(mode: ActionMode) {
+@@ -429,6 +605,15 @@ class EpubReaderFragment : VisualReaderFragment() {
           */
          private const val PAGE_REPAINT_TIMEOUT_MS = 500L
  
@@ -323,6 +453,9 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..8745cb68ab99dc47640078a15025dbd8
 +
 +        // The first and last character the screen shows, in the body's textContent.
 +        private val PAGE_TEXT_SCRIPT = """(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=document.createRange(),n,at=0,from=-1,to=-1;function shows(c){return c.right>1&&c.left<innerWidth-1&&c.bottom>0&&c.top<innerHeight}while((n=w.nextNode())){if(n.data.trim()){r.selectNodeContents(n);if(Array.from(r.getClientRects()).some(shows)){for(var i=0;i<n.length;i++){if(/\s/.test(n.data[i]))continue;r.setStart(n,i);r.setEnd(n,i+1);if(Array.from(r.getClientRects()).some(function(c){return c.width>0&&c.left>=-1&&shows(c)})){if(from<0)from=at+i;to=at+i+1}}}}at+=n.length}var t=document.body.textContent;return from<0?{before:"",text:"",after:""}:{before:t.slice(Math.max(0,from-200),from),text:t.slice(from,to),after:t.slice(to,to+200)}})()"""
++
++        // The selection as offsets in the body's textContent.
++        private val SELECTION_SCRIPT = """(function(){var s=getSelection();if(!s||!s.rangeCount||s.isCollapsed)return null;var r=s.getRangeAt(0),b=document.body;function at(n,o){var p=document.createRange();p.selectNodeContents(b);p.setEnd(n,o);return p.toString().length}return{text:b.textContent,start:at(r.startContainer,r.startOffset),end:at(r.endContainer,r.endOffset)}})()"""
 +
          fun newInstance(): EpubReaderFragment {
              return EpubReaderFragment()
@@ -496,10 +629,18 @@ index 0000000000000000000000000000000000000000..7ad6a30597804ced9b0871433dd39740
 +    return locator.copy(locations = locator.locations.copy(totalProgression = total))
 +}
 diff --git a/ios/Reader/Common/ReaderViewController.swift b/ios/Reader/Common/ReaderViewController.swift
-index 16800d7f0fca94366cf5529da93a50e6551e5dc7..b7a8c07c088ef0b241389cc25dee7deafd9c64db 100644
+index 16800d7f0fca94366cf5529da93a50e6551e5dc7..5d13fcf2e1cb422a06b6b6b3ab03a7e838b1a460 100644
 --- a/ios/Reader/Common/ReaderViewController.swift
 +++ b/ios/Reader/Common/ReaderViewController.swift
-@@ -96,6 +96,7 @@ class ReaderViewController: UIViewController, Loggable {
+@@ -1,6 +1,7 @@
+ import Combine
+ import SafariServices
+ import UIKit
++import UIKit.UIGestureRecognizerSubclass
+ import ReadiumNavigator
+ import ReadiumShared
+ import SwiftSoup
+@@ -96,12 +97,19 @@ class ReaderViewController: UIViewController, Loggable {
      positionLabel.font = .systemFont(ofSize: 12)
      positionLabel.textColor = .darkGray
      view.addSubview(positionLabel)
@@ -507,7 +648,19 @@ index 16800d7f0fca94366cf5529da93a50e6551e5dc7..b7a8c07c088ef0b241389cc25dee7dea
      NSLayoutConstraint.activate([
        positionLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
        positionLabel.bottomAnchor.constraint(equalTo: navigator.view.bottomAnchor, constant: -20)
-@@ -196,7 +197,7 @@ class ReaderViewController: UIViewController, Loggable {
+     ])
+ 
+     configureNavigatorInteractions()
++    // Hootshelf: Readium's tap observers wait for each finger's end for ever, and one that ends
++    // over a highlight never reaches them, so every touch that starts alone gets new ones.
++    navigator.view.addGestureRecognizer(FirstTouchRecognizer { [weak self] in
++      self?.removeNavigatorInputObservers()
++      self?.configureNavigatorInteractions()
++    })
+   }
+ 
+   override func willMove(toParent parent: UIViewController?) {
+@@ -196,7 +204,7 @@ class ReaderViewController: UIViewController, Loggable {
      }
  
      let directionalNavigationAdapter = DirectionalNavigationAdapter(
@@ -516,7 +669,7 @@ index 16800d7f0fca94366cf5529da93a50e6551e5dc7..b7a8c07c088ef0b241389cc25dee7dea
        animatedTransition: true
      )
      directionalNavigationAdapter.bind(to: visualNavigator)
-@@ -210,7 +211,7 @@ class ReaderViewController: UIViewController, Loggable {
+@@ -210,7 +218,7 @@ class ReaderViewController: UIViewController, Loggable {
          return false
        }
  
@@ -525,11 +678,50 @@ index 16800d7f0fca94366cf5529da93a50e6551e5dc7..b7a8c07c088ef0b241389cc25dee7dea
        return true
      })
      toggleToken.store(in: &navigatorInputObserverTokens)
+@@ -224,6 +232,7 @@ class ReaderViewController: UIViewController, Loggable {
+       return
+     }
+ 
++    directionalNavigationAdapter?.unbind()
+     navigatorInputObserverTokens.forEach { visualNavigator.removeObserver($0) }
+     navigatorInputObserverTokens.removeAll()
+   }
+@@ -373,3 +382,22 @@ extension ReaderViewController {
+     positionLabel.text = positionLabelText(for: locator)
+   }
+ }
++
++/// Hootshelf: reports a touch with no other finger down, and leaves it to everyone else.
++private final class FirstTouchRecognizer: UIGestureRecognizer {
++  private let onFirstTouch: () -> Void
++
++  init(onFirstTouch: @escaping () -> Void) {
++    self.onFirstTouch = onFirstTouch
++    super.init(target: nil, action: nil)
++    cancelsTouchesInView = false
++    delaysTouchesEnded = false
++  }
++
++  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
++    if event.allTouches?.count == 1 {
++      onFirstTouch()
++    }
++    state = .failed
++  }
++}
 diff --git a/ios/Reader/EPUB/EPUBViewController.swift b/ios/Reader/EPUB/EPUBViewController.swift
-index a512a19e8b41cc15b9331d3070119e0d2551e753..8f416b649f6c16acd0283c19844793c473c18452 100644
+index a512a19e8b41cc15b9331d3070119e0d2551e753..f84ad9c15f401908eba86545efaa9fc37a1d12a0 100644
 --- a/ios/Reader/EPUB/EPUBViewController.swift
 +++ b/ios/Reader/EPUB/EPUBViewController.swift
-@@ -13,8 +13,29 @@ protocol SelectionActionDelegate: AnyObject {
+@@ -1,6 +1,7 @@
+ import UIKit
+ import ReadiumShared
+ import ReadiumNavigator
++import WebKit
+ 
+ struct SelectionActionData: Codable {
+     let id: String
+@@ -13,8 +14,60 @@ protocol SelectionActionDelegate: AnyObject {
  
  class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
      private var selectionActionHandler: SelectionActionHandler?
@@ -551,30 +743,123 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..8f416b649f6c16acd0283c19844793c4
 +    }()
      weak var selectionActionDelegate: SelectionActionDelegate?
  
++    /// Hootshelf: the selection as offsets in the body's textContent.
++    fileprivate static let selectionScript = #"""
++    (function(){var s=getSelection();if(!s||!s.rangeCount||s.isCollapsed)return null;var r=s.getRangeAt(0),b=document.body;function at(n,o){var p=document.createRange();p.selectNodeContents(b);p.setEnd(n,o);return p.toString().length}return{text:b.textContent,start:at(r.startContainer,r.startOffset),end:at(r.endContainer,r.endOffset)}})()
++    """#
++
 +    /// The first and last character the screen shows, in the body's textContent.
 +    fileprivate static let pageTextScript = #"""
 +    (function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=document.createRange(),n,at=0,from=-1,to=-1;function shows(c){return c.right>1&&c.left<innerWidth-1&&c.bottom>0&&c.top<innerHeight}while((n=w.nextNode())){if(n.data.trim()){r.selectNodeContents(n);if(Array.from(r.getClientRects()).some(shows)){for(var i=0;i<n.length;i++){if(/\s/.test(n.data[i]))continue;r.setStart(n,i);r.setEnd(n,i+1);if(Array.from(r.getClientRects()).some(function(c){return c.width>0&&c.left>=-1&&shows(c)})){if(from<0)from=at+i;to=at+i+1}}}}at+=n.length}var t=document.body.textContent;return from<0?{before:"",text:"",after:""}:{before:t.slice(Math.max(0,from-200),from),text:t.slice(from,to),after:t.slice(to,to+200)}})()
 +    """#
 +
++    /// Hootshelf: highlights lie behind the text, so their tint is what shows. A note's underline
++    /// stays in front, as two decorations on one level are stacked at random.
++    private static var decorationTemplates: [ReadiumNavigator.Decoration.Style.Id: HTMLDecorationTemplate] {
++      var templates = HTMLDecorationTemplate.defaultTemplates(alpha: 1, experimentalPositioning: true)
++      templates[.underline] = .underline(
++        defaultTint: .yellow, padding: UIEdgeInsets(top: 0, left: 1, bottom: 0, right: 1),
++        lineWeight: 2, cornerRadius: 3, alpha: 1)
++      return templates
++    }
++
++    /// Hootshelf: tells when a selection is gone.
++    fileprivate static let selectionEndScript = #"""
++    (function(){var held=false;document.addEventListener("selectionchange",function(){var now=!getSelection().isCollapsed;if(held&&!now)webkit.messageHandlers.hootshelfSelectionEnded.postMessage(null);held=now})})()
++    """#
++
++    /// Hootshelf: dragging a selection handle to the edge scrolls a page by part of its width,
++    /// which every later page turn keeps.
++    fileprivate func alignPage(_ webView: WKWebView) {
++      guard let epub = navigator as? EPUBNavigatorViewController,
++            !epub.settings.scroll,
++            epub.settings.readingProgression == .ltr,
++            !webView.scrollView.isDragging,
++            !webView.scrollView.isDecelerating else { return }
++      webView.evaluateJavaScript("scrollTo(Math.round(scrollX/innerWidth)*innerWidth,scrollY)")
++    }
++
      init(
        publication: Publication,
        locator: ReadiumShared.Locator?,
-@@ -49,7 +70,8 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+@@ -39,17 +92,16 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+         }
+       }
+ 
+-      // Only use custom actions - don't add default iOS actions
+-      // If no custom actions are provided, use defaults as fallback
+-      if editingActions.isEmpty {
+-        editingActions.append(contentsOf: EditingAction.defaultActions)
+-      }
++      // Hootshelf: the custom actions come first, the system's own stay.
++      editingActions.append(contentsOf: EditingAction.defaultActions)
+ 
+       let navigator = try EPUBNavigatorViewController(
          publication: publication,
          initialLocation: locator,
          config: EPUBNavigatorViewController.Configuration(
 -          editingActions: editingActions
 +          editingActions: editingActions,
++          decorationTemplates: Self.decorationTemplates,
 +          fontFamilyDeclarations: Self.literata
          )
        )
  
-@@ -124,7 +146,29 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+@@ -96,18 +148,17 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+         return
+       }
+ 
+-      guard let selection = navigator.currentSelection else {
+-        return
++      // Hootshelf: sent with its place in the chapter's text, not as a locator.
++      Task { @MainActor in
++        guard let location = navigator.currentLocation,
++              case let .success(result) = await navigator.evaluateJavaScript(Self.selectionScript),
++              var selection = result as? [String: Any] else { return }
++        selection["action"] = actionId
++        selection["href"] = location.href.string
++        NotificationCenter.default.post(
++          name: Notification.Name("HootshelfReaderSelection"), object: nil, userInfo: selection)
++        navigator.clearSelection()
+       }
+-
+-      selectionActionDelegate?.onSelectionAction(
+-        actionId: actionId,
+-        locator: selection.locator,
+-        selectedText: selection.locator.text.highlight ?? ""
+-      )
+-
+-      // Clear the selection
+-      navigator.clearSelection()
+     }
+ 
+     internal func setUIColor(for theme: Theme) {
+@@ -124,7 +175,49 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
  
  }
  
 -extension EPUBViewController: EPUBNavigatorDelegate {}
++private final class SelectionEndHandler: NSObject, WKScriptMessageHandler {
++  private weak var controller: EPUBViewController?
++
++  init(_ controller: EPUBViewController) {
++    self.controller = controller
++  }
++
++  func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
++    if let webView = message.webView {
++      controller?.alignPage(webView)
++    }
++  }
++}
++
 +extension EPUBViewController: EPUBNavigatorDelegate {
++  func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController) {
++    userContentController.addUserScript(WKUserScript(
++      source: Self.selectionEndScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
++    userContentController.add(SelectionEndHandler(self), name: "hootshelfSelectionEnded")
++  }
++
 +  func navigator(_ navigator: any ViewportObservingNavigator, viewportDidChange viewport: NavigatorViewport?) {
 +    guard let viewport else { return }
 +    NotificationCenter.default.post(

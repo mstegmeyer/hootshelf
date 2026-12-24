@@ -1592,6 +1592,7 @@ describe("what the runs found", () => {
       wishlistSharing: false,
       wishlistLinks: false,
       marks: false,
+      highlights: false,
     };
     expect(syncState(h.db)).toEqual(unknown);
 
@@ -1607,6 +1608,7 @@ describe("what the runs found", () => {
       wishlistSharing: true,
       wishlistLinks: true,
       marks: true,
+      highlights: true,
     });
 
     h.net.fault = () => "fail";
@@ -1619,6 +1621,7 @@ describe("what the runs found", () => {
       wishlistSharing: true,
       wishlistLinks: true,
       marks: true,
+      highlights: true,
     });
     prepareLocalDb(h.db);
     expect(syncState(h.db)).toEqual({
@@ -1629,6 +1632,7 @@ describe("what the runs found", () => {
       wishlistSharing: true,
       wishlistLinks: true,
       marks: true,
+      highlights: true,
     });
 
     const offeringNewerFormat = {
@@ -1653,6 +1657,7 @@ describe("what the runs found", () => {
       wishlistSharing: true,
       wishlistLinks: true,
       marks: true,
+      highlights: true,
     });
     await sync(h.db, h.server);
     expect(syncState(h.db)).toEqual({
@@ -1663,6 +1668,7 @@ describe("what the runs found", () => {
       wishlistSharing: true,
       wishlistLinks: true,
       marks: true,
+      highlights: true,
     });
 
     h.net.fault = (request) =>
@@ -1676,6 +1682,7 @@ describe("what the runs found", () => {
       wishlistSharing: true,
       wishlistLinks: true,
       marks: true,
+      highlights: true,
     });
 
     setReadingStatus(h.db, h.actor, {
@@ -1693,6 +1700,7 @@ describe("what the runs found", () => {
       wishlistSharing: true,
       wishlistLinks: true,
       marks: true,
+      highlights: true,
     });
 
     await expectSynced(h);
@@ -1704,6 +1712,7 @@ describe("what the runs found", () => {
       wishlistSharing: true,
       wishlistLinks: true,
       marks: true,
+      highlights: true,
     });
     expect(syncState(h.db).syncedAt).toBeGreaterThanOrEqual(syncedAt ?? 0);
 

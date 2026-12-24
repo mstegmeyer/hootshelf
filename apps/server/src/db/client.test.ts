@@ -358,3 +358,29 @@ it("refolds only when fold_version is missing or changed", () => {
   ).toEqual({ value: foldVersion });
   upgraded.close();
 });
+
+it("keeps bookmarks when marks learn about highlights", () => {
+  const dataDir = tempDir();
+  const old = openDatabase(
+    dataDir,
+    migrationsUpTo("0020_greedy_nextwave"),
+  ).$client;
+  old.exec(`
+    insert into user (id, name, email, email_verified, created_at, updated_at)
+      values ('u1', 'Mara', 'mara@example.net', 0, 0, 0);
+    insert into book (id, title, authors, created_at, created_by, updated_at)
+      values ('b1', 'Dune', '["Frank Herbert"]', 0, 'u1', 0);
+    insert into mark (id, user_id, book_id, format, locator, note, created_at, updated_at)
+      values ('m1', 'u1', 'b1', 'pdf', '3', 'Here', 1, 2);
+  `);
+  old.close();
+
+  const sqlite = openDatabase(dataDir).$client;
+
+  expect(
+    sqlite.prepare("select kind, colour, shared_at, note from mark").all(),
+  ).toEqual([
+    { kind: "bookmark", colour: null, shared_at: null, note: "Here" },
+  ]);
+  sqlite.close();
+});

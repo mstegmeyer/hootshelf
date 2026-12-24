@@ -8,6 +8,7 @@ import {
   type EpubMetadata,
   findPlaces,
   readEpub,
+  type SoughtPlace,
   writeEpub,
   xpointerAt,
 } from "./epub.ts";
@@ -22,7 +23,7 @@ export type EpubJob = {
   /** Set to ask where KOReader is this share of the way into the file. */
   at?: number;
   /** Set to look these places up in the file. */
-  find?: EpubPlace[];
+  find?: SoughtPlace[];
 };
 
 export type EpubAnswer =

@@ -1,3 +1,4 @@
+import type { HighlightColour } from "@hootshelf/core";
 import { eq, ne, sql } from "drizzle-orm";
 import {
   type BaseSQLiteDatabase,
@@ -258,6 +259,7 @@ export const meta = sqliteTable("meta", {
 
 /** Under this key `meta` keeps the hash of the bookmarks last fetched. */
 export const marksHashKey = "marks";
+export const sharedHashKey = "sharedHighlights";
 
 /** The kinds of change the phone can make while offline. */
 export type ChangeKind =
@@ -396,6 +398,21 @@ export const mark = sqliteTable("mark", {
   found: integer("found", { mode: "boolean" }).notNull(),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
+  kind: text("kind").$type<"bookmark" | "highlight">().notNull(),
+  colour: text("colour").$type<HighlightColour>(),
+  shared: integer("shared", { mode: "boolean" }).notNull(),
+});
+
+/** What others share, as `GET /marks/shared` last sent it, in its order. */
+export const sharedHighlight = sqliteTable("shared_highlight", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  userName: text("user_name").notNull(),
+  bookId: text("book_id").notNull(),
+  colour: text("colour").$type<HighlightColour>().notNull(),
+  passage: text("passage").notNull(),
+  chapter: text("chapter"),
+  note: text("note"),
 });
 
 /** Choices made on this device, by key. */
@@ -422,6 +439,7 @@ export const keptTables: SQLiteTable[] = [
   readingPosition,
   download,
   mark,
+  sharedHighlight,
   setting,
   meta,
 ];
@@ -492,6 +510,17 @@ export const keptMigrations: ((tx: LocalDb) => void)[] = [
         `create table "mark" ("id" text primary key, "book_id" text, "file_id" text, "format" text, "locator" text, "time" integer, "duration" integer, "note" text, "found" integer, "created_at" integer, "updated_at" integer)`,
       ),
     );
+  },
+  // 5: highlights, and those others share.
+  (tx) => {
+    for (const statement of [
+      `alter table "mark" add column "kind" text default 'bookmark'`,
+      `alter table "mark" add column "colour" text`,
+      `alter table "mark" add column "shared" integer default 0`,
+      `create table "shared_highlight" ("id" text primary key, "user_id" text, "user_name" text, "book_id" text, "colour" text, "passage" text, "chapter" text, "note" text)`,
+    ]) {
+      tx.run(sql.raw(statement));
+    }
   },
 ];
 

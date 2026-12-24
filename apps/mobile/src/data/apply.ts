@@ -503,9 +503,9 @@ const isMarked = (db: LocalDb, bookId: string) =>
   db.select({ id: mark.id }).from(mark).where(eq(mark.bookId, bookId)).get() !==
   undefined;
 
-/** As the server: sent again under the same id, only the note changes. */
+/** As the server: sent again under the same id, the place stays. */
 function applyMarkPut(db: LocalDb, { intent, queuedAt }: Of<"markPut">) {
-  const { id, note: typed, ...input } = intent;
+  const { id, note: typed, kind, colour, shared, ...input } = intent;
   const note = typed?.trim() || null;
   const file = db
     .select({ id: bookFile.id })
@@ -519,6 +519,9 @@ function applyMarkPut(db: LocalDb, { intent, queuedAt }: Of<"markPut">) {
       ...input,
       id,
       note,
+      kind: kind ?? "bookmark",
+      colour: colour ?? null,
+      shared: shared ?? false,
       fileId: file?.id ?? null,
       time: input.time ?? null,
       duration: input.duration ?? null,
@@ -528,7 +531,13 @@ function applyMarkPut(db: LocalDb, { intent, queuedAt }: Of<"markPut">) {
     })
     .onConflictDoUpdate({
       target: mark.id,
-      set: { note, updatedAt: queuedAt },
+      set: {
+        ...(typed !== undefined && { note }),
+        // Only a highlight is sent with these.
+        ...(colour && { colour }),
+        ...(shared !== undefined && { shared }),
+        updatedAt: queuedAt,
+      },
     })
     .run();
 }

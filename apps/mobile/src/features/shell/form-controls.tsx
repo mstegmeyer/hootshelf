@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 
 export function Field({
   label,
@@ -95,9 +96,12 @@ export function PrimaryButton({
 export function SecondaryButton({
   label,
   disabled = false,
+  symbol,
   onPress,
 }: {
   label: string;
+  /** Before the label. */
+  symbol?: SymbolName;
   disabled?: boolean;
   onPress: () => void;
 }) {
@@ -112,10 +116,12 @@ export function SecondaryButton({
       style={({ pressed }) => [
         styles.button,
         styles.secondary,
+        symbol !== undefined && styles.withSymbol,
         pressed && styles.secondaryPressed,
         disabled && styles.buttonDisabled,
       ]}
     >
+      {symbol && <PlatformSymbol name={symbol} size={18} />}
       <Text style={[styles.buttonLabel, styles.secondaryLabel]}>{label}</Text>
     </Pressable>
   );
@@ -166,11 +172,14 @@ export function TextButton({
   label,
   disabled = false,
   danger = false,
+  color,
   onPress,
 }: {
   label: string;
   disabled?: boolean;
   danger?: boolean;
+  /** Where the app's own colours do not fit the ground, as over an open book. */
+  color?: string;
   onPress: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -187,6 +196,7 @@ export function TextButton({
           styles.textButtonLabel,
           danger && styles.dangerLabel,
           disabled && styles.textButtonDisabled,
+          color !== undefined && { color },
         ]}
       >
         {label}
@@ -235,6 +245,7 @@ const themedStyles = themed((colors) =>
       borderColor: colors.control,
       backgroundColor: colors.surface,
     },
+    withSymbol: { flexDirection: "row", gap: 8 },
     secondaryPressed: { backgroundColor: colors.ground },
     secondaryLabel: { fontWeight: "500", color: colors.ink },
     rowButton: {

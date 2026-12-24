@@ -144,6 +144,8 @@ type Attempt =
       page: number | null;
       time: number | null;
       note: string | null;
+      /** A highlight's; null for a bookmark. */
+      passage: string | null;
     };
 
 /** A change the server refused, as the "Not sent" list shows it. */
@@ -237,6 +239,7 @@ function attemptOf(change: Change): Attempt {
         page: change.refs.page,
         time: change.refs.time,
         note: change.refs.note,
+        passage: change.refs.passage ?? null,
       };
   }
 }

@@ -1,5 +1,7 @@
+import { marksMarkdown } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -9,13 +11,17 @@ import { usePlayer } from "../audiobooks/player";
 import { audiobookOf } from "../audiobooks/queries";
 import type { BookDetail } from "../books/queries";
 import { readableEpubOf } from "../reader/queries";
+import { saveText } from "./export";
 import { MarkList } from "./mark-list";
 import type { Mark } from "./marks";
 import { NoteDialog } from "./note-dialog";
 import { marksQuery } from "./queries";
 import { useMarkActions } from "./use-mark-actions";
 
-/** Your bookmarks in this book, on its page; nothing while there are none. */
+/**
+ * Your bookmarks and highlights in this book, on its page; nothing while there
+ * are none.
+ */
 export function BookMarksCard({ book }: { book: BookDetail }) {
   const { t } = useTranslation("marks");
   const format = useFormat();
@@ -32,6 +38,36 @@ export function BookMarksCard({ book }: { book: BookDetail }) {
   const has = (format: Mark["format"]) =>
     book.files.some((file) => file.format === format);
   const gone = marks.filter((mark) => !has(mark.format));
+  const highlights = marks.filter((mark) => mark.kind === "highlight").length;
+  const bookmarks = marks.length - highlights;
+  const title = highlights > 0 ? t("yoursAll") : t("yours");
+  const counted = [
+    bookmarks > 0 &&
+      t("count", { count: bookmarks, formatted: format.number(bookmarks) }),
+    highlights > 0 &&
+      t("highlightCount", {
+        count: highlights,
+        formatted: format.number(highlights),
+      }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const markdown = marksMarkdown({
+    title: book.title,
+    authors: book.authors,
+    pageCount: book.pageCount,
+    marks,
+    labels: {
+      earlier: t("earlier"),
+      page: (page) => t("page", { page }),
+      colours: {
+        yellow: t("yellow"),
+        green: t("green"),
+        blue: t("blue"),
+        pink: t("pink"),
+      },
+    },
+  });
 
   const jumpTo = (mark: Mark) => {
     if (mark.format === "epub" && epub) {
@@ -56,27 +92,34 @@ export function BookMarksCard({ book }: { book: BookDetail }) {
   return (
     <section
       aria-labelledby="marks-title"
-      className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 md:p-5"
+      className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 md:p-5"
     >
       <h2
         id="marks-title"
         className="font-semibold text-ink-muted text-xs uppercase leading-[18px] tracking-[0.06em] md:leading-4"
       >
-        {t("yours")}
+        {title}
       </h2>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-ink-muted text-sm">
-          {t("count", {
-            count: marks.length,
-            formatted: format.number(marks.length),
-          })}
-        </p>
+      <p className="text-sm">{counted}</p>
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={() => setOpen(true)}>
           {t("show")}
         </Button>
+        {markdown !== null && (
+          <Button
+            variant="ghost"
+            className="px-2 text-accent"
+            onClick={() =>
+              saveText(t("exportName", { title: book.title }), markdown)
+            }
+          >
+            <Download aria-hidden size={16} />
+            {t("exportMarkdown")}
+          </Button>
+        )}
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent title={t("yours")} layout="sheet">
+        <DialogContent title={title} layout="sheet">
           {gone.some((mark) => mark.format !== "audio") && (
             <p className="text-ink-muted text-sm">{t("noEbook")}</p>
           )}
@@ -88,6 +131,8 @@ export function BookMarksCard({ book }: { book: BookDetail }) {
             pageCount={book.pageCount}
             onJump={jumpTo}
             onEdit={setNoted}
+            onColour={(mark) => void actions.edit(mark)}
+            onShare={(mark, shared) => void actions.share(mark, shared)}
             onRemove={actions.remove}
           />
         </DialogContent>
@@ -95,7 +140,7 @@ export function BookMarksCard({ book }: { book: BookDetail }) {
       <NoteDialog
         mark={noted}
         onClose={() => setNoted(null)}
-        onSave={(mark) => void actions.put(mark)}
+        onSave={(mark) => void actions.edit(mark)}
       />
     </section>
   );

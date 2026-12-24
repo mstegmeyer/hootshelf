@@ -23,7 +23,8 @@ export default {
   earlier: "Da un file precedente",
   earlierText:
     "Il file è stato sostituito e questi punti non ci sono in quello nuovo. Il testo e le note restano.",
-  noEbook: "Questo libro non ha più un e-book. I tuoi segnalibri restano.",
+  noEbook:
+    "Questo libro non ha più un e-book. I tuoi segnalibri e le tue evidenziazioni restano.",
   noAudiobook:
     "Questo libro non ha più un audiolibro. I tuoi segnalibri restano.",
   yours: "I tuoi segnalibri",
@@ -33,4 +34,49 @@ export default {
   page: "Pagina {{page}}",
   pageInApp: "Pagina {{page}} · si apre nell’app mobile",
   notSent: "Segnalibro in {{title}}",
+  saved: "Salvati",
+  highlight: "Evidenziazione",
+  highlightAction: "Evidenzia",
+  colour: "Colore",
+  yellow: "Giallo",
+  green: "Verde",
+  blue: "Blu",
+  pink: "Rosa",
+  extended: "Evidenziazione estesa",
+  extendedUnshared: "Evidenziazione estesa. Non è più condivisa.",
+  share: "Condividi in casa",
+  sharePrivate: "Lo vedi solo tu.",
+  shareOthers:
+    "Gli altri vedono il passaggio, la tua nota e il tuo nome nei dettagli del libro.",
+  shareOfflineOff:
+    "Avrà effetto quando questo telefono tornerà online. Fino ad allora gli altri lo vedono ancora.",
+  shareOfflineOn:
+    "Gli altri lo vedranno quando questo telefono tornerà online.",
+  shareSelection: "Condividi",
+  noteField: "Aggiungi nota",
+  removeHighlight: "Rimuovi evidenziazione",
+  highlightRemoved: "Evidenziazione rimossa",
+  highlightRemovedOffline:
+    "Evidenziazione rimossa. Gli altri la vedono finché questo telefono non è online.",
+  stopSharing: "Non condividere più",
+  sharingStopped: "Condivisione interrotta",
+  sharingStoppedOffline:
+    "Condivisione interrotta. Gli altri lo vedono finché questo telefono non è online.",
+  sharedWithHousehold: "Condiviso in casa",
+  sharedHighlights: "Evidenziazioni condivise",
+  sharedBy_one: "{{name}}: {{formatted}} evidenziazione",
+  sharedBy_other: "{{name}}: {{formatted}} evidenziazioni",
+  highlightsOf: "Evidenziazioni di {{name}}",
+  yourShared: "Le tue evidenziazioni condivise",
+  you: "Tu",
+  yoursAll: "I tuoi segnalibri e le tue evidenziazioni",
+  highlightCount_one: "{{formatted}} evidenziazione",
+  highlightCount_other: "{{formatted}} evidenziazioni",
+  notSentHighlight: "Evidenziazione in {{title}}",
+  saveFailed: "Impossibile salvare l’evidenziazione.",
+  tooLong: "È troppo lungo per una sola evidenziazione.",
+  notesTooLong:
+    "Le note insieme sono troppo lunghe per una sola evidenziazione.",
+  exportMarkdown: "Esporta come testo (Markdown)",
+  exportName: "{{title}} – evidenziazioni.md",
 } satisfies Translation<"marks">;

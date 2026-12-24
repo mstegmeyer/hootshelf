@@ -40,6 +40,7 @@ export const queryKeys = {
   marks: {
     all: ["marks"] as const,
     book: (bookId: string) => ["marks", bookId] as const,
+    shared: (bookId: string) => ["marks", "shared", bookId] as const,
   },
 
   reading: {

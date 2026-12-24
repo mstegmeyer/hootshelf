@@ -1,4 +1,5 @@
 import { BookMarksCard } from "../marks/book-marks-card";
+import { SharedHighlightsCard } from "../marks/shared-highlights-card";
 import { HouseholdReading, YourReading } from "../reading/book-reading";
 import type { BookDetail } from "./queries";
 
@@ -12,6 +13,7 @@ export function BookAside({ book }: { book: BookDetail }) {
     <>
       <YourReading book={book} />
       <HouseholdReading book={book} />
+      <SharedHighlightsCard book={book} />
       <BookMarksCard book={book} />
     </>
   );

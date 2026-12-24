@@ -7,15 +7,20 @@ export function RemovedLine({
   notice,
   ink,
   accent,
+  message,
 }: {
   notice: Notice;
+  /** What was done, where it is not a bookmark removed. */
+  message?: string;
   ink: string;
   accent: string;
 }) {
   const { t } = useTranslation("marks");
   return (
     <View style={styles.line}>
-      <Text style={[styles.text, { color: ink }]}>{t("removed")}</Text>
+      <Text style={[styles.text, { color: ink }]}>
+        {message ?? t("removed")}
+      </Text>
       <Pressable
         accessibilityRole="button"
         hitSlop={12}
@@ -37,6 +42,6 @@ const styles = StyleSheet.create({
     gap: 16,
     padding: 16,
   },
-  text: { fontSize: 15 },
+  text: { flexShrink: 1, fontSize: 15 },
   action: { fontWeight: "600" },
 });

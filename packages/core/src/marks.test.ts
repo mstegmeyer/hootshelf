@@ -3,6 +3,7 @@ import {
   excerpt,
   findQuote,
   isOnPage,
+  isSamePassage,
   markAtMoment,
   markPlace,
   pageQuote,
@@ -209,6 +210,59 @@ describe("isOnPage", () => {
 });
 
 describe("sortMarks", () => {
+  it("orders passages of one page by where they are in the chapter", () => {
+    const passage = (id: string, progression: number) => ({
+      id,
+      format: "epub",
+      time: null,
+      found: true,
+      locator: JSON.stringify({
+        href: "a",
+        type: "application/xhtml+xml",
+        locations: { progression, totalProgression: 0.5 },
+        text: { before: "", highlight: id, after: "" },
+      }),
+    });
+    const { found } = sortMarks([passage("b", 0.6), passage("a", 0.4)]);
+    expect(found.map((mark) => mark.id)).toEqual(["a", "b"]);
+  });
+
+  it("orders one file by the place in it, however its readers count", () => {
+    const at = (
+      id: string,
+      href: string,
+      progression: number,
+      totalProgression: number,
+    ) => ({
+      id,
+      format: "epub",
+      time: null,
+      found: true,
+      locator: JSON.stringify({
+        href,
+        type: "application/xhtml+xml",
+        locations: { progression, totalProgression },
+        text: { before: "", highlight: id, after: "" },
+      }),
+    });
+    const { found } = sortMarks([
+      at("phone bookmark", "OEBPS/two.xhtml", 0.03, 0.0603),
+      at("web", "OEBPS/two.xhtml", 0.028, 0.0691),
+      at("phone", "/OEBPS/two.xhtml", 0.045, 0.0668),
+      at("next file", "OEBPS/three.xhtml", 0, 0.07),
+      at("web bookmark", "OEBPS/two.xhtml", 0.5, 0.09),
+      at("file before", "OEBPS/one.xhtml", 0.9, 0.05),
+    ]);
+    expect(found.map((mark) => mark.id)).toEqual([
+      "file before",
+      "web",
+      "phone bookmark",
+      "phone",
+      "web bookmark",
+      "next file",
+    ]);
+  });
+
   it("lists them as they come in the book, lost ones apart", () => {
     const late = epub("b", "late", 0.9);
     const early = epub("a", "early", 0.1);
@@ -242,5 +296,29 @@ describe("markPlace", () => {
       ),
     ).toEqual({ format: "audio", title: "One", time: 2000 });
     expect(markPlace(mark({ format: "audio", locator: "?" }))).toBeNull();
+  });
+});
+
+describe("isSamePassage", () => {
+  const quote = {
+    before: "she did ",
+    highlight: "not",
+    after: " make any reply",
+  };
+
+  it("asks a short passage for the text around it", () => {
+    expect(isSamePassage(quote, 3)).toBe(false);
+    expect(isSamePassage(quote, 10)).toBe(true);
+  });
+
+  it("takes a long one by itself, and a short one with little around it", () => {
+    const long = {
+      ...quote,
+      highlight: "a truth universally acknowledged, that",
+    };
+    expect(isSamePassage(long, 0)).toBe(true);
+    expect(
+      isSamePassage({ before: "", highlight: "not", after: " so" }, 2),
+    ).toBe(true);
   });
 });
