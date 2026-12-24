@@ -80,7 +80,9 @@ export function StartBar({
       )}
       style={style}
     >
-      <p className="mr-auto text-sm">{t("notLogging")}</p>
+      {/* The text breaks before the buttons drop below it, which they do
+          only where even 6rem of text has no room beside them. */}
+      <p className="min-w-0 flex-[1_1_6rem] text-sm">{t("notLogging")}</p>
       <div className="flex items-center gap-1">
         <Button
           className="h-9"
