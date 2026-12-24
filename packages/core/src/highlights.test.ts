@@ -4,6 +4,7 @@ import {
   highlightTints,
   marksMarkdown,
   planHighlight,
+  planSelection,
 } from "./highlights.ts";
 
 const text =
@@ -262,5 +263,66 @@ Chart.
 
 Page 12
 `);
+  });
+});
+
+describe("planSelection", () => {
+  const selection = { href: "one.xhtml", text, ...at("universally") };
+  const page = { chapter: "Chapter I", totalProgression: 0.5 };
+  const stored = (id: string, passage: string, more = {}) => ({
+    ...highlight(id, passage),
+    kind: "highlight",
+    found: true,
+    ...more,
+  });
+
+  it("keeps where the passage starts in its chapter and in the book", () => {
+    const plan = planSelection([], selection, "blue", page);
+    expect(plan?.kind === "add" && JSON.parse(plan.locator)).toEqual({
+      href: "one.xhtml",
+      type: "application/xhtml+xml",
+      title: "Chapter I",
+      locations: {
+        progression: selection.start / text.length,
+        totalProgression: 0.5,
+      },
+      text: expect.objectContaining({ highlight: "universally" }),
+    });
+  });
+
+  it("joins only highlights of this chapter that are still found", () => {
+    const covering = stored("a", "universally acknowledged");
+    expect(planSelection([covering], selection, "blue", page)?.kind).toBe(
+      "same",
+    );
+    for (const other of [
+      { ...covering, found: false },
+      { ...covering, kind: "bookmark" },
+      { ...covering, locator: covering.locator.replace("one", "two") },
+    ]) {
+      expect(planSelection([other], selection, "blue", page)).toMatchObject({
+        kind: "add",
+        replaced: [],
+      });
+    }
+  });
+
+  it("starts no later than what it takes the place of", () => {
+    const earlier = stored("a", "truth universally", {
+      locator: highlight("a", "truth universally").locator.replace(
+        '"progression":0',
+        '"progression":0,"totalProgression":0.4',
+      ),
+    });
+    const plan = planSelection(
+      [earlier],
+      { ...selection, ...at("universally acknowledged") },
+      "blue",
+      page,
+    );
+    expect(
+      plan?.kind === "add" &&
+        JSON.parse(plan.locator).locations.totalProgression,
+    ).toBe(0.4);
   });
 });

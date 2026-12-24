@@ -48,6 +48,7 @@ export {
   highlightTints,
   marksMarkdown,
   planHighlight,
+  planSelection,
 } from "./highlights.ts";
 export {
   extractIsbn,

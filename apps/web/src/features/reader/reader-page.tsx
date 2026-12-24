@@ -7,12 +7,11 @@ import {
   highlightTints,
   isOnPage,
   markPlace,
-  normalizeHref,
   pageAt,
   pageQuote,
   parseEpubPlace,
   percentAt,
-  planHighlight,
+  planSelection,
   type Quote,
   startFractionFromProgress,
   todayIso,
@@ -597,14 +596,10 @@ export function ReaderPage() {
     setPopover(null);
     engineRef.current?.clearSelection();
     if (!place || !bookId) return;
-    const inChapter = epubMarks.filter(
-      (mark) =>
-        mark.kind === "highlight" &&
-        mark.found &&
-        normalizeHref(parseEpubPlace(mark.locator)?.href ?? "") ===
-          normalizeHref(selected.href),
-    );
-    const plan = planHighlight(selected.text, selected, inChapter, colour);
+    const plan = planSelection(epubMarks, selected, colour, {
+      chapter: selected.chapter,
+      totalProgression: place.start,
+    });
     if (!plan) return;
     if (plan.kind === "same") {
       if (withNote) setNoted(plan.mark);
@@ -615,22 +610,7 @@ export function ReaderPage() {
         bookId,
         colour: plan.colour,
         note: plan.note,
-        locator: JSON.stringify({
-          href: selected.href,
-          type: "application/xhtml+xml",
-          title: selected.chapter,
-          locations: {
-            progression: plan.start / selected.text.length,
-            totalProgression: Math.min(
-              place.start,
-              ...plan.replaced.map(
-                (mark) =>
-                  parseEpubPlace(mark.locator)?.locations.totalProgression ?? 1,
-              ),
-            ),
-          },
-          text: plan.quote,
-        }),
+        locator: plan.locator,
       },
       plan.replaced,
     );

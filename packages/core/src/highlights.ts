@@ -5,6 +5,7 @@ import {
   excerpt,
   findQuote,
   markPlace,
+  normalizeHref,
   parseEpubPlace,
   type Quote,
   quoteAt,
@@ -104,6 +105,50 @@ export function planHighlight<Mark extends Highlight>(
         .filter(Boolean)
         .join("\n\n") || null,
     replaced,
+  };
+}
+
+/**
+ * `planHighlight` for a selection in the file at `href`, among all marks of the
+ * book, with the locator of a new highlight. `totalProgression` is that of the
+ * page it was made on.
+ */
+export function planSelection<
+  Mark extends Highlight & { kind: string; found: boolean },
+>(
+  marks: readonly Mark[],
+  selection: { href: string; text: string; start: number; end: number },
+  colour: HighlightColour,
+  page: { chapter: string | undefined; totalProgression: number },
+) {
+  const { href, text } = selection;
+  const inFile = marks.filter(
+    (mark) =>
+      mark.kind === "highlight" &&
+      mark.found &&
+      normalizeHref(parseEpubPlace(mark.locator)?.href ?? "") ===
+        normalizeHref(href),
+  );
+  const plan = planHighlight(text, selection, inFile, colour);
+  if (plan?.kind !== "add") return plan;
+  return {
+    ...plan,
+    locator: JSON.stringify({
+      href,
+      type: "application/xhtml+xml",
+      title: page.chapter,
+      locations: {
+        progression: plan.start / text.length,
+        totalProgression: Math.min(
+          page.totalProgression,
+          ...plan.replaced.map(
+            (mark) =>
+              parseEpubPlace(mark.locator)?.locations.totalProgression ?? 1,
+          ),
+        ),
+      },
+      text: plan.quote,
+    }),
   };
 }
 
