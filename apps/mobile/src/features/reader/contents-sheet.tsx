@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import type { Mark } from "../../data/marks.ts";
-import { chapterAt, pageAt } from "../../data/pages.ts";
+import { chapterOnPage, pageAt } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
 import { MarkList, NoMarks } from "../marks/mark-list.tsx";
@@ -53,8 +53,8 @@ export function ContentsSheet() {
     });
   };
   if (!session) return null;
-  const { chapters, place, pageCount } = session;
-  const current = place ? chapterAt(chapters, place.fraction) : null;
+  const { chapters, place, shown, pageCount } = session;
+  const current = place ? chapterOnPage(chapters, place, shown) : null;
   // A PDF's locator is a page number; an EPUB's is Readium's.
   const format = place && /^\d+$/.test(place.locator) ? "pdf" : "epub";
   const marks = all.filter((mark) => mark.format === format);

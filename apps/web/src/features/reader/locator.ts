@@ -180,6 +180,19 @@ function toTocLinks(items: readonly FoliateTocItem[]): TocLink[] {
   }));
 }
 
+/** Where foliate-js's contents entry is among the chapters, null for none or one without a title. */
+export function chapterIndexOf(
+  chapters: readonly Chapter[],
+  entry: FoliateTocItem | null | undefined,
+): number | null {
+  const href = entry?.href?.replace(/^\/+/, "") ?? "";
+  const title = entry?.label?.trim();
+  const index = chapters.findIndex(
+    (chapter) => chapter.href === href && chapter.title === title,
+  );
+  return index === -1 ? null : index;
+}
+
 /** Maps foliate-js's table of contents and spine sections into shared `Chapter[]`. */
 export function flattenToc(
   toc: readonly FoliateTocItem[] | null | undefined,

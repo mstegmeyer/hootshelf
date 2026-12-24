@@ -215,6 +215,36 @@ test("a reload keeps the place in a book opened from the beginning", async ({
   await expect(progress).toHaveText(reached ?? "");
 });
 
+test("a reload the moment the place is being saved keeps it", async ({
+  page,
+}) => {
+  // Leaving the page can cancel a request without `keepalive` before it is out.
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    window.fetch = (input, init) => {
+      const saves =
+        init?.method === "PUT" && String(input).includes("/reading/positions/");
+      if (!saves || sessionStorage.getItem("reloaded")) {
+        return send(input, init);
+      }
+      sessionStorage.setItem("reloaded", "yes");
+      location.reload();
+      return init.keepalive ? send(input, init) : new Promise(() => {});
+    };
+  });
+  // Without a page count no logged page can stand in for the lost place.
+  await openEpub(page, "Emma", { text: paragraph("Only chapter", 60) });
+  const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText("0%");
+
+  const reloaded = page.waitForEvent("load");
+  await page.keyboard.press("ArrowRight");
+  await expect(progress).not.toHaveText("0%");
+  const reached = await progress.textContent();
+  await reloaded;
+  await expect(progress).toHaveText(reached ?? "");
+});
+
 /** Holds back what the app loads from this address until the returned function is called. */
 async function holdBack(page: Page, address: string) {
   let release = () => {};
@@ -433,6 +463,45 @@ test("opening a position saved through the API with a Readium locator", async ({
   await toc.getByRole("button", { name: /Chapter 1: Arrivals/ }).click();
   await expect(toc).toBeHidden();
   await expect(progress).toHaveText("Page 1 of 100");
+});
+
+test("the footer names the page's chapter when chapters share a file", async ({
+  page,
+}) => {
+  await openEpub(page, "A Christmas Carol", {
+    chapters: [
+      {
+        href: "text/book.xhtml",
+        title: "About this edition",
+        body: `<h1>About this edition</h1>${paragraph("Front matter", 16)}
+          <h2 id="ghost">Marley's Ghost</h2>${paragraph("Ghost", 60)}
+          <h2 id="spirit">The First Spirit</h2>${paragraph("Spirit", 16)}`,
+        parts: [
+          { id: "ghost", title: "Marley's Ghost" },
+          { id: "spirit", title: "The First Spirit" },
+        ],
+      },
+    ],
+  });
+  const footer = page.getByRole("contentinfo");
+  await expect(footer).toContainText("About this edition");
+
+  const goTo = async (title: string) => {
+    await page.getByRole("button", { name: "Contents" }).click();
+    const contents = page.getByRole("dialog", { name: "Contents" });
+    await contents.getByRole("button", { name: title }).click();
+    await expect(contents).toBeHidden();
+  };
+  await goTo("The First Spirit");
+  await expect(footer).toContainText("The First Spirit");
+  await goTo("Marley's Ghost");
+  await expect(footer).toContainText("Marley's Ghost");
+
+  const progress = page.getByTestId("reader-progress");
+  const chapterStart = (await progress.textContent()) ?? "";
+  await page.keyboard.press("ArrowRight");
+  await expect(progress).not.toHaveText(chapterStart);
+  await expect(footer).toContainText("Marley's Ghost");
 });
 
 test("DRM-protected EPUBs do not offer a Read button", async ({ page }) => {

@@ -21,6 +21,8 @@ export type ShownText = {
   /** Where the page starts in the file's text, and how long that text is. */
   from: number;
   length: number;
+  /** The fragments of the contents entries that begin after the page; missing where the page shows neither text nor a picture. */
+  ahead?: string[];
 };
 
 /** Where the reader is: a Readium locator as JSON. */

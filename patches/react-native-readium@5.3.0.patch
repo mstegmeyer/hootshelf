@@ -117,10 +117,10 @@ index 2f3fecec2da207f4b4726f0d2f20a8495dd05639..d83512d3997cb0253999aedc37d13fb1
      // Apply any pending decorations now that navigator is ready
      pendingDecorations?.let { applyDecorations(it) }
 diff --git a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
-index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea32d81b71 100644
+index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..b41fea7f942049191831dc75ae7688a3a302c215 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
-@@ -14,22 +14,32 @@ import androidx.fragment.app.commitNow
+@@ -14,22 +14,34 @@ import androidx.fragment.app.commitNow
  import androidx.lifecycle.ViewModelProvider
  import androidx.lifecycle.lifecycleScope
  import com.reactnativereadium.R
@@ -132,6 +132,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.withTimeoutOrNull
  import kotlinx.coroutines.yield
++import org.json.JSONArray
 +import org.json.JSONObject
  import org.readium.r2.navigator.DecorableNavigator
  import org.readium.r2.navigator.SelectableNavigator
@@ -145,6 +146,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
 +import org.readium.r2.navigator.input.TapEvent
 +import org.readium.r2.navigator.preferences.FontFamily
  import org.readium.r2.navigator.util.DirectionalNavigationAdapter
++import org.readium.r2.shared.publication.Link
  import org.readium.r2.shared.publication.Locator
  import org.readium.r2.shared.publication.Publication
  import org.readium.r2.navigator.preferences.Theme
@@ -153,7 +155,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
  import org.readium.r2.shared.publication.services.search.SearchIterator
  import org.readium.r2.shared.publication.services.search.SearchService
  import org.readium.r2.shared.publication.services.search.search
-@@ -64,6 +74,31 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -64,6 +76,31 @@ class EpubReaderFragment : VisualReaderFragment() {
      @OptIn(ExperimentalReadiumApi::class)
      private var tapInputListener: InputListener? = null
  
@@ -179,13 +181,13 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
 +    /** Hootshelf: where the screen starts and how far it reaches, see reportViewport. Set by HybridReadiumView. */
 +    var onViewport: ((Map<String, Double>) -> Unit)? = null
 +
-+    /** Hootshelf: the text of the page shown, for bookmarks. Set by HybridReadiumView. */
++    /** Hootshelf: the text of the page shown, for bookmarks, and the contents entries after it. Set by HybridReadiumView. */
 +    var onPage: ((Map<String, Any>) -> Unit)? = null
 +
      private lateinit var userPreferences: EpubPreferences
  
      // Accessibility
-@@ -212,7 +247,30 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -212,7 +249,30 @@ class EpubReaderFragment : VisualReaderFragment() {
              navigatorFactory.createFragmentFactory(
                initialLocator = model.initialLocation,
                initialPreferences = userPreferences,
@@ -216,7 +218,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
                  if (selectionActions.isNotEmpty()) {
                    selectionActionModeCallback = customSelectionActionModeCallback
                  }
-@@ -227,6 +285,27 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -227,6 +287,27 @@ class EpubReaderFragment : VisualReaderFragment() {
                  // (40dp portrait, 20dp landscape, Readium's own dimension);
                  // what it no longer does is guess at the window.
                  shouldApplyInsetsPadding = false
@@ -244,7 +246,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
                }
              )
  
-@@ -254,6 +333,17 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -254,6 +335,17 @@ class EpubReaderFragment : VisualReaderFragment() {
          tapInputListener = tapListener
          navigatorFragment.addInputListener(tapListener)
  
@@ -262,7 +264,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
          applyPendingPreferencesIfNeeded()
  
          return view
-@@ -264,6 +354,8 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -264,6 +356,8 @@ class EpubReaderFragment : VisualReaderFragment() {
          // Via the nullable field: onCreateView can fail before navigatorFragment is assigned.
          tapInputListener?.let { navigatorFragment.removeInputListener(it) }
          tapInputListener = null
@@ -271,7 +273,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
          super.onDestroyView()
      }
  
-@@ -271,6 +363,64 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -271,6 +365,74 @@ class EpubReaderFragment : VisualReaderFragment() {
          super.onViewCreated(view, savedInstanceState)
          applyReadingMargin(R.dimen.rnr_reader_vertical_padding)
          viewLifecycleOwner.lifecycleScope.launch { followNavigatorColors() }
@@ -309,12 +311,21 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
 +            }
 +    }
 +
++    /** Hootshelf: where the contents entries begin in their files, as a JSON array for the page script. */
++    private val contentsIds: String by lazy {
++        fun ids(links: List<Link>): List<String> = links.flatMap {
++            listOfNotNull(it.href.toString().substringAfter('#', "").ifEmpty { null }) + ids(it.children)
++        }
++        JSONArray(ids(publication.tableOfContents).distinct()).toString()
++    }
++
 +    private suspend fun reportPage(epub: EpubNavigatorFragment, locator: Locator) {
 +        val report = onPage ?: return
 +        // A location can be announced before the WebView has scrolled to it.
 +        delay(300)
-+        val page = runCatching { JSONObject(epub.evaluateJavascript(PAGE_TEXT_SCRIPT)!!) }.getOrNull() ?: return
-+        report(mapOf(
++        val page = runCatching { JSONObject(epub.evaluateJavascript("$PAGE_TEXT_SCRIPT($contentsIds)")!!) }.getOrNull() ?: return
++        val ahead = page.optJSONArray("ahead")?.let { ids -> List(ids.length()) { ids.getString(it) } }
++        report(listOfNotNull(
 +            "href" to locator.href.toString(),
 +            "progression" to (locator.locations.progression ?: 0.0),
 +            "before" to page.getString("before"),
@@ -322,7 +333,8 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
 +            "after" to page.getString("after"),
 +            "from" to page.getInt("from"),
 +            "length" to page.getInt("length"),
-+        ))
++            ahead?.let { "ahead" to it },
++        ).toMap())
 +    }
 +
 +    /** Hootshelf: the share of the shown file one screen holds, once the page has a width. */
@@ -336,7 +348,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
      }
  
      /**
-@@ -352,6 +502,48 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -352,6 +514,48 @@ class EpubReaderFragment : VisualReaderFragment() {
          (navigator as? EpubNavigatorFragment)?.submitPreferences(userPreferences)
      }
  
@@ -385,7 +397,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
      private inner class SelectionActionModeCallback : ActionMode.Callback {
          // Store action IDs mapped to their menu item IDs for lookup
          private val actionIdMap = mutableMapOf<Int, String>()
-@@ -371,15 +563,14 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -371,15 +575,14 @@ class EpubReaderFragment : VisualReaderFragment() {
                  val menuItemId = action.id.hashCode()
                  actionIdMap[menuItemId] = action.id
  
@@ -408,7 +420,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
              }
  
              return true
-@@ -390,29 +581,16 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -390,29 +593,16 @@ class EpubReaderFragment : VisualReaderFragment() {
          }
  
          override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
@@ -446,16 +458,17 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..9c740e72f25e8b600a939cb8f94094ea
          }
  
          override fun onDestroyActionMode(mode: ActionMode) {
-@@ -429,6 +607,16 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -429,6 +619,17 @@ class EpubReaderFragment : VisualReaderFragment() {
           */
          private const val PAGE_REPAINT_TIMEOUT_MS = 500L
  
 +        private const val VIEWPORT_SPAN_SCRIPT =
 +            "(function(){var e=document.scrollingElement;return e&&e.scrollWidth>0?window.innerWidth/e.scrollWidth:null})()"
 +
-+        // The first and last character the screen shows, in the body's textContent. A screen without text
-+        // starts after the text on the screens before it.
-+        private val PAGE_TEXT_SCRIPT = """(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=document.createRange(),n,at=0,from=-1,to=-1,passed=0,rtl=getComputedStyle(document.documentElement).direction=="rtl";function left(c){return c.bottom<=0||(rtl?c.left>=innerWidth-1:c.right<=1)}function shows(c){return c.right>1&&c.left<innerWidth-1&&c.bottom>0&&c.top<innerHeight}while((n=w.nextNode())){if(n.data.trim()){r.selectNodeContents(n);if(Array.from(r.getClientRects()).some(left))passed=at+n.length;if(Array.from(r.getClientRects()).some(shows)){for(var i=0;i<n.length;i++){if(/\s/.test(n.data[i]))continue;r.setStart(n,i);r.setEnd(n,i+1);if(Array.from(r.getClientRects()).some(function(c){return c.width>0&&c.left>=-1&&shows(c)})){if(from<0)from=at+i;to=at+i+1}}}}at+=n.length}var t=document.body.textContent;return from<0?{before:"",text:"",after:"",from:passed,length:t.length}:{before:t.slice(Math.max(0,from-200),from),text:t.slice(from,to),after:t.slice(to,to+200),from:from,length:t.length}})()"""
++        // The first and last character the screen shows, in the body's textContent, and which of
++        // the given ids begin after them. A screen without text starts after the text on the screens
++        // before it.
++        private val PAGE_TEXT_SCRIPT = """(function(ids){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=document.createRange(),n,at=0,from=-1,to=-1,end=null,passed=0,rtl=getComputedStyle(document.documentElement).direction=="rtl";function left(c){return c.bottom<=0||(rtl?c.left>=innerWidth-1:c.right<=1)}function shows(c){return c.right>1&&c.left<innerWidth-1&&c.bottom>0&&c.top<innerHeight}while((n=w.nextNode())){if(n.data.trim()){r.selectNodeContents(n);if(Array.from(r.getClientRects()).some(left))passed=at+n.length;if(Array.from(r.getClientRects()).some(shows)){for(var i=0;i<n.length;i++){if(/\s/.test(n.data[i]))continue;r.setStart(n,i);r.setEnd(n,i+1);if(Array.from(r.getClientRects()).some(function(c){return c.width>0&&c.left>=-1&&shows(c)})){if(from<0)from=at+i;to=at+i+1;end=[n,i]}}}}at+=n.length}var t=document.body.textContent,page=from<0?{before:"",text:"",after:"",from:passed,length:t.length}:{before:t.slice(Math.max(0,from-200),from),text:t.slice(from,to),after:t.slice(to,to+200),from:from,length:t.length};if(!end){var m=Array.from(document.querySelectorAll("img,svg")).filter(function(e){return Array.from(e.getClientRects()).some(shows)}).pop();if(m)end=[m,0]}function named(id){try{id=decodeURIComponent(id)}catch(e){}return document.getElementById(id)||document.getElementsByName(id)[0]}if(end){r.setStart(end[0],end[1]);r.collapse(true);page.ahead=ids.filter(function(id){var e=named(id);return e&&r.comparePoint(e,0)>0})}return page})"""
 +
 +        // The selection as offsets in the body's textContent.
 +        private val SELECTION_SCRIPT = """(function(){var s=getSelection();if(!s||!s.rangeCount||s.isCollapsed)return null;var r=s.getRangeAt(0),b=document.body;function at(n,o){var p=document.createRange();p.selectNodeContents(b);p.setEnd(n,o);return p.toString().length}return{text:b.textContent,start:at(r.startContainer,r.startOffset),end:at(r.endContainer,r.endOffset)}})()"""
@@ -713,7 +726,7 @@ index 16800d7f0fca94366cf5529da93a50e6551e5dc7..5d13fcf2e1cb422a06b6b6b3ab03a7e8
 +  }
 +}
 diff --git a/ios/Reader/EPUB/EPUBViewController.swift b/ios/Reader/EPUB/EPUBViewController.swift
-index a512a19e8b41cc15b9331d3070119e0d2551e753..0103dcc60519883826f5200d00d4d00cc71dd68c 100644
+index a512a19e8b41cc15b9331d3070119e0d2551e753..783cfecb9c00bbf2bbf9516c80af7f824e0bcb5e 100644
 --- a/ios/Reader/EPUB/EPUBViewController.swift
 +++ b/ios/Reader/EPUB/EPUBViewController.swift
 @@ -1,6 +1,7 @@
@@ -724,7 +737,7 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..0103dcc60519883826f5200d00d4d00c
  
  struct SelectionActionData: Codable {
      let id: String
-@@ -13,8 +14,61 @@ protocol SelectionActionDelegate: AnyObject {
+@@ -13,8 +14,62 @@ protocol SelectionActionDelegate: AnyObject {
  
  class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
      private var selectionActionHandler: SelectionActionHandler?
@@ -751,10 +764,11 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..0103dcc60519883826f5200d00d4d00c
 +    (function(){var s=getSelection();if(!s||!s.rangeCount||s.isCollapsed)return null;var r=s.getRangeAt(0),b=document.body;function at(n,o){var p=document.createRange();p.selectNodeContents(b);p.setEnd(n,o);return p.toString().length}return{text:b.textContent,start:at(r.startContainer,r.startOffset),end:at(r.endContainer,r.endOffset)}})()
 +    """#
 +
-+    /// The first and last character the screen shows, in the body's textContent. A screen without text
-+    /// starts after the text on the screens before it.
++    /// The first and last character the screen shows, in the body's textContent, and which of
++    /// the given ids begin after them. A screen without text starts after the text on the screens
++    /// before it.
 +    fileprivate static let pageTextScript = #"""
-+    (function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=document.createRange(),n,at=0,from=-1,to=-1,passed=0,rtl=getComputedStyle(document.documentElement).direction=="rtl";function left(c){return c.bottom<=0||(rtl?c.left>=innerWidth-1:c.right<=1)}function shows(c){return c.right>1&&c.left<innerWidth-1&&c.bottom>0&&c.top<innerHeight}while((n=w.nextNode())){if(n.data.trim()){r.selectNodeContents(n);if(Array.from(r.getClientRects()).some(left))passed=at+n.length;if(Array.from(r.getClientRects()).some(shows)){for(var i=0;i<n.length;i++){if(/\s/.test(n.data[i]))continue;r.setStart(n,i);r.setEnd(n,i+1);if(Array.from(r.getClientRects()).some(function(c){return c.width>0&&c.left>=-1&&shows(c)})){if(from<0)from=at+i;to=at+i+1}}}}at+=n.length}var t=document.body.textContent;return from<0?{before:"",text:"",after:"",from:passed,length:t.length}:{before:t.slice(Math.max(0,from-200),from),text:t.slice(from,to),after:t.slice(to,to+200),from:from,length:t.length}})()
++    (function(ids){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=document.createRange(),n,at=0,from=-1,to=-1,end=null,passed=0,rtl=getComputedStyle(document.documentElement).direction=="rtl";function left(c){return c.bottom<=0||(rtl?c.left>=innerWidth-1:c.right<=1)}function shows(c){return c.right>1&&c.left<innerWidth-1&&c.bottom>0&&c.top<innerHeight}while((n=w.nextNode())){if(n.data.trim()){r.selectNodeContents(n);if(Array.from(r.getClientRects()).some(left))passed=at+n.length;if(Array.from(r.getClientRects()).some(shows)){for(var i=0;i<n.length;i++){if(/\s/.test(n.data[i]))continue;r.setStart(n,i);r.setEnd(n,i+1);if(Array.from(r.getClientRects()).some(function(c){return c.width>0&&c.left>=-1&&shows(c)})){if(from<0)from=at+i;to=at+i+1;end=[n,i]}}}}at+=n.length}var t=document.body.textContent,page=from<0?{before:"",text:"",after:"",from:passed,length:t.length}:{before:t.slice(Math.max(0,from-200),from),text:t.slice(from,to),after:t.slice(to,to+200),from:from,length:t.length};if(!end){var m=Array.from(document.querySelectorAll("img,svg")).filter(function(e){return Array.from(e.getClientRects()).some(shows)}).pop();if(m)end=[m,0]}function named(id){try{id=decodeURIComponent(id)}catch(e){}return document.getElementById(id)||document.getElementsByName(id)[0]}if(end){r.setStart(end[0],end[1]);r.collapse(true);page.ahead=ids.filter(function(id){var e=named(id);return e&&r.comparePoint(e,0)>0})}return page})
 +    """#
 +
 +    /// Hootshelf: highlights lie behind the text, so their tint is what shows. A note's underline
@@ -786,7 +800,7 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..0103dcc60519883826f5200d00d4d00c
      init(
        publication: Publication,
        locator: ReadiumShared.Locator?,
-@@ -39,17 +93,16 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+@@ -39,17 +94,16 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
          }
        }
  
@@ -809,7 +823,7 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..0103dcc60519883826f5200d00d4d00c
          )
        )
  
-@@ -96,18 +149,17 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+@@ -96,18 +150,17 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
          return
        }
  
@@ -838,7 +852,7 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..0103dcc60519883826f5200d00d4d00c
      }
  
      internal func setUIColor(for theme: Theme) {
-@@ -124,7 +176,49 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+@@ -124,7 +177,60 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
  
  }
  
@@ -872,12 +886,23 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..0103dcc60519883826f5200d00d4d00c
 +    reportPage()
 +  }
 +
-+  /// Hootshelf: the text of the page shown, for bookmarks.
++  /// Hootshelf: where the contents entries begin in their files, as a JSON array for the page script.
++  private func contentsIds() async -> String {
++    let links = (try? await publication.tableOfContents().get()) ?? []
++    let ids = flattenReadiumLinks(links).compactMap { link -> String? in
++      let parts = link.href.split(separator: "#", maxSplits: 1)
++      return parts.count == 2 ? String(parts[1]) : nil
++    }
++    let json = try? JSONEncoder().encode(Array(Set(ids)))
++    return json.map { String(decoding: $0, as: UTF8.self) } ?? "[]"
++  }
++
++  /// Hootshelf: the text of the page shown, for bookmarks, and the contents entries after it.
 +  private func reportPage() {
 +    Task { @MainActor in
 +      guard let epub = navigator as? EPUBNavigatorViewController,
 +            let location = epub.currentLocation,
-+            case let .success(result) = await epub.evaluateJavaScript(Self.pageTextScript),
++            case let .success(result) = await epub.evaluateJavaScript("\(Self.pageTextScript)(\(await contentsIds()))"),
 +            var page = result as? [String: Any] else { return }
 +      page["href"] = location.href.string
 +      page["progression"] = location.locations.progression ?? 0

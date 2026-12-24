@@ -18,6 +18,7 @@ import {
 import {
   bookRangeOf,
   buildReadiumLocator,
+  chapterIndexOf,
   type FoliateTocItem,
   flattenToc,
   normalizeHref,
@@ -45,6 +46,8 @@ export type ReaderPlace = {
   to: number;
   /** How much of the chapter the page shows, 0 to 1. */
   size: number;
+  /** Index of the contents entry the page is in, null before the first. */
+  chapter: number | null;
   /** False when opening and when the pages are only laid out again, such as for a new window size. */
   moved: boolean;
 };
@@ -105,7 +108,7 @@ type FoliateViewElement = HTMLElement & {
   };
   renderer?: FoliateRenderer;
   lastLocation?: {
-    tocItem?: { label?: string; href?: string };
+    tocItem?: FoliateTocItem | null;
   };
   getProgressOf(index: number, range: Range): { tocItem?: { label?: string } };
   open(file: File): Promise<void>;
@@ -389,10 +392,10 @@ export function FoliateEngine({
             progression: detail.fraction ?? 0,
             size: detail.size ?? 0,
           });
-          const title = view?.lastLocation?.tocItem?.label ?? null;
+          const entry = view?.lastLocation?.tocItem;
           const locator = buildReadiumLocator({
             href,
-            title,
+            title: entry?.label,
             progression: range.progression,
             totalProgression: range.start,
           });
@@ -402,6 +405,7 @@ export function FoliateEngine({
             from: shown?.from ?? 0,
             to: shown?.to ?? 0,
             size: detail.size ?? 0,
+            chapter: chapterIndexOf(chapters, entry),
             locator,
             start: range.start,
             end: range.end,
