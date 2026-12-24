@@ -43,7 +43,11 @@ describe("a shared wishlist's page", () => {
     const { app } = production();
     for (const [language, title] of [
       ["de-DE,de;q=0.9", "Eine Wunschliste"],
-      ["fr-FR", "A wishlist"],
+      ["nl", "Een verlanglijst"],
+      ["pt-PT,pt;q=0.9,es;q=0.8,en;q=0.7", "Una lista de deseos"],
+      ["en;q=0.5, it-CH;q=0.9", "Una lista dei desideri"],
+      ["pt-PT", "A wishlist"],
+      ["*", "A wishlist"],
     ] as const) {
       const res = await app.request("/wish/abc", {
         headers: { "accept-language": language },
