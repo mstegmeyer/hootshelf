@@ -11,6 +11,16 @@ looking" only opens it.
 Your place is saved, and the book opens there in the browser and on your other
 devices too.
 
+## Bookmarks
+
+The bookmark button bookmarks the page you are on, and removes the bookmark
+again. "Add note" then writes a note on it. Your bookmarks are listed beside the
+contents and on the book's page, and only you see them. A PDF's bookmarks are
+set and opened in the phone apps.
+
+When the book's file is replaced, a bookmark is found again by its page's text.
+One whose text is not in the new file is listed under "From an earlier file".
+
 ## In the browser
 
 - Turn the page with the arrows at the sides or the arrow keys.

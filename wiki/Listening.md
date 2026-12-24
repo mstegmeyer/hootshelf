@@ -16,6 +16,14 @@ Your progress is logged as you listen (see
 [Reading and progress](Reading-and-Progress.md)).
 For adding audiobooks, see [Audiobooks](Audiobooks.md).
 
+## Bookmarks
+
+The bookmark button in the full player, or in the browser's player bar, keeps
+the moment you are at; tap it again within ten seconds to take it back. Your
+bookmarks are listed beside the chapters and on the book's page, and only you
+see them. Playing one starts ten seconds before it, and "Back to where you
+were" returns you.
+
 ## In the car
 
 On Apple CarPlay and Android Auto, Hootshelf shows audiobooks you have already
