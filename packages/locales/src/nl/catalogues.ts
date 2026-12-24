@@ -9,8 +9,7 @@ export default {
   testedIsbn:
     "Getest met ISBN {{isbn}}, de BnF en de BNE met een Frans en een Spaans ISBN",
   orderTitle: "Volgorde",
-  orderIntro:
-    "Sleep om de volgorde te wijzigen. Bij het opzoeken worden de ingeschakelde catalogi in deze volgorde geraadpleegd. Wat er ontbreekt, wordt aangevuld uit de volgende.",
+  orderIntro: "In deze volgorde geraadpleegd; latere vullen de gaten.",
   moveUp: "{{name}} omhoog",
   moveDown: "{{name}} omlaag",
   toggleCatalogue: "{{name}} gebruiken",
@@ -29,13 +28,7 @@ export default {
     bnf: "Catalogus van de Franse nationale bibliotheek, alleen geraadpleegd voor Franse ISBN’s",
     bne: "Catalogus van de Spaanse nationale bibliotheek, alleen geraadpleegd voor Spaanse ISBN’s",
   },
-  status: {
-    on: "Aan",
-    off: "Uit",
-    needs_key: "Sleutel nodig",
-  },
-  googleNeedsKeyNote:
-    "Google Books wordt overgeslagen zolang er geen API-sleutel is ingesteld.",
+  needsKey: "Sleutel nodig",
   googleKeyLink: "Zo krijg je een API-sleutel voor Google Books",
   nationalFirstLabel: "Nationale catalogus eerst",
   nationalFirstHint:

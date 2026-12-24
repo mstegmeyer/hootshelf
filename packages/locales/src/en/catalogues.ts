@@ -6,8 +6,7 @@ const catalogues = {
   testedIsbn:
     "Tested with ISBN {{isbn}}, the BnF and the BNE with a French and a Spanish one",
   orderTitle: "Order",
-  orderIntro:
-    "Drag to change the order. Lookups ask the enabled catalogues in this order and fill gaps from the ones after.",
+  orderIntro: "Asked in this order; later ones fill gaps.",
   moveUp: "Move {{name}} up",
   moveDown: "Move {{name}} down",
   toggleCatalogue: "Use {{name}}",
@@ -26,12 +25,7 @@ const catalogues = {
     bnf: "Catalogue of the French National Library, asked only for French ISBNs",
     bne: "Catalogue of the Spanish National Library, asked only for Spanish ISBNs",
   },
-  status: {
-    on: "On",
-    off: "Off",
-    needs_key: "Needs a key",
-  },
-  googleNeedsKeyNote: "Google Books is skipped until an API key is set.",
+  needsKey: "Needs a key",
   googleKeyLink: "How to get a Google Books API key",
   nationalFirstLabel: "National catalogue first",
   nationalFirstHint:

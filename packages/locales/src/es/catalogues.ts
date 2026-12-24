@@ -8,8 +8,7 @@ export default {
   testedIsbn:
     "Probados con el ISBN {{isbn}}; la BnF y la BNE, con uno francés y uno español",
   orderTitle: "Orden",
-  orderIntro:
-    "Arrastra para cambiar el orden. Las búsquedas consultan los catálogos activos en este orden y completan los datos que faltan con los siguientes.",
+  orderIntro: "Se consultan en este orden; los siguientes rellenan los huecos.",
   moveUp: "Mover {{name}} hacia arriba",
   moveDown: "Mover {{name}} hacia abajo",
   toggleCatalogue: "Usar {{name}}",
@@ -28,13 +27,7 @@ export default {
     bnf: "Catálogo de la Biblioteca Nacional de Francia; solo se consulta para ISBN franceses",
     bne: "Catálogo de la Biblioteca Nacional de España; solo se consulta para ISBN españoles",
   },
-  status: {
-    on: "Activo",
-    off: "Inactivo",
-    needs_key: "Requiere clave",
-  },
-  googleNeedsKeyNote:
-    "Google Books se omite mientras no haya una clave de API.",
+  needsKey: "Requiere clave",
   googleKeyLink: "Cómo obtener una clave de API de Google Books",
   nationalFirstLabel: "Primero el catálogo nacional",
   nationalFirstHint:

@@ -9,8 +9,7 @@ export default {
   testedIsbn:
     "Getestet mit ISBN {{isbn}}, BnF und BNE mit einer französischen und einer spanischen",
   orderTitle: "Reihenfolge",
-  orderIntro:
-    "Ziehen zum Sortieren. Abfragen fragen die aktiven Kataloge in dieser Reihenfolge und füllen Lücken aus den nächsten.",
+  orderIntro: "Abgefragt in dieser Reihenfolge; spätere füllen Lücken.",
   moveUp: "{{name}} nach oben",
   moveDown: "{{name}} nach unten",
   toggleCatalogue: "{{name}} verwenden",
@@ -30,13 +29,7 @@ export default {
     bnf: "Katalog der französischen Nationalbibliothek, nur für französische ISBNs gefragt",
     bne: "Katalog der spanischen Nationalbibliothek, nur für spanische ISBNs gefragt",
   },
-  status: {
-    on: "An",
-    off: "Aus",
-    needs_key: "Schlüssel nötig",
-  },
-  googleNeedsKeyNote:
-    "Google Books wird übersprungen, bis ein API-Schlüssel hinterlegt ist.",
+  needsKey: "Schlüssel nötig",
   googleKeyLink: "So bekommst du einen Google-Books-API-Schlüssel",
   nationalFirstLabel: "Nationalkatalog zuerst",
   nationalFirstHint:

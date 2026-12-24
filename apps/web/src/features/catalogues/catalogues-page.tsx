@@ -4,6 +4,7 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowDown,
   ArrowUp,
@@ -27,7 +28,6 @@ import { queryKeys } from "../../lib/query-keys";
 import { instanceQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
 import {
-  type CatalogueEntry,
   type CatalogueId,
   type CatalogueSettings,
   type CatalogueTestResult,
@@ -42,10 +42,13 @@ const googleKeyGuideUrl =
 const dnbLicenceUrl = "https://www.dnb.de/EN/catalogueimage";
 
 function Section({
+  anchor,
   title,
   intro,
   children,
 }: {
+  /** The section's `id`, for links to it. */
+  anchor?: string;
   title: string;
   intro?: string;
   children: ReactNode;
@@ -53,8 +56,9 @@ function Section({
   const id = useId();
   return (
     <section
+      id={anchor}
       aria-labelledby={id}
-      className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
+      className="flex scroll-mt-6 flex-col gap-4 rounded-xl border border-border bg-surface p-5"
     >
       <div className="flex flex-col gap-1">
         <h2 id={id} className="font-semibold font-serif text-[22px] leading-7">
@@ -67,19 +71,19 @@ function Section({
   );
 }
 
-function StatusBadge({ status }: { status: CatalogueEntry["status"] }) {
+const googleKeySectionId = "google-books-key";
+
+/** Whether a catalogue is on is what its switch says; a missing key is not. */
+function NeedsKeyBadge() {
   const { t } = useTranslation("catalogues");
   return (
-    <span
-      className={cn(
-        "rounded-full px-2 font-medium text-xs leading-[18px]",
-        status === "on" && "bg-accent-tint text-accent-hover",
-        status === "off" && "bg-chip text-ink-muted",
-        status === "needs_key" && "bg-lent-tint text-lent",
-      )}
+    <Link
+      to="/settings/catalogues"
+      hash={googleKeySectionId}
+      className="rounded-full bg-lent-tint px-2 font-medium text-lent text-xs leading-[18px] hover:text-lent"
     >
-      {t(`status.${status}`)}
-    </span>
+      {t("needsKey")}
+    </Link>
   );
 }
 
@@ -182,7 +186,11 @@ function GoogleBooksKeySection({
   };
 
   return (
-    <Section title={t("keyTitle")} intro={t("keyIntro")}>
+    <Section
+      anchor={googleKeySectionId}
+      title={t("keyTitle")}
+      intro={t("keyIntro")}
+    >
       <div className="flex flex-col gap-1">
         <p className="text-sm">
           {source === "env"
@@ -306,12 +314,7 @@ function DnbCoversSection({
     <Section title={t("dnbCoversTitle")}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-sm">
-              {t("names.dnb_covers")}
-            </span>
-            <StatusBadge status={enabled ? "on" : "off"} />
-          </div>
+          <span className="font-semibold text-sm">{t("names.dnb_covers")}</span>
           {source === "env" && (
             <p className="text-[13px] text-ink-muted leading-[18px]">
               {t("dnbCoversFromEnv")}
@@ -499,26 +502,11 @@ export function CataloguesPage() {
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-sm">{name}</span>
-                        <StatusBadge status={entry.status} />
+                        {entry.status === "needs_key" && <NeedsKeyBadge />}
                       </div>
                       <p className="text-[13px] text-ink-muted leading-[18px]">
                         {t(`descriptions.${entry.id}`)}
                       </p>
-                      {entry.id === "googlebooks" &&
-                        entry.status === "needs_key" && (
-                          <p className="text-[13px] text-lent leading-[18px]">
-                            {t("googleNeedsKeyNote")}{" "}
-                            <a
-                              href={googleKeyGuideUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 underline"
-                            >
-                              {t("googleKeyLink")}
-                              <ExternalLink aria-hidden size={12} />
-                            </a>
-                          </p>
-                        )}
                       {testResult && <TestResultLine result={testResult} />}
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
