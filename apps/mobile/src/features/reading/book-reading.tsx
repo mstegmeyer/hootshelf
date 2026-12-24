@@ -6,7 +6,9 @@ import { useTranslation } from "react-i18next";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import {
+  finishBook,
   type RefusalCode,
+  reopenBook,
   setReadingStatus,
   setReview,
 } from "../../data/queue.ts";
@@ -27,6 +29,7 @@ import { useSession } from "../session/session.ts";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
@@ -265,6 +268,7 @@ function StatusBody({
             startedOn={current.startedOn}
             reachable={reachable}
           />
+          <NotFinished book={book} current={current} />
         </>
       );
     case "abandoned":
@@ -322,6 +326,60 @@ function Review({
         />
       </View>
       <Text style={styles.info}>{t("review.visible")}</Text>
+      <RefusalText message={refusal && refusalMessage(refusal)} />
+    </View>
+  );
+}
+
+/**
+ * Puts a finished book back to Reading: at once, with Undo, unless a rating or
+ * a note would go with it, which the system's confirmation asks about.
+ */
+function NotFinished({
+  book,
+  current,
+}: {
+  book: BookDetail;
+  current: CurrentReading;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation(["reading", "common"]);
+  const refusalMessage = useReadingRefusal();
+  const [refusal, setRefusal] = useState<RefusalCode | null>(null);
+  const losesReview = current.rating !== null || current.note !== null;
+
+  const reopen = () => {
+    const refused = saveChange((db, actor) =>
+      reopenBook(db, actor, { bookId: book.id }),
+    );
+    setRefusal(refused);
+    // Undo could not bring back a rating or a note.
+    if (refused || losesReview) return;
+    showSnackbar({
+      message: t("book.notFinishedDone"),
+      action: {
+        label: t("finishedToast.undo"),
+        onPress: () => {
+          const again = saveChange((db, actor) =>
+            finishBook(db, actor, { bookId: book.id, date: current.endedOn }),
+          );
+          if (again) showSnackbar({ message: refusalMessage(again) });
+        },
+      },
+    });
+  };
+  const confirm = () =>
+    Alert.alert(t("book.notFinishedTitle"), t("book.notFinishedText"), [
+      { text: t("common:form.cancel"), style: "cancel" },
+      { text: t("book.notFinished"), style: "destructive", onPress: reopen },
+    ]);
+
+  return (
+    <View style={styles.noteAction}>
+      <TextButton
+        label={t("book.notFinished")}
+        onPress={losesReview ? confirm : reopen}
+      />
       <RefusalText message={refusal && refusalMessage(refusal)} />
     </View>
   );

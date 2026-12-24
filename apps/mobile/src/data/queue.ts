@@ -56,6 +56,7 @@ import {
   type NewChange,
   type Of,
   type Refs,
+  type Reopened,
   type Seen,
 } from "./queue-types.ts";
 import {
@@ -776,6 +777,43 @@ export function finishBook(
   }).refs.readingId;
 }
 
+/** Gives the finished read-through `status` again. */
+const reopening = (
+  db: LocalDb,
+  actor: Actor,
+  found: { id: string; title: string },
+  readingId: string,
+  status: Reopened,
+) =>
+  ({
+    kind: "reopen",
+    intent: {
+      bookId: found.id,
+      status,
+      ifCurrent: { id: readingId, status: "read" },
+    },
+    tables: ["reading", "readingProgress"],
+    refs: { bookId: found.id, title: found.title, readingId },
+    dependsOn: readingParent(db, actor.userId, found.id),
+  }) satisfies NewChange;
+
+/**
+ * Puts a finished book that is not finished yet back to being read, as the
+ * server's `reopen`: its finish date, rating and note go.
+ */
+export function reopenBook(
+  db: LocalDb,
+  actor: Actor,
+  input: { bookId: string },
+) {
+  enqueue(db, actor, (tx) => {
+    const found = requireBook(tx, input.bookId);
+    const current = currentReading(tx, actor.userId, found.id);
+    if (current?.status !== "read") throw new LocalRefusal("not_finished");
+    return reopening(tx, actor, found, current.id, "reading");
+  });
+}
+
 /** What undoing a finish did, or that it needs the server. */
 export type FinishUndone =
   /** The finish was still waiting: it is gone, and the copy is as before. */
@@ -915,17 +953,11 @@ export function undoFinishBook(
       return "discarded";
     }
     if (input.undo.kind === "clear") return "needs-server";
-    insertChange(tx, actor, {
-      kind: "reopen",
-      intent: {
-        bookId: found.id,
-        status: input.undo.status,
-        ifCurrent: { id: current.id, status: "read" },
-      },
-      tables: ["reading", "readingProgress"],
-      refs: { bookId: found.id, title: found.title, readingId: current.id },
-      dependsOn: readingParent(tx, actor.userId, found.id),
-    });
+    insertChange(
+      tx,
+      actor,
+      reopening(tx, actor, found, current.id, input.undo.status),
+    );
     return "queued";
   });
   if (done !== "needs-server") dataChanged();
