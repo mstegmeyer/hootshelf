@@ -78,6 +78,7 @@ export function ContentsSheet() {
             ]}
             value={tab}
             onChange={setChosen}
+            dark={palette.statusBar === "light"}
           />
         </View>
       )}
