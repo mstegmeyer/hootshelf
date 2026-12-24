@@ -171,7 +171,7 @@ function WishCard({
   const { t } = useTranslation("wishlist");
   const { t: tReading } = useTranslation("reading");
   const change = useMarkChange(id);
-  const open = () => openBook("/household", book.id);
+  const open = () => openBook("/more/household", book.id);
   const askToFree = () =>
     Alert.alert(
       t("freeConfirm.title"),

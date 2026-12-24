@@ -38,6 +38,18 @@ const androidSymbols = {
   "square.and.arrow.up": "share",
   "barcode.viewfinder": "barcode_scanner",
   trash: "delete",
+  "wifi.slash": "wifi_off",
+  "clock.arrow.circlepath": "schedule",
+  "exclamationmark.triangle": "warning",
+  "exclamationmark.arrow.triangle.2.circlepath": "sync_problem",
+  "arrow.down.circle": "arrow_circle_down",
+  "person.2": "group",
+  "mappin.and.ellipse": "location_on",
+  tag: "sell",
+  "tray.and.arrow.down": "download",
+  "person.crop.circle": "account_circle",
+  heart: "favorite",
+  "rectangle.portrait.and.arrow.right": "logout",
 } as const satisfies Record<string, AndroidSymbol>;
 
 export type SymbolName = keyof typeof androidSymbols;

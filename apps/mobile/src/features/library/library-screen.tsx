@@ -30,7 +30,6 @@ import { coverColumns } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { TwoPane } from "../shell/two-pane.tsx";
-import { useAccountMenu } from "../sync/account-menu.tsx";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import {
   useLoadState,
@@ -82,7 +81,6 @@ function LibraryGrid() {
   const searchBar = useRef<SearchBarCommands>(null);
   const { refreshing, onRefresh } = usePullToRefresh();
   const miniInset = useMiniPlayerInset();
-  const accountMenu = useAccountMenu();
   const reachable = useServerReachable();
   const trimmedQuery = query.q?.trim() ?? "";
 
@@ -152,7 +150,6 @@ function LibraryGrid() {
         onClose={() => changeLibraryQuery({ q: undefined })}
       />
       <Toolbar placement="right">
-        {accountMenu}
         <Toolbar.Button
           icon="line.3.horizontal.decrease"
           accessibilityLabel={t("sheet.title")}

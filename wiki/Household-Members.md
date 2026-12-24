@@ -19,7 +19,7 @@ an account can open wishlists, see
 **Book catalogues** (see
 [Book catalogues and covers](Book-Catalogues-and-Covers.md)) and **Import
 e-books** (see [E-books](E-books.md#importing-many-e-books-at-once)) under
-**Settings**. The phone apps have **Users** in the account menu. On the Users
+**Settings**. The phone apps have **Users** under **More**. On the Users
 page, an admin can
 
 - add a user,

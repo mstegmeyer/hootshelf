@@ -17,7 +17,7 @@ let paneShown = false;
 /** The tab that a pathname is in, as `bookHref` decides it. */
 export function tabOfPath(pathname: string): BookTab {
   if (pathname.startsWith("/reading")) return "reading";
-  if (pathname.startsWith("/household")) return "household";
+  if (pathname.startsWith("/more/household")) return "household";
   if (pathname.startsWith("/loans")) return "loans";
   return "library";
 }

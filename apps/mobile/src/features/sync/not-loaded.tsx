@@ -9,8 +9,6 @@ import {
 } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useSession } from "../session/session.ts";
-import { Toolbar } from "../shell/toolbar";
-import { useAccountMenu } from "./account-menu.tsx";
 import { type LoadState, refresh } from "./refresh.ts";
 
 /**
@@ -28,12 +26,10 @@ export function NotLoaded({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("sync");
   const server = useSession().server;
-  const accountMenu = useAccountMenu();
   const address = (server ?? "").replace(/^https?:\/\//, "");
   return (
     <>
       <Stack.Screen options={{ title }} />
-      <Toolbar placement="right">{accountMenu}</Toolbar>
       <View style={styles.content}>
         {state === "loading" ? (
           <>

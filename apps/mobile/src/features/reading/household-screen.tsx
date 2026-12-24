@@ -155,7 +155,7 @@ function Activity() {
               <Pressable
                 key={item.id}
                 accessibilityRole="button"
-                onPress={() => openBook("/household", item.book.id)}
+                onPress={() => openBook("/more/household", item.book.id)}
                 style={({ pressed }) => [
                   styles.nowCard,
                   pressed && styles.pressed,
@@ -326,7 +326,7 @@ function FeedCard({
               key={book.id}
               accessibilityRole="button"
               accessibilityLabel={book.title}
-              onPress={() => openBook("/household", book.id)}
+              onPress={() => openBook("/more/household", book.id)}
               style={({ pressed }) => pressed && styles.pressed}
             >
               <BookCover
@@ -355,7 +355,7 @@ function FeedCard({
       ) : (
         <Pressable
           accessibilityRole="button"
-          onPress={() => openBook("/household", event.book.id)}
+          onPress={() => openBook("/more/household", event.book.id)}
           style={({ pressed }) => [styles.bookRow, pressed && styles.pressed]}
         >
           <BookCover
