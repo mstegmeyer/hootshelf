@@ -201,3 +201,9 @@ test("an arrival on the page of the way back leaves none", () => {
   const home = moved(jumped(away, true, 300), "p1b", 400, false, samePage);
   expect(home.moves.backTo).toBeNull();
 });
+
+test("a jump home that arrives after its time leaves no way back either", () => {
+  const away = moved(jumped(opened(), true, 100), "p9", 200).moves;
+  const late = moved(jumped(away, true, 300), "p1", 5000, true);
+  expect(late.moves.backTo).toBeNull();
+});
