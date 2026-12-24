@@ -6,9 +6,13 @@ const exports = new Directory(Paths.cache, "exports");
 
 /** Writes the export to a file of this name and opens the share sheet. */
 export async function exportMarks(name: string, markdown: string) {
-  if (exports.exists) exports.delete();
+  clearExports();
   exports.create();
   const file = new File(exports, name.replaceAll("/", "-"));
   file.write(markdown);
   await shareMarkdown(file.uri);
+}
+
+export function clearExports() {
+  if (exports.exists) exports.delete();
 }
