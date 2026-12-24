@@ -47,7 +47,9 @@ test("a French ISBN is looked up in the BnF", async ({ page }) => {
 
   await expect(dialog).toContainText("L'anomalie");
   await expect(dialog).toContainText("Hervé Le Tellier");
-  await expect(dialog).toContainText("Gallimard · 2020 · French · 332 pages");
+  await expect(dialog).toContainText(
+    "Gallimard · 2020 · Paperback · French · 332 pages",
+  );
   await expect(dialog).toContainText(
     "Found on Bibliothèque nationale de France",
   );
@@ -510,7 +512,9 @@ test("adding a book by ISBN in German", async ({ page }) => {
     .getByRole("searchbox", { name: "Titel, Autor oder ISBN" })
     .fill("3-257-22953-4");
   await dialog.getByRole("button", { name: "Suchen", exact: true }).click();
-  await expect(dialog).toContainText("Diogenes · 1997 · Deutsch · 206 Seiten");
+  await expect(dialog).toContainText(
+    "Diogenes · 1997 · Taschenbuch · Deutsch · 206 Seiten",
+  );
   await expect(dialog).toContainText(
     "Gefunden in: Deutsche Nationalbibliothek und Google Books",
   );
