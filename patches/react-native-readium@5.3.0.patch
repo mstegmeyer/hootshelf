@@ -12,7 +12,7 @@ index fab540e82f02c974e0d9979aeea8da53299e67d4..99b8c57952db8b847afa4a0e29556802
    repositories {
      google()
 diff --git a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
-index 0ec3afe33087e6d2b08235d5307c09d623616a15..427ddda6bf56f9dc54616e3bccf03d205ef3395e 100644
+index 0ec3afe33087e6d2b08235d5307c09d623616a15..93644b039cd3f44346573ae90fbe210f1cd4c792 100644
 --- a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
 +++ b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
 @@ -16,6 +16,7 @@ import com.reactnativereadium.reader.ReaderViewModel
@@ -31,7 +31,7 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..427ddda6bf56f9dc54616e3bccf03d20
  import com.margelo.nitro.core.Promise
  import org.readium.r2.shared.publication.services.isProtected
  import org.readium.r2.shared.publication.services.protectionScheme
-@@ -348,6 +350,13 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -348,6 +350,14 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
      }
      frameCallback = null
  
@@ -39,13 +39,14 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..427ddda6bf56f9dc54616e3bccf03d20
 +    (fragment as? EpubReaderFragment)?.let {
 +      it.onCenterTap = null
 +      it.onViewport = null
++      it.onPage = null
 +    }
 +    (fragment as? PdfReaderFragment)?.onCenterTap = null
 +
      fragment?.let { frag ->
        try {
          findActivity()?.supportFragmentManager
-@@ -465,6 +474,15 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -465,6 +475,15 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
      }
    }
  
@@ -61,7 +62,7 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..427ddda6bf56f9dc54616e3bccf03d20
    private fun addFragment(frag: BaseReaderFragment) {
      if (isFragmentAdded) return
  
-@@ -495,6 +513,16 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -495,6 +514,17 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
        }
      }
  
@@ -70,6 +71,7 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..427ddda6bf56f9dc54616e3bccf03d20
 +    if (frag is EpubReaderFragment) {
 +      frag.onCenterTap = { emitDeviceEvent("HootshelfReaderCenterTap", null) }
 +      frag.onViewport = { viewport -> emitDeviceEvent("HootshelfReaderViewport", Arguments.makeNativeMap(viewport)) }
++      frag.onPage = { page -> emitDeviceEvent("HootshelfReaderPage", Arguments.makeNativeMap(page)) }
 +    }
 +    if (frag is PdfReaderFragment) {
 +      frag.onCenterTap = { emitDeviceEvent("HootshelfReaderCenterTap", null) }
@@ -78,7 +80,7 @@ index 0ec3afe33087e6d2b08235d5307c09d623616a15..427ddda6bf56f9dc54616e3bccf03d20
      activity.supportFragmentManager
        .beginTransaction()
        .replace(containerId, frag, containerId.toString())
-@@ -524,9 +552,11 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
+@@ -524,9 +554,11 @@ class HybridReadiumView(private val context: android.content.Context) : HybridRe
      frag.channel.receive(frag) { event ->
        when (event) {
          is ReaderViewModel.Event.LocatorUpdate -> {
@@ -114,10 +116,10 @@ index 2f3fecec2da207f4b4726f0d2f20a8495dd05639..d83512d3997cb0253999aedc37d13fb1
      // Apply any pending decorations now that navigator is ready
      pendingDecorations?.let { applyDecorations(it) }
 diff --git a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
-index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9b4bdca67 100644
+index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..c9fad1ef2bf29edeaa9caf977f680abbe3d371ba 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
-@@ -14,7 +14,11 @@ import androidx.fragment.app.commitNow
+@@ -14,22 +14,32 @@ import androidx.fragment.app.commitNow
  import androidx.lifecycle.ViewModelProvider
  import androidx.lifecycle.lifecycleScope
  import com.reactnativereadium.R
@@ -129,7 +131,10 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.withTimeoutOrNull
  import kotlinx.coroutines.yield
-@@ -24,12 +28,17 @@ import org.readium.r2.navigator.epub.EpubNavigatorFragment
++import org.json.JSONObject
+ import org.readium.r2.navigator.DecorableNavigator
+ import org.readium.r2.navigator.SelectableNavigator
+ import org.readium.r2.navigator.epub.EpubNavigatorFragment
  import org.readium.r2.navigator.Navigator
  import org.readium.r2.navigator.epub.EpubPreferences
  import org.readium.r2.navigator.epub.EpubNavigatorFactory
@@ -147,7 +152,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9
  import org.readium.r2.shared.publication.services.search.SearchIterator
  import org.readium.r2.shared.publication.services.search.SearchService
  import org.readium.r2.shared.publication.services.search.search
-@@ -64,6 +73,28 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -64,6 +74,31 @@ class EpubReaderFragment : VisualReaderFragment() {
      @OptIn(ExperimentalReadiumApi::class)
      private var tapInputListener: InputListener? = null
  
@@ -173,10 +178,13 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9
 +    /** Hootshelf: where the screen starts and how far it reaches, see reportViewport. Set by HybridReadiumView. */
 +    var onViewport: ((Map<String, Double>) -> Unit)? = null
 +
++    /** Hootshelf: the text of the page shown, for bookmarks. Set by HybridReadiumView. */
++    var onPage: ((Map<String, String>) -> Unit)? = null
++
      private lateinit var userPreferences: EpubPreferences
  
      // Accessibility
-@@ -212,6 +243,11 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -212,6 +247,11 @@ class EpubReaderFragment : VisualReaderFragment() {
              navigatorFactory.createFragmentFactory(
                initialLocator = model.initialLocation,
                initialPreferences = userPreferences,
@@ -188,7 +196,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9
                configuration = EpubNavigatorFragment.Configuration {
                  if (selectionActions.isNotEmpty()) {
                    selectionActionModeCallback = customSelectionActionModeCallback
-@@ -227,6 +263,27 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -227,6 +267,27 @@ class EpubReaderFragment : VisualReaderFragment() {
                  // (40dp portrait, 20dp landscape, Readium's own dimension);
                  // what it no longer does is guess at the window.
                  shouldApplyInsetsPadding = false
@@ -216,7 +224,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9
                }
              )
  
-@@ -254,6 +311,17 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -254,6 +315,17 @@ class EpubReaderFragment : VisualReaderFragment() {
          tapInputListener = tapListener
          navigatorFragment.addInputListener(tapListener)
  
@@ -234,7 +242,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9
          applyPendingPreferencesIfNeeded()
  
          return view
-@@ -264,6 +332,8 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -264,6 +336,8 @@ class EpubReaderFragment : VisualReaderFragment() {
          // Via the nullable field: onCreateView can fail before navigatorFragment is assigned.
          tapInputListener?.let { navigatorFragment.removeInputListener(it) }
          tapInputListener = null
@@ -243,7 +251,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9
          super.onDestroyView()
      }
  
-@@ -271,6 +341,47 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -271,6 +345,59 @@ class EpubReaderFragment : VisualReaderFragment() {
          super.onViewCreated(view, savedInstanceState)
          applyReadingMargin(R.dimen.rnr_reader_vertical_padding)
          viewLifecycleOwner.lifecycleScope.launch { followNavigatorColors() }
@@ -277,7 +285,19 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9
 +                    "resourceStart" to resourceStart,
 +                    "resourceEnd" to resourceEnd,
 +                ))
++                reportPage(epub, locator.href.toString())
 +            }
++    }
++
++    private suspend fun reportPage(epub: EpubNavigatorFragment, href: String) {
++        val report = onPage ?: return
++        val page = runCatching { JSONObject(epub.evaluateJavascript(PAGE_TEXT_SCRIPT)!!) }.getOrNull() ?: return
++        report(mapOf(
++            "href" to href,
++            "before" to page.getString("before"),
++            "text" to page.getString("text"),
++            "after" to page.getString("after"),
++        ))
 +    }
 +
 +    /** Hootshelf: the share of the shown file one screen holds, once the page has a width. */
@@ -291,12 +311,15 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..a4990c632530907546b214e68b473ac9
      }
  
      /**
-@@ -429,6 +540,9 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -429,6 +556,12 @@ class EpubReaderFragment : VisualReaderFragment() {
           */
          private const val PAGE_REPAINT_TIMEOUT_MS = 500L
  
 +        private const val VIEWPORT_SPAN_SCRIPT =
 +            "(function(){var e=document.scrollingElement;return e&&e.scrollWidth>0?window.innerWidth/e.scrollWidth:null})()"
++
++        // The first and last character the screen shows, in the body's textContent.
++        private val PAGE_TEXT_SCRIPT = """(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=document.createRange(),n,at=0,from=-1,to=-1;function shows(c){return c.right>1&&c.left<innerWidth-1&&c.bottom>0&&c.top<innerHeight}while((n=w.nextNode())){if(n.data.trim()){r.selectNodeContents(n);if(Array.from(r.getClientRects()).some(shows)){for(var i=0;i<n.length;i++){if(/\s/.test(n.data[i]))continue;r.setStart(n,i);r.setEnd(n,i+1);if(Array.from(r.getClientRects()).some(function(c){return c.width>0&&c.left>=-1&&shows(c)})){if(from<0)from=at+i;to=at+i+1}}}}at+=n.length}var t=document.body.textContent;return from<0?{before:"",text:"",after:""}:{before:t.slice(Math.max(0,from-200),from),text:t.slice(from,to),after:t.slice(to,to+200)}})()"""
 +
          fun newInstance(): EpubReaderFragment {
              return EpubReaderFragment()
@@ -500,10 +523,10 @@ index 16800d7f0fca94366cf5529da93a50e6551e5dc7..b7a8c07c088ef0b241389cc25dee7dea
      })
      toggleToken.store(in: &navigatorInputObserverTokens)
 diff --git a/ios/Reader/EPUB/EPUBViewController.swift b/ios/Reader/EPUB/EPUBViewController.swift
-index a512a19e8b41cc15b9331d3070119e0d2551e753..309e8cf47b5d596cb26d3d733e0203018da4d10e 100644
+index a512a19e8b41cc15b9331d3070119e0d2551e753..74e8367691b166d7e04059f3d7b1f018be84cb28 100644
 --- a/ios/Reader/EPUB/EPUBViewController.swift
 +++ b/ios/Reader/EPUB/EPUBViewController.swift
-@@ -13,6 +13,22 @@ protocol SelectionActionDelegate: AnyObject {
+@@ -13,8 +13,29 @@ protocol SelectionActionDelegate: AnyObject {
  
  class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
      private var selectionActionHandler: SelectionActionHandler?
@@ -525,8 +548,15 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..309e8cf47b5d596cb26d3d733e020301
 +    }()
      weak var selectionActionDelegate: SelectionActionDelegate?
  
++    /// The first and last character the screen shows, in the body's textContent.
++    fileprivate static let pageTextScript = #"""
++    (function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=document.createRange(),n,at=0,from=-1,to=-1;function shows(c){return c.right>1&&c.left<innerWidth-1&&c.bottom>0&&c.top<innerHeight}while((n=w.nextNode())){if(n.data.trim()){r.selectNodeContents(n);if(Array.from(r.getClientRects()).some(shows)){for(var i=0;i<n.length;i++){if(/\s/.test(n.data[i]))continue;r.setStart(n,i);r.setEnd(n,i+1);if(Array.from(r.getClientRects()).some(function(c){return c.width>0&&c.left>=-1&&shows(c)})){if(from<0)from=at+i;to=at+i+1}}}}at+=n.length}var t=document.body.textContent;return from<0?{before:"",text:"",after:""}:{before:t.slice(Math.max(0,from-200),from),text:t.slice(from,to),after:t.slice(to,to+200)}})()
++    """#
++
      init(
-@@ -49,7 +65,8 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+       publication: Publication,
+       locator: ReadiumShared.Locator?,
+@@ -49,7 +70,8 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
          publication: publication,
          initialLocation: locator,
          config: EPUBNavigatorViewController.Configuration(
@@ -536,7 +566,7 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..309e8cf47b5d596cb26d3d733e020301
          )
        )
  
-@@ -124,7 +141,14 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+@@ -124,7 +146,28 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
  
  }
  
@@ -547,6 +577,20 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..309e8cf47b5d596cb26d3d733e020301
 +    NotificationCenter.default.post(
 +      name: Notification.Name("HootshelfReaderViewport"), object: nil,
 +      userInfo: ["start": viewport.progression.lowerBound, "end": viewport.progression.upperBound])
++    reportPage()
++  }
++
++  /// Hootshelf: the text of the page shown, for bookmarks.
++  private func reportPage() {
++    Task { @MainActor in
++      guard let epub = navigator as? EPUBNavigatorViewController,
++            let href = epub.currentLocation?.href.string,
++            case let .success(result) = await epub.evaluateJavaScript(Self.pageTextScript),
++            var page = result as? [String: String] else { return }
++      page["href"] = href
++      NotificationCenter.default.post(
++        name: Notification.Name("HootshelfReaderPage"), object: nil, userInfo: page)
++    }
 +  }
 +}
  

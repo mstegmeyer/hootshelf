@@ -28,7 +28,7 @@ import {
 import { hitMarks } from "../../data/search-mark.ts";
 import { arrivedAt, relaidOut, startAnchor } from "./anchor.ts";
 import type { EngineProps, HitPage, Look, Target } from "./engine-types.ts";
-import { onCenterTap, onVisibleRange } from "./reader-support";
+import { onCenterTap, onPage, onVisibleRange } from "./reader-support";
 
 function parseLocator(json: string): Locator | null {
   try {
@@ -152,7 +152,9 @@ export function ReaderEngine(props: EngineProps) {
     const ranges = onVisibleRange((range) =>
       latest.current.onVisibleRange(range),
     );
+    const pages = onPage((page) => latest.current.onPage?.(page));
     return () => {
+      pages.remove();
       taps.remove();
       ranges.remove();
     };

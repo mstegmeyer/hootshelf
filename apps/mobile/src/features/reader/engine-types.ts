@@ -5,7 +5,7 @@ import type {
   Margins,
   Typeface,
 } from "../../data/reader-settings.ts";
-import type { VisibleRange } from "./reader-support";
+import type { ShownText, VisibleRange } from "./reader-support";
 import type { Hit, HitPage } from "./search-store.ts";
 
 export type { Hit, HitPage };
@@ -63,6 +63,8 @@ export type EngineProps = {
   onLandingAgain?(): void;
   onMove(place: Place): void;
   onVisibleRange(range: VisibleRange): void;
+  /** The text of the page shown (EPUB). */
+  onPage?(page: ShownText): void;
   onCenterTap(): void;
   onError(): void;
 };
