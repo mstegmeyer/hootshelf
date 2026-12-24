@@ -121,9 +121,6 @@ export function GoalDialog({
         initialFocus={booksInput}
       >
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <p className="text-ink-muted text-sm leading-5">
-            {t("goal.dialogHint")}
-          </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field
               ref={booksInput}

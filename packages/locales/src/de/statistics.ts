@@ -65,7 +65,6 @@ export default {
     edit: "Ziel ändern",
     remove: "Ziel entfernen",
     dialogTitle: "Leseziel für {{year}}",
-    dialogHint: "Lege ein Ziel für Bücher, Seiten oder beides fest.",
     booksLabel: "Bücher",
     pagesLabel: "Seiten",
     booksPlaceholder: "z. B. 24",
@@ -101,7 +100,5 @@ export default {
     plan_books_other: "Plan für heute: {{planned}} Bücher",
     plan_pages_one: "Plan für heute: {{planned}} Seite",
     plan_pages_other: "Plan für heute: {{planned}} Seiten",
-    planBehind: "Orange heißt: hinter dem Plan.",
-    planWithNote: "{{plan}}. {{note}}",
   },
 } satisfies Translation<"statistics">;

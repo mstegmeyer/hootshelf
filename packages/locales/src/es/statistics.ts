@@ -65,7 +65,6 @@ export default {
     edit: "Editar objetivo",
     remove: "Quitar objetivo",
     dialogTitle: "Objetivo de lectura para {{year}}",
-    dialogHint: "Fija un objetivo de libros, de páginas o de ambos.",
     booksLabel: "Libros",
     pagesLabel: "Páginas",
     booksPlaceholder: "p. ej., 24",
@@ -101,7 +100,5 @@ export default {
     plan_books_other: "Plan para hoy: {{planned}} libros",
     plan_pages_one: "Plan para hoy: {{planned}} página",
     plan_pages_other: "Plan para hoy: {{planned}} páginas",
-    planBehind: "En ámbar: por detrás del plan.",
-    planWithNote: "{{plan}}. {{note}}",
   },
 } satisfies Translation<"statistics">;

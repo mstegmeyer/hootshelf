@@ -488,6 +488,20 @@ test("the own parameter preselects the ownership", async ({ page }) => {
   ).toBeChecked();
 });
 
+test("choosing Borrowed says what becomes of a borrowed book", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await lookUp(dialog, "9780140328721");
+  const hint = dialog.getByText("Borrowed books are not part of your library.");
+  await expect(borrowedChoice(dialog)).not.toBeChecked();
+  await expect(hint).toHaveCount(0);
+
+  await borrowedChoice(dialog).check();
+  await expect(hint).toBeVisible();
+});
+
 test("the loans page opens the dialog for a borrowed book", async ({
   page,
 }) => {

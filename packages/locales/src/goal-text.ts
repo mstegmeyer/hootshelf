@@ -51,8 +51,8 @@ export function formatGoalPace(
 }
 
 /**
- * Explains the plan marker behind the pace, e.g. "Plan for today: 14 books",
- * with a note on the amber bar when behind. Null when no plan applies.
+ * Explains the plan marker behind the pace, e.g. "Plan for today: 14 books".
+ * Null when no plan applies.
  */
 export function formatGoalPlan(
   kind: "books" | "pages",
@@ -62,14 +62,11 @@ export function formatGoalPlan(
 ): string | null {
   const planned = plannedCount(item);
   if (planned === null) return null;
-  const text = t("goal.plan", {
+  return t("goal.plan", {
     context: kind,
     count: planned,
     planned: formatNumber(planned),
   });
-  return item.pace.status === "behind"
-    ? t("goal.planWithNote", { plan: text, note: t("goal.planBehind") })
-    : text;
 }
 
 /** Formats one goal target (books or pages) with its pace, e.g. "12 of 24 books — 2 books ahead of plan". */
