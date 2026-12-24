@@ -1,5 +1,9 @@
 import deGenres from "./de/genres.ts";
 import enGenres from "./en/genres.ts";
+import esGenres from "./es/genres.ts";
+import frGenres from "./fr/genres.ts";
+import itGenres from "./it/genres.ts";
+import nlGenres from "./nl/genres.ts";
 
 /**
  * The names of one built-in genre in every language, as the interface shows it
@@ -8,9 +12,9 @@ import enGenres from "./en/genres.ts";
  */
 export function builtInGenreNamesOf(key: string): string[] {
   const k = key as keyof typeof enGenres.builtIn;
-  return [enGenres.builtIn[k], deGenres.builtIn[k]].filter(
-    (name): name is string => typeof name === "string",
-  );
+  return [enGenres, deGenres, frGenres, esGenres, itGenres, nlGenres]
+    .map((genres) => genres.builtIn[k])
+    .filter((name): name is string => typeof name === "string");
 }
 
 /** The English name of a built-in genre, or the key itself when it has none. */
