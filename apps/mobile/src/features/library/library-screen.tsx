@@ -334,7 +334,6 @@ function Chips() {
       <FilterChip
         icon="arrow.up.arrow.down"
         label={sortName}
-        chosen={sortName !== undefined}
         accessibilityLabel={t("sheet.sortBy")}
         accessibilityValue={sortName}
         onPress={() => open("sort")}
