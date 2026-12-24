@@ -19,6 +19,11 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { usePlayerMarks } from "../marks/player-marks.ts";
+import {
+  StartBar,
+  useStartOffer,
+  useStartReadThrough,
+} from "../reading/start-bar.tsx";
 import { useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { AlertText } from "../shell/announce.tsx";
@@ -157,6 +162,8 @@ export function PlayerScreen() {
         accessibilityLabel={t("player.region")}
         style={[styles.column, readableColumn]}
       >
+        {/* On top: the sheet hangs from the bottom, so the controls stay put when it goes. */}
+        <ListeningStartBar bookId={session.bookId} />
         <View style={styles.heading}>
           <BookCover
             id={session.bookId}
@@ -282,6 +289,25 @@ export function PlayerScreen() {
   );
 }
 
+function ListeningStartBar({ bookId }: { bookId: string }) {
+  const { t } = useTranslation("audiobooks");
+  const palette = useThemed(appPalettes);
+  const styles = useThemed(themedStyles);
+  const offer = useStartOffer(bookId);
+  const start = useStartReadThrough();
+  if (!offer.shown) return null;
+  return (
+    <StartBar
+      label={t("player.startListening")}
+      dismissLabel={t("player.justLooking")}
+      palette={palette}
+      onStart={() => start(bookId)}
+      onDismiss={offer.dismiss}
+      style={styles.startBar}
+    />
+  );
+}
+
 const coverWidth = 88;
 
 const themedStyles = themed((colors) =>
@@ -301,6 +327,7 @@ const themedStyles = themed((colors) =>
       opacity: 0.4,
     },
     column: { alignItems: "center", gap: 16 },
+    startBar: { alignSelf: "stretch" },
     heading: {
       flexDirection: "row",
       alignItems: "center",

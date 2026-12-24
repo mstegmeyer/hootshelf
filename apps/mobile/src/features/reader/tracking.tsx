@@ -1,24 +1,19 @@
 import { toIsoDate } from "@hootshelf/core";
 import { randomUUID } from "expo-crypto";
 import type { ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, AppState } from "react-native";
+import { AppState } from "react-native";
 import { pageAt } from "../../data/pages.ts";
-import { logPageReached, setReadingStatus } from "../../data/queue.ts";
+import { logPageReached } from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { useReadingRefusal } from "../reading/refusal.ts";
-import {
-  askStartQuestion,
-  markLogged,
-  sendLogged,
-} from "../reading/tracking.ts";
+import { useStartReadThrough } from "../reading/start-bar.tsx";
+import { markLogged, sendLogged } from "../reading/tracking.ts";
 import { getSession, useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
 import type { Palette } from "../shell/palette.ts";
-import { saveChange } from "../sync/save-change.ts";
 import { ReaderButton } from "./controls.tsx";
 import { jumpInReader, useReaderSession } from "./reader-session.ts";
 
@@ -45,34 +40,19 @@ export function logTurn(
   if (id !== null) markLogged();
 }
 
-function useStartReading(bookId: string) {
-  const refusalMessage = useReadingRefusal();
+export function useStartReading(bookId: string) {
+  const startReadThrough = useStartReadThrough();
   return () => {
     const status = getMyReading(localDb, getSession().user?.id ?? "", bookId)
       ?.current?.status;
-    const refused = saveChange((db, actor) =>
-      setReadingStatus(db, actor, {
-        bookId,
-        status: "reading",
-        date: toIsoDate(new Date()),
-      }),
-    );
-    if (refused) Alert.alert(refusalMessage(refused));
-    else if (status === "read") jumpInReader({ fraction: 0 }, false);
+    if (startReadThrough(bookId) && status === "read") {
+      jumpInReader({ fraction: 0 }, false);
+    }
   };
 }
 
-/** Asks the start question once the book is shown; sends logged progress when the reader closes or the app goes to the background. */
-export function useReaderTracking(bookId: string) {
-  const { t } = useTranslation("reader");
-  const { t: tReading } = useTranslation("reading");
-  const session = useReaderSession();
-  const shown = session?.place != null;
-  const asked = useRef(false);
-  const startNow = useStartReading(bookId);
-  const start = useRef(startNow);
-  start.current = startNow;
-
+/** Sends logged progress when the reader closes or the app goes to the background. */
+export function useReaderTracking() {
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
       if (state === "background") sendLogged();
@@ -82,33 +62,6 @@ export function useReaderTracking(bookId: string) {
       sendLogged();
     };
   }, []);
-
-  useEffect(() => {
-    if (!shown || asked.current) return;
-    asked.current = true;
-    askStartQuestion(
-      bookId,
-      {
-        title: {
-          start: t("question.start"),
-          again: t("question.again"),
-          pickUp: t("question.pickUp"),
-        },
-        text: {
-          start: t("question.startText"),
-          again: t("question.againText"),
-          pickUp: t("question.startText"),
-        },
-        start: {
-          start: t("startReading"),
-          again: t("readAgain"),
-          pickUp: tReading("abandoned.pickUp"),
-        },
-        justLooking: t("justLooking"),
-      },
-      () => start.current(),
-    );
-  }, [shown, bookId, t, tReading]);
 }
 
 /** Whether the person is reading the book, when the top bar's "…" has nothing to offer. */
