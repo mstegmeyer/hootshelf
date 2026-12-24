@@ -124,17 +124,31 @@ describe("resolveStartLocation", () => {
 });
 
 describe("bookRangeOf", () => {
-  test("computes whole-book start and end fractions from section fractions", () => {
-    const sectionFractions = [0, 0.2, 0.7, 1];
-    expect(bookRangeOf(sectionFractions, 0, 0, 0.5)).toEqual({
-      start: 0,
-      end: 0.1,
-      progression: 0,
+  const files = [
+    { href: "OEBPS/plate.xhtml", fraction: 0 },
+    { href: "OEBPS/one.xhtml", fraction: 0.2 },
+    { href: "OEBPS/two.xhtml", fraction: 0.7 },
+  ];
+  const text = "x".repeat(1000);
+
+  test("goes by the text before the page, whatever the screen shows of it", () => {
+    const screen = { progression: 0.6, size: 0.1 };
+    const page = { text, from: 500, to: 700 };
+    const range = bookRangeOf(files, "OEBPS/one.xhtml", page, screen);
+    expect(range.start).toBeCloseTo(0.45);
+    expect(range.end).toBeCloseTo(0.55);
+    expect(range).toMatchObject({ share: 0.5, progression: 0.6 });
+  });
+
+  test("goes by the screen in a file without text", () => {
+    const screen = { progression: 0.5, size: 0.5 };
+    const page = { text: "", from: 0, to: 0 };
+    expect(bookRangeOf(files, "OEBPS/plate.xhtml", page, screen)).toEqual({
+      start: 0.1,
+      end: 0.2,
+      share: 0.5,
+      progression: 0.5,
     });
-    const mid = bookRangeOf(sectionFractions, 1, 0.5, 0.2);
-    expect(mid.start).toBeCloseTo(0.45);
-    expect(mid.end).toBeCloseTo(0.55);
-    expect(mid.progression).toBe(0.5);
   });
 });
 
@@ -149,8 +163,10 @@ describe("flattenToc", () => {
         },
         { label: "Part 2", href: "OEBPS/text/ch2.xhtml" },
       ],
-      ["OEBPS/text/ch1.xhtml", "OEBPS/text/ch2.xhtml"],
-      [0, 0.4, 1],
+      [
+        { href: "OEBPS/text/ch1.xhtml", fraction: 0 },
+        { href: "OEBPS/text/ch2.xhtml", fraction: 0.4 },
+      ],
     );
     expect(chapters).toEqual([
       {

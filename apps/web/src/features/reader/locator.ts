@@ -4,6 +4,7 @@ import {
   normalizeHref,
   type PositionMark,
   type TocLink,
+  totalAt,
 } from "@hootshelf/core";
 
 export { normalizeHref };
@@ -146,25 +147,29 @@ export function resolveStartLocation(
 }
 
 /**
- * Computes the visible start and end fraction of the whole book from
- * `foliate-paginator`'s section index, in-section start fraction, and visible
- * fraction of the section.
+ * Where a page starts and ends in the book, by the text before it as
+ * `totalAt` counts; `share` is the start within its file. A file without text
+ * goes by the screen.
  */
 export function bookRangeOf(
-  sectionFractions: readonly number[],
-  index: number,
-  sectionFraction: number,
-  visibleFraction: number,
-): { start: number; end: number; progression: number } {
-  const progression = clamp01(sectionFraction);
-  const secStart = sectionFractions[index] ?? 0;
-  const secEnd = sectionFractions[index + 1] ?? 1;
-  const span = Math.max(0, secEnd - secStart);
-  const start = clamp01(secStart + progression * span);
-  const end = clamp01(
-    secStart + (progression + clamp01(visibleFraction)) * span,
-  );
-  return { start, end: Math.max(start, end), progression };
+  files: readonly PositionMark[],
+  href: string,
+  shown: { text: string; from: number; to: number } | null,
+  screen: { progression: number; size: number },
+): { start: number; end: number; share: number; progression: number } {
+  const progression = clamp01(screen.progression);
+  const length = shown?.text.length;
+  const [share, reach] =
+    shown && length
+      ? [shown.from / length, shown.to / length]
+      : [progression, progression + clamp01(screen.size)];
+  const start = totalAt(files, href, share) ?? 0;
+  return {
+    start,
+    end: Math.max(start, totalAt(files, href, reach) ?? 0),
+    share,
+    progression,
+  };
 }
 
 function toTocLinks(items: readonly FoliateTocItem[]): TocLink[] {
@@ -178,13 +183,12 @@ function toTocLinks(items: readonly FoliateTocItem[]): TocLink[] {
 /** Maps foliate-js's table of contents and spine sections into shared `Chapter[]`. */
 export function flattenToc(
   toc: readonly FoliateTocItem[] | null | undefined,
-  sectionHrefs: readonly string[],
-  sectionFractions: readonly number[],
+  files: readonly PositionMark[],
 ): Chapter[] {
   if (!toc?.length) return [];
-  const marks: PositionMark[] = sectionHrefs.map((href, index) => ({
+  const marks = files.map(({ href, fraction }) => ({
     href: normalizeHref(href),
-    fraction: sectionFractions[index] ?? 0,
+    fraction,
   }));
   const normalizedLinks = (links: TocLink[]): TocLink[] =>
     links.map((link) => ({

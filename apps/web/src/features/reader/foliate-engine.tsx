@@ -1,4 +1,12 @@
-import { type Chapter, findQuote, type Quote } from "@hootshelf/core";
+import {
+  type Chapter,
+  fileMarks,
+  findQuote,
+  type PositionMark,
+  positionAt,
+  progressionAt,
+  type Quote,
+} from "@hootshelf/core";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import {
   drawHighlights,
@@ -20,13 +28,16 @@ import {
   type ReaderSettings,
   readerCss,
 } from "./settings";
-import { offsetsOf, rangeAt } from "./text-range";
+import { characterAt, offsetsOf, rangeAt } from "./text-range";
 
 export type ReaderPlace = {
   locator: string;
   start: number;
   end: number;
+  /** The share of the chapter's screens before the page. */
   progression: number;
+  /** The share of the chapter's text before the page. */
+  share: number;
   /** The chapter's file, its text and the part of it on the page. */
   href: string;
   text: string;
@@ -104,10 +115,8 @@ type FoliateViewElement = HTMLElement & {
     showTextStart?: boolean;
   }): Promise<void>;
   goTo(target: string | number | { fraction: number }): Promise<unknown>;
-  goToFraction(fraction: number): Promise<void>;
   goLeft(): Promise<void>;
   goRight(): Promise<void>;
-  getSectionFractions(): number[];
 };
 
 type RendererRelocateDetail = {
@@ -124,6 +133,23 @@ type LoadDetail = {
 };
 
 const selectionSettlesMs = 300;
+
+const filesOf = (sections: readonly FoliateSection[]) =>
+  fileMarks(
+    sections.map(({ id, linear, size }) => ({
+      href: id,
+      size: linear === "no" ? 0 : (size ?? 0),
+    })),
+  );
+
+async function goToFraction(view: FoliateViewElement, fraction: number) {
+  const files = filesOf(view.book?.sections ?? []);
+  const share = progressionAt(files, fraction);
+  await view.renderer?.goTo({
+    index: fraction > 0 ? positionAt(files, fraction) : 0,
+    anchor: (doc) => (share > 0 && characterAt(doc, share)) || share,
+  });
+}
 
 /** A range in the chapter's frame, as it lies in the window. */
 function boxOf(range: Range): Box {
@@ -181,7 +207,7 @@ export function FoliateEngine({
   controlsBlocked: boolean;
   highlights: readonly ShownHighlight[];
   paint: HighlightPaint;
-  onReady: (info: { chapters: Chapter[] }) => void;
+  onReady: (info: { chapters: Chapter[]; files: PositionMark[] }) => void;
   onRelocate: (place: ReaderPlace) => void;
   /** Text got selected, or with null is no longer. */
   onSelect: (selected: Selected | null) => void;
@@ -260,7 +286,8 @@ export function FoliateEngine({
         });
       },
       goToFraction: (fraction: number) => {
-        if (openedRef.current) void viewRef.current?.goToFraction(fraction);
+        const view = viewRef.current;
+        if (view && openedRef.current) void goToFraction(view, fraction);
         else askedFraction.current = fraction;
       },
       clearSelection: () => {
@@ -350,19 +377,18 @@ export function FoliateEngine({
 
         const sectionHrefs = book.sections.map((section) => section.id);
         sections.current = sectionHrefs;
-        const sectionFractions = view.getSectionFractions();
-        const chapters = flattenToc(book.toc, sectionHrefs, sectionFractions);
+        const files = filesOf(book.sections);
+        const chapters = flattenToc(book.toc, files);
 
         const onRendererRelocate = (event: Event) => {
           const detail = (event as CustomEvent<RendererRelocateDetail>).detail;
           if (!detail || typeof detail.index !== "number") return;
-          const range = bookRangeOf(
-            sectionFractions,
-            detail.index,
-            detail.fraction ?? 0,
-            detail.size ?? 0,
-          );
           const href = sectionHrefs[detail.index] ?? "";
+          const shown = detail.range ? offsetsOf(detail.range) : null;
+          const range = bookRangeOf(files, href, shown, {
+            progression: detail.fraction ?? 0,
+            size: detail.size ?? 0,
+          });
           const title = view?.lastLocation?.tocItem?.label ?? null;
           const locator = buildReadiumLocator({
             href,
@@ -370,7 +396,6 @@ export function FoliateEngine({
             progression: range.progression,
             totalProgression: range.start,
           });
-          const shown = detail.range && offsetsOf(detail.range);
           latest.current.onRelocate({
             href,
             text: shown?.text ?? "",
@@ -381,6 +406,7 @@ export function FoliateEngine({
             start: range.start,
             end: range.end,
             progression: range.progression,
+            share: range.share,
             // foliate-js calls it "anchor" when it only lays the pages out again.
             moved: openedRef.current && detail.reason !== "anchor",
           });
@@ -498,7 +524,7 @@ export function FoliateEngine({
         view.addEventListener("load", onDocLoad);
         view.addEventListener("external-link", onExternalLink);
 
-        latest.current.onReady({ chapters });
+        latest.current.onReady({ chapters, files });
 
         const target = resolveStartLocation(
           initialStart.current.start,
@@ -513,14 +539,14 @@ export function FoliateEngine({
         } else if (target.kind === "href") {
           await view.goTo(target.href);
         } else if (target.kind === "fraction") {
-          await view.goToFraction(target.fraction);
+          await goToFraction(view, target.fraction);
         } else {
           await renderer.goTo({ index: 0 });
         }
         if (cancelled) return;
         openedRef.current = true;
         if (askedFraction.current !== null) {
-          await view.goToFraction(askedFraction.current);
+          await goToFraction(view, askedFraction.current);
           askedFraction.current = null;
         }
       } catch (caught) {

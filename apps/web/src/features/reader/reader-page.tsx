@@ -2,11 +2,13 @@ import {
   type Chapter,
   certainChapterAt,
   chapterAtFraction,
+  epubLocator,
   type HighlightColour,
   highlightColours,
   highlightTints,
   isOnPage,
   markPlace,
+  type PositionMark,
   pageAt,
   pageQuote,
   parseEpubPlace,
@@ -109,6 +111,11 @@ const spotOf = (place: ReaderPlace): Spot => ({
   progression: place.progression,
   start: place.start,
 });
+
+const sameScreen = (
+  a: Pick<Spot, "href" | "progression"> | null,
+  b: Pick<Spot, "href" | "progression">,
+) => a?.href === b.href && a.progression === b.progression;
 
 export function ReaderPage() {
   const { t } = useTranslation(["reader", "common", "marks"]);
@@ -217,6 +224,7 @@ export function ReaderPage() {
   );
   const engineRef = useRef<FoliateHandle>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [files, setFiles] = useState<PositionMark[]>([]);
   const [place, setPlace] = useState<ReaderPlace | null>(null);
   const [engineFailed, setEngineFailed] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
@@ -341,18 +349,18 @@ export function ReaderPage() {
 
   // Where "Back to page" leads after a jump, until the next page turn.
   const [back, setBack] = useState<Spot | null>(null);
-  const landed = useRef<number | null>(null);
-  const shownStart = useRef<number | null>(null);
+  const landed = useRef<ReaderPlace | null>(null);
+  const shownPlace = useRef<ReaderPlace | null>(null);
 
   const handleRelocate = useCallback(
     (next: ReaderPlace) => {
       setPlace(next);
-      shownStart.current = next.start;
+      shownPlace.current = next;
       if (next.moved) setPopover(null);
       if (
         next.moved &&
         landed.current !== null &&
-        next.start !== landed.current
+        !sameScreen(landed.current, next)
       ) {
         landed.current = null;
         setBack(null);
@@ -394,9 +402,9 @@ export function ReaderPage() {
       const from = back ?? spotOf(place);
       landed.current = null;
       await go(engine);
-      landed.current = shownStart.current;
+      landed.current = shownPlace.current;
       // Nothing to lead back to from the page it would lead to.
-      setBack(shownStart.current === from.start ? null : from);
+      setBack(sameScreen(shownPlace.current, from) ? null : from);
     },
     [place, back],
   );
@@ -561,19 +569,17 @@ export function ReaderPage() {
   const toggleBookmark = () => {
     if (!place || !bookId) return;
     if (bookmarked) return markActions.remove(bookmarked);
-    const spot = spotOf(place);
+    const { href, text, from, to, share, progression } = place;
+    const passage = pageQuote(text, from, to);
     markActions.add({
       bookId,
       format: "epub",
-      locator: JSON.stringify({
-        href: spot.href,
-        type: "application/xhtml+xml",
+      locator: epubLocator(files, {
+        href,
         title: certainChapterAt(chapters, place.start),
-        locations: {
-          progression: spot.progression,
-          totalProgression: spot.start,
-        },
-        text: spot.quote,
+        ...(passage
+          ? { share: passage.start / text.length, quote: passage.quote }
+          : { share, progression, quote: noQuote }),
       }),
       time: null,
       duration: null,
@@ -601,7 +607,7 @@ export function ReaderPage() {
     if (!place || !bookId) return;
     const plan = planSelection(epubMarks, selected, colour, {
       chapter: selected.chapter,
-      totalProgression: place.start,
+      files,
     });
     if (!plan) return;
     if (plan.kind === "tooLong") {
@@ -763,7 +769,10 @@ export function ReaderPage() {
               }
               highlights={highlights}
               paint={paint}
-              onReady={({ chapters: toc }) => setChapters(toc)}
+              onReady={(book) => {
+                setChapters(book.chapters);
+                setFiles(book.files);
+              }}
               onSelect={onSelect}
               onHighlight={(id, box) =>
                 setPopover({ kind: "highlight", id, box })
