@@ -16,6 +16,7 @@ import { seedDemo } from "./features/demo/seed.ts";
 import { recoverReplacements } from "./features/files/replacements.ts";
 import { importCoversStored } from "./features/imports/service.ts";
 import { recordMissingDigests } from "./features/kosync/digests.ts";
+import { recountMarks } from "./features/marks/recount.ts";
 import {
   deleteStaleUploads,
   removeLegacyUploadsOnce,
@@ -42,6 +43,10 @@ if (config.demo) {
 // Books whose EPUB arrived before page counts were estimated.
 void estimateMissingPageCountsOnce(db, paths).catch((error) =>
   console.warn(`Page counts not estimated: ${error}`),
+);
+// Bookmarks and highlights from before pages were counted by the text.
+void recountMarks(db, paths).catch((error) =>
+  console.warn(`Bookmarks not counted again: ${error}`),
 );
 // E-books stored before KOReader could sync.
 void recordMissingDigests(db, paths.ebookDir).catch((error) =>

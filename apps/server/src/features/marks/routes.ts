@@ -9,6 +9,7 @@ import {
 import { errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { fileFormats, markKinds } from "../../db/schema.ts";
+import { recountMarks } from "./recount.ts";
 import {
   allMarks,
   deleteMark,
@@ -242,16 +243,17 @@ export const marksRoutes = createRouter()
       },
       responses: { 200: json(Mark, "What is stored"), ...errors },
     }),
-    (c) =>
-      c.json(
-        saveMark(
-          c.var.db,
-          c.var.user.id,
-          c.req.valid("param").id,
-          c.req.valid("json"),
-        ),
-        200,
-      ),
+    (c) => {
+      const { db, paths, user } = c.var;
+      const { id } = c.req.valid("param");
+      const saved = saveMark(db, user.id, id, c.req.valid("json"));
+      if (saved.format === "epub") {
+        void recountMarks(db, paths, saved.bookId).catch((error) =>
+          console.warn(`Bookmarks not counted again: ${error}`),
+        );
+      }
+      return c.json(saved, 200);
+    },
   )
   .openapi(
     createRoute({
