@@ -12,6 +12,7 @@ import deImports from "./de/imports.ts";
 import deLibrary from "./de/library.ts";
 import deLoans from "./de/loans.ts";
 import deLocations from "./de/locations.ts";
+import deMarks from "./de/marks.ts";
 import deOnboarding from "./de/onboarding.ts";
 import deReader from "./de/reader.ts";
 import deReading from "./de/reading.ts";
@@ -36,6 +37,7 @@ import imports from "./en/imports.ts";
 import library from "./en/library.ts";
 import loans from "./en/loans.ts";
 import locations from "./en/locations.ts";
+import marks from "./en/marks.ts";
 import onboarding from "./en/onboarding.ts";
 import reader from "./en/reader.ts";
 import reading from "./en/reading.ts";
@@ -68,6 +70,7 @@ export const resources = {
     library,
     loans,
     locations,
+    marks,
     onboarding,
     reader,
     reading,
@@ -94,6 +97,7 @@ export const resources = {
     library: deLibrary,
     loans: deLoans,
     locations: deLocations,
+    marks: deMarks,
     onboarding: deOnboarding,
     reader: deReader,
     reading: deReading,
