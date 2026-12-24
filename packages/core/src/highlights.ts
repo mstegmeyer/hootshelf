@@ -1,6 +1,7 @@
 // Highlights: their colours, joining overlapping ones, and the export as text.
 
 import { clock } from "./duration.ts";
+import { epubLocator } from "./epub-place.ts";
 import {
   excerpt,
   markPlace,
@@ -13,7 +14,7 @@ import {
   quoteFinder,
   sortMarks,
 } from "./marks.ts";
-import { pageAt } from "./pages.ts";
+import { type PositionMark, pageAt } from "./pages.ts";
 
 export const highlightColours = ["yellow", "green", "blue", "pink"] as const;
 export type HighlightColour = (typeof highlightColours)[number];
@@ -113,8 +114,8 @@ export function planHighlight<Mark extends Highlight>(
 
 /**
  * `planHighlight` for a selection in the file at `href`, among all marks of the
- * book, with the locator of a new highlight. `totalProgression` is that of the
- * page it was made on. "tooLong" for one that could not be stored.
+ * book, with the locator of a new highlight. "tooLong" for one that could not be
+ * stored.
  */
 export function planSelection<
   Mark extends Highlight & { kind: string; found: boolean },
@@ -122,7 +123,7 @@ export function planSelection<
   marks: readonly Mark[],
   selection: { href: string; text: string; start: number; end: number },
   colour: HighlightColour,
-  page: { chapter: string | undefined; totalProgression: number },
+  book: { chapter: string | undefined; files: readonly PositionMark[] },
 ) {
   const { href, text } = selection;
   const inFile = marks.filter(
@@ -139,21 +140,11 @@ export function planSelection<
   }
   const added = {
     ...plan,
-    locator: JSON.stringify({
+    locator: epubLocator(book.files, {
       href,
-      type: "application/xhtml+xml",
-      title: page.chapter,
-      locations: {
-        progression: plan.start / text.length,
-        totalProgression: Math.min(
-          page.totalProgression,
-          ...plan.replaced.map(
-            (mark) =>
-              parseEpubPlace(mark.locator)?.locations.totalProgression ?? 1,
-          ),
-        ),
-      },
-      text: plan.quote,
+      title: book.chapter,
+      share: plan.start / text.length,
+      quote: plan.quote,
     }),
   };
   return added.locator.length > maxMarkLocator
