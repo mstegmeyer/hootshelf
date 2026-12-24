@@ -116,7 +116,7 @@ index 2f3fecec2da207f4b4726f0d2f20a8495dd05639..d83512d3997cb0253999aedc37d13fb1
      // Apply any pending decorations now that navigator is ready
      pendingDecorations?.let { applyDecorations(it) }
 diff --git a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
-index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..c9fad1ef2bf29edeaa9caf977f680abbe3d371ba 100644
+index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..ac6da72b0e01c334d6224fef22ec49c7d3a451db 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 @@ -14,22 +14,32 @@ import androidx.fragment.app.commitNow
@@ -251,7 +251,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..c9fad1ef2bf29edeaa9caf977f680abb
          super.onDestroyView()
      }
  
-@@ -271,6 +345,59 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -271,6 +345,61 @@ class EpubReaderFragment : VisualReaderFragment() {
          super.onViewCreated(view, savedInstanceState)
          applyReadingMargin(R.dimen.rnr_reader_vertical_padding)
          viewLifecycleOwner.lifecycleScope.launch { followNavigatorColors() }
@@ -291,6 +291,8 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..c9fad1ef2bf29edeaa9caf977f680abb
 +
 +    private suspend fun reportPage(epub: EpubNavigatorFragment, href: String) {
 +        val report = onPage ?: return
++        // A location can be announced before the WebView has scrolled to it.
++        delay(300)
 +        val page = runCatching { JSONObject(epub.evaluateJavascript(PAGE_TEXT_SCRIPT)!!) }.getOrNull() ?: return
 +        report(mapOf(
 +            "href" to href,
@@ -311,7 +313,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..c9fad1ef2bf29edeaa9caf977f680abb
      }
  
      /**
-@@ -429,6 +556,12 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -429,6 +558,12 @@ class EpubReaderFragment : VisualReaderFragment() {
           */
          private const val PAGE_REPAINT_TIMEOUT_MS = 500L
  
