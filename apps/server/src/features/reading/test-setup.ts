@@ -17,17 +17,19 @@ export type State = {
   onWishlist: boolean;
 };
 
-export async function setup(clock?: Clock) {
-  const app = createTestApp(undefined, { clock });
+export async function setup(clock?: Clock, env: Record<string, string> = {}) {
+  const app = createTestApp(env, { clock });
   const adminToken = await app.setupAdmin();
   const as = (token: string) => {
     const call = async (path: string, method = "GET", body?: unknown) => {
       const res = await app.request(`/api/v1${path}`, { method, token, body });
-      return { status: res.status, body: await res.json() };
+      const answer = res.status === 204 ? null : await res.json();
+      return { status: res.status, body: answer };
     };
     const state = async (bookId: string) =>
       (await call(`/reading/books/${bookId}`)).body as State;
     return {
+      token,
       call,
       state,
       setStatus: (bookId: string, status: string, date = today()) =>
@@ -76,5 +78,5 @@ export async function setup(clock?: Clock) {
       })
       .run();
   };
-  return { ...app, ...admin, addBook, addMember, borrow };
+  return { ...app, ...admin, adminToken, addBook, addMember, borrow };
 }

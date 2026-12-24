@@ -1009,6 +1009,7 @@
                   "day_in_future",
                   "due_before_start",
                   "reading_changed",
+                  "already_taken",
                   "not_reading",
                   "already_finished",
                   "not_finished",
@@ -1544,6 +1545,76 @@
           "rating",
           "note"
         ],
+        "type": "object"
+      },
+      "HouseholdWishlists": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "user": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name"],
+                  "type": "object"
+                },
+                "wishes": {
+                  "items": {
+                    "properties": {
+                      "book": {
+                        "properties": {
+                          "authors": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "title", "authors", "thumbnailUrl"],
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "isbn": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "mark": {
+                        "enum": ["taken", "mine", null],
+                        "nullable": true,
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "book", "isbn", "mark"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": ["user", "wishes"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["items"],
         "type": "object"
       },
       "ImportItem": {
@@ -2122,6 +2193,58 @@
           }
         },
         "required": ["id", "date", "page", "time"],
+        "type": "object"
+      },
+      "PublicWishlist": {
+        "properties": {
+          "buyLink": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "properties": {
+                "authors": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "coverUrl": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "isbn": {
+                  "description": "For the buy link; null when the server shows none",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "mark": {
+                  "enum": ["taken", "mine", null],
+                  "nullable": true,
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "title", "authors", "coverUrl", "isbn"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Whose wishlist it is",
+            "type": "string"
+          },
+          "own": {
+            "description": "The signed-in visitor is that person: no item says whether it is taken",
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "own", "buyLink", "items"],
         "type": "object"
       },
       "ReadingGoal": {
@@ -10897,6 +11020,75 @@
         "tags": ["Reading"]
       }
     },
+    "/api/v1/reading/household/wishlists": {
+      "get": {
+        "description": "Members with an empty wishlist are left out, and so is one's own list: nobody learns what is taken of theirs.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdWishlists"
+                }
+              }
+            },
+            "description": "The lists"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "List the other members' wishlists",
+        "tags": ["Wishlist"]
+      }
+    },
     "/api/v1/reading/positions": {
       "get": {
         "description": "Newest `reachedAt` first, or with `since` only what changed after that revision. A device that keeps the highest `revision` it has seen and sends it as `since` gets every later change, also one made while it pages. A position goes when its file does, which `since` does not show. When `startId` is not the one of the last list, a backup may have been restored: list everything again, and save the device's own positions again that the list lacks or has with an earlier `reachedAt`.",
@@ -11330,6 +11522,390 @@
         },
         "summary": "Books the signed-in user wants to read",
         "tags": ["Reading"]
+      }
+    },
+    "/api/v1/reading/wishes/{id}/mark": {
+      "delete": {
+        "parameters": [
+          {
+            "description": "The wish's id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The wish's id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only take back one's own mark: 409 `already_taken` when the book is marked by somebody else by now",
+            "in": "query",
+            "name": "undo",
+            "required": false,
+            "schema": {
+              "description": "Only take back one's own mark: 409 `already_taken` when the book is marked by somebody else by now",
+              "enum": ["true", "false"],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The book is free"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Make a member's wish available again",
+        "tags": ["Wishlist"]
+      },
+      "put": {
+        "description": "409 `already_taken` when somebody else marked it, 403 `forbidden` for one's own wish.",
+        "parameters": [
+          {
+            "description": "The wish's id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The wish's id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "markId": {
+                    "description": "Made by the client, which keeps it to take the mark back. Sending the same one again changes nothing.",
+                    "pattern": "^[A-Za-z0-9-]{16,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": ["markId"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Marked"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Say that you are going to give a member's wish",
+        "tags": ["Wishlist"]
+      }
+    },
+    "/api/v1/reading/wishlist-link": {
+      "delete": {
+        "responses": {
+          "204": {
+            "description": "Switched off"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Switch off the link to one's wishlist",
+        "tags": ["Wishlist"]
+      },
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "token": {
+                      "description": "Of the link at `/wish/{token}`; null while there is none",
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": ["token"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The link"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Get the link to one's wishlist",
+        "tags": ["Wishlist"]
+      },
+      "post": {
+        "description": "A new link ends the old one. Taken books stay taken.",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "token": {
+                      "description": "Of the link at `/wish/{token}`; null while there is none",
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": ["token"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The new link"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Create a link to one's wishlist",
+        "tags": ["Wishlist"]
       }
     },
     "/api/v1/series": {
@@ -14053,6 +14629,433 @@
         },
         "summary": "Change a user's role",
         "tags": ["Users"]
+      }
+    },
+    "/api/v1/wishlist/{token}": {
+      "get": {
+        "description": "Needs no sign-in. A wrong or switched-off link gives 404 `not_found`, and too many of those from one address 429 `too_many_requests`.",
+        "parameters": [
+          {
+            "description": "The link's secret",
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "description": "The link's secret",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The visitor's own mark ids, comma-separated, so that they read as `mine`",
+            "in": "header",
+            "name": "x-wish-marks",
+            "required": false,
+            "schema": {
+              "description": "The visitor's own mark ids, comma-separated, so that they read as `mine`",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicWishlist"
+                }
+              }
+            },
+            "description": "The wishlist"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Show a shared wishlist",
+        "tags": ["Wishlist"]
+      }
+    },
+    "/api/v1/wishlist/{token}/books/{id}/cover": {
+      "get": {
+        "parameters": [
+          {
+            "description": "The link's secret",
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "description": "The link's secret",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The wish's id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The wish's id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The cover"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Get the small cover of a book on a shared wishlist",
+        "tags": ["Wishlist"]
+      }
+    },
+    "/api/v1/wishlist/{token}/books/{id}/mark": {
+      "delete": {
+        "description": "Anybody with the link may free any book, except its wisher: 403 `forbidden`.",
+        "parameters": [
+          {
+            "description": "The link's secret",
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "description": "The link's secret",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The wish's id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The wish's id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only take back one's own mark: 409 `already_taken` when the book is marked by somebody else by now",
+            "in": "query",
+            "name": "undo",
+            "required": false,
+            "schema": {
+              "description": "Only take back one's own mark: 409 `already_taken` when the book is marked by somebody else by now",
+              "enum": ["true", "false"],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The visitor's own mark ids, comma-separated, so that they read as `mine`",
+            "in": "header",
+            "name": "x-wish-marks",
+            "required": false,
+            "schema": {
+              "description": "The visitor's own mark ids, comma-separated, so that they read as `mine`",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The book is free"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Make a book available again",
+        "tags": ["Wishlist"]
+      },
+      "put": {
+        "description": "Needs no sign-in, and keeps no name; a signed-in member is remembered. 409 `already_taken` when somebody else marked it, 403 `forbidden` for one's own wishlist.",
+        "parameters": [
+          {
+            "description": "The link's secret",
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "description": "The link's secret",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The wish's id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The wish's id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "markId": {
+                    "description": "Made by the client, which keeps it to take the mark back. Sending the same one again changes nothing.",
+                    "pattern": "^[A-Za-z0-9-]{16,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": ["markId"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Marked"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Say that you are going to give a book",
+        "tags": ["Wishlist"]
       }
     }
   }
