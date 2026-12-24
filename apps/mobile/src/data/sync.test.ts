@@ -1937,7 +1937,7 @@ describe("another person's copy", () => {
     expect(waitingCount(h.db)).toBe(1);
 
     const store = createSessionStore<{ id: string }>({
-      stored: { server: null, token: null, user: null },
+      read: () => null,
       save: () => {},
       emptyCopy: () => wipe(h.db),
       owner: copyOwnerIn(h.db),

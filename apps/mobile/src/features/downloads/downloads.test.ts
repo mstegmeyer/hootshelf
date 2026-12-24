@@ -191,7 +191,7 @@ async function setup() {
   const server = "http://server.test";
   const user = { id: admin.id };
   phone.session = createSessionStore({
-    stored: { server, token: admin.token, user },
+    read: () => JSON.stringify({ server, token: admin.token, user }),
     save: () => {},
     emptyCopy: () => files.clearDownloads(),
   });
