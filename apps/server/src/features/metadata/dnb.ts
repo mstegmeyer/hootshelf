@@ -75,6 +75,23 @@ export function parseRecords(xml: string): Candidate[] {
 }
 
 /**
+ * The CQL of a search by title or author, or null when the query has no word.
+ * The index of all terms would also match summaries and the descriptions of
+ * pages. An ISBN typed into the search is in neither of the two indexes.
+ */
+function searchCql(query: string) {
+  const isbn13 = normalizeIsbn(query);
+  const clauses = isbn13
+    ? [`isbn=${isbn13}`]
+    : query
+        .replace(/["\\]/g, " ")
+        .split(/\s+/)
+        .filter((word) => /[\p{L}\p{N}]/u.test(word))
+        .map((word) => `(tit all "${word}" or per all "${word}")`);
+  return clauses.length ? [...clauses, "mat=books"].join(" and ") : null;
+}
+
+/**
  * The DNB cover service's URL for the ISBN when it has an image for it. SRU
  * records carry no cover, and the service is only worth linking once it is
  * known to answer with an image. Any failure means no cover.
@@ -101,27 +118,24 @@ async function checkedCover(
 }
 
 export function dnb(baseUrl: string, coversUrl: string | null): Source {
-  const search = async (query: string, maximumRecords: number) =>
-    parseRecords(
-      await searchRetrieve(baseUrl, {
-        version: "1.1",
-        query,
-        recordSchema: "MARC21-xml",
-        maximumRecords,
-      }),
-    );
+  const retrieve = (query: string, maximumRecords: number) =>
+    searchRetrieve(baseUrl, {
+      version: "1.1",
+      query,
+      recordSchema: "MARC21-xml",
+      maximumRecords,
+    });
   return {
     name: "dnb",
     async byIsbn(isbn13) {
       const cover = checkedCover(coversUrl, isbn13, timeoutMs);
-      const [found] = await search(`isbn=${isbn13}`, 1);
+      const [found] = parseRecords(await retrieve(`isbn=${isbn13}`, 1));
       return found ? { ...found, isbn13, coverUrl: await cover } : null;
     },
     async search(query) {
-      const found = await search(
-        `WOE all "${query.replace(/["\\]/g, " ")}" and mat=books`,
-        10,
-      );
+      const cql = searchCql(query);
+      if (!cql) return [];
+      const found = parseRecords(await retrieve(cql, 10));
       return Promise.all(
         found.map(async (result) =>
           result.isbn13
