@@ -36,6 +36,7 @@ const androidSymbols = {
   "exclamationmark.triangle.fill": "warning",
   target: "track_changes",
   "square.and.arrow.up": "share",
+  "barcode.viewfinder": "barcode_scanner",
 } as const satisfies Record<string, AndroidSymbol>;
 
 export type SymbolName = keyof typeof androidSymbols;

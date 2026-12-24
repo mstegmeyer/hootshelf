@@ -161,6 +161,13 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="shelf-scan"
+              options={{
+                presentation: "fullScreenModal",
+                statusBarStyle: "light",
+              }}
+            />
+            <Stack.Screen
               name="read"
               options={{
                 presentation: "fullScreenModal",

@@ -2,6 +2,7 @@ import {
   type StyleProp,
   StyleSheet,
   Text,
+  type TextProps,
   type TextStyle,
   View,
 } from "react-native";
@@ -24,7 +25,8 @@ export function StatusLine({
   color: givenColor,
   style,
   children,
-}: {
+  ...text
+}: Pick<TextProps, "numberOfLines" | "maxFontSizeMultiplier"> & {
   icon: keyof typeof symbols;
   label?: string;
   color?: string;
@@ -40,7 +42,9 @@ export function StatusLine({
       style={styles.line}
     >
       <PlatformSymbol name={symbols[icon]} size={12} color={color} contain />
-      <Text style={[style, styles.text]}>{children}</Text>
+      <Text {...text} style={[style, styles.text]}>
+        {children}
+      </Text>
     </View>
   );
 }

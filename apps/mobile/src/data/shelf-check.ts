@@ -4,7 +4,7 @@
 
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { coverUrls } from "./library.ts";
-import { loadLocations, pathsOf, withDescendants } from "./locations.ts";
+import { listLocations, withDescendants } from "./locations.ts";
 import { type Actor, moveCopies } from "./queue.ts";
 import {
   book,
@@ -14,7 +14,6 @@ import {
   type LocalDb,
   loan,
   shelfCheck,
-  toAdd,
 } from "./schema.ts";
 import {
   type CheckInput,
@@ -22,6 +21,7 @@ import {
   type ShelfRow,
   takeBack,
 } from "./shelf-check-rules.ts";
+import { listToAdd } from "./to-add.ts";
 import { dataChanged } from "./version.ts";
 
 type Check = CheckInput & { locationId: string; inside: boolean };
@@ -108,21 +108,19 @@ function booksFor(db: LocalDb, check: Check, scope: string[]) {
 }
 
 function compareWithCopy(db: LocalDb, check: Check) {
-  const locations = loadLocations(db);
+  const places = listLocations(db);
   const scope = check.inside
-    ? withDescendants(locations, check.locationId)
+    ? withDescendants(places, check.locationId)
     : [check.locationId];
   return {
-    scope: locations.filter(({ id }) => scope.includes(id)),
+    places,
+    /** The place itself and those inside it, as Locations lists them. */
+    scope: places.filter(({ id }) => scope.includes(id)),
     ...compareShelf({
       scope,
       check,
       books: booksFor(db, check, scope),
-      toAdd: db
-        .select({ isbn13: toAdd.isbn13 })
-        .from(toAdd)
-        .all()
-        .map((entry) => entry.isbn13),
+      toAdd: listToAdd(db).map((entry) => entry.isbn13),
     }),
   };
 }
@@ -188,7 +186,7 @@ export function getCheck(db: LocalDb, locationId: string) {
   const shelf = compareWithCopy(db, check);
   const place = shelf.scope.find(({ id }) => id === locationId);
   if (!place) return null;
-  return { ...shelf, name: place.name, paths: pathsOf(loadLocations(db)) };
+  return { ...shelf, name: place.name };
 }
 
 export type OpenCheck = NonNullable<ReturnType<typeof getCheck>>;
@@ -283,7 +281,7 @@ export function undoMoves(
   copyIds: string[],
 ) {
   const moved = storedCheck(db, checkId)?.moved ?? {};
-  const places = pathsOf(loadLocations(db));
+  const places = listLocations(db).map(({ id }) => id);
   moveCopies(
     db,
     actor,
@@ -292,7 +290,7 @@ export function undoMoves(
       // The place may have been deleted since.
       return {
         copyId,
-        locationId: before && places.has(before) ? before : null,
+        locationId: before && places.includes(before) ? before : null,
       };
     }),
   );
