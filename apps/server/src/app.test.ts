@@ -17,7 +17,10 @@ function webApp() {
   const dir = mkdtempSync(join(tmpdir(), "hootshelf-web-"));
   dirs.push(dir);
   mkdirSync(join(dir, "assets"));
-  writeFileSync(join(dir, "index.html"), "<!doctype html><title>Hootshelf");
+  writeFileSync(
+    join(dir, "index.html"),
+    "<!doctype html><head><title>Hootshelf</title></head>",
+  );
   writeFileSync(join(dir, "assets", "index-abc123.js"), "console.log(1)");
   writeFileSync(
     join(dir, "assets", "index-abc123.js.gz"),
@@ -34,6 +37,32 @@ const production = () =>
 
 const errorCode = async (res: Response) =>
   ((await res.json()) as { error: { code: string } }).error.code;
+
+describe("a shared wishlist's page", () => {
+  it("is the web app under a title that names no one", async () => {
+    const { app } = production();
+    for (const [language, title] of [
+      ["de-DE,de;q=0.9", "Eine Wunschliste"],
+      ["fr-FR", "A wishlist"],
+    ] as const) {
+      const res = await app.request("/wish/abc", {
+        headers: { "accept-language": language },
+      });
+      const page = await res.text();
+      expect(page).toContain(`<title>${title}</title>`);
+      expect(page).toContain(`<meta property="og:title" content="${title}">`);
+      expect(page).toContain(
+        '<meta name="robots" content="noindex, nofollow">',
+      );
+      expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+      expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(res.headers.get("cache-control")).toBe("no-cache");
+      expect(res.headers.get("content-security-policy")).toContain(
+        "script-src 'self'",
+      );
+    }
+  });
+});
 
 describe("security headers", () => {
   it("come with API responses, errors and the web app", async () => {

@@ -21,6 +21,7 @@ import { features } from "./features/index.ts";
 import { createInstanceRoutes } from "./features/instance/routes.ts";
 import { createOpdsRoutes } from "./features/opds/routes.ts";
 import { publicSessionRoutes } from "./features/session/routes.ts";
+import { wishPage } from "./features/wishlist/page.ts";
 import { createPublicWishlistRoutes } from "./features/wishlist/public-routes.ts";
 
 /** API endpoints that OPDS entries link to (e-book downloads and book covers). */
@@ -217,6 +218,7 @@ export function createApp(deps: Deps) {
         }
       }
     });
+    app.get("/wish/:token", (c) => c.html(wishPage(root, c.req.raw.headers)));
     app.get("*", serveStatic({ root }));
     app.get("*", serveStatic({ root, path: "index.html" }));
   }
