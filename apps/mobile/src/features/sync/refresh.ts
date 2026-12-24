@@ -29,7 +29,8 @@ function readState() {
     next.update === found.update &&
     next.syncedAt === found.syncedAt &&
     next.buyLink === found.buyLink &&
-    next.wishlistSharing === found.wishlistSharing
+    next.wishlistSharing === found.wishlistSharing &&
+    next.wishlistLinks === found.wishlistLinks
   ) {
     return;
   }

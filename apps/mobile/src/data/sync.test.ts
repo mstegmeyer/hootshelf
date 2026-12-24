@@ -59,6 +59,7 @@ import {
   tablesOf,
 } from "./test/fixture.ts";
 import { subscribe } from "./version.ts";
+import { linksAreOff } from "./wishlist-links.ts";
 
 const setup = () => queueHousehold(createTestApp());
 type Household = Awaited<ReturnType<typeof setup>>;
@@ -1589,6 +1590,7 @@ describe("what the runs found", () => {
       syncedAt: null,
       buyLink: false,
       wishlistSharing: false,
+      wishlistLinks: false,
     };
     expect(syncState(h.db)).toEqual(unknown);
 
@@ -1602,6 +1604,7 @@ describe("what the runs found", () => {
       syncedAt,
       buyLink: true,
       wishlistSharing: true,
+      wishlistLinks: true,
     });
 
     h.net.fault = () => "fail";
@@ -1612,6 +1615,7 @@ describe("what the runs found", () => {
       syncedAt,
       buyLink: true,
       wishlistSharing: true,
+      wishlistLinks: true,
     });
     prepareLocalDb(h.db);
     expect(syncState(h.db)).toEqual({
@@ -1620,6 +1624,7 @@ describe("what the runs found", () => {
       syncedAt,
       buyLink: true,
       wishlistSharing: true,
+      wishlistLinks: true,
     });
 
     const offeringNewerFormat = {
@@ -1642,6 +1647,7 @@ describe("what the runs found", () => {
       syncedAt,
       buyLink: true,
       wishlistSharing: true,
+      wishlistLinks: true,
     });
     await sync(h.db, h.server);
     expect(syncState(h.db)).toEqual({
@@ -1650,6 +1656,7 @@ describe("what the runs found", () => {
       syncedAt,
       buyLink: true,
       wishlistSharing: true,
+      wishlistLinks: true,
     });
 
     h.net.fault = (request) =>
@@ -1661,6 +1668,7 @@ describe("what the runs found", () => {
       syncedAt,
       buyLink: true,
       wishlistSharing: true,
+      wishlistLinks: true,
     });
 
     setReadingStatus(h.db, h.actor, {
@@ -1676,6 +1684,7 @@ describe("what the runs found", () => {
       syncedAt,
       buyLink: true,
       wishlistSharing: true,
+      wishlistLinks: true,
     });
 
     await expectSynced(h);
@@ -1685,6 +1694,7 @@ describe("what the runs found", () => {
       syncedAt: expect.any(Number),
       buyLink: true,
       wishlistSharing: true,
+      wishlistLinks: true,
     });
     expect(syncState(h.db).syncedAt).toBeGreaterThanOrEqual(syncedAt ?? 0);
 
@@ -1710,6 +1720,47 @@ describe("what the runs found", () => {
     expect(syncState(h.db).buyLink).toBe(false);
     // As a server from before wishlists could be shared.
     expect(syncState(h.db).wishlistSharing).toBe(false);
+  });
+});
+
+describe("wishlist links an admin turned off", () => {
+  // Without the cached answer to `/instance`, as a quarter of an hour later.
+  const later = (h: Household) => ({
+    ...h.server,
+    fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+      h.net.fetch(new Request(input, init)),
+  });
+
+  test("are known after a sync, apart from sharing itself", async () => {
+    const h = await setup();
+    await expectSynced(h);
+    expect(syncState(h.db).wishlistLinks).toBe(true);
+
+    for (const enabled of [false, true]) {
+      const set = await h.admin.api.reading["wishlist-link"].setting.$put({
+        json: { enabled },
+      });
+      expect(set.status).toBe(204);
+      await sync(h.db, later(h));
+      expect(syncState(h.db)).toMatchObject({
+        wishlistSharing: true,
+        wishlistLinks: enabled,
+      });
+    }
+  });
+
+  test("are refused to a phone that does not know yet", async () => {
+    const h = await setup();
+    await h.admin.api.reading["wishlist-link"].setting.$put({
+      json: { enabled: false },
+    });
+    const res = await h.admin.api.reading["wishlist-link"].$get();
+    const { error } = (await res.json()) as unknown as {
+      error: { code: string };
+    };
+    expect(linksAreOff(true, undefined, error.code)).toBe(true);
+    expect(linksAreOff(true, undefined, "internal")).toBe(false);
+    expect(linksAreOff(false)).toBe(true);
   });
 });
 

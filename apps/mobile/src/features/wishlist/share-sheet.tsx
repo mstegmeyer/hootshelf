@@ -12,9 +12,10 @@ import {
   View,
 } from "react-native";
 import { listWanted } from "../../data/reading.ts";
+import { linksAreOff } from "../../data/wishlist-links.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { callServer, useErrorMessage } from "../server/call.ts";
+import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { useSession } from "../session/session.ts";
 import { AlertText, announce } from "../shell/announce.tsx";
 import { PrimaryButton, SecondaryButton } from "../shell/form-controls.tsx";
@@ -31,7 +32,7 @@ export function ShareWishlistSheet() {
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const reachable = useServerReachable();
-  const { buyLink } = useSyncState();
+  const { buyLink, wishlistLinks } = useSyncState();
   const { server, user } = useSession();
   const userId = user?.id ?? "";
   const books = useLocalData((db) => listWanted(db, userId, "wishlist")).items;
@@ -105,6 +106,16 @@ export function ShareWishlistSheet() {
   const createFailed = create.isError && (
     <AlertText style={styles.error}>{t("dialog.createFailed")}</AlertText>
   );
+
+  if (
+    linksAreOff(wishlistLinks, errorCode(link.error), errorCode(create.error))
+  ) {
+    return (
+      <SheetContent title={t("share")} footer={textButton(PrimaryButton)}>
+        <Text style={styles.lead}>{t("dialog.linksOff")}</Text>
+      </SheetContent>
+    );
+  }
 
   return (
     <SheetContent
