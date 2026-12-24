@@ -128,6 +128,7 @@ Above the books is a chip for each of place, genre, status and format: it opens 
 69. A copy set to "No location" in a check and scanned after all goes back to its place by itself.
 70. "Undo all" takes back only what the last "Move all here" moved, until the list is opened again; from then on each row has its own "Undo".
 71. A check whose place was deleted is hidden. Signing out deletes the checks, and its question says so.
+72. Tapping a place on Locations opens the Library with only its books (the places inside included), without the search, filters and sort set before; editing is in the row's "…" menu. A place without books is not a tap target. A check's progress line in the row is information only; the menu continues it.
 
 ## Stack
 

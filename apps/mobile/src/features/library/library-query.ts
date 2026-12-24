@@ -45,6 +45,15 @@ export function showSeriesInLibrary(seriesId: string) {
   changeLibraryQuery({ series: seriesId });
 }
 
+/**
+ * Only the books of a place and of the places inside it, as its row on
+ * Locations opens the Library: without the search, filters and sort set before.
+ */
+export function showPlaceInLibrary(locationId: string) {
+  query = {};
+  changeLibraryQuery({ locationId });
+}
+
 /** Anything the sheet sets; the filter button shows a dot for it. */
 export const hasSortOrFilters = (q: LibraryQuery) =>
   Boolean(
