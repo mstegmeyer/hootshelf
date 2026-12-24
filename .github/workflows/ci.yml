@@ -238,17 +238,17 @@ jobs:
 
   # Runs in Playwright's image, which already holds the browsers and the system
   # packages they need. Node is still the one pnpm installs from devEngines.
-  e2e:
+  e2e-shard:
     needs: playwright-version
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
       options: --ipc=host
-    env:
-      # The container runs as root; Playwright's docs set HOME so browsers
-      # don't refuse the runner's /github/home owned by another user.
-      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
@@ -259,12 +259,28 @@ jobs:
         run: |
           test "$(pnpm exec node --version)" = "v$(node --print "require('./package.json').devEngines.runtime.version")"
           test "$(pnpm --filter @hootshelf/e2e exec playwright --version)" = "Version ${{ needs.playwright-version.outputs.version }}"
-      - run: pnpm e2e
+      # The container runs as root; Playwright's docs set HOME so browsers
+      # don't refuse the runner's /github/home owned by another user. Set for the
+      # whole job, it would also reach the runner's own docker commands, which
+      # may not read /root and warn about it.
+      - run: HOME=/root pnpm e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             e2e/playwright-report
             e2e/test-results
           retention-days: 14
+
+  # The check that main requires, under one name for any number of shards. It
+  # runs always, because GitHub counts a skipped check as passed.
+  e2e:
+    if: always()
+    needs: e2e-shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.e2e-shard.result }}
