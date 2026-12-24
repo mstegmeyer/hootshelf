@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
+import { randomId } from "../../lib/random-id";
 import type { Mark } from "./marks";
 
 export type NewMark = Pick<
@@ -83,7 +84,7 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
       const now = Date.now();
       const mark: Mark = {
         ...input,
-        id: crypto.randomUUID(),
+        id: randomId(),
         fileId: null,
         note: null,
         found: true,
