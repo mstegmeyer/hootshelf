@@ -2,7 +2,20 @@ import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Clock } from "../../clock.ts";
 import type { Db } from "../../db/client.ts";
+import { deleteMeta, getMeta, setMeta } from "../../db/meta.ts";
 import { user, wishlistLink } from "../../db/schema.ts";
+
+const offKey = "wishlist.linksOff";
+
+/** Whether people without an account may open wishlists, as an admin set it. */
+export function linksEnabled(db: Db, demo: boolean) {
+  return demo || getMeta(db, offKey) === undefined;
+}
+
+export function setLinksEnabled(db: Db, enabled: boolean) {
+  if (enabled) deleteMeta(db, offKey);
+  else setMeta(db, offKey, "true");
+}
 
 export function linkToken(db: Db, userId: string): string | null {
   return (

@@ -2,10 +2,19 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { coverUrls } from "@hootshelf/queries";
 import { ne } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
+import { requireAdmin } from "../../api/guards.ts";
 import { errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
+import type { Config } from "../../config.ts";
+import type { Db } from "../../db/client.ts";
 import { reading } from "../../db/schema.ts";
-import { createLink, linkToken, removeLink } from "./links.ts";
+import {
+  createLink,
+  linksEnabled,
+  linkToken,
+  removeLink,
+  setLinksEnabled,
+} from "./links.ts";
 import { markStates, putMark, removeMark } from "./marks.ts";
 import { MarkBody, MarkState, UndoQuery, WishId } from "./schemas.ts";
 import { findWish, listWishes } from "./wishes.ts";
@@ -41,6 +50,12 @@ const Link = z.object({
 
 const WishParams = z.object({ id: WishId });
 
+function requireLinks(db: Db, config: Config) {
+  if (!linksEnabled(db, config.demo)) {
+    throw new ApiError(403, "wishlist_links_off", "Wishlist links are off");
+  }
+}
+
 /** One's own wish: 403 `forbidden`, whether it is taken or not. */
 function othersWish(
   db: Parameters<typeof findWish>[0],
@@ -60,9 +75,14 @@ export const wishlistRoutes = createRouter()
       path: "/wishlist-link",
       tags: ["Wishlist"],
       summary: "Get the link to one's wishlist",
+      description:
+        "403 `wishlist_links_off` while an admin has turned links off.",
       responses: { 200: json(Link, "The link"), ...errors },
     }),
-    (c) => c.json({ token: linkToken(c.var.db, c.var.user.id) }, 200),
+    (c) => {
+      requireLinks(c.var.db, c.var.config);
+      return c.json({ token: linkToken(c.var.db, c.var.user.id) }, 200);
+    },
   )
   .openapi(
     createRoute({
@@ -70,11 +90,44 @@ export const wishlistRoutes = createRouter()
       path: "/wishlist-link",
       tags: ["Wishlist"],
       summary: "Create a link to one's wishlist",
-      description: "A new link ends the old one. Taken books stay taken.",
+      description:
+        "A new link ends the old one. Taken books stay taken. 403 `wishlist_links_off` while an admin has turned links off.",
       responses: { 201: json(Link, "The new link"), ...errors },
     }),
-    (c) =>
-      c.json({ token: createLink(c.var.db, c.var.clock, c.var.user.id) }, 201),
+    (c) => {
+      requireLinks(c.var.db, c.var.config);
+      const token = createLink(c.var.db, c.var.clock, c.var.user.id);
+      return c.json({ token }, 201);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "put",
+      path: "/wishlist-link/setting",
+      tags: ["Wishlist"],
+      summary: "Let people without an account open wishlists, or not",
+      description:
+        "Admins only; on until somebody turns it off. Off, every link answers like an unknown one; links and marks are kept. 403 `demo_locked` in demo mode.",
+      middleware: requireAdmin,
+      request: {
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({ enabled: z.boolean() }),
+            },
+          },
+        },
+      },
+      responses: { 204: { description: "Set" }, ...errors },
+    }),
+    (c) => {
+      if (c.var.config.demo) {
+        throw new ApiError(403, "demo_locked", "Cannot be changed in the demo");
+      }
+      setLinksEnabled(c.var.db, c.req.valid("json").enabled);
+      return c.body(null, 204);
+    },
   )
   .openapi(
     createRoute({
