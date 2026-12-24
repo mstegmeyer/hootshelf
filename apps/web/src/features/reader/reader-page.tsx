@@ -693,7 +693,7 @@ export function ReaderPage() {
             itemClassName="h-9 flex-1 text-sm"
           />
           {tab === "bookmarks" ? (
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
               {marks.isError && !marks.data ? (
                 <QueryError
                   error={marks.error}
