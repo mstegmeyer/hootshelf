@@ -6,6 +6,11 @@ in the account menu. The phone apps follow the device's appearance.
 
 ![The library in the dark appearance](images/library-dark.webp)
 
-Everything is in English, German, French, Spanish, Italian and Dutch. In the
-browser, choose the language in the account menu; the phone apps use the
-device's language.
+Everything is in English, German, French, Spanish, Italian and Dutch. The web
+app starts in the browser's language. To choose another one, go to **Settings →
+Account**: it is kept with your account and applies in every browser you sign
+in on. The phone apps use the device's language, and pages that need no
+sign-in, such as a shared wishlist, use the visitor's.
+
+Admins can set the language new users start with, see
+[Household members](Household-Members.md#what-only-admins-can-do).

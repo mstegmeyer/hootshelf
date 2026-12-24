@@ -17,7 +17,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePlayer } from "../../features/audiobooks/player";
 import { membersQuery } from "../../features/statistics/queries";
-import { type Language, languages } from "../../i18n";
 import { api, unwrap } from "../../lib/api";
 import { isUnauthorizedError } from "../../lib/query-client";
 import { sessionQuery } from "../../lib/session";
@@ -58,7 +57,7 @@ function Avatar({ name, size }: { name: string; size: "sm" | "md" }) {
 
 /** The account menu: a full-width row in the sidebar, an avatar at phone width. */
 export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
-  const { t, i18n } = useTranslation(["common", "settings", "support"]);
+  const { t } = useTranslation(["common", "settings", "support"]);
   const { data: session } = useSuspenseQuery(sessionQuery);
   const { data: members } = useQuery(membersQuery);
   const hasHousehold = (members?.length ?? 0) > 1;
@@ -117,22 +116,6 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align={variant === "sidebar" ? "start" : "end"}>
-        <DropdownMenuLabel>{t("account.language")}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={i18n.resolvedLanguage}
-          onValueChange={(language) => i18n.changeLanguage(language)}
-        >
-          {Object.entries(languages).map(([code, label]) => (
-            <DropdownMenuRadioItem
-              key={code}
-              value={code}
-              lang={code as Language}
-            >
-              {label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
         <DropdownMenuLabel>{t("account.appearance")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={theme}

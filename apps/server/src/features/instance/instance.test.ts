@@ -88,9 +88,48 @@ describe("instance", () => {
     expect(body.demo).toEqual({
       password: "hootshelf",
       accounts: [
-        { name: "Mara", email: "mara@example.com", role: "admin" },
-        { name: "Ben", email: "ben@example.com", role: "member" },
-        { name: "Theo", email: "theo@example.com", role: "member" },
+        {
+          name: "Mara",
+          email: "mara@example.com",
+          role: "admin",
+          language: null,
+        },
+        {
+          name: "Ben",
+          email: "ben@example.com",
+          role: "member",
+          language: "en",
+        },
+        {
+          name: "Theo",
+          email: "theo@example.com",
+          role: "member",
+          language: "de",
+        },
+        {
+          name: "Léa",
+          email: "lea@example.com",
+          role: "member",
+          language: "fr",
+        },
+        {
+          name: "Lucía",
+          email: "lucia@example.com",
+          role: "member",
+          language: "es",
+        },
+        {
+          name: "Giulia",
+          email: "giulia@example.com",
+          role: "member",
+          language: "it",
+        },
+        {
+          name: "Sanne",
+          email: "sanne@example.com",
+          role: "member",
+          language: "nl",
+        },
       ],
     });
   });

@@ -1,3 +1,5 @@
+import { demoLanguageKey } from "../i18n/language";
+
 type StorageLike = Pick<Storage, "length" | "key" | "removeItem">;
 
 /** Keys starting with one of these belong to the signed-in user and leave with them. */
@@ -8,6 +10,7 @@ export const userPrefixes = {
   upload: "uploads.upload",
 };
 const userKeys = new Set([
+  demoLanguageKey,
   "books.lastLocation",
   "library.gettingStarted",
   "player.open",

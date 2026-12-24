@@ -37,7 +37,9 @@ test("the admin adds a member who can sign in but not manage users", async ({
   await setupAdmin(page);
   await page.goto("/library");
   await openSettings(page, "Users");
-  await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Users", exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Add user" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a user" });
@@ -92,7 +94,9 @@ test("the admin adds a member who can sign in but not manage users", async ({
 
   await page.goto("/settings/users");
   await expect(page).toHaveURL(/\/library$/);
-  await expect(page.getByRole("heading", { name: "Users" })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Users", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("resetting a member's password signs the member out", async ({

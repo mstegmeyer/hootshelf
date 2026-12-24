@@ -109,6 +109,52 @@ describe("session and account", () => {
     expect(await current.json()).toMatchObject({ user: { name: "Mara K." } });
   });
 
+  it("keeps the user's language, or none for the browser's", async () => {
+    const { request, setupAdmin, signIn } = createTestApp();
+    const token = await setupAdmin("admin@example.com");
+    const other =
+      (await signIn("admin@example.com", "password123")).token ?? "";
+    const put = (language: unknown) =>
+      request("/api/v1/account/language", {
+        method: "PUT",
+        token,
+        body: { language },
+      });
+    const current = async () =>
+      (
+        (await (await request("/api/v1/session", { token: other })).json()) as {
+          user: { language: string | null };
+        }
+      ).user.language;
+    expect(await current()).toBeNull();
+
+    const res = await put("de");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ user: { language: "de" } });
+    expect(await current()).toBe("de");
+
+    expect((await put("tlh")).status).toBe(400);
+    expect(await current()).toBe("de");
+
+    expect((await put(null)).status).toBe(200);
+    expect(await current()).toBeNull();
+  });
+
+  it("tells the language when signing in", async () => {
+    const { request, setupAdmin } = createTestApp();
+    const token = await setupAdmin("admin@example.com");
+    await request("/api/v1/account/language", {
+      method: "PUT",
+      token,
+      body: { language: "nl" },
+    });
+    const res = await request("/api/v1/session", {
+      method: "POST",
+      body: { email: "admin@example.com", password: "password123" },
+    });
+    expect(await res.json()).toMatchObject({ user: { language: "nl" } });
+  });
+
   it("changes the password, rejects wrong or short ones, and revokes other sessions", async () => {
     const { request, setupAdmin, signIn } = createTestApp();
     const token = await setupAdmin("admin@example.com");

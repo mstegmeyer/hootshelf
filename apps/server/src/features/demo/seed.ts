@@ -46,9 +46,9 @@ export async function createDemoAccounts(
   auth: Auth,
 ): Promise<Record<Member, string>> {
   const ids = {} as Record<Member, string>;
-  for (const { member, name, email, role } of demoAccounts) {
+  for (const { member, ...account } of demoAccounts) {
     ids[member] = (
-      await createUser(auth, { name, email, password: demoPassword, role })
+      await createUser(auth, { ...account, password: demoPassword })
     ).id;
   }
   return ids;

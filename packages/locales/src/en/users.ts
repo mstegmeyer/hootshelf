@@ -46,6 +46,12 @@ const users = {
   removeText:
     "{{name}} will no longer be able to sign in, and their reading history will be deleted. The books and copies they added stay in the library. This cannot be undone.",
   removeSubmit: "Remove user",
+  defaultLanguage: {
+    title: "Language for new users",
+    intro:
+      "People you add start in it and can change it under Settings, Account. Existing users keep theirs.",
+    demo: "This cannot be changed in the demo.",
+  },
   loadMore: "Load more",
   menu: "More for {{name}}",
   done: "Done",

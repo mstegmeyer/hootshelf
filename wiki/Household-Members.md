@@ -25,6 +25,8 @@ page, an admin can
 - add a user,
 - reset a user's password (that person is signed out on all devices),
 - make a member an admin, or remove the admin role (the last admin stays one),
+- choose the language new users start with in the web app (everyone can change
+  their own, see [Appearance and languages](Appearance-and-Languages.md)),
 - remove a user: they can no longer sign in and their reading history is
   deleted, while the books and copies they added stay in the library.
 

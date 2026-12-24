@@ -1,7 +1,12 @@
+import type { Language } from "@hootshelf/locales/web";
 import { APIError } from "better-auth/api";
+import { eq } from "drizzle-orm";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ApiError } from "../../api/errors.ts";
 import { type Auth, handleAuthRequest, type Role } from "../../auth.ts";
+import type { Clock } from "../../clock.ts";
+import type { Db } from "../../db/client.ts";
+import { user } from "../../db/schema.ts";
 import { assertChangeable } from "../demo/locks.ts";
 
 export type SessionUser = {
@@ -9,6 +14,7 @@ export type SessionUser = {
   name: string;
   email: string;
   role: Role;
+  language: string | null;
 };
 
 export function toSessionUser(user: {
@@ -16,12 +22,14 @@ export function toSessionUser(user: {
   name: string;
   email: string;
   role?: string | null;
+  language?: string | null;
 }): SessionUser {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     role: user.role === "admin" ? "admin" : "member",
+    language: user.language ?? null,
   };
 }
 
@@ -122,7 +130,7 @@ export async function signInWithEmail(
   const body = (await res.json().catch(() => null)) as {
     code?: string;
     message?: string;
-    user?: { id: string; name: string; email: string; role?: string | null };
+    user?: Parameters<typeof toSessionUser>[0];
   } | null;
 
   if (!res.ok) {
@@ -168,6 +176,21 @@ export async function updateAccountName(
   } catch (err) {
     rethrowAuthError(err);
   }
+}
+
+export function updateAccountLanguage(
+  db: Db,
+  clock: Clock,
+  account: SessionUser,
+  demo: boolean,
+  language: Language | null,
+): SessionUser {
+  assertChangeable(demo, account.email);
+  db.update(user)
+    .set({ language, updatedAt: new Date(clock.now()) })
+    .where(eq(user.id, account.id))
+    .run();
+  return { ...account, language };
 }
 
 export async function changeAccountPassword(

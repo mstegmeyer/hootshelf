@@ -2,8 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Prueba la demo",
-  intro:
-    "Inicia sesión con una de estas cuentas. La contraseña de todas es {{password}}.",
+  intro: "Elige una persona y echa un vistazo. No necesitas contraseña.",
   reset: "Esta demo se restablece cada 4 horas; tus cambios no se conservan.",
   hosting: {
     note: "¿Te gusta, pero no quieres mantener un servidor? Puede que más adelante haya una versión alojada.",

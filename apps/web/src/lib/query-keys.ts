@@ -103,6 +103,7 @@ export const queryKeys = {
 
   users: {
     all: ["users"] as const,
+    defaultLanguage: () => ["users", "default-language"] as const,
   },
 
   catalogues: {

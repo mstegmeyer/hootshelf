@@ -246,6 +246,7 @@ export const neverExported = [
     "email",
     "emailVerified",
     "image",
+    "language",
     "role",
     "banned",
     "banReason",

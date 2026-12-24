@@ -1,9 +1,16 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { ApiError } from "../../api/errors.ts";
 import { requireAdmin } from "../../api/guards.ts";
 import { errors, json } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
 import { roles } from "../../auth.ts";
+import {
+  defaultLanguage,
+  LanguageChoice,
+  LanguageCode,
+  setDefaultLanguage,
+} from "./language.ts";
 import {
   createUser,
   listUsers,
@@ -76,11 +83,52 @@ export const usersRoutes = router
       responses: { 201: json(User, "The new user"), ...errors },
     }),
     async (c) => {
-      const input = { ...c.req.valid("json"), role: "member" as const };
+      const input = {
+        ...c.req.valid("json"),
+        role: "member" as const,
+        language: defaultLanguage(c.var.db),
+      };
       return c.json(
         await createUser(c.var.auth, input, c.req.raw.headers),
         201,
       );
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/default-language",
+      tags: ["Users"],
+      summary: "Get the language new users start with",
+      responses: {
+        200: json(z.object({ language: LanguageCode }), "The language"),
+        ...errors,
+      },
+    }),
+    (c) => c.json({ language: defaultLanguage(c.var.db) }, 200),
+  )
+  .openapi(
+    createRoute({
+      method: "put",
+      path: "/default-language",
+      tags: ["Users"],
+      summary: "Set the language new users start with",
+      description:
+        "Existing users keep theirs. 403 `demo_locked` in demo mode.",
+      request: {
+        body: {
+          required: true,
+          content: { "application/json": { schema: LanguageChoice } },
+        },
+      },
+      responses: { 204: { description: "Set" }, ...errors },
+    }),
+    (c) => {
+      if (c.var.config.demo) {
+        throw new ApiError(403, "demo_locked", "Cannot be changed in the demo");
+      }
+      setDefaultLanguage(c.var.db, c.req.valid("json").language);
+      return c.body(null, 204);
     },
   )
   .openapi(

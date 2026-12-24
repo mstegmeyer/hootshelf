@@ -2,7 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Account",
-  subtitle: "Je naam en je wachtwoord",
+  subtitle: "Je naam, je taal en je wachtwoord",
   serverTitle: "Server",
   serverIntro:
     "Pas het adres aan als je server naar een andere host of poort is verhuisd. Log uit om een andere server te gebruiken.",
@@ -14,6 +14,10 @@ export default {
     "Dit adres hoort niet bij je huidige server, of je sessie is verlopen. Log uit om verbinding te maken met een andere server.",
   nameTitle: "Naam",
   nameSaved: "Je naam is gewijzigd.",
+  languageTitle: "Taal",
+  languageIntro:
+    "Deze geldt in elke browser waarin je inlogt. De mobiele app gebruikt de taal van de telefoon.",
+  languageDemo: "In de demo geldt deze alleen in deze browser, tot je uitlogt.",
   passwordTitle: "Wachtwoord",
   passwordIntro:
     "Als je je wachtwoord wijzigt, word je op je andere apparaten uitgelogd.",

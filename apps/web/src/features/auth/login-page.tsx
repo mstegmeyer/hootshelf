@@ -20,8 +20,14 @@ export function LoginPage() {
   const { data: instance } = useQuery(instanceQuery);
 
   const signIn = useMutation({
-    mutationFn: (credentials: { email: string; password: string }) =>
-      unwrap(api.session.$post({ json: credentials })),
+    mutationFn: ({
+      email,
+      password,
+    }: {
+      email: string;
+      password: string;
+      asDemo?: boolean;
+    }) => unwrap(api.session.$post({ json: { email, password } })),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: queryKeys.session });
       if (redirectTo) {
@@ -38,6 +44,7 @@ export function LoginPage() {
       ? t("login.invalid")
       : errorMessage(signIn.error)
     : undefined;
+  const demoFailed = signIn.variables?.asDemo;
 
   return (
     <AuthForm
@@ -45,20 +52,21 @@ export function LoginPage() {
       intro={t("login.intro")}
       submitLabel={t("login.submit")}
       pending={signIn.isPending}
-      error={error}
-      footer={
-        <>
-          {/* A household server sends no emails: an admin resets passwords. */}
-          <p className="text-ink-muted text-sm">{t("login.forgot")}</p>
-          {instance?.demo && (
-            <DemoAccounts
-              demo={instance.demo}
-              disabled={signIn.isPending}
-              onSignIn={(email, password) => signIn.mutate({ email, password })}
-            />
-          )}
-        </>
+      error={demoFailed ? undefined : error}
+      before={
+        instance?.demo && (
+          <DemoAccounts
+            demo={instance.demo}
+            disabled={signIn.isPending}
+            error={demoFailed ? error : undefined}
+            onSignIn={(email, password) =>
+              signIn.mutate({ email, password, asDemo: true })
+            }
+          />
+        )
       }
+      // A household server sends no emails: an admin resets passwords.
+      footer={<p className="text-ink-muted text-sm">{t("login.forgot")}</p>}
       onSubmit={(data) =>
         signIn.mutate({
           email: String(data.get("email")),

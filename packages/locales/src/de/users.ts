@@ -48,6 +48,12 @@ export default {
   removeText:
     "{{name}} kann sich dann nicht mehr anmelden, und der Leseverlauf wird gelöscht. Die hinzugefügten Bücher und Exemplare bleiben in der Bibliothek. Das lässt sich nicht rückgängig machen.",
   removeSubmit: "Benutzer entfernen",
+  defaultLanguage: {
+    title: "Sprache für neue Benutzer",
+    intro:
+      "Alle, die du hinzufügst, beginnen damit und können sie unter „Einstellungen“, „Konto“ ändern. Wer schon ein Konto hat, behält seine Sprache.",
+    demo: "Das lässt sich in der Demo nicht ändern.",
+  },
   loadMore: "Mehr laden",
   menu: "Mehr für {{name}}",
   done: "Fertig",

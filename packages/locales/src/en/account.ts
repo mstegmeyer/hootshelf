@@ -1,6 +1,6 @@
 const account = {
   title: "Account",
-  subtitle: "Your name and password",
+  subtitle: "Your name, language and password",
   serverTitle: "Server",
   serverIntro:
     "Update the address if your server moved to a different host or port. To use a different server, sign out.",
@@ -11,6 +11,11 @@ const account = {
     "This address does not belong to your current server, or your session has expired. Sign out to connect to a different server.",
   nameTitle: "Name",
   nameSaved: "Your name was changed.",
+  languageTitle: "Language",
+  languageIntro:
+    "It applies in every browser you sign in on. The phone app uses the phone's language.",
+  languageDemo:
+    "In the demo, it applies only in this browser until you sign out.",
   passwordTitle: "Password",
   passwordIntro: "Changing your password signs you out on your other devices.",
   currentPassword: "Current password",

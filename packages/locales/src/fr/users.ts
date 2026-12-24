@@ -48,6 +48,12 @@ export default {
   removeText:
     "{{name}} ne pourra plus se connecter et son historique de lecture sera supprimé. Les livres et exemplaires ajoutés par cette personne restent dans la bibliothèque. Cette action est irréversible.",
   removeSubmit: "Supprimer l’utilisateur",
+  defaultLanguage: {
+    title: "Langue des nouveaux utilisateurs",
+    intro:
+      "Les personnes que vous ajoutez commencent avec cette langue et peuvent la changer sous « Paramètres » > « Compte ». Les utilisateurs existants gardent la leur.",
+    demo: "Ce réglage ne peut pas être modifié dans la démo.",
+  },
   loadMore: "Charger plus",
   menu: "Options pour {{name}}",
   done: "OK",

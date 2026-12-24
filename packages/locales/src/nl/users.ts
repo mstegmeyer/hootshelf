@@ -47,6 +47,12 @@ export default {
   removeText:
     "{{name}} kan dan niet meer inloggen en de bijbehorende leesgeschiedenis wordt verwijderd. Toegevoegde boeken en exemplaren blijven in de bibliotheek. Dit kan niet ongedaan worden gemaakt.",
   removeSubmit: "Gebruiker verwijderen",
+  defaultLanguage: {
+    title: "Taal voor nieuwe gebruikers",
+    intro:
+      "Wie je toevoegt, begint met deze taal en kan die wijzigen in “Instellingen” onder “Account”. Bestaande gebruikers houden hun eigen taal.",
+    demo: "Dit kun je in de demo niet wijzigen.",
+  },
   loadMore: "Meer laden",
   menu: "Meer voor {{name}}",
   done: "Klaar",

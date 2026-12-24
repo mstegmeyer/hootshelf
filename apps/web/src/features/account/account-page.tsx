@@ -13,6 +13,7 @@ import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
 import { sessionQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { LanguageForm } from "./language-form";
 import { Section } from "./section";
 
 function Saved({ children }: { children: ReactNode }) {
@@ -139,6 +140,7 @@ export function AccountPage() {
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <div className="flex max-w-2xl flex-col gap-5">
         <NameForm />
+        <LanguageForm />
         <PasswordForm />
       </div>
     </>

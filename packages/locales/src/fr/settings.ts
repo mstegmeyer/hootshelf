@@ -9,7 +9,7 @@ export default {
   pages: {
     account: {
       title: "Compte",
-      description: "Nom et mot de passe",
+      description: "Nom, langue et mot de passe",
     },
     apps: {
       title: "Applis et liseuses",

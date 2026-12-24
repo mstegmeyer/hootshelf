@@ -3,7 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   title: "Demo ausprobieren",
   intro:
-    "Melde dich mit einem dieser Konten an. Das Passwort für alle lautet {{password}}.",
+    "Such dir eine Person aus und sieh dich um. Ein Passwort brauchst du nicht.",
   reset:
     "Diese Demo wird alle 4 Stunden zurückgesetzt; deine Änderungen bleiben nicht erhalten.",
   hosting: {

@@ -34,6 +34,11 @@ export function createAuth(db: Db, config: Config) {
     basePath: "/api/auth",
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
     emailAndPassword: { enabled: true, disableSignUp: true },
+    user: {
+      additionalFields: {
+        language: { type: "string", required: false, input: false },
+      },
+    },
     // A phone that is opened only now and then should not have to sign in
     // again; using the session extends it.
     session: { expiresIn: 60 * 60 * 24 * 90 },

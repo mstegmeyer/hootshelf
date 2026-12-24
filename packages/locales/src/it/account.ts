@@ -2,7 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Account",
-  subtitle: "Il tuo nome e la tua password",
+  subtitle: "Il tuo nome, la tua lingua e la tua password",
   serverTitle: "Server",
   serverIntro:
     "Aggiorna l’indirizzo se il server è passato a un altro host o a un’altra porta. Per usare un server diverso, esci dall’account.",
@@ -14,6 +14,10 @@ export default {
     "Questo indirizzo non appartiene al tuo server attuale, oppure la sessione è scaduta. Esci per connetterti a un altro server.",
   nameTitle: "Nome",
   nameSaved: "Il tuo nome è stato modificato.",
+  languageTitle: "Lingua",
+  languageIntro:
+    "Vale in tutti i browser in cui accedi. L’app mobile usa la lingua del telefono.",
+  languageDemo: "Nella demo vale solo in questo browser, finché non esci.",
   passwordTitle: "Password",
   passwordIntro:
     "Se cambi la password, la sessione viene chiusa sugli altri tuoi dispositivi.",
