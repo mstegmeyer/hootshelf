@@ -26,7 +26,7 @@ export default {
   earlierText:
     "Le fichier a été remplacé et ces passages n’existent pas dans le nouveau. Le texte et les annotations sont conservés.",
   noEbook:
-    "Ce livre n’a plus de fichier e-book. Vos marque-pages sont conservés.",
+    "Ce livre n’a plus de fichier e-book. Vos marque-pages et surlignages sont conservés.",
   noAudiobook:
     "Ce livre n’a plus de fichier audio. Vos marque-pages sont conservés.",
   yours: "Vos marque-pages",
@@ -36,4 +36,46 @@ export default {
   page: "Page {{page}}",
   pageInApp: "Page {{page}} · s’ouvre dans l’application mobile",
   notSent: "Marque-page dans {{title}}",
+  saved: "Enregistrés",
+  highlight: "Surlignage",
+  highlightAction: "Surligner",
+  colour: "Couleur",
+  yellow: "Jaune",
+  green: "Vert",
+  blue: "Bleu",
+  pink: "Rose",
+  extended: "Surlignage étendu",
+  extendedUnshared: "Surlignage étendu. Il n’est plus partagé.",
+  share: "Partager avec le foyer",
+  sharePrivate: "Vous seul voyez ceci.",
+  shareOthers:
+    "Les autres voient le passage, votre annotation et votre nom dans la fiche du livre.",
+  shareOfflineOff:
+    "Prend effet quand ce téléphone sera de nouveau en ligne. D’ici là, les autres le voient encore.",
+  shareOfflineOn:
+    "Les autres le verront quand ce téléphone sera de nouveau en ligne.",
+  shareSelection: "Partager",
+  noteField: "Ajouter une annotation",
+  removeHighlight: "Supprimer le surlignage",
+  highlightRemoved: "Surlignage supprimé",
+  highlightRemovedOffline:
+    "Surlignage supprimé. Les autres le voient jusqu’à ce que ce téléphone soit en ligne.",
+  stopSharing: "Ne plus partager",
+  sharingStopped: "Partage arrêté",
+  sharingStoppedOffline:
+    "Partage arrêté. Les autres le voient jusqu’à ce que ce téléphone soit en ligne.",
+  sharedWithHousehold: "Partagé avec le foyer",
+  sharedHighlights: "Surlignages partagés",
+  sharedBy_one: "{{name}} : {{formatted}} surlignage",
+  sharedBy_other: "{{name}} : {{formatted}} surlignages",
+  highlightsOf: "Surlignages de {{name}}",
+  yourShared: "Vos surlignages partagés",
+  you: "Vous",
+  yoursAll: "Vos marque-pages et surlignages",
+  highlightCount_one: "{{formatted}} surlignage",
+  highlightCount_other: "{{formatted}} surlignages",
+  notSentHighlight: "Surlignage dans {{title}}",
+  saveFailed: "Le surlignage n’a pas pu être enregistré.",
+  exportMarkdown: "Exporter en texte (Markdown)",
+  exportName: "{{title}} – surlignages.md",
 } satisfies Translation<"marks">;

@@ -26,7 +26,7 @@ export default {
   earlierText:
     "El archivo se reemplazó y estos pasajes no están en el nuevo. El texto y las notas se conservan.",
   noEbook:
-    "Este libro ya no tiene archivo de e-book. Tus marcadores se conservan.",
+    "Este libro ya no tiene archivo de e-book. Tus marcadores y subrayados se conservan.",
   noAudiobook:
     "Este libro ya no tiene archivo de audiolibro. Tus marcadores se conservan.",
   yours: "Tus marcadores",
@@ -36,4 +36,46 @@ export default {
   page: "Página {{page}}",
   pageInApp: "Página {{page}} · se abre en la app del teléfono",
   notSent: "Marcador en {{title}}",
+  saved: "Guardado",
+  highlight: "Subrayado",
+  highlightAction: "Subrayar",
+  colour: "Color",
+  yellow: "Amarillo",
+  green: "Verde",
+  blue: "Azul",
+  pink: "Rosa",
+  extended: "Subrayado ampliado",
+  extendedUnshared: "Subrayado ampliado. Ya no se comparte.",
+  share: "Compartir con el hogar",
+  sharePrivate: "Solo tú ves esto.",
+  shareOthers:
+    "Las demás personas ven el pasaje, tu nota y tu nombre en los detalles del libro.",
+  shareOfflineOff:
+    "Tendrá efecto cuando este teléfono vuelva a tener conexión. Hasta entonces, las demás personas lo siguen viendo.",
+  shareOfflineOn:
+    "Las demás personas lo verán cuando este teléfono vuelva a tener conexión.",
+  shareSelection: "Compartir",
+  noteField: "Añadir nota",
+  removeHighlight: "Quitar subrayado",
+  highlightRemoved: "Subrayado quitado",
+  highlightRemovedOffline:
+    "Subrayado quitado. Las demás personas lo ven hasta que este teléfono tenga conexión.",
+  stopSharing: "Dejar de compartir",
+  sharingStopped: "Ya no se comparte",
+  sharingStoppedOffline:
+    "Ya no se comparte. Las demás personas lo ven hasta que este teléfono tenga conexión.",
+  sharedWithHousehold: "Compartido con el hogar",
+  sharedHighlights: "Subrayados compartidos",
+  sharedBy_one: "{{name}}: {{formatted}} subrayado",
+  sharedBy_other: "{{name}}: {{formatted}} subrayados",
+  highlightsOf: "Subrayados de {{name}}",
+  yourShared: "Tus subrayados compartidos",
+  you: "Tú",
+  yoursAll: "Tus marcadores y subrayados",
+  highlightCount_one: "{{formatted}} subrayado",
+  highlightCount_other: "{{formatted}} subrayados",
+  notSentHighlight: "Subrayado en {{title}}",
+  saveFailed: "No se pudo guardar el subrayado.",
+  exportMarkdown: "Exportar como texto (Markdown)",
+  exportName: "{{title}} – subrayados.md",
 } satisfies Translation<"marks">;
