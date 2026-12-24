@@ -33,6 +33,7 @@ export const errorHandling = {
   due_before_start: "screen",
   reading_changed: "screen",
   already_taken: "screen",
+  wishlist_links_off: "screen",
   not_reading: "generic",
   already_finished: "generic",
   not_finished: "generic",

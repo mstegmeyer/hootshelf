@@ -33,6 +33,8 @@ export default {
     offline:
       "Du bist offline. Verbinde dich mit dem Server, um den Link zu sehen oder zu ändern.",
     switchedOff: "Link abgeschaltet",
+    linksOff:
+      "Links auf Wunschlisten sind hier abgeschaltet. Du kannst deine Liste weiterhin als Text verschicken, und dein Haushalt sieht sie auf der Seite „Haushalt“.",
   },
   newLink: {
     title: "Neuen Link erstellen?",

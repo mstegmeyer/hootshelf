@@ -44,9 +44,11 @@ function ShareWishlist() {
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
-  const { data: instance } = useQuery(instanceQuery);
+  // Asked again on every opening: an admin may have turned links off or on.
+  const { data: instance } = useQuery({ ...instanceQuery, staleTime: 0 });
   const { data: session } = useQuery(sessionQuery);
-  const link = useQuery(wishlistLinkQuery);
+  const linksOn = instance?.capabilities.wishlistLinks;
+  const link = useQuery({ ...wishlistLinkQuery, enabled: linksOn === true });
   // Loaded up front: a browser only writes to the clipboard right on a click.
   const books = useQuery(wishlistBooksQuery);
   const [failedCopy, setFailedCopy] = useState<"link" | "text">();
@@ -61,6 +63,8 @@ function ShareWishlist() {
     networkMode: "always",
     onSuccess: ({ token }) =>
       queryClient.setQueryData(wishlistLinkQuery.queryKey, { token }),
+    onError: () =>
+      queryClient.invalidateQueries({ queryKey: instanceQuery.queryKey }),
     onSettled: refresh,
   });
   const switchOff = useMutation({
@@ -154,10 +158,21 @@ function ShareWishlist() {
     </>
   );
 
+  if (!instance) return null;
+  if (!linksOn) {
+    return (
+      <>
+        <p className={body}>{t("dialog.linksOff")}</p>
+        {textFallback}
+        <DialogFooter>{copyText(true)}</DialogFooter>
+      </>
+    );
+  }
+
   return (
     <>
       <p className={body}>
-        {instance?.capabilities.buyLink === false
+        {instance.capabilities.buyLink === false
           ? t("dialog.leadNoBuy")
           : t("dialog.lead")}
       </p>

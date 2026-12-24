@@ -181,6 +181,63 @@ test("copying the link copies nothing but the link", async ({
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
 });
 
+test("with links turned off, only the list as text is offered", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await setupAdmin(page);
+  const member = await createMember(page);
+  await wishFor(page, "Momo");
+
+  let dialog = await openShareDialog(page);
+  await dialog.getByRole("button", { name: "Create link" }).click();
+  const url = await dialog.getByLabel("Link to your wishlist").inputValue();
+  const turn = async (enabled: boolean) => {
+    const res = await page.request.put(
+      "/api/v1/reading/wishlist-link/setting",
+      {
+        data: { enabled },
+      },
+    );
+    expect(res.status()).toBe(204);
+  };
+  await turn(false);
+  dialog = await openShareDialog(page);
+  await expect(dialog.getByText("turned off here")).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Copy as text" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /link/i })).toHaveCount(0);
+
+  const visitor = await browser.newContext({ baseURL, locale: "en-US" });
+  const theirs = await visitor.newPage();
+  await theirs.goto(url);
+  await expect(theirs.getByText("This link no longer works")).toBeVisible();
+
+  const bens = await browser.newContext({ baseURL, locale: "en-US" });
+  const ben = await bens.newPage();
+  await ben.request.post("/api/v1/session", { data: member });
+  await ben.goto("/household?view=wishlists");
+  await ben.getByRole("button", { name: "I’ll get this one: Momo" }).click();
+  await expect(
+    book(ben, "Momo").getByText("You’re getting this one"),
+  ).toBeVisible();
+  await wishFor(ben, "Emma");
+  const bensDialog = await openShareDialog(ben);
+  await expect(bensDialog.getByText("turned off here")).toBeVisible();
+
+  // Turned on again, the old link works.
+  await turn(true);
+  dialog = await openShareDialog(page);
+  await expect(dialog.getByLabel("Link to your wishlist")).toHaveValue(url);
+  await theirs.reload();
+  await expect(book(theirs, "Momo").getByText("Taken")).toBeVisible();
+
+  await visitor.close();
+  await bens.close();
+});
+
 test("a link that is switched off shows nothing", async ({ page }) => {
   await setupAdmin(page);
   await wishFor(page, "Momo");
