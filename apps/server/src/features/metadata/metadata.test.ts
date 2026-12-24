@@ -624,6 +624,34 @@ describe("search", () => {
     expect(asked).toEqual(["openlibrary", "dnb"]);
   });
 
+  const dnbQueries = () =>
+    requestedUrls()
+      .filter((url) => url.includes("/sru/dnb"))
+      .map((url) => new URL(url).searchParams.get("query"));
+
+  it("asks the DNB for each word in titles and names only", async () => {
+    const get = await signedIn();
+    stubSources();
+    await get(`/search?q=${encodeURIComponent('frank & "dune"')}`);
+    expect(dnbQueries()).toEqual([
+      '(tit all "frank" or per all "frank") and (tit all "dune" or per all "dune") and mat=books',
+    ]);
+  });
+
+  it("asks the DNB by ISBN when one is typed into the search", async () => {
+    const get = await signedIn();
+    stubSources();
+    await get("/search?q=3-257-22953-4");
+    expect(dnbQueries()).toEqual(["isbn=9783257229530 and mat=books"]);
+  });
+
+  it("does not ask the DNB for a search without a word", async () => {
+    const get = await signedIn();
+    stubSources();
+    expect((await get("/search?q=%26")).status).toBe(200);
+    expect(dnbQueries()).toEqual([]);
+  });
+
   it("combines the sources and removes duplicates", async () => {
     const get = await signedIn();
     stubSources();

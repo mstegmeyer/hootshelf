@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><version>1.1</version><numberOfRecords>2</numberOfRecords><records><record><recordSchema>MARC21-xml</recordSchema><recordPacking>xml</recordPacking><recordData><record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+    <leader>00000nam a22000008c 4500</leader>
+    <controlfield tag="001">1422462552</controlfield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">9783730617649</subfield>
+      <subfield code="c">: EUR 8.00 (DE), EUR 8.00 (AT), CHF 11.60, CHF 11.90 (freier Preis)</subfield>
+    </datafield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">3730617648</subfield>
+    </datafield>
+    <datafield tag="041" ind1=" " ind2=" ">
+      <subfield code="a">eng</subfield>
+      <subfield code="h">rus</subfield>
+    </datafield>
+    <datafield tag="100" ind1="1" ind2=" ">
+      <subfield code="8">1\p</subfield>
+      <subfield code="a">Dostoevskij, Fëdor Michajlovič</subfield>
+      <subfield code="d">1821-1881</subfield>
+      <subfield code="e">Verfasser</subfield>
+      <subfield code="4">aut</subfield>
+    </datafield>
+    <datafield tag="245" ind1="1" ind2="0">
+      <subfield code="a">Notes from Underground</subfield>
+      <subfield code="c">Fyodor Dostoevsky</subfield>
+    </datafield>
+    <datafield tag="264" ind1=" " ind2="1">
+      <subfield code="a">München</subfield>
+      <subfield code="b">Anaconda Verlag</subfield>
+      <subfield code="c">2027</subfield>
+    </datafield>
+    <datafield tag="300" ind1=" " ind2=" ">
+      <subfield code="a">192 Seiten</subfield>
+      <subfield code="c">18.7 cm, 302 g</subfield>
+    </datafield>
+    <datafield tag="700" ind1="1" ind2=" ">
+      <subfield code="8">2\p</subfield>
+      <subfield code="a">Garnett, Constance</subfield>
+      <subfield code="d">1861-1946</subfield>
+      <subfield code="e">Übersetzer</subfield>
+      <subfield code="4">trl</subfield>
+    </datafield>
+  </record></recordData><recordPosition>6</recordPosition></record><record><recordSchema>MARC21-xml</recordSchema><recordPacking>xml</recordPacking><recordData><record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+    <leader>00000nam a22000008c 4500</leader>
+    <controlfield tag="001">1380091764</controlfield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">9783730616161</subfield>
+      <subfield code="c">Festeinband : EUR 14.00 (DE), EUR 14.00 (AT), CHF 19.98, CHF 20.50 (freier Preis)</subfield>
+    </datafield>
+    <datafield tag="020" ind1=" " ind2=" ">
+      <subfield code="a">3730616161</subfield>
+    </datafield>
+    <datafield tag="041" ind1=" " ind2=" ">
+      <subfield code="a">eng</subfield>
+      <subfield code="h">rus</subfield>
+    </datafield>
+    <datafield tag="100" ind1="1" ind2=" ">
+      <subfield code="8">1\p</subfield>
+      <subfield code="a">Dostoevskij, Fëdor Michajlovič</subfield>
+      <subfield code="d">1821-1881</subfield>
+      <subfield code="e">Verfasser</subfield>
+      <subfield code="4">aut</subfield>
+    </datafield>
+    <datafield tag="245" ind1="1" ind2="0">
+      <subfield code="a">Crime and punishment</subfield>
+      <subfield code="c">Fyodor Dostoevsky</subfield>
+    </datafield>
+    <datafield tag="264" ind1=" " ind2="1">
+      <subfield code="a">München</subfield>
+      <subfield code="b">Anaconda Verlag</subfield>
+      <subfield code="c">2026</subfield>
+    </datafield>
+    <datafield tag="300" ind1=" " ind2=" ">
+      <subfield code="a">656 Seiten</subfield>
+      <subfield code="c">19.3 cm, 536 g</subfield>
+    </datafield>
+    <datafield tag="700" ind1="1" ind2=" ">
+      <subfield code="8">2\p</subfield>
+      <subfield code="a">Garnett, Constance</subfield>
+      <subfield code="d">1861-1946</subfield>
+      <subfield code="e">Übersetzer</subfield>
+      <subfield code="4">trl</subfield>
+    </datafield>
+  </record></recordData><recordPosition>13</recordPosition></record></records></searchRetrieveResponse>
