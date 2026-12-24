@@ -1,6 +1,30 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { session } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+
+const hashing = vi.hoisted(() => ({ running: 0, mostAtOnce: 0 }));
+
+vi.mock("better-auth/crypto", async (original) => {
+  const crypto = await original<typeof import("better-auth/crypto")>();
+  const counted =
+    <Args extends unknown[], Result>(
+      work: (...args: Args) => Promise<Result>,
+    ) =>
+    async (...args: Args) => {
+      hashing.running += 1;
+      hashing.mostAtOnce = Math.max(hashing.mostAtOnce, hashing.running);
+      try {
+        return await work(...args);
+      } finally {
+        hashing.running -= 1;
+      }
+    };
+  return {
+    ...crypto,
+    hashPassword: counted(crypto.hashPassword),
+    verifyPassword: counted(crypto.verifyPassword),
+  };
+});
 
 describe("session and account", () => {
   it("signs in with a cookie for web clients and does not expose a bearer token", async () => {
@@ -71,6 +95,21 @@ describe("session and account", () => {
     expect(await res.json()).toMatchObject({
       error: { code: "invalid_credentials" },
     });
+  });
+
+  it("hashes one password at a time when sign-ins arrive together", async () => {
+    const { setupAdmin, signIn } = createTestApp();
+    await setupAdmin("admin@example.com");
+    hashing.mostAtOnce = 0;
+
+    const answers = await Promise.all([
+      signIn("admin@example.com", "password123"),
+      signIn("admin@example.com", "wrong-password"),
+      signIn("admin@example.com", "password123"),
+    ]);
+
+    expect(answers.map(({ res }) => res.status)).toEqual([200, 401, 200]);
+    expect(hashing.mostAtOnce).toBe(1);
   });
 
   it("answers 401 on GET /api/v1/session when not signed in", async () => {

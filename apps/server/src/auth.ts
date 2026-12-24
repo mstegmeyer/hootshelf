@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { admin, bearer } from "better-auth/plugins";
 import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import type { Config } from "./config.ts";
@@ -13,6 +14,22 @@ export type Role = (typeof roles)[number];
 // header. The server sets this one on every auth request, replacing any value
 // a client sent.
 const clientAddressHeader = "x-hootshelf-client-address";
+
+// Hashing a password takes 32 MB while it runs. Sign-ins that arrive together
+// take turns, so that the server needs this once and not once for each.
+let hashing: Promise<unknown> = Promise.resolve();
+
+function inTurn<T>(work: () => Promise<T>) {
+  const turn = hashing.then(work);
+  hashing = turn.catch(() => {});
+  return turn;
+}
+
+const password = {
+  hash: (password: string) => inTurn(() => hashPassword(password)),
+  verify: (data: { hash: string; password: string }) =>
+    inTurn(() => verifyPassword(data)),
+};
 
 export function createAuth(db: Db, config: Config) {
   return betterAuth({
@@ -33,7 +50,7 @@ export function createAuth(db: Db, config: Config) {
       : {}),
     basePath: "/api/auth",
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
-    emailAndPassword: { enabled: true, disableSignUp: true },
+    emailAndPassword: { enabled: true, disableSignUp: true, password },
     user: {
       additionalFields: {
         language: { type: "string", required: false, input: false },
