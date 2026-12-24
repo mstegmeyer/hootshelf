@@ -51,6 +51,7 @@ export function NoteSheet() {
         label={t("yourNote")}
         ink={theme?.ink}
         keyboardAppearance={theme?.statusBar === "light" ? "dark" : undefined}
+        selectionColor={theme?.accent}
         value={note}
         onChangeText={setNote}
         maxLength={maxMarkNote}
