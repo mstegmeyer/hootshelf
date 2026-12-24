@@ -14,7 +14,6 @@ import { bookIdForIsbn } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
-import { useLocalData } from "../../use-local-data.ts";
 import {
   type Candidate,
   lookupIsbn,
@@ -34,7 +33,6 @@ import { getSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
 import {
   Field,
-  PrimaryButton,
   RowButton,
   SecondaryButton,
   TextButton,

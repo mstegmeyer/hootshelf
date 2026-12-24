@@ -25,7 +25,7 @@ jobs:
           cache: true
       - run: pnpm install --frozen-lockfile
       # pnpm lint's checks, reported as annotations on the lines they concern.
-      - run: pnpm exec biome ci .
+      - run: pnpm exec biome ci --error-on-warnings .
       - run: pnpm typecheck
       - name: Check Dockerfile sync
         run: |

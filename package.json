@@ -14,7 +14,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @hootshelf/server --filter @hootshelf/web dev",
     "build": "pnpm --recursive build",
-    "lint": "biome check .",
+    "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "typecheck": "pnpm --recursive typecheck",
     "test": "pnpm --recursive test",
