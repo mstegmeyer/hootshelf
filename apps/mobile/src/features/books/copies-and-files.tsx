@@ -122,6 +122,8 @@ const themedStyles = themed((colors) =>
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
+      // The turned chevron reaches past its box, and so past the cards' edge.
+      paddingRight: 3,
     },
     addLabel: { fontSize: 14, fontWeight: "600", color: colors.accent },
     pressed: { opacity: 0.5 },

@@ -590,6 +590,8 @@ const themedStyles = themed((colors) =>
       flexDirection: "row",
       flexWrap: "wrap",
       alignItems: "center",
+      // A wrapping row puts its lines at the top unless told otherwise.
+      alignContent: "center",
       justifyContent: "space-between",
       columnGap: 12,
       minHeight: 52,
