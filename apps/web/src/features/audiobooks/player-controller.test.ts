@@ -585,3 +585,19 @@ describe("closing", () => {
     expect(calls.savePlace).not.toHaveBeenCalled();
   });
 });
+
+describe("jumping to a bookmark", () => {
+  it("starts ten seconds before it and keeps the way back until the next move", async () => {
+    const { player, openAndLoad } = setup();
+    await openAndLoad();
+    player.seek(20_000);
+    player.jumpToMark(70_000);
+    expect(player.time.get()).toBe(60_000);
+    expect(player.state.get().backTo).toBe(20_000);
+    player.jumpToMark(5_000);
+    expect(player.time.get()).toBe(0);
+    expect(player.state.get().backTo).toBe(20_000);
+    player.seek(30_000);
+    expect(player.state.get().backTo).toBeNull();
+  });
+});

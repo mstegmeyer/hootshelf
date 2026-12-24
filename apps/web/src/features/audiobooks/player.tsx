@@ -20,7 +20,10 @@ import {
   type PlayerState,
 } from "./player-controller";
 
-type Player = Pick<PlayerState, "isPlaying" | "rate" | "failed" | "sleep"> &
+type Player = Pick<
+  PlayerState,
+  "isPlaying" | "rate" | "failed" | "sleep" | "backTo"
+> &
   Pick<
     PlayerController,
     | "open"
@@ -28,6 +31,7 @@ type Player = Pick<PlayerState, "isPlaying" | "rate" | "failed" | "sleep"> &
     | "flush"
     | "toggle"
     | "seek"
+    | "jumpToMark"
     | "save"
     | "skip"
     | "jumpToChapter"
@@ -71,7 +75,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }),
   );
   const state = useSyncExternalStore(player.state.subscribe, player.state.get);
-  const { loaded, isPlaying, rate, failed, sleep } = state;
+  const { loaded, isPlaying, rate, failed, sleep, backTo } = state;
 
   // Keep the playing book's reading status subscribed so navigating away from
   // /books/$bookId does not let TanStack Query GC it and halt progress logging.
@@ -119,8 +123,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       rate,
       failed,
       sleep,
+      backTo,
     }),
-    [player, loaded, isPlaying, rate, failed, sleep],
+    [player, loaded, isPlaying, rate, failed, sleep, backTo],
   );
 
   return (
