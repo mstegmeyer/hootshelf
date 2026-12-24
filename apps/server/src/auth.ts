@@ -6,7 +6,6 @@ import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import type { Config } from "./config.ts";
 import type { Db } from "./db/client.ts";
 import * as schema from "./db/schema.ts";
-import { inTurn } from "./features/files/turns.ts";
 
 export const roles = ["admin", "member"] as const;
 export type Role = (typeof roles)[number];
@@ -18,10 +17,18 @@ const clientAddressHeader = "x-hootshelf-client-address";
 
 // Hashing a password takes 32 MB while it runs. Sign-ins that arrive together
 // take turns, so that the server needs this once and not once for each.
+let hashing: Promise<unknown> = Promise.resolve();
+
+function inTurn<T>(work: () => Promise<T>) {
+  const turn = hashing.then(work);
+  hashing = turn.catch(() => {});
+  return turn;
+}
+
 const password = {
-  hash: (password: string) => inTurn("password", () => hashPassword(password)),
+  hash: (password: string) => inTurn(() => hashPassword(password)),
   verify: (data: { hash: string; password: string }) =>
-    inTurn("password", () => verifyPassword(data)),
+    inTurn(() => verifyPassword(data)),
 };
 
 export function createAuth(db: Db, config: Config) {
