@@ -57,10 +57,14 @@ function ToolsMenu({ entry }: { entry: string }) {
         />
       ))}
       <rect x={98} y={16} width={24} height={24} rx={5} className={marked} />
-      <path
-        d="M103 33l8-8a5 5 0 0 0 6-6l-4 3-3-3 3-4a5 5 0 0 0-6 7l-7 8z"
-        className="fill-accent"
-      />
+      {/* A wrench and a screwdriver, crossed, as the tab's icon is. */}
+      <g className="fill-none stroke-accent" strokeLinecap="round">
+        <path
+          d="M103.8 18.7a4.5 4.5 0 1 1-3.1 3.1M108 26l11 11M119 19l-10 10"
+          strokeWidth={2.5}
+        />
+        <path d="M108 30l-6 6" strokeWidth={5} />
+      </g>
       <path d="M14 46h192" className={line} />
       <Bar x={30} y={60} width={90} />
       <Bar x={30} y={112} width={70} />
