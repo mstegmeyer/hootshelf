@@ -5,6 +5,9 @@ import { withoutFragment } from "./pages.ts";
 /** The longest note on a bookmark, in characters. */
 export const maxMarkNote = 2000;
 
+/** The longest locator stored, in characters; an EPUB's holds its passage. */
+export const maxMarkLocator = 65_536;
+
 /** Characters of a page that a bookmark keeps to find it by. */
 export const pageQuoteLength = 100;
 
@@ -62,38 +65,56 @@ function bare(text: string) {
 }
 
 /**
- * Where the passage is in `text`; `before` and `after` decide between repeats.
- * `score` is how many characters of them agree.
+ * Finds passages in `text`, which is prepared once for all of them. `before` and
+ * `after` decide between repeats; `score` is how many characters of them agree.
  */
-export function findQuote(text: string, quote: Quote) {
+export function quoteFinder(text: string) {
   const hay = bare(text);
-  const needle = bare(quote.highlight).out;
-  if (!needle) return null;
-  const before = bare(quote.before).out;
-  const after = bare(quote.after).out;
-  let best: { at: number; score: number } | null = null;
-  for (
-    let at = hay.out.indexOf(needle);
-    at !== -1;
-    at = hay.out.indexOf(needle, at + 1)
-  ) {
-    let score = 0;
-    for (let i = 1; i <= before.length; i++) {
-      if (hay.out[at - i] !== before[before.length - i]) break;
-      score++;
+  return (quote: Quote) => {
+    const needle = bare(quote.highlight).out;
+    if (!needle) return null;
+    const before = bare(quote.before).out;
+    const after = bare(quote.after).out;
+    let best: { at: number; score: number } | null = null;
+    for (
+      let at = hay.out.indexOf(needle);
+      at !== -1;
+      at = hay.out.indexOf(needle, at + 1)
+    ) {
+      let score = 0;
+      for (let i = 1; i <= before.length; i++) {
+        if (hay.out[at - i] !== before[before.length - i]) break;
+        score++;
+      }
+      for (let i = 0; i < after.length; i++) {
+        if (hay.out[at + needle.length + i] !== after[i]) break;
+        score++;
+      }
+      if (!best || score > best.score) best = { at, score };
     }
-    for (let i = 0; i < after.length; i++) {
-      if (hay.out[at + needle.length + i] !== after[i]) break;
-      score++;
-    }
-    if (!best || score > best.score) best = { at, score };
-  }
-  if (!best) return null;
-  return {
-    start: hay.from[best.at] as number,
-    end: (hay.from[best.at + needle.length - 1] as number) + 1,
-    score: best.score,
+    if (!best) return null;
+    return {
+      start: hay.from[best.at] as number,
+      end: (hay.from[best.at + needle.length - 1] as number) + 1,
+      score: best.score,
+    };
   };
+}
+
+export const findQuote = (text: string, quote: Quote) =>
+  quoteFinder(text)(quote);
+
+const shortPassage = 32;
+const shortPassageContext = 10;
+
+/**
+ * Whether a passage found in another file is the one that was marked. A short
+ * one turns up by chance, so that the text around it has to agree as well.
+ */
+export function isSamePassage(quote: Quote, score: number) {
+  if (bare(quote.highlight).out.length >= shortPassage) return true;
+  const around = bare(quote.before + quote.after).out.length;
+  return score >= Math.min(shortPassageContext, around);
 }
 
 const contextLength = 200;

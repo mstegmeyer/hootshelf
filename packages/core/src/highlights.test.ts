@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   highlightColours,
   highlightTints,
@@ -88,6 +88,14 @@ describe("planHighlight", () => {
     });
   });
 
+  it("goes through the chapter's text once, however many highlights it has", () => {
+    const stored = Array.from({ length: 10 }, (_, i) => highlight(`${i}`, "a"));
+    const lower = vi.spyOn(String.prototype, "toLowerCase");
+    plan("truth", stored);
+    expect(lower.mock.calls.length).toBeLessThan(2 * text.length);
+    lower.mockRestore();
+  });
+
   it("does not join a highlight that only touches", () => {
     const stored = highlight("a", "It is ");
     expect(plan("a truth", [stored])).toMatchObject({ replaced: [] });
@@ -162,6 +170,42 @@ const labels = {
 };
 
 const book = { title: "Pride and Prejudice", authors: ["Jane Austen"] };
+
+describe("planSelection", () => {
+  const select = (
+    chapter: string,
+    notes: string[] = [],
+    end = chapter.length,
+  ) =>
+    planSelection(
+      notes.map((note, i) => ({
+        ...highlight(`${i}`, i === 0 ? "first" : "last", { note }),
+        kind: "highlight",
+        found: true,
+      })),
+      { href: "one.xhtml", text: chapter, start: 0, end },
+      "blue",
+      { chapter: undefined, totalProgression: 0 },
+    );
+
+  it("refuses a passage too long to be stored", () => {
+    expect(select("a ".repeat(33_000))).toEqual({
+      kind: "tooLong",
+      what: "passage",
+    });
+  });
+
+  it("refuses to join notes that are too long together", () => {
+    const note = "x".repeat(1_500);
+    expect(select("first and last", [note, note])).toEqual({
+      kind: "tooLong",
+      what: "notes",
+    });
+    expect(select("first and last", [note, "y"])).toMatchObject({
+      kind: "add",
+    });
+  });
+});
 
 describe("marksMarkdown", () => {
   it("lists highlights and noted bookmarks in book order, earlier ones last", () => {
@@ -266,7 +310,7 @@ Page 12
   });
 });
 
-describe("planSelection", () => {
+describe("planSelection's limits", () => {
   const selection = { href: "one.xhtml", text, ...at("universally") };
   const page = { chapter: "Chapter I", totalProgression: 0.5 };
   const stored = (id: string, passage: string, more = {}) => ({

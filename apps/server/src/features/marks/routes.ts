@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import {
   highlightColours,
   maxDuration,
+  maxMarkLocator,
   maxMarkNote,
   parseEpubPlace,
 } from "@hootshelf/core";
@@ -16,9 +17,6 @@ import {
   saveMark,
   sharedHighlights,
 } from "./service.ts";
-
-// An EPUB's locator carries text from around the place.
-const maxLocatorLength = 65_536;
 
 const Time = z.number().int().min(0).max(maxDuration);
 
@@ -90,7 +88,7 @@ const MarkInput = z
     kind: Kind.optional().openapi({ description: "Left out, a bookmark" }),
     colour: Colour.nullable().optional(),
     shared: z.boolean().optional(),
-    locator: z.string().min(1).max(maxLocatorLength),
+    locator: z.string().min(1).max(maxMarkLocator),
     time: Time.nullable().optional(),
     duration: Time.nullable().optional(),
     note: z.string().max(maxMarkNote).nullable().optional(),

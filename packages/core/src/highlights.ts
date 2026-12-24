@@ -3,12 +3,14 @@
 import { clock } from "./duration.ts";
 import {
   excerpt,
-  findQuote,
   markPlace,
+  maxMarkLocator,
+  maxMarkNote,
   normalizeHref,
   parseEpubPlace,
   type Quote,
   quoteAt,
+  quoteFinder,
   sortMarks,
 } from "./marks.ts";
 import { pageAt } from "./pages.ts";
@@ -76,10 +78,11 @@ export function planHighlight<Mark extends Highlight>(
   let start = selection.start + selected.length - selected.trimStart().length;
   let end = selection.end - (selected.length - selected.trimEnd().length);
 
+  const find = quoteFinder(text);
   const overlapping = highlights
     .flatMap((mark) => {
       const place = parseEpubPlace(mark.locator);
-      const at = place && findQuote(text, place.text);
+      const at = place && find(place.text);
       return at && at.start < end && start < at.end ? [{ mark, at }] : [];
     })
     .sort((a, b) => a.at.start - b.at.start);
@@ -111,7 +114,7 @@ export function planHighlight<Mark extends Highlight>(
 /**
  * `planHighlight` for a selection in the file at `href`, among all marks of the
  * book, with the locator of a new highlight. `totalProgression` is that of the
- * page it was made on.
+ * page it was made on. "tooLong" for one that could not be stored.
  */
 export function planSelection<
   Mark extends Highlight & { kind: string; found: boolean },
@@ -131,7 +134,10 @@ export function planSelection<
   );
   const plan = planHighlight(text, selection, inFile, colour);
   if (plan?.kind !== "add") return plan;
-  return {
+  if ((plan.note?.length ?? 0) > maxMarkNote) {
+    return { kind: "tooLong" as const, what: "notes" as const };
+  }
+  const added = {
     ...plan,
     locator: JSON.stringify({
       href,
@@ -150,6 +156,9 @@ export function planSelection<
       text: plan.quote,
     }),
   };
+  return added.locator.length > maxMarkLocator
+    ? { kind: "tooLong" as const, what: "passage" as const }
+    : added;
 }
 
 type ExportedMark = Highlight & {

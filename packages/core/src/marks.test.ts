@@ -3,6 +3,7 @@ import {
   excerpt,
   findQuote,
   isOnPage,
+  isSamePassage,
   markAtMoment,
   markPlace,
   pageQuote,
@@ -259,5 +260,29 @@ describe("markPlace", () => {
       ),
     ).toEqual({ format: "audio", title: "One", time: 2000 });
     expect(markPlace(mark({ format: "audio", locator: "?" }))).toBeNull();
+  });
+});
+
+describe("isSamePassage", () => {
+  const quote = {
+    before: "she did ",
+    highlight: "not",
+    after: " make any reply",
+  };
+
+  it("asks a short passage for the text around it", () => {
+    expect(isSamePassage(quote, 3)).toBe(false);
+    expect(isSamePassage(quote, 10)).toBe(true);
+  });
+
+  it("takes a long one by itself, and a short one with little around it", () => {
+    const long = {
+      ...quote,
+      highlight: "a truth universally acknowledged, that",
+    };
+    expect(isSamePassage(long, 0)).toBe(true);
+    expect(
+      isSamePassage({ before: "", highlight: "not", after: " so" }, 2),
+    ).toBe(true);
   });
 });
