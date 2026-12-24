@@ -216,7 +216,7 @@ export function EReaders() {
         </a>
       }
     >
-      <div className="grid grid-cols-1 gap-x-7 gap-y-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-7 gap-y-4 xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
           <h3 className={headingClass}>{t("appPasswordsHeading")}</h3>
           <form onSubmit={submit} className="flex flex-col gap-3">
@@ -296,7 +296,7 @@ export function EReaders() {
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4 border-border border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7">
+        <div className="flex min-w-0 flex-col gap-4 border-border border-t pt-4 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-7">
           <div className="flex flex-col gap-3">
             <h3 className={headingClass}>{t("opdsHeading")}</h3>
             <Address

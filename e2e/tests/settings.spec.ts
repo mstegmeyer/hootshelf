@@ -1,4 +1,8 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import { buildEpub } from "../../apps/server/src/test/epub.ts";
+import { createBook } from "../catalogue.ts";
 import {
   createMember,
   expect,
@@ -181,4 +185,63 @@ test("the list opens Account when the window becomes wide", async ({
     "aria-current",
     "page",
   );
+});
+
+test("no settings page scrolls sideways", async ({ page, audiobookDir }) => {
+  await page.addInitScript(() => localStorage.setItem("language", "de"));
+  await setupAdmin(page);
+  await createMember(page, {
+    name: "Maximiliane Oberhuber-Brandenburg",
+    email: "maximiliane.oberhuber-brandenburg@example.com",
+    password: "password123",
+  });
+  await createBook(page, { title: "Die Vermessung der Welt", copy: {} });
+  const importDir = join(audiobookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  for (const title of [
+    "Die Vermessung der Welt",
+    "Donaudampfschifffahrtsgesellschaftskapitänswitwenrentenversicherung",
+    "Der lange Weg zu einem kleinen zornigen Planeten",
+  ]) {
+    writeFileSync(
+      join(importDir, `${title}.epub`),
+      buildEpub({ title, authors: ["Ada Author"], isbn: "9780140328721" }),
+    );
+  }
+
+  for (const width of [375, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const [path, ready] of [
+      ["", page.getByRole("heading", { level: 1 })],
+      ["/account", page.getByLabel("Neues Passwort")],
+      ["/apps", page.getByText("Noch keine App-Passwörter.")],
+      ["/import-export", page.getByRole("link", { name: "Bibliothek (CSV)" })],
+      ["/users", page.getByText("maximiliane.oberhuber")],
+      ["/genres", page.getByRole("button", { name: /^Krimi/ })],
+      ["/catalogues", page.getByText("Open Library").first()],
+      ["/import-ebooks", page.getByRole("combobox").nth(2)],
+    ] as const) {
+      await page.goto(`/settings${path}`);
+      await expect(ready).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, `/settings${path} at ${width} px`).toBeLessThanOrEqual(
+        0,
+      );
+    }
+  }
+});
+
+test("the genre's editor is beside the list at 1280 px", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await setupAdmin(page);
+  await page.goto("/settings/genres");
+  const list = page.getByRole("list", { name: "Genres" });
+  await list.getByRole("button", { name: /^Crime/ }).click();
+  const [listBox, editorBox] = await Promise.all([
+    list.boundingBox(),
+    page.getByRole("region", { name: "Crime" }).boundingBox(),
+  ]);
+  expect(editorBox?.y).toBe(listBox?.y);
 });

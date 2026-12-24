@@ -63,7 +63,7 @@ export function GenresPage() {
         <div className="flex flex-wrap items-start gap-8">
           <ul
             aria-label={t("title")}
-            className="min-w-0 flex-[999_1_480px] overflow-hidden rounded-xl border border-border bg-surface"
+            className="min-w-0 flex-[999_1_320px] overflow-hidden rounded-xl border border-border bg-surface"
           >
             {genres.map((genre) => (
               <li

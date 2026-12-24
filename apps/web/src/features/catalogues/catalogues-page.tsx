@@ -585,7 +585,7 @@ export function CataloguesPage() {
             </FormError>
           </Section>
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <GoogleBooksKeySection
               settings={settings}
               readOnly={readOnly}
