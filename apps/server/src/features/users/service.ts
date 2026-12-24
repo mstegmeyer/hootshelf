@@ -9,7 +9,7 @@ import type { Auth, Role } from "../../auth.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import { countRows, type Db } from "../../db/client.ts";
-import { account, reading, session, user } from "../../db/schema.ts";
+import { account, mark, reading, session, user } from "../../db/schema.ts";
 import { deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
 import { assertChangeable } from "../demo/locks.ts";
@@ -194,8 +194,8 @@ export function setRole(
 }
 
 /**
- * Removes a user with their reading history and sessions. Books and copies
- * they added stay; a book that only their reading history kept is deleted.
+ * Removes a user with their reading history, bookmarks and sessions. Books and
+ * copies they added stay; a book that only those two kept is deleted.
  */
 export async function removeUser(
   db: Db,
@@ -220,8 +220,16 @@ export async function removeUser(
       .where(eq(reading.userId, userId))
       .returning({ bookId: reading.bookId })
       .all();
+    // Before the check below, which would take them for a reason to keep a book.
+    const marks = tx
+      .delete(mark)
+      .where(eq(mark.userId, userId))
+      .returning({ bookId: mark.bookId })
+      .all();
     const covers: string[] = [];
-    for (const bookId of new Set(readings.map((r) => r.bookId))) {
+    for (const bookId of new Set(
+      [...readings, ...marks].map((r) => r.bookId),
+    )) {
       const { coverPath } = deleteUnreferencedBook(tx, bookId);
       if (coverPath) covers.push(coverPath);
     }
