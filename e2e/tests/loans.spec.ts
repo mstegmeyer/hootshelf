@@ -652,6 +652,15 @@ test("loan actions are never clipped or scrolled out of view", async ({
       await daysAgo(page, 80),
     );
   }
+  const solaris = await createBook(page, {
+    title: "Solaris",
+    authors: ["Stanisław Lem"],
+    copy: { locationId: shelf.id, format: "hardcover" },
+  });
+  // A name without a space to break at must not widen its table.
+  await lendCopy(page, solaris.copies[0]?.id ?? "", {
+    name: "Maximilianeleonorevonhohenzollernsigmaringen",
+  });
   await createBook(page, {
     title: "Klara and the Sun",
     authors: ["Kazuo Ishiguro"],
@@ -672,7 +681,14 @@ test("loan actions are never clipped or scrolled out of view", async ({
   if (isMobile) {
     // The phone lists loans as cards, not tables.
     await expect(page.getByRole("table")).toHaveCount(0);
-    await expect(lent.getByRole("listitem")).toHaveCount(3);
+    await expect(lent.getByRole("listitem")).toHaveCount(4);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
     return;
   }
 
@@ -688,6 +704,11 @@ test("loan actions are never clipped or scrolled out of view", async ({
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       // Rows where a table does not fit, tables where it does.
       await expect(page.getByRole("table")).toHaveCount(width < 1280 ? 0 : 3);
+      if (width === 1440) {
+        // The People card is below the tables, which have the page's width.
+        const table = await page.getByRole("table").first().boundingBox();
+        expect(table?.width).toBeGreaterThan(1000);
+      }
       expect(await clippedActions(page), `${language} at ${width} px`).toBe(0);
     }
   }

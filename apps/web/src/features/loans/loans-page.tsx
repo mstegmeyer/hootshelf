@@ -86,9 +86,10 @@ export function LoansPage() {
       />
 
       <div className="flex flex-wrap items-start gap-3 md:gap-8">
-        {/* The basis is the width from which the tables show, so the People
-            card wraps below them until there is room beside them. */}
-        <div className="flex min-w-0 flex-[999_1_832px] flex-col gap-3 md:gap-8">
+        {/* The basis is wider than the 832 px from which the tables show, so
+            the People card wraps below them until they have room to spare
+            beside it (from about 1565 px). */}
+        <div className="flex min-w-0 flex-[999_1_960px] flex-col gap-3 md:gap-8">
           <Section list="lent" title={t("sections.lent")} query={lent} />
           <Section
             list="borrowed"
@@ -309,6 +310,8 @@ function MarkReturned({
 // Narrower gaps between the columns than at the table's edges keep that width
 // small.
 const cell = "px-3 py-2.5 first:pl-4 last:pr-4";
+/** A name without a space to break at wraps instead of widening the table. */
+const name = "max-w-48 break-words";
 const th = cn(
   cell,
   "text-left font-semibold text-ink-muted text-xs leading-[18px]",
@@ -374,7 +377,7 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
                   </div>
                 </div>
               </td>
-              <td className={td}>
+              <td className={cn(td, name)}>
                 {list === "returned" ? text.who(loan) : loan.contact.name}
               </td>
               <td className={cn(td, "whitespace-nowrap")}>
@@ -394,7 +397,9 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
                   </>
                 )}
               </td>
-              {list === "lent" && <td className={td}>{text.place(loan)}</td>}
+              {list === "lent" && (
+                <td className={cn(td, name)}>{text.place(loan)}</td>
+              )}
               {list === "returned" && (
                 <td className={cn(td, "text-right tabular-nums")}>
                   {text.days(loan)}
