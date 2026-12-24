@@ -1,10 +1,10 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
+import { AppState } from "react-native";
 import { createApi } from "../../data/api.ts";
 import {
   copyOwnerIn,
   createSessionStore,
-  parseSession,
   type Session as StoredSession,
 } from "../../data/session-store.ts";
 import { wipe } from "../../data/sync.ts";
@@ -21,10 +21,21 @@ export type Session = StoredSession<User>;
 // One keychain item, so that every change is written at once.
 const key = "session";
 
+// Readable while the iPhone is locked, so that the car can start the app.
+const save = (value: string) =>
+  SecureStore.setItem(key, value, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+  });
+
 const store = createSessionStore<User>({
-  // An item that cannot be read leaves the phone signed out, not stuck.
-  stored: parseSession<User>(SecureStore.getItem(key)),
-  save: (next) => SecureStore.setItem(key, JSON.stringify(next)),
+  read: () => {
+    const stored = SecureStore.getItem(key);
+    // An item saved by 0.7.0 or earlier is readable only while the iPhone is
+    // unlocked until it is saved again.
+    if (stored !== null && process.env.EXPO_OS === "ios") save(stored);
+    return stored;
+  },
+  save: (next) => save(JSON.stringify(next)),
   emptyCopy: () => {
     wipe(localDb);
     clearThumbnails();
@@ -32,6 +43,12 @@ const store = createSessionStore<User>({
     void cancelLoanReminders();
   },
   owner: copyOwnerIn(localDb),
+});
+
+// A session that could not be read when the car started the app is read once
+// the app is opened on the unlocked phone.
+AppState.addEventListener("change", (state) => {
+  if (state === "active") store.load();
 });
 
 export const getSession = store.get;

@@ -92,7 +92,8 @@ export type SessionStore<U extends { id: string }> = ReturnType<
  * reader must not write the old person's place into the new copy.
  */
 export function createSessionStore<U extends { id: string }>(options: {
-  stored: Session<U>;
+  /** The stored session's text; throws while it cannot be read. */
+  read: () => string | null;
   /** Keeps the session, such as in the keychain. */
   save: (session: Session<U>) => void;
   /** Empties the phone's copy of the library and its files. */
@@ -106,19 +107,38 @@ export function createSessionStore<U extends { id: string }>(options: {
     set: (owner: CopyOwner) => void;
   };
 }) {
-  let session = options.stored;
+  let session = parseSession<U>(null);
+  let loaded = false;
   const listeners = new Set<() => void>();
   const resetListeners = new Set<() => void>();
 
-  // Backfill `meta` for a phone that signed in before the owner was stored there.
-  if (
-    options.owner &&
-    session.server !== null &&
-    session.user !== null &&
-    options.owner.get() === null
-  ) {
-    options.owner.set({ server: session.server, userId: session.user.id });
+  /**
+   * Reads the stored session unless that has already worked. One that cannot
+   * be read is not a signed-out one: the copy stays, and the next call tries
+   * again.
+   */
+  function load() {
+    if (loaded) return;
+    let stored: string | null;
+    try {
+      stored = options.read();
+    } catch {
+      return;
+    }
+    loaded = true;
+    session = parseSession<U>(stored);
+    // Backfill `meta` for a phone that signed in before the owner was stored there.
+    if (
+      options.owner &&
+      session.server !== null &&
+      session.user !== null &&
+      options.owner.get() === null
+    ) {
+      options.owner.set({ server: session.server, userId: session.user.id });
+    }
+    for (const listener of listeners) listener();
   }
+  load();
 
   function update(next: Session<U>) {
     session = next;
@@ -154,6 +174,7 @@ export function createSessionStore<U extends { id: string }>(options: {
 
   return {
     get: () => session,
+    load,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {

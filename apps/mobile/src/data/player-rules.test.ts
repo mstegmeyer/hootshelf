@@ -78,7 +78,7 @@ describe("playerActionOnSession", () => {
     const ben = { id: "ben" };
     const server = "https://books.example";
     const store = createSessionStore({
-      stored: { server, token: "tok-1", user: anna },
+      read: () => JSON.stringify({ server, token: "tok-1", user: anna }),
       save: () => {},
       emptyCopy: () => {},
     });

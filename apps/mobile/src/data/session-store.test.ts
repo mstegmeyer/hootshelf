@@ -18,11 +18,15 @@ const anna = { id: "anna", name: "Anna" };
 const ben = { id: "ben", name: "Ben" };
 const server = "https://books.example";
 
-function setup(stored: Session<User>, db = localCopy()) {
+function setup(
+  stored: Session<User>,
+  db = localCopy(),
+  read = () => JSON.stringify(stored),
+) {
   const steps: string[] = [];
   const saved: Session<User>[] = [];
   const store = createSessionStore<User>({
-    stored,
+    read,
     save: (next) => saved.push(next),
     emptyCopy: () => {
       steps.push("empty");
@@ -123,6 +127,41 @@ test("a new address of the same server keeps the session", () => {
     user: anna,
   });
   expect(h.steps).toEqual([]);
+});
+
+test("a session that cannot be read while the iPhone is locked follows once it can, with the copy kept", () => {
+  const stored = { server, token: "token", user: anna };
+  const db = localCopy();
+  savePosition(db, "file-1", { locator: "a", fraction: 0.25 });
+  let locked = true;
+  const h = setup(stored, db, () => {
+    if (locked) throw new Error("User interaction is not allowed.");
+    return JSON.stringify(stored);
+  });
+  const listener = vi.fn();
+  h.store.subscribe(listener);
+  h.store.load();
+  expect(h.store.get()).toEqual({ server: null, token: null, user: null });
+  expect(listener).not.toHaveBeenCalled();
+
+  locked = false;
+  h.store.load();
+  expect(h.store.get()).toEqual(stored);
+  expect(listener).toHaveBeenCalledOnce();
+  expect(readCopyOwner(db)).toEqual({ server, userId: anna.id });
+  expect(h.steps).toEqual([]);
+  expect(h.saved).toEqual([]);
+  expect(positionToOpen(db, "file-1")?.locator).toBe("a");
+});
+
+test("a session that was read is not read again", () => {
+  const stored = { server, token: "token", user: anna };
+  const read = vi.fn(() => JSON.stringify(stored));
+  const h = setup(stored, localCopy(), read);
+  h.store.expired();
+  h.store.load();
+  expect(read).toHaveBeenCalledOnce();
+  expect(h.store.get()).toEqual({ server, token: null, user: anna });
 });
 
 test("reads a stored session", () => {
