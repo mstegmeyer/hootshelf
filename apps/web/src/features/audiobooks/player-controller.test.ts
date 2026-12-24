@@ -169,15 +169,6 @@ describe("opening", () => {
     expect(player.time.get()).toBe(30_000);
   });
 
-  it("starts at the beginning when asked to", async () => {
-    const { player, listenElsewhere } = setup();
-    listenElsewhere(70_000);
-
-    await player.open(book, fileId, { fromStart: true });
-
-    expect(player.time.get()).toBe(0);
-  });
-
   it("opens the book asked for last, however slow the first one is", async () => {
     const { calls, player } = setup();
     const slow = Promise.withResolvers<typeof detail>();

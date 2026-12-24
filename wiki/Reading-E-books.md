@@ -4,9 +4,12 @@ On a book's page, tap or click Read. EPUBs open in the browser and in the phone
 apps, PDFs in the phone apps; in the browser you can download a PDF.
 Copy-protected e-books cannot be read in Hootshelf.
 
-When you open a book you are not reading, Hootshelf asks "Are you reading this
-book?": "Start reading" logs your progress as you turn the pages, "Just
-looking" only opens it.
+A book you are not reading opens at once, and Hootshelf logs nothing. If you
+have not started it yet, a bar offers "Start reading", which logs your progress
+from there on; closing the bar means you are only looking. Audiobooks do the
+same with "Start listening". A finished or abandoned book opens without the bar:
+set its status on the book's page, or choose "Read again" or "Pick up again"
+under "…" in the phone app's reader.
 
 Your place is saved, and the book opens there in the browser and on your other
 devices too.

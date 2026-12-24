@@ -185,7 +185,6 @@ export function EbookRow({
         action={
           read ? (
             <ReadButton
-              bookId={book.id}
               fileId={file.id}
               variant="secondary"
               label={t("reader:read")}

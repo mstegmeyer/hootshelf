@@ -69,8 +69,6 @@ export default {
       "Faltan los archivos de este audiolibro en el servidor. Vuelve a añadir el audiolibro desde la página del libro.",
     open: "Abrir",
     startListening: "Empezar a escuchar",
-    listenAgain: "Escuchar de nuevo",
-    pickUp: "Retomar",
     justLooking: "Solo echar un vistazo",
     sleep: "Temporizador de apagado",
     sleepPill: "Temporizador",
@@ -79,15 +77,6 @@ export default {
     sleepChapter: "Final del capítulo",
     sleepOn: "Se detiene en {{time}}",
     sleepOnChapter: "Se detiene al final del capítulo",
-    question: {
-      start: "¿Estás escuchando este libro?",
-      startText:
-        "Si es así, Hootshelf registrará tu progreso mientras escuchas.",
-      again: "¿Escuchar este libro de nuevo?",
-      pickUp: "¿Retomar este libro?",
-      againText:
-        "Hootshelf volverá al principio y registrará tu progreso mientras escuchas.",
-    },
   },
   car: {
     continue: "Continuar",

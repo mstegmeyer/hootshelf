@@ -37,14 +37,6 @@ export default {
   margins: "Margini",
   marginOptions: { narrow: "Stretti", book: "Come nel libro", wide: "Larghi" },
   position: "Posizione nel libro",
-  question: {
-    start: "Stai leggendo questo libro?",
-    startText: "Hootshelf registrerà i tuoi progressi mentre sfogli le pagine.",
-    again: "Vuoi rileggere questo libro?",
-    pickUp: "Vuoi riprendere questo libro?",
-    againText:
-      "Hootshelf tornerà all’inizio e registrerà i tuoi progressi mentre sfogli le pagine.",
-  },
   startReading: "Inizia a leggere",
   readAgain: "Rileggi",
   justLooking: "Solo un’occhiata",

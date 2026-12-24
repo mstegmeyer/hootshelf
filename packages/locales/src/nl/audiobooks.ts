@@ -69,8 +69,6 @@ export default {
       "De bestanden van dit luisterboek ontbreken op de server. Voeg het luisterboek opnieuw toe op de pagina van het boek.",
     open: "Openen",
     startListening: "Beginnen met luisteren",
-    listenAgain: "Opnieuw luisteren",
-    pickUp: "Weer oppakken",
     justLooking: "Alleen even kijken",
     sleep: "Slaaptimer",
     sleepPill: "Slaaptimer",
@@ -79,14 +77,6 @@ export default {
     sleepChapter: "Einde van het hoofdstuk",
     sleepOn: "Stopt over {{time}}",
     sleepOnChapter: "Stopt aan het einde van het hoofdstuk",
-    question: {
-      start: "Luister je naar dit boek?",
-      startText: "Hootshelf houdt dan je voortgang bij terwijl je luistert.",
-      again: "Opnieuw naar dit boek luisteren?",
-      pickUp: "Dit boek weer oppakken?",
-      againText:
-        "Hootshelf gaat dan naar het begin en houdt je voortgang bij terwijl je luistert.",
-    },
   },
   car: {
     continue: "Verder luisteren",

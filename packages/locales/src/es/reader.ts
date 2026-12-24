@@ -37,15 +37,6 @@ export default {
   margins: "Márgenes",
   marginOptions: { narrow: "Estrechos", book: "Del libro", wide: "Anchos" },
   position: "Posición en el libro",
-  question: {
-    start: "¿Estás leyendo este libro?",
-    startText:
-      "Si es así, Hootshelf registrará tu progreso a medida que pases las páginas.",
-    again: "¿Leer este libro de nuevo?",
-    pickUp: "¿Retomar este libro?",
-    againText:
-      "Hootshelf volverá al principio y registrará tu progreso a medida que pases las páginas.",
-  },
   startReading: "Empezar a leer",
   readAgain: "Leer de nuevo",
   justLooking: "Solo echar un vistazo",

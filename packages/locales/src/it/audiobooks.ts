@@ -69,8 +69,6 @@ export default {
       "I file di questo audiolibro non sono più sul server. Aggiungi di nuovo l’audiolibro dalla pagina del libro.",
     open: "Apri",
     startListening: "Inizia ad ascoltare",
-    listenAgain: "Riascolta",
-    pickUp: "Riprendi",
     justLooking: "Solo un’occhiata",
     sleep: "Timer di spegnimento",
     sleepPill: "Timer",
@@ -79,14 +77,6 @@ export default {
     sleepChapter: "Fine del capitolo",
     sleepOn: "Si ferma tra {{time}}",
     sleepOnChapter: "Si ferma alla fine del capitolo",
-    question: {
-      start: "Stai ascoltando questo libro?",
-      startText: "Hootshelf registrerà i tuoi progressi mentre ascolti.",
-      again: "Vuoi riascoltare questo libro?",
-      pickUp: "Vuoi riprendere questo libro?",
-      againText:
-        "Hootshelf tornerà all’inizio e registrerà i tuoi progressi mentre ascolti.",
-    },
   },
   car: {
     continue: "Continua",

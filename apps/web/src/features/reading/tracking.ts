@@ -15,9 +15,6 @@ export type EntryOwner = "playerEntry" | "readerEntry";
 
 export type ReadThrough = { id: string; status: string };
 
-/** What to ask before a book opens that is not being read. */
-export type Question = "start" | "again" | "pickUp";
-
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
 export const entryKey = (owner: EntryOwner, bookId: string, date: string) =>
@@ -36,18 +33,18 @@ export const stillLooking = (
   current: ReadThrough | null,
 ) => stored !== null && stored === lookingState(current);
 
-/** The question for a read-through, `null` when it is read or only looked at. */
-export function questionFor(
+/**
+ * Whether the reader and the player offer "Start": the book has no
+ * read-through yet and is not only looked at.
+ */
+export const offersToStart = (
   current: ReadThrough | null,
   looking: string | null,
-): Question | null {
-  if (current?.status === "reading" || stillLooking(looking, current)) {
-    return null;
-  }
-  if (current?.status === "read") return "again";
-  if (current?.status === "abandoned") return "pickUp";
-  return "start";
-}
+) =>
+  current?.status !== "reading" &&
+  current?.status !== "read" &&
+  current?.status !== "abandoned" &&
+  !stillLooking(looking, current);
 
 /** Removes the entry ids of earlier days so localStorage does not grow unboundedly. */
 export function pruneEntryKeys(

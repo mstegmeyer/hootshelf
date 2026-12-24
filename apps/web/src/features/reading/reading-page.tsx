@@ -345,7 +345,6 @@ function CurrentlyReading() {
                     )}
                     {item.book.epubFileId && (
                       <ReadButton
-                        bookId={item.book.id}
                         fileId={item.book.epubFileId}
                         label={t("reader:continue")}
                         variant={

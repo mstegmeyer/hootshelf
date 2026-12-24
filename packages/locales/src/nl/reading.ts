@@ -199,6 +199,7 @@ export default {
     empty: "Geen boeken uitgelezen in {{year}}.",
     emptyUndated: "Geen uitgelezen boeken zonder datum.",
   },
+  notLogging: "Er wordt niets bijgehouden",
   abandoned: {
     title: "Gestopt",
     book: "Boek",
