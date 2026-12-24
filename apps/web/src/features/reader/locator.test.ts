@@ -78,6 +78,16 @@ describe("resolveStartLocation", () => {
     ).toEqual({ kind: "section", index: 2, progression: 0.35 });
   });
 
+  test("goes by share after KOReader, whose position has no locator", () => {
+    expect(
+      resolveStartLocation(
+        { locator: "koreader", fraction: 0.4 },
+        null,
+        sections,
+      ),
+    ).toEqual({ kind: "fraction", fraction: 0.4 });
+  });
+
   test("uses the href when it has a fragment and no progression", () => {
     const locator = JSON.stringify({
       href: "OEBPS/text/ch1.xhtml#sec-2",

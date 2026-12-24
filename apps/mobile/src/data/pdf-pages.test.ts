@@ -14,10 +14,10 @@ import {
 test("names a page by its index and reads only this file's pages back", () => {
   expect(pdfLocator(41)).toBe("41");
   expect(
-    ["41", "0", "44", "-1", "4.5", "", '{"href":"ch1.xhtml"}'].map((locator) =>
-      parsePdfPage(locator, 44),
+    ["41", "0", "44", "-1", "4.5", "", '{"href":"ch1.xhtml"}', "koreader"].map(
+      (locator) => parsePdfPage(locator, 44),
     ),
-  ).toEqual([41, 0, null, null, null, null, null]);
+  ).toEqual([41, 0, null, null, null, null, null, null]);
 });
 
 test("turns a page into the fraction of the file and back", () => {
