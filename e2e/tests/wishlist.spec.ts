@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
-import { dismissToast } from "../toast.ts";
+import { dismissToast, toasts } from "../toast.ts";
 
 async function wishFor(page: Page, title: string, isbns: string[] = []) {
   const res = await page.request.post("/api/v1/books", {
@@ -158,6 +158,27 @@ test("a mark that came too late says so", async ({
   ).toBeVisible();
   await expect(second.getByText("Taken", { exact: true })).toBeVisible();
   for (const visitor of pages) await visitor.context().close();
+});
+
+test("copying the link copies nothing but the link", async ({
+  page,
+  context,
+  baseURL,
+}, testInfo) => {
+  // Only Chromium lets a test grant clipboard access.
+  test.skip(testInfo.project.name !== "desktop", "needs clipboard access");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: baseURL,
+  });
+  await setupAdmin(page);
+  await wishFor(page, "Momo");
+  const dialog = await openShareDialog(page);
+  await dialog.getByRole("button", { name: "Create link" }).click();
+  const url = await dialog.getByLabel("Link to your wishlist").inputValue();
+
+  await dialog.getByRole("button", { name: "Copy link" }).click();
+  await expect(toasts(page)).toContainText("Link copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
 });
 
 test("a link that is switched off shows nothing", async ({ page }) => {

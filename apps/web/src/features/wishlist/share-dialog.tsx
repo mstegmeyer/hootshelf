@@ -189,11 +189,7 @@ function ShareWishlist() {
           </div>
           {reach}
           {textFallback}
-          {buttons(
-            t("dialog.copyLink"),
-            () => void copy("link", t("dialog.message", { url })),
-            false,
-          )}
+          {buttons(t("dialog.copyLink"), () => void copy("link", url), false)}
           <div className="flex flex-wrap justify-between gap-x-4 border-border border-t pt-2">
             <button
               type="button"
