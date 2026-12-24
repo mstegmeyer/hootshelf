@@ -40,8 +40,10 @@ import { FilterChip } from "./filter-chip.tsx";
 import { GridBook } from "./grid-book.tsx";
 import {
   changeLibraryQuery,
+  clearFilters,
+  type FilterKey,
+  filterCount,
   hasSearchOrFilters,
-  hasSortOrFilters,
   useLibraryQuery,
 } from "./library-query.ts";
 import { useFilters } from "./use-filters.ts";
@@ -150,16 +152,6 @@ function LibraryGrid() {
         onClose={() => changeLibraryQuery({ q: undefined })}
       />
       <Toolbar placement="right">
-        <Toolbar.Button
-          icon="line.3.horizontal.decrease"
-          accessibilityLabel={t("sheet.title")}
-          accessibilityHint={
-            hasSortOrFilters(query) ? t("sheet.active") : undefined
-          }
-          onPress={() => router.push("/sort-and-filter")}
-        >
-          {hasSortOrFilters(query) && <Toolbar.Badge style={styles.dot} />}
-        </Toolbar.Button>
         <Toolbar.Menu icon="plus" accessibilityLabel={t("common:nav.addBook")}>
           <Toolbar.MenuAction
             icon="barcode.viewfinder"
@@ -321,16 +313,17 @@ function Suggestions({ q, userId }: { q: string; userId: string }) {
 }
 
 /**
- * A chip for each filter that would narrow the list: unset it opens the list,
- * set it clears. Series, with its long list, only shows once chosen.
+ * The sort, then a chip for each filter that would narrow the list: unset it
+ * opens the list, set it clears. From two filters on, one chip clears them all.
  */
 function Chips() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("library");
-  const filters = useFilters().filter(
-    (filter) => filter.visible && (filter.key !== "series" || filter.value),
-  );
-  if (filters.length === 0) return null;
+  const query = useLibraryQuery();
+  const filters = useFilters().filter((filter) => filter.visible);
+  const open = (filter: FilterKey | "sort") =>
+    router.push({ pathname: "/sort-and-filter", params: { filter } });
+  const sortName = query.sort && t(`sort.${query.sort}`);
 
   return (
     <ScrollView
@@ -338,6 +331,14 @@ function Chips() {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.pills}
     >
+      <FilterChip
+        icon="arrow.up.arrow.down"
+        label={sortName}
+        chosen={sortName !== undefined}
+        accessibilityLabel={t("sheet.sortBy")}
+        accessibilityValue={sortName}
+        onPress={() => open("sort")}
+      />
       {filters.map((filter) =>
         filter.value ? (
           <FilterChip
@@ -348,21 +349,20 @@ function Chips() {
               value: filter.chosen ?? "",
             })}
             chosen
+            trailing="clear"
             onPress={() => filter.choose(undefined)}
           />
         ) : (
           <FilterChip
             key={filter.key}
             label={filter.label}
-            chosen={false}
-            onPress={() =>
-              router.push({
-                pathname: "/sort-and-filter",
-                params: { filter: filter.key },
-              })
-            }
+            trailing="list"
+            onPress={() => open(filter.key)}
           />
         ),
+      )}
+      {filterCount(query) >= 2 && (
+        <FilterChip label={t("clearAll")} onPress={clearFilters} />
       )}
     </ScrollView>
   );
@@ -394,7 +394,6 @@ const themedStyles = themed((colors) =>
     },
     pills: { paddingHorizontal: margin, gap: 6 },
     summaryLink: { textDecorationLine: "underline" },
-    dot: { backgroundColor: colors.accent },
     empty: {
       marginTop: 8,
       marginHorizontal: gap / 2,

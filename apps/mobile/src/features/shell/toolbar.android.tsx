@@ -16,21 +16,7 @@ const symbols: Record<string, AndroidSymbol> = {
   plus: "add",
   magnifyingglass: "search",
   "square.and.arrow.up": "upload",
-  "line.3.horizontal.decrease": "filter_list",
-  "person.crop.circle": "account_circle",
-  "wifi.slash": "wifi_off",
-  "arrow.clockwise": "refresh",
-  "clock.arrow.circlepath": "schedule",
-  "exclamationmark.triangle": "warning",
-  "exclamationmark.arrow.triangle.2.circlepath": "sync_problem",
   "barcode.viewfinder": "barcode_scanner",
-  "arrow.down.circle": "arrow_circle_down",
-  "tray.and.arrow.down": "download",
-  "mappin.and.ellipse": "location_on",
-  tag: "sell",
-  "person.2": "group",
-  "rectangle.portrait.and.arrow.right": "logout",
-  heart: "favorite",
 };
 
 const symbolFor = (icon: unknown) =>
@@ -39,13 +25,9 @@ const symbolFor = (icon: unknown) =>
 type ButtonProps = ComponentProps<typeof Stack.Toolbar.Button>;
 type MenuProps = ComponentProps<typeof Stack.Toolbar.Menu>;
 type MenuActionProps = ComponentProps<typeof Stack.Toolbar.MenuAction>;
-type BadgeProps = ComponentProps<typeof Stack.Toolbar.Badge>;
 
-// Like the iOS toolbar, which reads the props of its children, these only
-// carry them: a badge or a menu action is drawn by the button or menu around it.
-function Badge(_: BadgeProps) {
-  return null;
-}
+// Like the iOS toolbar, which reads the props of its children, this only
+// carries them: a menu action is drawn by the menu around it.
 function MenuAction(_: MenuActionProps) {
   return null;
 }
@@ -54,21 +36,6 @@ const isElementOf = <P,>(
   child: ReactNode,
   type: (props: P) => ReactNode,
 ): child is ReactElement<P> => isValidElement(child) && child.type === type;
-
-const badgeOf = (children: ReactNode) =>
-  Children.toArray(children).find((child) => isElementOf(child, Badge)) as
-    | ReactElement<BadgeProps>
-    | undefined;
-
-function BadgeDot({ badge }: { badge: ReactElement<BadgeProps> }) {
-  const styles = useThemed(themedStyles);
-  return (
-    <View
-      style={[styles.dot, badge.props.style as object]}
-      importantForAccessibility="no-hide-descendants"
-    />
-  );
-}
 
 function Button({
   icon,
@@ -84,7 +51,6 @@ function Button({
   const styles = useThemed(themedStyles);
   if (hidden) return null;
   const symbol = symbolFor(icon);
-  const badge = badgeOf(children);
   return (
     <Pressable
       accessibilityRole="button"
@@ -106,7 +72,6 @@ function Button({
           {children}
         </Text>
       )}
-      {badge && <BadgeDot badge={badge} />}
     </Pressable>
   );
 }
@@ -122,22 +87,16 @@ function ToolbarView({
   return hidden ? null : <View style={styles.button}>{children}</View>;
 }
 
-function itemsOf(children: ReactNode, separated = false): MenuItem[] {
-  return Children.toArray(children).flatMap((child, index) => {
-    if (isElementOf(child, MenuAction)) {
-      const { children: label, icon, onPress, ...item } = child.props;
-      return {
-        ...item,
-        label: String(label),
-        icon: symbolFor(icon),
-        separated: separated && index === 0,
-        onPress: onPress ?? (() => {}),
-      };
-    }
-    if (isElementOf(child, Menu)) {
-      return itemsOf(child.props.children, index > 0 || separated);
-    }
-    return [];
+function itemsOf(children: ReactNode): MenuItem[] {
+  return Children.toArray(children).flatMap((child) => {
+    if (!isElementOf(child, MenuAction)) return [];
+    const { children: label, icon, onPress, ...item } = child.props;
+    return {
+      ...item,
+      label: String(label),
+      icon: symbolFor(icon),
+      onPress: onPress ?? (() => {}),
+    };
   });
 }
 
@@ -150,27 +109,21 @@ function Menu({
   const colors = useColors();
   const styles = useThemed(themedStyles);
   const symbol = symbolFor(icon);
-  const badge = badgeOf(children);
-  const title = Children.toArray(children).flatMap((child) =>
-    isElementOf(child, Menu) && child.props.title ? [child.props.title] : [],
-  )[0];
-  const items = itemsOf(children);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      onPress={() => presentMenu({ title, items })}
+      onPress={() => presentMenu({ items: itemsOf(children) })}
       style={styles.button}
     >
       {symbol && (
         <SymbolView
           name={{ android: symbol }}
-          size={symbol === "account_circle" ? 28 : 24}
+          size={24}
           tintColor={colors.accent}
         />
       )}
-      {badge && <BadgeDot badge={badge} />}
     </Pressable>
   );
 }
@@ -192,7 +145,6 @@ export const Toolbar = Object.assign(ToolbarBar, {
   Button,
   Menu,
   MenuAction,
-  Badge,
   View: ToolbarView,
 }) as unknown as typeof Stack.Toolbar;
 
@@ -209,15 +161,5 @@ const themedStyles = themed((colors) =>
     disabled: { opacity: 0.4 },
     label: { fontSize: 16, fontWeight: "500", color: colors.accent },
     done: { fontWeight: "700" },
-    dot: {
-      position: "absolute",
-      top: 10,
-      right: 10,
-      width: 10,
-      height: 10,
-      borderRadius: 5,
-      borderWidth: 1.5,
-      borderColor: colors.ground,
-    },
   }),
 );

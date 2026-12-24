@@ -1,67 +1,34 @@
 import { fold } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  BackHandler,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
-import {
-  PrimaryButton,
-  SecondaryButton,
-  TextButton,
-} from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
-import { changeLibraryQuery, sorts, useLibraryQuery } from "./library-query.ts";
-import { OptionRow } from "./option-row.tsx";
 import {
-  type Filter,
-  type FilterKey,
-  filterKeys,
-  useFilters,
-} from "./use-filters.ts";
+  chooseSort,
+  currentSort,
+  sortChoices,
+  useLibraryQuery,
+} from "./library-query.ts";
+import { OptionRow } from "./option-row.tsx";
+import { type Filter, useFilters } from "./use-filters.ts";
 
 /** From how many series their list can be searched. */
 const searchFrom = 8;
 
-type Page = FilterKey | "sort";
-
-/**
- * The Library's sort and filters, as the web's sheet at phone width: a row for
- * each, which opens its list. A filter's chip opens its list alone.
- */
+/** The list that a chip of the Library opens: a filter's values, or the sorts. */
 export function SortFilterSheet() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("library");
   const params = useLocalSearchParams<{ filter?: string }>();
-  const only = filterKeys.find((key) => key === params.filter);
-  const [opened, setOpened] = useState<Page>();
-  const page = only ?? opened;
   const query = useLibraryQuery();
-  const filters = useFilters();
+  const shown = useFilters().find((filter) => filter.key === params.filter);
   const insets = useSafeAreaInsets();
-  const sort = query.sort ?? (query.series ? "series" : "added");
-  const shown = filters.find((filter) => filter.key === page);
-  // A chip's list closes the sheet; a list opened from the rows goes back.
-  const done = () => (only ? router.back() : setOpened(undefined));
-
-  // Android: the back gesture leaves a list before it leaves the sheet.
-  useEffect(() => {
-    if (!opened) return;
-    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
-      setOpened(undefined);
-      return true;
-    });
-    return () => listener.remove();
-  }, [opened]);
+  const sort = currentSort(query);
 
   return (
     <ScrollView
@@ -71,17 +38,8 @@ export function SortFilterSheet() {
       ]}
       keyboardShouldPersistTaps="handled"
     >
-      {opened && (
-        <View style={styles.back}>
-          <TextButton
-            label={t("sheet.back")}
-            onPress={() => setOpened(undefined)}
-          />
-        </View>
-      )}
       <Text style={styles.title} accessibilityRole="header">
-        {shown?.label ??
-          (page === "sort" ? t("sheet.sortBy") : t("sheet.title"))}
+        {shown?.label ?? t("sheet.sortBy")}
       </Text>
       {shown ? (
         <FilterList
@@ -89,78 +47,26 @@ export function SortFilterSheet() {
           filter={shown}
           onChoose={(value) => {
             shown.choose(value);
-            done();
+            router.back();
           }}
         />
-      ) : page === "sort" ? (
+      ) : (
         <View
           accessibilityRole="radiogroup"
           accessibilityLabel={t("sheet.sortBy")}
         >
-          {(query.series ? (["series", ...sorts] as const) : sorts).map(
-            (value) => (
-              <OptionRow
-                key={value}
-                label={t(`sort.${value}`)}
-                selected={value === sort}
-                onPress={() => {
-                  // Under a series no sort is the order by number, so
-                  // "Recently added" is sent; elsewhere it is no sort.
-                  changeLibraryQuery({
-                    sort:
-                      value === "series" || (value === "added" && !query.series)
-                        ? undefined
-                        : value,
-                  });
-                  done();
-                }}
-              />
-            ),
-          )}
-        </View>
-      ) : (
-        <>
-          <View>
-            {filters
-              .filter((filter) => filter.visible)
-              .map((filter) => (
-                <OptionRow
-                  key={filter.key}
-                  label={filter.label}
-                  detail={filter.chosen ?? filter.anyLabel}
-                  onPress={() => setOpened(filter.key)}
-                />
-              ))}
+          {sortChoices(query).map((value) => (
             <OptionRow
-              label={t("sheet.sortBy")}
-              detail={t(`sort.${sort}`)}
-              onPress={() => setOpened("sort")}
+              key={value}
+              label={t(`sort.${value}`)}
+              selected={value === sort}
+              onPress={() => {
+                chooseSort(value);
+                router.back();
+              }}
             />
-          </View>
-          <View style={styles.buttons}>
-            <View style={styles.button}>
-              <SecondaryButton
-                label={t("sheet.reset")}
-                onPress={() =>
-                  changeLibraryQuery({
-                    sort: undefined,
-                    locationId: undefined,
-                    format: undefined,
-                    reading: undefined,
-                    genre: undefined,
-                    series: undefined,
-                  })
-                }
-              />
-            </View>
-            <View style={styles.button}>
-              <PrimaryButton
-                label={t("sheet.done")}
-                onPress={() => router.back()}
-              />
-            </View>
-          </View>
-        </>
+          ))}
+        </View>
       )}
     </ScrollView>
   );
@@ -227,7 +133,6 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: 20,
       gap: 12,
     },
-    back: { alignSelf: "flex-start" },
     title: {
       fontFamily: fonts.title,
       fontSize: 24,
@@ -242,7 +147,5 @@ const themedStyles = themed((colors) =>
       fontSize: 16,
       color: colors.ink,
     },
-    buttons: { flexDirection: "row", gap: 8, marginTop: 4 },
-    button: { flex: 1 },
   }),
 );

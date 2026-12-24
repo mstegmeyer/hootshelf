@@ -54,16 +54,43 @@ export function showPlaceInLibrary(locationId: string) {
   changeLibraryQuery({ locationId });
 }
 
-/** Anything the sheet sets; the filter button shows a dot for it. */
-export const hasSortOrFilters = (q: LibraryQuery) =>
-  Boolean(
-    q.sort || q.locationId || q.format || q.reading || q.genre || q.series,
+export const filterKeys = [
+  "locationId",
+  "genre",
+  "reading",
+  "format",
+  "series",
+] as const;
+export type FilterKey = (typeof filterKeys)[number];
+
+export const filterCount = (q: LibraryQuery) =>
+  filterKeys.filter((key) => q[key]).length;
+
+/** Clears every filter; the sort and the search stay. */
+export function clearFilters() {
+  changeLibraryQuery(
+    Object.fromEntries(filterKeys.map((key) => [key, undefined])),
   );
+}
 
 export const hasSearchOrFilters = (q: LibraryQuery) =>
-  Boolean(q.q?.trim() || hasSortOrFilters(q));
+  Boolean(q.q?.trim() || q.sort || filterCount(q));
 
-export const sorts = ["added", "title", "author"] as const;
+const sorts = ["added", "title", "author"] as const;
+export type Sort = (typeof sorts)[number] | "series";
+
+/** The sorts to choose from, the one in use marked by `currentSort`. */
+export const sortChoices = (q: LibraryQuery): readonly Sort[] =>
+  q.series ? ["series", ...sorts] : sorts;
+
+export const currentSort = (q: LibraryQuery): Sort =>
+  q.sort ?? (q.series ? "series" : "added");
+
+export function chooseSort(sort: Sort) {
+  // Under a series no sort is the order by number, so "added" is sent;
+  // elsewhere `changeLibraryQuery` makes it no sort.
+  changeLibraryQuery({ sort: sort === "series" ? undefined : sort });
+}
 export const formats = ["print", "ebook", "audiobook"] as const;
 export const readingFilters = [
   "want",

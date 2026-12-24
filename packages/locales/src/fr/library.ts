@@ -38,6 +38,7 @@ export default {
     abandoned: "Abandonné",
     none: "Sans statut",
   },
+  clearAll: "Tout effacer",
   anyGenre: "Tous les genres",
   sort: {
     label: "Tri",

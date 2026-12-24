@@ -8,6 +8,7 @@ const androidSymbols = {
   "arrow.clockwise": "refresh",
   "list.bullet": "toc",
   magnifyingglass: "search",
+  "arrow.up.arrow.down": "swap_vert",
   checkmark: "check",
   ellipsis: "more_vert",
   "play.fill": "play_arrow",
