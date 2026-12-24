@@ -105,6 +105,7 @@ export default {
     choose: "Archivo EPUB o PDF",
     chooseFile: "Elegir un archivo",
     hint: "El archivo se guarda en la carpeta de la biblioteca con el nombre del libro.",
+    folder: "¿Muchos archivos? Impórtalos desde la carpeta del servidor.",
     reading: "Leyendo el archivo…",
     identify:
       "Ahora busca el libro por título, autor o ISBN, o añádelo a mano. Se añadirá con este archivo.",

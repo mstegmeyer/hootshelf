@@ -35,10 +35,6 @@ export default {
       title: "Cataloghi di libri",
       description: "Da dove arrivano i dati dei libri",
     },
-    importEbooks: {
-      title: "Importa e-book",
-      description: "Dalla cartella di importazione del server",
-    },
   },
   sharing: {
     subtitle: "Cosa può aprire chi non ha un account",

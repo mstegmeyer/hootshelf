@@ -105,6 +105,7 @@ export default {
     choose: "EPUB- oder PDF-Datei",
     chooseFile: "Datei auswählen",
     hint: "Die Datei kommt in den Bibliotheksordner und wird nach dem Buch benannt.",
+    folder: "Viele Dateien? Importiere sie aus dem Ordner auf dem Server.",
     reading: "Die Datei wird gelesen …",
     identify:
       "Suche das Buch jetzt über Titel, Autor oder ISBN oder gib es von Hand ein. Es wird mit dieser Datei hinzugefügt.",

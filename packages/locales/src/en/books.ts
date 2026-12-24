@@ -103,6 +103,7 @@ const books = {
     choose: "EPUB or PDF file",
     chooseFile: "Choose a file",
     hint: "The file goes into the library folder, named after the book.",
+    folder: "Many files? Import them from the server’s folder.",
     reading: "Reading the file…",
     identify:
       "Now search for the book by title, author or ISBN, or enter it by hand. It is added with this file.",

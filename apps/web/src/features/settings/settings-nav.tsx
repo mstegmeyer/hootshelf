@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useMatch } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +13,10 @@ export function SettingsNav({ variant }: { variant: "sidebar" | "list" }) {
   const isAdmin = session?.user.role === "admin";
   const id = useId();
   const isList = variant === "list";
+  // The e-book import is a part of "Import & export" without an entry here.
+  const isEbookImport = Boolean(
+    useMatch({ from: "/_app/settings/import-ebooks", shouldThrow: false }),
+  );
 
   return (
     <nav aria-label={t("title")} className="flex flex-col gap-5">
@@ -69,6 +73,11 @@ export function SettingsNav({ variant }: { variant: "sidebar" | "list" }) {
                   <li key={key}>
                     <Link
                       to={to}
+                      {...(isEbookImport &&
+                        key === "importExport" && {
+                          "aria-current": "page",
+                          "data-status": "active",
+                        })}
                       className="flex h-10 items-center gap-3 rounded-lg px-3 font-medium text-ink-nav text-sm no-underline hover:bg-accent-tint/60 hover:text-ink-nav data-[status=active]:bg-accent-tint data-[status=active]:font-semibold data-[status=active]:text-accent-hover"
                     >
                       <Icon aria-hidden size={18} strokeWidth={1.75} />

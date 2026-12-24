@@ -35,10 +35,6 @@ export default {
       title: "Buchkataloge",
       description: "Woher die Angaben zu Büchern kommen",
     },
-    importEbooks: {
-      title: "E-Books importieren",
-      description: "Aus dem Importordner des Servers",
-    },
   },
   sharing: {
     subtitle: "Was Personen ohne Konto öffnen können",
