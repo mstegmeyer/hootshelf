@@ -18,7 +18,7 @@ export function BookMarks({ bookId }: { bookId: string }) {
     <Section title={t("yours")}>
       <Rows>
         <View style={styles.row}>
-          <View style={styles.rowText}>
+          <View style={styles.rowBeside}>
             <Text style={styles.rowTitle}>
               {t("count", { count, formatted: number(count) })}
             </Text>
