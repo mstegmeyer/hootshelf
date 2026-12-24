@@ -485,12 +485,13 @@ export const readingPosition = sqliteTable(
   ],
 );
 
-/**
- * A bookmark in a book. Its owner's alone: phones get their own through the
- * marks routes, never through sync.
- */
 export const markKinds = ["bookmark", "highlight"] as const;
 
+/**
+ * A bookmark or highlight in a book. Its owner's, but for a highlight they
+ * share with the household; phones get them through the marks routes, never
+ * through sync.
+ */
 export const mark = sqliteTable(
   "mark",
   {
