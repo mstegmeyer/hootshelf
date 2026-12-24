@@ -64,9 +64,13 @@ test("bookmarking a page in the browser and finding it again", async ({
     page.getByRole("button", { name: "Bookmark this page" }),
   ).toBeVisible();
 
-  // From a later chapter back to it, and back again.
-  await page.getByRole("button", { name: "Contents" }).click();
-  await page.getByRole("button", { name: /The Ferry/ }).click();
+  // From another chapter back to it.
+  // The reader ignores a jump while it is still turning the page.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Contents" }).click();
+    await page.getByRole("button", { name: /Arrivals/ }).click();
+    await expect(progress(page)).toHaveText("Page 1 of 120", { timeout: 1000 });
+  }).toPass();
   await expect(
     page.getByRole("button", { name: /^Back to page/ }),
   ).toBeVisible();
