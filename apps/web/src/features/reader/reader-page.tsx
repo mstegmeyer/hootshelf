@@ -1,6 +1,8 @@
 import {
   type Chapter,
   chapterAtFraction,
+  isOnPage,
+  markPlace,
   pageAt,
   pageQuote,
   percentAt,
@@ -30,7 +32,7 @@ import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
 import { MarkList } from "../marks/mark-list";
-import { isOnPage, type Mark, markPlace } from "../marks/marks";
+import type { Mark } from "../marks/marks";
 import { NoteDialog } from "../marks/note-dialog";
 import { marksQuery } from "../marks/queries";
 import { useMarkActions } from "../marks/use-mark-actions";

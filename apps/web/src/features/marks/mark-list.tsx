@@ -1,4 +1,4 @@
-import { clock, excerpt, pageAt } from "@hootshelf/core";
+import { clock, excerpt, markPlace, pageAt, sortMarks } from "@hootshelf/core";
 import { MoreHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -7,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { type Mark, markPlace, sortMarks } from "./marks";
+import type { Mark } from "./marks";
 
 type Props = {
   marks: readonly Mark[];

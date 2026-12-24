@@ -71,9 +71,13 @@ export {
   type EpubPlace,
   excerpt,
   findQuote,
+  isOnPage,
   justMarkedMs,
   markLeadMs,
+  markPlace,
   maxMarkNote,
+  normalizeHref,
+  type PageText,
   pageQuote,
   pageQuoteLength,
   parseAudioPlace,
@@ -82,6 +86,7 @@ export {
   quoteAt,
   quoteOnPage,
   sameRecording,
+  sortMarks,
 } from "./marks.ts";
 export {
   type AddToMatchPlan,
