@@ -18,8 +18,6 @@ export default {
   nowhere: "Nada (una habitación o un lugar nuevo)",
   newPlace: "Lugar nuevo…",
   save: "Guardar",
-  showBooks_one: "Mostrar {{count}} libro",
-  showBooks_other: "Mostrar {{count}} libros",
   delete: "Eliminar ubicación",
   deleteTitle: "¿Eliminar {{name}}?",
   deleteText: "No hay nada guardado aquí. La ubicación se eliminará.",
@@ -45,6 +43,4 @@ export default {
   notFound: "No se encontró la ubicación.",
   empty:
     "Todavía no hay ubicaciones. Empieza por un lugar, como tu casa, y luego añade dentro habitaciones y estantes.",
-  noSelection:
-    "Selecciona una ubicación para cambiarle el nombre, moverla o eliminarla.",
 } satisfies Translation<"locations">;

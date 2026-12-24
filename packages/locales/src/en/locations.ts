@@ -15,8 +15,6 @@ const locations = {
   nowhere: "Nowhere (a new room or place)",
   newPlace: "New place…",
   save: "Save",
-  showBooks_one: "Show {{count}} book",
-  showBooks_other: "Show {{count}} books",
   delete: "Delete location",
   deleteTitle: "Delete {{name}}?",
   deleteText: "Nothing is stored in it. The location will be removed.",
@@ -42,7 +40,6 @@ const locations = {
   notFound: "The location could not be found.",
   empty:
     "No locations yet. Start with a place, such as your home, then add rooms and shelves inside it.",
-  noSelection: "Select a location to rename, move or delete it.",
 };
 
 export default locations;

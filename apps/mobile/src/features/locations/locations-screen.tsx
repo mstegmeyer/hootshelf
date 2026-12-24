@@ -15,6 +15,7 @@ import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox, Rows } from "../books/section.tsx";
+import { showPlaceInLibrary } from "../library/library-query.ts";
 import { callServer, errorCode } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
@@ -85,6 +86,7 @@ export function LocationsScreen() {
   );
 }
 
+/** A row opens the place's books; everything else is in its "…" menu. */
 function LocationRow({
   node,
   check,
@@ -101,28 +103,25 @@ function LocationRow({
   const { t } = useTranslation(["locations", "shelf-check"]);
   const format = useFormat();
   const depth = node.path.length - 1;
-  const name = (
-    <Text style={[styles.name, depth === 0 && styles.top]} numberOfLines={1}>
-      {node.name}
-    </Text>
-  );
   const progress =
     check &&
     (check.total > 0
       ? t("shelf-check:open", check)
       : t("shelf-check:continue"));
-  const nameCell = [styles.nameCell, { paddingLeft: 14 + depth * 20 }];
-  return (
-    <View style={[styles.row, !first && styles.line]}>
-      {check ? (
-        <Pressable
-          accessibilityRole="button"
-          // Otherwise iOS reads out the symbol's own name in between.
-          accessibilityLabel={`${node.name}, ${progress}`}
-          onPress={() => openCheck(node.id)}
-          style={nameCell}
+  // Otherwise iOS reads out the symbol's own name in between.
+  const label = [node.name, t("bookCount", { count: node.bookCount }), progress]
+    .filter(Boolean)
+    .join(", ");
+  const content = (
+    <>
+      <View style={[styles.nameCell, { paddingLeft: 14 + depth * 20 }]}>
+        <Text
+          style={[styles.name, depth === 0 && styles.top]}
+          numberOfLines={1}
         >
-          {name}
+          {node.name}
+        </Text>
+        {progress && (
           <View style={styles.check}>
             <PlatformSymbol
               name="barcode.viewfinder"
@@ -131,11 +130,30 @@ function LocationRow({
             />
             <Text style={styles.checkText}>{progress}</Text>
           </View>
+        )}
+      </View>
+      <Text style={styles.count}>{format.number(node.bookCount)}</Text>
+    </>
+  );
+  return (
+    <View style={[styles.row, !first && styles.line]}>
+      {node.bookCount > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={() => {
+            showPlaceInLibrary(node.id);
+            router.dismissTo("/");
+          }}
+          style={({ pressed }) => [styles.books, pressed && styles.pressed]}
+        >
+          {content}
         </Pressable>
       ) : (
-        <View style={nameCell}>{name}</View>
+        <View accessible accessibilityLabel={label} style={styles.books}>
+          {content}
+        </View>
       )}
-      <Text style={styles.count}>{format.number(node.bookCount)}</Text>
       <MoreButton label={t("menu", { name: node.name })} onPress={onMenu} />
     </View>
   );
@@ -260,6 +278,14 @@ const themedStyles = themed((colors) =>
       paddingVertical: 2,
     },
     line: { borderTopWidth: 1, borderTopColor: colors.border },
+    books: {
+      flex: 1,
+      alignSelf: "stretch",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    pressed: { opacity: 0.5 },
     nameCell: { flex: 1, gap: 1 },
     check: { flexDirection: "row", alignItems: "center", gap: 4 },
     checkText: {

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
@@ -11,29 +11,53 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
-  DialogTrigger,
 } from "../../components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { Field, FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { invalidate } from "../../lib/query-keys";
-import { useRevealPanel } from "../../lib/use-reveal-panel";
-import { coverColor } from "../books/book-cover";
 import { AddLocationDialog } from "./add-location-dialog";
 import { useLocationErrorMessage } from "./location-error-message";
 import { LocationSelect } from "./location-select";
-import { formatPath, type LocationNode, locationsQuery } from "./queries";
+import { type LocationNode, locationsQuery } from "./queries";
+
+const menuButtonId = (locationId: string) => `location-menu-${locationId}`;
+
+/** What a row needs to show a place that was just added. */
+type Added = {
+  onAdded: (id: string) => void;
+  /** The new place's menu button, once, for the closing dialog's focus. */
+  takeAddedFocus: () => HTMLElement | null;
+};
 
 export function LocationsPage() {
   const { t } = useTranslation("locations");
   useDocumentTitle(t("title"));
   const query = useQuery(locationsQuery);
   const locations = query.data;
-  const [selectedId, setSelectedId] = useState<string>();
-  const selected = locations?.find((node) => node.id === selectedId);
-  const panel = useRevealPanel(selectedId);
+  const [addedId, setAddedId] = useState<string>();
+  const focusNext = useRef<string | undefined>(undefined);
+  // The dialog that added a place gives its focus to the new row's menu,
+  // which also scrolls the row into view wherever it lands in the tree.
+  const added: Added = {
+    onAdded: (id) => {
+      focusNext.current = id;
+      setAddedId(id);
+    },
+    takeAddedFocus: () => {
+      const id = focusNext.current;
+      focusNext.current = undefined;
+      return id ? document.getElementById(menuButtonId(id)) : null;
+    },
+  };
 
   return (
     <>
@@ -43,7 +67,8 @@ export function LocationsPage() {
         actions={
           <AddLocationDialog
             trigger={<Button>{t("add")}</Button>}
-            onCreated={setSelectedId}
+            onCreated={added.onAdded}
+            closeFocus={added.takeAddedFocus}
           />
         }
       />
@@ -52,104 +77,193 @@ export function LocationsPage() {
       )}
       {locations?.length === 0 && <EmptyState>{t("empty")}</EmptyState>}
       {locations && locations.length > 0 && (
-        <div className="flex flex-wrap items-start gap-8">
-          <ul
-            aria-label={t("title")}
-            className="min-w-0 flex-[999_1_480px] overflow-hidden rounded-xl border border-border bg-surface"
-          >
-            {locations.map((node) => (
-              <TreeRow
-                key={node.id}
-                node={node}
-                hasChildren={locations.some((n) => n.parentId === node.id)}
-                selected={node.id === selectedId}
-                onSelect={() => setSelectedId(node.id)}
-              />
-            ))}
-          </ul>
-          <section
-            ref={panel}
-            aria-label={selected?.name}
-            className="flex min-w-0 flex-[1_1_340px] flex-col gap-4 rounded-xl border border-border bg-surface p-5"
-          >
-            {selected ? (
-              <LocationPanel
-                key={selected.id}
-                node={selected}
-                childCount={
-                  locations.filter((n) => n.parentId === selected.id).length
-                }
-                onSelect={setSelectedId}
-              />
-            ) : (
-              <p className="text-ink-muted text-sm">{t("noSelection")}</p>
-            )}
-          </section>
-        </div>
+        <ul
+          aria-label={t("title")}
+          className="overflow-hidden rounded-xl border border-border bg-surface"
+        >
+          {locations.map((node) => (
+            <TreeRow
+              key={node.id}
+              node={node}
+              childCount={
+                locations.filter((n) => n.parentId === node.id).length
+              }
+              justAdded={node.id === addedId}
+              added={added}
+            />
+          ))}
+        </ul>
       )}
     </>
   );
 }
 
+/** A place: the row opens its books, the menu at its end edits it. */
 function TreeRow({
   node,
-  hasChildren,
-  selected,
-  onSelect,
+  childCount,
+  justAdded,
+  added,
 }: {
   node: LocationNode;
-  hasChildren: boolean;
-  selected: boolean;
-  onSelect: () => void;
+  childCount: number;
+  justAdded: boolean;
+  added: Added;
 }) {
+  const { t } = useTranslation("locations");
   const depth = node.path.length - 1;
+  const layout = {
+    style: { paddingLeft: 16 + depth * 24 },
+    className: cn(
+      "flex h-11 min-w-0 flex-1 items-center gap-2 pr-2 text-ink text-sm",
+      depth === 0 && "font-semibold",
+    ),
+  };
+  const content = (
+    <>
+      {childCount > 0 ? (
+        <ChevronDown aria-hidden size={16} className="text-ink-muted" />
+      ) : (
+        <span aria-hidden className="w-4" />
+      )}
+      <span className="min-w-0 flex-1 truncate">{node.name}</span>
+      <span className="text-[13px] text-ink-muted tabular-nums">
+        {node.bookCount}
+      </span>
+    </>
+  );
   return (
-    <li className="border-border border-t first:border-t-0">
-      <button
-        type="button"
-        aria-pressed={selected}
-        onClick={onSelect}
-        style={{ paddingLeft: 16 + depth * 24 }}
-        className={cn(
-          "flex h-11 w-full cursor-pointer items-center gap-2 pr-4 text-left text-sm",
-          selected ? "bg-accent-tint" : "bg-surface hover:bg-ground",
-          (selected || depth === 0) && "font-semibold",
-        )}
-      >
-        {hasChildren ? (
-          <ChevronDown aria-hidden size={16} className="text-ink-muted" />
-        ) : (
-          <span aria-hidden className="w-4" />
-        )}
-        <span className="min-w-0 flex-1 truncate">{node.name}</span>
-        <span className="text-[13px] text-ink-muted tabular-nums">
-          {node.bookCount}
-        </span>
-      </button>
+    <li
+      className={cn(
+        "flex items-center border-border border-t pr-1 first:border-t-0",
+        justAdded && "animate-added",
+      )}
+    >
+      {node.bookCount > 0 ? (
+        <Link
+          to="/library"
+          search={{ location: node.id }}
+          aria-label={`${node.name}, ${t("bookCount", { count: node.bookCount })}`}
+          {...layout}
+          className={cn(
+            layout.className,
+            "no-underline hover:bg-ground hover:text-ink",
+          )}
+        >
+          {content}
+        </Link>
+      ) : (
+        <div {...layout}>{content}</div>
+      )}
+      <LocationMenu node={node} childCount={childCount} added={added} />
     </li>
   );
 }
 
-function LocationPanel({
+function LocationMenu({
   node,
   childCount,
-  onSelect,
+  added,
 }: {
   node: LocationNode;
   childCount: number;
-  onSelect: (id: string | undefined) => void;
+  added: Added;
 }) {
-  const { t } = useTranslation(["locations", "common"]);
+  const { t } = useTranslation("locations");
   const queryClient = useQueryClient();
-  const errorMessage = useLocationErrorMessage();
-  const [parentId, setParentId] = useState(node.parentId ?? "");
-
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState<"edit" | "add" | "move" | "delete">();
+  const dialog = {
+    node,
+    onClose: () => setOpen(undefined),
+    returnFocus: () => trigger.current,
+  };
   const refresh = () => invalidate(queryClient, "locations");
 
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          ref={trigger}
+          id={menuButtonId(node.id)}
+          aria-label={t("menu", { name: node.name })}
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-10"
+        >
+          <MoreHorizontal aria-hidden size={18} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => setOpen("edit")}>
+            {t("edit")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setOpen("add")}>
+            {t("addInside")}
+          </DropdownMenuItem>
+          {node.bookCount > 0 && (
+            <DropdownMenuItem onSelect={() => setOpen("move")}>
+              {t("moveBooks")}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            className="text-danger data-[highlighted]:text-danger"
+            onSelect={() => setOpen("delete")}
+          >
+            {t("delete")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {open === "edit" && <EditLocationDialog {...dialog} onSaved={refresh} />}
+      {open === "add" && (
+        <AddLocationDialog
+          parent={node}
+          open
+          onOpenChange={dialog.onClose}
+          onCreated={added.onAdded}
+          returnFocus={dialog.returnFocus}
+          closeFocus={added.takeAddedFocus}
+        />
+      )}
+      {open === "move" && (
+        <MoveBooksDialog
+          {...dialog}
+          hasChildren={childCount > 0}
+          onMoved={refresh}
+        />
+      )}
+      {open === "delete" && (
+        <DeleteLocationDialog
+          {...dialog}
+          childCount={childCount}
+          onDeleted={refresh}
+        />
+      )}
+    </>
+  );
+}
+
+type RowDialogProps = {
+  node: LocationNode;
+  onClose: () => void;
+  returnFocus: () => HTMLElement | null;
+};
+
+/** Renames the location or puts it inside another one. */
+function EditLocationDialog({
+  node,
+  onClose,
+  returnFocus,
+  onSaved,
+}: RowDialogProps & { onSaved: () => Promise<unknown> }) {
+  const { t } = useTranslation(["locations", "common"]);
+  const errorMessage = useLocationErrorMessage();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const [parentId, setParentId] = useState(node.parentId ?? "");
   const save = useMutation({
     mutationFn: (json: { name: string; parentId: string | null }) =>
       unwrap(api.locations[":id"].$patch({ param: { id: node.id }, json })),
-    onSuccess: refresh,
+    onSuccess: async () => {
+      await onSaved();
+      onClose();
+    },
   });
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -159,81 +273,42 @@ function LocationPanel({
     });
   };
 
-  const error = save.error;
-
   return (
-    <>
-      <div className="flex flex-col gap-1">
-        {node.path.length > 1 && (
-          <span className="text-[13px] text-ink-muted leading-[18px]">
-            {formatPath(node.path.slice(0, -1))}
-          </span>
-        )}
-        <h2
-          tabIndex={-1}
-          className="font-semibold font-serif text-[22px] leading-7"
-        >
-          {node.name}
-        </h2>
-      </div>
-      {node.bookCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Spines id={node.id} count={node.bookCount} />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Link
-              to="/library"
-              search={{ location: node.id }}
-              className="font-semibold text-sm no-underline"
-            >
-              {t("showBooks", { count: node.bookCount })}
-            </Link>
-            <MoveBooksDialog
-              node={node}
-              hasChildren={childCount > 0}
-              onMoved={refresh}
-            />
-          </div>
-        </div>
-      )}
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field
-          label={t("name")}
-          name="name"
-          defaultValue={node.name}
-          autoComplete="off"
-          maxLength={100}
-          required
-        />
-        <LocationSelect
-          label={t("inside")}
-          noneLabel={t("topLevel")}
-          exclude={node.id}
-          value={parentId}
-          onChange={(event) => setParentId(event.target.value)}
-        />
-        <FormError>{error && errorMessage(error)}</FormError>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={save.isPending}>
-            {t("save")}
-          </Button>
-          <AddLocationDialog
-            parent={node}
-            trigger={<Button variant="secondary">{t("addInside")}</Button>}
-            onCreated={onSelect}
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent
+        title={t("editTitle", { name: node.name })}
+        initialFocus={nameRef}
+        returnFocus={returnFocus}
+      >
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <Field
+            label={t("name")}
+            name="name"
+            defaultValue={node.name}
+            autoComplete="off"
+            maxLength={100}
+            ref={nameRef}
+            required
           />
-        </div>
-      </form>
-      <div className="flex flex-col gap-0.5 border-border border-t pt-3">
-        <DeleteLocationDialog
-          node={node}
-          childCount={childCount}
-          onDeleted={async () => {
-            onSelect(undefined);
-            await refresh();
-          }}
-        />
-      </div>
-    </>
+          <LocationSelect
+            label={t("inside")}
+            noneLabel={t("topLevel")}
+            exclude={node.id}
+            value={parentId}
+            onChange={(event) => setParentId(event.target.value)}
+          />
+          <FormError>{save.error && errorMessage(save.error)}</FormError>
+          <DialogFooter>
+            <Button type="submit" disabled={save.isPending}>
+              {t("save")}
+            </Button>
+            <DialogClose asChild>
+              <Button variant="secondary">{t("common:form.cancel")}</Button>
+            </DialogClose>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -243,15 +318,15 @@ function LocationPanel({
  */
 function DeleteLocationDialog({
   node,
+  onClose,
+  returnFocus,
   childCount,
   onDeleted,
-}: {
-  node: LocationNode;
+}: RowDialogProps & {
   childCount: number;
-  onDeleted: () => Promise<void>;
+  onDeleted: () => Promise<unknown>;
 }) {
   const { t } = useTranslation(["locations", "common"]);
-  const [open, setOpen] = useState(false);
   const [target, setTarget] = useState(node.parentId ?? "");
   const targetRef = useRef<HTMLSelectElement>(null);
   const errorMessage = useLocationErrorMessage();
@@ -266,7 +341,7 @@ function DeleteLocationDialog({
         }),
       ),
     onSuccess: async () => {
-      setOpen(false);
+      onClose();
       toast({ message: t("deleted", { name: node.name }) });
       await onDeleted();
     },
@@ -282,22 +357,11 @@ function DeleteLocationDialog({
         : locations;
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        setTarget(node.parentId ?? "");
-        remove.reset();
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="danger" className="self-start">
-          {t("delete")}
-        </Button>
-      </DialogTrigger>
+    <Dialog open onOpenChange={onClose}>
       <DialogContent
         title={t("deleteTitle", { name: node.name })}
         initialFocus={holds ? targetRef : undefined}
+        returnFocus={returnFocus}
       >
         {holds ? (
           <LocationSelect
@@ -332,15 +396,15 @@ function DeleteLocationDialog({
 /** Moves every book standing in the location to another one in one step. */
 function MoveBooksDialog({
   node,
+  onClose,
+  returnFocus,
   hasChildren,
   onMoved,
-}: {
-  node: LocationNode;
+}: RowDialogProps & {
   hasChildren: boolean;
   onMoved: () => Promise<unknown>;
 }) {
   const { t } = useTranslation(["locations", "common"]);
-  const [open, setOpen] = useState(false);
   const [target, setTarget] = useState(node.parentId ?? "");
   const targetRef = useRef<HTMLSelectElement>(null);
   const errorMessage = useLocationErrorMessage();
@@ -354,27 +418,18 @@ function MoveBooksDialog({
         }),
       ),
     onSuccess: async ({ moved }) => {
-      setOpen(false);
+      onClose();
       toast({ message: t("booksMoved", { count: moved }) });
       await onMoved();
     },
   });
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        setTarget(node.parentId ?? "");
-        move.reset();
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="secondary">{t("moveBooks")}</Button>
-      </DialogTrigger>
+    <Dialog open onOpenChange={onClose}>
       <DialogContent
         title={t("moveBooksTitle", { name: node.name })}
         initialFocus={targetRef}
+        returnFocus={returnFocus}
       >
         <form
           className="flex flex-col gap-4"
@@ -408,25 +463,5 @@ function MoveBooksDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** A few book spines as a picture of what stands here. */
-function Spines({ id, count }: { id: string; count: number }) {
-  return (
-    <div aria-hidden className="flex items-end gap-[3px]">
-      {Array.from({ length: Math.min(count, 7) }, (_, i) => (
-        <span
-          // biome-ignore lint/suspicious/noArrayIndexKey: the spines never reorder
-          key={i}
-          className="w-3.5 rounded-[2px]"
-          style={{
-            height: 40 + ((i * 5) % 9),
-            width: 12 + ((i * 7) % 9),
-            background: coverColor(`${id}${i}`),
-          }}
-        />
-      ))}
-    </div>
   );
 }

@@ -23,13 +23,24 @@ export function AddLocationDialog({
   parent,
   trigger,
   onCreated,
+  open: controlledOpen,
+  onOpenChange,
+  returnFocus,
+  closeFocus,
 }: {
   parent?: LocationNode;
-  trigger: ReactNode;
-  onCreated: (id: string) => void;
+  trigger?: ReactNode;
+  onCreated?: (id: string) => void;
+  /** For a dialog opened from a menu, which has no trigger of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  returnFocus?: () => HTMLElement | null;
+  closeFocus?: () => HTMLElement | null;
 }) {
   const { t } = useTranslation(["locations", "common"]);
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [parentId, setParentId] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
@@ -47,7 +58,7 @@ export function AddLocationDialog({
         queryKey: queryKeys.locations.all,
       });
       setOpen(false);
-      onCreated(created.id);
+      onCreated?.(created.id);
     },
   });
 
@@ -68,12 +79,14 @@ export function AddLocationDialog({
         create.reset();
       }}
     >
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
         title={
           parent ? t("addInsideTitle", { name: parent.name }) : t("addTitle")
         }
         initialFocus={nameRef}
+        returnFocus={returnFocus}
+        closeFocus={closeFocus}
       >
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field

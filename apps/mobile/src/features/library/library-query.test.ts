@@ -9,8 +9,12 @@ vi.mock("../session/session.ts", () => ({
   },
 }));
 
-const { changeLibraryQuery, getLibraryQuery, subscribeLibraryQuery } =
-  await import("./library-query.ts");
+const {
+  changeLibraryQuery,
+  getLibraryQuery,
+  showPlaceInLibrary,
+  subscribeLibraryQuery,
+} = await import("./library-query.ts");
 
 beforeEach(() => {
   changeLibraryQuery({ q: "harry", genre: "fantasy", sort: "title" });
@@ -28,4 +32,9 @@ test("a session reset tells the listeners", () => {
   for (const reset of resets) reset();
   unsubscribe();
   expect(heard).toBe(1);
+});
+
+test("showing a place drops the search, filters and sort", () => {
+  showPlaceInLibrary("shelf");
+  expect(getLibraryQuery()).toEqual({ locationId: "shelf" });
 });

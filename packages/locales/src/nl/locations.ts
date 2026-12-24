@@ -17,8 +17,6 @@ export default {
   nowhere: "Nergens (een nieuwe kamer of plek)",
   newPlace: "Nieuwe plek…",
   save: "Opslaan",
-  showBooks_one: "{{count}} boek tonen",
-  showBooks_other: "{{count}} boeken tonen",
   delete: "Locatie verwijderen",
   deleteTitle: "{{name}} verwijderen?",
   deleteText: "Hier staat niets. De locatie wordt verwijderd.",
@@ -44,6 +42,4 @@ export default {
   notFound: "De locatie is niet gevonden.",
   empty:
     "Nog geen locaties. Begin met een plek, zoals je huis, en voeg daar kamers en planken aan toe.",
-  noSelection:
-    "Selecteer een locatie om de naam te wijzigen of om de locatie te verplaatsen of te verwijderen.",
 } satisfies Translation<"locations">;
