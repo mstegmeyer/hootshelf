@@ -216,13 +216,19 @@ export function PlayerScreen() {
             .map((mark) => (mark.time ?? 0) - chapter.start)
             .filter((tick) => tick >= 0 && tick <= length)}
         />
-        {session.backTo !== null && (
-          <RowButton
-            label={t("marks:backToPlace")}
-            onPress={() => seekTo(session.backTo ?? 0)}
-          />
+        {/* Its room is kept free: the sheet is as high as its content, so a
+          button that came would move the bookmark button under the finger. */}
+        {bookmarks.offered && (
+          <View style={styles.offers}>
+            {session.backTo !== null && (
+              <RowButton
+                label={t("marks:backToPlace")}
+                onPress={() => seekTo(session.backTo ?? 0)}
+              />
+            )}
+            {bookmarks.notice && <RowButton {...bookmarks.notice} />}
+          </View>
         )}
-        {bookmarks.notice && <RowButton {...bookmarks.notice} />}
 
         <View style={styles.transport}>
           <IconButton
@@ -319,6 +325,15 @@ const themedStyles = themed((colors) =>
       lineHeight: 18,
       color: colors.inkMuted,
       fontVariant: ["tabular-nums"],
+    },
+    offers: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "center",
+      gap: 8,
+      minHeight: 44,
+      // The room stands in for part of the gap on both sides.
+      marginVertical: -8,
     },
     transport: { flexDirection: "row", alignItems: "center", gap: 28 },
     pills: {
