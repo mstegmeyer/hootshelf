@@ -2,6 +2,7 @@
 // scans are compared with the phone's copy. Only this phone knows a check,
 // which stays open until the person finishes it.
 
+import { groupBy } from "@hootshelf/queries";
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { coverUrls } from "./library.ts";
 import { listLocations, withDescendants } from "./locations.ts";
@@ -50,18 +51,24 @@ function booksFor(db: LocalDb, check: Check, scope: string[]) {
   ].map((row) => row.id);
   ids.push(...Object.values(check.same));
 
-  const identifiers = db
-    .select()
-    .from(bookIdentifier)
-    .where(inArray(bookIdentifier.bookId, ids))
-    .all();
-  const copies = db
-    .select()
-    .from(copy)
-    .where(inArray(copy.bookId, ids))
-    .orderBy(asc(copy.createdAt), asc(copy.id))
-    .all();
-  const loans = db
+  const identifiers = groupBy(
+    db
+      .select()
+      .from(bookIdentifier)
+      .where(inArray(bookIdentifier.bookId, ids))
+      .all(),
+    (i) => i.bookId,
+  );
+  const copies = groupBy(
+    db
+      .select()
+      .from(copy)
+      .where(inArray(copy.bookId, ids))
+      .orderBy(asc(copy.createdAt), asc(copy.id))
+      .all(),
+    (c) => c.bookId,
+  );
+  const openLoans = db
     .select({
       bookId: loan.bookId,
       copyId: loan.copyId,
@@ -73,6 +80,7 @@ function booksFor(db: LocalDb, check: Check, scope: string[]) {
     .innerJoin(contact, eq(contact.id, loan.contactId))
     .where(and(inArray(loan.bookId, ids), isNull(loan.endedOn)))
     .all();
+  const loans = groupBy(openLoans, (l) => l.bookId);
 
   return db
     .select({
@@ -86,22 +94,17 @@ function booksFor(db: LocalDb, check: Check, scope: string[]) {
     .orderBy(asc(book.foldedTitle), asc(book.id))
     .all()
     .map(({ coverPath, ...found }) => {
+      const bookLoans = loans.get(found.id) ?? [];
       const borrowedFrom =
-        loans.find(
-          (l) => l.direction === "borrowed" && l.bookId === found.id,
-        ) ?? null;
+        bookLoans.find((l) => l.direction === "borrowed") ?? null;
       return {
         ...found,
         thumbnailUrl: coverUrls(found.id, coverPath).thumbnailUrl,
-        isbns: identifiers
-          .filter((i) => i.bookId === found.id)
-          .map((i) => i.isbn13),
-        copies: copies
-          .filter((c) => c.bookId === found.id)
-          .map(({ id, locationId }) => {
-            const lentTo = loans.find((l) => l.copyId === id) ?? null;
-            return { id, locationId, lentTo, lent: lentTo !== null };
-          }),
+        isbns: (identifiers.get(found.id) ?? []).map((i) => i.isbn13),
+        copies: (copies.get(found.id) ?? []).map(({ id, locationId }) => {
+          const lentTo = bookLoans.find((l) => l.copyId === id) ?? null;
+          return { id, locationId, lentTo, lent: lentTo !== null };
+        }),
         borrowedFrom,
         borrowed: borrowedFrom !== null,
       };
