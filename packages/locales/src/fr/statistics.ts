@@ -2,7 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Statistiques",
-  subtitle: "Les lectures de {{name}} en {{year}}",
+  subtitle: "Lectures en {{year}} : {{name}}",
   subtitleHousehold: "Les lectures du foyer en {{year}}",
   whose: "Lectures affichées",
   household: "Foyer",
@@ -36,8 +36,8 @@ export default {
     books: "Livres",
     pages: "Pages",
     month: "Mois",
-    viewAsTable: "Voir en tableau",
-    viewAsChart: "Voir en graphique",
+    viewAsTable: "Voir le tableau",
+    viewAsChart: "Voir le graphique",
     monthBooks_one: "{{month}} : {{count}} livre",
     monthBooks_other: "{{month}} : {{count}} livres",
   },

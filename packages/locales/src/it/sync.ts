@@ -63,12 +63,11 @@ export default {
     },
     reasons: {
       copy_lent: "Nel frattempo qualcun altro ha prestato questa copia.",
-      due_before_start:
-        "La data di restituzione precede l’inizio del prestito.",
+      due_before_start: "La scadenza precede l’inizio del prestito.",
       removeLent_one:
-        "Una copia di questo libro è stata prestata. Potrai rimuovere il libro dopo la restituzione.",
+        "Una copia di questo libro è in prestito. Potrai rimuovere il libro dopo la restituzione.",
       removeLent_other:
-        "Una copia di uno di questi libri è stata prestata. Potrai rimuovere i libri dopo la restituzione.",
+        "Una copia di uno di questi libri è in prestito. Potrai rimuovere i libri dopo la restituzione.",
       demo_locked: "Gli account demo non si possono modificare.",
       depends_on_refused: "Dipendeva da una modifica che non è stata inviata.",
       reading_changed:

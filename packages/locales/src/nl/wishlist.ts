@@ -70,7 +70,7 @@ export default {
     previewTitle: "Een verlanglijst",
     short: "Boeken die {{name}} graag wil hebben.",
     intro:
-      "Boeken die {{name}} graag wil hebben. Wil je er een cadeau geven? Kies eerst “Deze geef ik”, zodat niemand anders het ook koopt. Koop het daarna waar je wilt. {{name}} ziet niet welke boeken je kiest.",
+      "Boeken die {{name}} graag wil hebben. Wil je er één cadeau geven? Kies eerst “Deze geef ik”, zodat niemand anders het ook koopt. Koop het daarna waar je wilt. {{name}} ziet niet welke boeken je kiest.",
     buyNote:
       "“Dit boek kopen” opent een webpagina met links naar meerdere boekwinkels. Bij een aantal daarvan krijgt de ontwikkelaar commissie over je aankoop.",
     own: "Dit is je eigen verlanglijst, zoals anderen die zien. Wat gereserveerd is, blijft voor jou verborgen.",

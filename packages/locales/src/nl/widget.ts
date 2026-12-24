@@ -5,7 +5,7 @@ export default {
   wideName: "Nu aan het lezen, breed",
   description: "De boeken die je leest of beluistert.",
   signedOut: "Log in bij Hootshelf om te zien wat je aan het lezen bent.",
-  empty: "Je bent nergens in bezig. Begin een boek in Hootshelf.",
+  empty: "Je bent nergens in bezig. Begin aan een boek in Hootshelf.",
   pageOf: "Pagina {{page}} van {{total}}",
   page: "Pagina {{page}}",
   left: "Nog {{time}}",

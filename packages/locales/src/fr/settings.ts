@@ -48,7 +48,7 @@ export default {
     wishlistsLabel:
       "Autoriser les personnes sans compte à ouvrir les listes d’envies",
     wishlistsNote:
-      "Chaque membre du foyer peut alors envoyer un lien vers sa liste d’envies. Pour cela, le serveur doit être accessible en dehors de chez vous.",
+      "Chaque membre du foyer peut alors envoyer un lien vers sa liste d’envies. Pour cela, le serveur doit être accessible depuis Internet.",
     wishlistsOff:
       "Tant que cette option est désactivée, les liens déjà envoyés ne fonctionnent plus et « Partager la liste d’envies » propose la liste sous forme de texte. Si vous la réactivez, les mêmes liens fonctionnent à nouveau. Au sein du foyer, les listes d’envies restent toujours visibles.",
   },

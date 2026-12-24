@@ -13,7 +13,7 @@ export default {
   menu: "Meer voor {{name}}",
   name: "Naam",
   inside: "Onderdeel van",
-  topLevel: "Niets, het is een eigen plek",
+  topLevel: "Niets, het is een plek op zich",
   nowhere: "Nergens (een nieuwe kamer of plek)",
   newPlace: "Nieuwe plek…",
   save: "Opslaan",

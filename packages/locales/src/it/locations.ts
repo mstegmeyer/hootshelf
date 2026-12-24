@@ -13,7 +13,7 @@ export default {
   menu: "Altre azioni per {{name}}",
   name: "Nome",
   inside: "Si trova in",
-  topLevel: "Nessuno, è un luogo a sé",
+  topLevel: "Nessun altro luogo",
   nowhere: "Nessuno (nuova stanza o nuovo luogo)",
   newPlace: "Nuovo luogo…",
   save: "Salva",

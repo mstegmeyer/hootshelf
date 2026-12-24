@@ -12,7 +12,7 @@ export default {
     },
     places: {
       title: "Crea le tue stanze e i tuoi scaffali",
-      text: "Così chiunque può trovare dove sta un libro.",
+      text: "Così tutti sanno dove trovare un libro.",
     },
     books: {
       title: "Aggiungi i tuoi primi libri",

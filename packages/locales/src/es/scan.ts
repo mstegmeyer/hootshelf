@@ -18,12 +18,12 @@ export default {
   added_other: "{{count}} libros añadidos en esta sesión",
   done: "Listo",
   denied:
-    "Hootshelf no tiene acceso a la cámara. Para escanear, permítelo en la app Ajustes de iOS.",
+    "Hootshelf no tiene acceso a la cámara. Para escanear, permítelo en los ajustes del sistema.",
   deniedAndroid:
     "Hootshelf no tiene acceso a la cámara. Para escanear, permite que Hootshelf la use.",
   allowCamera: "Permitir cámara",
   unavailable: "Este dispositivo no tiene cámara para escanear.",
-  openSettings: "Abrir Ajustes",
+  openSettings: "Abrir ajustes",
   offline: {
     isbn: "ISBN {{isbn}}",
     unknown:

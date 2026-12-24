@@ -2,7 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   bookmarkPage: "Bladwijzer bij deze pagina zetten",
-  bookmarkMoment: "Bladwijzer op dit moment zetten",
+  bookmarkMoment: "Bladwijzer bij dit moment zetten",
   removeBookmark: "Bladwijzer verwijderen",
   pageBookmarked: "Deze pagina heeft een bladwijzer",
   added: "Bladwijzer toegevoegd",
@@ -11,7 +11,7 @@ export default {
   addNote: "Notitie toevoegen",
   editNote: "Notitie bewerken",
   note: "Notitie",
-  done: "Gereed",
+  done: "Klaar",
   yourNote: "Je notitie",
   remove: "Verwijderen",
   bookmarks: "Bladwijzers",

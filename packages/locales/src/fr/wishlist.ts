@@ -2,7 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   share: "Partager la liste d’envies",
-  heading: "Liste d’envies de {{name}}",
+  heading: "Liste d’envies : {{name}}",
   dialog: {
     lead: "Toute personne qui a le lien voit votre liste d’envies sans se connecter : couvertures, titres, auteurs, votre nom et un lien pour acheter chaque livre.",
     leadNoBuy:
@@ -19,9 +19,9 @@ export default {
     create: "Créer un lien",
     createFailed: "Le lien n’a pas pu être créé. Réessayez.",
     copyLink: "Copier le lien",
-    copyText: "Copier en texte",
+    copyText: "Copier la liste",
     sendLink: "Envoyer le lien",
-    sendText: "Envoyer en texte",
+    sendText: "Envoyer la liste",
     message: "Ma liste d’envies : {{url}}",
     linkCopied: "Lien copié",
     textCopied: "Liste d’envies copiée",

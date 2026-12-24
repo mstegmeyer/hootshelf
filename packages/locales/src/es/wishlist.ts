@@ -8,11 +8,11 @@ export default {
     leadNoBuy:
       "Cualquier persona con el enlace ve tu lista de deseos sin iniciar sesión: portadas, títulos, autores y tu nombre.",
     surprise:
-      "Con él, otras personas pueden reservar un libro para que nadie lo compre dos veces. A ti no se te muestra cuál. Por eso, no abras el enlace: tu navegador podría mostrar lo que está reservado.",
+      "Quien abra el enlace puede reservar un libro para que no se compre dos veces. A ti no se te muestra cuál. Por eso, no lo abras tú: tu navegador podría mostrar lo que está reservado.",
     reachCopy:
-      "Desde fuera de tu casa, el enlace solo se puede abrir si se puede acceder a tu Hootshelf desde internet. Si no, copia la lista como texto.",
+      "Desde fuera de tu casa, el enlace solo funciona si tu Hootshelf es accesible desde internet. Si no, copia la lista como texto.",
     reachSend:
-      "Desde fuera de tu casa, el enlace solo se puede abrir si se puede acceder a tu Hootshelf desde internet. Si no, envía la lista como texto.",
+      "Desde fuera de tu casa, el enlace solo funciona si tu Hootshelf es accesible desde internet. Si no, envía la lista como texto.",
     homeOnly:
       "Parece que esta dirección solo funciona en casa. No se puede abrir desde fuera de tu red.",
     linkLabel: "Enlace a tu lista de deseos",
@@ -84,7 +84,7 @@ export default {
     switchLabel: "Vista del hogar",
     activity: "Actividad",
     wishlists: "Listas de deseos",
-    hint: "Reserva un libro que vayas a regalar para que nadie lo compre dos veces. Nadie ve las reservas de su propia lista.",
+    hint: "Reserva el libro que vayas a regalar para que no se compre dos veces. Nadie ve las reservas de su propia lista.",
     count_one: "{{count}} libro",
     count_other: "{{count}} libros",
     empty: "Nadie más del hogar tiene libros en su lista de deseos.",

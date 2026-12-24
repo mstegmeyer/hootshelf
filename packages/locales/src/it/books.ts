@@ -214,7 +214,7 @@ export default {
     removeSubmit: "Rimuovi copia",
     removedCopy: "Copia rimossa",
     removedBook: "“{{title}}” rimosso dalla biblioteca",
-    removeLent: "Questa copia è stata prestata, quindi non si può rimuovere.",
+    removeLent: "Questa copia è in prestito, quindi non si può rimuovere.",
   },
   remove: {
     action: "Rimuovi dalla biblioteca…",
@@ -231,11 +231,11 @@ export default {
     audiobooks_one: "{{count}} audiolibro",
     audiobooks_other: "{{count}} audiolibri",
     history:
-      "Le cronologie di lettura restano: un libro che qualcuno ha letto o preso in prestito continua a comparirvi.",
+      "Le cronologie di lettura restano: un libro che qualcuno ha letto o preso in prestito ci resta.",
     submit: "Rimuovi",
-    lent: "“{{title}}” è stato prestato. Potrai rimuoverlo dopo la restituzione.",
+    lent: "“{{title}}” è in prestito. Potrai rimuoverlo dopo la restituzione.",
     lentUnknown:
-      "Una copia è stata prestata. Potrai rimuovere il libro dopo la restituzione.",
+      "Una copia è in prestito. Potrai rimuovere il libro dopo la restituzione.",
     done_one: "{{count}} libro rimosso dalla biblioteca.",
     done_other: "{{count}} libri rimossi dalla biblioteca.",
     stays:

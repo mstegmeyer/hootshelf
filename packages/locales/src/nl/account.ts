@@ -39,7 +39,7 @@ export default {
   playStore: "Google Play",
   readingImportTitle: "Leesgeschiedenis importeren",
   readingImportIntro:
-    "Neem boeken, datums, beoordelingen en notities over uit een csv-export van Goodreads of StoryGraph. Er komen alleen leesvermeldingen bij voor jouw account.",
+    "Neem boeken, datums, beoordelingen en notities over uit een csv-export van Goodreads of StoryGraph. De leesgeschiedenis wordt alleen aan jouw account toegevoegd.",
   readingImportAction: "Leesgeschiedenis importeren",
   opdsTitle: "E-readers",
   ereadersIntro:
@@ -60,7 +60,7 @@ export default {
     "Maak eerst een nieuw app-wachtwoord aan. Met oudere kun je niet synchroniseren.",
   syncMenuEntry: "Voortgangssynchronisatie",
   syncStep1:
-    "Open een boek dat je uit Hootshelf hebt gedownload en kies <b>Voortgangssynchronisatie</b> op het tabblad met gereedschap.",
+    "Open een boek dat je uit Hootshelf hebt gedownload en kies <b>Voortgangssynchronisatie</b> op het tabblad met het gereedschapsicoon.",
   syncStep2: "<b>Aangepaste sync-server</b>: vul het sync-adres in.",
   syncStep3:
     "<b>Registreren / Log in</b>: {{email}}, app-wachtwoord en dan <b>Log in</b>, niet Registreren.",

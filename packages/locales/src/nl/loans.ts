@@ -97,7 +97,7 @@ export default {
   },
   edit: {
     title: "Uitlening bewerken",
-    startedOn: "Begonnen op",
+    startedOn: "Begindatum",
     endedOn: "Teruggebracht op",
     dueOn: "Uiterlijk terug",
     note: "Notitie",

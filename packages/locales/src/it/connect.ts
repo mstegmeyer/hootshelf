@@ -14,7 +14,7 @@ export default {
   checkAgain: "Controlla di nuovo",
   scanQr: "Scansiona codice QR",
   scanQrPrompt:
-    "Apri Hootshelf in un browser web e inquadra il codice QR. Si trova in “Impostazioni”, “App ed e-reader” o, su un server meno recente, nella pagina Account.",
+    "Apri Hootshelf in un browser web e inquadra il codice QR. Si trova in “Impostazioni” > “App ed e-reader” o, su un server meno recente, nella pagina “Account”.",
   scanQrCancel: "Annulla",
   scanQrDenied:
     "L’accesso alla fotocamera non è consentito. Consentilo in Impostazioni o digita l’indirizzo.",
@@ -23,7 +23,7 @@ export default {
   scanQrAllow: "Consenti fotocamera",
   scanQrSettings: "Apri Impostazioni",
   invalidLink:
-    "Questo non è un codice di connessione di Hootshelf. Usa il codice QR nell’app web, in “Impostazioni”, “App ed e-reader” o, su un server meno recente, nella pagina Account.",
+    "Questo non è un codice di connessione di Hootshelf. Usa il codice QR nell’app web, in “Impostazioni” > “App ed e-reader” o, su un server meno recente, nella pagina “Account”.",
   problems: {
     invalidAddress:
       "Inserisci l’indirizzo del tuo server, per esempio books.example.net.",

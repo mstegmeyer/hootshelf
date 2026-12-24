@@ -15,11 +15,11 @@ export default {
   bookList: "Libros",
   gridView: "Vista de cuadrícula",
   listView: "Vista de lista",
-  lentOutFilter: "Prestados",
+  lentOutFilter: "Prestado",
   clearFilter: "Quitar el filtro {{filter}}: {{value}}",
   location: {
-    label: "Lugar",
-    any: "Todos los lugares",
+    label: "Ubicación",
+    any: "Todas las ubicaciones",
     none: "Sin ubicación",
   },
   format: {

@@ -12,7 +12,7 @@ export default {
     notSent: "Sin enviar",
     notSentCount_one: "{{count}} cambio rechazado por el servidor",
     notSentCount_other: "{{count}} cambios rechazados por el servidor",
-    stuck: "No se logra enviar",
+    stuck: "Envío atascado",
     stuckCount_one: "El servidor falla una y otra vez con {{count}} cambio",
     stuckCount_other: "El servidor falla una y otra vez con {{count}} cambios",
     updateApp: "Actualiza la app",
@@ -28,7 +28,7 @@ export default {
       "El servidor rechazó estos cambios. Se quedan aquí hasta que los descartes.",
     empty: "No queda nada. Todos los cambios se enviaron o se descartaron.",
     stuck: {
-      title: "No se logra enviar",
+      title: "Envío atascado",
       intro:
         "El servidor falló varias veces con estos cambios. Los cambios posteriores esperan hasta que estos se envíen o los descartes.",
       reason: "El servidor falló {{count}} veces seguidas ({{code}}).",
@@ -48,7 +48,7 @@ export default {
       progress: "Página {{page}} alcanzada el {{date}}",
       finish: "Terminado el {{date}}",
       finishUndated: "Terminado, fecha desconocida",
-      reopen: "Deshecho: marcar como leído",
+      reopen: "Marca de leído quitada",
       review: "Valoración y nota",
       lend: "Prestado a {{name}} el {{date}}",
       return: "Préstamo con {{name}} marcado como devuelto el {{date}}",
@@ -105,7 +105,7 @@ export default {
     messageUnsentAndToAdd:
       "Esto quita de este dispositivo la biblioteca y los e-books descargados, junto con los cambios que no se han enviado ({{changes}}) y los libros de la lista “Por añadir” ({{toAdd}}). Se perderán.",
   },
-  expired: "Tu sesión ha caducado.",
+  expired: "Tu sesión ha expirado.",
   waitingMark: "Pendiente de enviar",
   loading: "Cargando tu biblioteca…",
   notLoaded:

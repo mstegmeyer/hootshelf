@@ -106,9 +106,9 @@ export default {
       repeated_other:
         "{{count}} boeken komen meer dan één keer in het bestand voor.",
       unreadable_one:
-        "Bij {{count}} vermelding kon een datum, aantal pagina’s of beoordeling niet worden gelezen.",
+        "Bij {{count}} item kon een datum, aantal pagina’s of beoordeling niet worden gelezen.",
       unreadable_other:
-        "Bij {{count}} vermeldingen kon een datum, aantal pagina’s of beoordeling niet worden gelezen.",
+        "Bij {{count}} items kon een datum, aantal pagina’s of beoordeling niet worden gelezen.",
     },
     hints: {
       repeated: "Zelfde boek als op regel {{line}} van het bestand",
@@ -128,13 +128,13 @@ export default {
       skip: "Overslaan",
     },
     actionLabel: "Wat moet er met {{title}} gebeuren",
-    start_one: "{{count}} vermelding importeren",
-    start_other: "{{count}} vermeldingen importeren",
+    start_one: "{{count}} item importeren",
+    start_other: "{{count}} items importeren",
     nothingChosen: "Niets gekozen om te importeren",
     importing: "Leesgeschiedenis wordt geïmporteerd…",
     discard: "Opnieuw beginnen",
     doneSummary:
-      "{{readings}} leesvermeldingen geïmporteerd ({{books}} nieuwe boeken toegevoegd, {{skipped}} overgeslagen).",
+      "{{readings}} items geïmporteerd ({{books}} nieuwe boeken toegevoegd, {{skipped}} overgeslagen).",
     toReading: "Naar Lezen",
     toStatistics: "Naar Statistieken",
   },

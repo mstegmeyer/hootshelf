@@ -68,7 +68,7 @@ export default {
   syncStep4:
     "Attiva <b>Mantieni automaticamente sincronizzati i documenti</b>, poi <b>Trasferisci ora i progressi da questo dispositivo</b>.",
   syncDone:
-    "Il libro compare poi in Lettura. Aprendolo risulta iniziato, all’ultima pagina risulta finito.",
+    "Il libro compare poi in “Lettura”. Quando lo apri risulta iniziato, all’ultima pagina finito.",
   appPasswordName: "Nome del dispositivo o dell’app",
   appPasswordPlaceholder: "ad es. KOReader",
   appPasswordCreate: "Crea",

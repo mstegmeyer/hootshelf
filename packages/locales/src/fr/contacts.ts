@@ -5,9 +5,9 @@ export default {
   explain:
     "Les personnes à qui vous prêtez ou empruntez des livres sont de simples noms. Elles n’ont pas besoin de compte.",
   none: "Personne pour l’instant.",
-  has: "Livres prêtés : {{count}}",
-  lentYou: "empruntés : {{count}}",
-  onlyLentYou: "Livres empruntés : {{count}}",
+  has: "A {{count}} de vos livres",
+  lentYou: "vous avez {{count}} de ses livres",
+  onlyLentYou: "Vous avez {{count}} de ses livres",
   noLoans: "Aucun prêt en cours",
   add: "Ajouter une personne",
   addSubmit: "Ajouter",

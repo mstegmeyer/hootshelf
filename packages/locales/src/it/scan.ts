@@ -4,7 +4,7 @@ export default {
   title: "Scansiona libri",
   close: "Chiudi lo scanner",
   torch: "Torcia",
-  hint: "Inquadra il codice a barre sul retro della copertina",
+  hint: "Inquadra il codice a barre sul retro del libro",
   notIsbn: "Questo codice a barre non è un ISBN.",
   prompt: "Scansiona il codice a barre di un libro per aggiungerlo.",
   invalid: "Questo codice a barre non è un ISBN valido.",

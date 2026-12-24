@@ -17,7 +17,7 @@ export default {
     },
     importExport: {
       title: "Import en export",
-      description: "Leesgeschiedenis, CSV-bestanden",
+      description: "Leesgeschiedenis, csv-bestanden",
     },
     users: {
       title: "Gebruikers",

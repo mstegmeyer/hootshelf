@@ -16,9 +16,10 @@ export default {
   remove: "Quitar",
   bookmarks: "Marcadores",
   empty: "Todavía no hay marcadores",
-  emptyReading: "Toca el marcador mientras lees para recordar una página.",
+  emptyReading:
+    "Toca el icono del marcador mientras lees para guardar una página.",
   emptyListening:
-    "Toca el marcador mientras escuchas para recordar un momento.",
+    "Toca el icono del marcador mientras escuchas para guardar un momento.",
   failed: "No se pudo guardar el marcador.",
   backToPlace: "Volver a donde estabas",
   earlier: "De un archivo anterior",

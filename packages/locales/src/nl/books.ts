@@ -222,7 +222,7 @@ export default {
     title_other: "{{count}} boeken uit de bibliotheek verwijderen?",
     summary_one: "Verwijdert {{count}} boek uit de bibliotheek.",
     summary_other: "Verwijdert {{count}} boeken uit de bibliotheek.",
-    with: "Wordt ook verwijderd: {{what}}.",
+    with: "Hiermee verwijder je ook: {{what}}.",
     copies_one: "{{count}} exemplaar",
     copies_other: "{{count}} exemplaren",
     ebooks_one: "{{count}} e-book",

@@ -115,7 +115,7 @@ export default {
     unit: "Registrar como",
     unitPage: "Página",
     unitTime: "Tiempo",
-    time: "Tiempo alcanzado",
+    time: "Voy por",
     sinceTime: "{{amount}} desde la última vez",
     since_one: "{{count}} página desde la última vez",
     since_other: "{{count}} páginas desde la última vez",
@@ -171,10 +171,10 @@ export default {
   upNext: "A continuación",
   want: {
     title: "Por leer",
-    total_one: "{{count}} libro a tu alcance",
-    total_other: "{{count}} libros a tu alcance",
+    total_one: "{{count}} libro a mano",
+    total_other: "{{count}} libros a mano",
     borrowed: "Tomado prestado",
-    empty: "Nada de tu lista está a tu alcance.",
+    empty: "No tienes a mano ningún libro de tu lista.",
   },
   wishlist: {
     title: "Lista de deseos",

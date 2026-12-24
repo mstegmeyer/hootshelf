@@ -49,7 +49,7 @@ export default {
   readAgain: "Opnieuw lezen",
   justLooking: "Alleen even kijken",
   more: "Meer",
-  finishBook: "Boek afronden",
+  finishBook: "Ik heb het uit",
   back: "Terug",
   previousPage: "Vorige pagina",
   nextPage: "Volgende pagina",

@@ -5,7 +5,7 @@ export default {
   summary: {
     lent_one: "{{count}} livre prêté",
     lent_other: "{{count}} livres prêtés",
-    borrowed: "{{count}} à rendre",
+    borrowed: "emprunts : {{count}}",
   },
   lendBook: "Prêter un livre",
   addBorrowed: "Ajouter un livre emprunté",
@@ -100,7 +100,7 @@ export default {
     save: "Enregistrer",
   },
   reminder: {
-    text: "Bonjour {{name}}, as-tu encore mon exemplaire de « {{title}} » ? Rien ne presse, j’aimerais juste le récupérer quand tu l’auras fini.",
+    text: "Salut {{name}}, as-tu toujours mon exemplaire de « {{title}} » ? Rien ne presse, j’aimerais juste le récupérer quand tu l’auras fini.",
     copied: "Rappel copié",
     copyFailed:
       "Le rappel n’a pas pu être copié. Le texte est sélectionné : copiez-le vous-même.",
@@ -115,11 +115,11 @@ export default {
   endBeforeStart: "Un prêt ne peut pas se terminer avant d’avoir commencé.",
   dueBeforeStart: "Le retour ne peut pas être prévu avant le début du prêt.",
   dueReminders: {
-    label: "Me rappeler les livres à rendre",
+    label: "Me rappeler les retours prévus",
     hint: "Une notification à 9 h le jour où un livre doit être rendu.",
     lent: "{{name}} doit vous rendre « {{title}} » aujourd’hui.",
     borrowed: "« {{title}} » est à rendre à {{name}} aujourd’hui.",
-    title: "Livre à rendre",
+    title: "Retour prévu",
     denied:
       "Les notifications sont désactivées pour Hootshelf. Autorisez-les dans les réglages du système.",
   },

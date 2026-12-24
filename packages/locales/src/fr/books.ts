@@ -52,7 +52,7 @@ export default {
     person: "Personne à qui vous l’avez emprunté",
     choosePerson: "Choisissez qui vous a prêté le livre.",
     readingList: "Seulement sur ma liste de lecture",
-    readingListShort: "Liste de lecture",
+    readingListShort: "Sur ma liste",
     readingListHint:
       "Il rejoint votre liste de lecture sous « À lire », sans entrer dans la bibliothèque.",
     submit: "Ajouter",
@@ -144,7 +144,7 @@ export default {
   },
   same: {
     title: "Même livre ?",
-    text: "Un livre avec ce titre et cet auteur est déjà connu sous un autre ISBN, par exemple dans une autre édition.",
+    text: "Un livre avec ce titre et cet auteur est déjà enregistré sous un autre ISBN, par exemple dans une autre édition.",
     textNoIsbn:
       "Un livre avec ce titre et cet auteur est déjà dans votre bibliothèque.",
     attach: "Ajouter à ce livre",
@@ -152,9 +152,9 @@ export default {
   },
   duplicate: {
     title: "Ce livre est déjà dans votre bibliothèque",
-    knownTitle: "Ce livre est déjà connu",
+    knownTitle: "Ce livre est déjà enregistré",
     noCopies:
-      "Ce livre est déjà connu, mais vous n’en avez pas encore d’exemplaire.",
+      "Ce livre est déjà enregistré, mais vous n’en avez pas encore d’exemplaire.",
     borrowedFrom: "Emprunté à {{name}} le {{date}}",
     reading: "Votre statut : {{status}}",
     readingUnchanged:
@@ -186,7 +186,7 @@ export default {
     add: "Ajouter un exemplaire",
     copy: "Exemplaire",
     formats: {
-      paperback: "Broché",
+      paperback: "Broché ou poche",
       hardcover: "Relié",
       other: "Autre",
     },
@@ -220,7 +220,7 @@ export default {
     title_other: "Retirer {{count}} livres de la bibliothèque ?",
     summary_one: "{{count}} livre sera retiré de la bibliothèque.",
     summary_other: "{{count}} livres seront retirés de la bibliothèque.",
-    with: "Cela concerne aussi : {{what}}.",
+    with: "Également retirés : {{what}}.",
     copies_one: "{{count}} exemplaire",
     copies_other: "{{count}} exemplaires",
     ebooks_one: "{{count}} e-book",

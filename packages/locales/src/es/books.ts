@@ -26,7 +26,7 @@ export default {
     coverFromPhotos: "Elegir de las fotos",
     coverFromCamera: "Tomar una foto",
     cameraDenied:
-      "Hootshelf no tiene acceso a la cámara. Permítelo en la app Ajustes de iOS.",
+      "Hootshelf no tiene acceso a la cámara. Permítelo en los ajustes del sistema.",
     cameraDeniedAndroid:
       "Hootshelf no tiene acceso a la cámara. Permite que Hootshelf la use.",
     isbnInvalid: "Uno de los ISBN no es válido. Revisa los dígitos.",
@@ -52,7 +52,7 @@ export default {
     person: "Persona que te lo prestó",
     choosePerson: "Elige quién te prestó el libro.",
     readingList: "Solo en mi lista de lectura",
-    readingListShort: "Solo lista",
+    readingListShort: "Solo en mi lista",
     readingListHint:
       "Va a tu lista de lectura, en “Por leer”, y queda fuera de la biblioteca.",
     submit: "Añadir",
@@ -128,7 +128,7 @@ export default {
     removeTitle: "¿Eliminar este archivo?",
     removeText: "El archivo se elimina de la carpeta de la biblioteca.",
     removeLast:
-      "El archivo se elimina de la carpeta de la biblioteca. Es el último ejemplar o archivo del libro, así que el libro sale de la biblioteca; si nadie lo ha leído ni tomado prestado, se elimina.",
+      "El archivo se elimina de la carpeta de la biblioteca. Es el último ejemplar o archivo del libro, así que el libro también se quita de la biblioteca; si nadie lo ha leído ni tomado prestado, se elimina.",
     removeSubmit: "Eliminar archivo",
     removeFromLibrary: "Eliminar de la biblioteca",
     removed: "Archivo eliminado",
@@ -205,7 +205,7 @@ export default {
     remove: "Quitar",
     removeTitle: "¿Quitar este ejemplar?",
     removeLast:
-      "Es el último ejemplar, así que el libro sale de la biblioteca. Si nadie lo ha leído ni tomado prestado, se elimina.",
+      "Es el último ejemplar, así que el libro también se quita de la biblioteca. Si nadie lo ha leído ni tomado prestado, se elimina.",
     removeOne: "Los demás ejemplares siguen en la biblioteca.",
     removeSubmit: "Quitar ejemplar",
     removedCopy: "Ejemplar quitado",

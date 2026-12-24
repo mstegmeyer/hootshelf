@@ -61,7 +61,7 @@ export default {
     openBook: "Boek openen",
     expand: "Bediening van de speler tonen",
     region: "Luisterboekspeler",
-    finish: "Boek afronden",
+    finish: "Ik heb het uit",
     ended: "Je bent aan het einde.",
     failed: "Dit luisterboek kan nu niet worden afgespeeld.",
     missing: "De bestanden van dit luisterboek ontbreken op de server.",

@@ -8,7 +8,7 @@ export default {
     borrowed: "te prestaron {{count}}",
   },
   lendBook: "Prestar un libro",
-  addBorrowed: "Añadir un libro tomado prestado",
+  addBorrowed: "Añadir un libro que te prestaron",
   add: "Añadir",
   sections: {
     lent: "Prestados",
@@ -104,7 +104,7 @@ export default {
     save: "Guardar",
   },
   reminder: {
-    text: "¡Hola, {{name}}! ¿Todavía tienes mi ejemplar de “{{title}}”? No hay prisa, solo me gustaría tenerlo de vuelta cuando termines.",
+    text: "¡Hola, {{name}}! ¿Todavía tienes mi libro “{{title}}”? No hay prisa, pero me gustaría que me lo devolvieras cuando lo termines.",
     copied: "Recordatorio copiado",
     copyFailed:
       "No se pudo copiar el recordatorio. El texto está seleccionado para que lo copies tú.",
@@ -120,7 +120,7 @@ export default {
   dueBeforeStart: "Un préstamo no puede vencer antes de empezar.",
   dueReminders: {
     label: "Avisarme cuando venza un préstamo",
-    hint: "Una notificación a las 9:00 del día en que un libro debe estar de vuelta.",
+    hint: "Una notificación a las 9:00 del día en que haya que devolver un libro.",
     lent: "{{name}} debería devolverte “{{title}}” hoy.",
     borrowed: "Hoy toca devolver “{{title}}” a {{name}}.",
     title: "Hoy vence un préstamo",

@@ -14,7 +14,7 @@ export default {
   remove: {
     title: "¿Quitar el audiolibro?",
     text: "Sus archivos se eliminan de la carpeta de audiolibros.",
-    last: "Sus archivos se eliminan de la carpeta de audiolibros. Es el último ejemplar o archivo del libro, así que el libro sale de la biblioteca; si nadie lo ha leído ni tomado prestado, se elimina.",
+    last: "Sus archivos se eliminan de la carpeta de audiolibros. Es el último ejemplar o archivo del libro, así que el libro también se quita de la biblioteca; si nadie lo ha leído ni tomado prestado, se elimina.",
     submit: "Quitar",
     fromLibrary: "Eliminar de la biblioteca",
   },

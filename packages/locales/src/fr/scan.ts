@@ -41,10 +41,10 @@ export default {
       "{{count}} livres scannés hors ligne attendent d’être ajoutés.",
     show: "Afficher",
     intro:
-      "Ces livres ont été scannés alors que le serveur était injoignable. Confirmez chacun d’eux d’après les informations des catalogues, ou ignorez-le.",
-    empty: "La liste est vide. Tous les livres ont été ajoutés ou ignorés.",
+      "Ces livres ont été scannés alors que le serveur était injoignable. Confirmez chacun d’eux d’après les informations des catalogues, ou supprimez-le de la liste.",
+    empty: "La liste est vide. Tous les livres ont été ajoutés ou supprimés.",
     confirm: "Confirmer",
-    discard: "Ignorer",
+    discard: "Supprimer",
     scannedToday: "Scanné aujourd’hui à {{time}}",
     scannedOn: "Scanné le {{date}}",
     borrowedFrom: "Emprunté à {{name}} le {{date}}",

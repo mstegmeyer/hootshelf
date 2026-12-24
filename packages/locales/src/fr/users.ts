@@ -11,7 +11,7 @@ export default {
   added: "Depuis le {{date}}",
   resetPassword: "Mot de passe",
   resetTitle: "Nouveau mot de passe pour {{name}}",
-  resetDone: "Le mot de passe de {{name}} a été modifié.",
+  resetDone: "Mot de passe modifié pour {{name}}.",
   newPassword: "Nouveau mot de passe",
   showPassword: "Afficher le mot de passe",
   generate: "Générer",

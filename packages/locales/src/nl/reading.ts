@@ -115,7 +115,7 @@ export default {
     unit: "Invoeren als",
     unitPage: "Pagina",
     unitTime: "Tijd",
-    time: "Bereikte tijd",
+    time: "Geluisterd tot",
     sinceTime: "{{amount}} sinds de vorige keer",
     since_one: "{{count}} pagina sinds de vorige keer",
     since_other: "{{count}} pagina’s sinds de vorige keer",

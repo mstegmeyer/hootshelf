@@ -3,7 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   title: "Probeer de demo",
   intro:
-    "Log in met een van deze accounts. Het wachtwoord is voor allemaal {{password}}.",
+    "Log in met een van deze accounts. Het wachtwoord is voor elk account {{password}}.",
   reset:
     "Deze demo wordt elke 4 uur teruggezet; je wijzigingen blijven niet bewaard.",
   hosting: {

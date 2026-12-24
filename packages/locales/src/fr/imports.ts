@@ -136,7 +136,7 @@ export default {
     discard: "Recommencer",
     doneSummary:
       "Import terminé. Entrées de lecture : {{readings}}, nouveaux livres : {{books}}, éléments ignorés : {{skipped}}.",
-    toReading: "Aller à Lecture",
+    toReading: "Voir mes lectures",
     toStatistics: "Voir les statistiques",
   },
 } satisfies Translation<"imports">;

@@ -66,7 +66,7 @@ export default {
   errors: {
     generic: "Algo salió mal. Inténtalo de nuevo.",
     network: "No se puede conectar con el servidor.",
-    dayInFuture: "La fecha no puede estar en el futuro.",
+    dayInFuture: "La fecha no puede ser futura.",
     retry: "Reintentar",
     pageTitle: "Algo salió mal",
     notFoundTitle: "Página no encontrada",

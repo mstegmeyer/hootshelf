@@ -9,13 +9,13 @@ export default {
     trying: "Nouvel essai…",
     waiting_one: "{{count}} modification en attente d’envoi",
     waiting_other: "{{count}} modifications en attente d’envoi",
-    notSent: "Non envoyé",
+    notSent: "Non envoyées",
     notSentCount_one: "{{count}} modification refusée par le serveur",
     notSentCount_other: "{{count}} modifications refusées par le serveur",
     stuck: "Envoi bloqué",
-    stuckCount_one: "Le serveur échoue à répétition sur {{count}} modification",
+    stuckCount_one: "Le serveur n’arrive pas à traiter {{count}} modification",
     stuckCount_other:
-      "Le serveur échoue à répétition sur {{count}} modifications",
+      "Le serveur n’arrive pas à traiter {{count}} modifications",
     updateApp: "Mettre à jour l’application",
     updateAppHint:
       "Le serveur nécessite une application plus récente pour synchroniser.",
@@ -24,21 +24,21 @@ export default {
       "Cette application nécessite un serveur plus récent pour synchroniser.",
   },
   notSent: {
-    title: "Non envoyé",
+    title: "Non envoyées",
     intro:
-      "Le serveur a refusé ces modifications. Elles restent ici jusqu’à ce que vous les ignoriez.",
+      "Le serveur a refusé ces modifications. Elles restent ici jusqu’à ce que vous les supprimiez.",
     empty:
-      "La liste est vide. Toutes les modifications ont été envoyées ou ignorées.",
+      "La liste est vide. Toutes les modifications ont été envoyées ou supprimées.",
     stuck: {
       title: "Envoi bloqué",
       intro:
-        "Le serveur a échoué plusieurs fois sur ces modifications. Les suivantes attendent que celles-ci passent ou que vous les ignoriez.",
+        "Le serveur n’a pas pu traiter ces modifications, malgré plusieurs essais. Les suivantes attendent que celles-ci passent ou soient supprimées.",
       reason: "Le serveur a échoué {{count}} fois de suite ({{code}}).",
     },
     refusedTitle: "Refusées",
     done: "OK",
-    discard: "Ignorer",
-    discardTitle: "Ignorer cette modification ?",
+    discard: "Supprimer",
+    discardTitle: "Supprimer cette modification ?",
     discardMessage:
       "{{change}}\n\nElle ne sera pas envoyée et ne pourra pas être récupérée.",
     tryAgain: "Réessayer",

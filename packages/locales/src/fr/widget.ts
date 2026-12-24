@@ -2,7 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   name: "Lectures en cours",
-  wideName: "Lectures en cours, large",
+  wideName: "Lectures en cours, format large",
   description: "Les livres que vous lisez ou écoutez en ce moment.",
   signedOut: "Connectez-vous à Hootshelf pour voir ce que vous lisez.",
   empty: "Aucun livre en cours. Commencez-en un dans Hootshelf.",

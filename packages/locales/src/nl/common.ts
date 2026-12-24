@@ -66,7 +66,7 @@ export default {
   errors: {
     generic: "Er ging iets mis. Probeer het opnieuw.",
     network: "De server is niet bereikbaar.",
-    dayInFuture: "Een dag kan niet in de toekomst liggen.",
+    dayInFuture: "De datum mag niet in de toekomst liggen.",
     retry: "Opnieuw proberen",
     pageTitle: "Er ging iets mis",
     notFoundTitle: "Pagina niet gevonden",

@@ -33,7 +33,7 @@ export default {
   },
   status: {
     on: "Attivo",
-    off: "Disattivo",
+    off: "Non attivo",
     needs_key: "Serve una chiave",
   },
   googleNeedsKeyNote:
@@ -69,7 +69,7 @@ export default {
   dnbCoversLicenceLink: "Nota della DNB sulle immagini del catalogo",
   testResult: {
     ok: "OK · {{ms}} ms",
-    disabled: "Disattivo",
+    disabled: "Non attivo",
     no_key: "Nessuna chiave API",
     rate_limited: "Quota esaurita (HTTP 429)",
     timeout: "Tempo scaduto",

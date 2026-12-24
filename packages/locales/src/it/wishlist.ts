@@ -4,9 +4,9 @@ export default {
   share: "Condividi lista",
   heading: "Lista dei desideri di {{name}}",
   dialog: {
-    lead: "Chi ha il link vede la tua lista dei desideri senza accedere: copertine, titoli, autori, il tuo nome e un link per comprare ogni libro.",
+    lead: "Chi ha il link vede la tua lista dei desideri anche senza account: copertine, titoli, autori, il tuo nome e un link per comprare ogni libro.",
     leadNoBuy:
-      "Chi ha il link vede la tua lista dei desideri senza accedere: copertine, titoli, autori e il tuo nome.",
+      "Chi ha il link vede la tua lista dei desideri anche senza account: copertine, titoli, autori e il tuo nome.",
     surprise:
       "Chi lo apre può segnare un libro, così nessuno lo compra due volte. Tu non saprai quale. Per questo non aprire tu il link: il browser potrebbe mostrarti cosa è già preso.",
     reachCopy:

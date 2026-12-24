@@ -46,8 +46,9 @@ export default {
   keyIntro:
     "Google vereist een API-sleutel voor elke aanvraag. Een opgeslagen sleutel wordt nooit meer naar browsers gestuurd.",
   keyFromEnv:
-    "Ingesteld via de omgeving (GOOGLE_BOOKS_API_KEY, eindigt op …{{lastFour}}).",
-  keyFromEnvShort: "Ingesteld via de omgeving (GOOGLE_BOOKS_API_KEY).",
+    "Ingesteld via een omgevingsvariabele (GOOGLE_BOOKS_API_KEY, eindigt op …{{lastFour}}).",
+  keyFromEnvShort:
+    "Ingesteld via een omgevingsvariabele (GOOGLE_BOOKS_API_KEY).",
   keyFromDb: "Opgeslagen in de database (eindigt op …{{lastFour}}).",
   keyFromDbShort: "Opgeslagen in de database.",
   keyNone: "Er is geen API-sleutel ingesteld.",
@@ -62,7 +63,7 @@ export default {
     "Een sleutel die je hier opslaat, staat in library.db en zit ook in back-ups van de database.",
   dnbCoversTitle: "DNB-omslagen",
   dnbCoversToggle: "DNB-omslagen gebruiken",
-  dnbCoversFromEnv: "Ingesteld via de omgeving (DNB_COVERS_URL).",
+  dnbCoversFromEnv: "Ingesteld via een omgevingsvariabele (DNB_COVERS_URL).",
   dnbCoversLicence:
     "De DNB toont deze omslagen via de omslagdienst van het VLB op basis van een overeenkomst voor bibliotheken. Wie ze wil hergebruiken, wordt naar het VLB verwezen. Of jouw gebruik daaronder valt, bepaal je zelf.",
   dnbCoversLicenceLink: "Toelichting van de DNB bij catalogusafbeeldingen",

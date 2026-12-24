@@ -47,7 +47,7 @@ export default {
     wishlistsLabel:
       "Permitir que las personas sin cuenta abran listas de deseos",
     wishlistsNote:
-      "Así, cualquier persona del hogar puede enviar un enlace a su lista de deseos. Para ello, se debe poder acceder al servidor desde fuera de casa.",
+      "Así, cualquier persona del hogar puede enviar un enlace a su lista de deseos. Para ello, el servidor debe ser accesible desde fuera de casa.",
     wishlistsOff:
       "Mientras esté desactivado, los enlaces ya enviados no funcionan y “Compartir lista de deseos” ofrece la lista como texto. Al activarlo de nuevo, esos mismos enlaces vuelven a funcionar. Dentro del hogar, las listas de deseos siempre son visibles.",
   },

@@ -10,5 +10,5 @@ export default {
   tipLarge: "Propina grande",
   thanks: "¡Gracias por tu apoyo!",
   unavailable: "Ahora mismo no se pueden cargar las propinas.",
-  failed: "No se pudo completar la propina.",
+  failed: "No se pudo enviar la propina.",
 } satisfies Translation<"support">;

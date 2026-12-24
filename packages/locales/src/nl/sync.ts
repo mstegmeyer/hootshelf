@@ -42,7 +42,7 @@ export default {
     discardMessage:
       "{{change}}\n\nDe wijziging wordt niet verzonden en is niet terug te halen.",
     tryAgain: "Opnieuw proberen",
-    madeToday: "Gemaakt vandaag om {{time}}",
+    madeToday: "Vandaag om {{time}} gemaakt",
     madeOn: "Gemaakt op {{date}}",
     attempts: {
       want: "Op {{date}} gemarkeerd als “Wil ik lezen”",
@@ -54,9 +54,8 @@ export default {
       reopen: "Markering als gelezen ongedaan gemaakt",
       review: "Beoordeling en notitie",
       lend: "Op {{date}} uitgeleend aan {{name}}",
-      return:
-        "Op {{date}} gemarkeerd als teruggebracht, uitlening met {{name}}",
-      editLoan: "Uitlening met {{name}} bewerkt",
+      return: "Op {{date}} gemarkeerd als teruggebracht ({{name}})",
+      editLoan: "Uitlening bewerkt ({{name}})",
       pageCount: "Aantal pagina’s gewijzigd in {{count}}",
       remove: "Uit de bibliotheek verwijderd",
       removeWith_one:

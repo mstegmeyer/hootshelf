@@ -26,7 +26,8 @@ export default {
   },
   descriptions: {
     openlibrary: "Catalogue international de livres et couvertures",
-    googlebooks: "Large choix de livres en anglais et dans d’autres langues",
+    googlebooks:
+      "Vaste catalogue de livres en anglais et dans d’autres langues",
     dnb: "Catalogue de la Bibliothèque nationale allemande",
     bnf: "Catalogue de la Bibliothèque nationale de France, interrogé uniquement pour les ISBN français",
     bne: "Catalogue de la Bibliothèque nationale d’Espagne, interrogé uniquement pour les ISBN espagnols",
