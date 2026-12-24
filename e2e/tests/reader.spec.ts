@@ -614,3 +614,109 @@ test.describe("a hostile EPUB", () => {
     expect(shown).toEqual([]);
   });
 });
+
+/** Counts the progress the reader logs; leaving the book sends what is pending. */
+function loggedProgress(page: Page) {
+  const logged: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/progress")) {
+      logged.push(request.url());
+    }
+  });
+  return logged;
+}
+
+test("searching the book lists hits, and one of them is gone to and back from", async ({
+  page,
+  isMobile,
+}) => {
+  const { fileId } = await bookBeingRead(page);
+  const logged = loggedProgress(page);
+  await page.goto(`/read/${fileId}`);
+  const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText("Page 1 of 100");
+
+  const button = page.getByRole("button", { name: "Search", exact: true });
+  await button.click();
+  const panel = page.getByRole("region", { name: "Search" });
+  const field = panel.getByRole("searchbox", { name: "Search the book" });
+  await expect(field).toBeFocused();
+  // Neither case nor accents count.
+  await field.fill("paràgraph 9.");
+  await field.press("Enter");
+  await expect(panel.getByRole("status")).toHaveText("3 results");
+  await field.fill("THIRD CHAPTER paragraph 9.");
+  await field.press("Enter");
+  await expect(panel.getByRole("status")).toHaveText("1 result");
+
+  const hit = panel.getByRole("listitem").getByRole("button");
+  await expect(hit).toContainText("Chapter 3: Epilogue");
+  await expect(hit.locator("mark")).toHaveText("Third chapter paragraph 9.");
+  await hit.click();
+  await expect(progress).toHaveText(/^Page [6-9]\d of 100$/);
+  const back = page.getByRole("button", { name: "Back to page 1" });
+  await expect(back).toBeVisible();
+
+  // The search is still there when the panel is opened again.
+  if (!isMobile) await button.click();
+  await expect(panel).toBeHidden();
+  await button.click();
+  await expect(panel.getByRole("status")).toHaveText("1 result");
+  await field.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(button).toBeFocused();
+
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/books\//);
+  expect(logged).toEqual([]);
+});
+
+test("Ctrl+F opens the search, also from inside the book", async ({ page }) => {
+  const first = await openEpub(page, "Emma", { text: "<p>Some words.</p>" });
+  await expect(page.getByTestId("reader-progress")).toHaveText("0%");
+  const panel = page.getByRole("region", { name: "Search" });
+  const field = panel.getByRole("searchbox");
+
+  await first.locator("body").press("Control+f");
+  await expect(field).toBeFocused();
+  await field.fill("words");
+  await field.press("Escape");
+  await expect(panel).toBeHidden();
+
+  await page.keyboard.press("Meta+f");
+  await expect(field).toBeFocused();
+});
+
+test("the slider moves through the book and offers the way back", async ({
+  page,
+}) => {
+  const { fileId } = await bookBeingRead(page);
+  const logged = loggedProgress(page);
+  await page.goto(`/read/${fileId}`);
+  const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText("Page 1 of 100");
+  const slider = page.getByRole("slider", { name: "Position in the book" });
+  const back = page.getByRole("button", { name: "Back to page 1" });
+
+  await slider.fill("70");
+  await expect(progress).toHaveText(/^Page [67]\d of 100$/);
+  await expect(page.getByRole("contentinfo")).toContainText("Chapter 3");
+  await back.click();
+  await expect(progress).toHaveText("Page 1 of 100");
+  await expect(slider).toHaveValue("1");
+
+  // Each press is one page further, and turns none besides. A screen holds
+  // several pages, so the first ones may stay on it.
+  await slider.focus();
+  for (let value = 2; value <= 30; value++) {
+    await slider.press("ArrowRight");
+    await expect(slider).toHaveValue(String(value));
+  }
+  await expect(slider).toHaveAttribute("aria-valuetext", /^Page 30 of 100, /);
+  await expect(progress).toHaveText(/^Page [123]\d of 100$/);
+  await expect(back).toBeVisible();
+
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/books\//);
+  expect(logged).toEqual([]);
+});

@@ -9,6 +9,11 @@ import {
 } from "@hootshelf/core";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import {
+  type BookHit,
+  type SearchedSection,
+  searchSections,
+} from "./book-search";
+import {
   drawHighlights,
   type HighlightPaint,
   highlightOf,
@@ -59,7 +64,10 @@ export type FoliateHandle = {
   /** Goes to the passage in the chapter, or, when it has no text, to `progression` in it. */
   goToPlace(href: string, quote: Quote, progression: number): Promise<void>;
   /** Asked for while the book is still loading, it goes there once it is open. */
-  goToFraction(fraction: number): void;
+  goToFraction(fraction: number): Promise<void>;
+  /** Null until the book is open. */
+  search(query: string): AsyncGenerator<BookHit[]> | null;
+  goToHit(hit: BookHit): Promise<void>;
   clearSelection(): void;
 };
 
@@ -82,8 +90,7 @@ export type Selected = {
   chapter: string | undefined;
 };
 
-type FoliateSection = {
-  id: string;
+type FoliateSection = SearchedSection & {
   linear?: string;
   size?: number;
 };
@@ -169,6 +176,12 @@ function boxOf(range: Range): Box {
   };
 }
 
+export const isFindKey = (event: KeyboardEvent) =>
+  (event.ctrlKey || event.metaKey) &&
+  !event.altKey &&
+  !event.shiftKey &&
+  event.key.toLowerCase() === "f";
+
 const ignoredFocusTags = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
@@ -193,6 +206,9 @@ export function FoliateEngine({
   controlsBlocked,
   highlights,
   paint,
+  hits,
+  chosenHit,
+  onFind,
   onReady,
   onRelocate,
   onSelect,
@@ -210,6 +226,11 @@ export function FoliateEngine({
   controlsBlocked: boolean;
   highlights: readonly ShownHighlight[];
   paint: HighlightPaint;
+  /** The search hits to mark, none while the search is closed. */
+  hits: readonly BookHit[];
+  chosenHit: BookHit | null;
+  /** Ctrl+F or Cmd+F pressed inside the book. */
+  onFind: () => void;
   onReady: (info: { chapters: Chapter[]; files: PositionMark[] }) => void;
   onRelocate: (place: ReaderPlace) => void;
   /** Text got selected, or with null is no longer. */
@@ -231,6 +252,9 @@ export function FoliateEngine({
     controlsBlocked,
     highlights,
     paint,
+    hits,
+    chosenHit,
+    onFind,
     onReady,
     onRelocate,
     onSelect,
@@ -255,6 +279,13 @@ export function FoliateEngine({
           (highlight) => normalizeHref(highlight.href) === href,
         ),
         latest.current.paint,
+        latest.current.hits
+          .filter((hit) => hit.index === index)
+          .map((hit) => ({
+            from: hit.from,
+            to: hit.to,
+            chosen: hit === latest.current.chosenHit,
+          })),
       );
     }
   }).current;
@@ -288,10 +319,28 @@ export function FoliateEngine({
           },
         });
       },
-      goToFraction: (fraction: number) => {
+      goToFraction: async (fraction: number) => {
         const view = viewRef.current;
-        if (view && openedRef.current) void goToFraction(view, fraction);
+        if (view && openedRef.current) await goToFraction(view, fraction);
         else askedFraction.current = fraction;
+      },
+      search: (query: string) => {
+        const view = viewRef.current;
+        if (!view?.book || !openedRef.current) return null;
+        const { sections } = view.book;
+        return searchSections(
+          sections,
+          filesOf(sections),
+          query,
+          (index, range) =>
+            view.getProgressOf(index, range).tocItem?.label?.trim() || null,
+        );
+      },
+      goToHit: async ({ index, from, to, share }: BookHit) => {
+        await viewRef.current?.renderer?.goTo({
+          index,
+          anchor: (doc) => rangeAt(doc, from, to) ?? share,
+        });
       },
       clearSelection: () => {
         for (const { doc } of viewRef.current?.renderer?.getContents() ?? []) {
@@ -310,7 +359,7 @@ export function FoliateEngine({
   }, [settings]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: draw reads them from `latest`
-  useEffect(draw, [highlights, paint]);
+  useEffect(draw, [highlights, paint, hits, chosenHit]);
 
   // Global keyboard navigation when focus is outside the EPUB iframe.
   useEffect(() => {
@@ -464,6 +513,11 @@ export function FoliateEngine({
           });
 
           doc.addEventListener("keydown", (keyEvent: KeyboardEvent) => {
+            if (isFindKey(keyEvent)) {
+              keyEvent.preventDefault();
+              latest.current.onFind();
+              return;
+            }
             if (latest.current.controlsBlocked) return;
             if (keyEvent.key === "Escape") latest.current.onDismiss();
             if (keyEvent.key === "Tab" && latest.current.onTab()) {
