@@ -10,6 +10,7 @@ import { jumpToMark, openPlayer } from "../player/player-session.ts";
 import { useOpenFile } from "../reader/open-file.ts";
 import { useDownloadThenOpen } from "../reading/download-then-open.ts";
 import { useSession } from "../session/session.ts";
+import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
 import { MarkList, NoMarks } from "./mark-list.tsx";
 import { useNotice } from "./notice.ts";
@@ -101,7 +102,7 @@ export function BookMarksSheet() {
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     sheet: { flex: 1 },
-    content: { paddingBottom: 32 },
+    content: { ...readableColumn, paddingBottom: 32 },
     missing: {
       fontSize: 14,
       lineHeight: 20,
