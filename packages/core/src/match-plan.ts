@@ -55,23 +55,23 @@ export const isbnMatchOf = <M extends Pick<PlanMatch, "reason">>(
   matches: readonly M[],
 ) => matches.find((match) => match.reason === "isbn") ?? null;
 
-/** Whether the household has the book with the ISBN that was looked up. */
+/**
+ * Whether the household holds a book that a catalogue result matches, by its
+ * ISBN or by its title and author: a copy, a file or a borrowed one.
+ */
 export const isInLibrary = (
   matches: readonly {
-    reason: string;
     copies: readonly unknown[];
     files: readonly unknown[];
     borrowed: unknown;
   }[],
-) => {
-  const exact = isbnMatchOf(matches);
-  return (
-    exact !== null &&
-    (exact.copies.length > 0 ||
-      exact.files.length > 0 ||
-      Boolean(exact.borrowed))
+) =>
+  matches.some(
+    (match) =>
+      match.copies.length > 0 ||
+      match.files.length > 0 ||
+      Boolean(match.borrowed),
   );
-};
 
 /**
  * The matches a user chooses between. When one book already has the ISBN, it
