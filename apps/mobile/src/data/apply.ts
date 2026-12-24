@@ -39,6 +39,7 @@ import {
   copy,
   type LocalDb,
   loan,
+  location,
   mark,
   reading,
   readingGoal,
@@ -573,6 +574,17 @@ function applyRemoveProgress(
   if (found && entry) deleteEntry(db, userId, found, entry);
 }
 
+function applyMoveCopy(db: LocalDb, { intent }: Of<"moveCopy">) {
+  const { copyId, locationId } = intent;
+  if (
+    locationId !== null &&
+    !db.select().from(location).where(eq(location.id, locationId)).get()
+  ) {
+    return;
+  }
+  db.update(copy).set({ locationId }).where(eq(copy.id, copyId)).run();
+}
+
 /** Applies a queued change to the local copy as the server would. */
 export function applyChange(db: LocalDb, change: Change) {
   switch (change.kind) {
@@ -604,6 +616,8 @@ export function applyChange(db: LocalDb, change: Change) {
       return applyMarkPut(db, change);
     case "markDelete":
       return applyMarkDelete(db, change);
+    case "moveCopy":
+      return applyMoveCopy(db, change);
     default: {
       const unhandled: never = change;
       return unhandled;

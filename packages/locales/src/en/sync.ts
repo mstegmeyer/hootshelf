@@ -57,6 +57,8 @@ const sync = {
       setGoal: "Set the {{year}} reading goal",
       removeGoal: "Removed the {{year}} reading goal",
       removeProgress: "Removed the entry of {{date}}: {{place}}",
+      moveCopy: "Moved to {{place}}",
+      clearPlace: "Set to “No location”",
     },
     reasons: {
       copy_lent: "Someone else lent this copy out in the meantime.",
@@ -80,6 +82,7 @@ const sync = {
         pageCount: "Someone logged a page beyond this page count.",
         person: "The person was deleted in the meantime.",
         returnDate: "The loan now starts after this date.",
+        place: "The place was deleted in the meantime.",
         other: "The server did not accept the details.",
       },
       other: "The server did not accept it ({{code}}).",

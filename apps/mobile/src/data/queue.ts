@@ -26,6 +26,7 @@ import {
 } from "@hootshelf/core";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { applyChange } from "./apply.ts";
+import { loadLocations, pathsOf } from "./locations.ts";
 import { markPage } from "./marks.ts";
 import {
   activeLoan,
@@ -197,6 +198,7 @@ const changesReading: Record<ChangeKind, boolean> = {
   removeProgress: false,
   markPut: false,
   markDelete: false,
+  moveCopy: false,
 };
 
 /**
@@ -309,6 +311,7 @@ const affectsProgress: Record<ChangeKind, boolean> = {
   removeProgress: false,
   markPut: false,
   markDelete: false,
+  moveCopy: false,
 };
 
 /**
@@ -1357,6 +1360,35 @@ export function removeBooks(
       ),
     };
   });
+}
+
+/**
+ * Moves copies, each to a place or to none (null). Builds on no other move:
+ * they are sent in order, so the last one wins, and a refused one must not
+ * take a later one along.
+ */
+export function moveCopies(
+  db: LocalDb,
+  actor: Actor,
+  moves: { copyId: string; locationId: string | null }[],
+) {
+  db.transaction((tx) => {
+    const paths = pathsOf(loadLocations(tx));
+    for (const { copyId, locationId } of moves) {
+      const found = tx.select().from(copy).where(eq(copy.id, copyId)).get();
+      const place = locationId === null ? null : paths.get(locationId);
+      if (!found || place === undefined) throw new LocalRefusal("not_found");
+      const { id: bookId, title } = requireBook(tx, found.bookId);
+      insertChange(tx, actor, {
+        kind: "moveCopy",
+        intent: { bookId, copyId, locationId },
+        tables: ["copy"],
+        refs: { bookId, title, copyId, place },
+        dependsOn: null,
+      });
+    }
+  });
+  dataChanged();
 }
 
 /** A bookmark as it is set; `id` names one there is already, or was. */

@@ -276,7 +276,8 @@ export type ChangeKind =
   | "editLoan"
   | "removeProgress"
   | "markPut"
-  | "markDelete";
+  | "markDelete"
+  | "moveCopy";
 
 /**
  * Changes made on the phone that the server has not accepted yet, sent in

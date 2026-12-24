@@ -61,6 +61,8 @@ export default {
       setGoal: "Objetivo de lectura para {{year}} fijado",
       removeGoal: "Objetivo de lectura para {{year}} quitado",
       removeProgress: "Entrada del {{date}} quitada: {{place}}",
+      moveCopy: "Movido a {{place}}",
+      clearPlace: "Dejado “Sin ubicación”",
     },
     reasons: {
       copy_lent: "Mientras tanto, otra persona prestó este ejemplar.",
@@ -85,6 +87,7 @@ export default {
           "Alguien registró una página posterior a este número de páginas.",
         person: "Mientras tanto se eliminó a esta persona.",
         returnDate: "Ahora el préstamo empieza después de esta fecha.",
+        place: "Mientras tanto se eliminó esta ubicación.",
         other: "El servidor no aceptó los datos.",
       },
       other: "El servidor no lo aceptó ({{code}}).",

@@ -64,6 +64,8 @@ export default {
       setGoal: "Objectif de lecture {{year}} défini",
       removeGoal: "Objectif de lecture {{year}} supprimé",
       removeProgress: "Entrée du {{date}} supprimée : {{place}}",
+      moveCopy: "Déplacé vers {{place}}",
+      clearPlace: "Passé en « Sans emplacement »",
     },
     reasons: {
       copy_lent: "Quelqu’un d’autre a prêté cet exemplaire entre-temps.",
@@ -90,6 +92,7 @@ export default {
           "Quelqu’un a enregistré une page au-delà de ce nombre de pages.",
         person: "La personne a été supprimée entre-temps.",
         returnDate: "Le prêt commence maintenant après cette date.",
+        place: "L’emplacement a été supprimé entre-temps.",
         other: "Le serveur n’a pas accepté les informations.",
       },
       other: "Le serveur ne l’a pas acceptée ({{code}}).",

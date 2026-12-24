@@ -54,6 +54,7 @@ function droppedWhenRefused(change: Change, code: string): boolean {
     case "goal":
     case "markPut":
     case "markDelete":
+    case "moveCopy":
       return false;
   }
 }

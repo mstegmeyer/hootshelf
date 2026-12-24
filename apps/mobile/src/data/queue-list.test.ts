@@ -40,12 +40,14 @@ describe("what screens need", () => {
       readings: new Set([started, duneReading?.id]),
       progress: new Set([progress]),
       loans: new Set([lent, h.hobbitLoan]),
+      copies: new Set(),
     });
     await expectSynced(h);
     expect(waitingIds(h.db)).toEqual({
       readings: new Set(),
       progress: new Set(),
       loans: new Set(),
+      copies: new Set(),
     });
   });
 

@@ -39,6 +39,7 @@ test("every kind of queued change keeps the shape the last app version stored", 
     [run.extra.emma, "emma"],
     [run.extra.spare, "spare"],
     [run.extra.spareCopy, "copy-spare"],
+    [run.extra.shelf, "shelf"],
     ...Object.entries(h.books).map(([n, id]): [string, string] => [id, n]),
     ...Object.entries(h.copies).map(([n, id]): [string, string] => [
       id,

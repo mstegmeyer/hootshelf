@@ -62,6 +62,8 @@ export default {
       setGoal: "Leseziel für {{year}} festgelegt",
       removeGoal: "Leseziel für {{year}} entfernt",
       removeProgress: "Eintrag vom {{date}} entfernt: {{place}}",
+      moveCopy: "Verschoben nach {{place}}",
+      clearPlace: "Auf „Kein Ort“ gesetzt",
     },
     reasons: {
       copy_lent: "Jemand anderes hat dieses Exemplar inzwischen verliehen.",
@@ -86,6 +88,7 @@ export default {
         pageCount: "Jemand hat eine Seite über dieser Seitenzahl eingetragen.",
         person: "Die Person wurde inzwischen gelöscht.",
         returnDate: "Die Ausleihe beginnt inzwischen nach diesem Datum.",
+        place: "Der Ort wurde inzwischen gelöscht.",
         other: "Der Server hat die Angaben nicht angenommen.",
       },
       other: "Der Server hat sie nicht angenommen ({{code}}).",

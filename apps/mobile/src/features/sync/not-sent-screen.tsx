@@ -26,6 +26,7 @@ import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox } from "../books/section.tsx";
+import { formatPath } from "../locations/path.ts";
 import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
@@ -295,6 +296,10 @@ function attempt(
             ? t("reading:page", { page: change.page })
             : clock(change.time),
       });
+    case "moveCopy":
+      return change.place
+        ? t("notSent.attempts.moveCopy", { place: formatPath(change.place) })
+        : t("notSent.attempts.clearPlace");
   }
 }
 
@@ -401,7 +406,7 @@ function reason(
       return t("notSent.reasons.conflict");
     case "not_found":
       return t(
-        change.kind === "lend"
+        change.kind === "lend" || change.kind === "moveCopy"
           ? "notSent.reasons.notFound.copy"
           : change.kind === "return" || change.kind === "editLoan"
             ? "notSent.reasons.notFound.loan"
@@ -415,7 +420,9 @@ function reason(
             ? "notSent.reasons.badRequest.person"
             : change.kind === "return"
               ? "notSent.reasons.badRequest.returnDate"
-              : "notSent.reasons.badRequest.other",
+              : change.kind === "moveCopy"
+                ? "notSent.reasons.badRequest.place"
+                : "notSent.reasons.badRequest.other",
       );
     default:
       return t("notSent.reasons.other", { code });
