@@ -14,6 +14,7 @@ import {
   readEpub,
   readOpf,
   writeEpub,
+  xpointerAt,
 } from "./epub.ts";
 
 /** The local file header of the first ZIP entry. */
@@ -347,5 +348,52 @@ ${metadata}
   it("refuses a file without metadata", () => {
     expect(() => readOpf(strToU8("<package/>"))).toThrow(EpubError);
     expect(() => readOpf(strToU8("not xml at all <"))).toThrow(EpubError);
+  });
+});
+
+/** crengine's XPointers: `DocFragment[n]` is the n-th file of the spine. */
+describe("the XPointer at a share of the book", () => {
+  const paragraphs = (count: number) =>
+    "<p>Once upon a time.</p>".repeat(count);
+  const book = (...bodies: string[]) =>
+    buildEpub({
+      chapters: bodies.map((body, i) => ({
+        href: `text/${i}.xhtml`,
+        title: `${i}`,
+        body,
+      })),
+    });
+
+  it("names the paragraph the share falls in", () => {
+    const epub = book(paragraphs(10), paragraphs(10));
+    expect(xpointerAt(epub, 0.33)).toBe("/body/DocFragment[1]/body/p[7]");
+    expect(xpointerAt(epub, 0.83)).toBe("/body/DocFragment[2]/body/p[7]");
+    expect(xpointerAt(epub, 1)).toBe("/body/DocFragment[2]/body/p[10]");
+  });
+
+  it("follows nested blocks", () => {
+    const epub = book(
+      `<h1>One</h1><div class="a"><section>${paragraphs(4)}</section></div>`,
+    );
+    expect(xpointerAt(epub, 0.9)).toBe(
+      "/body/DocFragment[1]/body/div/section/p[4]",
+    );
+  });
+
+  // crengine wraps text beside blocks in elements of its own, and a path
+  // that skips one of them does not resolve.
+  it("stops where text and elements mix", () => {
+    const epub = book(`<div>Loose words.${paragraphs(4)}</div>`);
+    expect(xpointerAt(epub, 0.9)).toBe("/body/DocFragment[1]/body/div");
+  });
+
+  it("does not go into a paragraph or a table", () => {
+    const epub = book("<table><tr><td>Once upon a time.</td></tr></table>");
+    expect(xpointerAt(epub, 0.5)).toBe("/body/DocFragment[1]/body/table");
+  });
+
+  it("finds none in a copy-protected or unreadable file", () => {
+    expect(xpointerAt(buildEpub({ encryption: "drm" }), 0.5)).toBeNull();
+    expect(() => xpointerAt(new Uint8Array(3), 0.5)).toThrow(EpubError);
   });
 });

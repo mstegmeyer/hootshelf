@@ -122,9 +122,11 @@ async function answerTo(job: EpubJob) {
   return answer;
 }
 
+type FileAnswer = Extract<EpubAnswer, { sha256: string }>;
+
 /** The size and hash of the EPUB at `path`, and what it says about the book. */
 export async function readEpubFile(path: string) {
-  const { size, sha256, epub } = await answerTo({ path });
+  const { size, sha256, epub } = (await answerTo({ path })) as FileAnswer;
   return { size, sha256, epub: epub as EpubMetadata };
 }
 
@@ -137,6 +139,18 @@ export async function writeEpubFile(
   to: string,
   book: NonNullable<EpubJob["write"]>["book"],
 ) {
-  const { size, sha256 } = await answerTo({ path, write: { to, book } });
+  const { size, sha256 } = (await answerTo({
+    path,
+    write: { to, book },
+  })) as FileAnswer;
   return { size, sha256 };
+}
+
+/**
+ * KOReader's `progress` that share of the way into the e-book at `path`; a PDF
+ * is read here too, off the server's own thread.
+ */
+export async function koreaderPlaceInFile(path: string, fraction: number) {
+  const answer = await answerTo({ path, at: fraction });
+  return "place" in answer ? answer.place : null;
 }

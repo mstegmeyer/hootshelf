@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appPassword, user } from "../../db/schema.ts";
@@ -22,7 +24,8 @@ const binaryDigest = (bytes: Uint8Array) => {
 
 /**
  * The headers of plugins/kosync.koplugin/KOSyncClient.lua lines 30-35; the key
- * is `md5(password)` (main.lua lines 574 and 612).
+ * is `md5(password)` (main.lua lines 568 and 606). Line numbers are those of
+ * KOReader v2026.07.1.
  */
 const koreaderHeaders = (email: string, password: string) => ({
   accept: "application/vnd.koreader.v1+json",
@@ -53,7 +56,7 @@ async function setup(env: Record<string, string> = {}) {
     const headers = koreaderHeaders(email, secret);
 
     /**
-     * main.lua lines 750-757 and KOSyncClient.lua lines 127-134: the body of a
+     * main.lua lines 738-759 and KOSyncClient.lua lines 127-133: the body of a
      * push, `progress` as a string.
      */
     const push = async (
@@ -479,30 +482,106 @@ describe("what a push does to the reading", () => {
 });
 
 describe("reading on in Hootshelf", () => {
-  it("sends only the share once the place moved elsewhere", async () => {
-    const { admin, clock } = await setup();
-    const book = await admin.addBook("Emma");
-    await admin.push(book.digest, 0.2);
+  const readOn = async (
+    { admin, clock }: Awaited<ReturnType<typeof setup>>,
+    fileId: string,
+    fraction: number,
+  ) => {
     clock.advance(60_000);
-    await admin.call(`/reading/positions/${book.fileId}`, "PUT", {
+    await admin.call(`/reading/positions/${fileId}`, "PUT", {
       locator: "{}",
-      fraction: 0.6,
+      fraction,
       reachedAt: clock.now(),
     });
-    expect(await admin.pull(book.digest)).toEqual({
+  };
+
+  // KOReader jumps to whatever `progress` says (main.lua lines 705-712) and
+  // shows page 1 for one it cannot resolve.
+  it("sends the place as an XPointer once it moved elsewhere", async () => {
+    const t = await setup();
+    const book = await t.admin.addBook("Emma");
+    await t.admin.push(book.digest, 0.2);
+    await readOn(t, book.fileId, 0.6);
+    expect(await t.admin.pull(book.digest)).toEqual({
       document: book.digest,
       percentage: 0.6,
-      progress: "",
+      progress: "/body/DocFragment[1]/body/p",
       device: "Hootshelf",
       device_id: "hootshelf",
-      timestamp: Math.floor(clock.now() / 1000),
+      timestamp: Math.floor(t.clock.now() / 1000),
     });
   });
 
   it("gives KOReader's own place only for the file it came from", async () => {
     const { admin } = await setup();
     const book = await admin.addBook("Emma");
-    await admin.push(book.digest, 0.2);
-    expect((await admin.pull(md5("Emma.epub"))).progress).toBe("");
+    await admin.push(book.digest, 0.2, {
+      progress: "/body/DocFragment[7].0",
+    });
+    expect((await admin.pull(md5("Emma.epub"))).progress).toBe(
+      "/body/DocFragment[1]/body/p",
+    );
+  });
+
+  it("sends nothing rather than a place KOReader cannot go to", async () => {
+    const t = await setup();
+    const book = await t.admin.addBook("Emma");
+    await t.admin.push(book.digest, 0.2);
+    await readOn(t, book.fileId, 0.6);
+    rmSync(join(t.app.ebookDir, book.path));
+    expect(await t.admin.pull(book.digest)).toEqual({});
+  });
+
+  it("sends a PDF's page", async () => {
+    const t = await setup();
+    const upload = await t.app.upload(t.admin.token, [
+      {
+        name: "b.pdf",
+        bytes: new TextEncoder().encode(
+          "%PDF-1.7\n1 0 obj << /Type /Pages /Count 200 >> endobj",
+        ),
+      },
+    ]);
+    const book = await t.admin.call("/books", "POST", {
+      title: "Persuasion",
+      authors: ["Jane Austen"],
+      upload,
+    });
+    const digest = md5("Jane Austen - Persuasion.pdf");
+
+    await readOn(t, book.body.files[0].id, 0.5);
+    expect(await t.admin.pull(digest)).toMatchObject({ progress: "101" });
+  });
+
+  // api.json: `metadata` is optional; main.lua sends it when asked to.
+  it("takes a push with metadata and keeps nothing of it", async () => {
+    const { admin, app } = await setup();
+    const book = await admin.addBook("Emma");
+    for (const document of [book.digest, md5("some other book")]) {
+      const res = await app.request("/kosync/syncs/progress", {
+        method: "PUT",
+        headers: admin.headers,
+        body: {
+          document,
+          progress: "12",
+          percentage: 0.2,
+          device: "Kobo Libra 2",
+          device_id: "A1B2C3",
+          metadata: {
+            filename: "Secret Diary.pdf",
+            title: "Secret Diary",
+            authors: "Nobody",
+          },
+        },
+      });
+      expect(res.status).toBe(200);
+    }
+    const tables = app.db.$client
+      .prepare("select name from sqlite_master where type = 'table'")
+      .all() as { name: string }[];
+    const stored = tables.map(({ name }) =>
+      app.db.$client.prepare(`select * from "${name}"`).all(),
+    );
+    expect(JSON.stringify(stored)).not.toMatch(/Secret Diary|Nobody/);
   });
 });

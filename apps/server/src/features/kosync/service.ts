@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { dayEntry, pageAt } from "@hootshelf/core";
 import { and, eq } from "drizzle-orm";
 import type { Clock } from "../../clock.ts";
@@ -9,6 +10,7 @@ import {
   kosyncPlace,
   readingPosition,
 } from "../../db/schema.ts";
+import { koreaderPlaceInFile } from "../books/epub-files.ts";
 import { findBook } from "../books/find.ts";
 import { serverToday } from "../demo/dates.ts";
 import { savePosition } from "../reading/positions.ts";
@@ -139,8 +141,37 @@ function updateReading(
   });
 }
 
+/**
+ * The place in KOReader's terms; null when the file cannot tell. KOReader goes
+ * to page 1 for anything it does not understand.
+ */
+async function progressAt(
+  db: Db,
+  ebookDir: string,
+  fileId: string,
+  fraction: number,
+) {
+  const file = db
+    .select({ path: bookFile.path })
+    .from(bookFile)
+    .where(eq(bookFile.id, fileId))
+    .get();
+  if (!file) return null;
+  try {
+    return await koreaderPlaceInFile(join(ebookDir, file.path), fraction);
+  } catch (error) {
+    console.error(`No place for KOReader in ${file.path}:`, error);
+    return null;
+  }
+}
+
 /** Where to go on; empty when there is nothing to go on from. */
-export function pull(db: Db, userId: string, document: string) {
+export async function pull(
+  db: Db,
+  ebookDir: string,
+  userId: string,
+  document: string,
+) {
   const found = findDocument(db, document);
   if (!found) return {};
   const position = db
@@ -168,10 +199,14 @@ export function pull(db: Db, userId: string, document: string) {
     .get();
   // KOReader's own place means nothing in another copy of the file.
   const own = place?.digest === document;
+  const progress = own
+    ? place.progress
+    : await progressAt(db, ebookDir, found.fileId, position.fraction);
+  if (progress === null) return {};
   return {
     document,
     percentage: position.fraction,
-    progress: own ? place.progress : "",
+    progress,
     device: own ? place.device : "Hootshelf",
     device_id: own ? place.deviceId : "hootshelf",
     timestamp: Math.floor(position.reachedAt / 1000),

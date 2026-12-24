@@ -84,8 +84,15 @@ export function createKosyncRoutes(rateLimiter: BasicAuthRateLimiter) {
     });
   });
 
-  app.get("/syncs/progress/:document", (c) =>
-    c.json(pull(c.var.db, c.var.user.id, c.req.param("document"))),
+  app.get("/syncs/progress/:document", async (c) =>
+    c.json(
+      await pull(
+        c.var.db,
+        c.var.paths.ebookDir,
+        c.var.user.id,
+        c.req.param("document"),
+      ),
+    ),
   );
 
   return app;

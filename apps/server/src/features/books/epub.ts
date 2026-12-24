@@ -53,8 +53,8 @@ type Epub = {
   isProtected: boolean;
 };
 
-const parseXml = (data: Uint8Array) =>
-  new DOMParser().parseFromString(strFromU8(data).replace(/^﻿/, ""), "text/xml");
+const parseXml = (data: Uint8Array, type = "text/xml") =>
+  new DOMParser().parseFromString(strFromU8(data).replace(/^﻿/, ""), type);
 
 const elements = (
   parent: Document | Element,
@@ -232,6 +232,108 @@ function countCharacters(epub: Epub) {
     ).length;
   }
   return characters;
+}
+
+/** Elements an XPointer may lead into. */
+const blockElements = new Set(
+  "body section article aside main header footer nav div blockquote figure ul ol li p h1 h2 h3 h4 h5 h6".split(
+    " ",
+  ),
+);
+const holdingBlocks = new Set(
+  "body section article aside main header footer nav div blockquote figure ul ol li".split(
+    " ",
+  ),
+);
+
+const textLength = (node: { textContent: string | null }) =>
+  node.textContent?.replace(/\s+/g, " ").trim().length ?? 0;
+
+/** The path to the block `offset` characters into `body`. */
+function pathAt(body: Element, offset: number) {
+  let node = body;
+  let path = "/body";
+  let left = offset;
+  while (holdingBlocks.has(node.localName ?? "")) {
+    const children = [...node.childNodes];
+    // crengine wraps text beside elements in elements of its own, which a
+    // path cannot tell apart.
+    if (children.some((child) => child.nodeType === 3 && textLength(child))) {
+      break;
+    }
+    const blocks = children.filter(
+      (child) => child.nodeType === 1,
+    ) as Element[];
+    let next: Element | undefined;
+    for (const child of blocks) {
+      const length = textLength(child);
+      if (!length) continue;
+      next = child;
+      if (left < length) break;
+      left -= length;
+    }
+    if (
+      !next ||
+      (!blockElements.has(next.localName ?? "") && next.localName !== "table")
+    ) {
+      break;
+    }
+    const same = blocks.filter((child) => child.localName === next.localName);
+    path += `/${next.localName}`;
+    if (same.length > 1) path += `[${same.indexOf(next) + 1}]`;
+    node = next;
+  }
+  return path;
+}
+
+/**
+ * crengine's XPointer, as KOReader takes it, for the place `fraction` of the
+ * way into the book: by the size of the spine's files, as foliate-js counts,
+ * and by text within one. Null when the file cannot tell.
+ */
+export function xpointerAt(bytes: Uint8Array, fraction: number) {
+  const epub = open(bytes);
+  if (epub.isProtected) return null;
+  const manifest = new Map(
+    elements(epub.opf, ns.opf, "item").map((item) => [
+      item.getAttribute("id"),
+      item,
+    ]),
+  );
+  const files = elements(epub.opf, ns.opf, "itemref").flatMap((itemref) => {
+    const item = manifest.get(itemref.getAttribute("idref"));
+    const href = item?.getAttribute("href");
+    if (item?.getAttribute("media-type") !== "application/xhtml+xml") return [];
+    const entry = href ? epub.entries.get(resolve(epub, href)) : undefined;
+    if (!entry) return [];
+    const linear = itemref.getAttribute("linear") !== "no";
+    return [{ data: entry.data, size: linear ? entry.data.length : 0 }];
+  });
+
+  const readable = files
+    .map((file, i) => ({ ...file, fragment: i + 1 }))
+    .filter((file) => file.size);
+  let left = fraction * readable.reduce((sum, file) => sum + file.size, 0);
+  let file = readable.shift();
+  while (file && left >= file.size && readable.length) {
+    left -= file.size;
+    file = readable.shift();
+  }
+  if (!file) return null;
+
+  const start = `/body/DocFragment[${file.fragment}]`;
+  try {
+    const body = parseXml(
+      file.data,
+      "application/xhtml+xml",
+    ).getElementsByTagName("body")[0];
+    if (!body) return `${start}/body`;
+    const share = Math.min(1, left / file.size);
+    const offset = Math.min(textLength(body) - 1, share * textLength(body));
+    return start + pathAt(body as unknown as Element, offset);
+  } catch {
+    return `${start}/body`;
+  }
 }
 
 /** What a package document says about the book, apart from the cover. */
