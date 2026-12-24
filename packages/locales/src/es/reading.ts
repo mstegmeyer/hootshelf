@@ -133,7 +133,6 @@ export default {
     entriesHint: "Quita la entrada equivocada y registra la correcta.",
     entryCount_one: "{{count}} entrada",
     entryCount_other: "{{count}} entradas",
-    remove: "Quitar",
     removeEntry: "Quitar {{place}} ({{date}})",
   },
   startDate: {

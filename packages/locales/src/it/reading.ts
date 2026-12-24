@@ -133,7 +133,6 @@ export default {
     entriesHint: "Rimuovi una voce sbagliata, poi registra quella giusta.",
     entryCount_one: "{{count}} voce",
     entryCount_other: "{{count}} voci",
-    remove: "Rimuovi",
     removeEntry: "Rimuovi la voce: {{place}}, {{date}}",
   },
   startDate: {

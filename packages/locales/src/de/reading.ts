@@ -134,7 +134,6 @@ export default {
       "Entferne einen falschen Eintrag und trage dann den richtigen ein.",
     entryCount_one: "{{count}} Eintrag",
     entryCount_other: "{{count}} Einträge",
-    remove: "Entfernen",
     removeEntry: "{{place}} vom {{date}} entfernen",
   },
   startDate: {

@@ -128,7 +128,6 @@ const reading = {
     entriesHint: "Remove a wrong entry, then log the right one.",
     entryCount_one: "{{count}} entry",
     entryCount_other: "{{count}} entries",
-    remove: "Remove",
     removeEntry: "Remove {{place}} on {{date}}",
   },
   startDate: {
