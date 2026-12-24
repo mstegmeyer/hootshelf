@@ -106,9 +106,7 @@ function Row({
             {mark.note}
           </span>
         )}
-        {meta && (
-          <span className="truncate text-ink-muted text-xs">{meta}</span>
-        )}
+        {meta && <span className="text-ink-muted text-xs">{meta}</span>}
       </span>
       {page !== null && (
         <span className="shrink-0 text-ink-muted text-xs tabular-nums">

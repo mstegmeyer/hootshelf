@@ -155,12 +155,25 @@ test("highlighting a passage and sharing it with the household", async ({
     page.getByRole("button", { name: "Bookmark this page" }),
   ).toBeVisible();
 
+  // A colour chosen for words inside the highlight is the highlight's.
+  await expect(async () => {
+    await select(page, "brown");
+    await popover
+      .getByRole("button", { name: "Blue" })
+      .click({ timeout: 2000 });
+  }).toPass();
+
   await page.getByRole("button", { name: "Contents" }).click();
   const contents = page.getByRole("dialog", { name: "Contents" });
   await contents.getByRole("button", { name: "Saved" }).click();
   await contents.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Share with household" }).click();
-  await expect(contents.getByText(/Shared with household/)).toBeVisible();
+  const meta = contents.getByText(/^Blue.*Shared with household$/);
+  await expect(meta).toBeVisible();
+  // Wraps where it does not fit, never cut off.
+  expect(
+    await meta.evaluate((line) => line.scrollWidth <= line.clientWidth),
+  ).toBe(true);
 
   await page.goto(`/books/${book.id}`);
   await expect(page.getByText("You: 1 highlight")).toBeVisible();
