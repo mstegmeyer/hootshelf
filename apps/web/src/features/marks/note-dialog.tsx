@@ -1,4 +1,4 @@
-import { maxMarkNote } from "@hootshelf/core";
+import { excerpt, markPlace, maxMarkNote } from "@hootshelf/core";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -26,6 +26,7 @@ function NoteForm({
     const end = field.current?.value.length ?? 0;
     field.current?.setSelectionRange(end, end);
   }, []);
+  const place = mark.kind === "highlight" ? markPlace(mark) : null;
   return (
     <DialogContent
       title={t("note")}
@@ -39,6 +40,11 @@ function NoteForm({
           onSave(note.trim() || null);
         }}
       >
+        {place?.format === "epub" && (
+          <blockquote className="max-h-32 shrink-0 overflow-y-auto border-control border-l-[3px] pl-3 font-serif text-ink-muted text-sm leading-5">
+            {excerpt(place.text.highlight)}
+          </blockquote>
+        )}
         <TextareaField
           label={t("yourNote")}
           value={note}
@@ -57,7 +63,7 @@ function NoteForm({
   );
 }
 
-/** Writes the note of the bookmark given, or nothing without one. */
+/** Writes the note of the mark given, or nothing without one. */
 export function NoteDialog({
   mark,
   onClose,

@@ -1,6 +1,13 @@
 import { type Chapter, findQuote, type Quote } from "@hootshelf/core";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import {
+  drawHighlights,
+  type HighlightPaint,
+  highlightOf,
+  type Overlayer,
+  type ShownHighlight,
+} from "./highlight-layer";
+import {
   bookRangeOf,
   buildReadiumLocator,
   type FoliateTocItem,
@@ -39,6 +46,26 @@ export type FoliateHandle = {
   goToPlace(href: string, quote: Quote, progression: number): Promise<void>;
   /** Asked for while the book is still loading, it goes there once it is open. */
   goToFraction(fraction: number): void;
+  clearSelection(): void;
+};
+
+/** Where something is in the window. */
+export type Box = {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+};
+
+/** Selected text: the chapter's `textContent` and where in it. */
+export type Selected = {
+  href: string;
+  text: string;
+  start: number;
+  end: number;
+  box: Box;
+  /** The title of the contents entry it starts in. */
+  chapter: string | undefined;
 };
 
 type FoliateSection = {
@@ -56,6 +83,7 @@ type FoliateRenderer = HTMLElement & {
   prev(distance?: number): Promise<void>;
   next(distance?: number): Promise<void>;
   destroy?(): void;
+  getContents(): { doc: Document; index: number; overlayer?: Overlayer }[];
 };
 
 type FoliateViewElement = HTMLElement & {
@@ -68,6 +96,7 @@ type FoliateViewElement = HTMLElement & {
   lastLocation?: {
     tocItem?: { label?: string; href?: string };
   };
+  getProgressOf(index: number, range: Range): { tocItem?: { label?: string } };
   open(file: File): Promise<void>;
   close(): void;
   init(options: {
@@ -94,6 +123,23 @@ type LoadDetail = {
   index: number;
 };
 
+const selectionSettlesMs = 300;
+
+/** A range in the chapter's frame, as it lies in the window. */
+function boxOf(range: Range): Box {
+  const frame = range.startContainer.ownerDocument?.defaultView?.frameElement;
+  const at = frame?.getBoundingClientRect();
+  const { top, bottom, left, right } = range.getBoundingClientRect();
+  const x = at?.left ?? 0;
+  const y = at?.top ?? 0;
+  return {
+    top: top + y,
+    bottom: bottom + y,
+    left: left + x,
+    right: right + x,
+  };
+}
+
 const ignoredFocusTags = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
@@ -116,8 +162,14 @@ export function FoliateEngine({
   fallbackFraction,
   settings,
   controlsBlocked,
+  highlights,
+  paint,
   onReady,
   onRelocate,
+  onSelect,
+  onHighlight,
+  onDismiss,
+  onTab,
   onError,
 }: {
   ref?: Ref<FoliateHandle>;
@@ -127,8 +179,17 @@ export function FoliateEngine({
   settings: ReaderSettings;
   /** True while a dialog or menu is open, so arrow keys do not turn pages behind it. */
   controlsBlocked: boolean;
+  highlights: readonly ShownHighlight[];
+  paint: HighlightPaint;
   onReady: (info: { chapters: Chapter[] }) => void;
   onRelocate: (place: ReaderPlace) => void;
+  /** Text got selected, or with null is no longer. */
+  onSelect: (selected: Selected | null) => void;
+  onHighlight: (id: string, box: Box) => void;
+  /** A click or Escape that closes what floats over the page. */
+  onDismiss: () => void;
+  /** True when Tab is taken to move elsewhere. */
+  onTab: () => boolean;
   onError: () => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -136,20 +197,38 @@ export function FoliateEngine({
   const openedRef = useRef(false);
   const askedFraction = useRef<number | null>(null);
   const fontFacesRef = useRef<string>("");
-  const latest = useRef({
+  const given = {
     settings,
     controlsBlocked,
+    highlights,
+    paint,
     onReady,
     onRelocate,
-    onError,
-  });
-  latest.current = {
-    settings,
-    controlsBlocked,
-    onReady,
-    onRelocate,
+    onSelect,
+    onHighlight,
+    onDismiss,
+    onTab,
     onError,
   };
+  const latest = useRef(given);
+  latest.current = given;
+  const sections = useRef<string[]>([]);
+
+  const draw = useRef(() => {
+    for (const content of viewRef.current?.renderer?.getContents() ?? []) {
+      const { doc, index, overlayer } = content;
+      const href = normalizeHref(sections.current[index] ?? "");
+      if (!overlayer) continue;
+      drawHighlights(
+        doc,
+        overlayer,
+        latest.current.highlights.filter(
+          (highlight) => normalizeHref(highlight.href) === href,
+        ),
+        latest.current.paint,
+      );
+    }
+  }).current;
 
   // Capture initial start once per mount/url so live saves do not re-open the book.
   const initialStart = useRef({ start, fallbackFraction });
@@ -184,6 +263,11 @@ export function FoliateEngine({
         if (openedRef.current) void viewRef.current?.goToFraction(fraction);
         else askedFraction.current = fraction;
       },
+      clearSelection: () => {
+        for (const { doc } of viewRef.current?.renderer?.getContents() ?? []) {
+          doc.getSelection()?.removeAllRanges();
+        }
+      },
     }),
     [],
   );
@@ -194,6 +278,9 @@ export function FoliateEngine({
     if (!view?.renderer?.setStyles) return;
     view.renderer.setStyles(readerCss(settings, fontFacesRef.current));
   }, [settings]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: draw reads them from `latest`
+  useEffect(draw, [highlights, paint]);
 
   // Global keyboard navigation when focus is outside the EPUB iframe.
   useEffect(() => {
@@ -262,6 +349,7 @@ export function FoliateEngine({
         );
 
         const sectionHrefs = book.sections.map((section) => section.id);
+        sections.current = sectionHrefs;
         const sectionFractions = view.getSectionFractions();
         const chapters = flattenToc(book.toc, sectionHrefs, sectionFractions);
 
@@ -299,10 +387,60 @@ export function FoliateEngine({
         };
 
         const onDocLoad = (event: Event) => {
-          const { doc } = (event as CustomEvent<LoadDetail>).detail;
+          const { doc, index } = (event as CustomEvent<LoadDetail>).detail;
           if (!doc) return;
+
+          let pressed = false;
+          let settling: ReturnType<typeof setTimeout> | undefined;
+          const reportSelection = () => {
+            const selection = doc.getSelection();
+            const range =
+              selection && !selection.isCollapsed && selection.rangeCount > 0
+                ? selection.getRangeAt(0)
+                : null;
+            const at = range && offsetsOf(range);
+            latest.current.onSelect(
+              range && at && at.text.slice(at.from, at.to).trim()
+                ? {
+                    href: sectionHrefs[index] ?? "",
+                    text: at.text,
+                    start: at.from,
+                    end: at.to,
+                    box: boxOf(range),
+                    chapter:
+                      view
+                        ?.getProgressOf(index, range)
+                        .tocItem?.label?.trim() || undefined,
+                  }
+                : null,
+            );
+          };
+          const selectionSoon = (ms: number) => {
+            clearTimeout(settling);
+            settling = setTimeout(reportSelection, ms);
+          };
+          doc.addEventListener("pointerdown", () => {
+            pressed = true;
+          });
+          doc.addEventListener("pointerup", () => {
+            pressed = false;
+            selectionSoon(0);
+          });
+          doc.addEventListener("pointercancel", () => {
+            pressed = false;
+          });
+          doc.addEventListener("selectionchange", () => {
+            if (!pressed) selectionSoon(selectionSettlesMs);
+          });
+
           doc.addEventListener("keydown", (keyEvent: KeyboardEvent) => {
             if (latest.current.controlsBlocked) return;
+            if (keyEvent.key === "Escape") latest.current.onDismiss();
+            if (keyEvent.key === "Tab" && latest.current.onTab()) {
+              keyEvent.preventDefault();
+            }
+            // Shift and the arrows select text.
+            if (keyEvent.shiftKey) return;
             if (keyEvent.metaKey || keyEvent.ctrlKey || keyEvent.altKey) return;
             if (keyEvent.key === "ArrowLeft" || keyEvent.key === "PageUp") {
               keyEvent.preventDefault();
@@ -320,11 +458,30 @@ export function FoliateEngine({
             if (isInteractiveTarget(clickEvent.target)) return;
             const selection = doc.defaultView?.getSelection()?.toString();
             if (selection && selection.length > 0) return;
-            const width = doc.defaultView?.innerWidth ?? 0;
-            if (width <= 0) return;
-            const ratio = clickEvent.clientX / width;
-            if (ratio < 0.25) void view?.goLeft();
-            else if (ratio > 0.75) void view?.goRight();
+            // The frame is as wide as the whole chapter and scrolled inside
+            // the reader, so the click is placed in what is shown.
+            const frame = doc.defaultView?.frameElement;
+            const shown = host.getBoundingClientRect();
+            if (!frame || shown.width <= 0) return;
+            const x = frame.getBoundingClientRect().left + clickEvent.clientX;
+            const ratio = (x - shown.left) / shown.width;
+            // At the edges the page turns, also over a highlight.
+            if (ratio < 0.25 || ratio > 0.75) {
+              latest.current.onDismiss();
+              void (ratio < 0.25 ? view?.goLeft() : view?.goRight());
+              return;
+            }
+            const overlayer = view?.renderer
+              ?.getContents()
+              .find((content) => content.doc === doc)?.overlayer;
+            const [key, range] =
+              overlayer?.hitTest({
+                x: clickEvent.clientX,
+                y: clickEvent.clientY,
+              }) ?? [];
+            const id = highlightOf(key);
+            if (id && range) latest.current.onHighlight(id, boxOf(range));
+            else latest.current.onDismiss();
           });
         };
 
@@ -336,6 +493,8 @@ export function FoliateEngine({
         };
 
         renderer.addEventListener("relocate", onRendererRelocate);
+        // The layer is attached just after this event.
+        view.addEventListener("create-overlay", () => queueMicrotask(draw));
         view.addEventListener("load", onDocLoad);
         view.addEventListener("external-link", onExternalLink);
 
@@ -387,7 +546,7 @@ export function FoliateEngine({
       }
       if (viewRef.current === view) viewRef.current = null;
     };
-  }, [url]);
+  }, [url, draw]);
 
   return <div ref={hostRef} className="h-full w-full" />;
 }

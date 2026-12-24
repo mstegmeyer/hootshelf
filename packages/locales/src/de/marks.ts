@@ -26,7 +26,7 @@ export default {
   earlierText:
     "Die Datei wurde ersetzt, diese Stellen gibt es in der neuen nicht. Text und Notizen bleiben erhalten.",
   noEbook:
-    "Dieses Buch hat keine E-Book-Datei mehr. Deine Lesezeichen bleiben erhalten.",
+    "Dieses Buch hat keine E-Book-Datei mehr. Deine Lesezeichen und Markierungen bleiben erhalten.",
   noAudiobook:
     "Dieses Buch hat keine Hörbuch-Datei mehr. Deine Lesezeichen bleiben erhalten.",
   yours: "Deine Lesezeichen",
@@ -36,4 +36,44 @@ export default {
   page: "Seite {{page}}",
   pageInApp: "Seite {{page}} · öffnet sich in der App",
   notSent: "Lesezeichen in {{title}}",
+  saved: "Gemerkt",
+  highlight: "Markierung",
+  highlightAction: "Markieren",
+  colour: "Farbe",
+  yellow: "Gelb",
+  green: "Grün",
+  blue: "Blau",
+  pink: "Rosa",
+  extended: "Markierung erweitert",
+  extendedUnshared: "Markierung erweitert. Sie ist nicht mehr geteilt.",
+  share: "Mit dem Haushalt teilen",
+  sharePrivate: "Nur du siehst das.",
+  shareOthers:
+    "Andere sehen die Stelle, deine Notiz und deinen Namen bei den Angaben zum Buch.",
+  shareOfflineOff:
+    "Gilt, sobald dieses Telefon wieder online ist. Bis dahin sehen andere es noch.",
+  shareOfflineOn: "Andere sehen es, sobald dieses Telefon wieder online ist.",
+  noteField: "Notiz hinzufügen",
+  removeHighlight: "Markierung entfernen",
+  highlightRemoved: "Markierung entfernt",
+  highlightRemovedOffline:
+    "Markierung entfernt. Andere sehen sie, bis dieses Telefon online ist.",
+  stopSharing: "Nicht mehr teilen",
+  sharingStopped: "Nicht mehr geteilt",
+  sharingStoppedOffline:
+    "Nicht mehr geteilt. Andere sehen es, bis dieses Telefon online ist.",
+  sharedWithHousehold: "Mit dem Haushalt geteilt",
+  sharedHighlights: "Geteilte Markierungen",
+  sharedBy_one: "{{name}}: {{formatted}} Markierung",
+  sharedBy_other: "{{name}}: {{formatted}} Markierungen",
+  highlightsOf: "Markierungen von {{name}}",
+  yourShared: "Deine geteilten Markierungen",
+  you: "Du",
+  yoursAll: "Deine Lesezeichen und Markierungen",
+  highlightCount_one: "{{formatted}} Markierung",
+  highlightCount_other: "{{formatted}} Markierungen",
+  notSentHighlight: "Markierung in {{title}}",
+  saveFailed: "Die Markierung ließ sich nicht speichern.",
+  exportMarkdown: "Als Text exportieren (Markdown)",
+  exportName: "{{title}} – Markierungen.md",
 } satisfies Translation<"marks">;

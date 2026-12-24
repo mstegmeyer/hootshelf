@@ -12,9 +12,31 @@ export type NewMark = Pick<
   "bookId" | "format" | "locator" | "time" | "duration"
 >;
 
+export type NewHighlight = Pick<Mark, "bookId" | "locator" | "note"> & {
+  colour: NonNullable<Mark["colour"]>;
+};
+
+// Left out, the server keeps what it has.
+type Sent = { note?: Mark["note"]; shared?: boolean };
+
+const draft = (): Pick<
+  Mark,
+  "id" | "fileId" | "shared" | "found" | "createdAt" | "updatedAt"
+> => {
+  const now = Date.now();
+  return {
+    id: randomId(),
+    fileId: null,
+    shared: false,
+    found: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+};
+
 /**
- * Setting, removing and noting bookmarks. The list shows the change at once,
- * and the server's answer or a failure corrects it.
+ * Setting, removing and changing bookmarks and highlights. The list shows the
+ * change at once, and the server's answer or a failure corrects it.
  */
 export function useMarkActions(onAddNote: (mark: Mark) => void) {
   const { t } = useTranslation(["marks", "common"]);
@@ -29,58 +51,102 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
     [client],
   );
 
+  const show = useCallback(
+    (mark: Mark) =>
+      change(mark.bookId, (marks) => [
+        ...marks.filter((m) => m.id !== mark.id),
+        mark,
+      ]),
+    [change],
+  );
+
+  const hide = useCallback(
+    (mark: Mark) =>
+      change(mark.bookId, (marks) => marks.filter((m) => m.id !== mark.id)),
+    [change],
+  );
+
   /** Sends a change; a failed one is taken back and can be tried again. */
   const send = useCallback(
-    async (bookId: string, request: () => Promise<unknown>) => {
+    async (mark: Mark, request: () => Promise<unknown>) => {
       try {
         await request();
       } catch {
         toast({
-          message: t("marks:failed"),
+          message: t(
+            mark.kind === "highlight" ? "marks:saveFailed" : "marks:failed",
+          ),
           actions: [
             {
               label: t("common:errors.retry"),
-              onClick: () => void send(bookId, request),
+              onClick: () => void send(mark, request),
             },
           ],
         });
       }
       await client.invalidateQueries({
-        queryKey: queryKeys.marks.book(bookId),
+        queryKey: queryKeys.marks.book(mark.bookId),
+      });
+      await client.invalidateQueries({
+        queryKey: queryKeys.marks.shared(mark.bookId),
       });
     },
     [client, t, toast],
   );
 
-  const write = useCallback(
-    // `note` left out keeps the one the server has.
-    (mark: Mark, note: Mark["note"] | undefined) => {
-      change(mark.bookId, (marks) => [
-        ...marks.filter((m) => m.id !== mark.id),
-        mark,
-      ]);
-      const { id, bookId, format, locator, time, duration, found } = mark;
-      return send(bookId, () =>
-        unwrap(
-          api.marks[":id"].$put({
-            param: { id },
-            json: {
-              bookId,
-              format,
-              locator,
-              time,
-              duration,
-              note,
-              ...(!found && { found }),
-            },
+  const request = useCallback((mark: Mark, { note, shared }: Sent) => {
+    const { id, bookId, format, locator, time, duration, found } = mark;
+    return unwrap(
+      api.marks[":id"].$put({
+        param: { id },
+        json: {
+          bookId,
+          format,
+          locator,
+          time,
+          duration,
+          note,
+          ...(!found && { found }),
+          ...(mark.kind === "highlight" && {
+            kind: mark.kind,
+            colour: mark.colour,
+            shared,
           }),
-        ),
-      );
-    },
-    [change, send],
+        },
+      }),
+    );
+  }, []);
+
+  const erase = useCallback(
+    (mark: Mark) =>
+      unwrap(api.marks[":id"].$delete({ param: { id: mark.id } })),
+    [],
   );
 
-  const put = useCallback((mark: Mark) => write(mark, mark.note), [write]);
+  const write = useCallback(
+    (mark: Mark, sent: Sent) => {
+      show(mark);
+      return send(mark, () => request(mark, sent));
+    },
+    [request, send, show],
+  );
+
+  /** Saves a new note or colour. */
+  const edit = useCallback(
+    (mark: Mark) => write(mark, { note: mark.note }),
+    [write],
+  );
+
+  const share = useCallback(
+    (mark: Mark, shared: boolean) => write({ ...mark, shared }, { shared }),
+    [write],
+  );
+
+  /** Brings a removed one back as it was. */
+  const restore = useCallback(
+    (mark: Mark) => write(mark, { note: mark.note, shared: mark.shared }),
+    [write],
+  );
 
   const offerNote = useCallback(
     (mark: Mark) =>
@@ -95,40 +161,92 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
 
   const add = useCallback(
     (input: NewMark) => {
-      const now = Date.now();
       const mark: Mark = {
         ...input,
-        id: randomId(),
-        fileId: null,
+        ...draft(),
         kind: "bookmark",
         colour: null,
-        shared: false,
         note: null,
-        found: true,
-        createdAt: now,
-        updatedAt: now,
       };
       offerNote(mark);
       // A repeat must not clear a note written since.
-      void write(mark, undefined);
+      void write(mark, {});
       return mark;
     },
     [offerNote, write],
   );
 
-  const remove = useCallback(
-    (mark: Mark) => {
-      change(mark.bookId, (marks) => marks.filter((m) => m.id !== mark.id));
-      toast({
-        message: t("marks:removed"),
-        actions: [{ label: t("marks:undo"), onClick: () => void put(mark) }],
+  /**
+   * Sets a highlight. Those it takes the place of go, with their sharing, and
+   * can be brought back.
+   */
+  const highlight = useCallback(
+    (input: NewHighlight, replaced: readonly Mark[] = []) => {
+      const mark: Mark = {
+        ...input,
+        ...draft(),
+        kind: "highlight",
+        format: "epub",
+        time: null,
+        duration: null,
+      };
+      for (const old of replaced) hide(old);
+      show(mark);
+      // The new one first: a failure in between leaves too many, not too few.
+      const sent = send(mark, async () => {
+        await request(mark, { note: mark.note });
+        for (const old of replaced) await erase(old);
       });
-      void send(mark.bookId, () =>
-        unwrap(api.marks[":id"].$delete({ param: { id: mark.id } })),
-      );
+      if (replaced.length > 0) {
+        toast({
+          message: t(
+            replaced.some((old) => old.shared)
+              ? "marks:extendedUnshared"
+              : "marks:extended",
+          ),
+          actions: [
+            {
+              label: t("marks:undo"),
+              onClick: async () => {
+                await sent;
+                hide(mark);
+                for (const old of replaced) show(old);
+                void send(mark, async () => {
+                  for (const old of replaced) {
+                    await request(old, {
+                      note: old.note,
+                      shared: old.shared,
+                    });
+                  }
+                  await erase(mark);
+                });
+              },
+            },
+          ],
+        });
+      }
+      return mark;
     },
-    [change, put, send, t, toast],
+    [erase, hide, request, send, show, t, toast],
   );
 
-  return { add, remove, put, offerNote };
+  const remove = useCallback(
+    (mark: Mark) => {
+      hide(mark);
+      toast({
+        message: t(
+          mark.kind === "highlight"
+            ? "marks:highlightRemoved"
+            : "marks:removed",
+        ),
+        actions: [
+          { label: t("marks:undo"), onClick: () => void restore(mark) },
+        ],
+      });
+      void send(mark, () => erase(mark));
+    },
+    [erase, hide, restore, send, t, toast],
+  );
+
+  return { add, highlight, edit, share, remove, offerNote };
 }

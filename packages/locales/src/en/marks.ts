@@ -21,7 +21,8 @@ const marks = {
   earlier: "From an earlier file",
   earlierText:
     "The file was replaced, and these places are not in the new one. Text and notes are kept.",
-  noEbook: "This book has no e-book file any more. Your bookmarks are kept.",
+  noEbook:
+    "This book has no e-book file any more. Your bookmarks and highlights are kept.",
   noAudiobook:
     "This book has no audiobook file any more. Your bookmarks are kept.",
   yours: "Your bookmarks",
@@ -31,6 +32,46 @@ const marks = {
   page: "Page {{page}}",
   pageInApp: "Page {{page}} · opens in the phone app",
   notSent: "Bookmark in {{title}}",
+  saved: "Saved",
+  highlight: "Highlight",
+  highlightAction: "Highlight",
+  colour: "Colour",
+  yellow: "Yellow",
+  green: "Green",
+  blue: "Blue",
+  pink: "Pink",
+  extended: "Highlight extended",
+  extendedUnshared: "Highlight extended. It is no longer shared.",
+  share: "Share with household",
+  sharePrivate: "Only you see this.",
+  shareOthers:
+    "Others see the passage, your note and your name in the book's details.",
+  shareOfflineOff:
+    "Takes effect when this phone is online again. Until then others still see it.",
+  shareOfflineOn: "Others see it once this phone is online again.",
+  noteField: "Add a note",
+  removeHighlight: "Remove highlight",
+  highlightRemoved: "Highlight removed",
+  highlightRemovedOffline:
+    "Highlight removed. Others see it until this phone is online.",
+  stopSharing: "Stop sharing",
+  sharingStopped: "Sharing stopped",
+  sharingStoppedOffline:
+    "Sharing stopped. Others see it until this phone is online.",
+  sharedWithHousehold: "Shared with household",
+  sharedHighlights: "Shared highlights",
+  sharedBy_one: "{{name}}: {{formatted}} highlight",
+  sharedBy_other: "{{name}}: {{formatted}} highlights",
+  highlightsOf: "{{name}}'s highlights",
+  yourShared: "Your shared highlights",
+  you: "You",
+  yoursAll: "Your bookmarks and highlights",
+  highlightCount_one: "{{formatted}} highlight",
+  highlightCount_other: "{{formatted}} highlights",
+  notSentHighlight: "Highlight in {{title}}",
+  saveFailed: "Could not save the highlight.",
+  exportMarkdown: "Export as text (Markdown)",
+  exportName: "{{title}} – highlights.md",
 };
 
 export default marks;

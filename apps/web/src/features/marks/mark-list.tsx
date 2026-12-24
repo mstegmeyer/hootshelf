@@ -1,13 +1,26 @@
-import { clock, excerpt, markPlace, pageAt, sortMarks } from "@hootshelf/core";
-import { MoreHorizontal } from "lucide-react";
+import {
+  clock,
+  excerpt,
+  highlightColours,
+  markPlace,
+  pageAt,
+  sortMarks,
+} from "@hootshelf/core";
+import { Bookmark, MoreHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { cn } from "../../lib/cn";
 import type { Mark } from "./marks";
+import { Swatch } from "./tint";
 
 type Props = {
   marks: readonly Mark[];
@@ -15,6 +28,9 @@ type Props = {
   pageCount: number | null;
   /** What choosing a row does; undefined for a place that cannot be shown here. */
   onJump: (mark: Mark) => (() => void) | undefined;
+  /** Saves a highlight's new colour. */
+  onColour?: (mark: Mark) => void;
+  onShare?: (mark: Mark, shared: boolean) => void;
   onEdit: (mark: Mark) => void;
   onRemove: (mark: Mark) => void;
 };
@@ -23,9 +39,11 @@ function Row({
   mark,
   pageCount,
   onJump,
+  onColour,
+  onShare,
   onEdit,
   onRemove,
-}: Props & {
+}: Omit<Props, "marks"> & {
   mark: Mark;
 }) {
   const { t } = useTranslation(["marks", "reader"]);
@@ -46,18 +64,50 @@ function Row({
         : excerpt(place?.text.highlight ?? "") ||
           (page === null ? t("bookmarks") : t("page", { page }));
   const chapter = place && place.format !== "pdf" ? place.title : undefined;
+  const { colour } = mark;
+  const meta = [
+    colour && t(`marks:${colour}`),
+    chapter,
+    mark.shared && t("marks:sharedWithHousehold"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const content = (
     <>
+      {colour ? (
+        <Swatch colour={colour} className="mt-0.5 self-start" />
+      ) : (
+        mark.format !== "audio" && (
+          <Bookmark
+            aria-hidden
+            size={16}
+            fill="currentColor"
+            className="mt-0.5 shrink-0 self-start text-accent"
+          />
+        )
+      )}
+      {mark.format !== "audio" && (
+        <span className="sr-only">
+          {colour ? t("marks:highlight") : t("marks:bookmarks")}
+        </span>
+      )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="line-clamp-2 text-sm">{main}</span>
+        <span
+          className={cn(
+            "line-clamp-2 text-sm",
+            place?.format === "epub" && "font-serif",
+          )}
+        >
+          {main}
+        </span>
         {mark.note && (
           <span className="line-clamp-3 whitespace-pre-line font-semibold text-sm">
             {mark.note}
           </span>
         )}
-        {chapter && (
-          <span className="truncate text-ink-muted text-xs">{chapter}</span>
+        {meta && (
+          <span className="truncate text-ink-muted text-xs">{meta}</span>
         )}
       </span>
       {page !== null && (
@@ -90,11 +140,33 @@ function Row({
           <MoreHorizontal aria-hidden size={18} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {colour && (
+            <>
+              <DropdownMenuLabel>{t("marks:colour")}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={colour}>
+                {highlightColours.map((choice) => (
+                  <DropdownMenuRadioItem
+                    key={choice}
+                    value={choice}
+                    onSelect={() => onColour?.({ ...mark, colour: choice })}
+                  >
+                    {t(`marks:${choice}`)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem onSelect={() => onEdit(mark)}>
             {mark.note ? t("editNote") : t("addNote")}
           </DropdownMenuItem>
+          {colour && (
+            <DropdownMenuItem onSelect={() => onShare?.(mark, !mark.shared)}>
+              {mark.shared ? t("marks:stopSharing") : t("marks:share")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => onRemove(mark)}>
-            {t("remove")}
+            {colour ? t("marks:removeHighlight") : t("marks:remove")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -103,13 +175,13 @@ function Row({
 }
 
 /** Bookmarks in book order, those of an earlier file at the end. */
-export function MarkList(props: Props) {
+export function MarkList({ marks: all, ...actions }: Props) {
   const { t } = useTranslation("marks");
-  const { found, earlier } = sortMarks(props.marks);
+  const { found, earlier } = sortMarks(all);
   const rows = (marks: Mark[]) => (
     <ul className="-mx-2 flex flex-col">
       {marks.map((mark) => (
-        <Row key={mark.id} {...props} mark={mark} />
+        <Row key={mark.id} {...actions} mark={mark} />
       ))}
     </ul>
   );

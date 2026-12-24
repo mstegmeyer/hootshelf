@@ -478,7 +478,7 @@ export function PlayerBar() {
       <NoteDialog
         mark={marks.noted}
         onClose={() => marks.setNoted(null)}
-        onSave={(mark) => void marks.actions.put(mark)}
+        onSave={(mark) => void marks.actions.edit(mark)}
       />
     </section>
   );
