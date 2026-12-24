@@ -1,8 +1,14 @@
 # Book catalogues and covers
 
 Book metadata is looked up in Open Library and the catalogue of the Deutsche
-Nationalbibliothek. Google Books needs an API key and is only asked when one is
-set. The base URLs exist so tests can point the server at a local stub.
+Nationalbibliothek (DNB). Google Books needs an API key and is only asked when
+one is set. The base URLs exist so tests can point the server at a local stub.
+
+Two more national catalogues answer for the ISBNs of their own country. They are
+not asked for other ISBNs, nor when you search by title:
+
+- the Bibliothèque nationale de France (BnF) for 978-2 and 979-10,
+- the Biblioteca Nacional de España (BNE) for 978-84 and 979-13.
 
 Admins can view and change catalogue settings in the web app under **Catalogues**
 in the account menu:
@@ -11,8 +17,9 @@ in the account menu:
   a Google Books API key, and run a test lookup against a known ISBN to check
   response times and errors (such as rate limits or timeouts).
 - **Order and switches**: drag to reorder the catalogues, turn individual
-  catalogues on or off, and choose whether ISBNs starting with `978-3` ask the
-  DNB first (on by default).
+  catalogues on or off, and choose whether the national catalogue of an ISBN is
+  asked first (on by default): the DNB for `978-3`, the BnF and the BNE for
+  their own ISBNs.
 - **Google Books API key**: save, replace or remove a key directly in the
   browser without restarting the server. The key is stored in `library.db` (and
   included in database backups) and never sent back to clients. When
@@ -22,12 +29,12 @@ in the account menu:
   `https://portal.dnb.de/opac/mvb/cover`), unless `DNB_COVERS_URL` is set in
   the environment, which takes precedence.
 
-The cover comes from the first source that has one, in the order the sources
-are asked: by default, the DNB first for ISBNs starting with 978-3 and Open
-Library first for all others. When no source has a cover for the edition, and
-Open Library is enabled, the cover of another edition of the same work on Open
-Library is taken. A book without a cover offers "Look for a cover" on its page,
-which runs the same lookup for its ISBNs.
+The cover comes from the first source that has one, in the order the sources are
+asked: by default, the DNB first for ISBNs starting with 978-3 and Open Library
+first for all others. The BnF and the BNE give no covers. When no source has a
+cover for the edition, and Open Library is enabled, the cover of another edition
+of the same work on Open Library is taken. A book without a cover offers "Look
+for a cover" on its page, which runs the same lookup for its ISBNs.
 
 The DNB has covers for most German books, but the server does not ask for them
 unless you turn on DNB covers on the **Catalogues** page or set `DNB_COVERS_URL`
@@ -39,11 +46,13 @@ use is covered is for you to decide. When enabled, a lookup shows no preview
 of such a cover, because the service does not answer browsers; the cover
 appears once the book is added.
 
-| Variable                  | Default                           | Purpose                                                  |
-| ------------------------- | --------------------------------- | -------------------------------------------------------- |
-| `GOOGLE_BOOKS_API_KEY`    | unset                             | Enables Google Books lookups (overrides the web setting) |
-| `OPEN_LIBRARY_URL`        | `https://openlibrary.org`         | Open Library base URL                                    |
-| `OPEN_LIBRARY_COVERS_URL` | `https://covers.openlibrary.org`  | Open Library cover images                                |
-| `GOOGLE_BOOKS_URL`        | `https://www.googleapis.com`      | Google Books base URL                                    |
-| `DNB_SRU_URL`             | `https://services.dnb.de/sru/dnb` | DNB SRU catalogue endpoint                               |
-| `DNB_COVERS_URL`          | unset                             | Enables DNB cover images (overrides the web setting)     |
+| Variable                  | Default                                       | Purpose                                                  |
+| ------------------------- | --------------------------------------------- | -------------------------------------------------------- |
+| `GOOGLE_BOOKS_API_KEY`    | unset                                         | Enables Google Books lookups (overrides the web setting) |
+| `OPEN_LIBRARY_URL`        | `https://openlibrary.org`                     | Open Library base URL                                    |
+| `OPEN_LIBRARY_COVERS_URL` | `https://covers.openlibrary.org`              | Open Library cover images                                |
+| `GOOGLE_BOOKS_URL`        | `https://www.googleapis.com`                  | Google Books base URL                                    |
+| `DNB_SRU_URL`             | `https://services.dnb.de/sru/dnb`             | DNB SRU catalogue endpoint                               |
+| `DNB_COVERS_URL`          | unset                                         | Enables DNB cover images (overrides the web setting)     |
+| `BNF_SRU_URL`             | `https://catalogue.bnf.fr/api/SRU`            | BnF SRU catalogue endpoint                               |
+| `BNE_SRU_URL`             | `https://catalogo.bne.es/view/sru/34BNE_INST` | BNE SRU catalogue endpoint                               |
