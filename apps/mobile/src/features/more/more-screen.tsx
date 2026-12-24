@@ -1,6 +1,13 @@
 import { type Href, router, Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { hasHousehold } from "../../data/household.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -11,6 +18,7 @@ import { signOut, useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
+import { usePullToRefresh } from "../sync/refresh.ts";
 import { useStatus } from "../sync/status.ts";
 
 type Entry = {
@@ -42,6 +50,7 @@ export function MoreScreen() {
   const household = useLocalData(hasHousehold);
   const confirmSignOut = useConfirmSignOut();
   const miniInset = useMiniPlayerInset();
+  const { refreshing, onRefresh } = usePullToRefresh();
 
   const askToSignOut = async () => {
     if (user && (await confirmSignOut(user.name, unsent()))) signOut();
@@ -133,6 +142,9 @@ export function MoreScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         {groups
           .filter((group) => group.entries.length > 0)
