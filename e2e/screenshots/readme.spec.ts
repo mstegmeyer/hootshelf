@@ -177,10 +177,12 @@ test("the README's screenshots", async ({ page, browser, baseURL }) => {
   const mobile = await phone.newPage();
   await mobile.goto("/library?add=true");
   const dialog = mobile.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("textbox", { name: "ISBN" }).fill(lookedUp.isbn);
+  await dialog
+    .getByRole("searchbox", { name: "Title, author or ISBN" })
+    .fill(lookedUp.isbn);
   // Open Library sometimes times out; a second lookup usually answers.
   for (let attempt = 1; ; attempt++) {
-    await dialog.getByRole("button", { name: "Look up" }).click();
+    await dialog.getByRole("button", { name: "Search", exact: true }).click();
     try {
       await dialog.getByText(lookedUp.title).waitFor({ timeout: 30_000 });
       break;

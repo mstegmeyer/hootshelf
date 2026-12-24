@@ -1,26 +1,33 @@
+import { isInLibrary, parseBookQuery } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { Field, FormError } from "../../components/ui/field";
+import { FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "./book-cover";
 import { type Candidate, lookupIsbn, searchCatalogues } from "./queries";
 
-type LookupProps = {
-  /** "Not the right book?": correct the result by hand. */
+type SearchProps = {
+  /** Fills the field with this and looks it up or searches for it. */
+  initialQuery?: string;
+  /** The book to confirm; the results show while there is none. */
+  chosen: Candidate | undefined;
+  /** A book was found or picked. */
+  onChoose: (candidate: Candidate) => void;
+  /** "Not the right book?": back to the results. */
   onNotRight: (candidate: Candidate) => void;
+  /** Something else is being looked for. */
+  onNewSearch: () => void;
   /** Manual entry, with the ISBN when there is one. */
   onManual: (isbn?: string) => void;
-  /** A book was found or picked. */
-  onFound: (candidate: Candidate) => void;
   /** The ownership and the add buttons for the chosen book. */
   children: (candidate: Candidate) => ReactNode;
 };
 
-/** Runs `run` once when the lookup opens with a value, as if it was entered. */
+/** Runs `run` once when the search opens with a value, as if it was entered. */
 function useInitialRun(
   value: string | undefined,
   run: (value: string) => void,
@@ -37,35 +44,54 @@ function useInitialRun(
 const errorCode = (error: Error | null) =>
   error instanceof ApiError ? error.code : undefined;
 
-/** The lookup errors shown with their own message. */
-const lookupCodes = [
-  "invalid_isbn",
-  "metadata_not_found",
-  "metadata_unavailable",
-];
+/** The errors shown with their own message. */
+const lookupCodes = ["metadata_not_found", "metadata_unavailable"];
 
-/** Look a book up by its ISBN. */
-export function IsbnLookup({
-  initialIsbn,
+/**
+ * One field for both ways of finding a book: an ISBN is looked up, anything
+ * else is searched for by title or author.
+ */
+export function BookSearch({
+  initialQuery,
+  chosen,
+  onChoose,
   onNotRight,
+  onNewSearch,
   onManual,
-  onFound,
   children,
-}: LookupProps & {
-  /** Fills the field with this ISBN and looks it up. */
-  initialIsbn?: string;
-}) {
+}: SearchProps) {
   const { t } = useTranslation("books");
   const id = useId();
-  const [isbn, setIsbn] = useState(initialIsbn ?? "");
-  const lookup = useMutation({
-    mutationFn: (value: string) => lookupIsbn(value.replace(/\s/g, "")),
-    onSuccess: onFound,
-  });
-  useInitialRun(initialIsbn, lookup.mutate);
-  const code = errorCode(lookup.error);
+  const [query, setQuery] = useState(initialQuery ?? "");
+  const lookup = useMutation({ mutationFn: lookupIsbn, onSuccess: onChoose });
+  const search = useMutation({ mutationFn: searchCatalogues });
+  /** The ISBN that was looked up last, if it was one. */
+  const isbn = lookup.variables;
+  const run = (value: string) => {
+    const asked = parseBookQuery(value);
+    if (!asked) return;
+    lookup.reset();
+    search.reset();
+    onNewSearch();
+    if (asked.kind === "isbn") lookup.mutate(asked.isbn13);
+    else search.mutate(asked.text);
+  };
+  useInitialRun(initialQuery, run);
+
+  if (chosen) {
+    return (
+      <div className="flex flex-col gap-5">
+        <CandidateCard candidate={chosen} onNotRight={onNotRight} />
+        {children(chosen)}
+      </div>
+    );
+  }
+
+  const error = lookup.error ?? search.error;
+  const code = errorCode(error);
+  const results = lookup.data ? [lookup.data] : search.data;
   const manual = (
-    <Button variant="secondary" onClick={() => onManual(isbn.trim())}>
+    <Button variant="secondary" onClick={() => onManual(isbn)}>
       {t("lookup.enterManually")}
     </Button>
   );
@@ -75,7 +101,7 @@ export function IsbnLookup({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (isbn.trim()) lookup.mutate(isbn);
+          run(query);
         }}
         className="flex flex-col gap-1.5"
       >
@@ -83,35 +109,31 @@ export function IsbnLookup({
           htmlFor={id}
           className="font-semibold text-[13px] leading-[18px]"
         >
-          {t("lookup.isbn")}
+          {t("add.field")}
         </label>
         <div className="flex gap-2">
           <input
             id={id}
-            value={isbn}
-            onChange={(event) => setIsbn(event.target.value)}
-            inputMode="numeric"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            maxLength={200}
             autoComplete="off"
             // Opening the dialog and "Add and enter next" start typing here.
             // biome-ignore lint/a11y/noAutofocus: the field is the dialog's purpose
             autoFocus
-            aria-invalid={code === "invalid_isbn"}
-            aria-describedby={
-              code === "invalid_isbn" ? `${id}-error` : undefined
-            }
-            className="h-10 min-w-0 flex-1 rounded-lg border border-control bg-surface px-3 text-ink text-sm tabular-nums"
+            className="h-10 min-w-0 flex-1 rounded-lg border border-control bg-surface px-3 text-ink text-sm"
           />
-          <Button type="submit" variant="secondary" disabled={lookup.isPending}>
-            {t("lookup.lookUp")}
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={lookup.isPending || search.isPending}
+          >
+            {t("lookup.search")}
           </Button>
         </div>
-        {code === "invalid_isbn" && (
-          <p id={`${id}-error`} role="alert" className="text-danger text-sm">
-            {t("lookup.invalid")}
-          </p>
-        )}
       </form>
-      {lookup.isPending && (
+      {(lookup.isPending || search.isPending) && (
         <p role="status" className="text-ink-muted text-sm">
           {t("lookup.searching")}
         </p>
@@ -121,140 +143,97 @@ export function IsbnLookup({
       )}
       {code === "metadata_unavailable" && (
         <Problem text={t("lookup.unavailable")}>
-          <Button variant="secondary" onClick={() => lookup.mutate(isbn)}>
+          <Button variant="secondary" onClick={() => run(query)}>
             {t("lookup.tryAgain")}
           </Button>
           {manual}
         </Problem>
       )}
-      {lookup.error && !lookupCodes.includes(code ?? "") && (
-        <UnexpectedError error={lookup.error} />
+      {error && !lookupCodes.includes(code ?? "") && (
+        <UnexpectedError error={error} />
       )}
-      {lookup.data && (
+      {results?.length === 0 && (
+        <Problem text={t("lookup.noResults")}>{manual}</Problem>
+      )}
+      {results && results.length > 0 && (
         <>
-          <CandidateCard candidate={lookup.data} onNotRight={onNotRight} />
-          {children(lookup.data)}
+          <ul aria-label={t("lookup.results")} className="flex flex-col">
+            {results.map((candidate, index) => (
+              // A result list is replaced as a whole, never reordered, and
+              // results without an ISBN have nothing else unique.
+              // biome-ignore lint/suspicious/noArrayIndexKey: see above
+              <li key={index} className="border-border border-t">
+                <Result candidate={candidate} onPick={onChoose} />
+              </li>
+            ))}
+          </ul>
+          <p className="border-border border-t pt-3 text-ink-muted text-sm">
+            {t("lookup.notInList")}{" "}
+            <button
+              type="button"
+              onClick={() => onManual(isbn)}
+              className="cursor-pointer font-semibold text-accent underline hover:text-accent-hover"
+            >
+              {t("lookup.enterByHand")}
+            </button>
+          </p>
         </>
       )}
     </div>
   );
 }
 
-/** Search the catalogues by title or author and pick one of the results. */
-export function TitleSearch({
-  initialQuery,
-  onNotRight,
-  onManual,
-  onFound,
-  children,
-}: LookupProps & {
-  /** Fills the field with this query and searches for it. */
-  initialQuery?: string;
+/** A search result, told apart from others by what its edition states. */
+function Result({
+  candidate,
+  onPick,
+}: {
+  candidate: Candidate;
+  onPick: (candidate: Candidate) => void;
 }) {
   const { t } = useTranslation("books");
-  const [query, setQuery] = useState(initialQuery ?? "");
-  const [chosen, setChosen] = useState<Candidate>();
-  const search = useMutation({ mutationFn: searchCatalogues });
-  useInitialRun(initialQuery, (value) => search.mutate(value.trim()));
-  const code = errorCode(search.error);
-  const manual = (
-    <Button variant="secondary" onClick={() => onManual()}>
-      {t("lookup.enterManually")}
-    </Button>
-  );
+  const format = useFormat();
+  const edition = [
+    candidate.publisher,
+    candidate.format && t(`copies.formats.${candidate.format}`),
+    candidate.language && format.language(candidate.language),
+    candidate.isbn13 && `${t("form.isbns")} ${candidate.isbn13}`,
+  ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-5">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          setChosen(undefined);
-          if (query.trim()) search.mutate(query.trim());
-        }}
-        className="flex items-end gap-2"
-      >
-        <div className="min-w-0 flex-1 [&_input]:w-full">
-          <Field
-            label={t("lookup.query")}
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            maxLength={200}
-            autoComplete="off"
-          />
-        </div>
-        <Button type="submit" variant="secondary" disabled={search.isPending}>
-          {t("lookup.search")}
-        </Button>
-      </form>
-      {search.isPending && (
-        <p role="status" className="text-ink-muted text-sm">
-          {t("lookup.searching")}
-        </p>
+    <button
+      type="button"
+      onClick={() => onPick(candidate)}
+      className="flex w-full cursor-pointer items-center gap-3 px-2 py-2 text-left hover:bg-sidebar"
+    >
+      <BookCover
+        id={candidate.isbn13 ?? candidate.title}
+        title={candidate.title}
+        authors={candidate.authors}
+        imageUrl={candidate.coverPreviewUrl}
+        size="spine"
+      />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate font-semibold text-sm leading-5">
+          {candidate.title}
+        </span>
+        <span className="text-[13px] leading-[18px]">
+          {[candidate.authors.join(", "), candidate.publishedYear]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+        {edition.length > 0 && (
+          <span className="text-[13px] text-ink-muted leading-[18px]">
+            {edition.join(" · ")}
+          </span>
+        )}
+      </span>
+      {isInLibrary(candidate.matches) && (
+        <span className="shrink-0 rounded-full bg-sidebar px-2.5 py-0.5 font-medium text-accent text-xs">
+          {t("add.inYourLibrary")}
+        </span>
       )}
-      {code === "metadata_unavailable" && (
-        <Problem text={t("lookup.unavailable")}>
-          <Button
-            variant="secondary"
-            onClick={() => search.mutate(query.trim())}
-          >
-            {t("lookup.tryAgain")}
-          </Button>
-          {manual}
-        </Problem>
-      )}
-      {search.error && code !== "metadata_unavailable" && (
-        <UnexpectedError error={search.error} />
-      )}
-      {search.data?.length === 0 && (
-        <Problem text={t("lookup.noResults")}>{manual}</Problem>
-      )}
-      {chosen ? (
-        <>
-          <CandidateCard candidate={chosen} onNotRight={onNotRight} />
-          {children(chosen)}
-        </>
-      ) : (
-        search.data &&
-        search.data.length > 0 && (
-          <ul aria-label={t("lookup.results")} className="flex flex-col">
-            {search.data.map((candidate, index) => (
-              // A result list is replaced as a whole, never reordered, and
-              // results without an ISBN have nothing else unique.
-              // biome-ignore lint/suspicious/noArrayIndexKey: see above
-              <li key={index}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChosen(candidate);
-                    onFound(candidate);
-                  }}
-                  className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-sidebar"
-                >
-                  <BookCover
-                    id={candidate.isbn13 ?? candidate.title}
-                    title={candidate.title}
-                    authors={candidate.authors}
-                    imageUrl={candidate.coverPreviewUrl}
-                    size="spine"
-                  />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="font-semibold text-sm leading-5">
-                      {candidate.title}
-                    </span>
-                    <span className="text-[13px] text-ink-muted leading-[18px]">
-                      {[candidate.authors.join(", "), candidate.publishedYear]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )
-      )}
-    </div>
+    </button>
   );
 }
 
@@ -288,13 +267,15 @@ export function CandidateCard({
   const format = useFormat();
   const language = candidate.language && format.language(candidate.language);
   const facts = [
+    candidate.publisher,
+    candidate.publishedYear,
+    candidate.format && t(`copies.formats.${candidate.format}`),
+    language,
+    candidate.pageCount && t("page.pages", { count: candidate.pageCount }),
     candidate.series &&
       (candidate.series.position !== null
         ? `${candidate.series.name} #${candidate.series.position}`
         : candidate.series.name),
-    candidate.publishedYear,
-    candidate.pageCount && t("page.pages", { count: candidate.pageCount }),
-    language,
   ].filter(Boolean);
   const sources = format.list(
     candidate.sources.map((source) => t(`sources.${source}`)),

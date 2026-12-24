@@ -90,7 +90,7 @@ test("choosing a genre when adding by hand, and changing it", async ({
   await setupAdmin(page);
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Dune");
   const genre = dialog.getByLabel("Genre");
   await expect(genre).toHaveValue("");
@@ -123,9 +123,13 @@ test("an ISBN lookup prefills the genre and the format", async ({ page }) => {
   await setupAdmin(page);
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("textbox", { name: "ISBN" }).fill(cookbookIsbn);
-  await dialog.getByRole("button", { name: "Look up" }).click();
+  await dialog
+    .getByRole("searchbox", { name: "Title, author or ISBN" })
+    .fill(cookbookIsbn);
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
   await expect(dialog).toContainText("Kochen mit Bibi Blocksberg");
+  await expect(dialog).toContainText("Cookbook · Hardcover");
+  await dialog.getByText("Genre, series and edition").click();
 
   const genre = dialog.getByLabel("Genre");
   await expect(genre.locator("option:checked")).toHaveText("Cookbook");
@@ -147,8 +151,10 @@ test("an ISBN lookup prefills the genre and the format", async ({ page }) => {
   // Looked up again, the book is known: no genre to choose, the copy's
   // format still comes prefilled.
   await page.goto("/library?add=true");
-  await dialog.getByRole("textbox", { name: "ISBN" }).fill(cookbookIsbn);
-  await dialog.getByRole("button", { name: "Look up" }).click();
+  await dialog
+    .getByRole("searchbox", { name: "Title, author or ISBN" })
+    .fill(cookbookIsbn);
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
   await expect(dialog).toContainText("Kochen mit Bibi Blocksberg");
   await expect(dialog.getByLabel("Genre")).toHaveCount(0);
   await expect(dialog).toContainText("This book is already in your library");

@@ -75,9 +75,11 @@ export function CandidateCard({
   const format = useFormat();
   const sources = useSources(candidate);
   const facts = [
+    candidate.publisher,
     candidate.publishedYear,
-    candidate.pageCount && t("page.pages", { count: candidate.pageCount }),
+    candidate.format && t(`copies.formats.${candidate.format}`),
     candidate.language && format.language(candidate.language),
+    candidate.pageCount && t("page.pages", { count: candidate.pageCount }),
   ].filter(Boolean);
 
   return (

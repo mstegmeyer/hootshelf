@@ -205,7 +205,7 @@ test("entering a taken ISBN by hand refuses it and links to that book", async ({
     .getByRole("link", { name: "Add book" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Name of the Rose");
   await dialog.getByRole("textbox", { name: "ISBN" }).fill("0-15-600131-4");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
@@ -227,7 +227,7 @@ test("a publication year beyond next year is not accepted by hand", async ({
     .getByRole("link", { name: "Add book" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Enter manually" }).click();
+  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Far future");
   const year = dialog.getByLabel("Year");
   await year.fill("9999");
@@ -246,15 +246,19 @@ test("a matched book can be skipped while adding several", async ({ page }) => {
   });
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("textbox", { name: "ISBN" }).fill("9780547928227");
-  await dialog.getByRole("button", { name: "Look up" }).click();
+  await dialog
+    .getByRole("searchbox", { name: "Title, author or ISBN" })
+    .fill("9780547928227");
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
   await dialog.getByRole("button", { name: "Add and enter next" }).click();
   await expect(dialog.getByRole("status")).toHaveText(
     "“The Hobbit” was added.",
   );
 
-  await dialog.getByRole("textbox", { name: "ISBN" }).fill("9780140328721");
-  await dialog.getByRole("button", { name: "Look up" }).click();
+  await dialog
+    .getByRole("searchbox", { name: "Title, author or ISBN" })
+    .fill("9780140328721");
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
   await expect(
     dialog.getByRole("region", {
       name: "This book is already in your library",
@@ -262,8 +266,11 @@ test("a matched book can be skipped while adding several", async ({ page }) => {
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Skip" }).click();
 
-  await expect(dialog.getByRole("textbox", { name: "ISBN" })).toBeFocused();
-  await expect(dialog.getByRole("textbox", { name: "ISBN" })).toHaveValue("");
+  const field = dialog.getByRole("searchbox", {
+    name: "Title, author or ISBN",
+  });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
   await page.keyboard.press("Escape");
   await expect(page.getByText("2 of 2 shown")).toBeVisible();
 });

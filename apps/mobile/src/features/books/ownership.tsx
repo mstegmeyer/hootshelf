@@ -52,9 +52,12 @@ export function ownershipJson(ownership: Ownership) {
 export function OwnershipFields({
   value,
   onChange,
+  withFormat = true,
 }: {
   value: Ownership;
   onChange: (value: Ownership) => void;
+  /** False where the format is asked for elsewhere. */
+  withFormat?: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["books", "loans"]);
@@ -82,10 +85,12 @@ export function OwnershipFields({
             value={value.locationId}
             onChange={(locationId) => onChange({ ...value, locationId })}
           />
-          <FormatRow
-            value={value.format}
-            onChange={(format) => onChange({ ...value, format })}
-          />
+          {withFormat && (
+            <FormatRow
+              value={value.format}
+              onChange={(format) => onChange({ ...value, format })}
+            />
+          )}
         </>
       )}
       {value.kind === "borrowed" && (

@@ -78,7 +78,7 @@ export function OwnershipFieldset({
       <legend className="mb-2 font-semibold text-[13px] leading-[18px]">
         {t("add.thisBookIs")}
       </legend>
-      <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center sm:gap-x-3 sm:gap-y-2">
+      <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[210px_minmax(0,1fr)] sm:items-center sm:gap-x-3 sm:gap-y-2">
         <Segmented
           kind="choice"
           name="ownership"
