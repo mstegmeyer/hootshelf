@@ -1,15 +1,10 @@
 import { type NativeModuleType, requireNativeModule } from "expo";
+import type { ShownText } from "../../data/reader-marks.ts";
 
 /** Total progression (0–1) at the first and the last visible point. */
 export type VisibleRange = { start: number; end: number };
 
-/** The text an EPUB's page shows, in its file's `textContent`, with what surrounds it. */
-export type ShownText = {
-  href: string;
-  before: string;
-  text: string;
-  after: string;
-};
+export type { ShownText };
 
 type ReaderSupportModule = NativeModuleType<{
   onCenterTap(): void;

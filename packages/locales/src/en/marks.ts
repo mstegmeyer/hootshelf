@@ -9,6 +9,7 @@ const marks = {
   addNote: "Add note",
   editNote: "Edit note",
   note: "Note",
+  done: "Done",
   yourNote: "Your note",
   remove: "Remove",
   bookmarks: "Bookmarks",

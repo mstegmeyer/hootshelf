@@ -30,7 +30,7 @@ export function showSnackbar(snack: Snack) {
   present?.(snack);
 }
 
-function useScreenReader() {
+export function useScreenReader() {
   const [on, setOn] = useState(false);
   useEffect(() => {
     let live = true;

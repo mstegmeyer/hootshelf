@@ -14,7 +14,7 @@ import {
   startMoves,
   stillJumping,
 } from "./moves.ts";
-import type { VisibleRange } from "./reader-support";
+import type { ShownText, VisibleRange } from "./reader-support";
 import { createSearchStore, type ReaderSearch } from "./search-store.ts";
 
 export type { ReaderSearch };
@@ -28,6 +28,8 @@ export type ReaderSession = {
   columns: 1 | 2;
   chapters: Chapter[];
   place: Place | null;
+  /** The text of the page shown (EPUB), for bookmarks. */
+  shown: ShownText | null;
   range: VisibleRange | null;
   atEnd: boolean;
   backTo: Place | null;
@@ -102,6 +104,7 @@ export function openReaderSession(
     ...base,
     chapters: [],
     place: null,
+    shown: null,
     range: null,
     atEnd: false,
     backTo: null,

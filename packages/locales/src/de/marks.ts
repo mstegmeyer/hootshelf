@@ -10,6 +10,7 @@ export default {
   undo: "Rückgängig",
   addNote: "Notiz hinzufügen",
   editNote: "Notiz ändern",
+  done: "Fertig",
   note: "Notiz",
   yourNote: "Deine Notiz",
   remove: "Entfernen",

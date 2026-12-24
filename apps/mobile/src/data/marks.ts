@@ -21,6 +21,10 @@ export function listMarks(db: LocalDb, bookId: string): Mark[] {
     .all();
 }
 
+export function getMark(db: LocalDb, id: string): Mark | undefined {
+  return db.select().from(mark).where(eq(mark.id, id)).get();
+}
+
 /** The page a bookmark is on, for an e-book or PDF; null when it is not known. */
 export function markPage(
   { format, locator }: { format: string; locator: string },
