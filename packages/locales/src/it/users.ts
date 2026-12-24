@@ -48,6 +48,16 @@ export default {
   removeText:
     "{{name}} non potrà più accedere e la sua cronologia di lettura verrà eliminata. I libri e le copie che ha aggiunto restano nella biblioteca. L’operazione non si può annullare.",
   removeSubmit: "Rimuovi utente",
+  wishlistLinks: {
+    title: "Link alle liste dei desideri",
+    label: "Consenti a chi non ha un account di aprire le liste dei desideri",
+    hint: "Il server deve essere raggiungibile da fuori casa.",
+    demo: "Nella demo non è possibile modificare le impostazioni di condivisione.",
+    offTitle: "Disattivare i link alle liste dei desideri?",
+    offText:
+      "I link già inviati non funzionano finché non riattivi l’opzione. Nel frattempo “Condividi lista” propone la lista come testo.",
+    offAction: "Disattiva",
+  },
   defaultLanguage: {
     title: "Lingua dei nuovi utenti",
     intro:

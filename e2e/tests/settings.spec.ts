@@ -22,6 +22,7 @@ const oldAddresses = [
   ["/genres", "/settings/genres", "Genres"],
   ["/catalogues", "/settings/catalogues", "Book catalogues"],
   ["/import", "/settings/import-ebooks", "Import e-books"],
+  ["/settings/sharing", "/settings/users", "Users"],
 ] as const;
 
 test("an admin finds every settings page in one list", async ({ page }) => {
@@ -33,7 +34,6 @@ test("an admin finds every settings page in one list", async ({ page }) => {
     "Apps & e-readers",
     "Import & export",
     "Users",
-    "Sharing",
     "Genres",
     "Book catalogues",
   ];

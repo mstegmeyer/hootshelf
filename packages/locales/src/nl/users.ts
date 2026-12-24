@@ -47,6 +47,16 @@ export default {
   removeText:
     "{{name}} kan dan niet meer inloggen en de bijbehorende leesgeschiedenis wordt verwijderd. Toegevoegde boeken en exemplaren blijven in de bibliotheek. Dit kan niet ongedaan worden gemaakt.",
   removeSubmit: "Gebruiker verwijderen",
+  wishlistLinks: {
+    title: "Links naar verlanglijsten",
+    label: "Mensen zonder account mogen verlanglijsten openen",
+    hint: "Daarvoor moet de server van buiten jullie huis bereikbaar zijn.",
+    demo: "In de demo kun je de instellingen voor delen niet wijzigen.",
+    offTitle: "Links naar verlanglijsten uitzetten?",
+    offText:
+      "Eerder verstuurde links werken niet totdat je dit weer aanzet. Tot die tijd biedt “Verlanglijst delen” de lijst als tekst aan.",
+    offAction: "Uitzetten",
+  },
   defaultLanguage: {
     title: "Taal voor nieuwe gebruikers",
     intro:

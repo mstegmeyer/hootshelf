@@ -21,11 +21,7 @@ export default {
     },
     users: {
       title: "Utilisateurs",
-      description: "Qui peut se connecter",
-    },
-    sharing: {
-      title: "Partage",
-      description: "Liens vers les listes d’envies",
+      description: "Qui peut se connecter, liens vers les listes d’envies",
     },
     genres: {
       title: "Genres",
@@ -35,17 +31,5 @@ export default {
       title: "Catalogues de livres",
       description: "D’où viennent les données des livres",
     },
-  },
-  sharing: {
-    subtitle: "Ce que les personnes sans compte peuvent ouvrir",
-    demoNotice:
-      "Dans la démo, les réglages de partage ne peuvent pas être modifiés.",
-    wishlists: "Liens vers les listes d’envies",
-    wishlistsLabel:
-      "Autoriser les personnes sans compte à ouvrir les listes d’envies",
-    wishlistsNote:
-      "Chaque membre du foyer peut alors envoyer un lien vers sa liste d’envies. Pour cela, le serveur doit être accessible depuis Internet.",
-    wishlistsOff:
-      "Tant que cette option est désactivée, les liens déjà envoyés ne fonctionnent plus et « Partager la liste » propose la liste sous forme de texte. Si vous la réactivez, les mêmes liens fonctionnent à nouveau. Au sein du foyer, les listes d’envies restent toujours visibles.",
   },
 } satisfies Translation<"settings">;

@@ -48,6 +48,16 @@ export default {
   removeText:
     "{{name}} ya no podrá iniciar sesión y se eliminará su historial de lectura. Los libros y ejemplares que añadió siguen en la biblioteca. Esto no se puede deshacer.",
   removeSubmit: "Quitar usuario",
+  wishlistLinks: {
+    title: "Enlaces a listas de deseos",
+    label: "Permitir que las personas sin cuenta abran listas de deseos",
+    hint: "El servidor debe ser accesible desde fuera de casa.",
+    demo: "En la demo no se pueden cambiar los ajustes para compartir.",
+    offTitle: "¿Desactivar los enlaces a listas de deseos?",
+    offText:
+      "Los enlaces ya enviados no funcionan hasta que lo actives de nuevo. Mientras tanto, “Compartir lista” ofrece la lista como texto.",
+    offAction: "Desactivar",
+  },
   defaultLanguage: {
     title: "Idioma de los usuarios nuevos",
     intro:

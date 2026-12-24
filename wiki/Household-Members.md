@@ -13,8 +13,8 @@ and notes, and your statistics.
 
 ## What only admins can do
 
-In the web app, admins also find **Users**, **Sharing** (whether people without
-an account can open wishlists, see
+In the web app, admins also find **Users** (which has the switch for whether
+people without an account can open wishlists, see
 [Sharing your wishlist](Reading-and-Progress.md#sharing-your-wishlist)),
 **Book catalogues** (see
 [Book catalogues and covers](Book-Catalogues-and-Covers.md)) and **Import

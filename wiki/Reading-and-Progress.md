@@ -69,9 +69,9 @@ home network, it has to be reachable from the internet, for example through a
 in the apps) gives you the list to paste into a message.
 
 An admin can turn these links off for the whole household, in the web app under
-**Settings → Sharing**. Links already sent then stop working, and "Share
-wishlist" offers only the list as text. Turned on again, the same links work
-again, and taken books are still taken.
+**Settings → Users**, under "Wishlist links". Links already sent then stop
+working, and "Share wishlist" offers only the list as text. Turned on again, the
+same links work again, and taken books are still taken.
 
 Household members need no link: the Household page has a "Wishlists" view with
 the others' wishlists, where they can mark books too, also while links are
