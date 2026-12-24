@@ -8,7 +8,7 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { getBook } from "../../data/library.ts";
 import {
   isRemovableEntry,
@@ -18,17 +18,18 @@ import {
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
-import { themed, useThemed } from "../../use-colors.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useSession } from "../session/session.ts";
+import { Chevron } from "../shell/chevron.tsx";
 import {
   Field,
   PrimaryButton,
-  RowButton,
   SecondaryButton,
 } from "../shell/form-controls.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
+import { PlatformSymbol } from "../shell/symbol.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { ProgressBar } from "./book-reading.tsx";
 import { canSaveProgress, beyondEnd as pastEnd } from "./progress-form.ts";
@@ -38,11 +39,12 @@ import { useFinish } from "./use-finish.ts";
 
 /**
  * Follows the web's progress dialog: the last page finishes the book too,
- * and the read-through's entries are listed so that a wrong one can be
- * removed, also offline.
+ * and the read-through's entries are folded away so that a wrong one can
+ * be removed, also offline.
  */
 export function ProgressSheet() {
   const styles = useThemed(themedStyles);
+  const colors = useColors();
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
   const { t } = useTranslation(["reading", "common"]);
   const format = useFormat();
@@ -76,6 +78,8 @@ export function ProgressSheet() {
   const [totalPages, setTotalPages] = useState("");
   const [date, setDate] = useState(() => toIsoDate(new Date()));
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [entriesOpen, setEntriesOpen] = useState(false);
+  const [noted, setNoted] = useState(false);
   if (!book) return null;
 
   const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
@@ -145,6 +149,12 @@ export function ProgressSheet() {
           { pageCount: pageCount ?? null, duration },
         )
       : undefined;
+  // The note points at the list, so it opens it. It stays open when the note
+  // goes, as that happens by removing an entry from it.
+  if (noted !== !!outranked) {
+    setNoted(!!outranked);
+    if (outranked) setEntriesOpen(true);
+  }
 
   return (
     <SheetContent
@@ -267,38 +277,66 @@ export function ProgressSheet() {
         </Text>
       ) : null}
       {entries.length > 0 ? (
-        <View style={styles.entries}>
-          <Text style={styles.label} accessibilityRole="header">
-            {t("progress.entries")}
-          </Text>
-          <Text style={styles.progressText}>{t("progress.entriesHint")}</Text>
-          <View style={styles.entryList}>
-            {entries.map((entry, index) => {
-              const place = placeOf(entry);
-              const day = format.day(entry.date);
-              return (
-                <View
-                  key={entry.id}
-                  style={[styles.entry, index > 0 && styles.entryDivided]}
-                >
-                  <View style={styles.entryText}>
-                    <Text style={styles.entryPlace}>{place}</Text>
-                    <Text style={styles.progressText}>{day}</Text>
-                  </View>
-                  {removable.has(entry.id) ? (
-                    <RowButton
-                      label={t("progress.remove")}
-                      accessibilityLabel={t("progress.removeEntry", {
-                        place,
-                        date: day,
-                      })}
-                      onPress={() => remove(entry.id)}
-                    />
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
+        <View style={[styles.entries, entriesOpen && styles.entriesOpen]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: entriesOpen }}
+            onPress={() => setEntriesOpen(!entriesOpen)}
+            style={({ pressed }) => [
+              styles.entriesHeading,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.entriesTitle}>{t("progress.entries")}</Text>
+            <Text style={styles.entriesCount}>
+              {t("progress.entryCount", { count: entries.length })}
+            </Text>
+            <Chevron direction={entriesOpen ? "down" : "right"} />
+          </Pressable>
+          {entriesOpen ? (
+            <>
+              <Text style={styles.progressText}>
+                {t("progress.entriesHint")}
+              </Text>
+              <View style={styles.entryList}>
+                {entries.map((entry, index) => {
+                  const place = placeOf(entry);
+                  const day = format.day(entry.date);
+                  return (
+                    <View
+                      key={entry.id}
+                      style={[styles.entry, index > 0 && styles.entryDivided]}
+                    >
+                      <View style={styles.entryText}>
+                        <Text style={styles.entryPlace}>{place}</Text>
+                        <Text style={styles.progressText}>{day}</Text>
+                      </View>
+                      {removable.has(entry.id) ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={t("progress.removeEntry", {
+                            place,
+                            date: day,
+                          })}
+                          onPress={() => remove(entry.id)}
+                          style={({ pressed }) => [
+                            styles.removeEntry,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <PlatformSymbol
+                            name="trash"
+                            size={18}
+                            color={colors.inkMuted}
+                          />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
         </View>
       ) : null}
     </SheetContent>
@@ -339,7 +377,36 @@ const themedStyles = themed((colors) =>
     of: { fontSize: 18, lineHeight: 24, color: colors.inkMuted },
     progress: { gap: 8 },
     progressText: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-    entries: { gap: 8 },
+    entries: {
+      gap: 8,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+      paddingBottom: 1,
+    },
+    entriesOpen: { paddingBottom: 12 },
+    entriesHeading: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      minHeight: 48,
+      // The turned chevron reaches past its box, and so past the rows' edge.
+      paddingRight: 3,
+    },
+    entriesTitle: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    entriesCount: {
+      flex: 1,
+      textAlign: "right",
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.inkMuted,
+    },
+    pressed: { opacity: 0.5 },
     entryList: {
       borderWidth: 1,
       borderColor: colors.border,
@@ -351,8 +418,15 @@ const themedStyles = themed((colors) =>
       alignItems: "center",
       justifyContent: "space-between",
       gap: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
+      paddingLeft: 14,
+      paddingRight: 4,
+      paddingVertical: 4,
+    },
+    removeEntry: {
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
     },
     entryDivided: {
       borderTopWidth: StyleSheet.hairlineWidth,

@@ -37,6 +37,7 @@ const androidSymbols = {
   target: "track_changes",
   "square.and.arrow.up": "share",
   "barcode.viewfinder": "barcode_scanner",
+  trash: "delete",
 } as const satisfies Record<string, AndroidSymbol>;
 
 export type SymbolName = keyof typeof androidSymbols;
