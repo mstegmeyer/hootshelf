@@ -482,6 +482,49 @@ export const readingPosition = sqliteTable(
   ],
 );
 
+/**
+ * A bookmark in a book. Its owner's alone: phones get their own through the
+ * marks routes, never through sync.
+ */
+export const mark = sqliteTable(
+  "mark",
+  {
+    // Made by the client, so that sending it again adds nothing.
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    bookId: text("book_id")
+      .notNull()
+      .references(() => book.id, { onDelete: "restrict" }),
+    fileId: text("file_id").references(() => bookFile.id, {
+      onDelete: "set null",
+    }),
+    format: text("format", { enum: fileFormats }).notNull(),
+    // An EPUB's Readium locator, a PDF's page index, or an audiobook's chapter
+    // and time in it (`@hootshelf/core`).
+    locator: text("locator").notNull(),
+    // Where in the audiobook, and how long it was then, in milliseconds.
+    time: integer("time"),
+    duration: integer("duration"),
+    note: text("note"),
+    // False once the book's file was replaced by one without this place.
+    found: integer("found", { mode: "boolean" }).notNull().default(true),
+    createdAt: timestamp("created_at"),
+    updatedAt: timestamp("updated_at").$onUpdateFn(() => Date.now()),
+  },
+  (t) => [
+    index("mark_user_book_idx").on(t.userId, t.bookId),
+    index("mark_book_format_idx").on(t.bookId, t.format),
+    index("mark_file_id_idx").on(t.fileId),
+    check("mark_format_check", sql`${t.format} in ('epub', 'pdf', 'audio')`),
+    check(
+      "mark_time_check",
+      sql`(${t.time} is null) = (${t.duration} is null) and (${t.format} = 'audio') = (${t.time} is not null)`,
+    ),
+  ],
+);
+
 /** Server-internal records, such as one-time data tasks and counters; phones never get it. */
 export const meta = sqliteTable("meta", {
   key: text("key").primaryKey(),
