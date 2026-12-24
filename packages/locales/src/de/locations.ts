@@ -17,8 +17,6 @@ export default {
   nowhere: "Nirgends (ein neuer Raum oder Ort)",
   newPlace: "Neuer Ort…",
   save: "Speichern",
-  showBooks_one: "{{count}} Buch anzeigen",
-  showBooks_other: "{{count}} Bücher anzeigen",
   delete: "Ort löschen",
   deleteTitle: "{{name}} löschen?",
   deleteText: "Hier ist nichts abgelegt. Der Ort wird entfernt.",
@@ -44,6 +42,4 @@ export default {
   notFound: "Der Ort wurde nicht gefunden.",
   empty:
     "Noch keine Orte. Beginne mit einem Ort wie deiner Wohnung und füge dann Räume und Regale darin hinzu.",
-  noSelection:
-    "Wähle einen Ort, um ihn umzubenennen, zu verschieben oder zu löschen.",
 } satisfies Translation<"locations">;

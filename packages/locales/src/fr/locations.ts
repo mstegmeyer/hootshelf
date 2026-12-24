@@ -17,8 +17,6 @@ export default {
   nowhere: "Aucun (nouveau lieu ou nouvelle pièce)",
   newPlace: "Nouveau lieu…",
   save: "Enregistrer",
-  showBooks_one: "Voir {{count}} livre",
-  showBooks_other: "Voir {{count}} livres",
   delete: "Supprimer l’emplacement",
   deleteTitle: "Supprimer {{name}} ?",
   deleteText: "Rien n’y est rangé. L’emplacement sera supprimé.",
@@ -44,6 +42,4 @@ export default {
   notFound: "L’emplacement est introuvable.",
   empty:
     "Aucun emplacement pour l’instant. Commencez par un lieu, comme votre logement, puis ajoutez-y des pièces et des étagères.",
-  noSelection:
-    "Sélectionnez un emplacement pour le renommer, le déplacer ou le supprimer.",
 } satisfies Translation<"locations">;

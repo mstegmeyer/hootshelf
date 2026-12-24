@@ -17,8 +17,6 @@ export default {
   nowhere: "Nessuno (nuova stanza o nuovo luogo)",
   newPlace: "Nuovo luogo…",
   save: "Salva",
-  showBooks_one: "Mostra {{count}} libro",
-  showBooks_other: "Mostra {{count}} libri",
   delete: "Elimina luogo",
   deleteTitle: "Eliminare {{name}}?",
   deleteText: "Non contiene nulla. Il luogo verrà rimosso.",
@@ -44,5 +42,4 @@ export default {
   notFound: "Impossibile trovare il luogo.",
   empty:
     "Ancora nessun luogo. Inizia con un luogo, per esempio casa tua, poi aggiungi stanze e scaffali al suo interno.",
-  noSelection: "Seleziona un luogo per rinominarlo, spostarlo o eliminarlo.",
 } satisfies Translation<"locations">;
