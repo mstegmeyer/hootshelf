@@ -49,6 +49,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=2s \
 # The release's version, from its tag; an image built from the source says
 # "dev". Last, so that a new version reuses every layer above.
 ARG HOOTSHELF_VERSION=dev
-ENV HOOTSHELF_VERSION=$HOOTSHELF_VERSION
+RUN echo "$HOOTSHELF_VERSION" > apps/server/version
 ENTRYPOINT ["hootshelf-entrypoint"]
 CMD ["node", "apps/server/dist/main.js"]

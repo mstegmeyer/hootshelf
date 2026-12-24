@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   demoRequested,
   loadCatalogues,
@@ -25,6 +25,14 @@ function tempPaths() {
     audiobookDir: join(root, "audiobook"),
   });
 }
+
+test("a version that a container kept from an older image is ignored", async () => {
+  vi.stubEnv("HOOTSHELF_VERSION", "0.1.0");
+  vi.resetModules();
+  const { version } = await import("./config.ts");
+  vi.unstubAllEnvs();
+  expect(version).toBe("dev");
+});
 
 test("the folders default to ./data, ./ebook and ./audiobook", () => {
   expect(loadPaths({})).toMatchObject({

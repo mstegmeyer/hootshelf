@@ -110,6 +110,7 @@ jobs:
           tags: |
             hootshelf:head
             ghcr.io/mstegmeyer/hootshelf:latest
+          build-args: HOOTSHELF_VERSION=0.0.0-ci
           cache-from: type=gha,scope=docker
           cache-to: type=gha,mode=max,scope=docker
       # Starts the Compose example with the built image, so the documented
@@ -117,7 +118,7 @@ jobs:
       - name: Smoke-test Docker Compose setup
         run: |
           docker compose up --detach --no-build --wait
-          curl --fail --silent --show-error http://localhost:3000/api/v1/health
+          curl --fail --silent --show-error http://localhost:3000/api/v1/health | grep '"version":"0.0.0-ci"'
           curl --fail --silent --show-error http://localhost:3000/library | grep '<div id="root">'
           docker compose down --volumes
       - name: Smoke-test reset-password
