@@ -131,6 +131,8 @@ export default {
       "{{place}} op {{date}} blijft je voortgang, omdat die vermelding later of verder is. Verwijder die hieronder als je minder wilt invoeren.",
     entries: "Tot nu toe ingevoerd",
     entriesHint: "Verwijder een verkeerde vermelding en voer dan de juiste in.",
+    entryCount_one: "{{count}} vermelding",
+    entryCount_other: "{{count}} vermeldingen",
     remove: "Verwijderen",
     removeEntry: "{{place}} op {{date}} verwijderen",
   },

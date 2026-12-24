@@ -131,6 +131,8 @@ export default {
       "{{place}} ({{date}}) sigue siendo tu progreso, porque es posterior o está más avanzado. Quita esa entrada abajo para registrar menos.",
     entries: "Registrado hasta ahora",
     entriesHint: "Quita la entrada equivocada y registra la correcta.",
+    entryCount_one: "{{count}} entrada",
+    entryCount_other: "{{count}} entradas",
     remove: "Quitar",
     removeEntry: "Quitar {{place}} ({{date}})",
   },
