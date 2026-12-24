@@ -25,6 +25,10 @@ reading again.
 When you have finished a book, you can rate it with one to five stars and add a
 note. Everyone in the household sees both.
 
+Finished too early? **Not finished yet** puts the book back to Reading. It
+removes the finish date, your rating and your note, and asks first when there is
+a rating or a note to lose.
+
 ## The Household page
 
 With two or more people in the household, the Household page shows what
