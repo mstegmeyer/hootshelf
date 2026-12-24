@@ -25,7 +25,7 @@ test("links to the waiting list for a hosted Hootshelf", async ({ page }) => {
   await page.goto("/");
   await expect(
     page.getByRole("link", { name: "Join the waiting list" }),
-  ).toHaveAttribute("href", "https://stegmeyer.dev/en/hootshelf/#waitlist");
+  ).toHaveAttribute("href", "https://hootshelf.com/#waitlist");
 });
 
 test("explains that a demo password cannot change", async ({ page }) => {

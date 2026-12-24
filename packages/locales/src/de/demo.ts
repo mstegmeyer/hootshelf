@@ -9,7 +9,7 @@ export default {
   hosting: {
     note: "Gefällt dir, aber du willst keinen Server betreiben? Vielleicht gibt es bald eine gehostete Version.",
     link: "Auf die Warteliste",
-    url: "https://stegmeyer.dev/hootshelf/#waitlist",
+    url: "https://hootshelf.com/de/#waitlist",
   },
   signInAs: "Als {{name}} anmelden",
   roles: { admin: "Admin", member: "Mitglied" },

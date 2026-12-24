@@ -33,6 +33,6 @@ lately.
 
 ## Buying a book
 
-A book on your wishlist links to a page on stegmeyer.dev with links to several
+A book on your wishlist links to a page on hootshelf.com with links to several
 bookshops; purchases through some of them earn the developer a commission.
 `BUY_LINK=off` removes the link (see [Configuration](Configuration.md)).

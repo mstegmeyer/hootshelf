@@ -6,7 +6,7 @@ const demo = {
   hosting: {
     note: "Like it, but don't want to run a server? A hosted version may follow.",
     link: "Join the waiting list",
-    url: "https://stegmeyer.dev/en/hootshelf/#waitlist",
+    url: "https://hootshelf.com/#waitlist",
   },
   signInAs: "Sign in as {{name}}",
   roles: { admin: "Admin", member: "Member" },

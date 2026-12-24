@@ -466,12 +466,12 @@ test("a wishlist book links to the buy page until the household owns it", async 
   const buy = yourReading(page).getByRole("link", { name: "Buy this book" });
   await expect(buy).toHaveAttribute(
     "href",
-    "https://stegmeyer.dev/en/hootshelf/buy/?isbn=9780261102217",
+    "https://hootshelf.com/buy/?isbn=9780261102217",
   );
   await expect(buy).toHaveAttribute("target", "_blank");
   await expect(buy).toHaveAttribute("rel", /\bnoreferrer\b/);
   await expect(yourReading(page)).toContainText("earns a commission");
-  await expect(yourReading(page)).not.toContainText("stegmeyer.dev");
+  await expect(yourReading(page)).not.toContainText("hootshelf.com");
 
   await page.getByRole("button", { name: "Add a copy" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a copy" });

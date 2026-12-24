@@ -5,7 +5,7 @@ library shared by everyone who lives with you: which books you own and where
 they stand, who borrowed what, and what each of you is reading.
 
 <p align="center">
-  <a href="https://hootshelf-demo.stegmeyer.dev"><b>Try the demo</b></a> ·
+  <a href="https://demo.hootshelf.com"><b>Try the demo</b></a> ·
   <a href="https://github.com/mstegmeyer/hootshelf/wiki"><b>Documentation</b></a> ·
   <a href="https://github.com/mstegmeyer/hootshelf/releases/latest"><b>Latest release</b></a>
 </p>
@@ -86,7 +86,7 @@ Before you put your library into it, read
 where the files live, what to back up and how to update.
 
 Rather not run a server? A paid, hosted version may follow if enough people
-want one: [join the waiting list](https://stegmeyer.dev/en/hootshelf/#waitlist).
+want one: [join the waiting list](https://hootshelf.com/#waitlist).
 
 ## Documentation
 
@@ -110,7 +110,7 @@ through [GitHub Sponsors](https://github.com/sponsors/mstegmeyer) or with a
 tip in the iOS and Android apps, under "Support Hootshelf" in the account
 menu.
 
-A book on your wishlist links to a page on stegmeyer.dev with links to several
+A book on your wishlist links to a page on hootshelf.com with links to several
 bookshops; purchases through some of them earn the developer a commission.
 `BUY_LINK=off` removes the link.
 
