@@ -24,6 +24,7 @@ const serverMarks = async (h: Household) =>
     await ok(
       h.admin.api.books[":bookId"].marks.$get({
         param: { bookId: h.books.momo },
+        query: {},
       }),
     )
   ).items;

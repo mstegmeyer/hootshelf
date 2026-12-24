@@ -80,6 +80,10 @@ export function createInstanceRoutes() {
                     description:
                       "Whether the server keeps bookmarks (`/marks`); absent on older servers",
                   }),
+                  highlights: z.boolean().openapi({
+                    description:
+                      "Whether marks can be highlights, and be shared; absent on older servers",
+                  }),
                 })
                 .openapi({
                   description: "Features this server supports and has enabled",
@@ -118,6 +122,7 @@ export function createInstanceRoutes() {
               wishlistSharing: true,
               wishlistLinks: linksEnabled(c.var.db, c.var.config.demo),
               marks: true,
+              highlights: true,
             },
             ...(c.var.config.demo && {
               demo: {

@@ -768,6 +768,12 @@
           "bookId": {
             "type": "string"
           },
+          "colour": {
+            "description": "A highlight's",
+            "enum": ["yellow", "green", "blue", "pink", null],
+            "nullable": true,
+            "type": "string"
+          },
           "createdAt": {
             "type": "integer"
           },
@@ -792,13 +798,21 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "enum": ["bookmark", "highlight"],
+            "type": "string"
+          },
           "locator": {
-            "description": "An EPUB's Readium locator, whose text is the page's `textContent`; a PDF's page index; an audiobook's chapter title and time in the chapter",
+            "description": "An EPUB's Readium locator, whose text is the file's `textContent`: a highlight's passage, or the start of a bookmark's page; a PDF's page index; an audiobook's chapter title and time in the chapter",
             "type": "string"
           },
           "note": {
             "nullable": true,
             "type": "string"
+          },
+          "shared": {
+            "description": "Whether the household sees this highlight",
+            "type": "boolean"
           },
           "time": {
             "description": "Where in the audiobook, in milliseconds",
@@ -814,6 +828,9 @@
           "bookId",
           "fileId",
           "format",
+          "kind",
+          "colour",
+          "shared",
           "locator",
           "time",
           "duration",
@@ -2885,6 +2902,48 @@
         "required": ["id", "name", "position"],
         "type": "object"
       },
+      "SharedHighlight": {
+        "properties": {
+          "bookId": {
+            "type": "string"
+          },
+          "chapter": {
+            "nullable": true,
+            "type": "string"
+          },
+          "colour": {
+            "enum": ["yellow", "green", "blue", "pink"],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "note": {
+            "nullable": true,
+            "type": "string"
+          },
+          "passage": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "userName",
+          "bookId",
+          "colour",
+          "passage",
+          "chapter",
+          "note"
+        ],
+        "type": "object"
+      },
       "Statistics": {
         "properties": {
           "allTime": {
@@ -4798,6 +4857,17 @@
             "name": "bookId",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Highlights too; without it the list has bookmarks only, as apps without highlights expect",
+            "in": "query",
+            "name": "highlights",
+            "required": false,
+            "schema": {
+              "description": "Highlights too; without it the list has bookmarks only, as apps without highlights expect",
+              "enum": ["true", "false"],
               "type": "string"
             }
           }
@@ -8128,6 +8198,10 @@
                           "description": "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
                           "type": "boolean"
                         },
+                        "highlights": {
+                          "description": "Whether marks can be highlights, and be shared; absent on older servers",
+                          "type": "boolean"
+                        },
                         "marks": {
                           "description": "Whether the server keeps bookmarks (`/marks`); absent on older servers",
                           "type": "boolean"
@@ -8145,7 +8219,8 @@
                         "buyLink",
                         "wishlistSharing",
                         "wishlistLinks",
-                        "marks"
+                        "marks",
+                        "highlights"
                       ],
                       "type": "object"
                     },
@@ -9568,6 +9643,17 @@
               "description": "The `hash` of the list the client has",
               "type": "string"
             }
+          },
+          {
+            "description": "Highlights too; without it the list has bookmarks only, as apps without highlights expect",
+            "in": "query",
+            "name": "highlights",
+            "required": false,
+            "schema": {
+              "description": "Highlights too; without it the list has bookmarks only, as apps without highlights expect",
+              "enum": ["true", "false"],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9647,6 +9733,108 @@
           }
         },
         "summary": "All your bookmarks, for a device that keeps a copy",
+        "tags": ["Bookmarks"]
+      }
+    },
+    "/api/v1/marks/shared": {
+      "get": {
+        "parameters": [
+          {
+            "description": "The `hash` of the list the client has",
+            "in": "query",
+            "name": "known",
+            "required": false,
+            "schema": {
+              "description": "The `hash` of the list the client has",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bookId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "hash": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "description": "Null when the list is still the one of `known`",
+                      "items": {
+                        "$ref": "#/components/schemas/SharedHighlight"
+                      },
+                      "nullable": true,
+                      "type": "array"
+                    }
+                  },
+                  "required": ["hash", "items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "By book and person, each in book order, and its hash"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "The highlights others share with the household",
         "tags": ["Bookmarks"]
       }
     },
@@ -9742,6 +9930,11 @@
                   "bookId": {
                     "type": "string"
                   },
+                  "colour": {
+                    "enum": ["yellow", "green", "blue", "pink", null],
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "duration": {
                     "maximum": 3600000000,
                     "minimum": 0,
@@ -9756,6 +9949,11 @@
                     "description": "False to bring back a bookmark whose place was not found",
                     "type": "boolean"
                   },
+                  "kind": {
+                    "description": "Left out, a bookmark",
+                    "enum": ["bookmark", "highlight"],
+                    "type": "string"
+                  },
                   "locator": {
                     "maxLength": 65536,
                     "minLength": 1,
@@ -9765,6 +9963,9 @@
                     "maxLength": 2000,
                     "nullable": true,
                     "type": "string"
+                  },
+                  "shared": {
+                    "type": "boolean"
                   },
                   "time": {
                     "maximum": 3600000000,
