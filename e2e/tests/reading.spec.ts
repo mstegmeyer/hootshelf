@@ -279,6 +279,44 @@ test("changing the finish date shows no toast", async ({ page }) => {
   await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 });
 
+test("a book that is not finished yet goes back to Reading", async ({
+  page,
+}) => {
+  const book = await openBook(page);
+  await finishBook(page.request, book.id, "2026-03-04");
+  await page.reload();
+  const card = yourReading(page);
+
+  await card.getByRole("button", { name: "Not finished yet" }).click();
+  await expect(toasts(page)).toContainText("Back to Reading");
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(card).toContainText("Finished on Mar 4, 2026");
+});
+
+test("not finished yet asks before a rating is lost", async ({ page }) => {
+  const book = await openBook(page);
+  await finishBook(page.request, book.id, "2026-03-04");
+  await rateBook(page.request, book.id, 4);
+  await page.reload();
+  const card = yourReading(page);
+  const dialog = page.getByRole("dialog", { name: "Not finished yet?" });
+
+  await card.getByRole("button", { name: "Not finished yet" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(card).toContainText("Finished on Mar 4, 2026");
+
+  await card.getByRole("button", { name: "Not finished yet" }).click();
+  await dialog.getByRole("button", { name: "Not finished yet" }).click();
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
 test("undoing a finish without a status before clears it", async ({ page }) => {
   await openBook(page);
   await statusButton(page, "Read").click();

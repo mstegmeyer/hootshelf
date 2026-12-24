@@ -57,6 +57,11 @@ export default {
     finishedOn: "Beendet am {{date}}",
     finishedUndated: "Beendet, Datum unbekannt",
     changeDate: "Datum ändern",
+    notFinished: "Noch nicht beendet",
+    notFinishedTitle: "Noch nicht beendet?",
+    notFinishedText:
+      "Damit werden deine Bewertung, deine Notiz und das Enddatum entfernt.",
+    notFinishedDone: "Steht wieder auf „Lese ich“",
     stoppedOn: "Abgebrochen am {{date}}",
     noProgress: "Noch kein Fortschritt eingetragen",
     history_one: "Schon einmal gelesen",
