@@ -1,9 +1,23 @@
 import { router, Stack } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { chapterAt, pageAt } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
+import { MarkList, NoMarks } from "../marks/mark-list.tsx";
+import { useNotice } from "../marks/notice.ts";
+import { RemovedLine } from "../marks/removed-line.tsx";
+import { draftOf, saveMark, useMarks } from "../marks/use-marks.ts";
+import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { useSyncState } from "../sync/refresh.ts";
 import { useReaderLook } from "./look.ts";
 import {
   hideReaderControls,
@@ -14,13 +28,32 @@ import {
 const rowHeight = 52;
 
 export function ContentsSheet() {
-  const { t } = useTranslation("reader");
+  const { t } = useTranslation(["reader", "marks"]);
   const { number } = useFormat();
   const { palette } = useReaderLook();
   const session = useReaderSession();
+  const offered = useSyncState().marks;
+  const all = useMarks(session?.bookId ?? "");
+  const [chosen, setChosen] = useState<"contents" | "bookmarks">("contents");
+  const { notice, show } = useNotice();
   if (!session) return null;
   const { chapters, place, pageCount } = session;
   const current = place ? chapterAt(chapters, place.fraction) : null;
+  // A PDF's locator is a page number; an EPUB's is Readium's.
+  const format = place && /^\d+$/.test(place.locator) ? "pdf" : "epub";
+  const marks = all.filter((mark) => mark.format === format);
+  // A PDF without an outline has nothing but bookmarks to show.
+  const tabs = offered && chapters.length > 0;
+  const tab = !offered ? "contents" : tabs ? chosen : "bookmarks";
+  const colors = {
+    ink: palette.ink,
+    muted: palette.muted,
+    line: palette.line,
+  };
+  const leave = () => {
+    hideReaderControls();
+    router.back();
+  };
 
   return (
     <View
@@ -31,52 +64,97 @@ export function ContentsSheet() {
         options={{ contentStyle: { backgroundColor: palette.sheet } }}
       />
       <Text style={[styles.heading, { color: palette.ink }]}>
-        {t("contents")}
+        {tab === "contents" ? t("contents") : t("marks:bookmarks")}
       </Text>
-      <FlatList
-        data={chapters}
-        keyExtractor={(_, index) => String(index)}
-        getItemLayout={(_, index) => ({
-          length: rowHeight,
-          offset: rowHeight * index,
-          index,
-        })}
-        initialScrollIndex={Math.max(0, (current ?? 0) - 3)}
-        ItemSeparatorComponent={() => (
-          <View style={[styles.separator, { backgroundColor: palette.line }]} />
-        )}
-        renderItem={({ item, index }) => {
-          const isCurrent = index === current;
-          return (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: isCurrent }}
-              onPress={() => {
-                jumpInReader({ href: item.href });
-                hideReaderControls();
-                router.back();
+      {tabs && (
+        <View style={styles.tabs}>
+          <SegmentedControl
+            label={t("contents")}
+            options={[
+              { value: "contents", label: t("contents") },
+              { value: "bookmarks", label: t("marks:bookmarks") },
+            ]}
+            value={tab}
+            onChange={setChosen}
+          />
+        </View>
+      )}
+      {tab === "bookmarks" ? (
+        <ScrollView>
+          {marks.length === 0 ? (
+            <NoMarks text={t("marks:emptyReading")} colors={colors} />
+          ) : (
+            <MarkList
+              marks={marks}
+              pageCount={pageCount}
+              colors={colors}
+              onJump={(mark) => () => {
+                jumpInReader({ locator: mark.locator });
+                leave();
               }}
-              style={[styles.row, { paddingLeft: 20 + item.depth * 16 }]}
-            >
-              <Text
-                numberOfLines={2}
-                style={[
-                  styles.title,
-                  { color: isCurrent ? palette.accent : palette.ink },
-                  isCurrent && styles.current,
-                ]}
+              onRemoved={(mark) =>
+                show(t("marks:removed"), {
+                  label: t("marks:undo"),
+                  onPress: () => saveMark(draftOf(mark)),
+                })
+              }
+            />
+          )}
+        </ScrollView>
+      ) : (
+        <FlatList
+          data={chapters}
+          keyExtractor={(_, index) => String(index)}
+          getItemLayout={(_, index) => ({
+            length: rowHeight,
+            offset: rowHeight * index,
+            index,
+          })}
+          initialScrollIndex={Math.max(0, (current ?? 0) - 3)}
+          ItemSeparatorComponent={() => (
+            <View
+              style={[styles.separator, { backgroundColor: palette.line }]}
+            />
+          )}
+          renderItem={({ item, index }) => {
+            const isCurrent = index === current;
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: isCurrent }}
+                onPress={() => {
+                  jumpInReader({ href: item.href });
+                  leave();
+                }}
+                style={[styles.row, { paddingLeft: 20 + item.depth * 16 }]}
               >
-                {item.title}
-              </Text>
-              {item.fraction !== null && pageCount !== null && (
-                <Text style={[styles.page, { color: palette.muted }]}>
-                  {number(pageAt(item.fraction, pageCount))}
+                <Text
+                  numberOfLines={2}
+                  style={[
+                    styles.title,
+                    { color: isCurrent ? palette.accent : palette.ink },
+                    isCurrent && styles.current,
+                  ]}
+                >
+                  {item.title}
                 </Text>
-              )}
-            </Pressable>
-          );
-        }}
-      />
+                {item.fraction !== null && pageCount !== null && (
+                  <Text style={[styles.page, { color: palette.muted }]}>
+                    {number(pageAt(item.fraction, pageCount))}
+                  </Text>
+                )}
+              </Pressable>
+            );
+          }}
+        />
+      )}
+      {notice && (
+        <RemovedLine
+          notice={notice}
+          ink={palette.ink}
+          accent={palette.accent}
+        />
+      )}
     </View>
   );
 }
@@ -90,6 +168,7 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingBottom: 12,
   },
+  tabs: { paddingHorizontal: 20, paddingBottom: 8 },
   row: {
     height: rowHeight,
     flexDirection: "row",
