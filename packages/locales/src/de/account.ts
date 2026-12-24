@@ -41,17 +41,38 @@ export default {
   readingImportIntro:
     "Übernehme Bücher, Daten, Bewertungen und Notizen aus einem Goodreads- oder StoryGraph-CSV-Export. Importe legen nur Leseeinträge für dein Konto an.",
   readingImportAction: "Leseverlauf importieren",
-  opdsTitle: "E-Reader (OPDS)",
-  opdsIntro:
-    "Durchsuche und lade E-Books in Apps wie KOReader, Thorium oder Moon+ Reader. Erstelle ein App-Passwort, statt dein echtes Passwort im Reader einzugeben.",
-  opdsAddress: "OPDS-Katalogadresse:",
+  opdsTitle: "E-Reader",
+  ereadersIntro: "Nutze auf dem E-Reader ein App-Passwort, nie dein echtes.",
+  ereadersHelp: "Hilfe",
+  appPasswordsHeading: "App-Passwörter",
+  opdsHeading: "Bücher laden (OPDS)",
+  opdsAddress: "OPDS-Katalogadresse",
   opdsCopied: "Katalogadresse kopiert",
+  syncHeading: "Mit KOReader synchronisieren",
+  syncIntro:
+    "Lies in KOReader und Hootshelf dort weiter, wo du aufgehört hast.",
+  addressLabel: "Adresse",
+  syncAddress: "Sync-Adresse für KOReader",
+  syncAddressCopied: "Sync-Adresse kopiert",
+  syncSetup: "KOReader einrichten",
+  syncNeedsFirst: "Erstelle zuerst ein App-Passwort.",
+  syncNeedsNew:
+    "Erstelle zuerst ein neues App-Passwort. Ältere können nicht synchronisieren.",
+  syncMenuEntry: "Fortschrittssynchronisierung",
+  syncStep1:
+    "Öffne ein Buch, das du aus Hootshelf geladen hast, dann im Werkzeug-Reiter „<b>Fortschrittssynchronisierung</b>“.",
+  syncStep2: "„<b>Eigener Sync-Server</b>“: Gib die Sync-Adresse ein.",
+  syncStep3:
+    "„<b>Registrieren / Einloggen</b>“: {{email}}, App-Passwort, dann „<b>Einloggen</b>“, nicht „Registrieren“.",
+  syncStep4:
+    "Schalte „<b>Dokumente automatisch synchron halten</b>“ ein, dann „<b>Übertrage jetzt den Fortschritt von diesem Gerät</b>“.",
+  syncDone:
+    "Das Buch steht dann unter „Lesen“. Öffnest du eines, trägt Hootshelf es als begonnen ein, und auf der letzten Seite als gelesen.",
   appPasswordName: "Geräte- oder App-Name",
   appPasswordPlaceholder: "z. B. KOReader",
-  appPasswordCreate: "App-Passwort erstellen",
+  appPasswordCreate: "Erstellen",
   appPasswordCreatedTitle: "Neues App-Passwort",
-  appPasswordCreatedHint:
-    "Kopiere dieses Passwort jetzt. Es wird nicht noch einmal angezeigt. Melde dich mit {{email}} und diesem Passwort an.",
+  appPasswordShownOnce: "Wird nur einmal angezeigt. Leerzeichen sind egal.",
   appPasswordCopy: "Passwort kopieren",
   appPasswordCopied: "App-Passwort kopiert",
   appPasswordCopyFailed:
@@ -60,6 +81,8 @@ export default {
   appPasswordCreatedAt: "Erstellt am {{date}}",
   appPasswordLastUsed: "Zuletzt genutzt am {{date}}",
   appPasswordNeverUsed: "Noch nie genutzt",
+  appPasswordDownloadOnly: "Nur zum Laden, ohne Synchronisieren",
+  appPasswordUnknownBook: "{{date}}: unbekanntes Buch gesendet",
   appPasswordRevoke: "Widerrufen",
   appPasswordRevoked: "App-Passwort widerrufen",
 } satisfies Translation<"account">;

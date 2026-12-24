@@ -38,17 +38,36 @@ const account = {
   readingImportIntro:
     "Bring in books, dates, ratings and notes from a Goodreads or StoryGraph CSV export. Imports add reading entries for your account only.",
   readingImportAction: "Import reading history",
-  opdsTitle: "E-readers (OPDS)",
-  opdsIntro:
-    "Browse and download e-books in apps such as KOReader, Thorium or Moon+ Reader. Create an app password instead of typing your real password into the reader.",
-  opdsAddress: "OPDS catalogue address:",
+  opdsTitle: "E-readers",
+  ereadersIntro: "Use an app password on your e-reader, never your real one.",
+  ereadersHelp: "Help",
+  appPasswordsHeading: "App passwords",
+  opdsHeading: "Download books (OPDS)",
+  opdsAddress: "OPDS catalogue address",
   opdsCopied: "Catalogue address copied",
+  syncHeading: "Sync with KOReader",
+  syncIntro: "Continue where you stopped, in KOReader and Hootshelf.",
+  addressLabel: "Address",
+  syncAddress: "KOReader sync address",
+  syncAddressCopied: "Sync address copied",
+  syncSetup: "Set up KOReader",
+  syncNeedsFirst: "First create an app password.",
+  syncNeedsNew: "First create a new app password. Older ones cannot sync.",
+  syncMenuEntry: "Progress sync",
+  syncStep1:
+    "Open a book downloaded from Hootshelf, then <b>Progress sync</b> in the tools tab.",
+  syncStep2: "<b>Custom sync server</b>: enter the sync address.",
+  syncStep3:
+    "<b>Register / Login</b>: {{email}}, app password, then <b>Login</b>, not Register.",
+  syncStep4:
+    "Turn on <b>Automatically keep documents in sync</b>, then <b>Push progress from this device now</b>.",
+  syncDone:
+    "The book then appears under Reading. Opening a book starts it, the last page finishes it.",
   appPasswordName: "Device or app name",
   appPasswordPlaceholder: "e.g. KOReader",
-  appPasswordCreate: "Create app password",
+  appPasswordCreate: "Create",
   appPasswordCreatedTitle: "New app password",
-  appPasswordCreatedHint:
-    "Copy this password now. It will not be shown again. Sign in with {{email}} and this password.",
+  appPasswordShownOnce: "Shown only once. Spaces are optional.",
   appPasswordCopy: "Copy password",
   appPasswordCopied: "App password copied",
   appPasswordCopyFailed:
@@ -57,6 +76,8 @@ const account = {
   appPasswordCreatedAt: "Created {{date}}",
   appPasswordLastUsed: "Last used {{date}}",
   appPasswordNeverUsed: "Never used",
+  appPasswordDownloadOnly: "Downloads only, cannot sync",
+  appPasswordUnknownBook: "{{date}}: sent an unknown book",
   appPasswordRevoke: "Revoke",
   appPasswordRevoked: "App password revoked",
 };

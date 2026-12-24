@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import {
   admin,
@@ -131,7 +132,7 @@ test("the phone app's QR code shows for an address on the network", async ({
   await expect(phone).not.toContainText("only works on this computer");
 });
 
-test("creating and revoking an OPDS app password", async ({
+test("creating and revoking an app password", async ({
   page,
   context,
   baseURL,
@@ -139,30 +140,32 @@ test("creating and revoking an OPDS app password", async ({
   await setupAdmin(page);
   await page.goto("/account");
 
-  const opds = page.getByRole("region", { name: "E-readers (OPDS)" });
+  const card = page.getByRole("region", { name: "E-readers" });
   const origin = new URL(baseURL ?? "").origin;
   await expect(
-    opds.getByRole("textbox", { name: "OPDS catalogue address:" }),
+    card.getByRole("textbox", { name: "OPDS catalogue address" }),
   ).toHaveValue(`${origin}/opds`);
-  await expect(opds).toContainText("No app passwords yet.");
+  await expect(
+    card.getByRole("textbox", { name: "KOReader sync address" }),
+  ).toHaveValue(`${origin}/kosync`);
+  await expect(card).toContainText("No app passwords yet.");
 
-  await opds.getByLabel("Device or app name").fill("KOReader");
-  await opds.getByRole("button", { name: "Create app password" }).click();
+  await card.getByLabel("Device or app name").fill("KOReader");
+  await card.getByRole("button", { name: "Create" }).click();
 
-  const secretBox = opds.getByRole("textbox", { name: "New app password" });
-  await expect(secretBox).toBeVisible();
-  const secret = await secretBox.inputValue();
-  expect(secret.length).toBeGreaterThanOrEqual(24);
-  await expect(opds).toContainText("It will not be shown again.");
-  await expect(opds.getByRole("listitem")).toHaveCount(1);
-  await expect(opds.getByRole("listitem").first()).toContainText("KOReader");
-  await expect(opds.getByRole("listitem").first()).toContainText("Never used");
+  const shown = card.locator("code");
+  await expect(shown).toBeVisible();
+  const secret = (await shown.textContent()) ?? "";
+  expect(secret).toMatch(/^[a-z2-9]{20}$/);
+  await expect(card).toContainText("Shown only once.");
+  await expect(card.getByRole("listitem").first()).toContainText("KOReader");
+  await expect(card.getByRole("listitem").first()).toContainText("Never used");
 
   if (testInfo.project.name === "desktop") {
     await context.grantPermissions(["clipboard-read", "clipboard-write"], {
       origin,
     });
-    await opds.getByRole("button", { name: "Copy password" }).click();
+    await card.getByRole("button", { name: "Copy password" }).click();
     await expect(toasts(page)).toContainText("App password copied");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       secret,
@@ -171,14 +174,58 @@ test("creating and revoking an OPDS app password", async ({
 
   // Reloading hides the one-time secret while keeping the app password listed.
   await page.reload();
-  await expect(
-    opds.getByRole("textbox", { name: "New app password" }),
-  ).toHaveCount(0);
-  await expect(opds.getByRole("listitem")).toHaveCount(1);
+  await expect(card.getByRole("listitem")).toHaveCount(1);
+  await expect(card.locator("code")).toHaveCount(0);
 
-  await opds.getByRole("button", { name: "Revoke" }).click();
+  await card.getByRole("button", { name: "Revoke" }).click();
   await expect(toasts(page)).toContainText("App password revoked");
-  await expect(opds).toContainText("No app passwords yet.");
+  await expect(card).toContainText("No app passwords yet.");
+});
+
+test("setting up KOReader", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/account");
+  const card = page.getByRole("region", { name: "E-readers" });
+  const toggle = card.locator("button[aria-expanded]");
+  const firstStep = card.getByText("Open a book downloaded from Hootshelf");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(firstStep).toBeHidden();
+
+  await toggle.click();
+  await expect(firstStep).toBeVisible();
+  await expect(card).toContainText("First create an app password.");
+  await toggle.click();
+  await expect(firstStep).toBeHidden();
+
+  await card.getByLabel("Device or app name").fill("Kobo");
+  await card.getByRole("button", { name: "Create" }).click();
+  await expect(card.locator("code")).toBeVisible();
+  await card.getByRole("button", { name: "Set up KOReader" }).first().click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(card.locator("#koreader-setup")).toBeFocused();
+  await expect(card).not.toContainText("First create");
+
+  // A book the server does not have, as KOReader sends it.
+  const secret = (await card.locator("code").textContent()) ?? "";
+  const pushed = await page.request.put("/kosync/syncs/progress", {
+    headers: {
+      "x-auth-user": admin.email,
+      "x-auth-key": createHash("md5").update(secret).digest("hex"),
+    },
+    data: {
+      document: "0".repeat(32),
+      progress: "1",
+      percentage: 0.5,
+      device: "Kobo",
+      device_id: "A1",
+    },
+  });
+  expect(pushed.status()).toBe(200);
+  await page.reload();
+  await expect(card.getByRole("listitem")).toContainText(
+    "sent an unknown book",
+  );
+  await expect(firstStep).toBeHidden();
 });
 
 test("a long address wraps whole in the phone app and OPDS fields", async ({
@@ -190,7 +237,8 @@ test("a long address wraps whole in the phone app and OPDS fields", async ({
   const longAddress = `https://books.example.com/${"shelf/".repeat(12)}opds`;
   const addresses = [
     page.getByRole("textbox", { name: "In the app, enter this address:" }),
-    page.getByRole("textbox", { name: "OPDS catalogue address:" }),
+    page.getByRole("textbox", { name: "OPDS catalogue address" }),
+    page.getByRole("textbox", { name: "KOReader sync address" }),
   ];
   for (const address of addresses) {
     await address.evaluate((element, value) => {

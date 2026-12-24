@@ -1,13 +1,12 @@
 import { localTimeZone } from "@hootshelf/core";
 import {
   useMutation,
-  useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Copy, Download, Trash2, TriangleAlert, Upload } from "lucide-react";
-import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
+import { Copy, Download, TriangleAlert, Upload } from "lucide-react";
+import { type FormEvent, type ReactNode, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
@@ -15,10 +14,10 @@ import { Field, FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { useDocumentTitle } from "../../lib/document-title";
-import { useFormat } from "../../lib/format";
 import { queryKeys } from "../../lib/query-keys";
 import { sessionQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { EReaders } from "./e-readers";
 import {
   appStoreUrl,
   connectLink,
@@ -27,36 +26,7 @@ import {
   playStoreUrl,
 } from "./phone-app";
 import { QrCode } from "./qr-code";
-
-function Section({
-  title,
-  intro,
-  anchor,
-  children,
-}: {
-  title: string;
-  intro?: string;
-  /** The section's `id`, for links to it. */
-  anchor?: string;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <section
-      id={anchor}
-      aria-labelledby={id}
-      className="flex scroll-mt-6 flex-col gap-4 rounded-xl border border-border bg-surface p-5"
-    >
-      <div className="flex flex-col gap-1">
-        <h2 id={id} className="font-semibold font-serif text-[22px] leading-7">
-          {title}
-        </h2>
-        {intro && <p className="text-ink-muted text-sm">{intro}</p>}
-      </div>
-      {children}
-    </section>
-  );
-}
+import { Section } from "./section";
 
 function Saved({ children }: { children: ReactNode }) {
   return (
@@ -328,211 +298,6 @@ function ImportAndExport() {
   );
 }
 
-function OpdsAppPasswords() {
-  const { t } = useTranslation("account");
-  const { data: session } = useSuspenseQuery(sessionQuery);
-  const queryClient = useQueryClient();
-  const format = useFormat();
-  const toast = useToast();
-  const errorMessage = useErrorMessage();
-  const addressId = useId();
-  const secretId = useId();
-  const addressInput = useRef<HTMLTextAreaElement>(null);
-  const secretInput = useRef<HTMLInputElement>(null);
-  const [createdSecret, setCreatedSecret] = useState<{
-    name: string;
-    secret: string;
-  } | null>(null);
-
-  const opdsUrl = `${window.location.origin}/opds`;
-
-  const { data } = useQuery({
-    queryKey: queryKeys.appPasswords,
-    queryFn: () => unwrap(api.account["app-passwords"].$get()),
-  });
-
-  const create = useMutation({
-    mutationFn: (name: string) =>
-      unwrap(api.account["app-passwords"].$post({ json: { name } })),
-    onSuccess: (result) => {
-      setCreatedSecret({
-        name: result.appPassword.name,
-        secret: result.secret,
-      });
-      queryClient.invalidateQueries({ queryKey: queryKeys.appPasswords });
-    },
-  });
-
-  const revoke = useMutation({
-    mutationFn: (id: string) =>
-      unwrap(api.account["app-passwords"][":id"].$delete({ param: { id } })),
-    onSuccess: () => {
-      toast({ message: t("appPasswordRevoked") });
-      queryClient.invalidateQueries({ queryKey: queryKeys.appPasswords });
-    },
-  });
-
-  const copyAddress = async () => {
-    try {
-      await navigator.clipboard.writeText(opdsUrl);
-      toast({ message: t("opdsCopied") });
-    } catch {
-      addressInput.current?.select();
-      toast({ message: t("phoneCopyFailed") });
-    }
-  };
-
-  const copySecret = async () => {
-    if (!createdSecret) return;
-    try {
-      await navigator.clipboard.writeText(createdSecret.secret);
-      toast({ message: t("appPasswordCopied") });
-    } catch {
-      secretInput.current?.select();
-      toast({ message: t("appPasswordCopyFailed") });
-    }
-  };
-
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const name = String(new FormData(form).get("name")).trim();
-    if (!name) return;
-    create.mutate(name, { onSuccess: () => form.reset() });
-  };
-
-  const items = data?.items ?? [];
-
-  return (
-    <Section title={t("opdsTitle")} intro={t("opdsIntro")}>
-      <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor={addressId}
-          className="font-semibold text-[13px] leading-[18px]"
-        >
-          {t("opdsAddress")}
-        </label>
-        <div className="flex gap-2">
-          <textarea
-            ref={addressInput}
-            id={addressId}
-            rows={1}
-            readOnly
-            value={opdsUrl}
-            onFocus={(event) => event.currentTarget.select()}
-            className="field-sizing-content min-h-10 min-w-0 flex-1 resize-none break-all rounded-lg border border-border bg-ground px-3 py-2 font-mono text-ink text-sm"
-          />
-          <Button
-            variant="secondary"
-            onClick={copyAddress}
-            className="shrink-0"
-          >
-            <Copy aria-hidden size={16} />
-            {t("phoneCopy")}
-          </Button>
-        </div>
-      </div>
-
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <Field
-          label={t("appPasswordName")}
-          name="name"
-          placeholder={t("appPasswordPlaceholder")}
-          maxLength={100}
-          pattern=".*\S.*"
-          required
-          onChange={() => create.reset()}
-        />
-        <FormError>
-          {create.error ? errorMessage(create.error) : undefined}
-        </FormError>
-        <Button
-          type="submit"
-          disabled={create.isPending}
-          className="self-start"
-        >
-          {t("appPasswordCreate")}
-        </Button>
-      </form>
-
-      {createdSecret && (
-        <div
-          role="status"
-          className="flex flex-col gap-2 rounded-lg border border-border bg-ground p-3"
-        >
-          <p className="font-semibold text-sm">
-            {t("appPasswordCreatedTitle")}: {createdSecret.name}
-          </p>
-          <p className="text-ink-muted text-sm">
-            {t("appPasswordCreatedHint", {
-              email: session?.user.email ?? "",
-            })}
-          </p>
-          <div className="flex gap-2">
-            <input
-              ref={secretInput}
-              id={secretId}
-              aria-label={t("appPasswordCreatedTitle")}
-              readOnly
-              value={createdSecret.secret}
-              onFocus={(event) => event.currentTarget.select()}
-              className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 font-mono text-ink text-sm"
-            />
-            <Button
-              variant="secondary"
-              onClick={copySecret}
-              className="shrink-0"
-            >
-              <Copy aria-hidden size={16} />
-              {t("appPasswordCopy")}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      <FormError>
-        {revoke.error ? errorMessage(revoke.error) : undefined}
-      </FormError>
-
-      {items.length === 0 ? (
-        <p className="text-ink-muted text-sm">{t("appPasswordEmpty")}</p>
-      ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
-          {items.map((item) => (
-            <li
-              key={item.id}
-              className="flex items-center justify-between gap-3 px-3 py-2.5"
-            >
-              <div className="min-w-0">
-                <p className="truncate font-medium text-sm">{item.name}</p>
-                <p className="text-ink-muted text-xs">
-                  {t("appPasswordCreatedAt", {
-                    date: format.date(item.createdAt),
-                  })}
-                  {" · "}
-                  {item.lastUsedAt
-                    ? t("appPasswordLastUsed", {
-                        date: format.date(item.lastUsedAt),
-                      })
-                    : t("appPasswordNeverUsed")}
-                </p>
-              </div>
-              <Button
-                variant="secondary"
-                disabled={revoke.isPending}
-                onClick={() => revoke.mutate(item.id)}
-              >
-                <Trash2 aria-hidden size={14} />
-                {t("appPasswordRevoke")}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
-  );
-}
-
 export function AccountPage() {
   const { t } = useTranslation("account");
   useDocumentTitle(t("title"));
@@ -542,7 +307,7 @@ export function AccountPage() {
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <NameForm />
         <PasswordForm />
-        <OpdsAppPasswords />
+        <EReaders />
         <ImportAndExport />
         <PhoneApp />
       </div>

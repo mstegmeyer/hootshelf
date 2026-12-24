@@ -29,6 +29,7 @@ export default defineConfig({
     proxy: {
       // Keeping the Host header lets Better Auth see the dev server's origin.
       "/api": { target: "http://localhost:3000", changeOrigin: false },
+      "/kosync": { target: "http://localhost:3000", changeOrigin: false },
     },
   },
 });
