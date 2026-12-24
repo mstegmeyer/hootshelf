@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="hootshelf_widget_name">Nu aan het lezen</string>
+  <string name="hootshelf_widget_wide_name">Nu aan het lezen, breed</string>
+  <string name="hootshelf_widget_description">De boeken die je leest of beluistert.</string>
+  <string name="hootshelf_widget_signed_out">Log in bij Hootshelf om te zien wat je aan het lezen bent.</string>
+  <string name="hootshelf_widget_preview_title">Jouw boek</string>
+  <string name="hootshelf_widget_preview_reading">Pagina 96 van 240</string>
+  <string name="hootshelf_widget_preview_listening">Nog 2 u 10 min</string>
+</resources>

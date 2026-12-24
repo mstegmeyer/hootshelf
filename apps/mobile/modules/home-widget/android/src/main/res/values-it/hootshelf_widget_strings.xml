@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="hootshelf_widget_name">Letture in corso</string>
+  <string name="hootshelf_widget_wide_name">Letture in corso, largo</string>
+  <string name="hootshelf_widget_description">I libri che stai leggendo o ascoltando.</string>
+  <string name="hootshelf_widget_signed_out">Accedi a Hootshelf per vedere cosa stai leggendo.</string>
+  <string name="hootshelf_widget_preview_title">Il tuo libro</string>
+  <string name="hootshelf_widget_preview_reading">Pagina 96 di 240</string>
+  <string name="hootshelf_widget_preview_listening">Ancora 2 h 10 min</string>
+</resources>

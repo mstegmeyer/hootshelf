@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { languages } from "@hootshelf/locales";
 import type { ExportedConfig, XcodeProject } from "expo/config-plugins";
 import { describe, expect, test } from "vitest";
 import {
@@ -37,7 +38,16 @@ describe("the widget's native texts", () => {
     );
   });
 
-  test("the wide widget's name is its own in both languages", () => {
+  test("the widget speaks every language of the app", () => {
+    expect(Object.keys(widgetTexts).sort()).toEqual(
+      Object.keys(languages).sort(),
+    );
+  });
+
+  test("the wide widget's name is its own in every language", () => {
+    for (const { name, wideName } of Object.values(widgetTexts)) {
+      expect(wideName).toMatch(new RegExp(`^${name}, .+`));
+    }
     expect(widgetTexts.en.wideName).toBe("Reading now, wide");
     expect(widgetTexts.de.wideName).toBe(`${widgetTexts.de.name}, breit`);
     expect(androidStrings(widgetTexts.de)).toContain(

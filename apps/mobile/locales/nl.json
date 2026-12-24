@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Hootshelf gebruikt de camera om de barcodes van je boeken te scannen en hun omslagen te fotograferen.",
+    "NSLocalNetworkUsageDescription": "Hootshelf maakt verbinding met de server van je bibliotheek als die in je thuisnetwerk draait.",
+    "NSPhotoLibraryUsageDescription": "Hootshelf gebruikt je foto’s als je een afbeelding als omslag van een boek kiest."
+  }
+}

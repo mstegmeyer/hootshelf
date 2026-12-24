@@ -9,6 +9,10 @@ import {
 } from "expo/config-plugins";
 import de from "../../../../packages/locales/src/de/widget.ts";
 import en from "../../../../packages/locales/src/en/widget.ts";
+import es from "../../../../packages/locales/src/es/widget.ts";
+import fr from "../../../../packages/locales/src/fr/widget.ts";
+import it from "../../../../packages/locales/src/it/widget.ts";
+import nl from "../../../../packages/locales/src/nl/widget.ts";
 import { appTarget, setBuildSettings } from "../../plugins/extension-target.ts";
 import { type Colors, darkColors, lightColors } from "../../src/theme.ts";
 
@@ -19,7 +23,7 @@ import { type Colors, darkColors, lightColors } from "../../src/theme.ts";
 const extensionName = "HootshelfWidget";
 
 /** The texts the widget has of its own, by language. */
-export const widgetTexts = { en, de } as const;
+export const widgetTexts = { en, de, fr, es, it, nl } as const;
 
 type Key = "name" | "wideName" | "description" | "signedOut";
 const keys: Key[] = ["name", "wideName", "description", "signedOut"];
