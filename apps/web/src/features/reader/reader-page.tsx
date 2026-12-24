@@ -1,7 +1,6 @@
 import {
   type Chapter,
   certainChapterAt,
-  chapterAtFraction,
   type HighlightColour,
   highlightColours,
   highlightTints,
@@ -76,6 +75,7 @@ import {
 
 const saveDebounceMs = 600;
 const progressDebounceMs = 1200;
+/** Leaving the page would cancel a save without this, also one the timer has just sent. */
 const lasting = { init: { keepalive: true } };
 
 type Panel = "contents" | "appearance" | null;
@@ -263,36 +263,33 @@ export function ReaderPage() {
   const latestMeta = useRef({ bookId, pageCount, readingStatus });
   latestMeta.current = { bookId, pageCount, readingStatus };
 
-  const flushPosition = useCallback(
-    (keepalive = false) => {
-      clearTimeout(positionTimer.current);
-      positionTimer.current = undefined;
-      const toSave = pendingPosition.current;
-      if (!toSave) return;
-      pendingPosition.current = null;
-      void unwrap(
-        api.reading.positions[":fileId"].$put(
-          {
-            param: { fileId },
-            json: {
-              locator: toSave.locator,
-              fraction: toSave.fraction,
-              reachedAt: Date.now(),
-            },
+  const flushPosition = useCallback(() => {
+    clearTimeout(positionTimer.current);
+    positionTimer.current = undefined;
+    const toSave = pendingPosition.current;
+    if (!toSave) return;
+    pendingPosition.current = null;
+    void unwrap(
+      api.reading.positions[":fileId"].$put(
+        {
+          param: { fileId },
+          json: {
+            locator: toSave.locator,
+            fraction: toSave.fraction,
+            reachedAt: Date.now(),
           },
-          keepalive ? lasting : undefined,
-        ),
-      )
-        .then((saved) => {
-          queryClient.setQueryData(queryKeys.reading.position(fileId), saved);
-        })
-        .catch(ignoreUnlessUnauthorized);
-    },
-    [fileId, queryClient],
-  );
+        },
+        lasting,
+      ),
+    )
+      .then((saved) => {
+        queryClient.setQueryData(queryKeys.reading.position(fileId), saved);
+      })
+      .catch(ignoreUnlessUnauthorized);
+  }, [fileId, queryClient]);
 
   const flushProgress = useCallback(
-    (keepalive = false) => {
+    (leaving = false) => {
       clearTimeout(progressTimer.current);
       progressTimer.current = undefined;
       const { bookId: currentBookId, readingStatus: status } =
@@ -315,11 +312,11 @@ export function ReaderPage() {
             param: { bookId: currentBookId },
             json: { date: today, page, id, automatic: true },
           },
-          keepalive ? lasting : undefined,
+          lasting,
         ),
       )
         .then(() => {
-          if (!keepalive) return refreshReading(queryClient);
+          if (!leaving) return refreshReading(queryClient);
         })
         .catch(ignoreUnlessUnauthorized);
     },
@@ -328,13 +325,13 @@ export function ReaderPage() {
 
   useEffect(() => {
     const onHide = () => {
-      flushPosition(true);
+      flushPosition();
       flushProgress(true);
     };
     window.addEventListener("pagehide", onHide);
     return () => {
       window.removeEventListener("pagehide", onHide);
-      flushPosition(true);
+      flushPosition();
       flushProgress(true);
     };
   }, [flushPosition, flushProgress]);
@@ -366,10 +363,7 @@ export function ReaderPage() {
         fraction: next.start,
       };
       clearTimeout(positionTimer.current);
-      positionTimer.current = setTimeout(
-        () => flushPosition(false),
-        saveDebounceMs,
-      );
+      positionTimer.current = setTimeout(flushPosition, saveDebounceMs);
 
       const { pageCount: count, readingStatus: status } = latestMeta.current;
       if (status === "reading" && count !== null && count > 0) {
@@ -437,7 +431,7 @@ export function ReaderPage() {
   }, [marked, place, jumpToMark, navigate, fileId]);
 
   const goBack = () => {
-    flushPosition(true);
+    flushPosition();
     flushProgress(true);
     if (bookId) {
       void navigate({ to: "/books/$bookId", params: { bookId } });
@@ -549,8 +543,7 @@ export function ReaderPage() {
         )
       : null;
 
-  const activeChapterIndex =
-    place !== null ? chapterAtFraction(chapters, place.start) : null;
+  const activeChapterIndex = place?.chapter ?? null;
   const activeChapter =
     activeChapterIndex !== null ? chapters[activeChapterIndex] : null;
 

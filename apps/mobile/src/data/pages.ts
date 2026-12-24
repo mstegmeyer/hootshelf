@@ -1,8 +1,12 @@
-import { type Chapter, chapterAtFraction } from "@hootshelf/core";
+import {
+  type Chapter,
+  chapterAtFraction,
+  normalizeHref,
+} from "@hootshelf/core";
+import type { ShownText } from "./reader-marks.ts";
 
 export {
   type Chapter,
-  chapterAtFraction as chapterAt,
   isAtEnd,
   mapContents,
   type PositionMark,
@@ -16,6 +20,41 @@ export {
   type TocLink,
   withoutFragment,
 } from "@hootshelf/core";
+
+/**
+ * Index of the chapter a place is in, null before the first one and where it is
+ * unknown. Of the chapters that share a file only the first has a fraction, so
+ * among those it goes by which of them the page shown still has `ahead`. A
+ * place without `href` is not on the page, as while the slider is dragged.
+ */
+export function chapterOnPage(
+  chapters: Chapter[],
+  place: { href?: string; fraction: number },
+  shown: Pick<ShownText, "href" | "ahead"> | null,
+): number | null {
+  const first = chapterAtFraction(chapters, place.fraction);
+  if (first === null) return null;
+  const file = normalizeHref(chapters[first]?.href ?? "");
+  const inFile = chapters.flatMap((chapter, index) =>
+    normalizeHref(chapter.href) === file ? [{ ...chapter, index }] : [],
+  );
+  const last = inFile.at(-1)?.index ?? first;
+  if (place.href !== undefined && normalizeHref(place.href) !== file) {
+    return last;
+  }
+  const ahead =
+    place.href !== undefined && shown && normalizeHref(shown.href) === file
+      ? shown.ahead
+      : undefined;
+  if (!ahead) {
+    return inFile.some(({ fraction }) => fraction === null) ? null : first;
+  }
+  const next = inFile.find(({ href }) =>
+    ahead.includes(href.slice(href.indexOf("#") + 1)),
+  );
+  if (!next) return last;
+  return next.index > 0 ? next.index - 1 : null;
+}
 
 const headingLength = 80;
 

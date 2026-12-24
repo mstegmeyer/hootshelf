@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  chapterAt,
+  chapterOnPage,
   hitChapter,
   pageAt,
   pagesLeftInChapter,
@@ -98,7 +98,7 @@ export function ScrubPanel({
   const insets = useSafeAreaInsets();
   const [dragged, setDragged] = useState<number | null>(null);
   const giveUp = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const { place, pageCount, chapters, title } = session;
+  const { place, shown, pageCount, chapters, title } = session;
   const arrivedAt = place?.fraction;
   // The thumb waits where it was let go until the jump has arrived, or it
   // would show the old place for the length of the page animation.
@@ -109,13 +109,13 @@ export function ScrubPanel({
   if (!place) return null;
   const f = dragged ?? place.fraction;
 
-  const index = chapterAt(chapters, f);
-  const chapter =
-    hitChapter(
-      index === null ? null : (chapters[index]?.title ?? null),
-      chapters,
-      f,
-    ) ?? title;
+  const index = chapterOnPage(
+    chapters,
+    dragged === null ? place : { fraction: dragged },
+    shown,
+  );
+  const name = index === null ? undefined : chapters[index]?.title;
+  const chapter = (name && hitChapter(name, chapters, f)) || title;
   const percent = t("percent", {
     percent: number(percentAt(f, pageCount)),
   });
