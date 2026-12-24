@@ -135,3 +135,4 @@ export {
   trackAt,
 } from "./timeline.ts";
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";
+export { isHomeOnlyAddress, wishlistText } from "./wishlist.ts";
