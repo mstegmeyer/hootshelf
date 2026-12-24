@@ -115,7 +115,13 @@ export function ScannerHeader({
       >
         <PlatformSymbol name="xmark" size={22} color={colors.white} />
       </Pressable>
-      <Text style={styles.title} accessibilityRole="header">
+      <Text
+        style={styles.title}
+        accessibilityRole="header"
+        numberOfLines={1}
+        // Two times 22 fill the header.
+        maxFontSizeMultiplier={2}
+      >
         {title}
       </Text>
       {camera === "running" ? (
@@ -180,6 +186,7 @@ const themedStyles = themed((colors) =>
       justifyContent: "center",
     },
     title: {
+      flexShrink: 1,
       fontSize: 16,
       lineHeight: 22,
       fontWeight: "600",
