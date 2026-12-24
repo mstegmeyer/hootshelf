@@ -442,17 +442,19 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
               <SleepMenu />
               <MarkButton marks={marks} />
               <ChapterList marks={marks} />
+            </div>
+            <div className="flex w-full flex-wrap items-center justify-between gap-x-4">
+              <Link
+                to="/books/$bookId"
+                params={{ bookId: book.id }}
+                onClick={() => setExpanded(false)}
+                className="flex items-center gap-1 text-sm"
+              >
+                <ChevronDown aria-hidden size={16} className="-rotate-90" />
+                {t("player.openBook")}
+              </Link>
               <CloseButton withText />
             </div>
-            <Link
-              to="/books/$bookId"
-              params={{ bookId: book.id }}
-              onClick={() => setExpanded(false)}
-              className="flex items-center gap-1 text-sm"
-            >
-              <ChevronDown aria-hidden size={16} className="-rotate-90" />
-              {t("player.openBook")}
-            </Link>
           </div>
         </DialogContent>
       </Dialog>
