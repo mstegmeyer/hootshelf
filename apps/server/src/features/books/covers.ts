@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import sharp from "sharp";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
@@ -33,6 +32,9 @@ export async function saveCover(
     .get();
   if (!row) throw new ApiError(404, "not_found", "Book not found");
 
+  // Loaded with the first cover: the image library takes about 6 MB, which a
+  // server that stores no cover never needs.
+  const { default: sharp } = await import("sharp");
   let full: Buffer;
   let thumb: Buffer;
   try {
