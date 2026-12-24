@@ -19,6 +19,7 @@ import {
 } from "./features/app-passwords/service.ts";
 import { features } from "./features/index.ts";
 import { createInstanceRoutes } from "./features/instance/routes.ts";
+import { createKosyncRoutes } from "./features/kosync/routes.ts";
 import { createOpdsRoutes } from "./features/opds/routes.ts";
 import { publicSessionRoutes } from "./features/session/routes.ts";
 import { wishPage } from "./features/wishlist/page.ts";
@@ -118,6 +119,8 @@ const sharedPageHeaders = createMiddleware(async (c, next) => {
 const isApiPath = (path: string) => path === "/api" || path.startsWith("/api/");
 const isOpdsPath = (path: string) =>
   path === "/opds" || path.startsWith("/opds/");
+const isKosyncPath = (path: string) =>
+  path === "/kosync" || path.startsWith("/kosync/");
 
 export function createApp(deps: Deps) {
   const { auth } = deps;
@@ -152,8 +155,11 @@ export function createApp(deps: Deps) {
   app.use("/api/*", attachDeps);
   app.use("/opds", attachDeps);
   app.use("/opds/*", attachDeps);
+  app.use("/kosync/*", limitRequestBodies);
+  app.use("/kosync/*", attachDeps);
 
   app.route("/opds", createOpdsRoutes(basicAuthRateLimiter));
+  app.route("/kosync", createKosyncRoutes(basicAuthRateLimiter));
 
   app.doc("/api/v1/openapi.json", {
     openapi: "3.1.0",
@@ -202,8 +208,10 @@ export function createApp(deps: Deps) {
     // An asset of an older build is gone, not the app's page.
     app.get("/assets/*", (c) => c.notFound());
     app.get("*", async (c, next) => {
-      // Unknown API or OPDS paths answer with 404, not the web app.
-      if (isApiPath(c.req.path) || isOpdsPath(c.req.path)) return c.notFound();
+      // Unknown paths of an API answer with 404, not the web app.
+      if ([isApiPath, isOpdsPath, isKosyncPath].some((is) => is(c.req.path))) {
+        return c.notFound();
+      }
       await next();
       // The page names the current build's assets, so it is asked for again.
       if (c.res.headers.get("content-type")?.startsWith("text/html")) {
