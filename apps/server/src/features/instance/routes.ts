@@ -66,6 +66,10 @@ export function createInstanceRoutes() {
                     description:
                       "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
                   }),
+                  wishlistSharing: z.boolean().openapi({
+                    description:
+                      "Wishlists can be shared and their books marked as taken",
+                  }),
                 })
                 .openapi({
                   description: "Features this server supports and has enabled",
@@ -100,6 +104,7 @@ export function createInstanceRoutes() {
             syncFormats,
             capabilities: {
               buyLink: c.var.config.buyLink,
+              wishlistSharing: true,
             },
             ...(c.var.config.demo && {
               demo: {

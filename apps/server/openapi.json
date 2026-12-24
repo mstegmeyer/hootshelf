@@ -7788,9 +7788,13 @@
                         "buyLink": {
                           "description": "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
                           "type": "boolean"
+                        },
+                        "wishlistSharing": {
+                          "description": "Wishlists can be shared and their books marked as taken",
+                          "type": "boolean"
                         }
                       },
-                      "required": ["buyLink"],
+                      "required": ["buyLink", "wishlistSharing"],
                       "type": "object"
                     },
                     "demo": {
