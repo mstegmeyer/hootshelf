@@ -100,7 +100,14 @@ export default function TabsLayout() {
             ...lines.map((line) => line.title),
           ].join(", ")}
         >
-          <NativeTabs.Trigger.Icon sf="ellipsis" md="more_horiz" />
+          <NativeTabs.Trigger.Icon
+            // The bare ellipsis is so low that the badge would lie on its dots.
+            sf={{
+              default: "ellipsis.circle",
+              selected: "ellipsis.circle.fill",
+            }}
+            md="more_horiz"
+          />
           <NativeTabs.Trigger.Label>{t("nav.more")}</NativeTabs.Trigger.Label>
           {badgeColor && (
             <NativeTabs.Trigger.Badge selectedBackgroundColor={badgeColor} />
