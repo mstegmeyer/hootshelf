@@ -298,7 +298,7 @@ function ListeningStartBar({ bookId }: { bookId: string }) {
   return (
     <StartBar
       question={t("player.askListening")}
-      confirmLabel={t("player.yesListening")}
+      confirmLabel={t("player.yesTrack")}
       dismissLabel={t("player.justLooking")}
       palette={palette}
       onStart={() => start(bookId)}

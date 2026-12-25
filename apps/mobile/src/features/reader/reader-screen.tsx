@@ -360,7 +360,7 @@ export function ReaderScreen() {
               cardShown && (
                 <StartBar
                   question={t("askReading")}
-                  confirmLabel={t("yesReading")}
+                  confirmLabel={t("yesTrack")}
                   dismissLabel={t("justLooking")}
                   palette={palette}
                   onStart={startReading}

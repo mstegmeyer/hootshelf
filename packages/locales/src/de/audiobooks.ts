@@ -70,7 +70,7 @@ export default {
     open: "Öffnen",
     justLooking: "Nur reinschauen",
     askListening: "Hörst du dieses Buch?",
-    yesListening: "Ja, ich höre es",
+    yesTrack: "Ja, Fortschritt erfassen",
     sleep: "Einschlaftimer",
     sleepPill: "Timer",
     sleepOff: "Aus",

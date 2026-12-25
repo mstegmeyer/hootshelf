@@ -67,7 +67,7 @@ test("reading an EPUB in the browser, turning pages with arrow keys, and reopeni
   const question = page.getByText("Are you reading this book?");
   await expect(question).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await page.getByRole("button", { name: "Yes, I'm reading it" }).click();
+  await page.getByRole("button", { name: "Yes, track progress" }).click();
   await expect(question).toBeHidden();
   // Full-screen: no app navigation sidebar.
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);

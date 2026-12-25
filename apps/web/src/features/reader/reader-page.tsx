@@ -903,7 +903,7 @@ export function ReaderPage() {
               <StartBar
                 bookId={bookId}
                 question={t("askReading")}
-                confirmLabel={t("yesReading")}
+                confirmLabel={t("yesTrack")}
                 dismissLabel={t("justLooking")}
                 palette={palette}
                 className="pointer-events-auto"

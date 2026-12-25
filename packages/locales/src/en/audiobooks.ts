@@ -68,7 +68,7 @@ const audiobooks = {
     open: "Open",
     justLooking: "Just looking",
     askListening: "Are you listening to this book?",
-    yesListening: "Yes, I'm listening to it",
+    yesTrack: "Yes, track progress",
     sleep: "Sleep timer",
     sleepPill: "Sleep timer",
     sleepOff: "Off",

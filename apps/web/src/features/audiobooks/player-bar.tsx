@@ -472,7 +472,7 @@ function ListeningStartBar({ className }: { className?: string }) {
     <StartBar
       bookId={book.id}
       question={t("player.askListening")}
-      confirmLabel={t("player.yesListening")}
+      confirmLabel={t("player.yesTrack")}
       dismissLabel={t("player.justLooking")}
       className={className}
     />

@@ -261,7 +261,7 @@ test("answering that the book is listened to sets the status", async ({
 }) => {
   await setUp(page, audiobookDir);
   await page.getByRole("button", { name: "Listen", exact: true }).click();
-  await page.getByRole("button", { name: "Yes, I'm listening to it" }).click();
+  await page.getByRole("button", { name: "Yes, track progress" }).click();
   await expect(bar(page)).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Reading", pressed: true }),

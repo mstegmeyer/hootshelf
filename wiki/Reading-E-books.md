@@ -5,8 +5,8 @@ apps, PDFs in the phone apps; in the browser you can download a PDF.
 Copy-protected e-books cannot be read in Hootshelf.
 
 A book you are not reading opens at once, and Hootshelf logs nothing. If you
-have not started it yet, a card asks "Are you reading this book?". "Yes, I'm
-reading it" logs your progress from there on; "Just looking" closes the card.
+have not started it yet, a card asks "Are you reading this book?". "Yes, track
+progress" logs your progress from there on; "Just looking" closes the card.
 Audiobooks do the same, asking whether you are listening. A finished or
 abandoned book opens without the card: set its status on the book's page, or
 choose "Read again" or "Pick up again" under "…" in the reader, where "Read
