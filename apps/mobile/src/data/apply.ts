@@ -3,6 +3,7 @@
 
 import {
   audiobookOnly,
+  endsBeforeStart,
   finishesBook,
   fold,
   raisesProgress,
@@ -15,7 +16,6 @@ import {
   completePageCount,
   currentReading,
   deleteEntry,
-  endsBeforeStart,
   findBook,
   highestPage,
   isBeyondEnd,

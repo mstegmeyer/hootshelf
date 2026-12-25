@@ -8,6 +8,7 @@
 
 import {
   dayEntry,
+  endsBeforeStart,
   finishesBook,
   latestDay,
   maxBookBatch,
@@ -33,7 +34,6 @@ import {
   type Current,
   currentReading,
   deleteEntry,
-  endsBeforeStart,
   findBook,
   isBeyondEnd,
   isReviewable,

@@ -15,12 +15,6 @@ import {
 /** The review columns of a read-through without a review. */
 export const noReview = { rating: null, note: null };
 
-/** Whether a read-through would end before it started. */
-export const endsBeforeStart = (
-  startedOn: string | null,
-  endedOn: string | null,
-) => startedOn !== null && endedOn !== null && endedOn < startedOn;
-
 export const findBook = (db: LocalDb, bookId: string) =>
   db
     .select({
