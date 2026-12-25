@@ -27,20 +27,68 @@ export const statisticsQuery = (
       ),
   });
 
-/** The finished reads behind one month (1 to 12) of the books chart. */
-export const finishedQuery = (
+/** A bar of a chart, whose books a dialog shows; a `month` is 1 to 12. */
+export type Bar =
+  | { kind: "finished"; year: number; month?: number }
+  | { kind: "genre"; year: number; genreId: string; genre: string }
+  | { kind: "undated" }
+  | { kind: "pages" | "time"; year: number; month: number };
+
+type BarBook = {
+  readingId?: string;
+  user: { id: string; name: string };
+  book: {
+    id: string;
+    title: string;
+    authors: string[];
+    thumbnailUrl: string | null;
+  };
+  /** Pages or milliseconds, behind a bar that counts these. */
+  amount?: number;
+};
+
+async function booksBehind(
   userId: string | undefined,
-  year: number,
-  month: number,
-) =>
+  bar: Bar,
+): Promise<{ items: BarBook[] }> {
+  switch (bar.kind) {
+    case "finished":
+      return unwrap(
+        api.statistics.finished.$get({
+          query: {
+            userId,
+            year: String(bar.year),
+            month: bar.month === undefined ? undefined : String(bar.month),
+          },
+        }),
+      );
+    case "genre":
+      return unwrap(
+        api.statistics.finished.$get({
+          query: { userId, year: String(bar.year), genreId: bar.genreId },
+        }),
+      );
+    case "undated":
+      return unwrap(
+        api.statistics.finished.undated.$get({ query: { userId } }),
+      );
+    case "pages":
+    case "time":
+      return unwrap(
+        api.statistics.read.$get({
+          query: {
+            userId,
+            year: String(bar.year),
+            month: String(bar.month),
+            unit: bar.kind,
+          },
+        }),
+      );
+  }
+}
+
+export const barBooksQuery = (userId: string | undefined, bar: Bar) =>
   queryOptions({
-    queryKey: queryKeys.statistics.finished(userId, year, month),
-    queryFn: async () =>
-      (
-        await unwrap(
-          api.statistics.finished.$get({
-            query: { userId, year: String(year), month: String(month) },
-          }),
-        )
-      ).items,
+    queryKey: queryKeys.statistics.books(userId, bar),
+    queryFn: async () => (await booksBehind(userId, bar)).items,
   });

@@ -454,6 +454,51 @@ describe("books finished in a month", () => {
   });
 });
 
+describe("books read in a month", () => {
+  it("lists unfinished books too, one row per reader and book, most first", async () => {
+    const { mara, ben, addBook, readThrough, call } = await setup();
+    const reread = await addBook(100);
+    const long = await addBook(600);
+    readThrough(mara, reread, "read", "2025-03-02");
+    readThrough(mara, reread, "read", "2025-03-20");
+    readThrough(mara, long, "reading", null, [
+      ["2025-02-01", 100],
+      ["2025-03-05", 250],
+      ["2025-03-06", 250],
+    ]);
+    readThrough(ben, long, "abandoned", null, [["2025-03-01", 300]]);
+    readThrough(ben, reread, "reading", null, [["2025-03-01", 0]]);
+
+    const res = await call("/statistics/read?year=2025&month=3&unit=pages");
+    expect(
+      res.body.items.map(
+        (item: {
+          user: { id: string };
+          book: { id: string };
+          amount: number;
+        }) => [item.user.id, item.book.id, item.amount],
+      ),
+    ).toEqual([
+      [ben, long, 300],
+      [mara, reread, 200],
+      [mara, long, 150],
+    ]);
+    expect(
+      (await call("/statistics/read?year=2025&month=3&unit=time")).body.items,
+    ).toEqual([]);
+  });
+
+  it("rejects an unknown user", async () => {
+    const { call } = await setup();
+    for (const path of [
+      "read?year=2025&month=3&unit=pages&userId=nobody",
+      "finished/undated?userId=nobody",
+    ]) {
+      expect((await call(`/statistics/${path}`)).status).toBe(404);
+    }
+  });
+});
+
 describe("reading goals", () => {
   it("gets, sets, updates and removes the signed-in user's yearly goal", async () => {
     const { call } = await setup();

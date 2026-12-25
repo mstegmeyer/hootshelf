@@ -6,37 +6,51 @@ import { QueryError } from "../../components/shell/error-states";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
-import { finishedQuery } from "./queries";
+import { type Bar, barBooksQuery } from "./queries";
 
 /**
- * The books behind one month of the books chart: of one user, or of the
- * household when `userId` is missing, where each entry names its reader.
- * Shown while mounted; `month` is 1 to 12.
+ * The books behind one bar of a chart: of one user, or of the household when
+ * `userId` is missing, where each entry names its reader. Shown while mounted.
  */
-export function FinishedDialog({
+export function BooksDialog({
   userId,
-  year,
-  month,
+  bar,
   onClose,
 }: {
   userId: string | undefined;
-  year: number;
-  month: number;
+  bar: Bar;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["statistics", "common"]);
   const format = useFormat();
   const list = useRef<HTMLDivElement>(null);
-  const query = useQuery(finishedQuery(userId, year, month));
-  const monthName = format.monthYear(new Date(year, month - 1));
+  const query = useQuery(barBooksQuery(userId, bar));
+  const monthName = (year: number, month: number) =>
+    format.monthYear(new Date(year, month - 1));
+  const title = () => {
+    switch (bar.kind) {
+      case "finished":
+        return bar.month === undefined
+          ? t("finished.inYear", { year: bar.year })
+          : t("finished.title", { month: monthName(bar.year, bar.month) });
+      case "genre":
+        return t("finished.inGenre", { genre: bar.genre, year: bar.year });
+      case "undated":
+        return t("finished.undated");
+      case "pages":
+        return t("read.pagesTitle", { month: monthName(bar.year, bar.month) });
+      case "time":
+        return t("read.timeTitle", { month: monthName(bar.year, bar.month) });
+    }
+  };
+  const amountText = (amount: number) =>
+    bar.kind === "time"
+      ? format.length(amount)
+      : t("read.pages", { count: amount, value: format.number(amount) });
 
   return (
     <Dialog open onOpenChange={(open) => open || onClose()}>
-      <DialogContent
-        title={t("finished.title", { month: monthName })}
-        layout="sheet"
-        initialFocus={list}
-      >
+      <DialogContent title={title()} layout="sheet" initialFocus={list}>
         {/* Opens with the list in focus, the first book a Tab away. */}
         <div ref={list} tabIndex={-1} className="outline-none">
           {query.isError ? (
@@ -45,13 +59,11 @@ export function FinishedDialog({
               onRetry={() => void query.refetch()}
             />
           ) : query.data?.length === 0 ? (
-            <p className="text-ink-muted text-sm">
-              {t("finished.none", { month: monthName })}
-            </p>
+            <p className="text-ink-muted text-sm">{t("finished.empty")}</p>
           ) : (
             <ul className="flex flex-col gap-3">
               {query.data?.map((item) => (
-                <li key={item.readingId}>
+                <li key={item.readingId ?? `${item.user.id} ${item.book.id}`}>
                   <Link
                     to="/books/$bookId"
                     params={{ bookId: item.book.id }}
@@ -81,6 +93,11 @@ export function FinishedDialog({
                         </span>
                       )}
                     </span>
+                    {item.amount !== undefined && (
+                      <span className="ml-auto shrink-0 font-semibold text-[13px] tabular-nums leading-[18px]">
+                        {amountText(item.amount)}
+                      </span>
+                    )}
                   </Link>
                 </li>
               ))}

@@ -1,5 +1,5 @@
 // The Statistics screen's answers from the local copy, equal to what
-// GET /statistics, /statistics/finished and /statistics/members answer for the
+// GET /statistics and the routes under it for lists and members answer for the
 // same data. The queries are the server's own, from packages/queries; the
 // parity tests in statistics.test.ts compare the answers.
 
@@ -20,10 +20,15 @@ import {
 
 type StatisticsApi = ReturnType<typeof createApi>["statistics"];
 export type Statistics = InferResponseType<StatisticsApi["$get"], 200>;
-export type FinishedInMonth = InferResponseType<
+export type Finished = InferResponseType<
   StatisticsApi["finished"]["$get"],
   200
 >;
+export type FinishedUndated = InferResponseType<
+  StatisticsApi["finished"]["undated"]["$get"],
+  200
+>;
+export type ReadInMonth = InferResponseType<StatisticsApi["read"]["$get"], 200>;
 export type Members = InferResponseType<StatisticsApi["members"]["$get"], 200>;
 
 const source: queries.StatisticsSource = {
@@ -44,12 +49,30 @@ export const listMembers = (db: LocalDb): Members => ({
   items: queries.listMembers(db, source),
 });
 
-/** The books finished in a month; null where the API answers 404. */
-export function finishedInMonth(
+/** The books finished in a year, or in its month or genre; null where the API answers 404. */
+export function finishedIn(
   db: LocalDb,
-  { userId, year, month }: { userId?: string; year: number; month: number },
-): FinishedInMonth | null {
-  const items = queries.finishedInMonth(db, source, userId, year, month);
+  selection: Parameters<typeof queries.finishedIn>[2],
+): Finished | null {
+  const items = queries.finishedIn(db, source, selection);
+  return items && { items };
+}
+
+/** The books finished without a date; null where the API answers 404. */
+export function finishedUndated(
+  db: LocalDb,
+  userId: string | undefined,
+): FinishedUndated | null {
+  const items = queries.finishedUndated(db, source, userId);
+  return items && { items };
+}
+
+/** The books read or listened to in a month; null where the API answers 404. */
+export function readInMonth(
+  db: LocalDb,
+  selection: Parameters<typeof queries.readInMonth>[2],
+): ReadInMonth | null {
+  const items = queries.readInMonth(db, source, selection);
   return items && { items };
 }
 

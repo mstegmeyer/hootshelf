@@ -98,8 +98,8 @@ export const queryKeys = {
     members: () => ["statistics", "members"] as const,
     report: (userId: string | undefined, year: number, today: string) =>
       ["statistics", userId ?? "household", year, today] as const,
-    finished: (userId: string | undefined, year: number, month: number) =>
-      ["statistics", "finished", userId ?? "household", year, month] as const,
+    books: (userId: string | undefined, bar: object) =>
+      ["statistics", "books", userId ?? "household", bar] as const,
   },
 
   uploads: {

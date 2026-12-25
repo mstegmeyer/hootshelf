@@ -11,12 +11,12 @@ import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
 import { type GenreRef, useGenreName } from "../genres/queries";
+import { BooksDialog } from "./books-dialog";
 import { Card } from "./card";
-import { FinishedDialog } from "./finished-dialog";
 import { GoalSection } from "./goal-card";
 import { GoalDialog } from "./goal-dialog";
 import { MonthChart } from "./month-chart";
-import { membersQuery, statisticsQuery } from "./queries";
+import { type Bar, membersQuery, statisticsQuery } from "./queries";
 
 const household = "household";
 
@@ -32,7 +32,7 @@ export function StatisticsPage() {
   const { data: session } = useQuery(sessionQuery);
   const { data: members = [] } = useQuery(membersQuery);
   const [chosen, setChosen] = useState<string>();
-  const [month, setMonth] = useState<number | null>(null);
+  const [bar, setBar] = useState<Bar | null>(null);
   const [editingGoal, setEditingGoal] = useState(false);
   const who = chosen ?? session?.user.id ?? household;
   const userId = who === household ? undefined : who;
@@ -222,13 +222,31 @@ export function StatisticsPage() {
                 unit={t("charts.books")}
                 values={stats.booksPerMonth}
                 currentMonth={year === thisYear ? new Date().getMonth() : null}
-                onSelectMonth={setMonth}
+                monthLabel={(i, month) =>
+                  t("charts.monthBooks", {
+                    month,
+                    count: stats.booksPerMonth[i] ?? 0,
+                  })
+                }
+                onSelectMonth={(month) =>
+                  setBar({ kind: "finished", year, month })
+                }
               />
               <MonthChart
                 title={t("charts.pagesPerMonth")}
                 unit={t("charts.pages")}
                 values={stats.pagesPerMonth}
                 currentMonth={year === thisYear ? new Date().getMonth() : null}
+                monthLabel={(i, month) =>
+                  t("charts.monthPages", {
+                    month,
+                    count: stats.pagesPerMonth[i] ?? 0,
+                    value: format.number(stats.pagesPerMonth[i] ?? 0),
+                  })
+                }
+                onSelectMonth={(month) =>
+                  setBar({ kind: "pages", year, month })
+                }
               />
               {listening && (
                 <MonthChart
@@ -246,6 +264,15 @@ export function StatisticsPage() {
                   currentMonth={
                     year === thisYear ? new Date().getMonth() : null
                   }
+                  monthLabel={(i, month) =>
+                    t("charts.monthTime", {
+                      month,
+                      length: format.length(stats.timePerMonth[i] ?? 0),
+                    })
+                  }
+                  onSelectMonth={(month) =>
+                    setBar({ kind: "time", year, month })
+                  }
                 />
               )}
               <Card title={t("perYear.title")}>
@@ -254,9 +281,17 @@ export function StatisticsPage() {
                     ...stats.booksPerYear.map((y) => ({
                       label: String(y.year),
                       books: y.books,
+                      onSelect: () =>
+                        setBar({ kind: "finished", year: y.year }),
                     })),
                     ...(stats.undated
-                      ? [{ label: t("perYear.undated"), books: stats.undated }]
+                      ? [
+                          {
+                            label: t("perYear.undated"),
+                            books: stats.undated,
+                            onSelect: () => setBar({ kind: "undated" }),
+                          },
+                        ]
                       : []),
                   ]}
                 />
@@ -270,19 +305,20 @@ export function StatisticsPage() {
                 </p>
               </Card>
               <Card title={t("byGenre.title")}>
-                <ByGenre rows={stats.byGenre} year={year} />
+                <ByGenre
+                  rows={stats.byGenre}
+                  year={year}
+                  onSelect={(genreId, genre) =>
+                    setBar({ kind: "genre", year, genreId, genre })
+                  }
+                />
               </Card>
             </div>
           </div>
         )
       )}
-      {month !== null && (
-        <FinishedDialog
-          userId={userId}
-          year={year}
-          month={month}
-          onClose={() => setMonth(null)}
-        />
+      {bar && (
+        <BooksDialog userId={userId} bar={bar} onClose={() => setBar(null)} />
       )}
       {editingGoal && (
         <GoalDialog
@@ -366,9 +402,11 @@ function Tile({
 function ByGenre({
   rows,
   year,
+  onSelect,
 }: {
   rows: { genre: GenreRef | null; books: number }[];
   year: number;
+  onSelect: (genreId: string, genre: string) => void;
 }) {
   const { t, i18n } = useTranslation(["statistics", "genres"]);
   const genreName = useGenreName();
@@ -397,7 +435,11 @@ function ByGenre({
             Number(a.none) - Number(b.none) ||
             b.books - a.books ||
             collator.compare(a.label, b.label),
-        )}
+        )
+        .map((row) => ({
+          ...row,
+          onSelect: () => onSelect(row.id, row.label),
+        }))}
     />
   );
 }
@@ -406,26 +448,46 @@ function PerYear({
   rows,
   labelClassName = "min-w-10 tabular-nums",
 }: {
-  rows: { id?: string; label: string; books: number }[];
+  rows: {
+    id?: string;
+    label: string;
+    books: number;
+    onSelect: () => void;
+  }[];
   labelClassName?: string;
 }) {
+  const { t } = useTranslation("statistics");
   const max = Math.max(1, ...rows.map((row) => row.books));
   return (
     <dl className="flex flex-col gap-2.5">
       {rows.map((row) => (
-        <div key={row.id ?? row.label} className="flex items-center gap-3">
+        <div
+          key={row.id ?? row.label}
+          className="group relative flex items-center gap-3"
+        >
           <dt
             className={cn(
               "shrink-0 text-[13px] text-ink-muted leading-5",
               labelClassName,
             )}
           >
-            {row.label}
+            {/* The button's area covers the whole row and half of each gap. */}
+            <button
+              type="button"
+              aria-label={t("charts.monthBooks", {
+                month: row.label,
+                count: row.books,
+              })}
+              onClick={row.onSelect}
+              className="cursor-pointer text-left after:absolute after:inset-x-0 after:-inset-y-[5px]"
+            >
+              {row.label}
+            </button>
           </dt>
           <dd className="flex min-w-0 flex-1 items-center gap-2">
             <span
               aria-hidden
-              className="h-5 rounded-r bg-accent"
+              className="h-5 rounded-r bg-accent group-hover:bg-accent-hover"
               style={{ width: `${(row.books / max) * 88}%` }}
             />
             <span className="font-semibold text-[13px] tabular-nums leading-5">

@@ -4,6 +4,10 @@ Books, pages and listening per year, for each person and the whole household.
 
 ![Statistics: books and pages per month, books per year and by genre](images/statistics.webp)
 
+Every bar opens the books behind it: a month, a year or a genre. For pages and
+listening, the list also shows how much of each book you read or heard that
+month, including books you have not finished.
+
 ## Reading goals
 
 Set a goal for the year, for books, pages or both, with **Set goal** on your own
