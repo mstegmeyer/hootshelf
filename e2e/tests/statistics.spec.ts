@@ -1,6 +1,13 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
-import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
+import {
+  createMember,
+  december,
+  expect,
+  setupAdmin,
+  stopClock,
+  test,
+} from "../fixtures.ts";
 import {
   addProgress,
   addTimeProgress,
@@ -21,8 +28,9 @@ test("statistics for a member and the household", async ({
   playwright,
   baseURL,
 }) => {
+  const now = await stopClock(page, december);
   await setupAdmin(page);
-  const year = new Date().getFullYear();
+  const year = now.getFullYear();
   const owned = await createBook(page, {
     title: "Stoner",
     pageCount: 300,
@@ -42,7 +50,7 @@ test("statistics for a member and the household", async ({
   await finishBook(page.request, outside.id, `${year}-01-20`);
   await rateBook(page.request, owned.id, 5);
   await rateBook(page.request, outside.id, 4);
-  await setStatus(page.request, current.id, "reading");
+  await setStatus(page.request, current.id, "reading", today(now));
   await addProgress(page.request, current.id, `${year}-01-05`, 40);
 
   const member = await createMember(page);
@@ -86,17 +94,18 @@ test("statistics for a member and the household", async ({
 });
 
 test("time listened shows once there is some", async ({ page }) => {
+  const now = await stopClock(page);
   await setupAdmin(page);
   // The entries share a day: dated a day later, a time short of page 40
   // counts nothing.
-  const day = today();
+  const day = today(now);
   const book = await createBook(page, {
     title: "Dune",
     pageCount: 100,
     duration: 36_000_000,
     copy: {},
   });
-  await setStatus(page.request, book.id, "reading");
+  await setStatus(page.request, book.id, "reading", day);
   await addProgress(page.request, book.id, day, 40);
 
   await page.goto("/statistics");
@@ -142,8 +151,9 @@ test("a month's bar opens the books finished in it", async ({
   playwright,
   baseURL,
 }) => {
+  const now = await stopClock(page, december);
   await setupAdmin(page);
-  const year = new Date().getFullYear();
+  const year = now.getFullYear();
   const stoner = await createBook(page, {
     title: "Stoner",
     authors: ["John Williams"],
@@ -202,25 +212,26 @@ const box = async (page: Page, name: string) => {
   return found;
 };
 
-async function finishRatedBook(page: Page, title: string) {
+async function finishRatedBook(page: Page, title: string, day: string) {
   const book = await createBook(page, { title, pageCount: 100, copy: {} });
-  await finishBook(page.request, book.id, today());
+  await finishBook(page.request, book.id, day);
   await rateBook(page.request, book.id, 4);
 }
 
 test("five tiles share a row on a wide window", async ({ page, isMobile }) => {
   test.skip(isMobile, "the wide layout is the desktop's");
   await page.setViewportSize({ width: 1440, height: 900 });
+  const day = today(await stopClock(page));
   await setupAdmin(page);
-  await finishRatedBook(page, "Stoner");
+  await finishRatedBook(page, "Stoner", day);
   const audio = await createBook(page, {
     title: "Dune",
     pageCount: 100,
     duration: 36_000_000,
     copy: {},
   });
-  await setStatus(page.request, audio.id, "reading");
-  await addTimeProgress(page.request, audio.id, today(), 1_800_000);
+  await setStatus(page.request, audio.id, "reading", day);
+  await addTimeProgress(page.request, audio.id, day, 1_800_000);
 
   await page.goto("/statistics");
   await expect(tile(page, "Time listened", "30 min")).toBeVisible();
@@ -239,8 +250,9 @@ test("five tiles share a row on a wide window", async ({ page, isMobile }) => {
 
 test("an odd last tile spans the phone's grid", async ({ page, isMobile }) => {
   test.skip(!isMobile, "two columns are the phone's");
+  const day = today(await stopClock(page));
   await setupAdmin(page);
-  await finishRatedBook(page, "Stoner");
+  await finishRatedBook(page, "Stoner", day);
 
   // Five tiles: ratings but no listening.
   await page.goto("/statistics");
@@ -258,8 +270,8 @@ test("an odd last tile spans the phone's grid", async ({ page, isMobile }) => {
     duration: 36_000_000,
     copy: {},
   });
-  await setStatus(page.request, audio.id, "reading");
-  await addTimeProgress(page.request, audio.id, today(), 1_800_000);
+  await setStatus(page.request, audio.id, "reading", day);
+  await addTimeProgress(page.request, audio.id, day, 1_800_000);
   await page.reload();
   await expect(tile(page, "Time listened", "30 min")).toBeVisible();
   const seven = await box(page, "Average rating");
@@ -267,15 +279,16 @@ test("an odd last tile spans the phone's grid", async ({ page, isMobile }) => {
 });
 
 test("yearly reading goal on Statistics and Reading", async ({ page }) => {
+  const now = await stopClock(page);
   await setupAdmin(page);
   await createMember(page);
-  const year = new Date().getFullYear();
+  const year = now.getFullYear();
   const book = await createBook(page, {
     title: "Stoner",
     pageCount: 300,
     copy: {},
   });
-  await finishBook(page.request, book.id, today());
+  await finishBook(page.request, book.id, today(now));
 
   // Reading page shows the prompt when no goal is set yet.
   await page.goto("/reading");

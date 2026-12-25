@@ -1,10 +1,12 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import {
+  december,
   editDetails,
   expect,
   openSettings,
   setupAdmin,
+  stopClock,
   test,
 } from "../fixtures.ts";
 import { finishBook } from "../reading.ts";
@@ -213,8 +215,9 @@ test("filtering the library by genre and by no genre", async ({
 test("the statistics break the year's books down by genre", async ({
   page,
 }) => {
+  const now = await stopClock(page, december);
   await setupAdmin(page);
-  const year = new Date().getFullYear();
+  const year = now.getFullYear();
   const crime = await genreId(page, "crime");
   for (const [title, id] of [
     ["Verblendung", crime],

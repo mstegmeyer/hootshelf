@@ -4,7 +4,8 @@
 - `setupAdmin(page)` creates the admin through the API and leaves the page signed in; `createMember(page)` adds a member.
 - Every spec runs in two projects, desktop Chromium and an iPhone-sized WebKit. Use role-based locators, which ignore hidden duplicates (sidebar and tab bar).
 - A flaky test fails CI, also when its retry passes.
-- Midnight can pass during a test. One that states today's day, or days counted from it, starts with `stopClock(page)` from `fixtures.ts` and takes every day from the moment it returns (`today(now)`), never from a second look at the clock.
+- Midnight and the new year can pass during a test. One that states today's day or year, or days counted from today, starts with `stopClock(page)` from `fixtures.ts` and takes every day and year from the moment it returns (`today(now)`, `now.getFullYear()`), never from a second look at the clock.
+- A test that seeds days of "this year" (`${year}-02-03`) stops the clock at `december` instead (`stopClock(page, december)`): early in a year such days lie ahead, and the server refuses days in the future.
 - Do not press Escape the moment a dialog appears over a page, since it still goes to the page: close the dialog with its button. Over another dialog it is safe.
 - Dismiss a toast with `dismissToast` from `toast.ts` before clicking what may lie under it.
 

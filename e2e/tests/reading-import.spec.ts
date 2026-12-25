@@ -1,4 +1,4 @@
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import { december, expect, setupAdmin, stopClock, test } from "../fixtures.ts";
 
 const goodreadsHeader =
   "Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies";
@@ -6,9 +6,10 @@ const goodreadsHeader =
 test("importing a Goodreads CSV adds books to Reading and Statistics", async ({
   page,
 }) => {
+  const now = await stopClock(page, december);
   await setupAdmin(page);
 
-  const year = new Date().getFullYear();
+  const year = now.getFullYear();
   const csv = [
     goodreadsHeader,
     `1,"Dune",Frank Herbert,"Herbert, Frank",,="0441013597",="9780441013593",5,4.25,Ace,Paperback,688,1990,1965,${year}/02/15,${year}/02/01,,,read,"Unforgettable desert epic",,,,1,0`,
