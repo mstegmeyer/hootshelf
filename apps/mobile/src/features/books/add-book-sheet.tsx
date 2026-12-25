@@ -71,8 +71,8 @@ const borrowed: Ownership = {
 /**
  * "Add a book" by a search, by hand or from an e-book file, as the web's Add
  * dialog without the cover image. `tab` "upload" opens on the file and
- * "manual" on manual entry; `isbn` opens manual entry with it; `lookupIsbn` looks it up and `title` searches
- * for it; `entry` is a book of the "To add"
+ * "manual" on manual entry; `isbn` opens manual entry with it; `lookupIsbn`
+ * looks it up and `title` searches for it; `entry` is a book of the "To add"
  * list, whose choice of where it goes is filled in and which leaves the list
  * once added; `own` is "borrowed" to start with a book someone lent us;
  * `locationId` is the place to start with instead of the last one used.
