@@ -412,7 +412,8 @@ const themedStyles = themed((colors) =>
     title: {
       fontFamily: fonts.title,
       fontSize: 28,
-      lineHeight: 34,
+      // Android cuts off the tails of Literata's letters on a tighter line.
+      lineHeight: 40,
       color: colors.ink,
     },
     intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
