@@ -113,7 +113,6 @@ export default {
       pages: "Numero di pagine illeggibile",
       rating: "Valutazione illeggibile",
     },
-    fromReading: "Importa cronologia di lettura",
     columns: {
       book: "Libro",
       match: "Abbinamento",

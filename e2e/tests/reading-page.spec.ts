@@ -425,13 +425,3 @@ test("a book added under Wishlist is wished for", async ({
   const middles = boxes.map((box) => (box ? box.y + box.height / 2 : 0));
   expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(4);
 });
-
-test("the header menu leads to the reading history import", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  await page.goto("/reading");
-  await page.getByRole("button", { name: "More for Reading" }).click();
-  await page.getByRole("menuitem", { name: "Import reading history" }).click();
-  await expect(page).toHaveURL(/\/reading-import$/);
-});

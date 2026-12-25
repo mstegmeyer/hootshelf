@@ -4,7 +4,6 @@ export default {
   title: "Lecture",
   subtitle_one: "{{name}} · {{count}} livre terminé en {{year}}",
   subtitle_other: "{{name}} · {{count}} livres terminés en {{year}}",
-  menu: "Options pour {{name}}",
   statuses: {
     want: "À lire",
     reading: "En cours",

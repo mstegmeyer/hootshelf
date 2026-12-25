@@ -115,7 +115,6 @@ export default {
       pages: "Seitenzahl nicht lesbar",
       rating: "Bewertung nicht lesbar",
     },
-    fromReading: "Leseverlauf importieren",
     columns: {
       book: "Buch",
       match: "Zuordnung",

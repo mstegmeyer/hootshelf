@@ -11,18 +11,12 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { MoreHorizontal, Plus, Share } from "lucide-react";
+import { Plus, Share } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../../components/ui/dropdown-menu";
 import { LoadMore } from "../../components/ui/load-more";
 import { Segmented } from "../../components/ui/segmented";
 import { Select } from "../../components/ui/select";
@@ -73,7 +67,6 @@ const headingButton = cn(
 export function ReadingPage() {
   const { t } = useTranslation("reading");
   const { t: tStats } = useTranslation("statistics");
-  const { t: tImports } = useTranslation("imports");
   const format = useFormat();
   useDocumentTitle(t("title"));
   const isDesktop = useDesktop();
@@ -108,23 +101,6 @@ export function ReadingPage() {
                 year,
               })
             : undefined
-        }
-        actions={
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label={t("menu", { name: t("title") })}
-              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-10"
-            >
-              <MoreHorizontal aria-hidden size={18} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild>
-                <Link to="/reading-import">
-                  {tImports("readingHistory.fromReading")}
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         }
       />
       {stats.data && (

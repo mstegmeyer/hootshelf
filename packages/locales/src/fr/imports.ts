@@ -116,7 +116,6 @@ export default {
       pages: "Nombre de pages illisible",
       rating: "Note illisible",
     },
-    fromReading: "Importer l’historique de lecture",
     columns: {
       book: "Livre",
       match: "Correspondance",
