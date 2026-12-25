@@ -21,6 +21,7 @@ import { OwnershipFields } from "../books/ownership.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
+import { type CardParts, stackedCard } from "./scanner-sheet.tsx";
 
 /**
  * The book a lookup found with any matching books in the library, the genre
@@ -33,6 +34,7 @@ export function FoundCard({
   genreId,
   onGenreChange,
   addLabel,
+  layout = stackedCard,
   children,
 }: {
   candidate: Candidate;
@@ -40,6 +42,7 @@ export function FoundCard({
   genreId: string | null;
   onGenreChange: (genreId: string | null) => void;
   addLabel: string;
+  layout?: (parts: CardParts) => ReactNode;
   /** The other actions, under the add button. */
   children: ReactNode;
 }) {
@@ -72,8 +75,8 @@ export function FoundCard({
         : t("duplicate.addToBook")
       : t("same.attach");
 
-  return (
-    <>
+  return layout({
+    heading: (
       <ScannedBook
         candidate={candidate}
         picked={selectedMatch ? undefined : cover.pickedFor(candidate)}
@@ -81,39 +84,51 @@ export function FoundCard({
           selectedMatch ? undefined : () => cover.choose(candidate)
         }
       />
-      {candidate.matches.length > 0 && (
-        <MatchesChoice
-          matches={candidate.matches}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          hasIsbn={candidate.isbn13 !== null}
+    ),
+    body: (
+      <>
+        {candidate.matches.length > 0 && (
+          <MatchesChoice
+            matches={candidate.matches}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            hasIsbn={candidate.isbn13 !== null}
+          />
+        )}
+        {!selectedMatch && (
+          <GenreRow value={genreId} onChange={onGenreChange} />
+        )}
+        <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
+      </>
+    ),
+    submit: (
+      <>
+        {readingKept && (
+          <Text style={styles.muted}>{t("duplicate.readingUnchanged")}</Text>
+        )}
+        <RefusalText
+          message={flow.personMissing ? t("add.choosePerson") : null}
         />
-      )}
-      {!selectedMatch && <GenreRow value={genreId} onChange={onGenreChange} />}
-      <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
-      {readingKept && (
-        <Text style={styles.muted}>{t("duplicate.readingUnchanged")}</Text>
-      )}
-      <RefusalText
-        message={flow.personMissing ? t("add.choosePerson") : null}
-      />
-      <RefusalText message={flow.error ? bookErrorMessage(flow.error) : null} />
-      <PrimaryButton
-        label={buttonLabel}
-        busy={flow.isPending}
-        disabled={flow.isPending || nothingToAdd}
-        onPress={() =>
-          selectedMatch
-            ? flow.addToMatch(selectedMatch, candidate.isbn13)
-            : flow.create(
-                { ...fromCandidate(candidate), genreId },
-                cover.pickedFor(candidate),
-              )
-        }
-      />
-      <View style={styles.actions}>{children}</View>
-    </>
-  );
+        <RefusalText
+          message={flow.error ? bookErrorMessage(flow.error) : null}
+        />
+        <PrimaryButton
+          label={buttonLabel}
+          busy={flow.isPending}
+          disabled={flow.isPending || nothingToAdd}
+          onPress={() =>
+            selectedMatch
+              ? flow.addToMatch(selectedMatch, candidate.isbn13)
+              : flow.create(
+                  { ...fromCandidate(candidate), genreId },
+                  cover.pickedFor(candidate),
+                )
+          }
+        />
+      </>
+    ),
+    actions: <View style={styles.actions}>{children}</View>,
+  });
 }
 
 const themedStyles = themed((colors) =>

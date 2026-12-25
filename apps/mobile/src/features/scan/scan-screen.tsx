@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -28,7 +27,6 @@ import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { AlertText, useAnnounce } from "../shell/announce.tsx";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
-import { readableColumn } from "../shell/layout.ts";
 import { Problem } from "../shell/problem.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { FoundCard } from "./found-card.tsx";
@@ -40,6 +38,7 @@ import {
   ScannerHeader,
   useScanner,
 } from "./scanner.tsx";
+import { ScannerSheet, scannerCard } from "./scanner-sheet.tsx";
 
 /** What a barcode read without the server found in the phone's copy. */
 type OfflineScan = {
@@ -165,6 +164,19 @@ export function ScanScreen() {
     </View>
   );
   const code = errorCode(lookup.error);
+  // Only between books: next to a card it would read as what takes the book.
+  const sessionLine = (
+    <View style={styles.sessionLine}>
+      <Text style={styles.count}>{t("added", { count })}</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.back()}
+        style={styles.done}
+      >
+        <Text style={styles.doneText}>{t("done")}</Text>
+      </Pressable>
+    </View>
+  );
 
   let sheet: ReactNode;
   if (lookup.data) {
@@ -176,48 +188,58 @@ export function ScanScreen() {
         genreId={genreId}
         onGenreChange={setGenreId}
         addLabel={t("addNext")}
+        layout={scannerCard}
       >
         <TextButton label={t("notThis")} onPress={() => lookup.reset()} />
         {addWithoutScanningLink}
       </FoundCard>
     );
   } else if (offline?.isbn13) {
-    sheet = (
-      <>
-        {offline.unreachable && (
-          <AlertText style={styles.text}>
-            {t("common:errors.network")}
-          </AlertText>
-        )}
-        {offline.bookId ? (
-          <KnownOffline bookId={offline.bookId} />
-        ) : (
-          <KeepForLater
-            isbn13={offline.isbn13}
-            flow={flow}
-            keepLabel={t("offline.keep")}
-            onDone={() => setOffline(undefined)}
-          >
-            <TextButton
-              label={t("books:duplicate.skip")}
-              onPress={() => setOffline(undefined)}
-            />
-          </KeepForLater>
-        )}
+    const unreachable = offline.unreachable && (
+      <AlertText style={styles.text}>{t("common:errors.network")}</AlertText>
+    );
+    sheet = offline.bookId ? (
+      <ScannerSheet footer={sessionLine}>
+        {unreachable}
+        <KnownOffline bookId={offline.bookId} />
         {addWithoutScanningWithHint}
-      </>
+      </ScannerSheet>
+    ) : (
+      <KeepForLater
+        isbn13={offline.isbn13}
+        flow={flow}
+        keepLabel={t("offline.keep")}
+        onDone={() => setOffline(undefined)}
+        layout={({ body, ...parts }) =>
+          scannerCard({
+            ...parts,
+            body: (
+              <>
+                {unreachable}
+                {body}
+                {addWithoutScanningWithHint}
+              </>
+            ),
+          })
+        }
+      >
+        <TextButton
+          label={t("books:duplicate.skip")}
+          onPress={() => setOffline(undefined)}
+        />
+      </KeepForLater>
     );
   } else if (camera === "denied" || camera === "unavailable") {
     sheet = (
-      <>
+      <ScannerSheet footer={sessionLine}>
         <CameraProblem scanner={scanner} />
         {waitingLine}
         {addWithoutScanningWithHint}
-      </>
+      </ScannerSheet>
     );
   } else {
     sheet = (
-      <>
+      <ScannerSheet footer={sessionLine}>
         {lookup.isPending ? (
           <Text style={styles.muted} accessibilityRole="text">
             {t("books:lookup.searching")}
@@ -260,7 +282,7 @@ export function ScanScreen() {
         )}
         {waitingLine}
         {addWithoutScanningWithHint}
-      </>
+      </ScannerSheet>
     );
   }
 
@@ -281,29 +303,7 @@ export function ScanScreen() {
             </>
           )}
         </View>
-        <View
-          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 20) }]}
-          accessibilityLabel={t("title")}
-        >
-          <ScrollView
-            style={styles.sheetScroll}
-            contentContainerStyle={styles.sheetContent}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
-          >
-            {sheet}
-          </ScrollView>
-          <View style={styles.footer}>
-            <Text style={styles.count}>{t("added", { count })}</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.back()}
-              style={styles.done}
-            >
-              <Text style={styles.doneText}>{t("done")}</Text>
-            </Pressable>
-          </View>
-        </View>
+        {sheet}
       </KeyboardAvoidingView>
     </View>
   );
@@ -347,18 +347,6 @@ const themedStyles = themed((colors) =>
       lineHeight: 20,
       color: colors.onDarkMuted,
     },
-    sheet: {
-      ...readableColumn,
-      maxHeight: "75%",
-      flexShrink: 1,
-      paddingTop: 20,
-      paddingHorizontal: 20,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      backgroundColor: colors.surface,
-    },
-    sheetScroll: { flexGrow: 0, flexShrink: 1 },
-    sheetContent: { gap: 14, paddingBottom: 14 },
     text: { fontSize: 14, lineHeight: 20, color: colors.ink },
     muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     status: { fontSize: 14, lineHeight: 20, color: colors.accent },
@@ -376,14 +364,11 @@ const themedStyles = themed((colors) =>
       textAlign: "center",
       color: colors.inkMuted,
     },
-    footer: {
+    sessionLine: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       gap: 12,
-      paddingTop: 10,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
     },
     count: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     done: { height: 44, paddingLeft: 16, justifyContent: "center" },
