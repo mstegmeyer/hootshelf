@@ -13,7 +13,7 @@ import {
 import { isOpen } from "../../data/shelf-check-rules.ts";
 import { dataChanged } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
-import { darkColors, fonts } from "../../theme.ts";
+import { darkColors } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import {
@@ -27,6 +27,7 @@ import { useSession } from "../session/session.ts";
 import { announceNow, useAnnounce } from "../shell/announce.tsx";
 import { largeTextScale, readableColumn } from "../shell/layout.ts";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
+import { titleFont } from "../shell/title-font.ts";
 import { refresh } from "../sync/refresh.ts";
 import { BarButton, barTextScale } from "./bar-button.tsx";
 import { BlankCover } from "./blank-cover.tsx";
@@ -482,10 +483,7 @@ const themedStyles = themed((colors) =>
     },
     bookTitle: {
       marginTop: 6,
-      // Android cuts off the tail of a "g" at the end of the line height.
-      paddingBottom: 4,
-      marginBottom: -4,
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 18,
       lineHeight: 23,
       color: colors.ink,

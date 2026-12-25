@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
+import { titleFont } from "../shell/title-font.ts";
 import type { DemoInfo } from "./demo.ts";
 
 /** The demo logins offered under the sign-in form. */
@@ -58,7 +58,7 @@ const themedStyles = themed((colors) =>
       borderTopColor: colors.border,
     },
     title: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 20,
       lineHeight: 26,
       color: colors.ink,

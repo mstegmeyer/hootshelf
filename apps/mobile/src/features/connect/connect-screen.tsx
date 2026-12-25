@@ -23,7 +23,6 @@ import {
   type ConnectDetails,
   connectDetails,
 } from "../../data/connect-link.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { DemoAccounts } from "../demo/demo-accounts.tsx";
 import {
@@ -45,6 +44,7 @@ import {
   SecondaryButton,
 } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { titleFont } from "../shell/title-font.ts";
 import { ScanConnectCode } from "./scan-connect-code.tsx";
 import {
   checkServer,
@@ -403,14 +403,14 @@ const themedStyles = themed((colors) =>
     logo: { flexDirection: "row", alignItems: "center", gap: 10 },
     mark: { width: 28, height: 28, borderRadius: 6 },
     appName: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 18,
       lineHeight: 24,
       color: colors.ink,
     },
     heading: { marginTop: 12, gap: 8 },
     title: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 28,
       lineHeight: 34,
       color: colors.ink,
