@@ -33,6 +33,8 @@ const reading = {
     note: "Note",
     addNote: "Add a note",
     editNote: "Edit note",
+    noteAndDates: "Note and dates",
+    dateUnknown: "Date not known",
     visible: "Your rating and note are visible to everyone in the household.",
   },
   book: {
@@ -54,6 +56,7 @@ const reading = {
     changeStartDate: "Change start date",
     finishedOn: "Finished on {{date}}",
     finishedUndated: "Finished, date not known",
+    startedEndUnknown: "Started {{date}}, finish date not known",
     changeDate: "Change date",
     notFinished: "Not finished yet",
     notFinishedTitle: "Not finished yet?",

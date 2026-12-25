@@ -1,4 +1,10 @@
-import { clock, firstLine, reachedPercent, toIsoDate } from "@hootshelf/core";
+import {
+  clock,
+  firstLine,
+  isSameDay,
+  reachedPercent,
+  toIsoDate,
+} from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -28,7 +34,7 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { Chevron } from "../shell/chevron.tsx";
-import { RowButton, TextButton } from "../shell/form-controls.tsx";
+import { RowButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
@@ -97,6 +103,7 @@ export function YourReading({
     },
   });
   const clearStatus = useClearStatus(() => clear.mutate());
+  const notFinished = useNotFinished(book, setRefusal);
   if (!data) return null;
   const { current } = data;
 
@@ -129,11 +136,20 @@ export function YourReading({
           disabled: status === "abandoned" && current?.status === "read",
           onPress: () => choose(status),
         })),
+        ...(current?.status === "read"
+          ? [
+              {
+                label: t("book.notFinished"),
+                separated: true,
+                onPress: () => notFinished(current),
+              },
+            ]
+          : []),
         ...(current
           ? [
               {
                 label: t("book.clear"),
-                separated: true,
+                separated: current.status !== "read",
                 disabled: !reachable || clear.isPending,
                 onPress: () => clearStatus(current),
               },
@@ -161,6 +177,9 @@ export function YourReading({
           </View>
         )}
       </View>
+      {current?.status === "read" && (
+        <Text style={styles.info}>{t("review.visible")}</Text>
+      )}
       <RefusalText message={refusal && refusalMessage(refusal)} />
       <RefusalText message={clear.error && errorMessage(clear.error)} />
     </Section>
@@ -259,6 +278,16 @@ function StatusBody({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const format = useFormat();
+  const readDates = ({ startedOn, endedOn }: CurrentReading) => {
+    if (startedOn && endedOn && !isSameDay(startedOn, endedOn)) {
+      return `${format.day(startedOn)} – ${format.day(endedOn)}`;
+    }
+    if (endedOn) return t("book.finishedOn", { date: format.day(endedOn) });
+    if (startedOn) {
+      return t("book.startedEndUnknown", { date: format.day(startedOn) });
+    }
+    return t("book.finishedUndated");
+  };
 
   switch (current.status) {
     case "want":
@@ -291,29 +320,8 @@ function StatusBody({
     case "read":
       return (
         <>
-          <View style={styles.dateLine}>
-            <Text style={[styles.strong, styles.dateText]}>
-              {current.endedOn
-                ? t("book.finishedOn", { date: format.day(current.endedOn) })
-                : t("book.finishedUndated")}
-            </Text>
-            <TextButton
-              label={t("book.changeDate")}
-              onPress={() =>
-                router.push({
-                  pathname: "/finish-date",
-                  params: { bookId: book.id },
-                })
-              }
-            />
-          </View>
           <Review book={book} current={current} />
-          <StartDate
-            bookId={book.id}
-            startedOn={current.startedOn}
-            reachable={reachable}
-          />
-          <NotFinished book={book} current={current} />
+          <Text style={styles.info}>{readDates(current)}</Text>
         </>
       );
     case "abandoned":
@@ -331,8 +339,8 @@ function StatusBody({
 }
 
 /**
- * The rating of a finished book, chosen with a tap, and its note, written in
- * the `/review-note` sheet.
+ * The rating of a finished book, chosen with a tap, and its note; the pencil
+ * opens the `/edit-reading` sheet for the note and the dates.
  */
 function Review({
   book,
@@ -356,23 +364,51 @@ function Review({
       ),
     );
   return (
-    <View style={styles.review}>
-      <StarPicker rating={current.rating} onChange={rate} />
-      {current.note && <Text style={styles.note}>{current.note}</Text>}
-      <View style={styles.noteAction}>
-        <TextButton
-          label={t(current.note ? "review.editNote" : "review.addNote")}
+    <View>
+      <View style={styles.editLine}>
+        <StarPicker rating={current.rating} onChange={rate} />
+        <EditButton
+          label={t("review.noteAndDates")}
           onPress={() =>
             router.push({
-              pathname: "/review-note",
+              pathname: "/edit-reading",
               params: { bookId: book.id },
             })
           }
         />
       </View>
-      <Text style={styles.info}>{t("review.visible")}</Text>
+      {current.note && <Text style={styles.note}>{current.note}</Text>}
       <RefusalText message={refusal && refusalMessage(refusal)} />
     </View>
+  );
+}
+
+function EditButton({
+  label,
+  disabled = false,
+  onPress,
+}: {
+  label: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.edit, pressed && styles.pressed]}
+    >
+      <PlatformSymbol
+        name="pencil"
+        size={20}
+        color={disabled ? colors.control : colors.accent}
+      />
+    </Pressable>
   );
 }
 
@@ -380,54 +416,41 @@ function Review({
  * Puts a finished book back to Reading: at once, with Undo, unless a rating or
  * a note would go with it, which the system's confirmation asks about.
  */
-function NotFinished({
-  book,
-  current,
-}: {
-  book: BookDetail;
-  current: CurrentReading;
-}) {
-  const styles = useThemed(themedStyles);
+function useNotFinished(
+  book: BookDetail,
+  onRefusal: (refusal: RefusalCode | null) => void,
+) {
   const { t } = useTranslation(["reading", "common"]);
   const refusalMessage = useReadingRefusal();
-  const [refusal, setRefusal] = useState<RefusalCode | null>(null);
-  const losesReview = current.rating !== null || current.note !== null;
 
-  const reopen = () => {
-    const refused = saveChange((db, actor) =>
-      reopenBook(db, actor, { bookId: book.id }),
-    );
-    setRefusal(refused);
-    // Undo could not bring back a rating or a note.
-    if (refused || losesReview) return;
-    showSnackbar({
-      message: t("book.notFinishedDone"),
-      action: {
-        label: t("finishedToast.undo"),
-        onPress: () => {
-          const again = saveChange((db, actor) =>
-            finishBook(db, actor, { bookId: book.id, date: current.endedOn }),
-          );
-          if (again) showSnackbar({ message: refusalMessage(again) });
+  return (current: CurrentReading) => {
+    const losesReview = current.rating !== null || current.note !== null;
+    const reopen = () => {
+      const refused = saveChange((db, actor) =>
+        reopenBook(db, actor, { bookId: book.id }),
+      );
+      onRefusal(refused);
+      // Undo could not bring back a rating or a note.
+      if (refused || losesReview) return;
+      showSnackbar({
+        message: t("book.notFinishedDone"),
+        action: {
+          label: t("finishedToast.undo"),
+          onPress: () => {
+            const again = saveChange((db, actor) =>
+              finishBook(db, actor, { bookId: book.id, date: current.endedOn }),
+            );
+            if (again) showSnackbar({ message: refusalMessage(again) });
+          },
         },
-      },
-    });
-  };
-  const confirm = () =>
+      });
+    };
+    if (!losesReview) return reopen();
     Alert.alert(t("book.notFinishedTitle"), t("book.notFinishedText"), [
       { text: t("common:form.cancel"), style: "cancel" },
       { text: t("book.notFinished"), style: "destructive", onPress: reopen },
     ]);
-
-  return (
-    <View style={styles.noteAction}>
-      <TextButton
-        label={t("book.notFinished")}
-        onPress={losesReview ? confirm : reopen}
-      />
-      <RefusalText message={refusal && refusalMessage(refusal)} />
-    </View>
-  );
+  };
 }
 
 function StartDate({
@@ -443,13 +466,13 @@ function StartDate({
   const { t } = useTranslation("reading");
   const format = useFormat();
   return (
-    <View style={styles.dateLine}>
+    <View style={styles.editLine}>
       <Text style={[styles.info, styles.dateText]}>
         {startedOn
           ? t("book.started", { date: format.day(startedOn) })
           : t("book.startedUndated")}
       </Text>
-      <TextButton
+      <EditButton
         label={t("book.changeStartDate")}
         disabled={!reachable}
         onPress={() =>
@@ -624,17 +647,22 @@ const themedStyles = themed((colors) =>
       color: colors.ink,
     },
     info: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
-    dateLine: {
+    editLine: {
       flexDirection: "row",
-      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
       columnGap: 12,
     },
     dateText: { flexShrink: 1 },
-    review: { gap: 6 },
+    edit: {
+      width: 44,
+      height: 44,
+      // The pencil, not its touch area, lines up with the card's edge.
+      marginRight: -12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     note: { fontSize: 15, lineHeight: 22, color: colors.ink },
-    noteAction: { alignItems: "flex-start" },
     progress: { gap: 8 },
     progressLine: {
       flexDirection: "row",

@@ -147,6 +147,7 @@ export function RowButton({
   primary = false,
   disabled = false,
   icon,
+  role = "button",
   onPress,
 }: {
   label: string;
@@ -155,12 +156,14 @@ export function RowButton({
   disabled?: boolean;
   /** A pictogram before the words. */
   icon?: ReactNode;
+  /** "link" for one that opens a web page. */
+  role?: "button" | "link";
   onPress: () => void;
 }) {
   const styles = useThemed(themedStyles);
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={role}
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}

@@ -36,6 +36,8 @@ export default {
     note: "Notiz",
     addNote: "Notiz hinzufügen",
     editNote: "Notiz ändern",
+    noteAndDates: "Notiz und Daten",
+    dateUnknown: "Datum unbekannt",
     visible: "Deine Bewertung und Notiz sind für alle im Haushalt sichtbar.",
   },
   book: {
@@ -57,8 +59,9 @@ export default {
     changeStartDate: "Beginn ändern",
     finishedOn: "Beendet am {{date}}",
     finishedUndated: "Beendet, Datum unbekannt",
+    startedEndUnknown: "Begonnen am {{date}}, Ende unbekannt",
     changeDate: "Datum ändern",
-    notFinished: "Noch nicht beendet",
+    notFinished: "Doch noch nicht beendet",
     notFinishedTitle: "Noch nicht beendet?",
     notFinishedText:
       "Damit werden deine Bewertung, deine Notiz und das Enddatum entfernt.",

@@ -35,6 +35,8 @@ export default {
     note: "Notitie",
     addNote: "Notitie toevoegen",
     editNote: "Notitie bewerken",
+    noteAndDates: "Notitie en datums",
+    dateUnknown: "Datum onbekend",
     visible:
       "Je beoordeling en notitie zijn zichtbaar voor iedereen in het huishouden.",
   },
@@ -57,6 +59,7 @@ export default {
     changeStartDate: "Begindatum wijzigen",
     finishedOn: "Uitgelezen op {{date}}",
     finishedUndated: "Uitgelezen, datum onbekend",
+    startedEndUnknown: "Begonnen op {{date}}, einddatum onbekend",
     changeDate: "Datum wijzigen",
     notFinished: "Nog niet uit",
     notFinishedTitle: "Nog niet uit?",

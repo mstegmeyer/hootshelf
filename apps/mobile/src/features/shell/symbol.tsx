@@ -47,6 +47,7 @@ const androidSymbols = {
   "person.2": "group",
   "mappin.and.ellipse": "location_on",
   tag: "sell",
+  pencil: "edit",
   "tray.and.arrow.down": "download",
   "person.crop.circle": "account_circle",
   heart: "favorite",
