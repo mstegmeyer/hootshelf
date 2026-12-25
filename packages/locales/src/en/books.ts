@@ -44,7 +44,8 @@ const books = {
     },
     menu: {
       scan: "Scan barcodes",
-      search: "Search or enter by hand",
+      search: "Search",
+      manual: "Enter by hand",
       upload: "Upload an e-book",
     },
     field: "Title, author or ISBN",

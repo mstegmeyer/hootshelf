@@ -48,7 +48,8 @@ export default {
     },
     menu: {
       scan: "Scansiona codici a barre",
-      search: "Cerca o inserisci a mano",
+      search: "Cerca",
+      manual: "Inserisci a mano",
       upload: "Carica un e-book",
     },
     field: "Titolo, autore o ISBN",

@@ -46,7 +46,8 @@ export default {
     },
     menu: {
       scan: "Barcodes scannen",
-      search: "Zoeken of zelf invullen",
+      search: "Zoeken",
+      manual: "Zelf invullen",
       upload: "Een e-book uploaden",
     },
     field: "Titel, auteur of ISBN",
