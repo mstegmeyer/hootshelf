@@ -14,4 +14,4 @@
 - What the player does is in `player-controller.ts`, which has no React and gets its API calls (`player-calls.ts`), storage and clock passed in: change and test behaviour there. `media-session.ts` holds the lock screen's controls.
 - It plays one track at a time; `timeline.ts` in `packages/core` maps the book's time in milliseconds to tracks and chapters.
 - The interface shows the player's own time. The place is saved as a reading position with the time as its locator, progress as the day's `automatic` entry.
-- What the player and the e-book reader share about logging progress is in `src/features/reading/tracking.ts` and `tracking-question.tsx`.
+- What the player and the e-book reader share about logging progress is in `src/features/reading/tracking.ts` and `start-bar.tsx`.
