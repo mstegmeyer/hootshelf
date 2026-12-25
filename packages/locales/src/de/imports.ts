@@ -50,6 +50,21 @@ export default {
   failed_other:
     "{{count}} konnten nicht importiert werden und bleiben im Importordner:",
   toLibrary: "Zur Bibliothek",
+  audiobooks: {
+    title: "Hörbücher importieren",
+    subtitle:
+      "Hörbücher, die in den Importordner auf dem Server kopiert wurden.",
+    guide: "Kommst du von Audible?",
+    empty:
+      "Im Importordner liegen keine Hörbücher. Kopiere sie nach _import im Hörbuchordner, warte, bis alles kopiert ist, und sieh dann noch einmal nach.",
+    problems: {
+      unreadable_file:
+        "Eine Datei konnte nicht gelesen werden. Wird sie noch kopiert?",
+      format_exists: "Das passende Buch hat schon ein Hörbuch",
+      mixed_folder:
+        "Dateien mehrerer Hörbücher. Lege für jedes Buch einen eigenen Ordner an.",
+    },
+  },
   readingHistory: {
     title: "Leseverlauf importieren",
     subtitle: "Aus Goodreads oder StoryGraph",

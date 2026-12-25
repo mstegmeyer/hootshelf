@@ -1,7 +1,7 @@
 import { Link, Outlet, useMatch } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { SettingsNav } from "./settings-nav";
+import { SettingsNav, useIsFolderImport } from "./settings-nav";
 
 /**
  * The settings pages beside their list. Below `lg` there is no room for both:
@@ -12,9 +12,7 @@ export function SettingsLayout() {
   const isList = Boolean(
     useMatch({ from: "/_app/settings/", shouldThrow: false }),
   );
-  const isEbookImport = Boolean(
-    useMatch({ from: "/_app/settings/import-ebooks", shouldThrow: false }),
-  );
+  const isFolderImport = useIsFolderImport();
   const backClass =
     "-mt-2 -ml-2 inline-flex h-11 items-center gap-0.5 pr-3 font-medium text-base no-underline";
 
@@ -28,8 +26,8 @@ export function SettingsLayout() {
           <SettingsNav variant="sidebar" />
         </div>
         <div className="min-w-0 flex-1 lg:[&_h1]:text-[26px] lg:[&_h1]:leading-8">
-          {isEbookImport ? (
-            // Shown at every width: the menu has no entry for this page.
+          {isFolderImport ? (
+            // Shown at every width: the menu has no entry for these pages.
             <Link to="/settings/import-export" className={backClass}>
               <ChevronLeft aria-hidden size={24} />
               {t("pages.importExport.title")}

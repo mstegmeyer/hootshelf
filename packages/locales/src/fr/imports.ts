@@ -49,6 +49,20 @@ export default {
   failed_other:
     "{{count}} livres n’ont pas pu être importés et restent dans le dossier d’import :",
   toLibrary: "Aller à la bibliothèque",
+  audiobooks: {
+    title: "Importer des livres audio",
+    subtitle: "Les livres audio copiés dans le dossier d’import du serveur.",
+    guide: "Vous venez d’Audible ?",
+    empty:
+      "Le dossier d’import ne contient aucun livre audio. Copiez-les dans le dossier _import du dossier des livres audio, attendez la fin de la copie, puis vérifiez à nouveau.",
+    problems: {
+      unreadable_file:
+        "Un fichier n’a pas pu être lu. Est-il encore en cours de copie ?",
+      format_exists: "Le livre correspondant a déjà un livre audio",
+      mixed_folder:
+        "Fichiers de plusieurs livres audio. Rangez-les dans un dossier par livre.",
+    },
+  },
   readingHistory: {
     title: "Importer l’historique de lecture",
     subtitle: "Depuis Goodreads ou StoryGraph",

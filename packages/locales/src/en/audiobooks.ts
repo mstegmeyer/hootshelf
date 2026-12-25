@@ -24,6 +24,7 @@ const audiobooks = {
     fromImport: "From the import folder",
     importEmpty:
       "Nothing is waiting. Copy an audiobook into the folder _import of the audiobook folder on the server.",
+    importMany: "Many audiobooks? Import them from the server’s folder.",
     reading: "Reading the files…",
     withAudiobook: "With the audiobook {{name}} ({{length}})",
     leaveOut: "Leave out the audiobook",

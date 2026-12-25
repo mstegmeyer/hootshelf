@@ -26,6 +26,8 @@ export default {
     fromImport: "De la carpeta de importación",
     importEmpty:
       "No hay nada pendiente. Copia un audiolibro en la carpeta _import, dentro de la carpeta de audiolibros del servidor.",
+    importMany:
+      "¿Muchos audiolibros? Impórtalos desde la carpeta del servidor.",
     reading: "Leyendo los archivos…",
     withAudiobook: "Con el audiolibro {{name}} ({{length}})",
     leaveOut: "No incluir el audiolibro",

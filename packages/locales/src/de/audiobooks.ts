@@ -26,6 +26,8 @@ export default {
     fromImport: "Aus dem Import-Ordner",
     importEmpty:
       "Nichts wartet. Kopiere ein Hörbuch in den Ordner _import im Hörbuch-Ordner auf dem Server.",
+    importMany:
+      "Viele Hörbücher? Importiere sie aus dem Ordner auf dem Server.",
     reading: "Die Dateien werden gelesen …",
     withAudiobook: "Mit dem Hörbuch {{name}} ({{length}})",
     leaveOut: "Hörbuch weglassen",

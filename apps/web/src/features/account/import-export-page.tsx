@@ -35,18 +35,35 @@ export function ImportExportPage() {
           </Link>
         </Section>
         {session?.user.role === "admin" && (
-          <Section title={t("imports:title")} intro={t("imports:subtitle")}>
-            <Link
-              to="/settings/import-ebooks"
-              className={buttonVariants({
-                variant: "secondary",
-                className: "self-start",
-              })}
+          <>
+            <Section title={t("imports:title")} intro={t("imports:subtitle")}>
+              <Link
+                to="/settings/import-ebooks"
+                className={buttonVariants({
+                  variant: "secondary",
+                  className: "self-start",
+                })}
+              >
+                <FolderInput aria-hidden size={16} />
+                {t("imports:title")}
+              </Link>
+            </Section>
+            <Section
+              title={t("imports:audiobooks.title")}
+              intro={t("imports:audiobooks.subtitle")}
             >
-              <FolderInput aria-hidden size={16} />
-              {t("imports:title")}
-            </Link>
-          </Section>
+              <Link
+                to="/settings/import-audiobooks"
+                className={buttonVariants({
+                  variant: "secondary",
+                  className: "self-start",
+                })}
+              >
+                <FolderInput aria-hidden size={16} />
+                {t("imports:audiobooks.title")}
+              </Link>
+            </Section>
+          </>
         )}
         <Section title={t("export:title")} intro={t("export:description")}>
           <div className="flex flex-wrap gap-2">

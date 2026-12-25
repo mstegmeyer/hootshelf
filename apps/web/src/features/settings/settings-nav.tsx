@@ -6,6 +6,19 @@ import { useTranslation } from "react-i18next";
 import { sessionQuery } from "../../lib/session";
 import { settingsGroups } from "./pages";
 
+/** Whether an import from the server's folder is open, a part of "Import & export". */
+export function useIsFolderImport() {
+  const ebooks = useMatch({
+    from: "/_app/settings/import-ebooks",
+    shouldThrow: false,
+  });
+  const audiobooks = useMatch({
+    from: "/_app/settings/import-audiobooks",
+    shouldThrow: false,
+  });
+  return Boolean(ebooks ?? audiobooks);
+}
+
 /** The settings pages: beside the chosen one, or as a page of their own. */
 export function SettingsNav({ variant }: { variant: "sidebar" | "list" }) {
   const { t } = useTranslation("settings");
@@ -13,10 +26,7 @@ export function SettingsNav({ variant }: { variant: "sidebar" | "list" }) {
   const isAdmin = session?.user.role === "admin";
   const id = useId();
   const isList = variant === "list";
-  // The e-book import is a part of "Import & export" without an entry here.
-  const isEbookImport = Boolean(
-    useMatch({ from: "/_app/settings/import-ebooks", shouldThrow: false }),
-  );
+  const isFolderImport = useIsFolderImport();
 
   return (
     <nav aria-label={t("title")} className="flex flex-col gap-5">
@@ -73,7 +83,7 @@ export function SettingsNav({ variant }: { variant: "sidebar" | "list" }) {
                   <li key={key}>
                     <Link
                       to={to}
-                      {...(isEbookImport &&
+                      {...(isFolderImport &&
                         key === "importExport" && {
                           "aria-current": "page",
                           "data-status": "active",

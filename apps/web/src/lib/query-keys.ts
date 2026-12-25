@@ -100,6 +100,7 @@ export const queryKeys = {
     all: ["uploads"] as const,
     import: () => ["uploads", "import"] as const,
     batch: () => ["uploads", "batch"] as const,
+    audiobookBatch: () => ["uploads", "audiobook-batch"] as const,
   },
 
   users: {

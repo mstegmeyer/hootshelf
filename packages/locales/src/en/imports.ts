@@ -45,6 +45,19 @@ const imports = {
   failed_other:
     "{{count}} could not be imported and stay in the import folder:",
   toLibrary: "Go to the library",
+  audiobooks: {
+    title: "Import audiobooks",
+    subtitle: "Audiobooks copied into the import folder on the server.",
+    guide: "Moving from Audible?",
+    empty:
+      "The import folder holds no audiobooks. Copy them into _import in the audiobook folder, wait until copying has finished, then check again.",
+    problems: {
+      unreadable_file: "A file could not be read. Is it still being copied?",
+      format_exists: "The matching book has an audiobook already",
+      mixed_folder:
+        "Files of several audiobooks. Sort them into a folder per book.",
+    },
+  },
   readingHistory: {
     title: "Import reading history",
     subtitle: "From Goodreads or StoryGraph",
