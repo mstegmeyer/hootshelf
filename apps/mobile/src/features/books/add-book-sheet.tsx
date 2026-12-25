@@ -102,6 +102,8 @@ export function AddBookSheet() {
     params.lookupIsbn ?? params.title,
   );
   const [searchKey, setSearchKey] = useState(0);
+  /** Only the search the sheet opens with brings up the keyboard. */
+  const [justOpened, setJustOpened] = useState(true);
   /** The search result to confirm, which takes the place of the segments. */
   const [chosen, setChosen] = useState<Candidate>();
   /** Manual entry holds a result that was "Not the right book?". */
@@ -121,6 +123,7 @@ export function AddBookSheet() {
     setEbook(undefined);
     setInitialQuery(undefined);
     setChosen(undefined);
+    setJustOpened(false);
     setTab("search");
     setSearchKey((key) => key + 1);
   };
@@ -245,6 +248,7 @@ export function AddBookSheet() {
             ]}
             onChange={(next) => {
               setInitialQuery(undefined);
+              setJustOpened(false);
               setTab(next);
             }}
           />
@@ -254,6 +258,7 @@ export function AddBookSheet() {
           <BookSearch
             key={searchKey}
             initialQuery={searchKey === 0 ? initialQuery : undefined}
+            autoFocus={justOpened}
             chosen={chosen}
             onChoose={(candidate) => {
               flow.reset();
@@ -559,6 +564,8 @@ function ManualEntry({
 type SearchProps = {
   /** Fills the field with this and looks it up or searches for it. */
   initialQuery?: string;
+  /** Focuses the field, if it starts empty. */
+  autoFocus: boolean;
   /** The book to confirm; the results show while there is none. */
   chosen: Candidate | undefined;
   /** A book was found or picked. */
@@ -593,6 +600,7 @@ function useInitialRun(
  */
 function BookSearch({
   initialQuery,
+  autoFocus,
   chosen,
   onChoose,
   onNotRight,
@@ -652,6 +660,7 @@ function BookSearch({
             onChangeText={setQuery}
             maxLength={200}
             returnKeyType="search"
+            autoFocus={autoFocus && query === ""}
             autoCorrect={false}
             onSubmitEditing={(event) => run(event.nativeEvent.text)}
           />
