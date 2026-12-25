@@ -1,6 +1,12 @@
 import type { Page } from "@playwright/test";
 import { createBook, createLocation } from "../catalogue.ts";
-import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
+import {
+  createMember,
+  expect,
+  setupAdmin,
+  stopClock,
+  test,
+} from "../fixtures.ts";
 import { createContact, daysAgo, lendCopy, returnLoan } from "../loans.ts";
 import { addProgress, setStatus, signIn, today } from "../reading.ts";
 import { toasts } from "../toast.ts";
@@ -220,6 +226,7 @@ test("the loans page lists lent, borrowed and returned books", async ({
 test("overdue loans come first and stand out, and a loan from today says today", async ({
   page,
 }) => {
+  await stopClock(page);
   await setupAdmin(page);
   const dune = await createBook(page, { title: "Dune", copy: {} });
   await lendCopy(

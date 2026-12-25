@@ -5,6 +5,7 @@ import {
   createMember,
   expect,
   setupAdmin,
+  stopClock,
   test,
 } from "../fixtures.ts";
 import {
@@ -40,6 +41,7 @@ async function openBook(
 }
 
 test("setting each status on the book page", async ({ page }) => {
+  const now = await stopClock(page);
   await openBook(page);
   const card = yourReading(page);
 
@@ -56,13 +58,13 @@ test("setting each status on the book page", async ({ page }) => {
     "true",
   );
   await expect(card).toContainText("No progress recorded yet");
-  await expect(card).toContainText(`Started ${formatDate(new Date())}`);
+  await expect(card).toContainText(`Started ${formatDate(now)}`);
 
   await statusButton(page, "Abandoned").click();
-  await expect(card).toContainText(`Stopped on ${formatDate(new Date())}`);
+  await expect(card).toContainText(`Stopped on ${formatDate(now)}`);
 
   await statusButton(page, "Read").click();
-  await expect(card).toContainText(`Finished on ${formatDate(new Date())}`);
+  await expect(card).toContainText(`Finished on ${formatDate(now)}`);
   await expect(statusButton(page, "Abandoned")).toBeDisabled();
 });
 
@@ -216,13 +218,14 @@ test("entering the last page finishes the book and can be undone", async ({
 });
 
 test("finishing with a date and without one", async ({ page }) => {
+  const now = await stopClock(page);
   const book = await openBook(page);
   await setStatus(page.request, book.id, "reading", "2026-01-01");
   await page.reload();
   const card = yourReading(page);
 
   await card.getByRole("button", { name: "Finished", exact: true }).click();
-  await expect(card).toContainText(`Finished on ${formatDate(new Date())}`);
+  await expect(card).toContainText(`Finished on ${formatDate(now)}`);
 
   await card.getByRole("button", { name: "Change date" }).click();
   let dialog = page.getByRole("dialog", { name: "When did you finish?" });
@@ -238,16 +241,17 @@ test("finishing with a date and without one", async ({ page }) => {
 });
 
 test("finishing on the book page can be undone", async ({ page }) => {
+  const now = await stopClock(page);
   const book = await openBook(page, { pageCount: 300 });
   await setStatus(page.request, book.id, "reading", "2026-01-01");
-  await addProgress(page.request, book.id, today(), 60);
+  await addProgress(page.request, book.id, today(now), 60);
   await page.reload();
   const card = yourReading(page);
   await expect(card).toContainText("Page 60 of 300");
 
   await card.getByRole("button", { name: "Finished", exact: true }).click();
   await expect(toasts(page)).toContainText("Marked “Dune” as read");
-  await expect(card).toContainText(`Finished on ${formatDate(new Date())}`);
+  await expect(card).toContainText(`Finished on ${formatDate(now)}`);
   await toasts(page).getByRole("button", { name: "Undo" }).click();
   await expect(statusButton(page, "Reading")).toHaveAttribute(
     "aria-pressed",
@@ -258,9 +262,10 @@ test("finishing on the book page can be undone", async ({ page }) => {
 });
 
 test("finishing from Update progress can be undone", async ({ page }) => {
+  const now = await stopClock(page);
   const book = await openBook(page, { pageCount: 300 });
   await setStatus(page.request, book.id, "reading", "2026-01-01");
-  await addProgress(page.request, book.id, today(), 60);
+  await addProgress(page.request, book.id, today(now), 60);
   await page.reload();
   const card = yourReading(page);
   await expect(card).toContainText("Page 60 of 300");
@@ -269,7 +274,7 @@ test("finishing from Update progress can be undone", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Update progress" });
   await dialog.getByRole("button", { name: "I finished the book" }).click();
   await expect(dialog).toBeHidden();
-  await expect(card).toContainText(`Finished on ${formatDate(new Date())}`);
+  await expect(card).toContainText(`Finished on ${formatDate(now)}`);
   await expect(toasts(page)).toContainText("Marked “Dune” as read");
   await toasts(page).getByRole("button", { name: "Undo" }).click();
   await expect(statusButton(page, "Reading")).toHaveAttribute(
@@ -378,11 +383,12 @@ test("a finish after abandoning offers no undo", async ({ page }) => {
 });
 
 test("changing and removing the start date", async ({ page }) => {
+  const now = await stopClock(page);
   const book = await openBook(page);
-  await setStatus(page.request, book.id, "reading");
+  await setStatus(page.request, book.id, "reading", today(now));
   await page.reload();
   const card = yourReading(page);
-  await expect(card).toContainText(`Started ${formatDate(new Date())}`);
+  await expect(card).toContainText(`Started ${formatDate(now)}`);
 
   await card.getByRole("button", { name: "Change start date" }).click();
   let dialog = page.getByRole("dialog", { name: "When did you start?" });
@@ -450,9 +456,10 @@ test("clearing the status", async ({ page }) => {
 });
 
 test("clearing asks first when progress would be lost", async ({ page }) => {
+  const now = await stopClock(page);
   const book = await openBook(page, { pageCount: 300 });
-  await setStatus(page.request, book.id, "reading");
-  await addProgress(page.request, book.id, today(), 60);
+  await setStatus(page.request, book.id, "reading", today(now));
+  await addProgress(page.request, book.id, today(now), 60);
   await page.reload();
   const card = yourReading(page);
   const clear = card.getByRole("button", { name: "Clear status" });
@@ -460,7 +467,7 @@ test("clearing asks first when progress would be lost", async ({ page }) => {
   await clear.click();
   const dialog = clearDialog(page);
   await expect(dialog).toContainText("Your status “Reading”");
-  await expect(dialog).toContainText(`Started ${formatDate(new Date())}`);
+  await expect(dialog).toContainText(`Started ${formatDate(now)}`);
   await expect(dialog).toContainText("Your progress: Page 60 of 300");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();

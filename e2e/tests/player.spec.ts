@@ -7,6 +7,7 @@ import {
   expect,
   openAccountMenu,
   setupAdmin,
+  stopClock,
   test,
 } from "../fixtures.ts";
 import { setStatus, today } from "../reading.ts";
@@ -538,9 +539,10 @@ test("just looking logs nothing", async ({ page, audiobookDir }) => {
 });
 
 test("the end offers to finish", async ({ page, audiobookDir }) => {
+  const now = await stopClock(page);
   await setupAdmin(page);
   const book = await importAudiobook(page, audiobookDir, title, twoFiles);
-  await setStatus(page.request, book.id, "reading");
+  await setStatus(page.request, book.id, "reading", today(now));
   await page.goto(`/books/${book.id}`);
   await listen(page);
   const player = await pauseAndJumpToTwo(page);
@@ -558,7 +560,7 @@ test("the end offers to finish", async ({ page, audiobookDir }) => {
   const finished = await page.request
     .get(`/api/v1/reading/books/${book.id}`)
     .then((res) => res.json());
-  expect(finished.current.endedOn).toBe(today());
+  expect(finished.current.endedOn).toBe(today(now));
 
   await expect(toasts(page)).toContainText(`Marked “${title}” as read`);
   await toasts(page).getByRole("button", { name: "Undo" }).click();

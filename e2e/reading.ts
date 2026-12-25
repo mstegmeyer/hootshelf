@@ -78,9 +78,11 @@ export async function signIn(
   expect(res.status()).toBe(200);
 }
 
-/** Today in the browser's sense, as `YYYY-MM-DD`. */
-export function today() {
-  const now = new Date();
+/**
+ * Today in the browser's sense, as `YYYY-MM-DD`; the day of `now` for a test
+ * that stopped the clock.
+ */
+export function today(now = new Date()) {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
