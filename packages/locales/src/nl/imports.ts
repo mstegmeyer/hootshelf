@@ -115,7 +115,6 @@ export default {
       pages: "Aantal pagina’s niet leesbaar",
       rating: "Beoordeling niet leesbaar",
     },
-    fromReading: "Leesgeschiedenis importeren",
     columns: {
       book: "Boek",
       match: "Koppeling",

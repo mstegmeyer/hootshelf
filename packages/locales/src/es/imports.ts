@@ -114,7 +114,6 @@ export default {
       pages: "No se pudo leer el número de páginas",
       rating: "No se pudo leer la valoración",
     },
-    fromReading: "Importar historial de lectura",
     columns: {
       book: "Libro",
       match: "Coincidencia",

@@ -108,7 +108,6 @@ const imports = {
       pages: "Page count could not be read",
       rating: "Rating could not be read",
     },
-    fromReading: "Import reading history",
     columns: {
       book: "Book",
       match: "Match",

@@ -64,10 +64,8 @@ test("the preview reports skipped, repeated and unreadable rows and fits at 1024
     `3,"Dune",Frank Herbert,"Herbert, Frank",,="",="9780441013593",3,4.25,Ace,Paperback,688,1990,1965,31/02/2024,2024/02/01,,,read,"",,,,1,0`,
   ].join("\n");
 
-  // Reached from the Reading page.
-  await page.goto("/reading");
-  await page.getByRole("button", { name: "More for Reading" }).click();
-  await page.getByRole("menuitem", { name: "Import reading history" }).click();
+  await page.goto("/settings/import-export");
+  await page.getByRole("link", { name: "Import reading history" }).click();
   await expect(
     page.getByRole("heading", { name: "Import reading history" }),
   ).toBeVisible();
