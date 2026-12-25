@@ -30,7 +30,6 @@ export function PeopleCard() {
       ) : (
         contacts.map((contact) => <Person key={contact.id} contact={contact} />)
       )}
-      <Text style={styles.explain}>{t("explain")}</Text>
       <RowButton
         label={t("add")}
         disabled={!reachable}
@@ -158,6 +157,5 @@ const themedStyles = themed((colors) =>
       color: colors.ink,
     },
     summary: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-    explain: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
   }),
 );

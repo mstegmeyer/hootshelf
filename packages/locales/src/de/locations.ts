@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Orte",
-  subtitle: "Orte, Räume und Regale, so tief verschachtelt wie nötig",
   add: "Ort hinzufügen",
   addTitle: "Ort hinzufügen",
   addInside: "Ort darin hinzufügen",

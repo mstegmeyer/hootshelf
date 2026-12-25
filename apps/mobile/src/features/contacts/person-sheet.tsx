@@ -67,6 +67,7 @@ export function PersonSheet() {
     >
       <Field
         label={t("name")}
+        hint={id ? undefined : t("explain")}
         value={name}
         onChangeText={setName}
         maxLength={100}

@@ -70,9 +70,9 @@ const borrowed: Ownership = {
 
 /**
  * "Add a book" by a search, by hand or from an e-book file, as the web's Add
- * dialog without the cover image. `tab` "upload" opens on the file; `isbn`
- * opens manual entry with it; `lookupIsbn` looks it up and `title` searches
- * for it; `entry` is a book of the "To add"
+ * dialog without the cover image. `tab` "upload" opens on the file and
+ * "manual" on manual entry; `isbn` opens manual entry with it; `lookupIsbn`
+ * looks it up and `title` searches for it; `entry` is a book of the "To add"
  * list, whose choice of where it goes is filled in and which leaves the list
  * once added; `own` is "borrowed" to start with a book someone lent us;
  * `locationId` is the place to start with instead of the last one used.
@@ -80,7 +80,7 @@ const borrowed: Ownership = {
 export function AddBookSheet() {
   const styles = useThemed(themedStyles);
   const params = useLocalSearchParams<{
-    tab?: "upload";
+    tab?: "manual" | "upload";
     isbn?: string;
     lookupIsbn?: string;
     title?: string;
@@ -652,6 +652,7 @@ function BookSearch({
             onChangeText={setQuery}
             maxLength={200}
             returnKeyType="search"
+            autoFocus={query === ""}
             autoCorrect={false}
             onSubmitEditing={(event) => run(event.nativeEvent.text)}
           />

@@ -46,7 +46,8 @@ export default {
     },
     menu: {
       scan: "Escanear códigos de barras",
-      search: "Buscar o añadir a mano",
+      search: "Buscar",
+      manual: "Añadir a mano",
       upload: "Subir un e-book",
     },
     field: "Título, autor o ISBN",

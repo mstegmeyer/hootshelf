@@ -167,6 +167,18 @@ function LibraryGrid() {
             {t("books:add.menu.search")}
           </Toolbar.MenuAction>
           <Toolbar.MenuAction
+            icon="square.and.pencil"
+            disabled={!reachable}
+            onPress={() =>
+              router.push({
+                pathname: "/add-book",
+                params: { tab: "manual" },
+              })
+            }
+          >
+            {t("books:add.menu.manual")}
+          </Toolbar.MenuAction>
+          <Toolbar.MenuAction
             icon="square.and.arrow.up"
             disabled={!reachable}
             onPress={() =>

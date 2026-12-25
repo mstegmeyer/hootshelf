@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Utilisateurs",
-  subtitle: "Toutes les personnes du foyer qui peuvent se connecter",
   add: "Ajouter un utilisateur",
   addTitle: "Ajouter un utilisateur",
   addSubmit: "Ajouter",

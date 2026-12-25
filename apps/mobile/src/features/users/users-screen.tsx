@@ -83,7 +83,6 @@ export function UsersScreen() {
           />
         }
       >
-        <Text style={styles.subtitle}>{t("subtitle")}</Text>
         {!reachable ? (
           <NeedsServerHint />
         ) : users.isPending ? (
@@ -235,7 +234,6 @@ function useUserMenu() {
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
-    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     error: { fontSize: 14, lineHeight: 20, color: colors.danger },
     row: {
       flexDirection: "row",

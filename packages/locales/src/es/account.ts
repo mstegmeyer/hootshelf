@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Cuenta",
-  subtitle: "Tu nombre, tu idioma y tu contraseña",
   serverTitle: "Servidor",
   serverIntro:
     "Actualiza la dirección si tu servidor cambió de host o de puerto. Para usar otro servidor, cierra sesión.",

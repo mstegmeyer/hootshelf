@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Genres",
-  subtitle: "Een grove indeling van de boeken in het huishouden",
   add: "Genre toevoegen",
   addTitle: "Genre toevoegen",
   addSubmit: "Toevoegen",

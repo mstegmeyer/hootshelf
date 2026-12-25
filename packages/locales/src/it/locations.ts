@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Luoghi",
-  subtitle: "Luoghi, stanze e scaffali, uno dentro l’altro quanto ti serve",
   add: "Aggiungi luogo",
   addTitle: "Aggiungi un luogo",
   addInside: "Aggiungi un luogo all’interno",

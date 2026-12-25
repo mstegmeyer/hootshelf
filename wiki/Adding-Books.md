@@ -2,7 +2,7 @@
 
 "Add book" has one field for a title, author or ISBN, and two more ways: enter
 the book by hand, or upload a file. In the phone app, "+" in the Library offers
-"Scan barcodes", "Search or enter by hand" and "Upload an e-book". Search
+"Scan barcodes", "Search", "Enter by hand" and "Upload an e-book". Search
 results show publisher, binding and language, on the web also the ISBN, and mark
 books you already have. Title, authors, cover, genre, binding and series come
 from Open Library, the national catalogues of Germany, France and Spain, and

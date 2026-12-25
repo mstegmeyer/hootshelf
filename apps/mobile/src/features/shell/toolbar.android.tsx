@@ -17,6 +17,7 @@ const symbols: Record<string, AndroidSymbol> = {
   magnifyingglass: "search",
   "square.and.arrow.up": "upload",
   "barcode.viewfinder": "barcode_scanner",
+  "square.and.pencil": "edit",
 };
 
 const symbolFor = (icon: unknown) =>

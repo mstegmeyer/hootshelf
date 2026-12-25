@@ -1,6 +1,5 @@
 const locations = {
   title: "Locations",
-  subtitle: "Places, rooms and shelves, nested as deep as you need",
   add: "Add location",
   addTitle: "Add a location",
   addInside: "Add a location inside",

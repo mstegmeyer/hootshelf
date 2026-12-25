@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Genres",
-  subtitle: "Un classement sommaire des livres du foyer",
   add: "Ajouter un genre",
   addTitle: "Ajouter un genre",
   addSubmit: "Ajouter",
