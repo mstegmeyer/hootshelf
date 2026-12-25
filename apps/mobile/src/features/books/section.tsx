@@ -68,7 +68,7 @@ export function FileLine({
   const styles = useThemed(themedStyles);
   return (
     <View style={[rowStyles.row, styles.file, !first && rowStyles.rowLine]}>
-      {icon}
+      <View style={styles.fileIcon}>{icon}</View>
       <View style={styles.fileText}>
         <Text style={rowStyles.rowTitle}>{title}</Text>
         {details}
@@ -127,6 +127,8 @@ export const rowStylesThemed = themed((colors) =>
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     file: { columnGap: 12, paddingVertical: 8 },
+    // As wide as `FileStatusIcon`, so that the titles of all rows line up.
+    fileIcon: { width: 28, alignItems: "center" },
     fileText: { flexGrow: 1, flexBasis: 90, gap: 2 },
     fileButtons: {
       flexDirection: "row",
