@@ -9,7 +9,7 @@ have not started it yet, a bar offers "Start reading", which logs your progress
 from there on; closing the bar means you are only looking. Audiobooks do the
 same with "Start listening". A finished or abandoned book opens without the bar:
 set its status on the book's page, or choose "Read again" or "Pick up again"
-under "…" in the reader.
+under "…" in the reader, where "Read again" goes back to the start of the book.
 
 Your place is saved, and the book opens there in the browser and on your other
 devices too.

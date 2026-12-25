@@ -263,6 +263,25 @@ test("a finished book is read again from the reader", async ({ page }) => {
   await expect(page.getByText("Read once before")).toBeVisible();
 });
 
+test("reading a finished book again starts at its beginning", async ({
+  page,
+}) => {
+  const { bookId, fileId } = await bookBeingRead(page);
+  await readElsewhere(page, fileId, 0.67);
+  await finishBook(page.request, bookId, null);
+  await page.goto(`/read/${fileId}`);
+  const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText(/^Page [6-9]\d of 100$/);
+
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Read again" }).click();
+
+  await expect(progress).toHaveText("Page 1 of 100");
+  await expect(
+    page.getByRole("button", { name: /^Back to page [6-9]\d$/ }),
+  ).toBeVisible();
+});
+
 test("an abandoned book is picked up again from the reader", async ({
   page,
 }) => {

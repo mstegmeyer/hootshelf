@@ -472,6 +472,17 @@ export function ReaderPage() {
     }
   };
 
+  // Held here and not in the menu, which is gone before the start has succeeded.
+  const start = useStartReading(bookId ?? "");
+  const startFromMenu = () => {
+    const finished = readingStatus === "read";
+    start.mutate(undefined, {
+      onSuccess: () => {
+        if (finished) void jump((engine) => engine.goToFraction(0));
+      },
+    });
+  };
+
   const chooseHit = (hit: BookHit) => {
     choose(hit);
     setPopover(null);
@@ -809,7 +820,11 @@ export function ReaderPage() {
           </button>
           {bookId &&
             (readingStatus === "read" || readingStatus === "abandoned") && (
-              <StartMenu bookId={bookId} status={readingStatus} />
+              <StartMenu
+                status={readingStatus}
+                disabled={start.isPending}
+                onStart={startFromMenu}
+              />
             )}
         </div>
       </header>
@@ -1188,14 +1203,15 @@ export function ReaderPage() {
 }
 
 function StartMenu({
-  bookId,
   status,
+  disabled,
+  onStart,
 }: {
-  bookId: string;
   status: "read" | "abandoned";
+  disabled: boolean;
+  onStart: () => void;
 }) {
   const { t } = useTranslation(["reader", "reading"]);
-  const start = useStartReading(bookId);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -1206,10 +1222,7 @@ function StartMenu({
         <MoreHorizontal aria-hidden size={20} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem
-          disabled={start.isPending}
-          onSelect={() => start.mutate()}
-        >
+        <DropdownMenuItem disabled={disabled} onSelect={onStart}>
           {status === "read" ? t("readAgain") : t("reading:abandoned.pickUp")}
         </DropdownMenuItem>
       </DropdownMenuContent>
