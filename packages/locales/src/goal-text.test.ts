@@ -95,7 +95,7 @@ describe("pace units and plurals", () => {
 describe("formatGoalPlan", () => {
   const fmt = (n: number) => String(n);
 
-  it("says what the plan expects today, and explains amber when behind", async () => {
+  it("says what the plan expects today", async () => {
     const en = await makeT("en");
     expect(
       formatGoalPlan(
@@ -104,7 +104,7 @@ describe("formatGoalPlan", () => {
         en,
         fmt,
       ),
-    ).toBe("Plan for today: 5 books. Amber means behind plan.");
+    ).toBe("Plan for today: 5 books");
     expect(
       formatGoalPlan(
         "pages",
@@ -137,7 +137,7 @@ describe("formatGoalPlan", () => {
         de,
         fmt,
       ),
-    ).toBe("Plan für heute: 5 Bücher. Orange heißt: hinter dem Plan.");
+    ).toBe("Plan für heute: 5 Bücher");
   });
 });
 

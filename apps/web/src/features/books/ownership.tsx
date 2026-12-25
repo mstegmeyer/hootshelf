@@ -139,6 +139,7 @@ export function OwnershipFieldset({
                 onChange({ ...value, dueOn: event.target.value })
               }
             />
+            <p className="text-ink-muted text-sm">{t("loans:borrowedNote")}</p>
           </div>
         )}
         {value.kind === "reading-list" && !startsReading && (

@@ -21,11 +21,7 @@ export default {
     },
     users: {
       title: "Usuarios",
-      description: "Quién puede iniciar sesión",
-    },
-    sharing: {
-      title: "Compartir",
-      description: "Enlaces a listas de deseos",
+      description: "Quién puede iniciar sesión, enlaces a listas de deseos",
     },
     genres: {
       title: "Géneros",
@@ -35,16 +31,5 @@ export default {
       title: "Catálogos de libros",
       description: "De dónde vienen los datos de los libros",
     },
-  },
-  sharing: {
-    subtitle: "Lo que pueden abrir las personas sin cuenta",
-    demoNotice: "En la demo no se pueden cambiar los ajustes para compartir.",
-    wishlists: "Enlaces a listas de deseos",
-    wishlistsLabel:
-      "Permitir que las personas sin cuenta abran listas de deseos",
-    wishlistsNote:
-      "Así, cualquier persona del hogar puede enviar un enlace a su lista de deseos. Para ello, el servidor debe ser accesible desde fuera de casa.",
-    wishlistsOff:
-      "Mientras esté desactivado, los enlaces ya enviados no funcionan y “Compartir lista” ofrece la lista como texto. Al activarlo de nuevo, esos mismos enlaces vuelven a funcionar. Dentro del hogar, las listas de deseos siempre son visibles.",
   },
 } satisfies Translation<"settings">;

@@ -4,15 +4,9 @@ export default {
   share: "Condividi lista",
   heading: "Lista dei desideri di {{name}}",
   dialog: {
-    lead: "Chi ha il link vede la tua lista dei desideri anche senza account: copertine, titoli, autori, il tuo nome e un link per comprare ogni libro.",
-    leadNoBuy:
-      "Chi ha il link vede la tua lista dei desideri anche senza account: copertine, titoli, autori e il tuo nome.",
+    lead: "Chi ha il link vede la tua lista dei desideri anche senza account.",
     surprise:
-      "Chi lo apre può segnare un libro, così nessuno lo compra due volte. Tu non saprai quale. Per questo non aprire tu il link: il browser potrebbe mostrarti cosa è già preso.",
-    reachCopy:
-      "Da fuori casa il link si apre solo se il tuo Hootshelf è raggiungibile da internet. Altrimenti copia la lista come testo.",
-    reachSend:
-      "Da fuori casa il link si apre solo se il tuo Hootshelf è raggiungibile da internet. Altrimenti invia la lista come testo.",
+      "Gli altri possono segnare cosa comprano. Tu non saprai cosa, quindi non aprire tu il link.",
     homeOnly:
       "Sembra che questo indirizzo funzioni solo in casa. Chi è fuori dalla tua rete non può aprirlo.",
     linkLabel: "Link alla tua lista dei desideri",

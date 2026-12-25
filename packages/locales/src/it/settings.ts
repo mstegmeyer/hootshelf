@@ -21,11 +21,7 @@ export default {
     },
     users: {
       title: "Utenti",
-      description: "Chi può accedere",
-    },
-    sharing: {
-      title: "Condivisione",
-      description: "Link alle liste dei desideri",
+      description: "Chi può accedere, link alle liste dei desideri",
     },
     genres: {
       title: "Generi",
@@ -35,17 +31,5 @@ export default {
       title: "Cataloghi di libri",
       description: "Da dove arrivano i dati dei libri",
     },
-  },
-  sharing: {
-    subtitle: "Cosa può aprire chi non ha un account",
-    demoNotice:
-      "Nella demo non è possibile modificare le impostazioni di condivisione.",
-    wishlists: "Link alle liste dei desideri",
-    wishlistsLabel:
-      "Consenti a chi non ha un account di aprire le liste dei desideri",
-    wishlistsNote:
-      "Ogni persona di casa può così inviare un link alla propria lista dei desideri. Il server deve essere raggiungibile da fuori casa.",
-    wishlistsOff:
-      "Finché l’opzione è disattivata, i link già inviati non funzionano e “Condividi lista” propone la lista come testo. Quando la riattivi, gli stessi link funzionano di nuovo. In casa le liste dei desideri sono sempre visibili.",
   },
 } satisfies Translation<"settings">;

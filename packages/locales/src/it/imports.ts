@@ -51,8 +51,7 @@ export default {
   toLibrary: "Vai alla biblioteca",
   readingHistory: {
     title: "Importa cronologia di lettura",
-    subtitle:
-      "Importa libri, date, valutazioni e recensioni da Goodreads o StoryGraph nella tua cronologia di lettura",
+    subtitle: "Da Goodreads o StoryGraph",
     uploadTitle: "Scegli un’esportazione CSV",
     uploadHint:
       "Carica un file CSV esportato da Goodreads o StoryGraph. Non viene aggiunto nulla finché non controlli e confermi l’anteprima.",

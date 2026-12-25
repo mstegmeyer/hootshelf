@@ -103,11 +103,7 @@ export function LoansPage() {
                 {t("add")}
               </Link>
             }
-          >
-            <p className="hidden text-[13px] text-ink-muted leading-5 md:block">
-              {t("borrowedNote")}
-            </p>
-          </Section>
+          />
           <button
             type="button"
             aria-expanded={showReturned}
@@ -143,14 +139,12 @@ function Section({
   query,
   action,
   className,
-  children,
 }: {
   list: LoanList;
   title: string;
   query: LoansResult;
   action?: ReactNode;
   className?: string;
-  children?: ReactNode;
 }) {
   const { t } = useTranslation("loans");
   const loans = loansOf(query);
@@ -186,7 +180,6 @@ function Section({
         </>
       )}
       <LoadMore list={query}>{t("loadMore")}</LoadMore>
-      {children}
     </section>
   );
 }

@@ -11,6 +11,7 @@ import { DefaultLanguage } from "./default-language";
 import { usersQuery } from "./queries";
 import { ResetPasswordDialog } from "./reset-password-dialog";
 import { UserMenu } from "./user-actions";
+import { WishlistLinks } from "./wishlist-links";
 
 export function UsersPage() {
   const { t } = useTranslation("users");
@@ -21,11 +22,7 @@ export function UsersPage() {
 
   return (
     <>
-      <PageHeader
-        title={t("title")}
-        subtitle={t("subtitle")}
-        actions={<AddUserDialog />}
-      />
+      <PageHeader title={t("title")} actions={<AddUserDialog />} />
       {users.isError ? (
         <QueryError error={users.error} onRetry={() => void users.refetch()} />
       ) : (
@@ -65,7 +62,8 @@ export function UsersPage() {
       <LoadMore list={users} className="mx-auto mt-4 flex">
         {t("loadMore")}
       </LoadMore>
-      <div className="mt-6">
+      <div className="mt-6 flex flex-col gap-6">
+        <WishlistLinks />
         <DefaultLanguage />
       </div>
     </>

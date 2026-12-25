@@ -103,7 +103,6 @@ export function GoalSheet() {
         </>
       }
     >
-      <Text style={styles.hint}>{t("goal.dialogHint")}</Text>
       <Field
         label={t("goal.booksLabel")}
         placeholder={t("goal.booksPlaceholder")}
@@ -131,7 +130,6 @@ export function GoalSheet() {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    hint: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     removeButton: {
       alignItems: "center",
       justifyContent: "center",

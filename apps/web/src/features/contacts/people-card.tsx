@@ -48,7 +48,6 @@ export function PeopleCard() {
           ))}
         </ul>
       )}
-      <p className="text-[13px] text-ink-muted leading-5">{t("explain")}</p>
       <Button
         variant="secondary"
         className="h-11 self-start rounded-[10px] px-3.5 md:h-9 md:rounded-lg"
@@ -59,6 +58,7 @@ export function PeopleCard() {
       <NameDialog
         title={t("add")}
         submit={t("addSubmit")}
+        hint={t("explain")}
         open={adding}
         onOpenChange={setAdding}
         save={(name) => unwrap(api.contacts.$post({ json: { name } }))}
@@ -164,11 +164,12 @@ function NameDialog({
 type NameFormProps = {
   submit: string;
   initial?: string;
+  hint?: string;
   save: (name: string) => Promise<unknown>;
   onDone: () => void;
 };
 
-function NameForm({ submit, initial = "", save, onDone }: NameFormProps) {
+function NameForm({ submit, initial = "", hint, save, onDone }: NameFormProps) {
   const { t } = useTranslation("contacts");
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
@@ -197,6 +198,7 @@ function NameForm({ submit, initial = "", save, onDone }: NameFormProps) {
         autoFocus
         required
       />
+      {hint && <p className="text-ink-muted text-sm">{hint}</p>}
       <FormError>
         {mutation.error
           ? mutation.error instanceof ApiError &&

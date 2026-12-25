@@ -47,8 +47,7 @@ const imports = {
   toLibrary: "Go to the library",
   readingHistory: {
     title: "Import reading history",
-    subtitle:
-      "Import books, dates, ratings and reviews from Goodreads or StoryGraph into your reading history",
+    subtitle: "From Goodreads or StoryGraph",
     uploadTitle: "Choose a CSV export",
     uploadHint:
       "Upload a CSV exported from Goodreads or StoryGraph. Nothing is added until you review and confirm the preview.",

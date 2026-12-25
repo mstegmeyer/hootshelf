@@ -63,7 +63,6 @@ const statistics = {
     edit: "Edit goal",
     remove: "Remove goal",
     dialogTitle: "Reading goal for {{year}}",
-    dialogHint: "Set a target for books, pages, or both.",
     booksLabel: "Books",
     pagesLabel: "Pages",
     booksPlaceholder: "e.g. 24",
@@ -99,8 +98,6 @@ const statistics = {
     plan_books_other: "Plan for today: {{planned}} books",
     plan_pages_one: "Plan for today: {{planned}} page",
     plan_pages_other: "Plan for today: {{planned}} pages",
-    planBehind: "Amber means behind plan.",
-    planWithNote: "{{plan}}. {{note}}",
   },
 };
 

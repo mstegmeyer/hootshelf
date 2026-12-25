@@ -59,7 +59,12 @@ test.describe("catalogue settings without environment key", () => {
     await expect(
       page.getByRole("heading", { name: "Book catalogues", level: 1 }),
     ).toBeVisible();
-    await expect(page.getByText("Needs a key")).toBeVisible();
+    // The badge leads to the section where the key is entered.
+    await page.getByRole("link", { name: "Needs a key" }).click();
+    await expect(page).toHaveURL(/#google-books-key$/);
+    await expect(
+      page.getByRole("region", { name: "Google Books API key" }),
+    ).toBeInViewport();
 
     // Save a Google Books API key in the browser; Google Books test runs automatically.
     await page

@@ -32,7 +32,7 @@ export function ShareWishlistSheet() {
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const reachable = useServerReachable();
-  const { buyLink, wishlistLinks } = useSyncState();
+  const { wishlistLinks } = useSyncState();
   const { server, user } = useSession();
   const userId = user?.id ?? "";
   const books = useLocalData((db) => listWanted(db, userId, "wishlist")).items;
@@ -98,10 +98,8 @@ export function ShareWishlistSheet() {
       : [linkButton, textButton(SecondaryButton)];
   };
 
-  const reach = homeOnly ? (
+  const reach = homeOnly && (
     <Text style={styles.warning}>{t("dialog.homeOnly")}</Text>
-  ) : (
-    <Text style={styles.hint}>{t("dialog.reachSend")}</Text>
   );
   const createFailed = create.isError && (
     <AlertText style={styles.error}>{t("dialog.createFailed")}</AlertText>
@@ -136,13 +134,11 @@ export function ShareWishlistSheet() {
                   create.isPending,
                 )
               : textButton(PrimaryButton)}
+          <Text style={styles.surprise}>{t("dialog.surprise")}</Text>
         </>
       }
     >
-      <Text style={styles.lead}>
-        {buyLink ? t("dialog.lead") : t("dialog.leadNoBuy")}
-      </Text>
-      <Text style={styles.surprise}>{t("dialog.surprise")}</Text>
+      <Text style={styles.lead}>{t("dialog.lead")}</Text>
       {!reachable ? (
         <Text style={styles.banner}>{t("dialog.offline")}</Text>
       ) : link.isPending ? (
@@ -205,7 +201,6 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     lead: { fontSize: 15, lineHeight: 21, color: colors.ink },
     surprise: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     warning: {
       padding: 10,
       borderRadius: 8,

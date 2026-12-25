@@ -51,8 +51,7 @@ export default {
   toLibrary: "Aller à la bibliothèque",
   readingHistory: {
     title: "Importer l’historique de lecture",
-    subtitle:
-      "Importez les livres, dates, notes et commentaires de Goodreads ou StoryGraph dans votre historique de lecture",
+    subtitle: "Depuis Goodreads ou StoryGraph",
     uploadTitle: "Choisir un export CSV",
     uploadHint:
       "Envoyez un fichier CSV exporté de Goodreads ou StoryGraph. Rien n’est ajouté tant que vous n’avez pas vérifié et confirmé l’aperçu.",

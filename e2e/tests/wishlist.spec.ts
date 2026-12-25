@@ -34,12 +34,20 @@ const linksSwitch = (page: Page) =>
     name: "Let people without an account open wishlists",
   });
 
+const switchOffDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Switch off wishlist links?" });
+
+const confirmSwitchOff = (page: Page) =>
+  switchOffDialog(page).getByRole("button", { name: "Switch off" });
+
 /** Turns wishlist links on or off in the settings, without loading the page. */
 async function turnLinks(page: Page, on: boolean) {
-  await openSettings(page, "Sharing");
+  await openSettings(page, "Users");
   await expect(linksSwitch(page)).toBeChecked({ checked: !on });
   const saved = page.waitForResponse("**/wishlist-link/setting");
   await linksSwitch(page).click();
+  // Only switching off asks first.
+  if (!on) await confirmSwitchOff(page).click();
   expect((await saved).status()).toBe(204);
   await expect(linksSwitch(page)).toBeChecked({ checked: on });
 }
@@ -268,7 +276,7 @@ test("the switch for links goes back when it cannot be saved", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/settings/sharing");
+  await page.goto("/settings/users");
   let fail = () => {};
   const failing = new Promise<void>((resolve) => {
     fail = resolve;
@@ -278,8 +286,18 @@ test("the switch for links goes back when it cannot be saved", async ({
     await route.abort();
   });
 
+  // Nothing changes until the confirmation is answered with yes.
+  await linksSwitch(page).click();
+  await expect(switchOffDialog(page)).toContainText(
+    "Links already sent stop working",
+  );
+  await switchOffDialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(switchOffDialog(page)).toHaveCount(0);
+  await expect(linksSwitch(page)).toBeChecked();
+
   await linksSwitch(page).focus();
   await page.keyboard.press("Space");
+  await confirmSwitchOff(page).click();
   await expect(linksSwitch(page)).not.toBeChecked();
   fail();
   await expect(page.getByRole("alert")).toHaveText(
@@ -290,6 +308,7 @@ test("the switch for links goes back when it cannot be saved", async ({
   await page.unroute("**/wishlist-link/setting");
   await expect(linksSwitch(page)).toBeFocused();
   await page.keyboard.press("Space");
+  await confirmSwitchOff(page).click();
   await expect(linksSwitch(page)).not.toBeChecked();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.reload();

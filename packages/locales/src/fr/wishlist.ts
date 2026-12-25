@@ -4,15 +4,9 @@ export default {
   share: "Partager la liste",
   heading: "Liste d’envies : {{name}}",
   dialog: {
-    lead: "Toute personne qui a le lien voit votre liste d’envies sans se connecter : couvertures, titres, auteurs, votre nom et un lien pour acheter chaque livre.",
-    leadNoBuy:
-      "Toute personne qui a le lien voit votre liste d’envies sans se connecter : couvertures, titres, auteurs et votre nom.",
+    lead: "Toute personne qui a le lien voit votre liste d’envies sans se connecter.",
     surprise:
-      "Les personnes qui ont le lien peuvent y réserver un livre, pour que personne ne l’achète en double. Vous ne saurez pas lequel. N’ouvrez donc pas le lien vous-même : votre navigateur pourrait montrer ce qui est déjà réservé.",
-    reachCopy:
-      "En dehors de chez vous, le lien ne s’ouvre que si votre Hootshelf est accessible depuis Internet. Sinon, copiez la liste sous forme de texte.",
-    reachSend:
-      "En dehors de chez vous, le lien ne s’ouvre que si votre Hootshelf est accessible depuis Internet. Sinon, envoyez la liste sous forme de texte.",
+      "D’autres peuvent réserver ce qu’ils achètent. Vous ne saurez pas quoi, donc n’ouvrez pas le lien vous-même.",
     homeOnly:
       "Cette adresse semble ne fonctionner que chez vous. Elle ne s’ouvre pas en dehors de votre réseau.",
     linkLabel: "Lien vers votre liste d’envies",

@@ -50,8 +50,7 @@ export default {
   toLibrary: "Naar de bibliotheek",
   readingHistory: {
     title: "Leesgeschiedenis importeren",
-    subtitle:
-      "Importeer boeken, datums, beoordelingen en recensies uit Goodreads of StoryGraph in je leesgeschiedenis",
+    subtitle: "Uit Goodreads of StoryGraph",
     uploadTitle: "Csv-export kiezen",
     uploadHint:
       "Upload een csv-bestand dat je uit Goodreads of StoryGraph hebt geëxporteerd. Er wordt pas iets toegevoegd als je het voorbeeld hebt bekeken en bevestigd.",

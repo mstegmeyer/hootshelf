@@ -48,6 +48,16 @@ export default {
   removeText:
     "{{name}} kann sich dann nicht mehr anmelden, und der Leseverlauf wird gelöscht. Die hinzugefügten Bücher und Exemplare bleiben in der Bibliothek. Das lässt sich nicht rückgängig machen.",
   removeSubmit: "Benutzer entfernen",
+  wishlistLinks: {
+    title: "Links zu Wunschlisten",
+    label: "Personen ohne Konto dürfen Wunschlisten öffnen",
+    hint: "Dafür muss der Server von außerhalb eures Zuhauses erreichbar sein.",
+    demo: "In der Demo können die Einstellungen zum Teilen nicht geändert werden.",
+    offTitle: "Links zu Wunschlisten ausschalten?",
+    offText:
+      "Bereits verschickte Links funktionieren erst wieder, wenn das eingeschaltet ist. Bis dahin bietet „Wunschliste teilen“ die Liste als Text an.",
+    offAction: "Ausschalten",
+  },
   defaultLanguage: {
     title: "Sprache für neue Benutzer",
     intro:

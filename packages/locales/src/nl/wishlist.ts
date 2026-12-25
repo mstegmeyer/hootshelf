@@ -4,15 +4,9 @@ export default {
   share: "Verlanglijst delen",
   heading: "Verlanglijst van {{name}}",
   dialog: {
-    lead: "Iedereen met de link ziet je verlanglijst zonder in te loggen: omslagen, titels, auteurs, je naam en bij elk boek een link om het te kopen.",
-    leadNoBuy:
-      "Iedereen met de link ziet je verlanglijst zonder in te loggen: omslagen, titels, auteurs en je naam.",
+    lead: "Iedereen met de link ziet je verlanglijst zonder in te loggen.",
     surprise:
-      "Bezoekers kunnen een boek reserveren, zodat niemand het dubbel koopt. Jij krijgt niet te zien welk boek. Open de link dus niet zelf: je browser laat misschien zien wat er gereserveerd is.",
-    reachCopy:
-      "Mensen buiten jullie huis kunnen de link alleen openen als jullie Hootshelf via internet bereikbaar is. Zo niet, kopieer de lijst dan als tekst.",
-    reachSend:
-      "Mensen buiten jullie huis kunnen de link alleen openen als jullie Hootshelf via internet bereikbaar is. Zo niet, verstuur de lijst dan als tekst.",
+      "Anderen kunnen reserveren wat ze kopen. Jij krijgt niet te zien wat, dus open de link niet zelf.",
     homeOnly:
       "Dit adres lijkt alleen thuis te werken. Buiten jullie netwerk kan niemand het openen.",
     linkLabel: "Link naar je verlanglijst",

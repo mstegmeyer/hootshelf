@@ -121,10 +121,7 @@ export function AppsPage() {
   useDocumentTitle(t("pages.apps.title"));
   return (
     <>
-      <PageHeader
-        title={t("pages.apps.title")}
-        subtitle={t("pages.apps.description")}
-      />
+      <PageHeader title={t("pages.apps.title")} />
       <div className="flex flex-col gap-5">
         <PhoneApp />
         <EReaders />

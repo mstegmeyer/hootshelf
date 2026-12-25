@@ -65,7 +65,6 @@ export default {
     edit: "Doel wijzigen",
     remove: "Doel verwijderen",
     dialogTitle: "Leesdoel voor {{year}}",
-    dialogHint: "Stel een doel in voor boeken, pagina’s of allebei.",
     booksLabel: "Boeken",
     pagesLabel: "Pagina’s",
     booksPlaceholder: "bijv. 24",
@@ -101,7 +100,5 @@ export default {
     plan_books_other: "Schema tot vandaag: {{planned}} boeken",
     plan_pages_one: "Schema tot vandaag: {{planned}} pagina",
     plan_pages_other: "Schema tot vandaag: {{planned}} pagina’s",
-    planBehind: "Oranje betekent achter op schema.",
-    planWithNote: "{{plan}}. {{note}}",
   },
 } satisfies Translation<"statistics">;

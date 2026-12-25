@@ -122,7 +122,7 @@ test("shows wishlist links as on, and nobody can turn them off", async ({
   await page.getByRole("button", { name: "Sign in as Mara" }).click();
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
-  await page.goto("/settings/sharing");
+  await page.goto("/settings/users");
   await expect(
     page.getByText("Sharing settings cannot be changed in the demo."),
   ).toBeVisible();

@@ -46,6 +46,16 @@ const users = {
   removeText:
     "{{name}} will no longer be able to sign in, and their reading history will be deleted. The books and copies they added stay in the library. This cannot be undone.",
   removeSubmit: "Remove user",
+  wishlistLinks: {
+    title: "Wishlist links",
+    label: "Let people without an account open wishlists",
+    hint: "Needs a server that can be reached from outside your home.",
+    demo: "Sharing settings cannot be changed in the demo.",
+    offTitle: "Switch off wishlist links?",
+    offText:
+      "Links already sent stop working until this is on again. Meanwhile, “Share wishlist” offers the list as text.",
+    offAction: "Switch off",
+  },
   defaultLanguage: {
     title: "Language for new users",
     intro:
