@@ -157,3 +157,37 @@
     @apply outline-2 outline-offset-2 outline-accent;
   }
 }
+
+/* The reader's page slider: a thin track in a target as high as the footer. */
+.reader-slider {
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.reader-slider::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, currentColor 35%, transparent);
+}
+.reader-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.reader-slider::-moz-range-track {
+  height: 2px;
+  background: color-mix(in srgb, currentColor 35%, transparent);
+}
+.reader-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+}

@@ -26,6 +26,7 @@ import {
   List,
   Minus,
   Plus,
+  Search,
   Type,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -51,15 +52,19 @@ import {
   ignoreUnlessUnauthorized,
   shouldLogProgress,
 } from "../reading/tracking";
+import type { BookHit } from "./book-search";
 import {
   type Box,
   FoliateEngine,
   type FoliateHandle,
+  isFindKey,
   type ReaderPlace,
   type Selected,
 } from "./foliate-engine";
 import { HighlightPopover } from "./highlight-popover";
+import { PageSlider } from "./page-slider";
 import { fileInfoQuery, positionQuery } from "./queries";
+import { SearchPanel } from "./search-panel";
 import {
   appDefaultReaderTheme,
   normalizeTextSize,
@@ -73,6 +78,8 @@ import {
   settingsKey,
   textSizes,
 } from "./settings";
+import { sliderScale } from "./slider-scale";
+import { useBookSearch } from "./use-book-search";
 
 const saveDebounceMs = 600;
 const progressDebounceMs = 1200;
@@ -80,6 +87,10 @@ const progressDebounceMs = 1200;
 const lasting = { init: { keepalive: true } };
 
 type Panel = "contents" | "appearance" | null;
+
+/** Below this the search covers the page instead of standing beside it. */
+const narrow = "(max-width: 767px)";
+const noHits: BookHit[] = [];
 
 /** A page as the reader can go back to it. */
 type Spot = {
@@ -178,6 +189,7 @@ export function ReaderPage() {
   const paint = useMemo(
     () => ({
       tints: highlightTints[settings.theme],
+      accent: readerPalettes[settings.theme].accent,
       ink: readerPalettes[settings.theme].ink,
       paper: readerPalettes[settings.theme].page,
       dark: readerPalettes[settings.theme].colorScheme === "dark",
@@ -211,6 +223,46 @@ export function ReaderPage() {
   const [place, setPlace] = useState<ReaderPlace | null>(null);
   const [engineFailed, setEngineFailed] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const find = useCallback(
+    (query: string) => engineRef.current?.search(query) ?? null,
+    [],
+  );
+  const { search, run, choose } = useBookSearch(find);
+  // Where the search closes on choosing a hit, that hit stays marked until the
+  // page is turned, as in the phone app.
+  const [pinned, setPinned] = useState<BookHit | null>(null);
+  const markedHits = useMemo(() => {
+    if (searchOpen) return search?.hits ?? noHits;
+    return pinned ? [pinned] : noHits;
+  }, [searchOpen, search?.hits, pinned]);
+
+  const opened = place !== null;
+  const openSearch = useCallback(() => {
+    if (!opened) return;
+    setPopover(null);
+    setPanel(null);
+    setPinned(null);
+    setSearchOpen(true);
+    setFocusRequest((request) => request + 1);
+  }, [opened]);
+  const closeSearch = () => {
+    setSearchOpen(false);
+    searchButton.current?.focus();
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isFindKey(event)) return;
+      event.preventDefault();
+      // A note being typed stays in front.
+      if (!noted) openSearch();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openSearch, noted]);
 
   const readingStatus = readingQuery.data?.current?.status;
   const pageCount = infoQuery.data?.pageCount ?? null;
@@ -307,6 +359,14 @@ export function ReaderPage() {
   const [back, setBack] = useState<Spot | null>(null);
   const landed = useRef<ReaderPlace | null>(null);
   const shownPlace = useRef<ReaderPlace | null>(null);
+  // A jump by a search hit or the slider logs no progress until a page turn.
+  const quiet = useRef(false);
+  const jumping = useRef(false);
+  const jumps = useRef(0);
+  // Where the jumps under way started, so a second one leads back there too.
+  const origin = useRef<Spot | null>(null);
+  // What the slider was set to, which the screen it landed on may begin before.
+  const [aim, setAim] = useState<number | null>(null);
 
   const handleRelocate = useCallback(
     (next: ReaderPlace) => {
@@ -320,6 +380,8 @@ export function ReaderPage() {
       ) {
         landed.current = null;
         setBack(null);
+        setAim(null);
+        setPinned(null);
       }
       if (!next.moved) return;
 
@@ -329,6 +391,13 @@ export function ReaderPage() {
       };
       clearTimeout(positionTimer.current);
       positionTimer.current = setTimeout(flushPosition, saveDebounceMs);
+
+      if (
+        quiet.current &&
+        (jumping.current || sameScreen(landed.current, next))
+      ) {
+        return;
+      }
 
       const { pageCount: count, readingStatus: status } = latestMeta.current;
       if (status === "reading" && count !== null && count > 0) {
@@ -347,12 +416,29 @@ export function ReaderPage() {
   );
 
   const jump = useCallback(
-    async (go: (engine: FoliateHandle) => Promise<void>) => {
+    async (
+      go: (engine: FoliateHandle) => Promise<void>,
+      { logsProgress = true } = {},
+    ) => {
       const engine = engineRef.current;
       if (!engine || !place) return;
-      const from = back ?? spotOf(place);
+      const from = origin.current ?? back ?? spotOf(place);
+      const mine = ++jumps.current;
+      origin.current = from;
+      quiet.current = !logsProgress;
+      jumping.current = true;
       landed.current = null;
-      await go(engine);
+      setAim(null);
+      setPinned(null);
+      try {
+        await go(engine);
+      } finally {
+        if (mine === jumps.current) {
+          jumping.current = false;
+          origin.current = null;
+        }
+      }
+      if (mine !== jumps.current) return;
       landed.current = shownPlace.current;
       // Nothing to lead back to from the page it would lead to.
       setBack(sameScreen(shownPlace.current, from) ? null : from);
@@ -375,7 +461,35 @@ export function ReaderPage() {
     if (!back) return;
     landed.current = null;
     setBack(null);
-    await engineRef.current?.goToPlace(back.href, back.quote, back.progression);
+    setAim(null);
+    setPinned(null);
+    jumping.current = true;
+    try {
+      await engineRef.current?.goToPlace(
+        back.href,
+        back.quote,
+        back.progression,
+      );
+    } finally {
+      jumping.current = false;
+    }
+  };
+
+  const chooseHit = (hit: BookHit) => {
+    choose(hit);
+    setPopover(null);
+    const covering = window.matchMedia(narrow).matches;
+    if (covering) closeSearch();
+    void jump((engine) => engine.goToHit(hit), { logsProgress: false });
+    if (covering) setPinned(hit);
+  };
+
+  const slideTo = (value: number) => {
+    const { fractionOf } = sliderScale(pageCount);
+    void jump((engine) => engine.goToFraction(fractionOf(value)), {
+      logsProgress: false,
+    });
+    setAim(value);
   };
 
   // A bookmark chosen on the book's page: the reader opens where reading was
@@ -678,6 +792,18 @@ export function ReaderPage() {
             <List aria-hidden size={20} />
           </button>
           <button
+            ref={searchButton}
+            type="button"
+            onClick={() => (searchOpen ? closeSearch() : openSearch())}
+            disabled={!place}
+            aria-expanded={searchOpen}
+            aria-label={t("search")}
+            title={t("search")}
+            className="flex size-9 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-75"
+          >
+            <Search aria-hidden size={20} />
+          </button>
+          <button
             type="button"
             onClick={() => setPanel("appearance")}
             aria-label={t("look")}
@@ -690,69 +816,85 @@ export function ReaderPage() {
       </header>
 
       {/* Main reading viewport with clickable left/right page edges */}
-      <div className="relative min-h-0 flex-1">
-        <button
-          type="button"
-          aria-label={t("previousPage")}
-          onClick={() => engineRef.current?.goLeft()}
-          className="group absolute inset-y-0 left-0 z-10 flex w-10 cursor-pointer items-center justify-center bg-transparent opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 md:w-14"
-          style={{ color: palette.muted }}
-        >
-          <ChevronLeft aria-hidden size={24} />
-        </button>
-
-        <div className="h-full w-full px-2 py-2 md:px-14 md:py-4">
-          {readyToOpen && info?.url && (
-            <FoliateEngine
-              ref={engineRef}
-              url={info.url}
-              start={savedPosition}
-              fallbackFraction={fallbackFraction}
-              settings={settings}
-              controlsBlocked={panel !== null || noted !== null}
-              highlights={highlights}
-              paint={paint}
-              onReady={(book) => {
-                setChapters(book.chapters);
-                setFiles(book.files);
-              }}
-              onSelect={onSelect}
-              onHighlight={(id, box) =>
-                setPopover({ kind: "highlight", id, box })
-              }
-              onDismiss={() => setPopover(null)}
-              onTab={focusPopover}
-              onRelocate={handleRelocate}
-              onError={() => setEngineFailed(true)}
-            />
-          )}
-        </div>
-
-        <button
-          type="button"
-          aria-label={t("nextPage")}
-          onClick={() => engineRef.current?.goRight()}
-          className="group absolute inset-y-0 right-0 z-10 flex w-10 cursor-pointer items-center justify-center bg-transparent opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 md:w-14"
-          style={{ color: palette.muted }}
-        >
-          <ChevronRight aria-hidden size={24} />
-        </button>
-
-        {back && (
+      <div className="flex min-h-0 flex-1">
+        <div className="relative min-w-0 flex-1">
           <button
             type="button"
-            onClick={() => void returnToSpot()}
-            className="-translate-x-1/2 absolute bottom-3 left-1/2 z-20 h-9 cursor-pointer whitespace-nowrap rounded-full border px-4 font-medium text-sm shadow-lg"
-            style={{
-              backgroundColor: palette.surface,
-              borderColor: palette.border,
-              color: palette.ink,
-            }}
+            aria-label={t("previousPage")}
+            onClick={() => engineRef.current?.goLeft()}
+            className="group absolute inset-y-0 left-0 z-10 flex w-10 cursor-pointer items-center justify-center bg-transparent opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 md:w-14"
+            style={{ color: palette.muted }}
           >
-            {pageCount !== null && pageCount > 0
-              ? t("backToPage", { page: pageAt(back.start, pageCount) })
-              : t("backToPercent", { percent: percentAt(back.start) })}
+            <ChevronLeft aria-hidden size={24} />
           </button>
+
+          <div className="h-full w-full px-2 py-2 md:px-14 md:py-4">
+            {readyToOpen && info?.url && (
+              <FoliateEngine
+                ref={engineRef}
+                url={info.url}
+                start={savedPosition}
+                fallbackFraction={fallbackFraction}
+                settings={settings}
+                controlsBlocked={panel !== null || noted !== null}
+                highlights={highlights}
+                paint={paint}
+                hits={markedHits}
+                chosenHit={pinned ?? search?.chosen ?? null}
+                onFind={openSearch}
+                onReady={(book) => {
+                  setChapters(book.chapters);
+                  setFiles(book.files);
+                }}
+                onSelect={onSelect}
+                onHighlight={(id, box) =>
+                  setPopover({ kind: "highlight", id, box })
+                }
+                onDismiss={() => setPopover(null)}
+                onTab={focusPopover}
+                onRelocate={handleRelocate}
+                onError={() => setEngineFailed(true)}
+              />
+            )}
+          </div>
+
+          <button
+            type="button"
+            aria-label={t("nextPage")}
+            onClick={() => engineRef.current?.goRight()}
+            className="group absolute inset-y-0 right-0 z-10 flex w-10 cursor-pointer items-center justify-center bg-transparent opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 md:w-14"
+            style={{ color: palette.muted }}
+          >
+            <ChevronRight aria-hidden size={24} />
+          </button>
+
+          {back && (
+            <button
+              type="button"
+              onClick={() => void returnToSpot()}
+              className="-translate-x-1/2 absolute bottom-3 left-1/2 z-20 h-9 cursor-pointer whitespace-nowrap rounded-full border px-4 font-medium text-sm shadow-lg"
+              style={{
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+                color: palette.ink,
+              }}
+            >
+              {pageCount !== null && pageCount > 0
+                ? t("backToPage", { page: pageAt(back.start, pageCount) })
+                : t("backToPercent", { percent: percentAt(back.start) })}
+            </button>
+          )}
+        </div>
+        {searchOpen && (
+          <SearchPanel
+            search={search}
+            pageCount={pageCount}
+            palette={palette}
+            focusRequest={focusRequest}
+            onSearch={(query) => void run(query)}
+            onChoose={chooseHit}
+            onClose={closeSearch}
+          />
         )}
       </div>
 
@@ -778,8 +920,24 @@ export function ReaderPage() {
           color: palette.muted,
         }}
       >
-        <span className="min-w-0 truncate">{activeChapter?.title ?? ""}</span>
-        <span className="shrink-0 tabular-nums" data-testid="reader-progress">
+        <span className="min-w-0 max-w-1/3 shrink-0 truncate">
+          {activeChapter?.title ?? ""}
+        </span>
+        {place && (
+          <PageSlider
+            value={aim ?? sliderScale(pageCount).valueAt(place.start)}
+            pageCount={pageCount}
+            chapters={chapters}
+            chapter={activeChapter?.title}
+            title={info?.title ?? ""}
+            palette={palette}
+            onJump={slideTo}
+          />
+        )}
+        <span
+          className="ml-auto shrink-0 tabular-nums"
+          data-testid="reader-progress"
+        >
           {progressLabel}
         </span>
       </footer>

@@ -11,6 +11,8 @@ export type ShownHighlight = {
 
 export type HighlightPaint = {
   tints: Record<HighlightColour, string>;
+  /** The frame around a search hit. */
+  accent: string;
   /** The line under a highlight with a note. */
   ink: string;
   /** The page's own colour, which the blending has to make up for. */
@@ -77,17 +79,49 @@ function painter({ colour, noted }: ShownHighlight, paint: HighlightPaint) {
   };
 }
 
+/** A search hit: a frame, so it cannot be taken for a highlight's fill. */
+function hitPainter(chosen: boolean, { accent }: HighlightPaint) {
+  return (rects: Rects) => {
+    const group = svg("g") as SVGGElement;
+    for (const { left, top, width, height } of rects) {
+      const box = svg("rect");
+      box.setAttribute("x", String(left - 1));
+      box.setAttribute("y", String(top - 1));
+      box.setAttribute("width", String(width + 2));
+      box.setAttribute("height", String(height + 2));
+      box.setAttribute("rx", "3");
+      box.setAttribute("stroke", accent);
+      box.setAttribute("stroke-width", chosen ? "2.5" : "1");
+      box.setAttribute("fill", chosen ? accent : "none");
+      box.setAttribute("fill-opacity", "0.25");
+      group.append(box);
+    }
+    return group;
+  };
+}
+
+export type ShownHit = { from: number; to: number; chosen: boolean };
+
 const drawn = new WeakMap<Overlayer, string[]>();
 
-/** Draws the chapter's highlights anew, where their text is. */
+/** Draws the chapter's search hits and highlights anew, where their text is. */
 export function drawHighlights(
   doc: Document,
   overlayer: Overlayer,
   highlights: readonly ShownHighlight[],
   paint: HighlightPaint,
+  hits: readonly ShownHit[] = [],
 ) {
   for (const key of drawn.get(overlayer) ?? []) overlayer.remove(key);
   const text = doc.body.textContent ?? "";
+  // Before the highlights, which a tap then still finds first.
+  const hitKeys = hits.flatMap((hit) => {
+    const range = rangeAt(doc, hit.from, hit.to);
+    if (!range) return [];
+    const key = `search:${hit.from}`;
+    overlayer.add(key, range, hitPainter(hit.chosen, paint));
+    return [key];
+  });
   const keys = highlights.flatMap((highlight) => {
     const at = findQuote(text, highlight.quote);
     const range = at && rangeAt(doc, at.start, at.end);
@@ -96,5 +130,5 @@ export function drawHighlights(
     overlayer.add(key, range, painter(highlight, paint));
     return [key];
   });
-  drawn.set(overlayer, keys);
+  drawn.set(overlayer, [...hitKeys, ...keys]);
 }
