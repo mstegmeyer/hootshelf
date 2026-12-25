@@ -1,5 +1,7 @@
+import { fold } from "@hootshelf/core";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { listContacts } from "../../data/contacts.ts";
@@ -18,7 +20,10 @@ export function useChosenName(value: PersonChoice | null) {
   return contacts.find((c) => c.id === value.id)?.name;
 }
 
-/** One of the known people as pills, or a new name, as the web's person picker. */
+/**
+ * One of the known people as pills, or a new name, as the web's person picker.
+ * Return turns the typed name into the chosen pill, which opens it again.
+ */
 export function PersonPicker({
   label,
   value,
@@ -31,7 +36,20 @@ export function PersonPicker({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("contacts");
   const contacts = useLocalData(listContacts);
-  const isNew = value !== null && "name" in value;
+  const [isTyping, setIsTyping] = useState(false);
+  const newName = value && "name" in value ? value.name : null;
+  const asksName = newName !== null && (isTyping || newName.trim() === "");
+  // A new name that someone already has means that person, as on the server.
+  const chosen =
+    value && !asksName
+      ? contacts.find((contact) =>
+          "id" in value
+            ? contact.id === value.id
+            : fold(contact.name) === fold(value.name.trim()),
+        )
+      : undefined;
+  const isNew = newName !== null && !chosen;
+  const confirmedName = isNew && !asksName ? newName.trim() : undefined;
 
   return (
     <View style={styles.picker}>
@@ -42,29 +60,38 @@ export function PersonPicker({
             <PersonPill
               key={contact.id}
               label={contact.name}
-              selected={
-                value !== null && "id" in value && value.id === contact.id
-              }
-              onPress={() => onChange({ id: contact.id })}
+              selected={contact.id === chosen?.id}
+              onPress={() => {
+                setIsTyping(false);
+                onChange({ id: contact.id });
+              }}
             />
           ))}
           <PersonPill
-            label={t("picker.newPerson")}
+            label={confirmedName ?? t("picker.newPerson")}
             selected={isNew}
-            isNew
-            onPress={() => onChange({ name: "" })}
+            isNew={confirmedName === undefined}
+            onPress={() => {
+              setIsTyping(true);
+              if (!isNew) onChange({ name: "" });
+            }}
           />
         </View>
       </View>
-      {isNew && (
+      {asksName && (
         <Field
           label={t("picker.newName")}
-          value={value.name}
-          onChangeText={(name) => onChange({ name })}
+          value={newName}
+          onChangeText={(name) => {
+            setIsTyping(true);
+            onChange({ name });
+          }}
+          onSubmitEditing={() => setIsTyping(false)}
+          returnKeyType="done"
           maxLength={100}
           autoComplete="off"
           autoCorrect={false}
-          autoFocus
+          autoFocus={isTyping}
         />
       )}
     </View>
