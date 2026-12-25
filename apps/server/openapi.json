@@ -35,6 +35,169 @@
         ],
         "type": "object"
       },
+      "AudiobookBatchChoice": {
+        "oneOf": [
+          {
+            "properties": {
+              "action": {
+                "enum": ["new"],
+                "type": "string"
+              },
+              "key": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": ["key", "action"],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "action": {
+                "enum": ["attach"],
+                "type": "string"
+              },
+              "bookId": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "key": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": ["key", "action", "bookId"],
+            "type": "object"
+          }
+        ]
+      },
+      "AudiobookBatchItem": {
+        "properties": {
+          "book": {
+            "properties": {
+              "authors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "language": {
+                "nullable": true,
+                "type": "string"
+              },
+              "publishedYear": {
+                "nullable": true,
+                "type": "integer"
+              },
+              "series": {
+                "nullable": true,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "nullable": true,
+                    "type": "number"
+                  }
+                },
+                "required": ["name", "position"],
+                "type": "object"
+              },
+              "subtitle": {
+                "nullable": true,
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "subtitle",
+              "authors",
+              "publishedYear",
+              "language",
+              "series"
+            ],
+            "type": "object"
+          },
+          "bookId": {
+            "description": "The book to attach the audiobook to, with `attach`",
+            "nullable": true,
+            "type": "string"
+          },
+          "coverUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "duration": {
+            "description": "Milliseconds, as far as the tags tell; 0 when they do not at all",
+            "type": "integer"
+          },
+          "files": {
+            "type": "integer"
+          },
+          "key": {
+            "description": "The path in the import folder of the audiobook's folder, with a slash at its end, or of its single file; names the item",
+            "type": "string"
+          },
+          "matches": {
+            "description": "Books of the library with the same title and first author",
+            "items": {
+              "$ref": "#/components/schemas/BookMatch"
+            },
+            "type": "array"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/AudiobookBatchProblem"
+          },
+          "proposal": {
+            "enum": ["new", "attach", "skip"],
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "files",
+          "size",
+          "duration",
+          "book",
+          "coverUrl",
+          "matches",
+          "proposal",
+          "bookId",
+          "problem"
+        ],
+        "type": "object"
+      },
+      "AudiobookBatchProblem": {
+        "description": "Why the proposal is `skip`: `format_exists`, `unreadable_file` or `mixed_folder`",
+        "nullable": true,
+        "properties": {
+          "code": {
+            "enum": [
+              "duplicate_file",
+              "format_exists",
+              "unreadable_file",
+              "mixed_folder",
+              "not_found",
+              "conflict",
+              "demo_locked",
+              "demo_full",
+              "internal"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["code", "message"],
+        "type": "object"
+      },
       "AudiobookContents": {
         "properties": {
           "candidate": {
@@ -14390,6 +14553,340 @@
           }
         },
         "summary": "List what waits in the import folder",
+        "tags": ["Uploads"]
+      }
+    },
+    "/api/v1/uploads/import-audiobooks": {
+      "get": {
+        "description": "Admins only. A folder below `_import` that holds audio files is one audiobook, with folders named like `CD 1` in it; so is a single audio file at the top. When the files of a folder name several albums, each M4B is an audiobook, and the other files are one item with the problem `mixed_folder`. Hidden entries are left out. Only the tags are read: whether the library has the files already shows when they are added.",
+        "parameters": [
+          {
+            "description": "Opaque cursor from the previous page's `nextCursor`.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "Opaque cursor from the previous page's `nextCursor`.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/AudiobookBatchItem"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": ["items", "nextCursor"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The proposals"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Propose books for the audiobooks in the import folder",
+        "tags": ["Uploads"]
+      },
+      "post": {
+        "description": "Admins only. Adds the chosen items of `GET /uploads/import-audiobooks` one after another: `new` as a new book, described by the tags, `attach` to the book `bookId`. What is added leaves the import folder. An item that fails stays where it is and has its `error`: `not_found` when it or the book is no longer there, `duplicate_file`, `format_exists`, `unreadable_file`, `mixed_folder`. Every file is read as a whole, so send one item at a time to show progress.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "items": {
+                    "items": {
+                      "$ref": "#/components/schemas/AudiobookBatchChoice"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": ["items"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "results": {
+                      "items": {
+                        "properties": {
+                          "bookId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "error": {
+                            "$ref": "#/components/schemas/AudiobookBatchProblem"
+                          },
+                          "key": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["key", "bookId", "error"],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["results"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "What became of each item"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The file is too large"
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The demo has no room for more files"
+          }
+        },
+        "summary": "Add audiobooks of the import folder",
+        "tags": ["Uploads"]
+      }
+    },
+    "/api/v1/uploads/import-audiobooks/cover": {
+      "get": {
+        "description": "The picture in its files, else the image `cover` or `folder` beside them. Its type is told by its bytes: 400 `invalid_image` for anything but JPEG, PNG, WebP and GIF.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/gif": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Get the cover an audiobook of the import folder brings",
         "tags": ["Uploads"]
       }
     },
