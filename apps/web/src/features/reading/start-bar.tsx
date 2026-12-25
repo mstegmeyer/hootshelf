@@ -39,6 +39,24 @@ export function useStartOffer(bookId: string | undefined) {
   };
 }
 
+export function useStartReading(bookId: string) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const errorMessage = useErrorMessage();
+  return useMutation({
+    mutationFn: async () => {
+      await unwrap(
+        api.reading.books[":bookId"].$put({
+          param: { bookId },
+          json: { status: "reading", date: todayIso() },
+        }),
+      );
+      await refreshReading(queryClient);
+    },
+    onError: (error) => toast({ message: errorMessage(error) }),
+  });
+}
+
 /** Says that a book opened without a read-through logs nothing, and offers to start one. */
 export function StartBar({
   bookId,
@@ -55,22 +73,8 @@ export function StartBar({
   style?: CSSProperties;
 }) {
   const { t } = useTranslation("reading");
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const errorMessage = useErrorMessage();
   const { shown, dismiss } = useStartOffer(bookId);
-  const start = useMutation({
-    mutationFn: async () => {
-      await unwrap(
-        api.reading.books[":bookId"].$put({
-          param: { bookId },
-          json: { status: "reading", date: todayIso() },
-        }),
-      );
-      await refreshReading(queryClient);
-    },
-    onError: (error) => toast({ message: errorMessage(error) }),
-  });
+  const start = useStartReading(bookId);
   if (!shown) return null;
   return (
     <div

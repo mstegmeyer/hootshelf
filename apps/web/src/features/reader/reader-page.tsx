@@ -25,6 +25,7 @@ import {
   ChevronRight,
   List,
   Minus,
+  MoreHorizontal,
   Plus,
   Search,
   Type,
@@ -34,6 +35,12 @@ import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { Segmented } from "../../components/ui/segmented";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
@@ -46,7 +53,7 @@ import { NoteDialog } from "../marks/note-dialog";
 import { marksQuery } from "../marks/queries";
 import { useMarkActions } from "../marks/use-mark-actions";
 import { myReadingQuery, refreshReading } from "../reading/queries";
-import { StartBar } from "../reading/start-bar";
+import { StartBar, useStartReading } from "../reading/start-bar";
 import {
   entryIdFor,
   ignoreUnlessUnauthorized,
@@ -812,6 +819,10 @@ export function ReaderPage() {
           >
             <Type aria-hidden size={20} />
           </button>
+          {bookId &&
+            (readingStatus === "read" || readingStatus === "abandoned") && (
+              <StartMenu bookId={bookId} status={readingStatus} />
+            )}
         </div>
       </header>
 
@@ -1185,5 +1196,35 @@ export function ReaderPage() {
         onSave={(mark) => void markActions.edit(mark)}
       />
     </div>
+  );
+}
+
+function StartMenu({
+  bookId,
+  status,
+}: {
+  bookId: string;
+  status: "read" | "abandoned";
+}) {
+  const { t } = useTranslation(["reader", "reading"]);
+  const start = useStartReading(bookId);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={t("more")}
+        title={t("more")}
+        className="flex size-9 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-75"
+      >
+        <MoreHorizontal aria-hidden size={20} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          disabled={start.isPending}
+          onSelect={() => start.mutate()}
+        >
+          {status === "read" ? t("readAgain") : t("reading:abandoned.pickUp")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

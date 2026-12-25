@@ -249,6 +249,33 @@ test("a finished book opens quietly at its place", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
+test("a finished book is read again from the reader", async ({ page }) => {
+  const { bookId, fileId } = await bookBeingRead(page);
+  await finishBook(page.request, bookId, null);
+  await page.goto(`/read/${fileId}`);
+
+  const more = page.getByRole("button", { name: "More" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Read again" }).click();
+  await expect(more).toBeHidden();
+
+  await page.goto(`/books/${bookId}`);
+  await expect(page.getByText("Read once before")).toBeVisible();
+});
+
+test("an abandoned book is picked up again from the reader", async ({
+  page,
+}) => {
+  const { bookId, fileId } = await bookBeingRead(page);
+  await setStatus(page.request, bookId, "abandoned");
+  await page.goto(`/read/${fileId}`);
+
+  const more = page.getByRole("button", { name: "More" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Pick up again" }).click();
+  await expect(more).toBeHidden();
+});
+
 test("a place that cannot be loaded is not replaced by page 1", async ({
   page,
 }) => {
