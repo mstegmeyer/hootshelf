@@ -14,7 +14,7 @@ describe("import entries", () => {
     const { db, paths } = createTestApp();
     copyFixture("book.m4b", join(paths.importDir, "Spike.m4b"));
     const entry = await importEntry(paths, "Spike.m4b");
-    const staged = await readStaged(db, paths, entry);
+    const staged = await readStaged(db, entry);
     expect(staged.name).toBe("Spike.m4b");
     expect(staged.single).toBe(true);
     expect(staged.root).toBe(paths.importDir);

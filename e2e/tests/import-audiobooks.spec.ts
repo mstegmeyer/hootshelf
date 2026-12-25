@@ -1,0 +1,81 @@
+import { join } from "node:path";
+import {
+  copyWithAlbum,
+  copyWithToneTags,
+} from "../../apps/server/src/test/audio.ts";
+import {
+  contentsRow,
+  expect,
+  openSettings,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
+
+function fillImportFolder(audiobookDir: string) {
+  const importDir = join(audiobookDir, "_import");
+  copyWithToneTags(
+    "cover.m4b",
+    join(importDir, "Guards [B000000000]", "Guards.m4b"),
+    { SERIES: "Discworld", PART: "8", LANGUAGE: "English" },
+    { "©nam": "Guards! Guards!" },
+  );
+  for (const name of ["01 one.mp3", "02 two.mp3"]) {
+    copyWithAlbum(name, join(importDir, "Ann", "Emma", name), "Emma");
+  }
+}
+
+test("audiobooks in the import folder go into the library at once", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  fillImportFolder(audiobookDir);
+
+  await page.goto("/library");
+  await openSettings(page, "Import & export");
+  await page.getByRole("link", { name: "Import audiobooks" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Import audiobooks" }),
+  ).toBeVisible();
+  const guards = page
+    .getByRole("listitem")
+    .filter({ hasText: "Guards! Guards!" });
+  await expect(guards).toContainText("Book 8 of Discworld");
+  await expect(guards).toContainText("1 file");
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Emma" }),
+  ).toContainText("2 files");
+
+  await page.getByRole("button", { name: "Import 2 books" }).first().click();
+  await expect(page.getByText("2 books imported.")).toBeVisible();
+  await page.getByRole("link", { name: "Go to the library" }).click();
+  await expect(page.getByText("Emma").first()).toBeVisible();
+  await page.getByText("Guards! Guards!").first().click();
+  await expect(contentsRow(page, "Audiobook")).toBeVisible();
+});
+
+test("a skipped audiobook stays in the import folder", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  fillImportFolder(audiobookDir);
+
+  // The audiobook tab of "Add a book" leads there as well.
+  await page.goto("/library?add=true");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Upload a file" }).click();
+  await dialog.getByRole("link", { name: /^Many audiobooks/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/settings\/import-audiobooks$/);
+
+  const emma = page.getByRole("combobox", { name: "What to do with Emma" });
+  await emma.selectOption("skip");
+  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  await expect(page.getByText("1 book imported.")).toBeVisible();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(emma).toHaveValue("new");
+  await expect(
+    page.getByRole("combobox", { name: "What to do with Guards! Guards!" }),
+  ).toBeHidden();
+});

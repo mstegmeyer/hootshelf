@@ -48,6 +48,25 @@ export default {
   failed_other:
     "{{count}} konden niet worden geïmporteerd en blijven in de importmap:",
   toLibrary: "Naar de bibliotheek",
+  audiobooks: {
+    title: "Luisterboeken importeren",
+    subtitle:
+      "Luisterboeken die naar de importmap op de server zijn gekopieerd.",
+    guide: "Kom je van Audible?",
+    empty:
+      "Er staan geen luisterboeken in de importmap. Kopieer ze naar _import in de luisterboekenmap, wacht tot het kopiëren klaar is en controleer het opnieuw.",
+    problems: {
+      unreadable_file:
+        "Een bestand kon niet worden gelezen. Wordt het nog gekopieerd?",
+      format_exists: "Het bijbehorende boek heeft al een luisterboek",
+      mixed_folder:
+        "Bestanden van meerdere luisterboeken. Zet ze in een map per boek.",
+      crowded_folder:
+        "In deze map staan ook andere boeken. Verplaats ze eerst.",
+      changed:
+        "De bestanden zijn intussen gewijzigd. Wacht tot het kopiëren klaar is en controleer het opnieuw.",
+    },
+  },
   readingHistory: {
     title: "Leesgeschiedenis importeren",
     subtitle: "Uit Goodreads of StoryGraph",

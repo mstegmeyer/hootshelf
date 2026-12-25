@@ -1,0 +1,438 @@
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { createTestApp } from "../../test/app.ts";
+import {
+  copyFixture,
+  copyWithAlbum,
+  copyWithToneTags,
+} from "../../test/audio.ts";
+import { image } from "../../test/epub.ts";
+import { hashFile } from "../files/common.ts";
+
+vi.mock("../files/common.ts", { spy: true });
+
+type Item = {
+  key: string;
+  files: number;
+  size: number;
+  duration: number;
+  book: {
+    title: string;
+    subtitle: string | null;
+    authors: string[];
+    language: string | null;
+    series: { name: string; position: number | null } | null;
+  };
+  coverUrl: string | null;
+  matches: { book: { id: string } }[];
+  proposal: "new" | "attach" | "skip";
+  bookId: string | null;
+  problem: { code: string } | null;
+};
+type Result = {
+  key: string;
+  bookId: string | null;
+  error: { code: string } | null;
+};
+type Page = { items: Item[]; nextCursor: string | null };
+
+const route = "/api/v1/uploads/import-audiobooks";
+
+async function setup() {
+  const app = createTestApp();
+  const token = await app.setupAdmin();
+  const { importDir } = app.paths;
+  const at = (path: string) => join(importDir, path);
+  const write = (path: string, bytes: Uint8Array | string) => {
+    mkdirSync(dirname(at(path)), { recursive: true });
+    writeFileSync(at(path), bytes);
+  };
+  const page = async (query = "") => {
+    const res = await app.request(`${route}${query}`, { token });
+    expect(res.status).toBe(200);
+    return (await res.json()) as Page;
+  };
+  const propose = async () => (await page()).items;
+  /** Sends the choices for what the folder holds now, or `seen` before. */
+  const apply = async (
+    ...items: { key: string; [field: string]: unknown }[]
+  ) => {
+    const listed = await propose();
+    return send(
+      items.map((choice) => {
+        const item = listed.find(({ key }) => key === choice.key);
+        return { files: item?.files, size: item?.size, ...choice };
+      }),
+    );
+  };
+  const send = async (items: unknown[]) => {
+    const res = await app.request(route, {
+      method: "POST",
+      token,
+      body: { items },
+    });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { results: Result[] }).results;
+  };
+  const getBook = async (id: string | null | undefined) =>
+    (await (await app.request(`/api/v1/books/${id}`, { token })).json()) as {
+      title: string;
+      subtitle: string | null;
+      authors: string[];
+      language: string | null;
+      duration: number | null;
+      coverUrl: string | null;
+      series: { name: string; books: { position: number }[] } | null;
+      files: { format: string }[];
+    };
+  const countBooks = async () => {
+    const res = await app.request("/api/v1/books", { token });
+    return ((await res.json()) as { total: number }).total;
+  };
+  const addBook = async (title: string, authors: string[]) => {
+    const res = await app.request("/api/v1/books", {
+      method: "POST",
+      token,
+      body: { title, authors, copy: {} },
+    });
+    expect(res.status).toBe(201);
+    return ((await res.json()) as { id: string }).id;
+  };
+  const signInMember = async () => {
+    await app.request("/api/v1/users", {
+      method: "POST",
+      token,
+      body: {
+        name: "Ben",
+        email: "ben@example.com",
+        password: "password123",
+        role: "member",
+      },
+    });
+    const member = await app.signIn("ben@example.com", "password123");
+    return member.token ?? "";
+  };
+  return {
+    ...app,
+    token,
+    signInMember,
+    at,
+    write,
+    page,
+    propose,
+    apply,
+    send,
+    getBook,
+    countBooks,
+    addBook,
+  };
+}
+
+const tone = {
+  SERIES: "Discworld",
+  PART: "8",
+  SUBTITLE: "A Novel",
+  LANGUAGE: "English",
+  AUDIBLE_ASIN: "B000000000",
+};
+
+describe("the bulk import of audiobooks", () => {
+  it("is for admins only", async () => {
+    const { request, token, signInMember } = await setup();
+    const member = await signInMember();
+    for (const [method, path] of [
+      ["GET", route],
+      ["GET", `${route}/cover?key=x`],
+      ["POST", route],
+    ] as const) {
+      const body =
+        method === "POST"
+          ? { items: [{ key: "x", action: "new", files: 1, size: 1 }] }
+          : undefined;
+      expect(
+        (await request(path, { method, token: member, body })).status,
+      ).toBe(403);
+      expect((await request(path, { method, token, body })).status).not.toBe(
+        403,
+      );
+    }
+  });
+
+  it("adds a book as Libation's tags describe it", async () => {
+    const app = await setup();
+    const key = "Guards [B000000000]/";
+    copyWithToneTags("cover.m4b", app.at(`${key}Guards.m4b`), tone, {
+      "©nam": "Guards! Guards!",
+      "©ART": "Ann Author, Bob Writer",
+    });
+    const [item] = await app.propose();
+    expect(item).toMatchObject({
+      key,
+      files: 1,
+      book: {
+        title: "Guards! Guards!",
+        subtitle: "A Novel",
+        authors: ["Ann Author", "Bob Writer"],
+        language: "en",
+        series: { name: "Discworld", position: 8 },
+      },
+      proposal: "new",
+      problem: null,
+    });
+    expect(item?.size).toBeGreaterThan(0);
+    expect(item?.duration).toBeGreaterThan(0);
+
+    const [result] = await app.apply({ key, action: "new" });
+    expect(result).toMatchObject({ key, error: null });
+    const book = await app.getBook(result?.bookId);
+    expect(book).toMatchObject({
+      title: "Guards! Guards!",
+      subtitle: "A Novel",
+      authors: ["Ann Author", "Bob Writer"],
+      language: "en",
+      files: [{ format: "audio" }],
+    });
+    expect(book.series?.name).toBe("Discworld");
+    expect(book.series?.books[0]?.position).toBe(8);
+    expect(book.duration).toBeGreaterThan(0);
+    expect(book.coverUrl).not.toBeNull();
+    expect(readdirSync(app.paths.importDir)).toEqual([]);
+  });
+
+  it("reads no whole file for the proposals", async () => {
+    const app = await setup();
+    copyFixture("book.m4b", app.at("Spike Book.m4b"));
+    vi.mocked(hashFile).mockClear();
+    expect(await app.propose()).toHaveLength(1);
+    expect(hashFile).not.toHaveBeenCalled();
+  });
+
+  it("adds to a book of the library, unless it has an audiobook", async () => {
+    const app = await setup();
+    const bookId = await app.addBook("Spike Book", ["Ada Author"]);
+    copyFixture("book.m4b", app.at("Spike.m4b"));
+    const [item] = await app.propose();
+    expect(item).toMatchObject({ proposal: "attach", bookId });
+    expect(
+      await app.apply({ key: "Spike.m4b", action: "attach", bookId }),
+    ).toEqual([{ key: "Spike.m4b", bookId, error: null }]);
+
+    copyWithToneTags("book.m4b", app.at("Again.m4b"), tone);
+    const [again] = await app.propose();
+    expect(again).toMatchObject({
+      proposal: "skip",
+      bookId: null,
+      problem: { code: "format_exists" },
+    });
+    const [refused] = await app.apply({
+      key: "Again.m4b",
+      action: "attach",
+      bookId,
+    });
+    expect(refused?.error?.code).toBe("format_exists");
+    expect(existsSync(app.at("Again.m4b"))).toBe(true);
+  });
+
+  it("refuses a file the library has and leaves it there", async () => {
+    const app = await setup();
+    copyFixture("book.m4b", app.at("One.m4b"));
+    await app.apply({ key: "One.m4b", action: "new" });
+    copyFixture("book.m4b", app.at("Two.m4b"));
+    const [result] = await app.apply({ key: "Two.m4b", action: "new" });
+    expect(result).toMatchObject({
+      bookId: null,
+      error: { code: "duplicate_file" },
+    });
+    expect(existsSync(app.at("Two.m4b"))).toBe(true);
+    expect(await app.countBooks()).toBe(1);
+  });
+
+  it("goes on after a file that is still being copied", async () => {
+    const app = await setup();
+    copyFixture("book.m4b", app.at("Whole.m4b"));
+    const bytes = readFileSync(app.at("Whole.m4b"));
+    app.write("Cut.m4b", bytes.subarray(0, bytes.length / 2));
+    const [cut] = await app.propose();
+    expect(cut).toMatchObject({
+      key: "Cut.m4b",
+      book: { title: "Cut" },
+      proposal: "skip",
+      problem: { code: "unreadable_file" },
+    });
+    const results = await app.apply(
+      { key: "Cut.m4b", action: "new" },
+      { key: "Whole.m4b", action: "new" },
+    );
+    expect(results.map((r) => r.error?.code ?? null)).toEqual([
+      "unreadable_file",
+      null,
+    ]);
+    expect(existsSync(app.at("Cut.m4b"))).toBe(true);
+    expect(await app.countBooks()).toBe(1);
+  });
+
+  it("imports no folder with files of several books", async () => {
+    const app = await setup();
+    copyWithAlbum("01 one.mp3", app.at("Mix/a.mp3"), "Emma");
+    copyWithAlbum("02 two.mp3", app.at("Mix/b.mp3"), "Dune");
+    expect(await app.propose()).toMatchObject([
+      {
+        key: "Mix/",
+        files: 2,
+        book: { title: "Mix" },
+        proposal: "skip",
+        problem: { code: "mixed_folder" },
+      },
+    ]);
+    const [result] = await app.apply({ key: "Mix/", action: "new" });
+    expect(result?.error?.code).toBe("mixed_folder");
+    expect(await app.countBooks()).toBe(0);
+  });
+
+  it("takes a folder with what lies beside the audio, and the empty ones above it", async () => {
+    const app = await setup();
+    copyWithAlbum("01 one.mp3", app.at("Ann/Emma/01.mp3"), "Emma");
+    copyWithAlbum("02 two.mp3", app.at("Ann/Emma/02.mp3"), "Emma");
+    app.write("Ann/Emma/Emma.pdf", "%PDF-1.4");
+    const [result] = await app.apply({ key: "Ann/Emma/", action: "new" });
+    expect(result?.error).toBeNull();
+    expect(existsSync(app.at("Ann"))).toBe(false);
+    const stored = readdirSync(app.audiobookDir, { recursive: true }).map(
+      (path) => String(path).split("/").at(-1),
+    );
+    expect(stored).toEqual(
+      expect.arrayContaining(["Emma", "01.mp3", "02.mp3", "Emma.pdf"]),
+    );
+  });
+
+  it("takes one of several books in a folder", async () => {
+    const app = await setup();
+    copyWithAlbum("book.m4b", app.at("Books/a.m4b"), "Emma");
+    copyWithAlbum("book.m4b", app.at("Books/b.m4b"), "Dune");
+    const [result] = await app.apply({ key: "Books/a.m4b", action: "new" });
+    expect(result?.error).toBeNull();
+    expect((await app.getBook(result?.bookId)).title).toBe("Emma");
+    expect(readdirSync(app.at("Books"))).toEqual(["b.m4b"]);
+  });
+
+  it("keeps two books of the same name apart", async () => {
+    const app = await setup();
+    copyWithAlbum("01 one.mp3", app.at("One/01.mp3"), "Emma");
+    copyWithAlbum("02 two.mp3", app.at("Two/02.mp3"), "Emma");
+    const results = await app.apply(
+      { key: "One/", action: "new" },
+      { key: "Two/", action: "new" },
+    );
+    expect(results.map((r) => r.error)).toEqual([null, null]);
+    expect(await app.countBooks()).toBe(2);
+    const stored = readdirSync(app.audiobookDir, { recursive: true }).map(
+      String,
+    );
+    expect(stored.filter((path) => /0[12]\.mp3$/.test(path))).toHaveLength(2);
+    expect(stored.some((path) => path.endsWith("Emma (2)"))).toBe(true);
+  });
+
+  it("names a set of discs without the disc and finds its book", async () => {
+    const app = await setup();
+    const bookId = await app.addBook("Dune", []);
+    copyWithAlbum("01 one.mp3", app.at("D/CD 1/01.mp3"), "Dune (Disc 1)");
+    copyWithAlbum("02 two.mp3", app.at("D/CD 2/01.mp3"), "Dune (Disc 2)");
+    expect(await app.propose()).toMatchObject([
+      { book: { title: "Dune" }, proposal: "attach", bookId },
+    ]);
+  });
+
+  it("leaves other books beside a single file where they are", async () => {
+    const app = await setup();
+    copyWithAlbum("book.m4b", app.at("Herbert/Dune.m4b"), "Dune");
+    app.write("Herbert/Messiah/Messiah.epub", "book");
+    const [result] = await app.apply({
+      key: "Herbert/Dune.m4b",
+      action: "new",
+    });
+    expect(result?.error).toBeNull();
+    expect(readdirSync(app.at("Herbert"))).toEqual(["Messiah"]);
+  });
+
+  it("refuses a folder that changed since it was listed", async () => {
+    const app = await setup();
+    copyWithAlbum("01 one.mp3", app.at("Emma/01.mp3"), "Emma");
+    const [listed] = await app.propose();
+    const choice = {
+      key: "Emma/",
+      action: "new",
+      files: listed?.files,
+      size: listed?.size,
+    };
+    copyWithAlbum("02 two.mp3", app.at("Emma/02.mp3"), "Emma");
+    const [changed] = await app.send([choice]);
+    expect(changed?.error?.code).toBe("changed");
+    expect(existsSync(app.at("Emma/01.mp3"))).toBe(true);
+    expect(await app.countBooks()).toBe(0);
+  });
+
+  it("refuses a file that grows while it is read", async () => {
+    const app = await setup();
+    copyWithAlbum("01 one.mp3", app.at("Emma/01.mp3"), "Emma");
+    const { hashFile: hash } =
+      await vi.importActual<typeof import("../files/common.ts")>(
+        "../files/common.ts",
+      );
+    vi.mocked(hashFile).mockImplementationOnce(async (path) => {
+      const read = await hash(path);
+      appendFileSync(path, "more");
+      return read;
+    });
+    const [result] = await app.apply({ key: "Emma/", action: "new" });
+    expect(result?.error?.code).toBe("changed");
+    expect(existsSync(app.at("Emma/01.mp3"))).toBe(true);
+    expect(await app.countBooks()).toBe(0);
+  });
+
+  it("goes through the folder page by page", async () => {
+    const app = await setup();
+    for (const name of ["A", "B", "C"]) {
+      copyWithAlbum("book.m4b", app.at(`${name}/book.m4b`), name);
+    }
+    const keys: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const query: string = cursor
+        ? `?limit=1&cursor=${encodeURIComponent(cursor)}`
+        : "?limit=1";
+      const { items, nextCursor } = await app.page(query);
+      keys.push(...items.map((item) => item.key));
+      cursor = nextCursor;
+    } while (cursor);
+    expect(keys).toEqual(["A/", "B/", "C/"]);
+  });
+
+  it("shows the picture in a file, else the folder's cover image", async () => {
+    const app = await setup();
+    copyFixture("cover.m4b", app.at("Inside/book.m4b"));
+    copyFixture("book.m4b", app.at("Beside/book.m4b"));
+    app.write("Beside/cover.jpg", await image("png"));
+    copyFixture("book.m4b", app.at("None/book.m4b"));
+    const items = await app.propose();
+    const answers = await Promise.all(
+      items.map(async ({ key, coverUrl }) => {
+        const url = `${route}/cover?key=${encodeURIComponent(key)}`;
+        const res = await app.request(url, { token: app.token });
+        return [key, coverUrl === url, res.status];
+      }),
+    );
+    expect(answers).toEqual([
+      ["Beside/", true, 200],
+      ["Inside/", true, 200],
+      ["None/", false, 404],
+    ]);
+  });
+});

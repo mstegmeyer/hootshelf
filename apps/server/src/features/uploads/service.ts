@@ -153,7 +153,7 @@ export async function uploadState(paths: Paths, id: string) {
   const files = [];
   if (found.kind === "import") {
     const entry = await importEntry(paths, found.name);
-    const { root, files: audio } = await audioOf(paths, entry);
+    const { root, files: audio } = await audioOf(entry);
     for (const path of audio.sort()) {
       const info = await stat(join(root, path)).catch((error) => {
         if (fsErrorCode(error) === "ENOENT") return null;
@@ -446,7 +446,7 @@ export async function openUpload(
     const entry = await importEntry(paths, found.name);
     return {
       kind: "audiobook",
-      staged: await readStaged(db, paths, entry),
+      staged: await readStaged(db, entry),
     };
   } else {
     const files = (await filesIn(found.folder)).filter(
@@ -465,7 +465,7 @@ export async function openUpload(
     } else {
       opened = {
         kind: "audiobook",
-        staged: await readStaged(db, paths, uploadEntry(found.folder)),
+        staged: await readStaged(db, uploadEntry(found.folder)),
       };
     }
   }

@@ -265,11 +265,7 @@ describe("adding an audiobook", () => {
       imported,
     } = await setup();
     twoFiles("Second");
-    const second = await readStaged(
-      db,
-      paths,
-      await importEntry(paths, "Second"),
-    );
+    const second = await readStaged(db, await importEntry(paths, "Second"));
     await addTwoFiles("First");
     inImport("book.m4b", "Spike Book.m4b");
     const spike = await call("/books", "POST", {
@@ -293,11 +289,7 @@ describe("adding an audiobook", () => {
     const { db, paths, clock, call, addTwoFiles, twoFiles, audioPath } =
       await setup();
     twoFiles("Second");
-    const second = await readStaged(
-      db,
-      paths,
-      await importEntry(paths, "Second"),
-    );
+    const second = await readStaged(db, await importEntry(paths, "Second"));
     await addTwoFiles("First");
     const other = await call("/books", "POST", {
       title: "Other",
@@ -824,7 +816,6 @@ describe("recovering at startup", () => {
     inImport("book.m4b", "Spike Book.m4b");
     const spike = await readStaged(
       db,
-      paths,
       await importEntry(paths, "Spike Book.m4b"),
     );
     const userId = db.select({ id: user.id }).from(user).get()?.id ?? "";
@@ -933,11 +924,7 @@ describe("recovering at startup", () => {
     const before = readdirSync(entry)
       .sort()
       .map((name) => [name, readFileSync(join(entry, name))] as const);
-    const staged = await readStaged(
-      db,
-      paths,
-      await importEntry(paths, "Entry"),
-    );
+    const staged = await readStaged(db, await importEntry(paths, "Entry"));
 
     await stoppedAdd(app, staged);
 
@@ -956,7 +943,6 @@ describe("recovering at startup", () => {
     const before = readFileSync(file);
     const staged = await readStaged(
       db,
-      paths,
       await importEntry(paths, "Spike Book.m4b"),
     );
 
@@ -1003,11 +989,7 @@ describe("recovering at startup", () => {
       imported,
     } = await setup();
     twoFiles("Second");
-    const second = await readStaged(
-      db,
-      paths,
-      await importEntry(paths, "Second"),
-    );
+    const second = await readStaged(db, await importEntry(paths, "Second"));
     const first = await addTwoFiles("First");
     inImport("book.m4b", "Spike Book.m4b");
     const spike = await call("/books", "POST", {

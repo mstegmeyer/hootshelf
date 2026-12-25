@@ -21,6 +21,7 @@ import { FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
 import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
+import { sessionQuery } from "../../lib/session";
 import { AddAudiobook, StagedAudiobookCard } from "../audiobooks/add-audiobook";
 import { GenreSelect } from "../genres/genre-select";
 import { useSortedGenres } from "../genres/queries";
@@ -148,6 +149,7 @@ function AddBook({
 }) {
   const { t } = useTranslation("books");
   const { t: tAudiobooks } = useTranslation("audiobooks");
+  const { data: session } = useQuery(sessionQuery);
   const [tab, setTab] = useState<Tab>(isbn ? "manual" : "search");
   const [searchKey, setSearchKey] = useState(0);
   /** The search result to confirm, which takes the place of the tabs. */
@@ -437,6 +439,13 @@ function AddBook({
             }}
             onOpenBook={onDone}
           />
+          {session?.user.role === "admin" && (
+            <p className="text-ink-muted text-sm">
+              <Link to="/settings/import-audiobooks" onClick={onDone}>
+                {tAudiobooks("add.importMany")}
+              </Link>
+            </p>
+          )}
           {file?.kind === "audiobook" && (
             <>
               <StagedAudiobookCard

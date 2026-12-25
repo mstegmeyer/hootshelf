@@ -11,6 +11,12 @@ import { requireRoom } from "../demo/limits.ts";
 import { Candidate } from "../metadata/routes.ts";
 import { sourceNames } from "../metadata/source.ts";
 import {
+  audiobookCover,
+  audiobookProblemCodes,
+  importAudiobooks,
+  proposeAudiobooks,
+} from "./audiobook-batch.ts";
+import {
   batchCover,
   batchProblemCodes,
   importBatch,
@@ -194,6 +200,63 @@ const BatchQuery = PaginationQuery.extend({
   limit: PaginationQuery.shape.limit.unwrap().optional(),
 });
 
+const AudiobookBatchProblem = z
+  .object({ code: z.enum(audiobookProblemCodes), message: z.string() })
+  .openapi("AudiobookBatchProblem");
+
+const AudiobookBatchItem = z
+  .object({
+    key: z.string().openapi({
+      description:
+        "The path in the import folder of the audiobook's folder, with a slash at its end, or of its single file; names the item",
+    }),
+    files: z.number().int(),
+    size: z.number().int(),
+    duration: z.number().int().openapi({
+      description:
+        "Milliseconds, as far as the tags tell; 0 when they do not at all",
+    }),
+    book: z.object({
+      title: z.string(),
+      subtitle: z.string().nullable(),
+      authors: z.array(z.string()),
+      publishedYear: z.number().int().nullable(),
+      language: z.string().nullable(),
+      series: z
+        .object({ name: z.string(), position: z.number().nullable() })
+        .nullable(),
+    }),
+    coverUrl: z.string().nullable(),
+    matches: z.array(BookMatch).openapi({
+      description: "Books of the library with the same title and first author",
+    }),
+    proposal: z.enum(["new", "attach", "skip"]),
+    bookId: z.string().nullable().openapi({
+      description: "The book to attach the audiobook to, with `attach`",
+    }),
+    problem: AudiobookBatchProblem.nullable().openapi({
+      description:
+        "Why the proposal is `skip`: `format_exists`, `unreadable_file`, `mixed_folder` or `crowded_folder`",
+    }),
+  })
+  .openapi("AudiobookBatchItem");
+
+const ListedAudiobook = z.object({
+  key: z.string().min(1),
+  files: z.number().int().openapi({ description: "As the proposal said" }),
+  size: z.number().int().openapi({ description: "As the proposal said" }),
+});
+
+const AudiobookBatchChoice = z
+  .discriminatedUnion("action", [
+    ListedAudiobook.extend({ action: z.literal("new") }),
+    ListedAudiobook.extend({
+      action: z.literal("attach"),
+      bookId: z.string().min(1),
+    }),
+  ])
+  .openapi("AudiobookBatchChoice");
+
 const PieceQuery = z.object({
   name: z.string().min(1).max(1000),
   offset: z.coerce.number().int().min(0),
@@ -320,6 +383,112 @@ export const uploadsRoutes = createRouter()
       c.json(
         {
           results: await importBatch(
+            c.var,
+            c.var.user.id,
+            c.req.valid("json").items,
+          ),
+        },
+        200,
+      ),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/import-audiobooks",
+      tags: ["Uploads"],
+      summary: "Propose books for the audiobooks in the import folder",
+      middleware: [requireAdmin] as const,
+      description:
+        "Admins only. A folder below `_import` that holds audio files is one audiobook, with folders named like `CD 1` in it; so is a single audio file at the top. When the files of a folder name several albums, each M4B is an audiobook, and the other files are one item with the problem `mixed_folder`. A folder with other books, such as EPUBs, beside its audiobook has the problem `crowded_folder`, unless the audiobook is a single file, which is then the item. Hidden entries are left out. Only the tags are read: whether the library has the files already shows when they are added.",
+      request: { query: PaginationQuery },
+      responses: {
+        200: json(
+          z.object({
+            items: z.array(AudiobookBatchItem),
+            nextCursor: z.string().nullable(),
+          }),
+          "The proposals",
+        ),
+        ...errors,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await proposeAudiobooks(c.var, c.var.user.id, c.req.valid("query")),
+        200,
+      ),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/import-audiobooks/cover",
+      tags: ["Uploads"],
+      summary: "Get the cover an audiobook of the import folder brings",
+      middleware: [requireAdmin] as const,
+      description:
+        "The picture in its files, else the image `cover` or `folder` beside them. Its type is told by its bytes: 400 `invalid_image` for anything but JPEG, PNG, WebP and GIF.",
+      request: { query: z.object({ key: z.string().min(1) }) },
+      responses: {
+        200: binary("The image", [...imageTypes]),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const cover = await audiobookCover(
+        c.var.paths.importDir,
+        c.req.valid("query").key,
+      );
+      if (!cover) {
+        throw new ApiError(404, "not_found", "The item has no cover");
+      }
+      return c.body(Buffer.from(cover.bytes), 200, {
+        "content-type": cover.type,
+        "cache-control": "private, no-cache",
+      });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/import-audiobooks",
+      tags: ["Uploads"],
+      summary: "Add audiobooks of the import folder",
+      middleware: [requireAdmin, requireRoom] as const,
+      description:
+        "Admins only. Adds the chosen items of `GET /uploads/import-audiobooks` one after another: `new` as a new book, described by the tags, `attach` to the book `bookId`. What is added leaves the import folder. An item that fails stays where it is and has its `error`: `not_found` when it or the book is no longer there, `duplicate_file`, `format_exists`, `unreadable_file`, `mixed_folder`, `crowded_folder`, or `changed` when its files are no longer those of the proposal, as while they are still being copied. Every file is read as a whole, so send one item at a time to show progress.",
+      request: {
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({
+                items: z.array(AudiobookBatchChoice).min(1).max(50),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(
+          z.object({
+            results: z.array(
+              z.object({
+                key: z.string(),
+                bookId: z.string().nullable(),
+                error: AudiobookBatchProblem.nullable(),
+              }),
+            ),
+          }),
+          "What became of each item",
+        ),
+        ...errors,
+        ...fileErrors,
+      },
+    }),
+    async (c) =>
+      c.json(
+        {
+          results: await importAudiobooks(
             c.var,
             c.var.user.id,
             c.req.valid("json").items,

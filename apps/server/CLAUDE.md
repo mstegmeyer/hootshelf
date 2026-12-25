@@ -52,7 +52,7 @@ Paths are relative to this folder unless they start with `apps/` or `packages/`.
 - Code that switches on a file's format names the `audio` case.
 - Call `readEpubFile` and `writeEpubFile` from `src/features/books/epub-files.ts`, never `readEpub` or `writeEpub`: an EPUB is unpacked and packed only in a worker thread, one file at a time. A file can wait there for long, so check afterwards what may have changed.
 - Changes to one book's e-books take turns with `inTurn` (`src/features/files/turns.ts`).
-- Files come in as an upload (`src/features/uploads/`), kept under `<audiobookDir>/_uploads` and sent in pieces, or named from `<audiobookDir>/_import`; `POST /books` and `POST /books/{id}/files` take its id as `upload` and delete it. Only an admin's batch import of e-books (`batch.ts`) adds files without one.
+- Files come in as an upload (`src/features/uploads/`), kept under `<audiobookDir>/_uploads` and sent in pieces, or named from `<audiobookDir>/_import`; `POST /books` and `POST /books/{id}/files` take its id as `upload` and delete it. Only an admin's batch imports of e-books (`batch.ts`) and audiobooks (`audiobook-batch.ts`) add files without one.
 - A stored file is a resource under `/files/{fileId}` (`src/features/files/`): an e-book downloads there, an audiobook lists its tracks at `/files/{fileId}/tracks`. A book's detail gives each file's `url`.
 
 ## Reading progress

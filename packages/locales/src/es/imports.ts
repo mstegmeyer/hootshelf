@@ -50,6 +50,23 @@ export default {
   failed_other:
     "{{count}} no se pudieron importar y siguen en la carpeta de importación:",
   toLibrary: "Ir a la biblioteca",
+  audiobooks: {
+    title: "Importar audiolibros",
+    subtitle: "Audiolibros copiados en la carpeta de importación del servidor.",
+    guide: "¿Vienes de Audible?",
+    empty:
+      "La carpeta de importación no contiene audiolibros. Cópialos en _import, dentro de la carpeta de audiolibros, espera a que termine la copia y comprueba de nuevo.",
+    problems: {
+      unreadable_file: "No se pudo leer un archivo. ¿Se está copiando todavía?",
+      format_exists: "El libro correspondiente ya tiene un audiolibro",
+      mixed_folder:
+        "Archivos de varios audiolibros. Ordénalos en una carpeta por libro.",
+      crowded_folder:
+        "En esta carpeta también hay otros libros. Sácalos primero.",
+      changed:
+        "Los archivos han cambiado entretanto. Espera a que termine la copia y comprueba de nuevo.",
+    },
+  },
   readingHistory: {
     title: "Importar historial de lectura",
     subtitle: "Desde Goodreads o StoryGraph",

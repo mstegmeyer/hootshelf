@@ -1,6 +1,6 @@
 import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { dirname, extname, join } from "node:path";
 import { parseFile } from "music-metadata";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
@@ -96,13 +96,13 @@ const entryFiles = (entry: Entry) =>
       : []
     : audioFilesIn(entry.path);
 
-const entryRoot = ({ importDir }: Pick<Paths, "importDir">, entry: Entry) =>
-  entry.single ? importDir : entry.path;
+const entryRoot = (entry: Entry) =>
+  entry.single ? dirname(entry.path) : entry.path;
 
 /** The entry's audio files, as paths below `root`. */
-export async function audioOf(paths: Pick<Paths, "importDir">, entry: Entry) {
+export async function audioOf(entry: Entry) {
   return {
-    root: entryRoot(paths, entry),
+    root: entryRoot(entry),
     files: await entryFiles(entry),
   };
 }
@@ -128,7 +128,7 @@ export async function listImport(paths: Pick<Paths, "importDir">) {
     if (name.startsWith(".")) continue;
     const entry = await importEntry(paths, name).catch(() => null);
     if (!entry) continue;
-    const { root, files } = await audioOf(paths, entry);
+    const { root, files } = await audioOf(entry);
     if (files.length === 0) continue;
     let size = 0;
     let duration = 0;
@@ -156,7 +156,7 @@ export async function listImport(paths: Pick<Paths, "importDir">) {
 
 const imageExtensions = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 
-async function coverImageIn(folder: string) {
+export async function coverImageIn(folder: string) {
   const names = await readdir(folder).catch(() => [] as string[]);
   const image = names
     .sort()
@@ -169,12 +169,8 @@ async function coverImageIn(folder: string) {
 }
 
 /** Reads every track of the entry and refuses what the library has. */
-export async function readStaged(
-  db: Db,
-  paths: Pick<Paths, "importDir">,
-  entry: Entry,
-): Promise<Staged> {
-  const { root, files } = await audioOf(paths, entry);
+export async function readStaged(db: Db, entry: Entry): Promise<Staged> {
+  const { root, files } = await audioOf(entry);
   if (files.length === 0) throw notStaged();
   const tracks = [];
   for (const file of files)

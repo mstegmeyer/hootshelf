@@ -24,3 +24,29 @@ export const batchQuery = infiniteQueryOptions({
 export const importItems = async (items: Choice[]) =>
   (await unwrap(api.uploads["import-batch"].$post({ json: { items } })))
     .results;
+
+const fetchAudiobookPage = (cursor?: string) =>
+  unwrap(
+    api.uploads["import-audiobooks"].$get({ query: { cursor, limit: "20" } }),
+  );
+
+export type AudiobookItem = Awaited<
+  ReturnType<typeof fetchAudiobookPage>
+>["items"][number];
+
+/** The audiobooks of the import folder, as the books they would become. */
+export const audiobookBatchQuery = infiniteQueryOptions({
+  queryKey: queryKeys.uploads.audiobookBatch(),
+  queryFn: ({ pageParam }) => fetchAudiobookPage(pageParam),
+  initialPageParam: undefined as string | undefined,
+  getNextPageParam: (page) => page.nextCursor ?? undefined,
+  gcTime: 0,
+  staleTime: 0,
+});
+
+/** Adds the chosen audiobooks; each result says what became of one. */
+export const importAudiobooks = async (
+  items: (Choice & { files: number; size: number })[],
+) =>
+  (await unwrap(api.uploads["import-audiobooks"].$post({ json: { items } })))
+    .results;

@@ -3,7 +3,8 @@
 M4B files with chapters and audiobooks of several MP3 or M4A files, uploaded in
 the browser ("Choose files" or "Choose a folder") or copied to the server's
 import folder: copy an audiobook, a folder or a single file, into
-`/audiobook/_import` and pick it under "From the import folder". Audiobooks are
+`/audiobook/_import` and pick it under "From the import folder". Many at once go in
+[as described below](#importing-many-audiobooks-at-once). Audiobooks are
 stored as `<author>/<title>/` with the tracks inside (see
 [Installation](Installation.md#your-files)).
 
@@ -14,6 +15,45 @@ devices and logs your progress as you listen. It goes back 15 seconds and
 forward 30, changes the speed, jumps between chapters and has a sleep timer.
 In the browser, Space or K plays and pauses, and the arrow keys or J and L skip
 back and forward.
+
+## Importing many audiobooks at once
+
+Coming from Audible or Audiobookshelf? See
+[Moving from Audible](Moving-from-Audible.md) first.
+
+Copy the audiobooks into the server's import folder, `/audiobook/_import`, wait
+until everything is copied, and open **Settings → Import & export → Import
+audiobooks** in the web app (admins only). The page lists one row per
+audiobook:
+
+- A folder that holds audio files is one audiobook, however deep it lies. So
+  `Author/Title` and `Author/Series/Title` folders work.
+- Folders named like "CD 1" or "Disc 2" belong together, to the folder above
+  them.
+- A single audio file directly in `_import` is one audiobook.
+- When the files in one folder name different albums in their tags, each M4B
+  file is an audiobook of its own. Other files have to be sorted into a folder
+  per book first. Audible's ID in Libation's files tells books apart as well.
+- When other books lie beside an audiobook, such as EPUB files, only a single
+  audio file is taken out of the folder. An audiobook of several files has to be
+  moved into a folder of its own first.
+
+Title, authors, year, cover and chapters come from the files' tags; from files
+that Libation wrote also subtitle, series, number and language. Without tags,
+the book is named after its folder or file.
+
+Each row proposes what to do: add the audiobook to a book of the library with
+the same title and first author, otherwise add a new book. A book that has an
+audiobook already is skipped. Change any row before starting the import.
+
+The audiobooks are then added one after another. Each leaves the import folder
+once it is stored, with pictures, PDFs and notes from its folder; anything that
+fails stays there, and the page says why. A file the library has already is
+noticed only at this point, because the list reads just the tags. An audiobook
+whose files have changed since, as while they are still being copied, is not
+added. "Check again" lists what is left.
+
+## Listening on the phone
 
 The phone apps download an audiobook and play it in the background; see
 [Listening](Listening.md).
