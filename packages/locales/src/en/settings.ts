@@ -33,10 +33,6 @@ const settings = {
       title: "Book catalogues",
       description: "Where book details come from",
     },
-    importEbooks: {
-      title: "Import e-books",
-      description: "From the server's import folder",
-    },
   },
   sharing: {
     subtitle: "What people without an account can open",

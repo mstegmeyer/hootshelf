@@ -1,7 +1,7 @@
 import type { Translation } from "../types.ts";
 
 export default {
-  share: "Compartir lista de deseos",
+  share: "Compartir lista",
   heading: "Lista de deseos de {{name}}",
   dialog: {
     lead: "Cualquier persona con el enlace ve tu lista de deseos sin iniciar sesión: portadas, títulos, autores, tu nombre y un enlace para comprar cada libro.",

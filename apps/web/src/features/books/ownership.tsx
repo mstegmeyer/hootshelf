@@ -57,9 +57,12 @@ const rowPlacement = {
 export function OwnershipFieldset({
   value,
   onChange,
+  startsReading,
 }: {
   value: Ownership;
   onChange: (value: Ownership) => void;
+  /** The book starts as "Reading", so it is not put under "Want to read". */
+  startsReading?: boolean;
 }) {
   const { t } = useTranslation(["books", "loans"]);
   const choice = (kind: OwnershipKind, short: string, long: string) => ({
@@ -138,7 +141,7 @@ export function OwnershipFieldset({
             />
           </div>
         )}
-        {value.kind === "reading-list" && (
+        {value.kind === "reading-list" && !startsReading && (
           <p className="flex min-h-14 items-center rounded-xl bg-sidebar px-3.5 text-ink-nav text-sm leading-5 sm:hidden">
             {t("add.readingListHint")}
           </p>

@@ -35,10 +35,6 @@ export default {
       title: "Boekencatalogi",
       description: "Waar de boekgegevens vandaan komen",
     },
-    importEbooks: {
-      title: "E-books importeren",
-      description: "Uit de importmap van de server",
-    },
   },
   sharing: {
     subtitle: "Wat mensen zonder account kunnen openen",

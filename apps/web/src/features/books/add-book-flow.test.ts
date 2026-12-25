@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromCandidate } from "./add-book-flow";
+import { fromCandidate, keepsStatus } from "./add-book-flow";
 import type { Candidate } from "./queries";
 
 const candidate = (series: Candidate["series"]) =>
@@ -35,5 +35,18 @@ describe("fromCandidate", () => {
     expect(payload.series).toEqual({ id: "s1" });
     expect(payload.seriesPosition).toBe(1);
     expect(payload.seriesSuggestion).toBeUndefined();
+  });
+});
+
+describe("keepsStatus", () => {
+  it("lets a book without a status or a wanted one be started", () => {
+    expect(keepsStatus(null)).toBe(false);
+    expect(keepsStatus({ id: "1", status: "want" })).toBe(false);
+  });
+
+  it("keeps a book that is read, finished or abandoned", () => {
+    for (const status of ["reading", "read", "abandoned"] as const) {
+      expect(keepsStatus({ id: "1", status })).toBe(true);
+    }
   });
 });

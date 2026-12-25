@@ -12,6 +12,11 @@ export function SettingsLayout() {
   const isList = Boolean(
     useMatch({ from: "/_app/settings/", shouldThrow: false }),
   );
+  const isEbookImport = Boolean(
+    useMatch({ from: "/_app/settings/import-ebooks", shouldThrow: false }),
+  );
+  const backClass =
+    "-mt-2 -ml-2 inline-flex h-11 items-center gap-0.5 pr-3 font-medium text-base no-underline";
 
   return (
     <>
@@ -23,15 +28,23 @@ export function SettingsLayout() {
           <SettingsNav variant="sidebar" />
         </div>
         <div className="min-w-0 flex-1 lg:[&_h1]:text-[26px] lg:[&_h1]:leading-8">
-          {!isList && (
-            <Link
-              to="/settings"
-              activeOptions={{ exact: true }}
-              className="-mt-2 -ml-2 inline-flex h-11 items-center gap-0.5 pr-3 font-medium text-base no-underline lg:hidden"
-            >
+          {isEbookImport ? (
+            // Shown at every width: the menu has no entry for this page.
+            <Link to="/settings/import-export" className={backClass}>
               <ChevronLeft aria-hidden size={24} />
-              {t("title")}
+              {t("pages.importExport.title")}
             </Link>
+          ) : (
+            !isList && (
+              <Link
+                to="/settings"
+                activeOptions={{ exact: true }}
+                className={`${backClass} lg:hidden`}
+              >
+                <ChevronLeft aria-hidden size={24} />
+                {t("title")}
+              </Link>
+            )
           )}
           <Outlet />
         </div>

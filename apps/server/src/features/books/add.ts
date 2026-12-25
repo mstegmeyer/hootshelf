@@ -4,7 +4,7 @@ import { resolveCatalogues } from "../catalogues/service.ts";
 import type { ContactInput } from "../contacts/service.ts";
 import { borrowBook } from "../loans/service.ts";
 import type { SourceName } from "../metadata/source.ts";
-import { setStatus } from "../reading/status.ts";
+import { assertNotInFuture, setStatus } from "../reading/status.ts";
 import { attachOpened, openUpload } from "../uploads/service.ts";
 import { storeCoverFromUrl } from "./covers.ts";
 import {
@@ -27,6 +27,8 @@ type Ownership = {
   /** The day the borrowed book should go back by, if one was agreed. */
   borrowedDueOn?: string | null;
   wantToRead?: boolean;
+  /** The day the signed-in user starts reading the new book, if they do. */
+  startedOn?: string;
   /** An upload's id: its e-book or audiobook becomes the book's file. */
   upload?: string;
 };
@@ -51,6 +53,8 @@ export async function addBook(
   userId: string,
   input: AddInput,
 ) {
+  // Refused before anything is created: the status is set last.
+  assertNotInFuture(clock, input.startedOn ?? null);
   const opened = input.upload
     ? await openUpload(db, paths, input.upload)
     : undefined;
@@ -109,6 +113,10 @@ export async function addBook(
       await deleteBookIfUnreferenced(db, paths, bookId);
       throw error;
     }
+  }
+  // After the file: a reading status would keep a book whose file was refused.
+  if (input.startedOn) {
+    setStatus(db, clock, userId, bookId, "reading", input.startedOn);
   }
   return bookId;
 }

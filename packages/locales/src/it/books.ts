@@ -68,6 +68,7 @@ export default {
     readingListShort: "Solo lista",
     readingListHint:
       "Va nella tua lista di lettura, in “Da leggere”, e resta fuori dalla biblioteca.",
+    startsReading: "Parte da oggi come “In lettura”.",
     submit: "Aggiungi",
     submitNext: "Aggiungi e continua",
     added: "“{{title}}” è stato aggiunto.",
@@ -107,6 +108,7 @@ export default {
     choose: "File EPUB o PDF",
     chooseFile: "Scegli un file",
     hint: "Il file va nella cartella della biblioteca e prende il nome del libro.",
+    folder: "Molti file? Importali dalla cartella del server.",
     reading: "Lettura del file…",
     identify:
       "Ora cerca il libro per titolo, autore o ISBN, oppure inseriscilo a mano. Verrà aggiunto con questo file.",

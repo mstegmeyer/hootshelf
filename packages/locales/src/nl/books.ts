@@ -66,6 +66,7 @@ export default {
     readingListShort: "Alleen leeslijst",
     readingListHint:
       "Het komt op je leeslijst bij “Wil ik lezen” en blijft buiten de bibliotheek.",
+    startsReading: "Begint vandaag als “Aan het lezen”.",
     submit: "Toevoegen",
     submitNext: "Toevoegen en volgende",
     added: "“{{title}}” is toegevoegd.",
@@ -105,6 +106,7 @@ export default {
     choose: "Epub- of pdf-bestand",
     chooseFile: "Bestand kiezen",
     hint: "Het bestand komt in de bibliotheekmap en krijgt de naam van het boek.",
+    folder: "Veel bestanden? Importeer ze uit de map op de server.",
     reading: "Het bestand wordt gelezen…",
     identify:
       "Zoek het boek nu op titel, auteur of ISBN, of vul de gegevens zelf in. Het wordt met dit bestand toegevoegd.",

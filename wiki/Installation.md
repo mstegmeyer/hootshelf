@@ -49,7 +49,7 @@ value.
 Copy an audiobook, a folder or a single file, into `/audiobook/_import` to add
 it from the web app; MP3, M4A and M4B are taken. E-books share this import
 folder: copy EPUB and PDF files, or a Calibre library, into it and add them all
-at once with "Import e-books" (see [E-books](E-books.md#importing-many-e-books-at-once)).
+at once under Settings → Import & export → "Import e-books" (see [E-books](E-books.md#importing-many-e-books-at-once)).
 One folder serves both, so a collection is copied to a single place, whatever
 it holds. `_import`, `_uploads` and
 temporary `.replaced-*` and `.moving-*` folders belong to the server; a

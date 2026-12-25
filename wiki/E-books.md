@@ -11,7 +11,7 @@ as they are. A file can have up to 300 MB.
 
 To bring in an existing collection, copy it into the server's import folder,
 `/audiobook/_import` (the same folder audiobooks are imported from), and open
-**Settings → Import e-books** in the web app (admins only). Any layout works:
+**Settings → Import & export → Import e-books** in the web app (admins only). Any layout works:
 loose EPUB and PDF files, folders of them, or a whole Calibre library. Hidden
 files and folders that hold audio files are left out.
 

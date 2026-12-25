@@ -66,7 +66,8 @@ test("the preview reports skipped, repeated and unreadable rows and fits at 1024
 
   // Reached from the Reading page.
   await page.goto("/reading");
-  await page.getByRole("link", { name: "Import reading history" }).click();
+  await page.getByRole("button", { name: "More for Reading" }).click();
+  await page.getByRole("menuitem", { name: "Import reading history" }).click();
   await expect(
     page.getByRole("heading", { name: "Import reading history" }),
   ).toBeVisible();

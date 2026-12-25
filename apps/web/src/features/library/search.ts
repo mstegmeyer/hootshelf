@@ -18,6 +18,8 @@ export type AddBookSearch = {
   add?: boolean;
   /** Preselects how the added book is owned. */
   own?: (typeof owns)[number];
+  /** The added book starts as "Reading" today. */
+  start?: boolean;
   /** Opens the dialog's manual entry with this ISBN. */
   isbn?: string;
   /** Opens the dialog's title search and searches the catalogues for this. */
@@ -52,6 +54,7 @@ export function parseAddBookSearch(
   return {
     add: search.add === true || undefined,
     own: oneOf(owns, search.own),
+    start: search.start === true || undefined,
     isbn: text(search.isbn),
     title: text(search.title),
     lookupIsbn: text(search.lookupIsbn),
@@ -79,6 +82,7 @@ export type LibraryFilters = Omit<LibrarySearch, keyof AddBookSearch>;
 export const filtersOf = ({
   add: _add,
   own: _own,
+  start: _start,
   isbn: _isbn,
   title: _title,
   lookupIsbn: _lookupIsbn,

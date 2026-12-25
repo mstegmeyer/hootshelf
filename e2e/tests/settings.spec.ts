@@ -36,7 +36,6 @@ test("an admin finds every settings page in one list", async ({ page }) => {
     "Sharing",
     "Genres",
     "Book catalogues",
-    "Import e-books",
   ];
   await expect(settingsList(page)).toHaveCount(pages.length);
   await expect(settingsList(page)).toContainText(pages);
@@ -69,6 +68,49 @@ test("a member finds no admin pages in the settings", async ({
     await page.goto(`/settings/${path}`);
     await expect(page).toHaveURL(/\/library$/);
   }
+});
+
+test("an admin imports e-books from Import & export", async ({
+  page,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/import-export");
+  await page.getByRole("link", { name: "Import e-books" }).click();
+  await expect(page).toHaveURL(/\/settings\/import-ebooks$/);
+  if (!isMobile) {
+    await expect(
+      settingsList(page).and(page.locator('[aria-current="page"]')),
+    ).toHaveText("Import & export");
+  }
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Import & export" })
+    .filter({ visible: true })
+    .last()
+    .click();
+  await expect(page).toHaveURL(/\/settings\/import-export$/);
+});
+
+test("a member is not offered the e-book import", async ({ page, context }) => {
+  await setupAdmin(page);
+  const member = await createMember(page);
+  await context.clearCookies();
+  await signIn(page.request, member);
+  await page.goto("/settings/import-export");
+
+  await expect(
+    page.getByRole("region", { name: "Export as CSV" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Import e-books" }),
+  ).toHaveCount(0);
+
+  await page.goto("/library?add=true");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Upload a file" }).click();
+  await expect(dialog.getByText("EPUB or PDF file")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: /Many files/ })).toHaveCount(0);
 });
 
 test("the account menu has one entry for the settings", async ({

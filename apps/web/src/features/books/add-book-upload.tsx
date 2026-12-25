@@ -1,7 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FileButton } from "../../components/ui/file-button";
 import { ApiError } from "../../lib/api";
+import { sessionQuery } from "../../lib/session";
 import { type StagedEbook, stage } from "../uploads/queries";
 import { ebookFingerprint, uploadEbook } from "../uploads/upload";
 import { UploadError } from "../uploads/upload-error";
@@ -35,6 +38,7 @@ export function EbookUpload({
 }) {
   const { t } = useTranslation("books");
   const [chosen, setChosen] = useState<string>();
+  const { data: session } = useQuery(sessionQuery);
   const upload = useChunkedUpload({
     fingerprint: ebookFingerprint,
     upload: uploadEbook,
@@ -64,6 +68,13 @@ export function EbookUpload({
           upload.mutate(file);
         }}
       />
+      {session?.user.role === "admin" && (
+        <p className="-mt-3 text-ink-muted text-sm">
+          <Link to="/settings/import-ebooks" onClick={onOpenBook}>
+            {t("upload.folder")}
+          </Link>
+        </p>
+      )}
       {upload.progress && (
         <UploadProgress
           file={upload.progress.file}

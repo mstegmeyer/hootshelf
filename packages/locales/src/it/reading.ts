@@ -4,7 +4,7 @@ export default {
   title: "Lettura",
   subtitle_one: "{{name}} · {{count}} libro finito nel {{year}}",
   subtitle_other: "{{name}} · {{count}} libri finiti nel {{year}}",
-  addOutside: "Aggiungi un libro che non è in biblioteca",
+  menu: "Altre azioni per {{name}}",
   statuses: {
     want: "Da leggere",
     reading: "In lettura",

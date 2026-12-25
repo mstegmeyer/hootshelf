@@ -5,6 +5,10 @@ with progress by page or by listening time. Books you read but do not own
 count too. The Reading page shows what you are reading now, your reading list
 and your wishlist.
 
+"Add a book" beside "Currently reading" adds a book you start today, and beside
+"Wishlist" one you want but do not have. The "..." menu imports your reading
+history (see [Importing](Importing.md)).
+
 ![The Reading page with the current books, the reading list and the wishlist](images/reading.webp)
 
 <p>

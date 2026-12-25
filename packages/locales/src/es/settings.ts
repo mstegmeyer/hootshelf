@@ -35,10 +35,6 @@ export default {
       title: "Catálogos de libros",
       description: "De dónde vienen los datos de los libros",
     },
-    importEbooks: {
-      title: "Importar e-books",
-      description: "Desde la carpeta de importación",
-    },
   },
   sharing: {
     subtitle: "Lo que pueden abrir las personas sin cuenta",
@@ -49,6 +45,6 @@ export default {
     wishlistsNote:
       "Así, cualquier persona del hogar puede enviar un enlace a su lista de deseos. Para ello, el servidor debe ser accesible desde fuera de casa.",
     wishlistsOff:
-      "Mientras esté desactivado, los enlaces ya enviados no funcionan y “Compartir lista de deseos” ofrece la lista como texto. Al activarlo de nuevo, esos mismos enlaces vuelven a funcionar. Dentro del hogar, las listas de deseos siempre son visibles.",
+      "Mientras esté desactivado, los enlaces ya enviados no funcionan y “Compartir lista” ofrece la lista como texto. Al activarlo de nuevo, esos mismos enlaces vuelven a funcionar. Dentro del hogar, las listas de deseos siempre son visibles.",
   },
 } satisfies Translation<"settings">;

@@ -1,6 +1,5 @@
 import {
   ArrowDownUp,
-  FolderInput,
   Globe,
   type LucideIcon,
   Share2,
@@ -35,12 +34,6 @@ export const settingsGroups = [
         key: "catalogues",
         to: "/settings/catalogues",
         icon: Globe,
-        adminOnly: true,
-      },
-      {
-        key: "importEbooks",
-        to: "/settings/import-ebooks",
-        icon: FolderInput,
         adminOnly: true,
       },
     ],

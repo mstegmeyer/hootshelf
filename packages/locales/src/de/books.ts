@@ -66,6 +66,7 @@ export default {
     readingListShort: "Nur Leseliste",
     readingListHint:
       "Es kommt unter „Möchte ich lesen“ auf deine Leseliste und bleibt außerhalb der Bibliothek.",
+    startsReading: "Wird ab heute als „Lese ich“ geführt.",
     submit: "Hinzufügen",
     submitNext: "Hinzufügen und nächstes",
     added: "„{{title}}“ wurde hinzugefügt.",
@@ -105,6 +106,7 @@ export default {
     choose: "EPUB- oder PDF-Datei",
     chooseFile: "Datei auswählen",
     hint: "Die Datei kommt in den Bibliotheksordner und wird nach dem Buch benannt.",
+    folder: "Viele Dateien? Importiere sie aus dem Ordner auf dem Server.",
     reading: "Die Datei wird gelesen …",
     identify:
       "Suche das Buch jetzt über Titel, Autor oder ISBN oder gib es von Hand ein. Es wird mit dieser Datei hinzugefügt.",
