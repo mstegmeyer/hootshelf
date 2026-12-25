@@ -176,14 +176,13 @@ export function AddBookSheet() {
     setAdded(undefined);
     flow.create(payload, cover);
   };
-  // No pencil for a copy of a book the library has, nor beside an EPUB's own
-  // cover.
+  // No pencil for a copy of a book the library has.
   const cardCover = (candidate: Candidate): CardCover =>
-    ebook?.coverUrl || selectedIdFor(candidate) !== null
+    selectedIdFor(candidate) !== null
       ? {}
       : {
           picked: coverChoice.pickedFor(candidate),
-          onChooseCover: () => coverChoice.choose(candidate),
+          onChooseCover: () => coverChoice.choose(candidate, ebook?.coverUrl),
         };
   const addToMatch = (
     match: BookMatch,

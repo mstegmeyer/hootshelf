@@ -100,7 +100,7 @@ export function EbookUpload({
   onStaged: (staged: Staged) => void;
   onNotRight: (candidate: Candidate) => void;
   onOpenBook: (bookId: string) => void;
-  /** The card's cover as chosen, for a file without one of its own. */
+  /** The card's cover as chosen. */
   cover: (candidate: Candidate) => CardCover;
   /** The add buttons for the book the file describes. */
   children: (candidate: Candidate) => ReactNode;

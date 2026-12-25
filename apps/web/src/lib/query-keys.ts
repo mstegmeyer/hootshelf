@@ -27,6 +27,12 @@ export const queryKeys = {
     detail: (id: string) => ["books", id] as const,
   },
 
+  covers: {
+    all: ["covers"] as const,
+    list: (isbns: string[], language: string | null) =>
+      ["covers", isbns, language] as const,
+  },
+
   audiobooks: {
     all: ["audiobooks"] as const,
     detail: (fileId: string) => ["audiobooks", "detail", fileId] as const,

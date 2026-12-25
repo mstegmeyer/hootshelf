@@ -24,21 +24,23 @@ import { YourReading } from "../reading/book-reading";
 import { BookAside } from "./book-aside";
 import { BookCover } from "./book-cover";
 import { CopiesAndFiles } from "./copies-and-files";
+import { CoverButton, CoverPicker, type PickedCover } from "./cover-picker";
 import { EditBookDialog } from "./edit-book-dialog";
 import { FormatIcon } from "./format-icon";
 import {
   type BookDetail,
   bookQuery,
   type Candidate,
-  lookUpCover,
+  chooseCover,
   refreshCatalogue,
+  uploadCover,
 } from "./queries";
 import { removableBook } from "./removal";
 import { RemoveBooksDialog } from "./remove-books-dialog";
 import { sectionTitle } from "./section-title";
 
 /** The dialog the book page shows. */
-type BookDialog = "edit" | "remove";
+type BookDialog = "cover" | "edit" | "remove";
 
 export function BookPage() {
   const { t } = useTranslation("books");
@@ -99,7 +101,11 @@ export function BookPage() {
       </nav>
 
       <div className="grid items-start gap-6 md:gap-8 xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[auto_auto_1fr] xl:gap-x-10">
-        <BookHeader book={book} onEdit={() => setDialog("edit")} />
+        <BookHeader
+          book={book}
+          onEdit={() => setDialog("edit")}
+          onChooseCover={() => setDialog("cover")}
+        />
         <div className="min-w-0 empty:hidden xl:col-start-1">
           <YourReading
             book={book}
@@ -121,6 +127,11 @@ export function BookPage() {
           </button>
         </div>
       </div>
+      <BookCoverPicker
+        book={book}
+        open={dialog === "cover"}
+        onOpenChange={dialogOpenChange("cover")}
+      />
       <EditBookDialog
         book={book}
         open={dialog === "edit"}
@@ -145,9 +156,11 @@ export function BookPage() {
 function BookHeader({
   book,
   onEdit,
+  onChooseCover,
 }: {
   book: BookDetail;
   onEdit: () => void;
+  onChooseCover: () => void;
 }) {
   const { t } = useTranslation(["books", "series"]);
   const format = useFormat();
@@ -172,16 +185,18 @@ function BookHeader({
   return (
     <div className="flex min-w-0 gap-4 md:flex-wrap md:gap-7 xl:col-start-1">
       <div className="flex w-[108px] shrink-0 flex-col items-center gap-0.5 md:w-[180px]">
-        <BookCover
-          id={book.id}
-          title={book.title}
-          authors={book.authors}
-          imageUrl={book.coverUrl}
-          size="page"
-        />
-        {!book.coverUrl && book.isbns.length > 0 && (
-          <CoverLookup bookId={book.id} />
-        )}
+        <CoverButton
+          onClick={onChooseCover}
+          badgeClassName="right-1.5 bottom-1.5 size-8 md:right-2 md:bottom-2 md:size-11"
+        >
+          <BookCover
+            id={book.id}
+            title={book.title}
+            authors={book.authors}
+            imageUrl={book.coverUrl}
+            size="page"
+          />
+        </CoverButton>
       </div>
       <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1 break-words pt-1 md:gap-2.5 md:pt-0">
         <h1 className="font-semibold font-serif text-2xl leading-[29px] [overflow-wrap:anywhere] md:text-[34px] md:leading-10">
@@ -310,37 +325,45 @@ function BookActions({
   );
 }
 
-function CoverLookup({ bookId }: { bookId: string }) {
-  const { t } = useTranslation(["books", "common"]);
+/** Choosing a cover here saves it at once. */
+function BookCoverPicker({
+  book,
+  open,
+  onOpenChange,
+}: {
+  book: BookDetail;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const queryClient = useQueryClient();
-  const lookUp = useMutation({
-    mutationFn: () => lookUpCover(bookId),
-    onSuccess: () => refreshCatalogue(queryClient),
+  const save = useMutation({
+    mutationFn: (cover: PickedCover) =>
+      "file" in cover
+        ? uploadCover(book.id, cover.file)
+        : chooseCover(book.id, cover.url),
+    onSuccess: async () => {
+      await refreshCatalogue(queryClient);
+      onOpenChange(false);
+    },
   });
-  const code = lookUp.error instanceof ApiError ? lookUp.error.code : null;
+
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => lookUp.mutate()}
-        disabled={lookUp.isPending}
-        className="h-11 cursor-pointer whitespace-nowrap font-semibold text-accent text-sm hover:text-accent-hover disabled:cursor-default disabled:opacity-60 md:h-[34px] md:px-2"
-      >
-        {t("page.lookUpCover")}
-      </button>
-      {lookUp.error && (
-        <p
-          role="status"
-          className="text-center text-[13px] text-ink-muted leading-[18px]"
-        >
-          {code === "cover_not_found"
-            ? t("page.coverNotFound")
-            : code === "metadata_unavailable"
-              ? t("lookup.unavailable")
-              : t("common:errors.generic")}
-        </p>
-      )}
-    </>
+    <CoverPicker
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        save.reset();
+      }}
+      isbns={book.isbns}
+      language={book.language}
+      currentCover={
+        book.thumbnailUrl ? { previewUrl: book.thumbnailUrl } : null
+      }
+      saved
+      pending={save.isPending}
+      error={save.error}
+      onUse={(cover) => cover && save.mutate(cover)}
+    />
   );
 }
 

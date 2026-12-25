@@ -10,6 +10,8 @@ export type PickedCover =
 
 export type CoverRequest = {
   candidate: Candidate;
+  /** The cover the book gets without a choice. */
+  suggested: { previewUrl: string | null; url: string | null };
   picked: PickedCover | undefined;
   onPick: (picked: PickedCover | undefined) => void;
 };
@@ -30,9 +32,13 @@ export function useCoverChoice() {
   }>();
   const pickedFor = (candidate: Candidate) =>
     choice?.candidate === candidate ? choice.picked : undefined;
-  const choose = (candidate: Candidate) => {
+  /** `fileCoverUrl` is the attached EPUB's own cover, no catalogue's. */
+  const choose = (candidate: Candidate, fileCoverUrl?: string | null) => {
     request = {
       candidate,
+      suggested: fileCoverUrl
+        ? { previewUrl: fileCoverUrl, url: null }
+        : { previewUrl: candidate.coverPreviewUrl, url: candidate.coverUrl },
       picked: pickedFor(candidate),
       onPick: (picked) => setChoice({ candidate, picked }),
     };

@@ -60,8 +60,31 @@ export const removeFile = (fileId: string, createdAt: number) =>
     }),
   );
 
-export const lookUpCover = (bookId: string) =>
-  unwrap(api.books[":id"].cover.lookup.$post({ param: { id: bookId } }));
+/** The server takes no more. */
+const maxCoverIsbns = 10;
+
+/** The covers to choose from for a book with these ISBNs. */
+export const coversQuery = (isbns: string[], language: string | null) =>
+  queryOptions({
+    queryKey: queryKeys.covers.list(isbns, language),
+    queryFn: () =>
+      unwrap(
+        api.metadata.covers.$get({
+          query: {
+            isbns: isbns.slice(0, maxCoverIsbns).join(","),
+            ...(language ? { language } : {}),
+          },
+        }),
+      ),
+  });
+
+export const chooseCover = (bookId: string, url: string) =>
+  unwrap(
+    api.books[":id"].cover.choose.$post({
+      param: { id: bookId },
+      json: { url },
+    }),
+  );
 
 export const updateFromCatalogue = (bookId: string) =>
   unwrap(api.books[":id"].lookup.$post({ param: { id: bookId } }));

@@ -12,6 +12,9 @@ import { toasts } from "../toast.ts";
 // The metadata stub answers with recorded catalogue data: 9780140328721 is
 // "Fantastic Mr. Fox", 9780547928227 "The Hobbit", 9783257229530 "Der Vorleser".
 
+/** The catalogues' recordings know covers of other editions for this ISBN. */
+const editionsIsbn = "9781409150541";
+
 async function openDialog(page: Page, search = "") {
   await page.goto(`/library?add=true${search}`);
   return page.getByRole("dialog", { name: "Add a book" });
@@ -153,14 +156,45 @@ test("a book only the DNB knows arrives with its cover", async ({ page }) => {
   await lookUp(dialog, dnbOnlyIsbn);
   await expect(dialog).toContainText("Der Teepalast");
   await expect(dialog).toContainText("Found on Deutsche Nationalbibliothek");
-  // The DNB's cover service does not answer browsers, so nothing is previewed.
-  await expect(dialog.locator("img")).toHaveCount(0);
+  // The DNB's cover service does not answer browsers: the server passes it on.
+  await expect(
+    dialog.locator('img[src^="/api/v1/metadata/cover"]'),
+  ).toBeVisible();
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
 
   const book = await bookWithIsbn(page, dnbOnlyIsbn);
   expect(book.sources).toEqual(["dnb"]);
   expect(book.coverUrl).not.toBeNull();
+});
+
+test("the cover chosen while adding is the added book's", async ({ page }) => {
+  await setupAdmin(page);
+  const dialog = await openDialog(page);
+  await lookUp(dialog, editionsIsbn);
+  await dialog.getByRole("button", { name: "Choose cover" }).click();
+  const picker = page.getByRole("dialog", { name: "Choose cover" });
+  const other = picker
+    .getByRole("region", { name: "Other editions" })
+    .getByRole("button")
+    .first();
+  const image = await other.locator("img").getAttribute("src");
+  await other.click();
+  await picker.getByRole("button", { name: "Use this cover" }).click();
+  await expect(picker).toBeHidden();
+  // The preview is the chosen one; the stub serves every cover alike.
+  await expect(
+    dialog.getByRole("button", { name: "Choose cover" }).locator("img"),
+  ).toHaveAttribute("src", image ?? "");
+  const request = page.waitForRequest(
+    (sent) => sent.method() === "POST" && sent.url().endsWith("/api/v1/books"),
+  );
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  expect((await request).postDataJSON().coverUrl).toBe(
+    image?.replace(/-M\.jpg$/, "-L.jpg"),
+  );
+  await expect(dialog).toBeHidden();
+  expect((await bookWithIsbn(page, editionsIsbn)).coverUrl).not.toBeNull();
 });
 
 test("adding and entering the next book twice", async ({ page }) => {

@@ -18,7 +18,7 @@ import {
   type BookFormValues,
   useBookErrorMessage,
 } from "./book-form";
-import { type BookDetail, refreshCatalogue, uploadCover } from "./queries";
+import { type BookDetail, refreshCatalogue } from "./queries";
 import { UpdateFromCatalogueDialog } from "./update-dialog";
 
 export function EditBookDialog({
@@ -36,11 +36,8 @@ export function EditBookDialog({
   const [confirmingReload, setConfirmingReload] = useState(false);
 
   const save = useMutation({
-    mutationFn: async (input: {
-      values: BookFormValues;
-      cover: File | null;
-    }) => {
-      const { series, seriesPosition, ...rest } = input.values;
+    mutationFn: async (values: BookFormValues) => {
+      const { series, seriesPosition, ...rest } = values;
       const seriesFields = await resolveSeriesPayload(
         queryClient,
         series,
@@ -55,7 +52,6 @@ export function EditBookDialog({
           },
         }),
       );
-      if (input.cover) await uploadCover(book.id, input.cover);
     },
     onSuccess: async () => {
       await refreshCatalogue(queryClient);
@@ -85,18 +81,14 @@ export function EditBookDialog({
             series: book.series ? { id: book.series.id } : null,
             seriesPosition: book.series?.position ?? null,
           }}
-          coverUrl={book.thumbnailUrl}
           withSortAs
           audiobookLength={audiobookOf(book)?.duration ?? undefined}
-          onSubmit={(values, cover) => {
+          onSubmit={(values) => {
             // Kept as shown, the key would still sort by the old author.
             const staleSortAs =
               values.authors[0] !== book.authors[0] &&
               values.sortAs === book.sortAs;
-            save.mutate({
-              values: staleSortAs ? { ...values, sortAs: "" } : values,
-              cover,
-            });
+            save.mutate(staleSortAs ? { ...values, sortAs: "" } : values);
           }}
         >
           <FormError>

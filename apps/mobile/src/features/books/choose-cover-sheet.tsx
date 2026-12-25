@@ -70,7 +70,7 @@ export function ChooseCoverSheet() {
     book?.isbns ?? (candidate?.isbn13 ? [candidate.isbn13] : [])
   ).slice(0, maxIsbns);
   const language = book?.language ?? candidate?.language ?? undefined;
-  const hasCurrent = Boolean(book?.coverUrl ?? candidate?.coverPreviewUrl);
+  const hasCurrent = Boolean(book?.coverUrl ?? request?.suggested.previewUrl);
 
   const [initial] = useState(() => {
     if (picked) return "file" in picked ? picked.file : picked.url;
@@ -97,7 +97,7 @@ export function ChooseCoverSheet() {
   const { yours, others } = coverOptions({
     items: covers.data?.items ?? [],
     hasCurrent,
-    currentUrl: candidate?.coverUrl ?? null,
+    currentUrl: request?.suggested.url ?? null,
     own,
     failed,
   });
@@ -202,7 +202,7 @@ export function ChooseCoverSheet() {
               ? option.item.previewUrl
               : option.kind === "own"
                 ? option.key
-                : candidate?.coverPreviewUrl
+                : request?.suggested.previewUrl
           }
           size="small"
           width={coverWidth}

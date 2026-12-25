@@ -22,7 +22,10 @@ export type CardCover = {
   onChooseCover?: () => void;
 };
 
-/** `fileCoverUrl`, the cover inside an uploaded EPUB, wins over the catalogue's. */
+/**
+ * `fileCoverUrl`, the cover inside an uploaded EPUB, wins over the catalogue's,
+ * and a chosen one over both.
+ */
 function Cover({
   candidate,
   fileCoverUrl,
@@ -44,7 +47,7 @@ function Cover({
       authors={candidate.authors}
       thumbnailUrl={null}
       coverUrl={fileCoverUrl}
-      previewUrl={fileCoverUrl ? null : preview}
+      previewUrl={fileCoverUrl && !picked ? null : preview}
       size="small"
       width={56}
     />
