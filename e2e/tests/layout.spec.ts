@@ -93,6 +93,29 @@ test("the user list shows full names in German", async ({ page }) => {
   );
 });
 
+test("a large household's names do not widen the Statistics page", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  for (const name of ["Ben", "Giulia", "Lucia", "Lea", "Sanne", "Theo"]) {
+    await createMember(page, {
+      name,
+      email: `${name.toLowerCase()}@example.com`,
+      password: "password123",
+    });
+  }
+  await page.goto("/statistics");
+  const household = page.getByRole("button", {
+    name: "Household",
+    exact: true,
+  });
+  await expect(household).toBeAttached();
+  await expectNoSidewaysScroll(page);
+
+  await household.click();
+  await expect(household).toHaveAttribute("aria-pressed", "true");
+});
+
 test.describe("at tablet width (768 px)", () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 
