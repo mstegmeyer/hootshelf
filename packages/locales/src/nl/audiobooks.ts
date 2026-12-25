@@ -70,6 +70,8 @@ export default {
     open: "Openen",
     startListening: "Beginnen met luisteren",
     justLooking: "Alleen even kijken",
+    askListening: "Luister je naar dit boek?",
+    yesListening: "Ja, ik luister ernaar",
     sleep: "Slaaptimer",
     sleepPill: "Slaaptimer",
     sleepOff: "Uit",

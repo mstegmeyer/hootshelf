@@ -70,6 +70,8 @@ export default {
     open: "Ouvrir",
     startListening: "Commencer l’écoute",
     justLooking: "Juste un coup d’œil",
+    askListening: "Écoutez-vous ce livre ?",
+    yesListening: "Oui, je l’écoute",
     sleep: "Minuteur de veille",
     sleepPill: "Minuteur",
     sleepOff: "Aucun",

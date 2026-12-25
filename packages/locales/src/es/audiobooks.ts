@@ -70,6 +70,8 @@ export default {
     open: "Abrir",
     startListening: "Empezar a escuchar",
     justLooking: "Solo echar un vistazo",
+    askListening: "¿Estás escuchando este libro?",
+    yesListening: "Sí, lo estoy escuchando",
     sleep: "Temporizador de apagado",
     sleepPill: "Temporizador",
     sleepOff: "Desactivado",
