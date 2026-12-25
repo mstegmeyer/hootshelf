@@ -1,9 +1,7 @@
-import { open } from "node:fs/promises";
 import { commonLanguages } from "@hootshelf/core";
 import { parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
 import { languageOf } from "../metadata/source.ts";
-import { audioMediaType } from "./read.ts";
 
 export type Tags = {
   title: string | null;
@@ -40,40 +38,12 @@ const toneIds = {
   asin: "----:com.pilabor.tone:AUDIBLE_ASIN",
 };
 
-/**
- * Whether an MP4 file ends inside one of its parts, as while it is still being
- * copied. Its tags may come first and be whole already.
- */
-async function isCutOff(file: string) {
-  const handle = await open(file);
-  try {
-    const { size } = await handle.stat();
-    const head = Buffer.alloc(16);
-    let at = 0;
-    while (at < size) {
-      const { bytesRead } = await handle.read(head, 0, 16, at);
-      if (bytesRead < 8) return true;
-      const short = head.readUInt32BE(0);
-      // 0 reaches to the end of the file, 1 has its size after the type.
-      if (short === 0) return false;
-      if (short === 1 && bytesRead < 16) return true;
-      const length = short === 1 ? Number(head.readBigUInt64BE(8)) : short;
-      if (length < 8) return true;
-      at += length;
-    }
-    return at > size;
-  } finally {
-    await handle.close();
-  }
-}
-
 /** Reads a file's tags only, so the length of some MP3s stays unknown. */
 export async function readTags(file: string): Promise<Tags> {
-  const metadata = await parseFile(file, { duration: false }).catch(() => null);
-  const isWhole =
-    metadata !== null &&
-    (audioMediaType(file) !== "audio/mp4" || !(await isCutOff(file)));
-  if (!isWhole) {
+  let metadata: Awaited<ReturnType<typeof parseFile>>;
+  try {
+    metadata = await parseFile(file, { duration: false });
+  } catch {
     throw new ApiError(400, "unreadable_file", "The file could not be read");
   }
   const { common, format, native } = metadata;
