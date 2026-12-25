@@ -29,13 +29,11 @@ export default {
     marked: "“{{title}}” abbandonato",
   },
   review: {
-    title: "Valuta “{{title}}”",
+    title: "Valutazione, nota e date",
     rating: "La tua valutazione",
     stars: "{{rating}} su 5 stelle",
     clearRating: "Rimuovi valutazione",
     note: "Nota",
-    addNote: "Aggiungi una nota",
-    editNote: "Modifica nota",
     noteAndDates: "Nota e date",
     dateUnknown: "Data sconosciuta",
     visible:
@@ -47,6 +45,7 @@ export default {
     notSet: "Non impostato",
     status: "Stato di lettura",
     clear: "Rimuovi stato",
+    more: "Altre opzioni per il tuo stato di lettura",
     clearTitle: "Rimuovere il tuo stato di lettura?",
     clearText: "Verranno rimossi:",
     clearStatus: "Il tuo stato “{{status}}”",
@@ -61,7 +60,6 @@ export default {
     finishedOn: "Finito: {{date}}",
     finishedUndated: "Finito, data sconosciuta",
     startedEndUnknown: "Iniziato: {{date}}, data di fine sconosciuta",
-    changeDate: "Cambia data",
     notFinished: "Non ancora finito",
     notFinishedTitle: "Non l’hai ancora finito?",
     notFinishedText:

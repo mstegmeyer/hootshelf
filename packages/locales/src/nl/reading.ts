@@ -28,13 +28,11 @@ export default {
     marked: "Gestopt met “{{title}}”",
   },
   review: {
-    title: "“{{title}}” beoordelen",
+    title: "Beoordeling, notitie en datums",
     rating: "Jouw beoordeling",
     stars: "{{rating}} van 5 sterren",
     clearRating: "Beoordeling wissen",
     note: "Notitie",
-    addNote: "Notitie toevoegen",
-    editNote: "Notitie bewerken",
     noteAndDates: "Notitie en datums",
     dateUnknown: "Datum onbekend",
     visible:
@@ -46,6 +44,7 @@ export default {
     notSet: "Niet ingesteld",
     status: "Leesstatus",
     clear: "Status wissen",
+    more: "Meer over je leesstatus",
     clearTitle: "Je leesstatus wissen?",
     clearText: "Dit wordt verwijderd:",
     clearStatus: "Je status “{{status}}”",
@@ -60,7 +59,6 @@ export default {
     finishedOn: "Uitgelezen op {{date}}",
     finishedUndated: "Uitgelezen, datum onbekend",
     startedEndUnknown: "Begonnen op {{date}}, einddatum onbekend",
-    changeDate: "Datum wijzigen",
     notFinished: "Nog niet uit",
     notFinishedTitle: "Nog niet uit?",
     notFinishedText:
