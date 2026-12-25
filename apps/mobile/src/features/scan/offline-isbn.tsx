@@ -14,6 +14,7 @@ import { AlertText } from "../shell/announce.tsx";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { toDestination } from "./destination.ts";
+import { type CardParts, stackedCard } from "./scanner-sheet.tsx";
 
 /** A scanned book the phone's copy knows, with where its copies are. */
 export function KnownOffline({ bookId }: { bookId: string }) {
@@ -35,12 +36,14 @@ export function KeepForLater({
   flow,
   keepLabel,
   onDone,
+  layout = stackedCard,
   children,
 }: {
   isbn13: string;
   flow: AddBookFlow;
   keepLabel: string;
   onDone: () => void;
+  layout?: (parts: CardParts) => ReactNode;
   /** The other actions, under the keep button. */
   children?: ReactNode;
 }) {
@@ -58,20 +61,26 @@ export function KeepForLater({
     onDone();
   };
 
-  return (
-    <>
-      <View style={styles.problem}>
-        <Text style={styles.isbn}>{t("offline.isbn", { isbn: isbn13 })}</Text>
-        <AlertText style={styles.text}>{t("offline.unknown")}</AlertText>
-      </View>
-      <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
-      <RefusalText
-        message={flow.personMissing ? t("books:add.choosePerson") : null}
-      />
-      <PrimaryButton label={keepLabel} onPress={keep} />
-      {children}
-    </>
-  );
+  return layout({
+    body: (
+      <>
+        <View style={styles.problem}>
+          <Text style={styles.isbn}>{t("offline.isbn", { isbn: isbn13 })}</Text>
+          <AlertText style={styles.text}>{t("offline.unknown")}</AlertText>
+        </View>
+        <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
+      </>
+    ),
+    submit: (
+      <>
+        <RefusalText
+          message={flow.personMissing ? t("books:add.choosePerson") : null}
+        />
+        <PrimaryButton label={keepLabel} onPress={keep} />
+      </>
+    ),
+    actions: children,
+  });
 }
 
 const themedStyles = themed((colors) =>
