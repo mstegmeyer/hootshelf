@@ -68,8 +68,9 @@ export default {
     missingAdmin:
       "Faltan los archivos de este audiolibro en el servidor. Vuelve a añadir el audiolibro desde la página del libro.",
     open: "Abrir",
-    startListening: "Empezar a escuchar",
     justLooking: "Solo echar un vistazo",
+    askListening: "¿Estás escuchando este libro?",
+    yesTrack: "Sí, registrar progreso",
     sleep: "Temporizador de apagado",
     sleepPill: "Temporizador",
     sleepOff: "Desactivado",

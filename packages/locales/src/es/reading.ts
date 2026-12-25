@@ -199,7 +199,6 @@ export default {
     empty: "Ningún libro terminado en {{year}}.",
     emptyUndated: "Ningún libro terminado sin fecha.",
   },
-  notLogging: "No se registra nada",
   abandoned: {
     title: "Abandonados",
     book: "Libro",

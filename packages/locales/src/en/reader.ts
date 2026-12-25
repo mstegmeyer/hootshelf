@@ -38,6 +38,8 @@ const reader = {
   startReading: "Start reading",
   readAgain: "Read again",
   justLooking: "Just looking",
+  askReading: "Are you reading this book?",
+  yesTrack: "Yes, track progress",
   more: "More",
   finishBook: "Finish book",
   back: "Back",

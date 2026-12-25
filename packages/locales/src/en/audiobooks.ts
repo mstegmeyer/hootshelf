@@ -66,8 +66,9 @@ const audiobooks = {
     missingAdmin:
       "The files of this audiobook are missing on the server. Add the audiobook again from its book page.",
     open: "Open",
-    startListening: "Start listening",
     justLooking: "Just looking",
+    askListening: "Are you listening to this book?",
+    yesTrack: "Yes, track progress",
     sleep: "Sleep timer",
     sleepPill: "Sleep timer",
     sleepOff: "Off",

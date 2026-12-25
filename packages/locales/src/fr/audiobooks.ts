@@ -68,8 +68,9 @@ export default {
     missingAdmin:
       "Les fichiers de ce livre audio sont absents du serveur. Ajoutez à nouveau le livre audio depuis la page du livre.",
     open: "Ouvrir",
-    startListening: "Commencer l’écoute",
     justLooking: "Juste un coup d’œil",
+    askListening: "Écoutez-vous ce livre ?",
+    yesTrack: "Oui, suivre ma progression",
     sleep: "Minuteur de veille",
     sleepPill: "Minuteur",
     sleepOff: "Aucun",

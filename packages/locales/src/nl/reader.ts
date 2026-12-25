@@ -40,6 +40,8 @@ export default {
   startReading: "Beginnen met lezen",
   readAgain: "Opnieuw lezen",
   justLooking: "Alleen even kijken",
+  askReading: "Lees je dit boek?",
+  yesTrack: "Ja, voortgang bijhouden",
   more: "Meer",
   finishBook: "Ik heb het uit",
   back: "Terug",

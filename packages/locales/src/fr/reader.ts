@@ -41,6 +41,8 @@ export default {
   startReading: "Commencer la lecture",
   readAgain: "Relire",
   justLooking: "Juste un coup d’œil",
+  askReading: "Lisez-vous ce livre ?",
+  yesTrack: "Oui, suivre ma progression",
   more: "Plus",
   finishBook: "Terminer le livre",
   back: "Retour",

@@ -62,13 +62,13 @@ test("reading an EPUB in the browser, turning pages with arrow keys, and reopeni
   await page.goto(`/books/${book.id}`);
   await page.getByRole("button", { name: "Read" }).first().click();
 
-  // It opens at once, saying that nothing is logged yet.
+  // It opens at once, asking whether the book is being read.
   await expect(page).toHaveURL(new RegExp(`/read/${fileId}`));
-  const notLogging = page.getByText("Nothing is being logged");
-  await expect(notLogging).toBeVisible();
+  const question = page.getByText("Are you reading this book?");
+  await expect(question).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await page.getByRole("button", { name: "Start reading" }).click();
-  await expect(notLogging).toBeHidden();
+  await page.getByRole("button", { name: "Yes, track progress" }).click();
+  await expect(question).toBeHidden();
   // Full-screen: no app navigation sidebar.
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
   await expect(
@@ -218,21 +218,21 @@ test("a reload the moment the place is being saved keeps it", async ({
   await expect(progress).toHaveText(reached ?? "");
 });
 
-test("the start bar comes back until it is closed", async ({ page }) => {
+test("the question comes back until it is answered", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Emma", copy: {} });
   const added = await addFile(page, book.id, multiChapterEpub("Emma"));
   await page.goto(`/read/${added.files[0]?.id}`);
-  const notLogging = page.getByText("Nothing is being logged");
-  await expect(notLogging).toBeVisible();
+  const question = page.getByText("Are you reading this book?");
+  await expect(question).toBeVisible();
 
   await page.reload();
   await page.getByRole("button", { name: "Just looking" }).click();
-  await expect(notLogging).toBeHidden();
+  await expect(question).toBeHidden();
 
   await page.reload();
   await expect(page.getByTestId("reader-progress")).toBeVisible();
-  await expect(notLogging).toBeHidden();
+  await expect(question).toBeHidden();
 });
 
 test("a finished book opens quietly at its place", async ({ page }) => {
@@ -245,7 +245,7 @@ test("a finished book opens quietly at its place", async ({ page }) => {
   await expect(page.getByTestId("reader-progress")).toHaveText(
     /^Page [6-9]\d of 100$/,
   );
-  await expect(page.getByText("Nothing is being logged")).toBeHidden();
+  await expect(page.getByText("Are you reading this book?")).toBeHidden();
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 

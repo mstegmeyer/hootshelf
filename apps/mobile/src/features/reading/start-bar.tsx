@@ -1,14 +1,5 @@
 import { toIsoDate } from "@hootshelf/core";
-import { useTranslation } from "react-i18next";
-import {
-  Alert,
-  Pressable,
-  type StyleProp,
-  StyleSheet,
-  Text,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { setReadingStatus } from "../../data/queue.ts";
 import {
   answerJustLooking,
@@ -16,8 +7,9 @@ import {
 } from "../../data/reader-question.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { ReaderButton } from "../reader/controls.tsx";
+import { Glass } from "../reader/controls.tsx";
 import { useSession } from "../session/session.ts";
+import { readableColumn } from "../shell/layout.ts";
 import type { Palette } from "../shell/palette.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useReadingRefusal } from "./refusal.ts";
@@ -38,7 +30,7 @@ export function useStartReadThrough() {
   };
 }
 
-/** Whether the start bar shows for a book, and what closing it does. */
+/** Whether the start bar shows for a book, and how to answer it with no. */
 export function useStartOffer(bookId: string) {
   const userId = useSession().user?.id ?? "";
   const shown = useLocalData((db) => offersToStart(db, userId, bookId));
@@ -48,72 +40,78 @@ export function useStartOffer(bookId: string) {
   };
 }
 
-/** Says that a book opened without a read-through logs nothing, and offers to start one. */
+/** Asks whether a book opened without a read-through is being read, which would start one. */
 export function StartBar({
-  label,
+  question,
+  confirmLabel,
   dismissLabel,
   palette,
   onStart,
   onDismiss,
-  style,
 }: {
-  label: string;
-  /** Closing the bar is remembered as "Just looking". */
+  question: string;
+  confirmLabel: string;
+  /** This answer is remembered. */
   dismissLabel: string;
   palette: Palette;
   onStart(): void;
   onDismiss(): void;
-  style?: StyleProp<ViewStyle>;
 }) {
-  const { t } = useTranslation("reading");
   return (
-    <View style={[styles.bar, style]}>
-      <Text style={[styles.text, { color: palette.ink }]}>
-        {t("notLogging")}
-      </Text>
-      <View style={styles.actions}>
+    <Glass palette={palette} style={[styles.card, readableColumn]}>
+      <Text style={[styles.question, { color: palette.ink }]}>{question}</Text>
+      <View style={styles.answers}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onDismiss}
+          style={({ pressed }) => [
+            styles.answer,
+            styles.quiet,
+            { borderColor: palette.line },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.answerText, { color: palette.ink }]}>
+            {dismissLabel}
+          </Text>
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={onStart}
           style={({ pressed }) => [
-            styles.start,
+            styles.answer,
             { backgroundColor: palette.accent },
             pressed && styles.pressed,
           ]}
         >
-          <Text style={[styles.startText, { color: palette.page }]}>
-            {label}
+          <Text style={[styles.answerText, { color: palette.page }]}>
+            {confirmLabel}
           </Text>
         </Pressable>
-        <ReaderButton
-          label={dismissLabel}
-          palette={palette}
-          symbol="xmark"
-          onPress={onDismiss}
-        />
       </View>
-    </View>
+    </Glass>
   );
 }
 
 const styles = StyleSheet.create({
-  // The button and the close button go below the text where one row is too narrow.
-  bar: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    columnGap: 12,
+  card: { borderRadius: 18, padding: 12, gap: 10 },
+  question: {
+    fontSize: 17,
+    fontWeight: "600",
+    textAlign: "center",
   },
-  text: { flexGrow: 1, flexShrink: 1, fontSize: 15, lineHeight: 20 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 4 },
-  start: {
-    minHeight: 36,
-    borderRadius: 18,
-    paddingHorizontal: 16,
+  answers: { flexDirection: "row", gap: 8 },
+  // The longer answer gets the wider button, so that neither wraps while both fit.
+  answer: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minHeight: 44,
+    borderRadius: 22,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     justifyContent: "center",
   },
-  startText: { fontSize: 15, fontWeight: "600" },
+  quiet: { borderWidth: 1 },
+  answerText: { fontSize: 15, fontWeight: "600", textAlign: "center" },
   pressed: { opacity: 0.5 },
 });
