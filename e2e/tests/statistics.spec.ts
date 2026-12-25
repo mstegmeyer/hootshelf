@@ -87,6 +87,9 @@ test("statistics for a member and the household", async ({
 
 test("time listened shows once there is some", async ({ page }) => {
   await setupAdmin(page);
+  // The entries share a day: dated a day later, a time short of page 40
+  // counts nothing.
+  const day = today();
   const book = await createBook(page, {
     title: "Dune",
     pageCount: 100,
@@ -94,7 +97,7 @@ test("time listened shows once there is some", async ({ page }) => {
     copy: {},
   });
   await setStatus(page.request, book.id, "reading");
-  await addProgress(page.request, book.id, today(), 40);
+  await addProgress(page.request, book.id, day, 40);
 
   await page.goto("/statistics");
   await expect(tile(page, "Pages read", "40")).toBeVisible();
@@ -106,14 +109,14 @@ test("time listened shows once there is some", async ({ page }) => {
   ).toHaveCount(0);
 
   // Seconds show in the tile, but a chart of nothing but zeros stays away.
-  await addTimeProgress(page.request, book.id, today(), 8_000);
+  await addTimeProgress(page.request, book.id, day, 8_000);
   await page.reload();
   await expect(tile(page, "Time listened", "0 min")).toBeVisible();
   await expect(
     page.getByRole("region", { name: /listened per month/ }),
   ).toHaveCount(0);
 
-  await addTimeProgress(page.request, book.id, today(), 1_800_000);
+  await addTimeProgress(page.request, book.id, day, 1_800_000);
   await page.reload();
   await expect(tile(page, "Time listened", "30 min")).toBeVisible();
   await expect(
@@ -123,7 +126,7 @@ test("time listened shows once there is some", async ({ page }) => {
     page.getByRole("region", { name: "Hours listened per month" }),
   ).toHaveCount(0);
 
-  await addTimeProgress(page.request, book.id, today(), 10_800_000);
+  await addTimeProgress(page.request, book.id, day, 10_800_000);
   await page.reload();
   await expect(tile(page, "Time listened", "3 h 0 min")).toBeVisible();
   await expect(
