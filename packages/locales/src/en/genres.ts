@@ -1,6 +1,5 @@
 const genres = {
   title: "Genres",
-  subtitle: "A rough classification of the household's books",
   add: "Add genre",
   addTitle: "Add a genre",
   addSubmit: "Add",

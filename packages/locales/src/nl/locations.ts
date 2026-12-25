@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Locaties",
-  subtitle: "Plekken, kamers en planken, met zo veel niveaus als je nodig hebt",
   add: "Locatie toevoegen",
   addTitle: "Locatie toevoegen",
   addInside: "Locatie hierin toevoegen",

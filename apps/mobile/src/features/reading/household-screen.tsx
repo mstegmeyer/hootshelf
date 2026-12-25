@@ -142,8 +142,6 @@ function Activity() {
 
   return (
     <>
-      <Text style={styles.subtitle}>{t("household.subtitle")}</Text>
-
       {readingNow.length > 0 && (
         <Section title={t("household.readingNow")}>
           <ScrollView
@@ -401,11 +399,6 @@ const themedStyles = themed((colors) =>
       paddingTop: 8,
       paddingBottom: 32,
       gap: 20,
-    },
-    subtitle: {
-      fontSize: 14,
-      lineHeight: 20,
-      color: colors.inkMuted,
     },
     nowRow: {
       gap: 10,

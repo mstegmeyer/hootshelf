@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Emplacements",
-  subtitle: "Lieux, pièces et étagères, avec autant de niveaux que nécessaire",
   add: "Ajouter un emplacement",
   addTitle: "Ajouter un emplacement",
   addInside: "Ajouter à l’intérieur",

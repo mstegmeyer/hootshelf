@@ -64,7 +64,6 @@ export function LocationsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        <Text style={styles.subtitle}>{t("subtitle")}</Text>
         {locations.length === 0 ? (
           <NoneBox text={t("empty")} />
         ) : (
@@ -270,7 +269,6 @@ function useLocationMenu(locations: LocationNode[], checks: OpenChecks) {
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
-    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     row: {
       flexDirection: "row",
       alignItems: "center",

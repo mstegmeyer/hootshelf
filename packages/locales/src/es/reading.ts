@@ -78,7 +78,6 @@ export default {
   },
   household: {
     title: "Hogar",
-    subtitle: "Lo que se lee y se ha leído en el hogar",
     readOn: "Leído, terminado en {{month}}",
     readingSince: "Leyendo desde el {{date}}",
     readingNow: "Leyendo ahora",

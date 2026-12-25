@@ -74,7 +74,6 @@ const reading = {
   },
   household: {
     title: "Household",
-    subtitle: "What everyone in the household has been reading",
     readOn: "Read, finished {{month}}",
     readingSince: "Reading since {{date}}",
     readingNow: "Reading now",

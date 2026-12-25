@@ -2,8 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Ubicaciones",
-  subtitle:
-    "Lugares, habitaciones y estantes, con tantos niveles como necesites",
   add: "Añadir ubicación",
   addTitle: "Añadir una ubicación",
   addInside: "Añadir una ubicación dentro",

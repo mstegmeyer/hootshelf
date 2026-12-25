@@ -57,7 +57,6 @@ export function GenresScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        <Text style={styles.subtitle}>{t("subtitle")}</Text>
         {genres.length === 0 ? (
           <NoneBox text={t("empty")} />
         ) : (
@@ -159,7 +158,6 @@ function useGenreMenu() {
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
-    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     row: {
       flexDirection: "row",
       alignItems: "center",

@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Account",
-  subtitle: "Je naam, je taal en je wachtwoord",
   serverTitle: "Server",
   serverIntro:
     "Pas het adres aan als je server naar een andere host of poort is verhuisd. Log uit om een andere server te gebruiken.",

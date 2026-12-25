@@ -1,6 +1,5 @@
 const account = {
   title: "Account",
-  subtitle: "Your name, language and password",
   serverTitle: "Server",
   serverIntro:
     "Update the address if your server moved to a different host or port. To use a different server, sign out.",

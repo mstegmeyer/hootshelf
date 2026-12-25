@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Benutzer",
-  subtitle: "Alle im Haushalt, die sich anmelden können",
   add: "Benutzer hinzufügen",
   addTitle: "Benutzer hinzufügen",
   addSubmit: "Hinzufügen",

@@ -1,6 +1,5 @@
 const users = {
   title: "Users",
-  subtitle: "Everyone in the household who can sign in",
   add: "Add user",
   addTitle: "Add a user",
   addSubmit: "Add user",
