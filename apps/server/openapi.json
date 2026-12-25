@@ -2406,6 +2406,51 @@
         ],
         "type": "object"
       },
+      "MonthlyRead": {
+        "properties": {
+          "amount": {
+            "description": "Pages, or milliseconds listened, in the month",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "book": {
+            "properties": {
+              "authors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "thumbnailUrl": {
+                "nullable": true,
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "title", "authors", "thumbnailUrl"],
+            "type": "object"
+          },
+          "user": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "type": "object"
+          }
+        },
+        "required": ["user", "book", "amount"],
+        "type": "object"
+      },
       "MyReading": {
         "properties": {
           "current": {
@@ -3365,6 +3410,49 @@
           }
         },
         "required": ["hash"],
+        "type": "object"
+      },
+      "UndatedRead": {
+        "properties": {
+          "book": {
+            "properties": {
+              "authors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "thumbnailUrl": {
+                "nullable": true,
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "title", "authors", "thumbnailUrl"],
+            "type": "object"
+          },
+          "readingId": {
+            "type": "string"
+          },
+          "user": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "type": "object"
+          }
+        },
+        "required": ["readingId", "user", "book"],
         "type": "object"
       },
       "Upload": {
@@ -14212,7 +14300,7 @@
     },
     "/api/v1/statistics/finished": {
       "get": {
-        "description": "The finished reads behind one month of `booksPerMonth`, newest `endedOn` first. Of one user, or of the whole household when `userId` is missing; there a book read by two people is listed once per reader.",
+        "description": "The finished reads behind one bar of `booksPerMonth`, `booksPerYear` or `byGenre`, newest `endedOn` first. Of one user, or of the whole household when `userId` is missing; there a book read by two people is listed once per reader.",
         "parameters": [
           {
             "in": "query",
@@ -14234,15 +14322,25 @@
             }
           },
           {
-            "description": "1 (January) to 12 (December)",
+            "description": "1 (January) to 12 (December); the whole year when missing",
             "in": "query",
             "name": "month",
-            "required": true,
+            "required": false,
             "schema": {
-              "description": "1 (January) to 12 (December)",
+              "description": "1 (January) to 12 (December); the whole year when missing",
               "maximum": 12,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Only books of this genre; `none` for those without one",
+            "in": "query",
+            "name": "genreId",
+            "required": false,
+            "schema": {
+              "description": "Only books of this genre; `none` for those without one",
+              "type": "string"
             }
           }
         ],
@@ -14317,7 +14415,95 @@
             "description": "Conflict"
           }
         },
-        "summary": "Books finished in a month",
+        "summary": "Books finished in a year or month",
+        "tags": ["Statistics"]
+      }
+    },
+    "/api/v1/statistics/finished/undated": {
+      "get": {
+        "description": "The finished reads that `undated` counts, by title. Of one user, or of the whole household when `userId` is missing.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "userId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/UndatedRead"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The finished reads"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Books finished without a date",
         "tags": ["Statistics"]
       }
     },
@@ -14669,6 +14855,126 @@
           }
         },
         "summary": "Household members",
+        "tags": ["Statistics"]
+      }
+    },
+    "/api/v1/statistics/read": {
+      "get": {
+        "description": "The books behind one month of `pagesPerMonth` or `timePerMonth`, finished or not, each with its part of it, most first. Of one user, or of the whole household when `userId` is missing; there a book is listed once per reader.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "userId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 0,
+              "nullable": true,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "1 (January) to 12 (December)",
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "1 (January) to 12 (December)",
+              "maximum": 12,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unit",
+            "required": true,
+            "schema": {
+              "enum": ["pages", "time"],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/MonthlyRead"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The books"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Books read or listened to in a month",
         "tags": ["Statistics"]
       }
     },

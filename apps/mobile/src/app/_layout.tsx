@@ -236,7 +236,7 @@ export default function RootLayout() {
             <Stack.Screen name="move-copy" options={changeSheet} />
             <Stack.Screen name="start-date" options={changeSheet} />
             <Stack.Screen
-              name="statistics-finished"
+              name="statistics-books"
               options={{
                 ...readerSheet,
                 contentStyle: surface,

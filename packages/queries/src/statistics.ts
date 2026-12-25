@@ -4,7 +4,16 @@ import {
   goalProgress,
   shareOf,
 } from "@hootshelf/core";
-import { and, asc, desc, eq, like, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  like,
+  type SQL,
+} from "drizzle-orm";
 import type { Database, TableWith } from "./tables.ts";
 
 /** What the server and the phone each bring: their tables, and what differs between them. */
@@ -77,7 +86,7 @@ export function listMembers(db: Database, { person }: StatisticsSource) {
 type Unit = "pages" | "time";
 
 /**
- * What was read or listened to per date. Each progress entry counts its
+ * What was read or listened to per date and read-through. Each progress entry counts its
  * stretch in its own unit, from where the previous entry of the same
  * read-through left off (the first from the start); a dated finished read
  * without entries counts the whole book on the finish date, in pages when the
@@ -101,7 +110,12 @@ function reachedByDate(
     audiobookOnly: boolean;
   }[],
 ) {
-  const reached: { date: string; unit: Unit; n: number }[] = [];
+  const reached: {
+    readingId: string;
+    date: string;
+    unit: Unit;
+    n: number;
+  }[] = [];
   const withShare = entries
     .map((entry) => ({ entry, share: shareOf(entry, entry) }))
     .filter(
@@ -125,6 +139,7 @@ function reachedByDate(
         : (["time", entry.duration, entry.time] as const);
     const done = Math.min(value ?? 0, total ?? 0);
     reached.push({
+      readingId: entry.readingId,
       date: entry.date,
       unit,
       n: Math.max(0, done - Math.round(from * (total ?? 0))),
@@ -135,15 +150,28 @@ function reachedByDate(
   for (const read of reads) {
     if (!read.endedOn || withEntries.has(read.id)) continue;
     if (read.pageCount && !(read.audiobookOnly && read.duration)) {
-      reached.push({ date: read.endedOn, unit: "pages", n: read.pageCount });
+      reached.push({
+        readingId: read.id,
+        date: read.endedOn,
+        unit: "pages",
+        n: read.pageCount,
+      });
     } else if (read.duration) {
-      reached.push({ date: read.endedOn, unit: "time", n: read.duration });
+      reached.push({
+        readingId: read.id,
+        date: read.endedOn,
+        unit: "time",
+        n: read.duration,
+      });
     }
   }
   return reached;
 }
 
 const yearOf = (date: string) => Number(date.slice(0, 4));
+/** How the days of a year, or of its month from 1 to 12, begin. */
+const datePrefix = (year: number, month?: number) =>
+  `${String(year).padStart(4, "0")}-${month === undefined ? "" : `${String(month).padStart(2, "0")}-`}`;
 const monthOf = (date: string) => Number(date.slice(5, 7)) - 1;
 
 function perMonth(values: { date: string; n: number }[], year: number) {
@@ -183,22 +211,68 @@ function isMember(db: Database, { person }: StatisticsSource, userId: string) {
     .get();
 }
 
-/**
- * The read-throughs behind one bar of `booksPerMonth`: finished, with `endedOn`
- * in `year` and `month` (1 to 12), of one user or of the whole household when
- * `userId` is missing (a book read by two people is there once per reader);
- * null for an unknown user. Newest `endedOn` first.
- */
-export function finishedInMonth(
+/** The finished read-throughs of one user or the household, with what the figures need. */
+function finishedBooks(
   db: Database,
   source: StatisticsSource,
   userId: string | undefined,
-  year: number,
-  month: number,
 ) {
-  if (userId && !isMember(db, source, userId)) return null;
+  const { book, genre, reading } = source;
+  return db
+    .select({
+      id: reading.id,
+      userId: reading.userId,
+      endedOn: reading.endedOn,
+      rating: reading.rating,
+      pageCount: book.pageCount,
+      duration: book.duration,
+      audiobookOnly: source.audiobookOnly.mapWith(Boolean),
+      inLibrary: source.owned.mapWith(Boolean),
+      genre: { id: genre.id, key: genre.key, name: genre.name },
+    })
+    .from(reading)
+    .innerJoin(book, eq(book.id, reading.bookId))
+    .leftJoin(genre, eq(genre.id, book.genreId))
+    .where(
+      and(
+        userId ? eq(reading.userId, userId) : undefined,
+        eq(reading.status, "read"),
+      ),
+    )
+    .all();
+}
+
+/** The progress entries of one user or the household. */
+function progressEntries(
+  db: Database,
+  source: StatisticsSource,
+  userId: string | undefined,
+) {
+  const { book, reading, readingProgress } = source;
+  return db
+    .select({
+      readingId: readingProgress.readingId,
+      userId: reading.userId,
+      date: readingProgress.date,
+      page: readingProgress.page,
+      time: readingProgress.time,
+      pageCount: book.pageCount,
+      duration: book.duration,
+    })
+    .from(readingProgress)
+    .innerJoin(reading, eq(reading.id, readingProgress.readingId))
+    .innerJoin(book, eq(book.id, reading.bookId))
+    .where(userId ? eq(reading.userId, userId) : undefined)
+    .all();
+}
+
+/** Finished reads as the lists show them: whose, and of which book. */
+function finishedReads(
+  db: Database,
+  source: StatisticsSource,
+  ...conditions: (SQL | undefined)[]
+) {
   const { person, book, reading } = source;
-  const prefix = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-`;
   return db
     .select({
       readingId: reading.id,
@@ -213,26 +287,146 @@ export function finishedInMonth(
     .from(reading)
     .innerJoin(book, eq(book.id, reading.bookId))
     .innerJoin(person, eq(person.id, reading.userId))
-    .where(
-      and(
-        userId ? eq(reading.userId, userId) : undefined,
-        eq(reading.status, "read"),
-        like(reading.endedOn, `${prefix}%`),
-      ),
-    )
+    .where(and(eq(reading.status, "read"), ...conditions))
     .orderBy(desc(reading.endedOn), asc(book.title), asc(reading.id))
     .all()
     .map((row) => ({
       readingId: row.readingId,
       user: { id: row.userId, name: row.userName },
-      book: {
-        id: row.bookId,
-        title: row.title,
-        authors: row.authors,
-        thumbnailUrl: source.thumbnailUrl(row.bookId, row.coverPath),
-      },
-      endedOn: row.endedOn ?? "",
+      book: listedBook(source, row),
+      endedOn: row.endedOn,
     }));
+}
+
+const listedBook = (
+  source: StatisticsSource,
+  row: {
+    bookId: string;
+    title: string;
+    authors: string[];
+    coverPath: string | null;
+  },
+) => ({
+  id: row.bookId,
+  title: row.title,
+  authors: row.authors,
+  thumbnailUrl: source.thumbnailUrl(row.bookId, row.coverPath),
+});
+
+/** What `finishedIn` takes as `genreId` for the books without a genre. */
+export const noGenre = "none";
+
+/**
+ * The read-throughs behind one bar of `booksPerMonth`, `booksPerYear` or
+ * `byGenre`: finished, with `endedOn` in `year`, and in `month` (1 to 12) and
+ * of a book of `genreId` where these are given, of one user or of the whole
+ * household when `userId` is missing (a book read by two people is there once
+ * per reader); null for an unknown user. Newest `endedOn` first.
+ */
+export function finishedIn(
+  db: Database,
+  source: StatisticsSource,
+  {
+    userId,
+    year,
+    month,
+    genreId,
+  }: { userId?: string; year: number; month?: number; genreId?: string },
+) {
+  if (userId && !isMember(db, source, userId)) return null;
+  const { book, reading } = source;
+  return finishedReads(
+    db,
+    source,
+    userId ? eq(reading.userId, userId) : undefined,
+    like(reading.endedOn, `${datePrefix(year, month)}%`),
+    genreId === undefined
+      ? undefined
+      : genreId === noGenre
+        ? isNull(book.genreId)
+        : eq(book.genreId, genreId),
+  ).map((read) => ({ ...read, endedOn: read.endedOn ?? "" }));
+}
+
+/** The read-throughs that `undated` counts, by title; null for an unknown user. */
+export function finishedUndated(
+  db: Database,
+  source: StatisticsSource,
+  userId: string | undefined,
+) {
+  if (userId && !isMember(db, source, userId)) return null;
+  const { reading } = source;
+  return finishedReads(
+    db,
+    source,
+    userId ? eq(reading.userId, userId) : undefined,
+    isNull(reading.endedOn),
+  ).map(({ readingId, user, book }) => ({ readingId, user, book }));
+}
+
+/**
+ * The books behind one bar of `pagesPerMonth` or `timePerMonth`, finished or
+ * not, each with its part of the bar in pages or milliseconds, most first; in
+ * the household once per reader. Null for an unknown user.
+ */
+export function readInMonth(
+  db: Database,
+  source: StatisticsSource,
+  {
+    userId,
+    year,
+    month,
+    unit,
+  }: { userId?: string; year: number; month: number; unit: Unit },
+) {
+  if (userId && !isMember(db, source, userId)) return null;
+  const { person, book, reading } = source;
+  const prefix = datePrefix(year, month);
+  const amounts = new Map<string, number>();
+  for (const day of reachedByDate(
+    progressEntries(db, source, userId),
+    finishedBooks(db, source, userId),
+  )) {
+    if (day.unit !== unit || !day.date.startsWith(prefix)) continue;
+    amounts.set(day.readingId, (amounts.get(day.readingId) ?? 0) + day.n);
+  }
+  const rows = db
+    .select({
+      readingId: reading.id,
+      userId: person.id,
+      userName: person.name,
+      bookId: book.id,
+      title: book.title,
+      authors: book.authors,
+      coverPath: book.coverPath,
+    })
+    .from(reading)
+    .innerJoin(book, eq(book.id, reading.bookId))
+    .innerJoin(person, eq(person.id, reading.userId))
+    .where(inArray(reading.id, [...amounts.keys()]))
+    .orderBy(asc(book.title), asc(book.id), asc(person.id))
+    .all();
+  const items = new Map<
+    string,
+    {
+      user: { id: string; name: string };
+      book: ReturnType<typeof listedBook>;
+      amount: number;
+    }
+  >();
+  for (const row of rows) {
+    const key = `${row.userId} ${row.bookId}`;
+    const item = items.get(key) ?? {
+      user: { id: row.userId, name: row.userName },
+      book: listedBook(source, row),
+      amount: 0,
+    };
+    item.amount += amounts.get(row.readingId) ?? 0;
+    items.set(key, item);
+  }
+  return [...items.values()]
+    .filter((item) => item.amount > 0)
+    .sort((a, b) => b.amount - a.amount);
 }
 
 /**
@@ -249,40 +443,9 @@ export function statistics(
   today: string,
 ) {
   if (userId && !isMember(db, source, userId)) return null;
-  const { person, book, genre, reading, readingProgress, readingGoal } = source;
-  const who = userId ? eq(reading.userId, userId) : undefined;
-  const reads = db
-    .select({
-      id: reading.id,
-      userId: reading.userId,
-      endedOn: reading.endedOn,
-      rating: reading.rating,
-      pageCount: book.pageCount,
-      duration: book.duration,
-      audiobookOnly: source.audiobookOnly.mapWith(Boolean),
-      inLibrary: source.owned.mapWith(Boolean),
-      genre: { id: genre.id, key: genre.key, name: genre.name },
-    })
-    .from(reading)
-    .innerJoin(book, eq(book.id, reading.bookId))
-    .leftJoin(genre, eq(genre.id, book.genreId))
-    .where(and(who, eq(reading.status, "read")))
-    .all();
-  const entries = db
-    .select({
-      readingId: readingProgress.readingId,
-      userId: reading.userId,
-      date: readingProgress.date,
-      page: readingProgress.page,
-      time: readingProgress.time,
-      pageCount: book.pageCount,
-      duration: book.duration,
-    })
-    .from(readingProgress)
-    .innerJoin(reading, eq(reading.id, readingProgress.readingId))
-    .innerJoin(book, eq(book.id, reading.bookId))
-    .where(who)
-    .all();
+  const { person, readingGoal } = source;
+  const reads = finishedBooks(db, source, userId);
+  const entries = progressEntries(db, source, userId);
   const goals = db
     .select({
       userId: readingGoal.userId,

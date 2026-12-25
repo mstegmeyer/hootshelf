@@ -21,8 +21,10 @@ export {
 } from "./library.ts";
 export { loadLocations, pathsOf, withDescendants } from "./locations.ts";
 export {
-  finishedInMonth,
+  finishedIn,
+  finishedUndated,
   listMembers,
+  readInMonth,
   type StatisticsSource,
   statistics,
 } from "./statistics.ts";

@@ -1,4 +1,3 @@
-import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
@@ -19,31 +18,32 @@ const plotHeight = 110;
 
 /**
  * Thin bars per month. Only the highest months and the current one carry a
- * number; without `onSelectMonth` the chart reads out all of them as one
- * element. With `onSelectMonth`, which gets the month from 1 to 12, each month
- * with books is a button whose label counts books.
+ * number. Each month with a bar is a button, named by `monthLabel`, which gets
+ * the month from 0 and its name; `onSelectMonth` gets it from 1 to 12. A chart
+ * without bars reads out as one element.
  */
 export function MonthChart({
   title,
   unit,
   values,
   currentMonth,
+  monthLabel,
   onSelectMonth,
 }: {
   title: string;
   unit: string;
   values: number[];
   currentMonth: number | null;
-  onSelectMonth?: (month: number) => void;
+  monthLabel: (month: number, name: string) => string;
+  onSelectMonth: (month: number) => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation("statistics");
   const format = useFormat();
   const max = Math.max(...values);
   const top = axisTop(max);
   const labelled = (value: number, month: number) =>
     value > 0 && (value === max || month === currentMonth);
-  const hasSelectable = Boolean(onSelectMonth) && values.some((v) => v > 0);
+  const hasSelectable = values.some((v) => v > 0);
 
   return (
     <Card title={title}>
@@ -97,15 +97,15 @@ export function MonthChart({
                   />
                 </>
               );
-              if (onSelectMonth && value > 0) {
+              if (value > 0) {
                 return (
                   <Pressable
                     key={month}
                     accessibilityRole="button"
-                    accessibilityLabel={t("charts.monthBooks", {
-                      month: format.month(month, "long"),
-                      count: value,
-                    })}
+                    accessibilityLabel={monthLabel(
+                      month,
+                      format.month(month, "long"),
+                    )}
                     onPress={() => onSelectMonth(month + 1)}
                     style={({ pressed }) => [
                       styles.column,

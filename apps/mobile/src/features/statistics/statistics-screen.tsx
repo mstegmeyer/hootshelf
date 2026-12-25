@@ -29,6 +29,7 @@ import { titleFont } from "../shell/title-font.ts";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import { useLoadState, usePullToRefresh } from "../sync/refresh.ts";
 import { BarRows } from "./bar-rows.tsx";
+import { showBooks } from "./books-sheet.tsx";
 import { Card } from "./card.tsx";
 import { GoalSection } from "./goal-card.tsx";
 import { MonthChart } from "./month-chart.tsx";
@@ -79,11 +80,10 @@ function StatisticsPage() {
   const [chosen, setChosen] = useState<string>();
   const members = useLocalData(listMembers).items;
   const who = chosen ?? userId ?? household;
+  const shownUser = who === household ? undefined : who;
   const { refreshing, onRefresh } = usePullToRefresh();
   const miniInset = useMiniPlayerInset();
-  const stats = useLocalData((db) =>
-    statistics(db, who === household ? undefined : who, year, todayIso),
-  );
+  const stats = useLocalData((db) => statistics(db, shownUser, year, todayIso));
   const listening = stats && listeningChart(stats.timePerMonth);
   const pagesDisplay =
     stats && perDayDisplay(stats.pagesRead, stats.pagesPerDay, 1);
@@ -206,15 +206,14 @@ function StatisticsPage() {
               unit={t("charts.books")}
               values={stats.booksPerMonth}
               currentMonth={currentMonth}
-              onSelectMonth={(month) =>
-                router.push({
-                  pathname: "/statistics-finished",
-                  params: {
-                    year: String(year),
-                    month: String(month),
-                    ...(who === household ? {} : { userId: who }),
-                  },
+              monthLabel={(i, month) =>
+                t("charts.monthBooks", {
+                  month,
+                  count: stats.booksPerMonth[i] ?? 0,
                 })
+              }
+              onSelectMonth={(month) =>
+                showBooks(shownUser, { kind: "finished", year, month })
               }
             />
             <MonthChart
@@ -222,6 +221,16 @@ function StatisticsPage() {
               unit={t("charts.pages")}
               values={stats.pagesPerMonth}
               currentMonth={currentMonth}
+              monthLabel={(i, month) =>
+                t("charts.monthPages", {
+                  month,
+                  count: stats.pagesPerMonth[i] ?? 0,
+                  value: format.number(stats.pagesPerMonth[i] ?? 0),
+                })
+              }
+              onSelectMonth={(month) =>
+                showBooks(shownUser, { kind: "pages", year, month })
+              }
             />
             {listening && (
               <MonthChart
@@ -237,6 +246,15 @@ function StatisticsPage() {
                 }
                 values={listening.values}
                 currentMonth={currentMonth}
+                monthLabel={(i, month) =>
+                  t("charts.monthTime", {
+                    month,
+                    length: format.length(stats.timePerMonth[i] ?? 0),
+                  })
+                }
+                onSelectMonth={(month) =>
+                  showBooks(shownUser, { kind: "time", year, month })
+                }
               />
             )}
             <Card title={t("perYear.title")}>
@@ -245,9 +263,21 @@ function StatisticsPage() {
                   ...stats.booksPerYear.map((row) => ({
                     label: String(row.year),
                     books: row.books,
+                    onPress: () =>
+                      showBooks(shownUser, {
+                        kind: "finished",
+                        year: row.year,
+                      }),
                   })),
                   ...(stats.undated
-                    ? [{ label: t("perYear.undated"), books: stats.undated }]
+                    ? [
+                        {
+                          label: t("perYear.undated"),
+                          books: stats.undated,
+                          onPress: () =>
+                            showBooks(shownUser, { kind: "undated" }),
+                        },
+                      ]
                     : []),
                 ]}
               />
@@ -276,6 +306,16 @@ function StatisticsPage() {
                         : t("genres:none"),
                       books: row.books,
                       none: row.genre === null,
+                    }))
+                    .map((row) => ({
+                      ...row,
+                      onPress: () =>
+                        showBooks(shownUser, {
+                          kind: "genre",
+                          year,
+                          genreId: row.id,
+                          genre: row.label,
+                        }),
                     }))
                     .sort(
                       (a, b) =>

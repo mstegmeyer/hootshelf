@@ -56,8 +56,8 @@ describe("queryKeys prefixes", () => {
         queryKeys.statistics.members(),
         queryKeys.statistics.report("user-1", 2026, "2026-04-01"),
         queryKeys.statistics.report(undefined, 2026, "2026-04-01"),
-        queryKeys.statistics.finished("user-1", 2026, 3),
-        queryKeys.statistics.finished(undefined, 2026, 3),
+        queryKeys.statistics.books("user-1", { kind: "undated" }),
+        queryKeys.statistics.books(undefined, { kind: "undated" }),
       ],
     },
     {

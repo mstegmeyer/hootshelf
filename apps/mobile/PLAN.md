@@ -55,6 +55,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - A loan can have a due day, set when lending or borrowing and in "Edit loan", offline too. Loans past it are marked overdue and listed first. "Remind me when loans are due" at the bottom of Loans is a switch per phone, off by default, for every loan of the household: a local notification at 9:00 on the due day. The first time a due day is saved on a phone where nobody has decided, the system asks for permission and the answer sets the switch.
 - An open loan's row has a check mark beside its "…", which marks it returned. "Lend" in the heading of the lent books lends one, "Add" in the heading of the borrowed ones adds one (only with the server in reach); the navigation bar has no "+" on Loans.
 - On Statistics, each name in the row of people is as wide as it needs, and the row scrolls sideways once the household no longer fits it; a tapped name moves to the middle.
+- On Statistics, a tap on any bar with books behind it lists them, offline too: finished in a month, a year, without a date or of a genre in the shown year, newest first; read or listened to in a month, unfinished books too, each with its part of the bar, most first.
 
 ## Behaviour I assumed (say if any should differ)
 

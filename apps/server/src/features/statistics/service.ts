@@ -33,12 +33,18 @@ function ofKnownUser<T>(answer: T | null) {
 
 export const listMembers = (db: Db) => queries.listMembers(db, source);
 
-export const finishedInMonth = (
+export const finishedIn = (
   db: Db,
-  userId: string | undefined,
-  year: number,
-  month: number,
-) => ofKnownUser(queries.finishedInMonth(db, source, userId, year, month));
+  selection: Parameters<typeof queries.finishedIn>[2],
+) => ofKnownUser(queries.finishedIn(db, source, selection));
+
+export const finishedUndated = (db: Db, userId: string | undefined) =>
+  ofKnownUser(queries.finishedUndated(db, source, userId));
+
+export const readInMonth = (
+  db: Db,
+  selection: Parameters<typeof queries.readInMonth>[2],
+) => ofKnownUser(queries.readInMonth(db, source, selection));
 
 export const statistics = (
   db: Db,

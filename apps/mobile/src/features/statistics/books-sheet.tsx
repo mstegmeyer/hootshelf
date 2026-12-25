@@ -1,8 +1,14 @@
+import { toIsoDate } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { finishedInMonth } from "../../data/statistics.ts";
+import type { LocalDb } from "../../data/schema.ts";
+import {
+  finishedIn,
+  finishedUndated,
+  readInMonth,
+} from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -11,54 +17,107 @@ import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { titleFont } from "../shell/title-font.ts";
 
+/** The bar whose books the sheet shows; a `month` is 1 to 12. */
+export type Bar =
+  | { kind: "finished"; year: number; month?: number }
+  | { kind: "genre"; year: number; genreId: string; genre: string }
+  | { kind: "undated" }
+  | { kind: "pages" | "time"; year: number; month: number };
+
+/** Opens the books behind a bar, of one user or of the household. */
+export function showBooks(userId: string | undefined, bar: Bar) {
+  router.push({
+    pathname: "/statistics-books",
+    params: { bar: JSON.stringify(bar), ...(userId ? { userId } : {}) },
+  });
+}
+
+type Row = {
+  readingId?: string;
+  user: { id: string; name: string };
+  book: {
+    id: string;
+    title: string;
+    authors: string[];
+    thumbnailUrl: string | null;
+  };
+  amount?: number;
+};
+
+function booksBehind(
+  db: LocalDb,
+  userId: string | undefined,
+  bar: Bar,
+): Row[] | undefined {
+  switch (bar.kind) {
+    case "finished":
+    case "genre":
+      return finishedIn(db, { userId, ...bar })?.items;
+    case "undated":
+      return finishedUndated(db, userId)?.items;
+    case "pages":
+    case "time":
+      return readInMonth(db, { userId, ...bar, unit: bar.kind })?.items;
+  }
+}
+
 /**
- * The books behind one month of the books chart: of one user, or of the
- * household when `userId` is missing, where each row names its reader.
+ * The books behind one bar of a chart: of one user, or of the household when
+ * `userId` is missing, where each row names its reader.
  */
-export function FinishedMonthSheet() {
+export function StatisticsBooksSheet() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("statistics");
   const format = useFormat();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{
-    userId?: string;
-    year: string;
-    month: string;
-  }>();
+  const params = useLocalSearchParams<{ userId?: string; bar: string }>();
   const userId = params.userId || undefined;
-  const year = Number(params.year);
-  const month = Number(params.month);
-  const valid =
-    Number.isInteger(year) &&
-    Number.isInteger(month) &&
-    month >= 1 &&
-    month <= 12;
-  const finished = useLocalData((db) =>
-    valid ? finishedInMonth(db, { userId, year, month }) : null,
-  );
-  if (!valid || !finished) return null;
+  const bar: Bar = JSON.parse(params.bar);
+  const items = useLocalData((db) => booksBehind(db, userId, bar));
+  if (!items) return null;
 
-  const monthName = format.monthYear(
-    `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-01`,
-  );
+  const monthName = (year: number, month: number) =>
+    format.monthYear(toIsoDate(new Date(year, month - 1)));
+  const heading = () => {
+    switch (bar.kind) {
+      case "finished":
+        return bar.month === undefined
+          ? t("finished.inYear", { year: bar.year })
+          : t("finished.title", { month: monthName(bar.year, bar.month) });
+      case "genre":
+        return t("finished.inGenre", { genre: bar.genre, year: bar.year });
+      case "undated":
+        return t("finished.undated");
+      case "pages":
+        return t("read.pagesTitle", { month: monthName(bar.year, bar.month) });
+      case "time":
+        return t("read.timeTitle", { month: monthName(bar.year, bar.month) });
+    }
+  };
+  const amountOf = ({ amount }: Row) =>
+    amount === undefined
+      ? undefined
+      : bar.kind === "time"
+        ? format.length(amount)
+        : t("read.pages", { count: amount, value: format.number(amount) });
 
   return (
     <View collapsable={false} style={styles.sheet}>
       <View style={styles.header}>
         <Text style={styles.heading} accessibilityRole="header">
-          {t("finished.title", { month: monthName })}
+          {heading()}
         </Text>
       </View>
-      {finished.items.length === 0 ? (
+      {items.length === 0 ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyText}>
-            {t("finished.none", { month: monthName })}
-          </Text>
+          <Text style={styles.emptyText}>{t("finished.empty")}</Text>
         </View>
       ) : (
         <FlatList
-          data={finished.items}
-          keyExtractor={(item) => item.readingId}
+          data={items}
+          keyExtractor={(item) =>
+            item.readingId ?? `${item.user.id} ${item.book.id}`
+          }
           contentContainerStyle={[
             styles.list,
             { paddingBottom: insets.bottom + 16 },
@@ -70,10 +129,11 @@ export function FinishedMonthSheet() {
               userId === undefined
                 ? t("finished.readBy", { name: item.user.name })
                 : undefined;
+            const amount = amountOf(item);
             return (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={[item.book.title, authors, reader]
+                accessibilityLabel={[item.book.title, authors, reader, amount]
                   .filter(Boolean)
                   .join(", ")}
                 onPress={() => {
@@ -105,6 +165,7 @@ export function FinishedMonthSheet() {
                     </Text>
                   )}
                 </View>
+                {amount && <Text style={styles.amount}>{amount}</Text>}
               </Pressable>
             );
           }}
@@ -144,6 +205,13 @@ const themedStyles = themed((colors) =>
     },
     authors: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     reader: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
+    amount: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
+      fontVariant: ["tabular-nums"],
+    },
     separator: { height: 1, marginLeft: 68, backgroundColor: colors.border },
   }),
 );

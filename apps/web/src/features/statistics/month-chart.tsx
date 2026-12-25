@@ -17,32 +17,30 @@ const months = Array.from({ length: 12 }, (_, month) => new Date(2000, month));
 
 /**
  * Thin bars per month. Only the highest months and the current one carry a
- * number; "View as table" shows all of them. With `onSelectMonth`, which gets
- * the month from 1 to 12, each month with books is a button, in the chart and
- * in the table; its label counts books.
+ * number; "View as table" shows all of them. Each month with a bar is a
+ * button, in the chart and in the table, named by `monthLabel`, which gets the
+ * month from 0 and its name; `onSelectMonth` gets it from 1 to 12.
  */
 export function MonthChart({
   title,
   unit,
   values,
   currentMonth,
+  monthLabel,
   onSelectMonth,
 }: {
   title: string;
   unit: string;
   values: number[];
   currentMonth: number | null;
-  onSelectMonth?: (month: number) => void;
+  monthLabel: (month: number, name: string) => string;
+  onSelectMonth: (month: number) => void;
 }) {
   const { t } = useTranslation("statistics");
   const format = useFormat();
   const [asTable, setAsTable] = useState(false);
-  const selectable = (value: number) => onSelectMonth && value > 0;
-  const monthLabel = (i: number) =>
-    t("charts.monthBooks", {
-      month: format.month(months[i] ?? new Date()),
-      count: values[i] ?? 0,
-    });
+  const buttonLabel = (i: number) =>
+    monthLabel(i, format.month(months[i] ?? new Date()));
   const max = Math.max(...values);
   const top = axisTop(max);
   const labelled = (value: number, month: number) =>
@@ -77,11 +75,11 @@ export function MonthChart({
             {months.map((month, i) => (
               <tr key={month.getMonth()} className="border-border border-t">
                 <td className="py-1.5">
-                  {selectable(values[i] ?? 0) ? (
+                  {(values[i] ?? 0) > 0 ? (
                     <button
                       type="button"
-                      aria-label={monthLabel(i)}
-                      onClick={() => onSelectMonth?.(i + 1)}
+                      aria-label={buttonLabel(i)}
+                      onClick={() => onSelectMonth(i + 1)}
                       className="cursor-pointer text-accent hover:text-accent-hover"
                     >
                       {format.month(month)}
@@ -131,12 +129,12 @@ export function MonthChart({
               );
               const className =
                 "flex min-w-0 flex-1 flex-col items-center justify-end gap-[3px] md:gap-1";
-              return selectable(value) ? (
+              return value > 0 ? (
                 <button
                   key={months[i]?.getMonth()}
                   type="button"
-                  aria-label={monthLabel(i)}
-                  onClick={() => onSelectMonth?.(i + 1)}
+                  aria-label={buttonLabel(i)}
+                  onClick={() => onSelectMonth(i + 1)}
                   className={cn(className, "group cursor-pointer rounded-t")}
                 >
                   {column}

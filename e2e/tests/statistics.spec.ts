@@ -204,6 +204,82 @@ test("a month's bar opens the books finished in it", async ({
   ).toBeVisible();
 });
 
+test("every other bar opens the books behind it", async ({ page }) => {
+  const now = await stopClock(page, december);
+  await setupAdmin(page);
+  const year = now.getFullYear();
+  const stoner = await createBook(page, {
+    title: "Stoner",
+    pageCount: 300,
+    copy: {},
+  });
+  const dune = await createBook(page, {
+    title: "Dune",
+    pageCount: 600,
+    duration: 36_000_000,
+    copy: {},
+  });
+  const kindred = await createBook(page, { title: "Kindred", copy: {} });
+  await finishBook(page.request, stoner.id, `${year}-03-15`);
+  await finishBook(page.request, kindred.id, null);
+  await setStatus(page.request, dune.id, "reading", `${year}-03-01`);
+  await addProgress(page.request, dune.id, `${year}-03-02`, 60);
+  await addTimeProgress(page.request, dune.id, `${year}-03-03`, 7_200_000);
+
+  await page.goto("/statistics");
+  const open = async (chart: string, bar: string, title: string) => {
+    await page
+      .getByRole("region", { name: chart })
+      .getByRole("button", { name: bar })
+      .click();
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect(dialog).toBeVisible();
+    return {
+      shows: (books: RegExp[]) =>
+        expect(dialog.getByRole("listitem")).toHaveText(books),
+      close: async () => {
+        await dialog.getByRole("button", { name: "Close" }).click();
+        await expect(dialog).toHaveCount(0);
+      },
+    };
+  };
+
+  const pages = await open(
+    "Pages read per month",
+    "March: 360 pages",
+    `Read in March ${year}`,
+  );
+  await pages.shows([/Stoner.*300 pages/, /Dune.*60 pages/]);
+  await pages.close();
+  const time = await open(
+    "Minutes listened per month",
+    "March: 1 h 0 min",
+    `Listened to in March ${year}`,
+  );
+  await time.shows([/Dune.*1 h 0 min/]);
+  await time.close();
+  const inYear = await open(
+    "Books finished per year",
+    `${year}: 1 book`,
+    `Finished in ${year}`,
+  );
+  await inYear.shows([/Stoner/]);
+  await inYear.close();
+  const undated = await open(
+    "Books finished per year",
+    "No date: 1 book",
+    "Finished without a date",
+  );
+  await undated.shows([/Kindred/]);
+  await undated.close();
+  const genre = await open(
+    "By genre",
+    "No genre: 1 book",
+    `No genre, finished in ${year}`,
+  );
+  await genre.shows([/Stoner/]);
+});
+
 const box = async (page: Page, name: string) => {
   const found = await page
     .getByRole("region", { name, exact: true })

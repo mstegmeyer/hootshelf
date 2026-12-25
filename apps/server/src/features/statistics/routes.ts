@@ -5,9 +5,11 @@ import { createRouter } from "../../api/router.ts";
 import { GenreRef } from "../genres/routes.ts";
 import {
   deleteGoal,
-  finishedInMonth,
+  finishedIn,
+  finishedUndated,
   getGoal,
   listMembers,
+  readInMonth,
   setGoal,
   statistics,
 } from "./service.ts";
@@ -134,6 +136,23 @@ const FinishedRead = z
   })
   .openapi("FinishedRead");
 
+const UndatedRead = FinishedRead.omit({ endedOn: true }).openapi("UndatedRead");
+
+const MonthlyRead = FinishedRead.pick({ user: true, book: true })
+  .extend({
+    amount: z.number().int().min(1).openapi({
+      description: "Pages, or milliseconds listened, in the month",
+    }),
+  })
+  .openapi("MonthlyRead");
+
+const Month = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(12)
+  .openapi({ description: "1 (January) to 12 (December)" });
+
 export const statisticsRoutes = createRouter()
   .openapi(
     createRoute({
@@ -165,19 +184,21 @@ export const statisticsRoutes = createRouter()
       method: "get",
       path: "/finished",
       tags: ["Statistics"],
-      summary: "Books finished in a month",
+      summary: "Books finished in a year or month",
       description:
-        "The finished reads behind one month of `booksPerMonth`, newest `endedOn` first. Of one user, or of the whole household when `userId` is missing; there a book read by two people is listed once per reader.",
+        "The finished reads behind one bar of `booksPerMonth`, `booksPerYear` or `byGenre`, newest `endedOn` first. Of one user, or of the whole household when `userId` is missing; there a book read by two people is listed once per reader.",
       request: {
         query: z.object({
           userId: z.string().optional(),
           year: z.coerce.number().int().min(0).max(9999),
-          month: z.coerce
-            .number()
-            .int()
-            .min(1)
-            .max(12)
-            .openapi({ description: "1 (January) to 12 (December)" }),
+          month: Month.optional().openapi({
+            description:
+              "1 (January) to 12 (December); the whole year when missing",
+          }),
+          genreId: z.string().optional().openapi({
+            description:
+              "Only books of this genre; `none` for those without one",
+          }),
         }),
       },
       responses: {
@@ -188,13 +209,53 @@ export const statisticsRoutes = createRouter()
         ...errors,
       },
     }),
-    (c) => {
-      const { userId, year, month } = c.req.valid("query");
-      return c.json(
-        { items: finishedInMonth(c.var.db, userId, year, month) },
+    (c) => c.json({ items: finishedIn(c.var.db, c.req.valid("query")) }, 200),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/finished/undated",
+      tags: ["Statistics"],
+      summary: "Books finished without a date",
+      description:
+        "The finished reads that `undated` counts, by title. Of one user, or of the whole household when `userId` is missing.",
+      request: { query: z.object({ userId: z.string().optional() }) },
+      responses: {
+        200: json(
+          z.object({ items: z.array(UndatedRead) }),
+          "The finished reads",
+        ),
+        ...errors,
+      },
+    }),
+    (c) =>
+      c.json(
+        { items: finishedUndated(c.var.db, c.req.valid("query").userId) },
         200,
-      );
-    },
+      ),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/read",
+      tags: ["Statistics"],
+      summary: "Books read or listened to in a month",
+      description:
+        "The books behind one month of `pagesPerMonth` or `timePerMonth`, finished or not, each with its part of it, most first. Of one user, or of the whole household when `userId` is missing; there a book is listed once per reader.",
+      request: {
+        query: z.object({
+          userId: z.string().optional(),
+          year: z.coerce.number().int().min(0).max(9999),
+          month: Month,
+          unit: z.enum(["pages", "time"]),
+        }),
+      },
+      responses: {
+        200: json(z.object({ items: z.array(MonthlyRead) }), "The books"),
+        ...errors,
+      },
+    }),
+    (c) => c.json({ items: readInMonth(c.var.db, c.req.valid("query")) }, 200),
   )
   .openapi(
     createRoute({
