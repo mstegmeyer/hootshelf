@@ -35,6 +35,8 @@ export default {
     note: "Commentaire",
     addNote: "Ajouter un commentaire",
     editNote: "Modifier le commentaire",
+    noteAndDates: "Commentaire et dates",
+    dateUnknown: "Date inconnue",
     visible: "Votre note et votre commentaire sont visibles par tout le foyer.",
   },
   book: {
@@ -56,6 +58,7 @@ export default {
     changeStartDate: "Modifier la date de début",
     finishedOn: "Terminé le {{date}}",
     finishedUndated: "Terminé, date inconnue",
+    startedEndUnknown: "Commencé le {{date}}, date de fin inconnue",
     changeDate: "Modifier la date",
     notFinished: "Pas encore terminé",
     notFinishedTitle: "Pas encore terminé ?",

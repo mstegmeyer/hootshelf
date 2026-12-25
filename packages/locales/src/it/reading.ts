@@ -36,6 +36,8 @@ export default {
     note: "Nota",
     addNote: "Aggiungi una nota",
     editNote: "Modifica nota",
+    noteAndDates: "Nota e date",
+    dateUnknown: "Data sconosciuta",
     visible:
       "La tua valutazione e la tua nota sono visibili a chiunque viva in casa.",
   },
@@ -58,6 +60,7 @@ export default {
     changeStartDate: "Cambia data di inizio",
     finishedOn: "Finito: {{date}}",
     finishedUndated: "Finito, data sconosciuta",
+    startedEndUnknown: "Iniziato: {{date}}, data di fine sconosciuta",
     changeDate: "Cambia data",
     notFinished: "Non ancora finito",
     notFinishedTitle: "Non l’hai ancora finito?",
