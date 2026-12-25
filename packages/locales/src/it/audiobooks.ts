@@ -68,7 +68,6 @@ export default {
     missingAdmin:
       "I file di questo audiolibro non sono più sul server. Aggiungi di nuovo l’audiolibro dalla pagina del libro.",
     open: "Apri",
-    startListening: "Inizia ad ascoltare",
     justLooking: "Solo un’occhiata",
     askListening: "Stai ascoltando questo libro?",
     yesListening: "Sì, lo sto ascoltando",

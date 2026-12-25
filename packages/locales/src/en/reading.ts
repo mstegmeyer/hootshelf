@@ -192,7 +192,6 @@ const reading = {
     empty: "No books finished in {{year}}.",
     emptyUndated: "No finished books without a date.",
   },
-  notLogging: "Nothing is being logged",
   abandoned: {
     title: "Abandoned",
     book: "Book",

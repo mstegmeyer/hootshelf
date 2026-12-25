@@ -68,7 +68,6 @@ export default {
     missingAdmin:
       "Die Dateien dieses Hörbuchs fehlen auf dem Server. Füge das Hörbuch auf seiner Buchseite noch einmal hinzu.",
     open: "Öffnen",
-    startListening: "Anfangen zu hören",
     justLooking: "Nur reinschauen",
     askListening: "Hörst du dieses Buch?",
     yesListening: "Ja, ich höre es",

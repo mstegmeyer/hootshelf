@@ -68,7 +68,6 @@ export default {
     missingAdmin:
       "De bestanden van dit luisterboek ontbreken op de server. Voeg het luisterboek opnieuw toe op de pagina van het boek.",
     open: "Openen",
-    startListening: "Beginnen met luisteren",
     justLooking: "Alleen even kijken",
     askListening: "Luister je naar dit boek?",
     yesListening: "Ja, ik luister ernaar",
