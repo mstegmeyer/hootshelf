@@ -54,13 +54,15 @@ const number = (value: FormDataEntryValue | null) =>
 const otherLanguage = "other";
 
 /**
- * The book's metadata and cover. It keeps no state of its own beyond the
- * inputs: pass `initialValues` (and a new `key` to start over) to prefill it.
+ * The book's metadata, and the cover of a book entered by hand. It keeps no
+ * state of its own beyond the inputs: pass `initialValues` (and a new `key` to
+ * start over) to prefill it.
  */
 export function BookForm({
   id,
   initialValues = {},
   coverUrl = null,
+  withCover = false,
   seriesSuggestion,
   withSortAs = false,
   audiobookLength,
@@ -71,6 +73,8 @@ export function BookForm({
   initialValues?: Partial<BookFormValues>;
   /** The current cover, shown until another image is chosen. */
   coverUrl?: string | null;
+  /** A saved book's cover is chosen on its page instead. */
+  withCover?: boolean;
   seriesSuggestion?: SeriesSuggestion;
   withSortAs?: boolean;
   /** The length of the book's audiobook in milliseconds: shown, not edited. */
@@ -291,25 +295,27 @@ export function BookForm({
         defaultValue={initialValues.description ?? ""}
         maxLength={10000}
       />
-      <div className="flex items-center gap-4">
-        <BookCover
-          id={id}
-          title={initialValues.title ?? ""}
-          authors={[]}
-          imageUrl={preview ?? coverUrl}
-          size="small"
-        />
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <FileButton
-            label={t("form.cover")}
-            accept="image/*"
-            onChange={chooseCover}
-            fileName={cover?.name}
-            invalid={coverRefused}
+      {withCover && (
+        <div className="flex items-center gap-4">
+          <BookCover
+            id={id}
+            title={initialValues.title ?? ""}
+            authors={[]}
+            imageUrl={preview ?? coverUrl}
+            size="small"
           />
-          {coverRefused && <FormError>{t("form.imageInvalid")}</FormError>}
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <FileButton
+              label={t("form.cover")}
+              accept="image/*"
+              onChange={chooseCover}
+              fileName={cover?.name}
+              invalid={coverRefused}
+            />
+            {coverRefused && <FormError>{t("form.imageInvalid")}</FormError>}
+          </div>
         </div>
-      </div>
+      )}
       {children}
     </form>
   );

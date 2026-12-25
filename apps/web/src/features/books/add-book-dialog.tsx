@@ -38,10 +38,12 @@ import {
   planFileOf,
   useAddBook,
 } from "./add-book-flow";
-import { BookSearch } from "./add-book-lookup";
+import { BookSearch, type CandidateCover } from "./add-book-lookup";
 import { EbookUpload } from "./add-book-upload";
 import { BookForm, useBookErrorMessage } from "./book-form";
 import { CopyFormatSelect, copyFormat } from "./copy-dialogs";
+import { coverPreview } from "./cover-file";
+import type { PickedCover } from "./cover-picker";
 import { OwnershipFieldset, type OwnershipKind } from "./ownership";
 import { type BookMatch, bookQuery, type Candidate } from "./queries";
 
@@ -162,7 +164,48 @@ function AddBook({
     key: number;
     values: Partial<BookPayload>;
     coverPreview?: string;
+    /** An own image chosen for the lookup's result. */
+    cover?: File;
   }>(() => ({ key: 0, values: isbn ? { isbns: [isbn] } : {} }));
+  const [picked, setPicked] = useState<{
+    candidate: Candidate;
+    cover: NonNullable<CandidateCover["picked"]>;
+  }>();
+  /** The book being confirmed goes to one the library has. */
+  const [attaching, setAttaching] = useState(false);
+  const previews = useRef<string[]>([]);
+  useEffect(() => () => previews.current.forEach(URL.revokeObjectURL), []);
+  const pickCover = async (
+    candidate: Candidate,
+    cover: PickedCover | undefined,
+  ) => {
+    if (!cover) return setPicked(undefined);
+    if ("url" in cover) return setPicked({ candidate, cover });
+    const previewUrl = await coverPreview(cover.file);
+    if (!previewUrl) return;
+    previews.current.push(previewUrl);
+    setPicked({ candidate, cover: { file: cover.file, previewUrl } });
+  };
+  const coverOf = (candidate: Candidate): CandidateCover => ({
+    picked: picked?.candidate === candidate ? picked.cover : undefined,
+    canPick: !attaching,
+    onPick: (cover) => void pickCover(candidate, cover),
+  });
+  /** The payload and own image with the chosen cover in the lookup's place. */
+  const withCover = (candidate: Candidate, payload: BookPayload) => {
+    const { picked: chosenCover, canPick } = coverOf(candidate);
+    if (!canPick || !chosenCover) return { payload, preview: undefined };
+    return "file" in chosenCover
+      ? {
+          payload: { ...payload, coverUrl: undefined },
+          file: chosenCover.file,
+          preview: chosenCover.previewUrl,
+        }
+      : {
+          payload: { ...payload, coverUrl: chosenCover.url },
+          preview: chosenCover.previewUrl,
+        };
+  };
   /** An e-book or audiobook the book is added with, instead of an ownership. */
   const [file, setFile] = useState<Staged>();
   const fileRef = useRef(file);
@@ -184,6 +227,7 @@ function AddBook({
     replaceFile(undefined);
     setSearchKey((key) => key + 1);
     setChosen(undefined);
+    setPicked(undefined);
     rejected.current = false;
     setManual((m) => ({ key: m.key + 1, values: {} }));
     setUploadKey((key) => key + 1);
@@ -235,12 +279,16 @@ function AddBook({
     flow.addToMatch(match, isbn13);
   };
 
-  const fillManual = (values: Partial<BookPayload>, coverPreview?: string) => {
+  const fillManual = (
+    values: Partial<BookPayload>,
+    coverPreview?: string,
+    cover?: File,
+  ) => {
     rejected.current = false;
-    setManual((m) => ({ key: m.key + 1, values, coverPreview }));
+    setManual((m) => ({ key: m.key + 1, values, coverPreview, cover }));
   };
-  const openManual = (values: Partial<BookPayload>, coverPreview?: string) => {
-    fillManual(values, coverPreview);
+  const openManual = (...args: Parameters<typeof fillManual>) => {
+    fillManual(...args);
     setTab("manual");
   };
   /** The EPUB's own cover is used when the book is added without a URL. */
@@ -270,6 +318,7 @@ function AddBook({
     isbn13: string | null,
     defaultGenreId: string | null,
     payload: BookPayload,
+    candidate?: Candidate,
   ) => (
     <CandidateActions
       key={`${isbn13 ?? ""}:${payload.title}:${matches.map((m) => m.book.id).join(",")}`}
@@ -281,9 +330,15 @@ function AddBook({
       onRemoveFile={() => replaceFile(undefined)}
       flow={flow}
       start={start}
-      onCreate={(nextPayload, nextIntent) =>
-        createBook(nextPayload, null, nextIntent)
-      }
+      onCreate={(nextPayload, nextIntent) => {
+        const chosenCover = candidate && withCover(candidate, nextPayload);
+        createBook(
+          chosenCover?.payload ?? nextPayload,
+          chosenCover?.file ?? null,
+          nextIntent,
+        );
+      }}
+      onAttaching={setAttaching}
       onAddToMatch={addToMatch}
       onSkip={skip}
       onOpenBook={onDone}
@@ -343,8 +398,16 @@ function AddBook({
             setChosen(candidate);
           }}
           onNotRight={(candidate) => {
+            const { payload, preview, file } = withCover(
+              candidate,
+              fromCandidate(candidate),
+            );
             setChosen(undefined);
-            fillManual(fromCandidate(candidate));
+            fillManual(
+              payload,
+              preview ?? candidate.coverPreviewUrl ?? undefined,
+              file,
+            );
             rejected.current = true;
           }}
           onNewSearch={() => {
@@ -356,6 +419,7 @@ function AddBook({
             flow.prefillFormat(null);
             openManual(entered ? { isbns: [entered] } : {});
           }}
+          coverOf={coverOf}
         >
           {(candidate) =>
             renderCandidateActions(
@@ -363,6 +427,7 @@ function AddBook({
               candidate.isbn13,
               candidate.genreId,
               fromCandidate(candidate),
+              candidate,
             )
           }
         </BookSearch>
@@ -373,8 +438,10 @@ function AddBook({
           id="add-book"
           initialValues={manual.values}
           coverUrl={manual.coverPreview ?? manual.values.coverUrl}
+          withCover
           seriesSuggestion={manual.values.seriesSuggestion}
-          onSubmit={({ sortAs: _, ...values }, cover, nextIntent) =>
+          onSubmit={({ sortAs: _, ...values }, chosenFile, nextIntent) => {
+            const cover = chosenFile ?? manual.cover ?? null;
             createBook(
               {
                 ...values,
@@ -384,8 +451,8 @@ function AddBook({
               },
               cover,
               intentOf(nextIntent),
-            )
-          }
+            );
+          }}
         >
           <OwnershipOrFile
             file={file}
@@ -406,13 +473,19 @@ function AddBook({
             flow.reset();
             replaceFile(staged);
           }}
-          onNotRight={(candidate) =>
+          onNotRight={(candidate) => {
+            const chosenCover = withCover(candidate, fromEbook(candidate));
             openManual(
-              fromEbook(candidate),
-              file?.kind === "ebook" ? (file.coverUrl ?? undefined) : undefined,
-            )
-          }
+              chosenCover.payload,
+              chosenCover.preview ??
+                (file?.kind === "ebook" ? file.coverUrl : undefined) ??
+                candidate.coverPreviewUrl ??
+                undefined,
+              chosenCover.file,
+            );
+          }}
           onOpenBook={onDone}
+          coverOf={coverOf}
         >
           {(candidate) =>
             renderCandidateActions(
@@ -420,6 +493,7 @@ function AddBook({
               candidate.isbn13,
               candidate.genreId,
               fromEbook(candidate),
+              candidate,
             )
           }
         </EbookUpload>
@@ -484,6 +558,7 @@ function CandidateActions({
   onAddToMatch,
   onSkip,
   onOpenBook,
+  onAttaching,
 }: {
   matches: BookMatch[];
   isbn13: string | null;
@@ -501,6 +576,7 @@ function CandidateActions({
   ) => void;
   onSkip: () => void;
   onOpenBook: () => void;
+  onAttaching: (attaching: boolean) => void;
 }) {
   const { t } = useTranslation("books");
   const { t: tAudiobooks } = useTranslation("audiobooks");
@@ -516,6 +592,8 @@ function CandidateActions({
   );
   const selectedMatch =
     choices.find((match) => match.book.id === selectedId) ?? null;
+  const attaching = selectedMatch !== null;
+  useEffect(() => onAttaching(attaching), [attaching, onAttaching]);
   const isExactIsbn = isbnMatchOf(matches) !== null;
   const replacesFile =
     selectedMatch !== null &&

@@ -5,6 +5,8 @@ import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import type { Candidate } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
+import type { PickedCover } from "./cover-choice.ts";
+import { CoverPencil } from "./cover-pencil.tsx";
 import { sourceNames } from "./source-names.ts";
 
 function useSources(candidate: Candidate) {
@@ -13,30 +15,57 @@ function useSources(candidate: Candidate) {
   return format.list(sourceNames(t, candidate.sources));
 }
 
-/** `fileCoverUrl`, the cover inside an uploaded EPUB, wins over the catalogue's. */
+export type CardCover = {
+  /** The cover chosen instead of the lookup's. */
+  picked?: PickedCover;
+  /** Given where a cover can be chosen. */
+  onChooseCover?: () => void;
+};
+
+/**
+ * `fileCoverUrl`, the cover inside an uploaded EPUB, wins over the catalogue's,
+ * and a chosen one over both.
+ */
 function Cover({
   candidate,
   fileCoverUrl,
-}: {
+  picked,
+  onChooseCover,
+}: CardCover & {
   candidate: Candidate;
   fileCoverUrl?: string | null;
 }) {
-  return (
+  const preview = !picked
+    ? candidate.coverPreviewUrl
+    : "file" in picked
+      ? picked.file
+      : picked.previewUrl;
+  const cover = (
     <BookCover
       id={candidate.isbn13 ?? candidate.title}
       title={candidate.title}
       authors={candidate.authors}
       thumbnailUrl={null}
       coverUrl={fileCoverUrl}
-      previewUrl={fileCoverUrl ? null : candidate.coverPreviewUrl}
+      previewUrl={fileCoverUrl && !picked ? null : preview}
       size="small"
       width={56}
     />
   );
+  return onChooseCover ? (
+    <CoverPencil size="small" onPress={onChooseCover}>
+      {cover}
+    </CoverPencil>
+  ) : (
+    cover
+  );
 }
 
 /** The book a barcode found, as the scan board shows it. */
-export function ScannedBook({ candidate }: { candidate: Candidate }) {
+export function ScannedBook({
+  candidate,
+  ...cover
+}: CardCover & { candidate: Candidate }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["scan", "books"]);
   const sources = useSources(candidate);
@@ -48,7 +77,7 @@ export function ScannedBook({ candidate }: { candidate: Candidate }) {
 
   return (
     <View style={styles.book}>
-      <Cover candidate={candidate} />
+      <Cover candidate={candidate} {...cover} />
       <View style={styles.text}>
         <Text style={styles.title}>{candidate.title}</Text>
         {candidate.authors.length > 0 && (
@@ -65,7 +94,8 @@ export function CandidateCard({
   candidate,
   fileCoverUrl,
   onNotRight,
-}: {
+  ...cover
+}: CardCover & {
   candidate: Candidate;
   fileCoverUrl?: string | null;
   onNotRight: () => void;
@@ -84,7 +114,7 @@ export function CandidateCard({
 
   return (
     <View style={[styles.book, styles.card]}>
-      <Cover candidate={candidate} fileCoverUrl={fileCoverUrl} />
+      <Cover candidate={candidate} fileCoverUrl={fileCoverUrl} {...cover} />
       <View style={styles.text}>
         <Text style={styles.title}>{candidate.title}</Text>
         {candidate.authors.length > 0 && (

@@ -8,6 +8,7 @@ export default defineConfig({
       "plugins/**/*.test.ts",
       "src/features/books/book-details.test.ts",
       "src/features/books/book-href.test.ts",
+      "src/features/books/cover-options.test.ts",
       "src/features/books/share-file.test.ts",
       "src/features/books/source-names.test.ts",
       "src/features/connect/server.test.ts",

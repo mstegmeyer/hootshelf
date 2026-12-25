@@ -15,7 +15,7 @@ import { useAnnounce } from "../shell/announce.tsx";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import type { Candidate, Staged } from "./add-book-flow.ts";
-import { CandidateCard } from "./candidate.tsx";
+import { CandidateCard, type CardCover } from "./candidate.tsx";
 
 /** Asks the system's document picker for an EPUB or PDF; null when cancelled. */
 export async function pickEbook() {
@@ -93,12 +93,15 @@ export function EbookUpload({
   onStaged,
   onNotRight,
   onOpenBook,
+  cover,
   children,
 }: {
   staged: Staged | undefined;
   onStaged: (staged: Staged) => void;
   onNotRight: (candidate: Candidate) => void;
   onOpenBook: (bookId: string) => void;
+  /** The card's cover as chosen. */
+  cover: (candidate: Candidate) => CardCover;
   /** The add buttons for the book the file describes. */
   children: (candidate: Candidate) => ReactNode;
 }) {
@@ -161,6 +164,7 @@ export function EbookUpload({
               <CandidateCard
                 candidate={staged.candidate}
                 fileCoverUrl={staged.coverUrl}
+                {...cover(staged.candidate)}
                 onNotRight={() =>
                   staged.candidate && onNotRight(staged.candidate)
                 }

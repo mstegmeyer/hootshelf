@@ -10,7 +10,7 @@ import { ebookFingerprint, uploadEbook } from "../uploads/upload";
 import { UploadError } from "../uploads/upload-error";
 import { UploadProgress } from "../uploads/upload-progress";
 import { useChunkedUpload } from "../uploads/use-chunked-upload";
-import { CandidateCard } from "./add-book-lookup";
+import { CandidateCard, type CandidateCover } from "./add-book-lookup";
 import type { Candidate } from "./queries";
 
 export const ebookTypes = ".epub,.pdf,application/epub+zip,application/pdf";
@@ -25,6 +25,7 @@ export function EbookUpload({
   onChoose,
   onNotRight,
   onOpenBook,
+  coverOf,
   children,
 }: {
   staged: StagedEbook | undefined;
@@ -33,6 +34,7 @@ export function EbookUpload({
   onChoose?: () => void;
   onNotRight: (candidate: Candidate) => void;
   onOpenBook: () => void;
+  coverOf: (candidate: Candidate) => CandidateCover;
   /** The add buttons for the book the file describes. */
   children: (candidate: Candidate) => ReactNode;
 }) {
@@ -102,6 +104,7 @@ export function EbookUpload({
               <CandidateCard
                 candidate={staged.candidate}
                 imageUrl={staged.coverUrl ?? staged.candidate.coverPreviewUrl}
+                cover={coverOf(staged.candidate)}
                 onNotRight={onNotRight}
               />
               {children(staged.candidate)}

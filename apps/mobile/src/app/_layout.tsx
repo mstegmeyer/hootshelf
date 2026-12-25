@@ -225,6 +225,13 @@ export default function RootLayout() {
                 contentStyle: surface,
               }}
             />
+            <Stack.Screen
+              name="choose-cover"
+              options={{
+                ...modal,
+                contentStyle: surface,
+              }}
+            />
             <Stack.Screen name="add-copy" options={changeSheet} />
             <Stack.Screen name="move-copy" options={changeSheet} />
             <Stack.Screen name="start-date" options={changeSheet} />

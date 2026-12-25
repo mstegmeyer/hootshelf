@@ -55,7 +55,8 @@ import { MatchesChoice } from "./add-question.tsx";
 import { reportAdded } from "./added.ts";
 import { BookCover } from "./book-cover.tsx";
 import { BookFormFields, useBookForm } from "./book-form.tsx";
-import { CandidateCard } from "./candidate.tsx";
+import { CandidateCard, type CardCover } from "./candidate.tsx";
+import { type PickedCover, useCoverChoice } from "./cover-choice.ts";
 import { FormatRow, type Ownership, OwnershipFields } from "./ownership.tsx";
 
 type Tab = "search" | "manual" | "upload";
@@ -115,6 +116,16 @@ export function AddBookSheet() {
   const [intent, setIntent] = useState<Intent>("add");
   const [added, setAdded] = useState<string>();
   const unlisted = useRef(false);
+  const coverChoice = useCoverChoice();
+  /** The match chosen for a candidate, which its card's cover depends on. */
+  const [selection, setSelection] = useState<{
+    candidate: Candidate;
+    id: string | null;
+  }>();
+  const selectedIdFor = (candidate: Candidate) =>
+    selection?.candidate === candidate
+      ? selection.id
+      : (matchesToChoose(candidate.matches)[0]?.book.id ?? null);
 
   const startNext = () => {
     flow.reset();
@@ -156,11 +167,23 @@ export function AddBookSheet() {
   });
   const skip = () => (intent === "add" ? router.back() : startNext());
 
-  const createBook = (payload: BookPayload, next: Intent) => {
+  const createBook = (
+    payload: BookPayload,
+    next: Intent,
+    cover?: PickedCover,
+  ) => {
     setIntent(next);
     setAdded(undefined);
-    flow.create(payload);
+    flow.create(payload, cover);
   };
+  // No pencil for a copy of a book the library has.
+  const cardCover = (candidate: Candidate): CardCover =>
+    selectedIdFor(candidate) !== null
+      ? {}
+      : {
+          picked: coverChoice.pickedFor(candidate),
+          onChooseCover: () => coverChoice.choose(candidate, ebook?.coverUrl),
+        };
   const addToMatch = (
     match: BookMatch,
     isbn13: string | null,
@@ -206,7 +229,11 @@ export function AddBookSheet() {
       onRemoveFile={() => setEbook(undefined)}
       flow={flow}
       intent={intent}
-      onCreate={createBook}
+      selectedId={selectedIdFor(candidate)}
+      onSelect={(id) => setSelection({ candidate, id })}
+      onCreate={(payload, next) =>
+        createBook(payload, next, cardCover(candidate).picked)
+      }
       onAddToMatch={addToMatch}
       onSkip={skip}
     />
@@ -255,6 +282,7 @@ export function AddBookSheet() {
             key={searchKey}
             initialQuery={searchKey === 0 ? initialQuery : undefined}
             chosen={chosen}
+            cover={cardCover}
             onChoose={(candidate) => {
               flow.reset();
               flow.prefillFormat(candidate);
@@ -286,6 +314,7 @@ export function AddBookSheet() {
         {tab === "upload" && (
           <EbookUpload
             staged={ebook}
+            cover={cardCover}
             onStaged={(staged) => {
               flow.reset();
               setEbook(staged);
@@ -311,6 +340,8 @@ function CandidateActions({
   onRemoveFile,
   flow,
   intent,
+  selectedId,
+  onSelect,
   onCreate,
   onAddToMatch,
   onSkip,
@@ -321,6 +352,8 @@ function CandidateActions({
   onRemoveFile: () => void;
   flow: AddBookFlow;
   intent: Intent;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
   onCreate: (payload: BookPayload, intent: Intent) => void;
   onAddToMatch: (
     match: BookMatch,
@@ -334,9 +367,6 @@ function CandidateActions({
   const format = useFormat();
   const bookErrorMessage = useBookErrorMessage();
   const choices = matchesToChoose(candidate.matches);
-  const [selectedId, setSelectedId] = useState<string | null>(
-    () => choices[0]?.book.id ?? null,
-  );
   const [genreId, setGenreId] = useState(candidate.genreId);
   const selectedMatch =
     choices.find((match) => match.book.id === selectedId) ?? null;
@@ -369,7 +399,7 @@ function CandidateActions({
         <MatchesChoice
           matches={candidate.matches}
           selectedId={selectedId}
-          onSelect={setSelectedId}
+          onSelect={onSelect}
           hasIsbn={candidate.isbn13 !== null}
         />
       )}
@@ -565,6 +595,8 @@ type SearchProps = {
   onChoose: (candidate: Candidate) => void;
   /** "Not the right book?": back to the results. */
   onNotRight: (candidate: Candidate) => void;
+  /** The chosen book's cover on its card. */
+  cover: (candidate: Candidate) => CardCover;
   /** Something else is being looked for. */
   onNewSearch: () => void;
   /** Manual entry, with the ISBN when there is one. */
@@ -596,6 +628,7 @@ function BookSearch({
   chosen,
   onChoose,
   onNotRight,
+  cover,
   onNewSearch,
   onManual,
   children,
@@ -626,6 +659,7 @@ function BookSearch({
         <CandidateCard
           candidate={chosen}
           onNotRight={() => onNotRight(chosen)}
+          {...cover(chosen)}
         />
         {children(chosen)}
       </View>

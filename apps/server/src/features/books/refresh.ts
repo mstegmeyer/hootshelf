@@ -13,7 +13,12 @@ import {
 import { syncFiles } from "../files/service.ts";
 import { guessBinding } from "../metadata/guess-binding.ts";
 import { guessGenre } from "../metadata/guess-genre.ts";
-import { downloadCover, lookupIsbn, merge } from "../metadata/service.ts";
+import {
+  downloadCover,
+  isAllowedCoverUrl,
+  lookupIsbn,
+  merge,
+} from "../metadata/service.ts";
 import type { Candidate } from "../metadata/source.ts";
 import { saveCover } from "./covers.ts";
 import { type BookInput, updateBook } from "./service.ts";
@@ -96,6 +101,43 @@ export async function lookUpCover(
     "cover_not_found",
     "No catalogue has a cover for this book",
   );
+}
+
+/**
+ * Stores a cover that the catalogues offered, also in the book's EPUB. 400
+ * `validation_failed` for an address of anyone else, 502
+ * `metadata_unavailable` when the image does not come.
+ */
+export async function chooseCover(
+  db: Db,
+  paths: Paths,
+  catalogues: Catalogues,
+  bookId: string,
+  coverUrl: string,
+) {
+  const exists = db
+    .select({ id: book.id })
+    .from(book)
+    .where(eq(book.id, bookId))
+    .get();
+  if (!exists) throw new ApiError(404, "not_found", "Book not found");
+  if (!isAllowedCoverUrl(catalogues, new URL(coverUrl))) {
+    throw new ApiError(
+      400,
+      "validation_failed",
+      "url: not a cover of the catalogues",
+    );
+  }
+  const { bytes } = await downloadCover(catalogues, coverUrl).catch((error) => {
+    console.warn(`Cover ${coverUrl} not loaded: ${error}`);
+    throw new ApiError(
+      502,
+      "metadata_unavailable",
+      "The cover could not be loaded",
+    );
+  });
+  await saveCover(db, paths, bookId, bytes);
+  await syncFiles(db, paths, bookId, { cover: true });
 }
 
 /**

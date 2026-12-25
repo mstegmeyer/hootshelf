@@ -9,31 +9,40 @@ import {
   test,
 } from "../fixtures.ts";
 import { lendCopy } from "../loans.ts";
-import { dnbOnlyIsbn, unknownIsbn } from "../metadata-stub.ts";
+import { dnbOnlyIsbn, unreachableIsbn } from "../metadata-stub.ts";
 import { addProgress, setStatus, today } from "../reading.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
-test.describe("looking for a cover", () => {
-  test("finds one and shows it on the page and in the library", async ({
+/** The catalogues' recordings know covers of other editions for this ISBN. */
+const editionsIsbn = "9781409150541";
+
+test.describe("choosing a cover", () => {
+  const stored = (bookId: string) =>
+    `img[src^="/api/v1/books/${bookId}/cover"]`;
+
+  test("takes another edition's cover and shows it everywhere", async ({
     page,
   }) => {
     await setupAdmin(page);
     const book = await createBook(page, {
-      title: "Der Teepalast",
-      isbns: [dnbOnlyIsbn],
+      title: "The Girl on the Train",
+      isbns: [editionsIsbn],
       copy: {},
     });
-    await page.route("**/cover/lookup", async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      await route.continue();
-    });
     await page.goto(`/books/${book.id}`);
-    const button = page.getByRole("button", { name: "Look for a cover" });
-    await button.click();
-    await expect(button).toBeDisabled();
-    await expect(button).toBeHidden();
-    const cover = `img[src^="/api/v1/books/${book.id}/cover"]`;
-    await expect(page.locator(cover)).toBeVisible();
+    await page.getByRole("button", { name: "Choose cover" }).click();
+    const picker = page.getByRole("dialog", { name: "Choose cover" });
+    const use = picker.getByRole("button", { name: "Use this cover" });
+    await expect(use).toBeDisabled();
+    const other = picker
+      .getByRole("region", { name: "Other editions" })
+      .getByRole("button")
+      .first();
+    await other.click();
+    await expect(other).toHaveAttribute("aria-pressed", "true");
+    await use.click();
+    await expect(picker).toBeHidden();
+    await expect(page.locator(stored(book.id))).toBeVisible();
 
     await page
       .getByRole("link", { name: "Library", exact: true })
@@ -41,30 +50,60 @@ test.describe("looking for a cover", () => {
       .first()
       .click();
     await expect(
-      page.getByRole("link", { name: /Der Teepalast/ }).locator(cover),
+      page
+        .getByRole("link", { name: /The Girl on the Train/ })
+        .locator(stored(book.id)),
     ).toBeVisible();
   });
 
-  test("says so when no catalogue has one", async ({ page }) => {
-    await setupAdmin(page);
-    const book = await createBook(page, {
-      title: "Codex",
-      isbns: [unknownIsbn],
-      copy: {},
-    });
-    await page.goto(`/books/${book.id}`);
-    await page.getByRole("button", { name: "Look for a cover" }).click();
-    await expect(page.getByText("No cover found.")).toBeVisible();
-  });
-
-  test("is not offered without an ISBN", async ({ page }) => {
+  test("takes an own image, and refuses a file that is none", async ({
+    page,
+  }) => {
     await setupAdmin(page);
     const book = await createBook(page, { title: "Notes", copy: {} });
     await page.goto(`/books/${book.id}`);
-    await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
+    await page.getByRole("button", { name: "Choose cover" }).click();
+    const picker = page.getByRole("dialog", { name: "Choose cover" });
+    const upload = picker.getByLabel("Upload image");
+    await upload.setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("not a picture"),
+    });
     await expect(
-      page.getByRole("button", { name: "Look for a cover" }),
-    ).toHaveCount(0);
+      picker.getByText("This file is not an image we can read."),
+    ).toBeVisible();
+
+    // A 1 x 1 PNG.
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await upload.setInputFiles({
+      name: "cover.png",
+      mimeType: "image/png",
+      buffer: png,
+    });
+    await expect(
+      picker.getByRole("button", { name: "Your image" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await picker.getByRole("button", { name: "Use this cover" }).click();
+    await expect(picker).toBeHidden();
+    await expect(page.locator(stored(book.id))).toBeVisible();
+  });
+
+  test("says so when the catalogues cannot be reached", async ({ page }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, {
+      title: "Codex",
+      isbns: [unreachableIsbn],
+      copy: {},
+    });
+    await page.goto(`/books/${book.id}`);
+    await page.getByRole("button", { name: "Choose cover" }).click();
+    await expect(
+      page.getByText("The catalogues cannot be reached right now."),
+    ).toBeVisible();
   });
 });
 
@@ -366,53 +405,6 @@ test("a book's length is set, shown and cleared", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("img", { name: /to listen to/ })).toHaveCount(0);
-});
-
-test("a cover file that is not an image is refused when chosen", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  const book = await createBook(page, { title: "Dune", copy: {} });
-  await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  await dialog.getByLabel("Cover image").setInputFiles({
-    name: "notes.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("not a picture"),
-  });
-  await expect(
-    dialog.getByText("This file is not an image we can read."),
-  ).toBeVisible();
-  await expect(dialog.getByLabel("Cover image")).toHaveValue("");
-  await expect(dialog.getByLabel("Cover image")).toHaveAttribute(
-    "aria-invalid",
-    "true",
-  );
-  await expect(dialog.getByText("No file chosen")).toBeVisible();
-});
-
-test("a chosen cover image is previewed in the form", async ({ page }) => {
-  await setupAdmin(page);
-  const book = await createBook(page, { title: "Dune", copy: {} });
-  await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  // A 1 x 1 PNG.
-  const png = Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
-    "base64",
-  );
-  await dialog.getByLabel("Cover image").setInputFiles({
-    name: "cover.png",
-    mimeType: "image/png",
-    buffer: png,
-  });
-  await expect(dialog.locator('img[src^="blob:"]')).toBeVisible();
-  await expect(dialog.getByText("cover.png")).toBeVisible();
-  await expect(
-    dialog.getByText("This file is not an image we can read."),
-  ).toHaveCount(0);
 });
 
 test("a book's language is picked by name", async ({ page }) => {

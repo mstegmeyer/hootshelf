@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { normalizeIsbn } from "@hootshelf/core";
 import { ApiError } from "../../api/errors.ts";
 import {
+  binary,
   catalogueErrors,
   ErrorSchema,
   errors,
@@ -11,8 +12,14 @@ import { createRouter } from "../../api/router.ts";
 import { createMatcher } from "../books/matches.ts";
 import { BookMatch } from "../books/routes.ts";
 import { resolveCatalogues } from "../catalogues/service.ts";
+import { findCovers } from "./covers.ts";
 import { withGuesses } from "./guesses.ts";
-import { lookupIsbn, searchBooks } from "./service.ts";
+import {
+  downloadCover,
+  lookupIsbn,
+  needsServer,
+  searchBooks,
+} from "./service.ts";
 import { sourceNames } from "./source.ts";
 import { resolveBookUrl } from "./url.ts";
 
@@ -32,7 +39,7 @@ export const Candidate = z
     }),
     coverPreviewUrl: z.string().nullable().openapi({
       description:
-        "`coverUrl` when a browser can load it; null for a cover only the server can fetch",
+        "Where a client loads `coverUrl` from before the book is added: a full address, or a path on this server for a cover only the server can fetch",
     }),
     sources: z.array(z.enum(sourceNames)),
     matches: z.array(BookMatch).openapi({
@@ -62,6 +69,39 @@ export const Candidate = z
       }),
   })
   .openapi("MetadataCandidate");
+
+const maxIsbns = 10;
+
+const Isbns = z.string().transform((value, ctx) => {
+  const isbns = value.split(",").map(normalizeIsbn);
+  const valid = isbns.filter((isbn) => isbn !== null);
+  if (valid.length === isbns.length && isbns.length <= maxIsbns) return valid;
+  ctx.addIssue({
+    code: "custom",
+    message: `Expected 1 to ${maxIsbns} valid ISBNs, separated by commas`,
+    params: { code: "invalid_isbn" },
+  });
+  return z.NEVER;
+});
+
+const CoverChoice = z
+  .object({
+    url: z.string().openapi({
+      description:
+        "Sent as `coverUrl` to `POST /books` or as `url` to `POST /books/{id}/cover/choose`",
+    }),
+    previewUrl: z.string().openapi({
+      description: "A full address, or a path on this server",
+    }),
+    source: z.enum(sourceNames),
+    sameEdition: z.boolean().openapi({
+      description:
+        "True for a cover of one of the ISBNs, false for another edition of the same work",
+    }),
+    publishedYear: z.number().int().nullable(),
+    language: z.string().nullable().openapi({ description: "BCP 47" }),
+  })
+  .openapi("CoverChoice");
 
 const unavailableError = () =>
   new ApiError(
@@ -138,6 +178,77 @@ export const metadataRoutes = createRouter()
         withGuesses(c.var.db, catalogues, match, found),
       );
       return c.json({ items }, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/covers",
+      tags: ["Metadata"],
+      summary: "List the covers to choose from",
+      description:
+        "Every cover the catalogues have for the ISBNs, then those of other editions of the same work, the ones in `language` first. `incomplete` says that a catalogue did not answer, so there may be more. An ISBN that is not valid gives 400 `invalid_isbn`.",
+      request: {
+        query: z.object({
+          isbns: Isbns.openapi({
+            type: "string",
+            description: `Up to ${maxIsbns} ISBNs, separated by commas`,
+          }),
+          language: z.string().max(35).optional().openapi({
+            description: "The book's language, BCP 47",
+          }),
+        }),
+      },
+      responses: {
+        200: json(
+          z
+            .object({ items: z.array(CoverChoice), incomplete: z.boolean() })
+            .openapi("CoverChoices"),
+          "The covers",
+        ),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const { isbns, language } = c.req.valid("query");
+      const catalogues = resolveCatalogues(c.var.db, c.var.config.catalogues);
+      return c.json(await findCovers(catalogues, isbns, language ?? null), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/cover",
+      tags: ["Metadata"],
+      summary: "Get a catalogue's cover through the server",
+      description:
+        "The image behind a `coverPreviewUrl` or `previewUrl` that is a path on this server. Any other address gives 404 `not_found`, a catalogue that does not deliver the image 502 `metadata_unavailable`.",
+      request: { query: z.object({ url: z.url().max(2000) }) },
+      responses: {
+        200: binary("The cover", [
+          "image/jpeg",
+          "image/png",
+          "image/webp",
+          "image/gif",
+        ]),
+        ...errors,
+        ...catalogueErrors,
+      },
+    }),
+    async (c) => {
+      const { url } = c.req.valid("query");
+      const catalogues = resolveCatalogues(c.var.db, c.var.config.catalogues);
+      if (!needsServer(catalogues, url)) {
+        throw new ApiError(404, "not_found", "Not a cover of this route");
+      }
+      const cover = await downloadCover(catalogues, url).catch((error) => {
+        console.warn(`Cover ${url} not loaded: ${error}`);
+        throw unavailableError();
+      });
+      return c.body(new Uint8Array(cover.bytes), 200, {
+        "content-type": cover.contentType,
+        "cache-control": "private, max-age=86400",
+      });
     },
   )
   .openapi(

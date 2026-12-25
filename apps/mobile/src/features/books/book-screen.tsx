@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams, usePathname } from "expo-router";
 import { Trans, useTranslation } from "react-i18next";
 import {
@@ -22,10 +21,8 @@ import { BookMarks } from "../marks/book-marks.tsx";
 import { SharedHighlights } from "../marks/shared-highlights.tsx";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
-import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
-import { useAnnounce } from "../shell/announce.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
 import {
   largeTextScale,
@@ -35,11 +32,12 @@ import {
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
-import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { BookCover } from "./book-cover.tsx";
 import { isbnText, shownRows } from "./book-details.ts";
 import { CopiesAndFiles } from "./copies-and-files.tsx";
+import { CoverPencil } from "./cover-pencil.tsx";
 import { useDescription } from "./description.tsx";
 import { useEbookUpload } from "./ebook-section.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
@@ -216,7 +214,16 @@ function BookHeader({ book }: { book: BookDetail }) {
     <View style={styles.headerBlock}>
       {!reachable && <NeedsServerHint />}
       <View style={styles.header}>
-        <View style={styles.coverColumn}>
+        <CoverPencil
+          size="page"
+          disabled={!reachable}
+          onPress={() =>
+            router.push({
+              pathname: "/choose-cover",
+              params: { bookId: book.id },
+            })
+          }
+        >
           <BookCover
             id={book.id}
             title={book.title}
@@ -226,10 +233,7 @@ function BookHeader({ book }: { book: BookDetail }) {
             size="page"
             width={108}
           />
-          {!book.coverUrl && book.isbns.length > 0 && (
-            <CoverLookup bookId={book.id} reachable={reachable} />
-          )}
-        </View>
+        </CoverPencil>
         <View style={styles.headerText}>
           <Text style={styles.title} accessibilityRole="header">
             {book.title}
@@ -307,57 +311,6 @@ function SeriesLine({ series }: { series: NonNullable<BookDetail["series"]> }) {
         )}
       </Text>
     </Pressable>
-  );
-}
-
-/** "Look for a cover" under a book without one, as the web's. */
-function CoverLookup({
-  bookId,
-  reachable,
-}: {
-  bookId: string;
-  reachable: boolean;
-}) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("books");
-  const errorMessage = useErrorMessage();
-  const lookUp = useMutation({
-    mutationFn: async () => {
-      await callServer((api) =>
-        api.books[":id"].cover.lookup.$post({ param: { id: bookId } }),
-      );
-      await refresh();
-    },
-  });
-  const code = errorCode(lookUp.error);
-  const failure =
-    lookUp.error &&
-    (code === "cover_not_found"
-      ? t("page.coverNotFound")
-      : code === "metadata_unavailable"
-        ? t("lookup.unavailable")
-        : errorMessage(lookUp.error));
-  useAnnounce(failure);
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !reachable || lookUp.isPending }}
-        disabled={!reachable || lookUp.isPending}
-        onPress={() => lookUp.mutate()}
-        style={({ pressed }) => [styles.lookUp, pressed && styles.pressed]}
-      >
-        <Text
-          style={[
-            styles.lookUpLabel,
-            (!reachable || lookUp.isPending) && styles.lookUpDisabled,
-          ]}
-        >
-          {t("page.lookUpCover")}
-        </Text>
-      </Pressable>
-      {failure && <Text style={styles.lookUpStatus}>{failure}</Text>}
-    </>
   );
 }
 
@@ -495,7 +448,6 @@ const themedStyles = themed((colors) =>
     paneButtons: { flexDirection: "row", justifyContent: "flex-end" },
     headerBlock: { gap: 16 },
     header: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
-    coverColumn: { width: 108, alignItems: "center", gap: 2 },
     headerText: { flex: 1, gap: 4, paddingTop: 4 },
     title: {
       fontFamily: fonts.title,
@@ -510,21 +462,7 @@ const themedStyles = themed((colors) =>
     factsLine: { flexDirection: "row", flexWrap: "wrap", columnGap: 4 },
     fact: { flexDirection: "row", alignItems: "center", gap: 4 },
     facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-    lookUp: { minHeight: 44, justifyContent: "center" },
     pressed: { opacity: 0.5 },
-    lookUpLabel: {
-      fontSize: 14,
-      fontWeight: "600",
-      color: colors.accent,
-      textAlign: "center",
-    },
-    lookUpDisabled: { color: colors.control },
-    lookUpStatus: {
-      fontSize: 13,
-      lineHeight: 18,
-      color: colors.inkMuted,
-      textAlign: "center",
-    },
     details: { gap: 8 },
     detail: { flexDirection: "row", gap: 16 },
     detailLabel: {

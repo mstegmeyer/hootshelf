@@ -8,7 +8,6 @@ import {
 } from "expo-image-picker";
 import { useTranslation } from "react-i18next";
 import { Alert, Linking } from "react-native";
-import { showActionMenu } from "../shell/action-menu";
 
 const options: ImagePickerOptions = {
   mediaTypes: ["images"],
@@ -23,13 +22,13 @@ const chosen = (result: ImagePickerResult) =>
   result.canceled ? null : (result.assets[0]?.uri ?? null);
 
 /**
- * Asks in the system's action sheet for a picture from the photos or the
- * camera; resolves to the file address of the image, or null.
+ * A picture from the camera or the photos; each resolves to the file address
+ * of the image, or null.
  */
-export function useChooseCover() {
+export function useCoverSources() {
   const { t } = useTranslation(["books", "common", "scan"]);
 
-  const fromCamera = async () => {
+  const takePhoto = async () => {
     const { granted } = await requestCameraPermissionsAsync();
     if (granted) return chosen(await launchCameraAsync(options));
     Alert.alert(
@@ -47,24 +46,14 @@ export function useChooseCover() {
     return null;
   };
 
-  return () =>
-    new Promise<string | null>((resolve) => {
-      const pick = (choose: () => Promise<string | null>) => () =>
-        choose().then(resolve, () => {
-          Alert.alert(t("common:errors.generic"));
-          resolve(null);
-        });
-      showActionMenu({
-        title: t("form.cover"),
-        actions: [
-          {
-            label: t("form.coverFromPhotos"),
-            onPress: pick(() => launchImageLibraryAsync(options).then(chosen)),
-          },
-          { label: t("form.coverFromCamera"), onPress: pick(fromCamera) },
-        ],
-        cancel: t("common:form.cancel"),
-        onCancel: () => resolve(null),
-      });
+  const guarded = (choose: () => Promise<string | null>) => () =>
+    choose().catch(() => {
+      Alert.alert(t("common:errors.generic"));
+      return null;
     });
+
+  return {
+    fromCamera: guarded(takePhoto),
+    fromPhotos: guarded(() => launchImageLibraryAsync(options).then(chosen)),
+  };
 }

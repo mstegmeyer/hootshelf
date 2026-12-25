@@ -8,7 +8,16 @@ import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "./book-cover";
+import { CoverButton, CoverPicker, type PickedCover } from "./cover-picker";
 import { type Candidate, lookupIsbn, searchCatalogues } from "./queries";
+
+/** The cover chosen for a book that is not added yet. */
+export type CandidateCover = {
+  picked: (PickedCover & { previewUrl: string }) | undefined;
+  /** False when the book is one the library has, which keeps its cover. */
+  canPick: boolean;
+  onPick: (cover: PickedCover | undefined) => void;
+};
 
 type SearchProps = {
   /** Fills the field with this and looks it up or searches for it. */
@@ -23,6 +32,7 @@ type SearchProps = {
   onNewSearch: () => void;
   /** Manual entry, with the ISBN when there is one. */
   onManual: (isbn?: string) => void;
+  coverOf: (candidate: Candidate) => CandidateCover;
   /** The ownership and the add buttons for the chosen book. */
   children: (candidate: Candidate) => ReactNode;
 };
@@ -58,6 +68,7 @@ export function BookSearch({
   onNotRight,
   onNewSearch,
   onManual,
+  coverOf,
   children,
 }: SearchProps) {
   const { t } = useTranslation("books");
@@ -81,7 +92,11 @@ export function BookSearch({
   if (chosen) {
     return (
       <div className="flex flex-col gap-5">
-        <CandidateCard candidate={chosen} onNotRight={onNotRight} />
+        <CandidateCard
+          candidate={chosen}
+          cover={coverOf(chosen)}
+          onNotRight={onNotRight}
+        />
         {children(chosen)}
       </div>
     );
@@ -257,10 +272,12 @@ function UnexpectedError({ error }: { error: Error }) {
 export function CandidateCard({
   candidate,
   imageUrl = candidate.coverPreviewUrl,
+  cover,
   onNotRight,
 }: {
   candidate: Candidate;
   imageUrl?: string | null;
+  cover: CandidateCover;
   onNotRight: (candidate: Candidate) => void;
 }) {
   const { t } = useTranslation("books");
@@ -280,16 +297,30 @@ export function CandidateCard({
   const sources = format.list(
     candidate.sources.map((source) => t(`sources.${source}`)),
   );
+  const [picking, setPicking] = useState(false);
+  const picked = cover.canPick ? cover.picked : undefined;
+  const image = (
+    <BookCover
+      id={candidate.isbn13 ?? candidate.title}
+      title={candidate.title}
+      authors={candidate.authors}
+      imageUrl={picked?.previewUrl ?? imageUrl}
+      size="small"
+    />
+  );
 
   return (
     <div className="flex gap-4 rounded-xl border border-border bg-ground p-4">
-      <BookCover
-        id={candidate.isbn13 ?? candidate.title}
-        title={candidate.title}
-        authors={candidate.authors}
-        imageUrl={imageUrl}
-        size="small"
-      />
+      {cover.canPick ? (
+        <CoverButton
+          onClick={() => setPicking(true)}
+          badgeClassName="-right-1.5 -bottom-1.5 size-7"
+        >
+          {image}
+        </CoverButton>
+      ) : (
+        image
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-semibold font-serif text-lg leading-6">
           {candidate.title}
@@ -311,6 +342,29 @@ export function CandidateCard({
           </button>
         </span>
       </div>
+      <CoverPicker
+        open={picking}
+        onOpenChange={setPicking}
+        isbns={candidate.isbn13 ? [candidate.isbn13] : []}
+        language={candidate.language}
+        currentCover={
+          imageUrl
+            ? {
+                previewUrl: imageUrl,
+                // An EPUB's own cover is no catalogue's.
+                url:
+                  imageUrl === candidate.coverPreviewUrl
+                    ? candidate.coverUrl
+                    : null,
+              }
+            : null
+        }
+        picked={picked}
+        onUse={(next) => {
+          cover.onPick(next);
+          setPicking(false);
+        }}
+      />
     </div>
   );
 }

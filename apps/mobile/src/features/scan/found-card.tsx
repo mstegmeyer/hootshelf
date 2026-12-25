@@ -16,6 +16,7 @@ import {
 } from "../books/add-book-flow.ts";
 import { MatchesChoice } from "../books/add-question.tsx";
 import { ScannedBook } from "../books/candidate.tsx";
+import { useCoverChoice } from "../books/cover-choice.ts";
 import { OwnershipFields } from "../books/ownership.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { PrimaryButton } from "../shell/form-controls.tsx";
@@ -46,6 +47,7 @@ export function FoundCard({
   const { t } = useTranslation("books");
   const bookErrorMessage = useBookErrorMessage();
   const choices = matchesToChoose(candidate.matches);
+  const cover = useCoverChoice();
   const [selectedId, setSelectedId] = useState<string | null>(
     () => choices[0]?.book.id ?? null,
   );
@@ -72,7 +74,13 @@ export function FoundCard({
 
   return (
     <>
-      <ScannedBook candidate={candidate} />
+      <ScannedBook
+        candidate={candidate}
+        picked={selectedMatch ? undefined : cover.pickedFor(candidate)}
+        onChooseCover={
+          selectedMatch ? undefined : () => cover.choose(candidate)
+        }
+      />
       {candidate.matches.length > 0 && (
         <MatchesChoice
           matches={candidate.matches}
@@ -97,7 +105,10 @@ export function FoundCard({
         onPress={() =>
           selectedMatch
             ? flow.addToMatch(selectedMatch, candidate.isbn13)
-            : flow.create({ ...fromCandidate(candidate), genreId })
+            : flow.create(
+                { ...fromCandidate(candidate), genreId },
+                cover.pickedFor(candidate),
+              )
         }
       />
       <View style={styles.actions}>{children}</View>

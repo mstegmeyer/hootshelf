@@ -36,7 +36,7 @@ import {
   maxSuggestions,
   suggestBooks,
 } from "./library.ts";
-import { lookUpCover, refreshFromCatalogue } from "./refresh.ts";
+import { chooseCover, lookUpCover, refreshFromCatalogue } from "./refresh.ts";
 import { removeBooks } from "./remove.ts";
 import { setGenre } from "./service.ts";
 
@@ -809,6 +809,45 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
         c.var.paths,
         resolveCatalogues(c.var.db, c.var.config.catalogues),
         id,
+      );
+      return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{id}/cover/choose",
+      tags: ["Books"],
+      summary: "Use a catalogue's cover",
+      description:
+        "Stores the cover behind a `url` of `GET /metadata/covers` as the book's cover, also in its EPUB; nothing else of the book changes. An address outside the catalogues gives 400 `validation_failed`, an image that does not come 502 `metadata_unavailable`.",
+      middleware: [requireRoom] as const,
+      request: {
+        params: BookParams,
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({ url: z.url().max(2000) }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(Book, "The book with its new cover"),
+        ...errors,
+        ...catalogueErrors,
+        507: fileErrors[507],
+      },
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      await chooseCover(
+        c.var.db,
+        c.var.paths,
+        resolveCatalogues(c.var.db, c.var.config.catalogues),
+        id,
+        c.req.valid("json").url,
       );
       return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
     },
