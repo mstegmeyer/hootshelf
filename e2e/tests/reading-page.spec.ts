@@ -2,9 +2,11 @@ import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import {
   createMember,
+  december,
   expect,
   openAccountMenu,
   setupAdmin,
+  stopClock,
   test,
 } from "../fixtures.ts";
 import {
@@ -27,16 +29,17 @@ async function openTab(page: Page, isMobile: boolean, name: string) {
 }
 
 test("the Reading page sections", async ({ page, isMobile }) => {
+  const now = await stopClock(page, december);
   await setupAdmin(page);
-  const year = new Date().getFullYear();
+  const year = now.getFullYear();
   const current = await createBook(page, {
     title: "Middlemarch",
     authors: ["George Eliot"],
     pageCount: 800,
     copy: {},
   });
-  await setStatus(page.request, current.id, "reading");
-  await addProgress(page.request, current.id, today(), 200);
+  await setStatus(page.request, current.id, "reading", today(now));
+  await addProgress(page.request, current.id, today(now), 200);
   const wanted = await createBook(page, { title: "Solaris", copy: {} });
   await setStatus(page.request, wanted.id, "want");
   const wished = await createBook(page, {
@@ -184,9 +187,10 @@ test("finishing a book from its card can be undone", async ({ page }) => {
 });
 
 test("the Finished list shows the rating", async ({ page, isMobile }) => {
+  const now = await stopClock(page);
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
-  await finishBook(page.request, book.id, today());
+  await finishBook(page.request, book.id, today(now));
   const rated = await page.request.put(
     `/api/v1/reading/books/${book.id}/review`,
     { data: { rating: 3, note: null } },

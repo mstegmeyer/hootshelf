@@ -170,12 +170,19 @@ export async function createMember(
 }
 
 /**
- * Stops the page's clock at this moment and returns it; timers keep running.
- * Midnight can pass during a test: one that states today's day takes it from
- * here, so that the page and the test agree on it to the end.
+ * Noon on a day in December of a year gone by. A test that seeds days of
+ * "this year" stops the clock here: in January those days would lie ahead,
+ * and the server refuses days in the future.
  */
-export async function stopClock(page: Page) {
-  const now = new Date();
+export const december = new Date(2026, 11, 15, 12);
+
+/**
+ * Stops the page's clock at `now`, this moment when left out, and returns it;
+ * timers keep running. Midnight or the new year can pass during a test: one
+ * that states today's day or year takes it from here, so that the page and
+ * the test agree on it to the end.
+ */
+export async function stopClock(page: Page, now = new Date()) {
   await page.clock.setFixedTime(now);
   return now;
 }
