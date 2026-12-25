@@ -9,10 +9,6 @@ import {
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import {
-  SafeAreaInsetsContext,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
 import { getBook } from "../../data/library.ts";
 import { getMark } from "../../data/marks.ts";
 import { isAtEnd } from "../../data/pages.ts";
@@ -38,7 +34,6 @@ import { ReaderEngine } from "./engine.tsx";
 import type { EngineHandle, Look, Place } from "./engine-types.ts";
 import { FinishOffer } from "./finish-offer.tsx";
 import { ReaderFooter } from "./footer.tsx";
-import { sideMargin } from "./footer-bottom.ts";
 import { useReaderHighlights } from "./highlights.tsx";
 import { useReaderLook } from "./look.ts";
 import { PdfEngine, pdfCanSearch } from "./pdf-engine";
@@ -130,8 +125,7 @@ export function ReaderScreen() {
   useReaderTracking();
   const offer = useStartOffer(bookId);
   const startReading = useStartReading(bookId);
-  const insets = useSafeAreaInsets();
-  const barShown = offer.shown && Boolean(book && uri) && !failed;
+  const cardShown = offer.shown && Boolean(book && uri) && !failed;
   const reading = useIsReading(bookId);
   const title = book?.title ?? "";
   const pageCount = book?.pageCount ?? null;
@@ -165,13 +159,13 @@ export function ReaderScreen() {
     return () => listener.remove();
   }, []);
   useEffect(() => updateReaderSession({ columns }), [columns]);
-  // A relayout (text size, typeface, line spacing, margins, the start bar or the room on screen) makes the engine
-  // report a place that is not a page turn.
+  // A relayout (text size, typeface, line spacing, margins or the room on
+  // screen) makes the engine report a place that is not a page turn.
   const [size, setSize] = useState<{ width: number; height: number } | null>(
     null,
   );
   const reflowKey = size
-    ? `${textSize}|${typeface}|${lineSpacing}|${margins}|${columns}|${size.width}|${size.height}|${barShown}`
+    ? `${textSize}|${typeface}|${lineSpacing}|${margins}|${columns}|${size.width}|${size.height}`
     : null;
   const shownReflow = useRef<string | null>(null);
   useEffect(() => {
@@ -258,140 +252,134 @@ export function ReaderScreen() {
           statusBarAnimation: "fade",
         }}
       />
-      {/* The start bar takes the bottom inset, so what sits above it needs none. */}
-      <SafeAreaInsetsContext.Provider
-        value={barShown ? { ...insets, bottom: 0 } : insets}
-      >
-        <View style={styles.page}>
-          {book && uri && !failed ? (
-            <Engine
-              ref={engine}
-              uri={uri}
-              start={start}
-              look={look}
-              hit={session?.hit ?? null}
-              onReady={({ chapters, files, pages }) => {
-                filePages.current = pages;
-                updateReaderSession({
-                  chapters,
-                  files,
-                  ...(pages !== null && { pageCount: pages }),
-                });
-              }}
-              onJumping={readerLinking}
-              onRestoring={readerJumping}
-              onStartingOver={readerStartingOver}
-              onReturning={readerReflowing}
-              onLandingAgain={readerStillJumping}
-              onMove={(place) => keepPlace(place, readerMoved(place))}
-              onCounted={(place) => {
-                readerCounted(place);
-                keepPlace(place, uncounted.current);
-              }}
-              onPage={(shown) => updateReaderSession({ shown })}
-              onVisibleRange={(range) =>
-                updateReaderSession({ range, atEnd: isAtEnd(range) })
+      <View style={styles.page}>
+        {book && uri && !failed ? (
+          <Engine
+            ref={engine}
+            uri={uri}
+            start={start}
+            look={look}
+            hit={session?.hit ?? null}
+            onReady={({ chapters, files, pages }) => {
+              filePages.current = pages;
+              updateReaderSession({
+                chapters,
+                files,
+                ...(pages !== null && { pageCount: pages }),
+              });
+            }}
+            onJumping={readerLinking}
+            onRestoring={readerJumping}
+            onStartingOver={readerStartingOver}
+            onReturning={readerReflowing}
+            onLandingAgain={readerStillJumping}
+            onMove={(place) => keepPlace(place, readerMoved(place))}
+            onCounted={(place) => {
+              readerCounted(place);
+              keepPlace(place, uncounted.current);
+            }}
+            onPage={(shown) => updateReaderSession({ shown })}
+            onVisibleRange={(range) =>
+              updateReaderSession({ range, atEnd: isAtEnd(range) })
+            }
+            highlights={highlights.engine}
+            onCenterTap={() => {
+              if (!screenReader.current) {
+                updateReaderSession({ controlsShown: !controls.current });
               }
-              highlights={highlights.engine}
-              onCenterTap={() => {
-                if (!screenReader.current) {
-                  updateReaderSession({ controlsShown: !controls.current });
-                }
-              }}
-              onError={() => setFailed(true)}
-            />
-          ) : (
-            <View style={styles.message}>
-              <Text style={[styles.messageText, { color: palette.ink }]}>
-                {t("cannotOpen")}
-              </Text>
-              {closeButton}
-            </View>
-          )}
-          {controlsShown && (
-            <Animated.View
-              entering={FadeIn.duration(150)}
-              exiting={FadeOut.duration(150)}
-              style={StyleSheet.absoluteFill}
-              pointerEvents="box-none"
+            }}
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <View style={styles.message}>
+            <Text style={[styles.messageText, { color: palette.ink }]}>
+              {t("cannotOpen")}
+            </Text>
+            {closeButton}
+          </View>
+        )}
+        {controlsShown && (
+          <Animated.View
+            entering={FadeIn.duration(150)}
+            exiting={FadeOut.duration(150)}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="box-none"
+          >
+            <TopBar
+              title={title}
+              palette={palette}
+              onClose={() => router.back()}
             >
-              <TopBar
-                title={title}
-                palette={palette}
-                onClose={() => router.back()}
-              >
-                {(format !== "pdf" ||
-                  bookmark.offered ||
-                  (session?.chapters.length ?? 0) > 0) && (
-                  <ReaderButton
-                    label={t("contents")}
-                    palette={palette}
-                    symbol="list.bullet"
-                    onPress={() => router.push("/reader-contents")}
-                  />
-                )}
-                {canSearch && (
-                  <ReaderButton
-                    label={t("search")}
-                    palette={palette}
-                    symbol="magnifyingglass"
-                    onPress={() => router.push("/reader-search")}
-                  />
-                )}
-                {format !== "pdf" && (
-                  <ReaderButton
-                    label={t("look")}
-                    palette={palette}
-                    text="Aa"
-                    onPress={() => router.push("/reader-look")}
-                  />
-                )}
-                {!reading && <StartMenuButton palette={palette} />}
-              </TopBar>
-              {session && (
-                <ScrubPanel
-                  session={session}
+              {(format !== "pdf" ||
+                bookmark.offered ||
+                (session?.chapters.length ?? 0) > 0) && (
+                <ReaderButton
+                  label={t("contents")}
                   palette={palette}
-                  bookmark={bookmark.button}
+                  symbol="list.bullet"
+                  onPress={() => router.push("/reader-contents")}
                 />
               )}
-            </Animated.View>
-          )}
-          {session && !controlsShown && (
-            <ReaderFooter session={session} palette={palette} />
-          )}
-          {!controlsShown && bookmark.button?.marked && (
-            <PageRibbon color={palette.accent} />
-          )}
-          {session && (
-            <CapsuleRow session={session}>
-              {bookmark.notice && (
-                <Capsule {...bookmark.notice} palette={palette} />
+              {canSearch && (
+                <ReaderButton
+                  label={t("search")}
+                  palette={palette}
+                  symbol="magnifyingglass"
+                  onPress={() => router.push("/reader-search")}
+                />
               )}
-              {highlights.notice && (
-                <Capsule {...highlights.notice} palette={palette} />
+              {format !== "pdf" && (
+                <ReaderButton
+                  label={t("look")}
+                  palette={palette}
+                  text="Aa"
+                  onPress={() => router.push("/reader-look")}
+                />
               )}
-              <BackTo session={session} palette={palette} />
-              <FinishOffer palette={palette} />
-            </CapsuleRow>
-          )}
-        </View>
-      </SafeAreaInsetsContext.Provider>
-      {barShown && (
-        <StartBar
-          label={t("startReading")}
-          dismissLabel={t("justLooking")}
-          palette={palette}
-          onStart={startReading}
-          onDismiss={offer.dismiss}
-          style={{
-            paddingTop: 4,
-            paddingBottom: Math.max(insets.bottom, 4),
-            paddingLeft: sideMargin(20, insets.left),
-            paddingRight: sideMargin(12, insets.right),
-          }}
-        />
-      )}
+              {!reading && <StartMenuButton palette={palette} />}
+            </TopBar>
+            {session && (
+              <ScrubPanel
+                session={session}
+                palette={palette}
+                bookmark={bookmark.button}
+              />
+            )}
+          </Animated.View>
+        )}
+        {session && !controlsShown && (
+          <ReaderFooter session={session} palette={palette} />
+        )}
+        {!controlsShown && bookmark.button?.marked && (
+          <PageRibbon color={palette.accent} />
+        )}
+        {session && (
+          <CapsuleRow
+            session={session}
+            card={
+              cardShown && (
+                <StartBar
+                  question={t("askReading")}
+                  confirmLabel={t("yesReading")}
+                  dismissLabel={t("justLooking")}
+                  palette={palette}
+                  onStart={startReading}
+                  onDismiss={offer.dismiss}
+                />
+              )
+            }
+          >
+            {bookmark.notice && (
+              <Capsule {...bookmark.notice} palette={palette} />
+            )}
+            {highlights.notice && (
+              <Capsule {...highlights.notice} palette={palette} />
+            )}
+            <BackTo session={session} palette={palette} />
+            <FinishOffer palette={palette} />
+          </CapsuleRow>
+        )}
+      </View>
     </View>
   );
 }

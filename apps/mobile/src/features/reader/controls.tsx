@@ -36,7 +36,7 @@ const scrubPanelHeight = 112;
  * the palette's glass colour as a backing, because its tint alone leaves a
  * page's text readable through it.
  */
-function Glass({
+export function Glass({
   palette,
   style,
   children,
@@ -252,12 +252,17 @@ export function BackTo({
   );
 }
 
-/** Centres the capsules over the page, above the footer or the scrub panel. */
+/**
+ * Centres the capsules over the page, above the footer or the scrub panel,
+ * with the card below them.
+ */
 export function CapsuleRow({
   session,
+  card,
   children,
 }: {
   session: ReaderSession;
+  card?: ReactNode;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -267,8 +272,21 @@ export function CapsuleRow({
     ? insets.bottom + 8 + panel + 12
     : footerBottom(insets.bottom) + 32;
   return (
-    <View style={[styles.backWrap, { bottom }]} pointerEvents="box-none">
-      {children}
+    <View
+      style={[
+        styles.backWrap,
+        {
+          bottom,
+          paddingLeft: sideMargin(16, insets.left),
+          paddingRight: sideMargin(16, insets.right),
+        },
+      ]}
+      pointerEvents="box-none"
+    >
+      <View style={styles.capsuleLine} pointerEvents="box-none">
+        {children}
+      </View>
+      {card}
     </View>
   );
 }
@@ -437,11 +455,9 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    flexDirection: "row",
-    justifyContent: "center",
     gap: 8,
-    paddingHorizontal: 16,
   },
+  capsuleLine: { flexDirection: "row", justifyContent: "center", gap: 8 },
   back: { minHeight: 36, borderRadius: 18, flexShrink: 1 },
   backPress: {
     minHeight: 36,

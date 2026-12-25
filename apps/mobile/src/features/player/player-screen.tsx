@@ -292,18 +292,17 @@ export function PlayerScreen() {
 function ListeningStartBar({ bookId }: { bookId: string }) {
   const { t } = useTranslation("audiobooks");
   const palette = useThemed(appPalettes);
-  const styles = useThemed(themedStyles);
   const offer = useStartOffer(bookId);
   const start = useStartReadThrough();
   if (!offer.shown) return null;
   return (
     <StartBar
-      label={t("player.startListening")}
+      question={t("player.askListening")}
+      confirmLabel={t("player.yesListening")}
       dismissLabel={t("player.justLooking")}
       palette={palette}
       onStart={() => start(bookId)}
       onDismiss={offer.dismiss}
-      style={styles.startBar}
     />
   );
 }
@@ -327,7 +326,6 @@ const themedStyles = themed((colors) =>
       opacity: 0.4,
     },
     column: { alignItems: "center", gap: 16 },
-    startBar: { alignSelf: "stretch" },
     heading: {
       flexDirection: "row",
       alignItems: "center",
