@@ -66,7 +66,10 @@ export function useConfirmFinished() {
     book: FinishedBook;
     before: Before;
     /** The current read-through the finish answered with. */
-    finished: Pick<CurrentReading, "id" | "rating" | "note"> | null;
+    finished: Pick<
+      CurrentReading,
+      "id" | "rating" | "note" | "startedOn" | "endedOn"
+    > | null;
   }) => {
     const plan = undoFinish(before);
     const undoAction = plan &&
@@ -89,9 +92,10 @@ export function useConfirmFinished() {
                     {
                       bookId: book.id,
                       readingId: finished.id,
-                      title: book.title,
                       rating: finished.rating,
                       note: finished.note,
+                      startedOn: finished.startedOn,
+                      endedOn: finished.endedOn,
                     },
                     undoAction
                       ? () => toast({ message, actions: [undoAction] })

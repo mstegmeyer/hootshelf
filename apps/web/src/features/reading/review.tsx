@@ -1,4 +1,11 @@
-import { maxReviewNote } from "@hootshelf/core";
+import {
+  dateSteps,
+  endsBeforeStart,
+  fromIsoDate,
+  maxReviewNote,
+  type ReadingDates,
+  todayIso,
+} from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Star } from "lucide-react";
 import {
@@ -8,6 +15,7 @@ import {
   useCallback,
   useContext,
   useId,
+  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,20 +25,22 @@ import {
   DialogContent,
   DialogFooter,
 } from "../../components/ui/dialog";
-import { FormError } from "../../components/ui/field";
+import { Field, FormError } from "../../components/ui/field";
 import { TextareaField } from "../../components/ui/textarea-field";
-import { api, unwrap } from "../../lib/api";
+import { ApiError, api, unwrap } from "../../lib/api";
+import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { EditButton } from "./edit-button";
 import { type CurrentReading, refreshReading } from "./queries";
 
 type Review = { rating: number | null; note: string | null };
 
 /** The read-through a review belongs to, with what it holds now. */
-export type ReviewTarget = Review & {
-  bookId: string;
-  readingId: string;
-  title: string;
-};
+export type ReviewTarget = Review &
+  ReadingDates & {
+    bookId: string;
+    readingId: string;
+  };
 
 /**
  * Sends only the fields given: the server keeps one left out, so a change
@@ -77,64 +87,99 @@ export function Stars({
   );
 }
 
-/**
- * Five stars as a radio group: the arrow keys move between them and pick one.
- * Clearing the rating is a button of its own.
- */
-export function StarPicker({
+/** Five stars as a radio group: the arrow keys move between them and pick one. */
+function StarPicker({
   value,
   onChange,
 }: {
   value: number | null;
-  onChange: (rating: number | null) => void;
+  onChange: (rating: number) => void;
 }) {
   const { t } = useTranslation("reading");
   const name = useId();
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <div
-        role="radiogroup"
-        aria-label={t("review.rating")}
-        className="flex gap-0.5"
-      >
-        {starCounts.map((n) => (
-          <label
-            key={n}
-            className="relative flex size-11 cursor-pointer items-center justify-center rounded-lg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent md:size-9"
-          >
-            <input
-              type="radio"
-              name={name}
-              value={n}
-              checked={value === n}
-              aria-label={t("review.stars", { rating: n })}
-              onChange={() => onChange(n)}
-              className="absolute inset-0 size-full cursor-[inherit] opacity-0"
-            />
-            <Star
-              aria-hidden
-              size={28}
-              strokeWidth={1.75}
-              className={
-                n <= (value ?? 0) ? "fill-accent text-accent" : "text-control"
-              }
-            />
-          </label>
-        ))}
-      </div>
-      {value !== null && (
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          className="h-11 cursor-pointer font-semibold text-accent text-sm hover:text-accent-hover md:h-7 md:text-[13px]"
+    <div
+      role="radiogroup"
+      aria-label={t("review.rating")}
+      className="flex gap-0.5"
+    >
+      {starCounts.map((n) => (
+        <label
+          key={n}
+          className="relative flex size-11 cursor-pointer items-center justify-center rounded-lg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent md:size-9"
         >
-          {t("review.clearRating")}
-        </button>
-      )}
+          <input
+            type="radio"
+            name={name}
+            value={n}
+            checked={value === n}
+            aria-label={t("review.stars", { rating: n })}
+            onChange={() => onChange(n)}
+            className="absolute inset-0 size-full cursor-[inherit] opacity-0"
+          />
+          <Star
+            aria-hidden
+            size={28}
+            strokeWidth={1.75}
+            className={
+              n <= (value ?? 0) ? "fill-accent text-accent" : "text-control"
+            }
+          />
+        </label>
+      ))}
     </div>
   );
 }
 
+/** A day up to today, or that the user does not remember it (null). */
+function DateOrUnknown({
+  label,
+  value,
+  suggestion,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  /** The day to begin with once the date is known. */
+  suggestion: string;
+  onChange: (value: string | null) => void;
+}) {
+  const { t } = useTranslation("reading");
+  // Kept while the date is unknown, so that unticking brings it back.
+  const [chosen, setChosen] = useState(value);
+  return (
+    <div className="flex min-w-0 flex-[1_1_180px] flex-col gap-2">
+      <Field
+        label={label}
+        type="date"
+        required={value !== null}
+        max={todayIso()}
+        disabled={value === null}
+        value={value ?? ""}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <label className="flex min-h-6 items-center gap-2.5 text-sm">
+        <input
+          type="checkbox"
+          aria-label={`${label}: ${t("review.dateUnknown")}`}
+          checked={value === null}
+          onChange={(event) => {
+            if (event.target.checked) setChosen(value);
+            onChange(event.target.checked ? null : chosen || suggestion);
+          }}
+          className="size-4 accent-accent"
+        />
+        {t("review.dateUnknown")}
+      </label>
+    </div>
+  );
+}
+
+/**
+ * Sends only what differs from what is saved: the dates in the order the
+ * server accepts, then the rating and the note. Saving again after an error
+ * sends the rest.
+ */
 function ReviewForm({
   target,
   onDone,
@@ -147,39 +192,89 @@ function ReviewForm({
   const queryClient = useQueryClient();
   const [rating, setRating] = useState(target.rating);
   const [note, setNote] = useState(target.note ?? "");
+  const [startedOn, setStartedOn] = useState(target.startedOn);
+  const [endedOn, setEndedOn] = useState(target.endedOn);
+  const saved = useRef<ReadingDates>(target);
+  const outOfOrder = endsBeforeStart(startedOn, endedOn);
 
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      const param = { bookId: target.bookId };
+      const book = api.reading.books[":bookId"];
+      for (const step of dateSteps(saved.current, { startedOn, endedOn })) {
+        if (step === "start") {
+          const json = { date: startedOn };
+          await unwrap(book["start-date"].$put({ param, json }));
+          saved.current = { ...saved.current, startedOn };
+        } else {
+          await unwrap(book.finish.$post({ param, json: { date: endedOn } }));
+          saved.current = { ...saved.current, endedOn };
+        }
+      }
       const trimmed = note.trim() || null;
-      return saveReview(target, {
+      const review = {
         ...(rating !== target.rating && { rating }),
         ...(trimmed !== target.note && { note: trimmed }),
-      });
+      };
+      if (Object.keys(review).length > 0) await saveReview(target, review);
     },
-    onSuccess: async () => {
-      await refreshReading(queryClient);
-      onDone();
-    },
+    onSuccess: onDone,
+    // Also after an error: a step before it may have been saved.
+    onSettled: () => refreshReading(queryClient),
   });
+  const failure = () => {
+    if (!save.error) return undefined;
+    return save.error instanceof ApiError &&
+      save.error.code === "ends_before_start"
+      ? t("refused.endsBeforeStart")
+      : errorMessage(save.error);
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate();
+    if (!outOfOrder) save.mutate();
   };
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <StarPicker value={rating} onChange={setRating} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <StarPicker value={rating} onChange={setRating} />
+        {rating !== null && (
+          <button
+            type="button"
+            onClick={() => setRating(null)}
+            className="h-11 cursor-pointer font-semibold text-accent text-sm hover:text-accent-hover md:h-7 md:text-[13px]"
+          >
+            {t("review.clearRating")}
+          </button>
+        )}
+      </div>
       <TextareaField
         label={t("review.note")}
         value={note}
         maxLength={maxReviewNote}
         onChange={(event) => setNote(event.target.value)}
       />
+      <div className="flex flex-wrap gap-4">
+        <DateOrUnknown
+          label={t("startDate.date")}
+          value={startedOn}
+          suggestion={endedOn || todayIso()}
+          onChange={setStartedOn}
+        />
+        <DateOrUnknown
+          label={t("finishDate.date")}
+          value={endedOn}
+          suggestion={todayIso()}
+          onChange={setEndedOn}
+        />
+      </div>
       <p className="text-[13px] text-ink-muted leading-[18px]">
         {t("review.visible")}
       </p>
-      <FormError>{save.error ? errorMessage(save.error) : undefined}</FormError>
+      <FormError>
+        {outOfOrder ? t("refused.endsBeforeStart") : failure()}
+      </FormError>
       <DialogFooter>
         <Button type="submit" disabled={save.isPending}>
           {t("common:form.save")}
@@ -194,7 +289,7 @@ type OpenReview = (target: ReviewTarget, onClose?: () => void) => void;
 const ReviewContext = createContext<OpenReview | null>(null);
 
 /**
- * Opens the dialog for rating a finished book and writing a note. Works from
+ * Opens the dialog for the rating, note and dates of a finished book. Works from
  * anywhere inside `ReviewProvider`, also from a toast after the page that
  * finished the book has gone. `onClose` runs when the dialog closes, saved
  * or not.
@@ -207,7 +302,7 @@ export function useReviewDialog() {
 
 /** Holds the one review dialog. */
 export function ReviewProvider({ children }: { children: ReactNode }) {
-  const { t } = useTranslation(["reading", "common"]);
+  const { t } = useTranslation("reading");
   const [shown, setShown] = useState<{
     target: ReviewTarget;
     onClose?: () => void;
@@ -227,10 +322,7 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
       {children}
       {target && (
         <Dialog open onOpenChange={(next) => !next && close()}>
-          <DialogContent
-            title={t("review.title", { title: target.title })}
-            layout="sheet"
-          >
+          <DialogContent title={t("review.title")} layout="sheet">
             <ReviewForm key={target.readingId} target={target} onDone={close} />
           </DialogContent>
         </Dialog>
@@ -240,59 +332,71 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * Your rating and note on a finished book's page: the stars save as they are
- * chosen, the note opens in the dialog.
+ * Your rating, note and dates on a finished book's page: the stars save as
+ * they are chosen, the pencil opens the dialog for all of it.
  */
 export function YourReview({
-  book,
+  bookId,
   current,
 }: {
-  book: { id: string; title: string };
+  bookId: string;
   current: CurrentReading;
 }) {
   const { t } = useTranslation("reading");
+  const format = useFormat();
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const openReview = useReviewDialog();
   const target = {
-    bookId: book.id,
+    bookId,
     readingId: current.id,
-    title: book.title,
     rating: current.rating,
     note: current.note,
+    startedOn: current.startedOn,
+    endedOn: current.endedOn,
+  };
+  const day = (value: string) => format.date(fromIsoDate(value));
+  const dates = () => {
+    const { startedOn, endedOn } = current;
+    if (startedOn && endedOn && startedOn !== endedOn) {
+      return `${day(startedOn)} – ${day(endedOn)}`;
+    }
+    if (endedOn) return t("book.finishedOn", { date: day(endedOn) });
+    if (startedOn) {
+      return t("book.startedEndUnknown", { date: day(startedOn) });
+    }
+    return t("book.finishedUndated");
   };
 
   const rate = useMutation({
     // One after another, so that the last choice is the one that stays.
     scope: { id: `rating-${current.id}` },
-    mutationFn: (rating: number | null) => saveReview(target, { rating }),
+    mutationFn: (rating: number) => saveReview(target, { rating }),
     onSuccess: () => refreshReading(queryClient),
   });
 
   return (
     <div className="flex flex-col gap-1">
-      <StarPicker
-        value={rate.isPending ? rate.variables : current.rating}
-        onChange={(rating) => rate.mutate(rating)}
-      />
+      <div className="flex items-center justify-between gap-3">
+        <StarPicker
+          value={rate.isPending ? rate.variables : current.rating}
+          onChange={(rating) => rate.mutate(rating)}
+        />
+        <EditButton
+          label={t("review.title")}
+          onClick={() => openReview(target)}
+        />
+      </div>
       <FormError>{rate.error ? errorMessage(rate.error) : undefined}</FormError>
       {current.note && (
         <p className="whitespace-pre-line text-sm leading-5 [overflow-wrap:anywhere]">
           {current.note}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <p className="text-[13px] text-ink-muted leading-5">
-          {t("review.visible")}
-        </p>
-        <button
-          type="button"
-          onClick={() => openReview(target)}
-          className="h-11 cursor-pointer font-semibold text-accent text-sm hover:text-accent-hover md:h-7 md:text-[13px]"
-        >
-          {current.note ? t("review.editNote") : t("review.addNote")}
-        </button>
-      </div>
+      <p className="text-[13px] text-ink-muted leading-5">{dates()}</p>
+      <p className="text-[13px] text-ink-muted leading-5">
+        {t("review.visible")}
+      </p>
     </div>
   );
 }

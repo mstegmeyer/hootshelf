@@ -29,6 +29,23 @@ const statusButton = (page: Page, name: string) =>
     .getByRole("group", { name: "Reading status" })
     .getByRole("button", { name, exact: true });
 
+const statusMenu = (page: Page) =>
+  yourReading(page).getByRole("button", {
+    name: "More about your reading status",
+  });
+async function chooseInStatusMenu(page: Page, name: string) {
+  await statusMenu(page).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+const reviewDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Rating, note and dates" });
+async function openReviewDialog(page: Page) {
+  await yourReading(page)
+    .getByRole("button", { name: "Rating, note and dates" })
+    .click();
+  return reviewDialog(page);
+}
+
 async function openBook(
   page: Page,
   input: { pageCount?: number; duration?: number } = {},
@@ -112,7 +129,7 @@ test("updating progress and finishing from the dialog", async ({ page }) => {
   await dialog.getByLabel("Read on").fill("2026-01-20");
   await dialog.getByRole("button", { name: "I finished the book" }).click();
   await expect(dialog).toBeHidden();
-  await expect(card).toContainText("Finished on Jan 20, 2026");
+  await expect(card).toContainText("Jan 1, 2026 – Jan 20, 2026");
 });
 
 test("a wrong entry is removed and logged again from the dialog", async ({
@@ -206,7 +223,7 @@ test("entering the last page finishes the book and can be undone", async ({
   await dialog.getByLabel("Read on").fill("2026-01-20");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  await expect(card).toContainText("Finished on Jan 20, 2026");
+  await expect(card).toContainText("Jan 1, 2026 – Jan 20, 2026");
   await expect(toasts(page)).toContainText("Marked “Dune” as read");
 
   await toasts(page).getByRole("button", { name: "Undo" }).click();
@@ -225,17 +242,16 @@ test("finishing with a date and without one", async ({ page }) => {
   const card = yourReading(page);
 
   await card.getByRole("button", { name: "Finished", exact: true }).click();
-  await expect(card).toContainText(`Finished on ${formatDate(now)}`);
+  await expect(card).toContainText(`Jan 1, 2026 – ${formatDate(now)}`);
 
-  await card.getByRole("button", { name: "Change date" }).click();
-  let dialog = page.getByRole("dialog", { name: "When did you finish?" });
-  await dialog.getByLabel("Finished on").fill("2026-03-04");
+  let dialog = await openReviewDialog(page);
+  await dialog.getByLabel("Started on: Date not known").check();
+  await dialog.getByLabel("Finished on", { exact: true }).fill("2026-03-04");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(card).toContainText("Finished on Mar 4, 2026");
 
-  await card.getByRole("button", { name: "Change date" }).click();
-  dialog = page.getByRole("dialog", { name: "When did you finish?" });
-  await dialog.getByLabel("I do not remember the date").check();
+  dialog = await openReviewDialog(page);
+  await dialog.getByLabel("Finished on: Date not known").check();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(card).toContainText("Finished, date not known");
 });
@@ -251,7 +267,7 @@ test("finishing on the book page can be undone", async ({ page }) => {
 
   await card.getByRole("button", { name: "Finished", exact: true }).click();
   await expect(toasts(page)).toContainText("Marked “Dune” as read");
-  await expect(card).toContainText(`Finished on ${formatDate(now)}`);
+  await expect(card).toContainText(`Jan 1, 2026 – ${formatDate(now)}`);
   await toasts(page).getByRole("button", { name: "Undo" }).click();
   await expect(statusButton(page, "Reading")).toHaveAttribute(
     "aria-pressed",
@@ -274,7 +290,7 @@ test("finishing from Update progress can be undone", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Update progress" });
   await dialog.getByRole("button", { name: "I finished the book" }).click();
   await expect(dialog).toBeHidden();
-  await expect(card).toContainText(`Finished on ${formatDate(now)}`);
+  await expect(card).toContainText(`Jan 1, 2026 – ${formatDate(now)}`);
   await expect(toasts(page)).toContainText("Marked “Dune” as read");
   await toasts(page).getByRole("button", { name: "Undo" }).click();
   await expect(statusButton(page, "Reading")).toHaveAttribute(
@@ -292,13 +308,65 @@ test("changing the finish date shows no toast", async ({ page }) => {
   const card = yourReading(page);
   await expect(card).toContainText("Finished on Mar 4, 2026");
 
-  await card.getByRole("button", { name: "Change date" }).click();
-  const dialog = page.getByRole("dialog", { name: "When did you finish?" });
-  await dialog.getByLabel("Finished on").fill("2026-03-05");
+  const dialog = await openReviewDialog(page);
+  await dialog.getByLabel("Finished on", { exact: true }).fill("2026-03-05");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(card).toContainText("Finished on Mar 5, 2026");
   await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+});
+
+test("both dates move past the old finish date at once", async ({ page }) => {
+  const book = await openBook(page);
+  await setStatus(page.request, book.id, "reading", "2026-03-01");
+  await finishBook(page.request, book.id, "2026-03-04");
+  await page.reload();
+  const card = yourReading(page);
+  await expect(card).toContainText("Mar 1, 2026 – Mar 4, 2026");
+
+  const dialog = await openReviewDialog(page);
+  const started = dialog.getByLabel("Started on", { exact: true });
+  await started.fill("2026-03-10");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The end date cannot be before the start date.",
+  );
+  await dialog.getByLabel("Finished on", { exact: true }).fill("2026-03-15");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText("Mar 10, 2026 – Mar 15, 2026");
+});
+
+test("saving again after an error sends what is still missing", async ({
+  page,
+}) => {
+  const book = await openBook(page);
+  await setStatus(page.request, book.id, "reading", "2026-03-01");
+  await finishBook(page.request, book.id, "2026-03-04");
+  await page.reload();
+  const card = yourReading(page);
+  let finishes = 0;
+  await page.route("**/api/v1/reading/books/*/finish", (route) => {
+    finishes += 1;
+    return route.continue();
+  });
+  await page.route(
+    "**/api/v1/reading/books/*/start-date",
+    (route) => route.fulfill({ status: 500 }),
+    { times: 1 },
+  );
+
+  const dialog = await openReviewDialog(page);
+  await dialog.getByLabel("Started on", { exact: true }).fill("2026-03-10");
+  await dialog.getByLabel("Finished on", { exact: true }).fill("2026-03-15");
+  await dialog.getByRole("textbox", { name: "Note" }).fill("Spice.");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText("Mar 10, 2026 – Mar 15, 2026");
+  await expect(card).toContainText("Spice.");
+  expect(finishes).toBe(1);
 });
 
 test("a book that is not finished yet goes back to Reading", async ({
@@ -309,7 +377,7 @@ test("a book that is not finished yet goes back to Reading", async ({
   await page.reload();
   const card = yourReading(page);
 
-  await card.getByRole("button", { name: "Not finished yet" }).click();
+  await chooseInStatusMenu(page, "Not finished yet");
   await expect(toasts(page)).toContainText("Back to Reading");
   await expect(statusButton(page, "Reading")).toHaveAttribute(
     "aria-pressed",
@@ -327,11 +395,11 @@ test("not finished yet asks before a rating is lost", async ({ page }) => {
   const card = yourReading(page);
   const dialog = page.getByRole("dialog", { name: "Not finished yet?" });
 
-  await card.getByRole("button", { name: "Not finished yet" }).click();
+  await chooseInStatusMenu(page, "Not finished yet");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(card).toContainText("Finished on Mar 4, 2026");
 
-  await card.getByRole("button", { name: "Not finished yet" }).click();
+  await chooseInStatusMenu(page, "Not finished yet");
   await dialog.getByRole("button", { name: "Not finished yet" }).click();
   await expect(statusButton(page, "Reading")).toHaveAttribute(
     "aria-pressed",
@@ -434,12 +502,11 @@ test("clearing the status", async ({ page }) => {
   await setStatus(page.request, book.id, "reading");
   await page.reload();
   const card = yourReading(page);
-  const clear = card.getByRole("button", { name: "Clear status" });
   const confirm = clearDialog(page).getByRole("button", {
     name: "Clear status",
   });
 
-  await clear.click();
+  await chooseInStatusMenu(page, "Clear status");
   await confirm.click();
   await expect(statusButton(page, "Read")).toHaveAttribute(
     "aria-pressed",
@@ -448,10 +515,10 @@ test("clearing the status", async ({ page }) => {
   await expect(card).toContainText("Finished on Mar 10, 2019");
   await expect(card).not.toContainText("Read once before");
 
-  await clear.click();
+  await chooseInStatusMenu(page, "Clear status");
   await expect(clearDialog(page)).toContainText("Finished on Mar 10, 2019");
   await confirm.click();
-  await expect(clear).toBeHidden();
+  await expect(statusMenu(page)).toBeHidden();
   await expectNoStatus(page);
 });
 
@@ -462,9 +529,8 @@ test("clearing asks first when progress would be lost", async ({ page }) => {
   await addProgress(page.request, book.id, today(now), 60);
   await page.reload();
   const card = yourReading(page);
-  const clear = card.getByRole("button", { name: "Clear status" });
 
-  await clear.click();
+  await chooseInStatusMenu(page, "Clear status");
   const dialog = clearDialog(page);
   await expect(dialog).toContainText("Your status “Reading”");
   await expect(dialog).toContainText(`Started ${formatDate(now)}`);
@@ -473,9 +539,9 @@ test("clearing asks first when progress would be lost", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(card).toContainText("Page 60 of 300");
 
-  await clear.click();
+  await chooseInStatusMenu(page, "Clear status");
   await dialog.getByRole("button", { name: "Clear status" }).click();
-  await expect(clear).toBeHidden();
+  await expect(statusMenu(page)).toBeHidden();
   await expectNoStatus(page);
 });
 
@@ -483,10 +549,9 @@ test("clearing a plain want to read does not ask", async ({ page }) => {
   const book = await openBook(page);
   await setStatus(page.request, book.id, "want");
   await page.reload();
-  const clear = yourReading(page).getByRole("button", { name: "Clear status" });
 
-  await clear.click();
-  await expect(clear).toBeHidden();
+  await chooseInStatusMenu(page, "Clear status");
+  await expect(statusMenu(page)).toBeHidden();
   await expect(clearDialog(page)).toHaveCount(0);
   await expectNoStatus(page);
 });
@@ -499,7 +564,7 @@ test("clearing the status of a book outside the library removes it", async ({
   await setStatus(page.request, book.id, "want");
   await page.goto(`/books/${book.id}`);
 
-  await yourReading(page).getByRole("button", { name: "Clear status" }).click();
+  await chooseInStatusMenu(page, "Clear status");
   await expect(page).toHaveURL(/\/reading$/);
   const res = await page.request.get(`/api/v1/books/${book.id}`);
   expect(res.status()).toBe(404);
@@ -641,7 +706,7 @@ test("rating a finished book from the toast, then editing the note", async ({
 
   await card.getByRole("button", { name: "Finished", exact: true }).click();
   await toasts(page).getByRole("button", { name: "Rate" }).click();
-  const dialog = page.getByRole("dialog", { name: "Rate “Dune”" });
+  const dialog = reviewDialog(page);
   await dialog.getByRole("radio", { name: "4 of 5 stars" }).check();
   await dialog.getByRole("textbox", { name: "Note" }).fill("Spice.");
   await expect(dialog).toContainText("visible to everyone in the household");
@@ -658,15 +723,16 @@ test("rating a finished book from the toast, then editing the note", async ({
   );
   await dismissToast(page);
 
-  await card.getByRole("button", { name: "Edit note" }).click();
-  const edit = page.getByRole("dialog", { name: "Rate “Dune”" });
+  const edit = await openReviewDialog(page);
   await edit.getByRole("textbox", { name: "Note" }).fill("Worms.");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(card).toContainText("Worms.");
   await expect(card).not.toContainText("Spice.");
   await expect(card.getByRole("radio", { name: "4 of 5 stars" })).toBeChecked();
 
-  await card.getByRole("button", { name: "Clear rating" }).click();
+  await openReviewDialog(page);
+  await edit.getByRole("button", { name: "Clear rating" }).click();
+  await edit.getByRole("button", { name: "Save" }).click();
   await expect(
     card.getByRole("radio", { name: "4 of 5 stars" }),
   ).not.toBeChecked();
@@ -726,12 +792,12 @@ test("Finished and Clear keep the focus while they save", async ({ page }) => {
       : route.continue(),
   );
   await page.reload();
-  const clear = card.getByRole("button", { name: "Clear" });
-  await clear.focus();
+  await statusMenu(page).focus();
   await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Clear status" }).press("Enter");
   await page.getByRole("button", { name: "Clear status" }).press("Enter");
   await expect(card.getByRole("alert")).toBeVisible();
-  await expect(clear).toBeFocused();
+  await expect(statusMenu(page)).toBeFocused();
 });
 
 test("closing the rating unsaved still leaves the finish to undo", async ({
@@ -744,7 +810,7 @@ test("closing the rating unsaved still leaves the finish to undo", async ({
 
   await card.getByRole("button", { name: "Finished", exact: true }).click();
   await toasts(page).getByRole("button", { name: "Rate" }).click();
-  const dialog = page.getByRole("dialog", { name: "Rate “Dune”" });
+  const dialog = reviewDialog(page);
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
   await toasts(page).getByRole("button", { name: "Undo" }).click();

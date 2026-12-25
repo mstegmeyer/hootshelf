@@ -27,11 +27,13 @@ there and log the right one. Removing the last page of a finished book makes it 
 reading again.
 
 When you have finished a book, you can rate it with one to five stars and add a
-note. Everyone in the household sees both.
+note. Everyone in the household sees both. The pencil next to the stars opens
+your note and the days you started and finished; either day can be unknown.
 
-Finished too early? **Not finished yet** puts the book back to Reading. It
-removes the finish date, your rating and your note, and asks first when there is
-a rating or a note to lose.
+Finished too early? **Not finished yet** puts the book back to Reading. In the
+web app it is in the "···" menu of the Reading card, in the phone apps in the
+status menu. It removes the finish date, your rating and your note, and asks
+first when there is a rating or a note to lose.
 
 ## The Household page
 

@@ -9,7 +9,13 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { Bookmark, BookOpen, CircleCheck, CircleStop } from "lucide-react";
+import {
+  Bookmark,
+  BookOpen,
+  CircleCheck,
+  CircleStop,
+  MoreHorizontal,
+} from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
@@ -19,8 +25,13 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
-  DialogTrigger,
 } from "../../components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { FormError } from "../../components/ui/field";
 import { Segmented } from "../../components/ui/segmented";
 import { useToast } from "../../components/ui/toast";
@@ -33,6 +44,7 @@ import type { BookDetail } from "../books/queries";
 import { StatusLine } from "../books/status-line";
 import { BuyLink } from "./buy-link";
 import { DateDialog } from "./date-dialog";
+import { EditButton } from "./edit-button";
 import { ProgressBar } from "./progress-bar";
 import { ProgressDialog } from "./progress-dialog";
 import {
@@ -168,7 +180,7 @@ export function YourReading({
           {t("book.title")}
         </h2>
         {current && (
-          <ClearStatus
+          <StatusMenu
             current={current}
             book={book}
             onClear={() => {
@@ -233,8 +245,11 @@ export function YourReading({
   );
 }
 
-/** Asks first unless clearing loses no more than a plain status. */
-function ClearStatus({
+/**
+ * The rarely needed changes to the status. Each asks first when it would lose
+ * more than a plain status.
+ */
+function StatusMenu({
   current,
   book,
   onClear,
@@ -244,32 +259,20 @@ function ClearStatus({
   onClear: () => void;
 }) {
   const { t } = useTranslation("reading");
-  const { t: tCommon } = useTranslation("common");
-  const cancel = useRef<HTMLButtonElement>(null);
-  const textId = useId();
   const format = useFormat();
-  const [open, setOpen] = useState(false);
+  const reopen = useReopen(book, current);
+  const [asking, setAsking] = useState<"reopen" | "clear">();
+  const trigger = useRef<HTMLButtonElement>(null);
   const date = (value: string) => format.date(fromIsoDate(value));
-  const button = (onClick?: () => void) => (
-    <button
-      type="button"
-      onClick={onClick}
-      className="h-11 cursor-pointer pl-4 font-semibold text-accent text-sm hover:text-accent-hover md:h-7 md:pl-0 md:text-[13px]"
-    >
-      {t("book.clear")}
-    </button>
-  );
   const place = reachedText(
     { ...current, pageCount: book.pageCount, duration: book.duration },
     placeTranslate(t),
   );
-  const ask =
+  const clearLoses =
     place !== null ||
     current.startedOn !== null ||
     current.status === "read" ||
     current.status === "abandoned";
-  if (!ask) return button(onClear);
-
   const removed = [
     t("book.clearStatus", { status: t(`statuses.${current.status}`) }),
     current.startedOn && t("book.started", { date: date(current.startedOn) }),
@@ -284,34 +287,106 @@ function ClearStatus({
   ].filter((item) => typeof item === "string");
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{button()}</DialogTrigger>
-      <DialogContent
-        title={t("book.clearTitle")}
-        describedBy={textId}
-        initialFocus={cancel}
-      >
-        <div id={textId} className="flex flex-col gap-2 text-sm">
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          ref={trigger}
+          aria-label={t("book.more")}
+          className="-mr-2 flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-9"
+        >
+          <MoreHorizontal aria-hidden size={18} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {current.status === "read" && (
+            <DropdownMenuItem
+              onSelect={() =>
+                losesReview(current) ? setAsking("reopen") : reopen()
+              }
+            >
+              {t("book.notFinished")}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            onSelect={() => (clearLoses ? setAsking("clear") : onClear())}
+          >
+            {t("book.clear")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {asking === "reopen" && (
+        <ConfirmDialog
+          title={t("book.notFinishedTitle")}
+          confirm={t("book.notFinished")}
+          onConfirm={reopen}
+          onClose={() => setAsking(undefined)}
+          closeFocus={() => trigger.current}
+        >
+          <p>{t("book.notFinishedText")}</p>
+        </ConfirmDialog>
+      )}
+      {asking === "clear" && (
+        <ConfirmDialog
+          title={t("book.clearTitle")}
+          confirm={t("book.clear")}
+          onConfirm={onClear}
+          onClose={() => setAsking(undefined)}
+          closeFocus={() => trigger.current}
+        >
           <p>{t("book.clearText")}</p>
           <ul className="list-disc pl-5">
             {removed.map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
+
+function ConfirmDialog({
+  title,
+  confirm,
+  onConfirm,
+  onClose,
+  closeFocus,
+  children,
+}: {
+  title: string;
+  confirm: string;
+  onConfirm: () => void;
+  onClose: () => void;
+  /** The menu item that opened the dialog is gone when it closes. */
+  closeFocus: () => HTMLElement | null;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation("common");
+  const cancel = useRef<HTMLButtonElement>(null);
+  const textId = useId();
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        title={title}
+        describedBy={textId}
+        initialFocus={cancel}
+        closeFocus={closeFocus}
+      >
+        <div id={textId} className="flex flex-col gap-2 text-sm">
+          {children}
         </div>
         <DialogFooter>
           <Button
             variant="dangerSolid"
             onClick={() => {
-              setOpen(false);
-              onClear();
+              onClose();
+              onConfirm();
             }}
           >
-            {t("book.clear")}
+            {confirm}
           </Button>
           <DialogClose asChild>
             <Button ref={cancel} variant="secondary">
-              {tCommon("form.cancel")}
+              {t("form.cancel")}
             </Button>
           </DialogClose>
         </DialogFooter>
@@ -374,30 +449,7 @@ function StatusBody({
         </>
       );
     case "read":
-      return (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-x-3">
-            <p className="font-semibold text-[15px] leading-[22px]">
-              {current.endedOn
-                ? t("book.finishedOn", { date: date(current.endedOn) })
-                : t("book.finishedUndated")}
-            </p>
-            <DateDialog
-              bookId={book.id}
-              kind="finish"
-              value={current.endedOn}
-              trigger={
-                <button type="button" className={textButton}>
-                  {t("book.changeDate")}
-                </button>
-              }
-            />
-            <StartDate bookId={book.id} startedOn={current.startedOn} />
-          </div>
-          <YourReview book={book} current={current} />
-          <NotFinished book={book} current={current} />
-        </>
-      );
+      return <YourReview bookId={book.id} current={current} />;
     case "abandoned":
       return (
         <>
@@ -417,28 +469,17 @@ function StatusBody({
   }
 }
 
-/**
- * Puts a finished book back to Reading: at once, with Undo, unless a rating or
- * a note would go with it.
- */
-function NotFinished({
-  book,
-  current,
-}: {
-  book: BookDetail;
-  current: CurrentReading;
-}) {
+const losesReview = (current: CurrentReading) =>
+  current.rating !== null || current.note !== null;
+
+/** Puts a finished book back to Reading, with Undo unless a review went. */
+function useReopen(book: BookDetail, current: CurrentReading) {
   const { t } = useTranslation("reading");
-  const { t: tCommon } = useTranslation("common");
   const queryClient = useQueryClient();
   const toast = useToast();
   const errorMessage = useErrorMessage();
-  const cancel = useRef<HTMLButtonElement>(null);
-  const textId = useId();
-  const [asking, setAsking] = useState(false);
   const param = { bookId: book.id };
   const failed = (error: Error) => toast({ message: errorMessage(error) });
-  const losesReview = current.rating !== null || current.note !== null;
 
   const finishAgain = async () => {
     try {
@@ -469,7 +510,7 @@ function NotFinished({
       ),
     onSuccess: () => {
       // Undo could not bring back a rating or a note.
-      if (!losesReview) {
+      if (!losesReview(current)) {
         toast({
           message: t("book.notFinishedDone"),
           actions: [
@@ -484,54 +525,10 @@ function NotFinished({
     },
     onError: failed,
   });
-  const button = (onClick?: () => void) => (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(textButton, "self-start")}
-    >
-      {t("book.notFinished")}
-    </button>
-  );
-  const send = () => {
+  return () => {
     if (!reopen.isPending) reopen.mutate();
   };
-  if (!losesReview) return button(send);
-
-  return (
-    <Dialog open={asking} onOpenChange={setAsking}>
-      <DialogTrigger asChild>{button()}</DialogTrigger>
-      <DialogContent
-        title={t("book.notFinishedTitle")}
-        describedBy={textId}
-        initialFocus={cancel}
-      >
-        <p id={textId} className="text-sm">
-          {t("book.notFinishedText")}
-        </p>
-        <DialogFooter>
-          <Button
-            variant="dangerSolid"
-            onClick={() => {
-              setAsking(false);
-              send();
-            }}
-          >
-            {t("book.notFinished")}
-          </Button>
-          <DialogClose asChild>
-            <Button ref={cancel} variant="secondary">
-              {tCommon("form.cancel")}
-            </Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
 }
-
-const textButton =
-  "h-11 cursor-pointer font-semibold text-accent text-sm hover:text-accent-hover md:h-7 md:text-[13px]";
 
 function StartDate({
   bookId,
@@ -543,7 +540,7 @@ function StartDate({
   const { t } = useTranslation("reading");
   const format = useFormat();
   return (
-    <div className="flex w-full flex-wrap items-center justify-between gap-x-3">
+    <div className="flex items-center justify-between gap-x-3">
       <p className="text-[13px] text-ink-muted leading-5">
         {startedOn
           ? t("book.started", { date: format.date(fromIsoDate(startedOn)) })
@@ -553,11 +550,7 @@ function StartDate({
         bookId={bookId}
         kind="start"
         value={startedOn}
-        trigger={
-          <button type="button" className={textButton}>
-            {t("book.changeStartDate")}
-          </button>
-        }
+        trigger={<EditButton label={t("book.changeStartDate")} />}
       />
     </div>
   );
