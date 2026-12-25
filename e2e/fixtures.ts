@@ -169,6 +169,17 @@ export async function createMember(
   return member;
 }
 
+/**
+ * Stops the page's clock at this moment and returns it; timers keep running.
+ * Midnight can pass during a test: one that states today's day takes it from
+ * here, so that the page and the test agree on it to the end.
+ */
+export async function stopClock(page: Page) {
+  const now = new Date();
+  await page.clock.setFixedTime(now);
+  return now;
+}
+
 /** Sets the signed-in user's language; the next page load shows it. */
 export async function setLanguage(page: Page, language: string | null) {
   const res = await page.request.put("/api/v1/account/language", {

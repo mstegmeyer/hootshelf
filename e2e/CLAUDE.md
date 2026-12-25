@@ -4,6 +4,7 @@
 - `setupAdmin(page)` creates the admin through the API and leaves the page signed in; `createMember(page)` adds a member.
 - Every spec runs in two projects, desktop Chromium and an iPhone-sized WebKit. Use role-based locators, which ignore hidden duplicates (sidebar and tab bar).
 - A flaky test fails CI, also when its retry passes.
+- Midnight can pass during a test. One that states today's day, or days counted from it, starts with `stopClock(page)` from `fixtures.ts` and takes every day from the moment it returns (`today(now)`), never from a second look at the clock.
 - Do not press Escape the moment a dialog appears over a page, since it still goes to the page: close the dialog with its button. Over another dialog it is safe.
 - Dismiss a toast with `dismissToast` from `toast.ts` before clicking what may lie under it.
 
