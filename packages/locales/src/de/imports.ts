@@ -63,6 +63,10 @@ export default {
       format_exists: "Das passende Buch hat schon ein Hörbuch",
       mixed_folder:
         "Dateien mehrerer Hörbücher. Lege für jedes Buch einen eigenen Ordner an.",
+      crowded_folder:
+        "In diesem Ordner liegen noch andere Bücher. Verschiebe sie zuerst.",
+      changed:
+        "Die Dateien haben sich inzwischen geändert. Warte, bis alles kopiert ist, und sieh dann noch einmal nach.",
     },
   },
   readingHistory: {

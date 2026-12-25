@@ -61,6 +61,10 @@ export default {
       format_exists: "Het bijbehorende boek heeft al een luisterboek",
       mixed_folder:
         "Bestanden van meerdere luisterboeken. Zet ze in een map per boek.",
+      crowded_folder:
+        "In deze map staan ook andere boeken. Verplaats ze eerst.",
+      changed:
+        "De bestanden zijn intussen gewijzigd. Wacht tot het kopiëren klaar is en controleer het opnieuw.",
     },
   },
   readingHistory: {

@@ -33,7 +33,10 @@ audiobook:
 - A single audio file directly in `_import` is one audiobook.
 - When the files in one folder name different albums in their tags, each M4B
   file is an audiobook of its own. Other files have to be sorted into a folder
-  per book first.
+  per book first. Audible's ID in Libation's files tells books apart as well.
+- When other books lie beside an audiobook, such as EPUB files, only a single
+  audio file is taken out of the folder. An audiobook of several files has to be
+  moved into a folder of its own first.
 
 Title, authors, year, cover and chapters come from the files' tags; from files
 that Libation wrote also subtitle, series, number and language. Without tags,
@@ -44,9 +47,11 @@ the same title and first author, otherwise add a new book. A book that has an
 audiobook already is skipped. Change any row before starting the import.
 
 The audiobooks are then added one after another. Each leaves the import folder
-once it is stored, with everything else in its folder; anything that fails
+once it is stored, with pictures, PDFs and notes from its folder; anything that fails
 stays there, and the page says why. A file the library has already is noticed
-only at this point, because the list reads just the tags. "Check again" lists
+only at this point, because the list reads just the tags. An audiobook whose files
+have changed since, as while they are still being copied, is not added. "Check
+again" lists
 what is left.
 
 ## Listening on the phone

@@ -23,6 +23,8 @@ function useProblemText() {
       case "unreadable_file":
       case "format_exists":
       case "mixed_folder":
+      case "crowded_folder":
+      case "changed":
         return t(`audiobooks.problems.${code}`);
       default:
         return t("problems.other");
@@ -48,7 +50,9 @@ export function AudiobookImportPage() {
       }
       empty={t("audiobooks.empty")}
       items={items}
-      send={async (choice) => (await importAudiobooks([choice]))[0]}
+      send={async (choice, { files, size }) =>
+        (await importAudiobooks([{ ...choice, files, size }]))[0]
+      }
       onCheckAgain={() =>
         void queryClient.resetQueries({
           queryKey: audiobookBatchQuery.queryKey,
@@ -83,8 +87,7 @@ function ItemRow({
   ]
     .filter((text) => text !== null)
     .join(" · ");
-  const isFixed =
-    problem?.code === "mixed_folder" || problem?.code === "unreadable_file";
+  const isFixed = problem !== null && problem.code !== "format_exists";
 
   return (
     <BatchRow

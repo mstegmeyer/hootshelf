@@ -28,6 +28,8 @@ export const audiobookProblemCodes = [
   "format_exists",
   "unreadable_file",
   "mixed_folder",
+  "crowded_folder",
+  "changed",
   "not_found",
   "conflict",
   "demo_locked",
@@ -40,9 +42,22 @@ type Problem = {
   message: string;
 };
 
-export type AudiobookChoice =
-  | { key: string; action: "new" }
-  | { key: string; action: "attach"; bookId: string };
+/** What to do with an item, and how many files of what size it had when listed. */
+export type AudiobookChoice = { key: string; files: number; size: number } & (
+  | { action: "new" }
+  | { action: "attach"; bookId: string }
+);
+
+const sizeOf = ({ files }: AudioGroup) =>
+  files.reduce((sum, file) => sum + file.size, 0);
+
+const hasChanged = (group: AudioGroup, seen: AudiobookChoice) =>
+  group.files.length !== seen.files || sizeOf(group) !== seen.size;
+
+const changed: Problem = {
+  code: "changed",
+  message: "The files have changed since they were listed",
+};
 
 function problemOf(error: ApiError): Problem {
   const code = audiobookProblemCodes.find((known) => known === error.code);
@@ -57,17 +72,25 @@ function problemOfGroup({ kind, files }: AudioGroup): Problem | null {
       message: "The files are of several audiobooks",
     };
   }
+  if (kind === "crowded") {
+    return {
+      code: "crowded_folder",
+      message: "Other books lie beside the audiobook's files",
+    };
+  }
   if (files.some((file) => file.tags === null)) {
     return { code: "unreadable_file", message: "A file could not be read" };
   }
   return null;
 }
 
-function bookOf({ key, kind, files }: AudioGroup): AudiobookDetails {
+function bookOf({ key, kind, areDiscs, files }: AudioGroup): AudiobookDetails {
   const name = basename(key);
   const fallback = kind === "file" ? posix.parse(name).name : name;
   const tags = kind === "mixed" ? null : files[0]?.tags;
-  if (tags) return describeAudiobook(tags, fallback, files.length);
+  if (tags) {
+    return describeAudiobook(tags, fallback, files.length, areDiscs);
+  }
   return {
     title: fallback,
     subtitle: null,
@@ -128,7 +151,7 @@ export async function proposeAudiobooks(
     items.push({
       key,
       files: files.length,
-      size: files.reduce((sum, file) => sum + file.size, 0),
+      size: sizeOf(group),
       duration: files.reduce(
         (sum, file) => sum + (file.tags?.duration ?? 0),
         0,
@@ -178,12 +201,17 @@ async function importAudiobook(
   userId: string,
   choice: AudiobookChoice,
   group: AudioGroup,
-) {
+): Promise<string | Problem> {
   const staged = await readStaged(db, {
     name: basename(group.key),
     path: join(paths.importDir, group.key),
     single: group.kind === "file",
   });
+  // Reading takes long enough for files to grow or arrive that are still being
+  // copied.
+  if (hasChanged(await findAudioGroup(paths.importDir, group.key), choice)) {
+    return changed;
+  }
   let bookId: string;
   if (choice.action === "attach") {
     bookId = findBook(db, choice.bookId).id;
@@ -232,11 +260,16 @@ export async function importAudiobooks(
     const { key } = choice;
     try {
       const group = await findAudioGroup(deps.paths.importDir, key);
-      const problem = problemOfGroup(group);
-      const bookId = problem
-        ? null
-        : await importAudiobook(deps, userId, choice, group);
-      results.push({ key, bookId, error: problem });
+      const result =
+        problemOfGroup(group) ??
+        (hasChanged(group, choice)
+          ? changed
+          : await importAudiobook(deps, userId, choice, group));
+      results.push(
+        typeof result === "string"
+          ? { key, bookId: result, error: null }
+          : { key, bookId: null, error: result },
+      );
     } catch (error) {
       const isKnown = error instanceof ApiError;
       if (!isKnown) console.error(`Import of ${key} failed:`, error);

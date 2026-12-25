@@ -82,6 +82,24 @@ const unabridged = new RegExp(
   "iu",
 );
 
+const discEnding = (words: string) =>
+  new RegExp(
+    `[\\s([,:-]*\\b(?:${words})[ _.-]*\\d+(?:\\s*(?:of|von|de|di|van|/)\\s*\\d+)?\\s*[)\\]]*$`,
+    "i",
+  );
+const endsWithDisc = discEnding("cd|dis[ck]");
+const endsWithDiscOrPart = discEnding("cd|dis[ck]|part|teil");
+
+/**
+ * An album without what tells the discs of a set apart. "Part 1" may belong to
+ * the title, so it goes only when the files lie in a folder per disc.
+ */
+export const setTitle = (album: string, areDiscs: boolean) =>
+  withoutUnabridged(album).replace(
+    areDiscs ? endsWithDiscOrPart : endsWithDisc,
+    "",
+  );
+
 const withoutUnabridged = (title: string) =>
   title.normalize("NFC").replace(unabridged, "");
 
@@ -112,6 +130,7 @@ export function describeAudiobook(
   first: Tags,
   fallbackName: string,
   fileCount: number,
+  areDiscs = false,
 ): AudiobookDetails {
   const { tone } = first;
   const isFromLibation = Object.keys(tone).length > 0;
@@ -119,7 +138,7 @@ export function describeAudiobook(
   // the title of a file of several is a chapter's.
   const tagged =
     fileCount > 1
-      ? first.album
+      ? first.album && setTitle(first.album, areDiscs)
       : isFromLibation
         ? (first.title ?? first.album)
         : (first.album ?? first.title);

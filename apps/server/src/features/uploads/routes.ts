@@ -236,16 +236,21 @@ const AudiobookBatchItem = z
     }),
     problem: AudiobookBatchProblem.nullable().openapi({
       description:
-        "Why the proposal is `skip`: `format_exists`, `unreadable_file` or `mixed_folder`",
+        "Why the proposal is `skip`: `format_exists`, `unreadable_file`, `mixed_folder` or `crowded_folder`",
     }),
   })
   .openapi("AudiobookBatchItem");
 
+const ListedAudiobook = z.object({
+  key: z.string().min(1),
+  files: z.number().int().openapi({ description: "As the proposal said" }),
+  size: z.number().int().openapi({ description: "As the proposal said" }),
+});
+
 const AudiobookBatchChoice = z
   .discriminatedUnion("action", [
-    z.object({ key: z.string().min(1), action: z.literal("new") }),
-    z.object({
-      key: z.string().min(1),
+    ListedAudiobook.extend({ action: z.literal("new") }),
+    ListedAudiobook.extend({
       action: z.literal("attach"),
       bookId: z.string().min(1),
     }),
@@ -394,7 +399,7 @@ export const uploadsRoutes = createRouter()
       summary: "Propose books for the audiobooks in the import folder",
       middleware: [requireAdmin] as const,
       description:
-        "Admins only. A folder below `_import` that holds audio files is one audiobook, with folders named like `CD 1` in it; so is a single audio file at the top. When the files of a folder name several albums, each M4B is an audiobook, and the other files are one item with the problem `mixed_folder`. Hidden entries are left out. Only the tags are read: whether the library has the files already shows when they are added.",
+        "Admins only. A folder below `_import` that holds audio files is one audiobook, with folders named like `CD 1` in it; so is a single audio file at the top. When the files of a folder name several albums, each M4B is an audiobook, and the other files are one item with the problem `mixed_folder`. A folder with other books, such as EPUBs, beside its audiobook has the problem `crowded_folder`, unless the audiobook is a single file, which is then the item. Hidden entries are left out. Only the tags are read: whether the library has the files already shows when they are added.",
       request: { query: PaginationQuery },
       responses: {
         200: json(
@@ -450,7 +455,7 @@ export const uploadsRoutes = createRouter()
       summary: "Add audiobooks of the import folder",
       middleware: [requireAdmin, requireRoom] as const,
       description:
-        "Admins only. Adds the chosen items of `GET /uploads/import-audiobooks` one after another: `new` as a new book, described by the tags, `attach` to the book `bookId`. What is added leaves the import folder. An item that fails stays where it is and has its `error`: `not_found` when it or the book is no longer there, `duplicate_file`, `format_exists`, `unreadable_file`, `mixed_folder`. Every file is read as a whole, so send one item at a time to show progress.",
+        "Admins only. Adds the chosen items of `GET /uploads/import-audiobooks` one after another: `new` as a new book, described by the tags, `attach` to the book `bookId`. What is added leaves the import folder. An item that fails stays where it is and has its `error`: `not_found` when it or the book is no longer there, `duplicate_file`, `format_exists`, `unreadable_file`, `mixed_folder`, `crowded_folder`, or `changed` when its files are no longer those of the proposal, as while they are still being copied. Every file is read as a whole, so send one item at a time to show progress.",
       request: {
         body: {
           required: true,

@@ -56,6 +56,10 @@ const imports = {
       format_exists: "The matching book has an audiobook already",
       mixed_folder:
         "Files of several audiobooks. Sort them into a folder per book.",
+      crowded_folder:
+        "Other books lie in this folder too. Move them out first.",
+      changed:
+        "The files have changed since. Wait until copying has finished, then check again.",
     },
   },
   readingHistory: {

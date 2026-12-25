@@ -45,6 +45,8 @@ export const audiobookBatchQuery = infiniteQueryOptions({
 });
 
 /** Adds the chosen audiobooks; each result says what became of one. */
-export const importAudiobooks = async (items: Choice[]) =>
+export const importAudiobooks = async (
+  items: (Choice & { files: number; size: number })[],
+) =>
   (await unwrap(api.uploads["import-audiobooks"].$post({ json: { items } })))
     .results;

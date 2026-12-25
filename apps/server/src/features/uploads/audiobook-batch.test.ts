@@ -1,4 +1,5 @@
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -60,7 +61,19 @@ async function setup() {
     return (await res.json()) as Page;
   };
   const propose = async () => (await page()).items;
-  const apply = async (...items: unknown[]) => {
+  /** Sends the choices for what the folder holds now, or `seen` before. */
+  const apply = async (
+    ...items: { key: string; [field: string]: unknown }[]
+  ) => {
+    const listed = await propose();
+    return send(
+      items.map((choice) => {
+        const item = listed.find(({ key }) => key === choice.key);
+        return { files: item?.files, size: item?.size, ...choice };
+      }),
+    );
+  };
+  const send = async (items: unknown[]) => {
     const res = await app.request(route, {
       method: "POST",
       token,
@@ -116,6 +129,7 @@ async function setup() {
     page,
     propose,
     apply,
+    send,
     getBook,
     countBooks,
     addBook,
@@ -141,7 +155,7 @@ describe("the bulk import of audiobooks", () => {
     ] as const) {
       const body =
         method === "POST"
-          ? { items: [{ key: "x", action: "new" }] }
+          ? { items: [{ key: "x", action: "new", files: 1, size: 1 }] }
           : undefined;
       expect(
         (await request(path, { method, token: member, body })).status,
@@ -324,6 +338,63 @@ describe("the bulk import of audiobooks", () => {
     );
     expect(stored.filter((path) => /0[12]\.mp3$/.test(path))).toHaveLength(2);
     expect(stored.some((path) => path.endsWith("Emma (2)"))).toBe(true);
+  });
+
+  it("names a set of discs without the disc and finds its book", async () => {
+    const app = await setup();
+    const bookId = await app.addBook("Dune", []);
+    copyWithAlbum("01 one.mp3", app.at("D/CD 1/01.mp3"), "Dune (Disc 1)");
+    copyWithAlbum("02 two.mp3", app.at("D/CD 2/01.mp3"), "Dune (Disc 2)");
+    expect(await app.propose()).toMatchObject([
+      { book: { title: "Dune" }, proposal: "attach", bookId },
+    ]);
+  });
+
+  it("leaves other books beside a single file where they are", async () => {
+    const app = await setup();
+    copyWithAlbum("book.m4b", app.at("Herbert/Dune.m4b"), "Dune");
+    app.write("Herbert/Messiah/Messiah.epub", "book");
+    const [result] = await app.apply({
+      key: "Herbert/Dune.m4b",
+      action: "new",
+    });
+    expect(result?.error).toBeNull();
+    expect(readdirSync(app.at("Herbert"))).toEqual(["Messiah"]);
+  });
+
+  it("refuses a folder that changed since it was listed", async () => {
+    const app = await setup();
+    copyWithAlbum("01 one.mp3", app.at("Emma/01.mp3"), "Emma");
+    const [listed] = await app.propose();
+    const choice = {
+      key: "Emma/",
+      action: "new",
+      files: listed?.files,
+      size: listed?.size,
+    };
+    copyWithAlbum("02 two.mp3", app.at("Emma/02.mp3"), "Emma");
+    const [changed] = await app.send([choice]);
+    expect(changed?.error?.code).toBe("changed");
+    expect(existsSync(app.at("Emma/01.mp3"))).toBe(true);
+    expect(await app.countBooks()).toBe(0);
+  });
+
+  it("refuses a file that grows while it is read", async () => {
+    const app = await setup();
+    copyWithAlbum("01 one.mp3", app.at("Emma/01.mp3"), "Emma");
+    const { hashFile: hash } =
+      await vi.importActual<typeof import("../files/common.ts")>(
+        "../files/common.ts",
+      );
+    vi.mocked(hashFile).mockImplementationOnce(async (path) => {
+      const read = await hash(path);
+      appendFileSync(path, "more");
+      return read;
+    });
+    const [result] = await app.apply({ key: "Emma/", action: "new" });
+    expect(result?.error?.code).toBe("changed");
+    expect(existsSync(app.at("Emma/01.mp3"))).toBe(true);
+    expect(await app.countBooks()).toBe(0);
   });
 
   it("goes through the folder page by page", async () => {

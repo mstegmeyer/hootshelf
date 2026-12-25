@@ -76,7 +76,7 @@ export function BatchPage<T extends BatchItem>({
   >;
   /** Details to send for new books in place of the files'. */
   details?: ReadonlyMap<string, Details>;
-  send: (choice: Choice) => Promise<Result | undefined>;
+  send: (choice: Choice, item: T) => Promise<Result | undefined>;
   onCheckAgain: () => void;
   problemText: (code: string) => string;
   renderItem: (
@@ -132,7 +132,10 @@ export function BatchPage<T extends BatchItem>({
     try {
       const finished = await runImport(
         choices,
-        send,
+        async (choice) => {
+          const item = list.find(({ key }) => key === choice.key);
+          return item && send(choice, item);
+        },
         (result, done) => {
           progress = {
             ...progress,

@@ -61,6 +61,10 @@ export default {
       format_exists: "Il libro corrispondente ha già un audiolibro",
       mixed_folder:
         "File di più audiolibri. Ordinali in una cartella per ogni libro.",
+      crowded_folder:
+        "In questa cartella ci sono anche altri libri. Spostali prima.",
+      changed:
+        "Nel frattempo i file sono cambiati. Aspetta che la copia sia finita, poi controlla di nuovo.",
     },
   },
   readingHistory: {

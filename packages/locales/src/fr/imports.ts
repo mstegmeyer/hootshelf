@@ -61,6 +61,10 @@ export default {
       format_exists: "Le livre correspondant a déjà un livre audio",
       mixed_folder:
         "Fichiers de plusieurs livres audio. Rangez-les dans un dossier par livre.",
+      crowded_folder:
+        "Ce dossier contient aussi d’autres livres. Déplacez-les d’abord.",
+      changed:
+        "Les fichiers ont changé entre-temps. Attendez la fin de la copie, puis vérifiez à nouveau.",
     },
   },
   readingHistory: {

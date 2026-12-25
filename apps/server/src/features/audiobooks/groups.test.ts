@@ -2,7 +2,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { copyFixture, copyWithAlbum } from "../../test/audio.ts";
+import {
+  copyFixture,
+  copyWithAlbum,
+  copyWithToneTags,
+} from "../../test/audio.ts";
 import { audioGroupsAfter, findAudioGroup } from "./groups.ts";
 
 let importDir: string;
@@ -90,6 +94,74 @@ describe("the audiobooks of the import folder", () => {
       ["folder", "Ann/Dune/", 1],
       ["folder", "Ann/Emma/", 1],
     ]);
+  });
+
+  it("are told apart by Audible's ID, whatever their albums say", async () => {
+    for (const [name, asin] of [
+      ["a.m4b", "B000000001"],
+      ["b.m4b", "B000000002"],
+    ] as const) {
+      copyWithToneTags(
+        "book.m4b",
+        join(importDir, "Books", name),
+        { AUDIBLE_ASIN: asin },
+        { "©alb": "Same" },
+      );
+    }
+    expect(await groups()).toEqual([
+      ["file", "Books/a.m4b", 1],
+      ["file", "Books/b.m4b", 1],
+    ]);
+  });
+
+  it("keep titles that end with a part apart", async () => {
+    put("Plays/a.m4b", "Henry IV, Part 1");
+    put("Plays/b.m4b", "Henry IV, Part 2");
+    expect(await groups()).toEqual([
+      ["file", "Plays/a.m4b", 1],
+      ["file", "Plays/b.m4b", 1],
+    ]);
+  });
+
+  it("are told apart by title when M4Bs name no album", async () => {
+    for (const title of ["Emma", "Dune"]) {
+      const file = join(importDir, "Books", `${title}.m4b`);
+      copyWithToneTags("book.m4b", file, {}, { "©nam": title, "©alb": "" });
+    }
+    expect(await groups()).toEqual([
+      ["file", "Books/Dune.m4b", 1],
+      ["file", "Books/Emma.m4b", 1],
+    ]);
+  });
+
+  it.each([
+    ["Emma (Disc 1 of 2)", "Emma (Disc 2 of 2)"],
+    ["Emma (Disc 1) (Unabridged)", "Emma (Disc 2) (Unabridged)"],
+    ["Emma, Part 1", "Emma, Part 2"],
+  ])("take discs named %s together", async (one, two) => {
+    put("Emma/CD 1/01.mp3", one);
+    put("Emma/CD 2/01.mp3", two);
+    expect(await groups()).toEqual([["folder", "Emma/", 2]]);
+  });
+
+  it("take one file alone when other books lie in its folder", async () => {
+    put("Herbert/Dune.m4b", "Dune");
+    copyFixture("book.m4b", join(importDir, "Herbert/Messiah/Messiah.aax"));
+    expect(await groups()).toEqual([["file", "Herbert/Dune.m4b", 1]]);
+  });
+
+  it("leave several files with other books beside them to the user", async () => {
+    put("Austen/01.mp3", "Emma");
+    put("Austen/02.mp3", "Emma");
+    copyFixture("book.m4b", join(importDir, "Austen/Persuasion.epub"));
+    expect(await groups()).toEqual([["crowded", "Austen/", 2]]);
+  });
+
+  it("keep pictures and notes with their audiobook", async () => {
+    put("Emma/01.mp3", "Emma");
+    copyFixture("book.m4b", join(importDir, "Emma/Extras/map.jpg"));
+    copyFixture("book.m4b", join(importDir, "Emma/Emma.pdf"));
+    expect(await groups()).toEqual([["folder", "Emma/", 1]]);
   });
 
   it("leave out hidden entries and folders without audio", async () => {

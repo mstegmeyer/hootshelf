@@ -5,7 +5,7 @@ import { fold } from "@hootshelf/core";
 import { ApiError } from "../../api/errors.ts";
 import { isAudioFile } from "./read.ts";
 import { filesIn } from "./staged.ts";
-import { readTags, type Tags } from "./tags.ts";
+import { readTags, setTitle, type Tags } from "./tags.ts";
 
 // The audiobooks in the import folder, told apart by folder and by album.
 
@@ -19,21 +19,49 @@ export type AudioGroupFile = {
 
 /**
  * Files that are one audiobook: a folder with everything in it, or a single
- * file. `mixed` files are of several books that only the user can tell apart.
+ * file. The user has to sort `mixed` files, which are of several books, and a
+ * `crowded` folder, which holds other books beside the audiobook's files.
  */
 export type AudioGroup = {
   /** Path in the import folder; a folder's ends with a slash. */
   key: string;
-  kind: "folder" | "file" | "mixed";
+  kind: "folder" | "file" | "mixed" | "crowded";
+  /** Whether the files lie in a folder per disc. */
+  areDiscs?: boolean;
   files: AudioGroupFile[];
 };
 
 const discFolder = /^(cd|dis[ck]|part|teil)[ _.-]*\d+$/i;
-const discEnding = /[\s([,:-]*\b(cd|dis[ck]|part|teil)[ _.-]*\d+[)\]]*$/i;
+/** What may lie beside an audiobook's tracks and move along with them. */
+const companion =
+  /\.(jpe?g|png|webp|gif|pdf|txt|md|nfo|cue|json|opf|xml|html?|url|log|m3u8?|lrc|csv)$/i;
+const systemFile =
+  /(^|\/)(\.DS_Store|\._[^/]*|Thumbs\.db|desktop\.ini|@eaDir\/.*)$/i;
 
+const isM4b = (path: string) => /\.m4b$/i.test(path);
 const isHidden = (path: string) =>
   path.split("/").some((name) => name.startsWith("."));
 const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+// A folder with hundreds of files is looked at again for each one's cover and
+// import, so what is known of an unchanged file is kept.
+const knownTags = new Map<string, { version: string; tags: Tags }>();
+const maxKnownTags = 5000;
+
+async function tagsOf(file: string, version: string) {
+  const known = knownTags.get(file);
+  if (known?.version === version) return known.tags;
+  const tags = await readTags(file).catch(() => null);
+  knownTags.delete(file);
+  if (tags) knownTags.set(file, { version, tags });
+  if (knownTags.size > maxKnownTags) {
+    for (const oldest of knownTags.keys()) {
+      knownTags.delete(oldest);
+      break;
+    }
+  }
+  return tags;
+}
 
 async function readGroupFile(
   importDir: string,
@@ -42,7 +70,7 @@ async function readGroupFile(
   const file = join(importDir, path);
   const info = await stat(file).catch(() => null);
   if (!info) return [];
-  const tags = await readTags(file).catch(() => null);
+  const tags = await tagsOf(file, `${info.size} ${info.mtimeMs}`);
   return [{ path, size: info.size, tags }];
 }
 
@@ -53,12 +81,18 @@ async function readGroupFiles(importDir: string, paths: string[]) {
   return files;
 }
 
-const holdOneAlbum = (files: AudioGroupFile[]) =>
-  new Set(
-    files.flatMap(({ tags }) =>
-      tags?.album ? [fold(tags.album.replace(discEnding, ""))] : [],
-    ),
-  ).size <= 1;
+/** Whether nothing in the tags says that the files are of several books. */
+function areOneBook(files: AudioGroupFile[], areDiscs: boolean) {
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  for (const { path, tags } of files) {
+    if (tags?.tone.asin) ids.add(tags.tone.asin);
+    // M4Bs are whole books more often than chapters.
+    const name = tags?.album ?? (isM4b(path) ? tags?.title : null);
+    if (name) names.add(fold(setTitle(name, areDiscs)));
+  }
+  return ids.size <= 1 && names.size <= 1;
+}
 
 type Wanted = {
   key: (key: string) => boolean;
@@ -84,26 +118,36 @@ async function* groupsIn(
 
   let singles = own;
   if (folder !== "") {
-    const below = (await filesIn(join(importDir, folder)))
+    const all = await filesIn(join(importDir, folder));
+    const below = all
       .filter((path) => isAudioFile(path) && !isHidden(path))
       .map((path) => folder + path)
       .sort(byName);
     if (below.length === 0) return;
-    const areDiscs = folders
-      .filter(({ name }) =>
-        below.some((path) => path.startsWith(`${folder}${name}/`)),
-      )
-      .every(({ name }) => discFolder.test(name));
-    if (own.length > 0 || areDiscs) {
+    const withAudio = folders.filter(({ name }) =>
+      below.some((path) => path.startsWith(`${folder}${name}/`)),
+    );
+    const areDiscs =
+      withAudio.length > 0 &&
+      withAudio.every(({ name }) => discFolder.test(name));
+    const isCrowded = all.some(
+      (path) =>
+        !companion.test(path) &&
+        !systemFile.test(path) &&
+        (!isAudioFile(path) || isHidden(path)),
+    );
+    const isAlone = own.length === 1 && below.length === 1;
+    if ((own.length > 0 || areDiscs) && !(isCrowded && isAlone)) {
       const files = await readGroupFiles(importDir, below);
-      if (holdOneAlbum(files)) {
+      if (areOneBook(files, areDiscs)) {
         if (files.length > 0 && wanted.key(folder)) {
-          yield { key: folder, kind: "folder", files };
+          const kind = isCrowded ? "crowded" : "folder";
+          yield { key: folder, kind, areDiscs, files };
         }
         return;
       }
     }
-    singles = own.filter((path) => /\.m4b$/i.test(path));
+    singles = isAlone ? own : own.filter(isM4b);
     const others = own.filter((path) => !singles.includes(path)).sort(byName);
     if (others.length > 0 && wanted.key(folder)) {
       const files = await readGroupFiles(importDir, others);
