@@ -76,7 +76,7 @@ describe("ISBN lookup", () => {
       publisher: "Diogenes",
       language: "de",
       coverUrl: dnbCoverUrl("9783257229530"),
-      coverPreviewUrl: null,
+      coverPreviewUrl: `/api/v1/metadata/cover?${new URLSearchParams({ url: dnbCoverUrl("9783257229530") })}`,
       sources: ["dnb", "googlebooks"],
       matches: [],
       genreId: expect.any(String),
@@ -813,5 +813,111 @@ describe("downloadCover", () => {
     await expect(
       downloadCover(catalogues, dnbCoverUrl("9783442492114")),
     ).resolves.toMatchObject({ contentType: "image/jpeg" });
+  });
+});
+
+describe("covers to choose from", () => {
+  const coverUrl = (id: number, size = "L") =>
+    `https://covers.openlibrary.org/b/id/${id}-${size}.jpg`;
+
+  it("lists other editions, those in the book's language first, then the newest", async () => {
+    const get = await signedIn();
+    stubSources();
+    const res = await get("/covers?isbns=9781409150541&language=de");
+    expect(res.status).toBe(200);
+    const { items, incomplete } = await res.json();
+    expect(incomplete).toBe(false);
+    expect(items[0]).toEqual({
+      url: coverUrl(3198415),
+      previewUrl: coverUrl(3198415, "M"),
+      source: "openlibrary",
+      sameEdition: false,
+      publishedYear: 2002,
+      language: "de",
+    });
+    expect(
+      items.map((item: { publishedYear: number }) => item.publishedYear),
+    ).toEqual([2002, 2013, 2012, 2007, 2004]);
+  });
+
+  it("puts the covers of all given ISBNs first", async () => {
+    const get = await signedIn();
+    stubSources();
+    const res = await get("/covers?isbns=9781409150541,9780440220442");
+    const { items } = await res.json();
+    expect(items[0]).toMatchObject({
+      url: coverUrl(6799507),
+      sameEdition: true,
+    });
+    expect(
+      items.filter((item: { sameEdition: boolean }) => item.sameEdition),
+    ).toHaveLength(1);
+  });
+
+  it("names each catalogue's cover and leads a DNB cover through the server", async () => {
+    const get = await signedIn();
+    stubSources();
+    const { items } = await (await get("/covers?isbns=9783257229530")).json();
+    const url = dnbCoverUrl("9783257229530");
+    expect(items[0]).toMatchObject({
+      url,
+      previewUrl: `/api/v1/metadata/cover?${new URLSearchParams({ url })}`,
+      source: "dnb",
+      sameEdition: true,
+    });
+  });
+
+  it("says when a catalogue did not answer", async () => {
+    const get = await signedIn();
+    stubSources(["openlibrary", "googlebooks", "dnb"]);
+    const res = await get("/covers?isbns=9781409150541");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ items: [], incomplete: true });
+  });
+
+  it.each(["", "123", "9781409150541,nope"])(
+    "refuses the ISBNs '%s'",
+    async (isbns) => {
+      const get = await signedIn();
+      const res = await get(`/covers?isbns=${isbns}`);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        error: { code: "invalid_isbn" },
+      });
+    },
+  );
+});
+
+describe("a cover through the server", () => {
+  const path = (url: string) => `/cover?${new URLSearchParams({ url })}`;
+
+  it("delivers the DNB's image", async () => {
+    const get = await signedIn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response("image", { headers: { "content-type": "image/jpeg" } }),
+      ),
+    );
+    const res = await get(path(dnbCoverUrl("9783257229530")));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/jpeg");
+    expect(await res.text()).toBe("image");
+  });
+
+  it("asks nobody for any other address", async () => {
+    const get = await signedIn();
+    stubSources();
+    const res = await get(path("https://covers.openlibrary.org/b/id/1-L.jpg"));
+    expect(res.status).toBe(404);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("answers 502 when the DNB sends no image", async () => {
+    const get = await signedIn();
+    stubSources();
+    const res = await get(path(dnbCoverUrl("9780000000002")));
+    expect(res.status).toBe(502);
   });
 });

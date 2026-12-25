@@ -1225,6 +1225,59 @@
         "required": ["id", "format", "note", "location", "loan"],
         "type": "object"
       },
+      "CoverChoice": {
+        "properties": {
+          "language": {
+            "description": "BCP 47",
+            "nullable": true,
+            "type": "string"
+          },
+          "previewUrl": {
+            "description": "A full address, or a path on this server",
+            "type": "string"
+          },
+          "publishedYear": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "sameEdition": {
+            "description": "True for a cover of one of the ISBNs, false for another edition of the same work",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": ["openlibrary", "googlebooks", "dnb", "bnf", "bne", "epub"],
+            "type": "string"
+          },
+          "url": {
+            "description": "Sent as `coverUrl` to `POST /books` or as `url` to `POST /books/{id}/cover/choose`",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "previewUrl",
+          "source",
+          "sameEdition",
+          "publishedYear",
+          "language"
+        ],
+        "type": "object"
+      },
+      "CoverChoices": {
+        "properties": {
+          "incomplete": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CoverChoice"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["items", "incomplete"],
+        "type": "object"
+      },
       "EbookContents": {
         "properties": {
           "candidate": {
@@ -2239,7 +2292,7 @@
             "type": "array"
           },
           "coverPreviewUrl": {
-            "description": "`coverUrl` when a browser can load it; null for a cover only the server can fetch",
+            "description": "Where a client loads `coverUrl` from before the book is added: a full address, or a path on this server for a cover only the server can fetch",
             "nullable": true,
             "type": "string"
           },
@@ -5985,6 +6038,123 @@
           }
         },
         "summary": "Upload a cover image",
+        "tags": ["Books"]
+      }
+    },
+    "/api/v1/books/{id}/cover/choose": {
+      "post": {
+        "description": "Stores the cover behind a `url` of `GET /metadata/covers` as the book's cover, also in its EPUB; nothing else of the book changes. An address outside the catalogues gives 400 `validation_failed`, an image that does not come 502 `metadata_unavailable`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "url": {
+                    "format": "uri",
+                    "maxLength": 2000,
+                    "type": "string"
+                  }
+                },
+                "required": ["url"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Book"
+                }
+              }
+            },
+            "description": "The book with its new cover"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No metadata source could be reached"
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The demo has no room for more files"
+          }
+        },
+        "summary": "Use a catalogue's cover",
         "tags": ["Books"]
       }
     },
@@ -10236,6 +10406,208 @@
         },
         "summary": "Set a bookmark, or change its note",
         "tags": ["Bookmarks"]
+      }
+    },
+    "/api/v1/metadata/cover": {
+      "get": {
+        "description": "The image behind a `coverPreviewUrl` or `previewUrl` that is a path on this server. Any other address gives 404 `not_found`, a catalogue that does not deliver the image 502 `metadata_unavailable`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "url",
+            "required": true,
+            "schema": {
+              "format": "uri",
+              "maxLength": 2000,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/gif": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The cover"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No metadata source could be reached"
+          }
+        },
+        "summary": "Get a catalogue's cover through the server",
+        "tags": ["Metadata"]
+      }
+    },
+    "/api/v1/metadata/covers": {
+      "get": {
+        "description": "Every cover the catalogues have for the ISBNs, then those of other editions of the same work, the ones in `language` first. `incomplete` says that a catalogue did not answer, so there may be more. An ISBN that is not valid gives 400 `invalid_isbn`.",
+        "parameters": [
+          {
+            "description": "Up to 10 ISBNs, separated by commas",
+            "in": "query",
+            "name": "isbns",
+            "required": true,
+            "schema": {
+              "description": "Up to 10 ISBNs, separated by commas",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The book's language, BCP 47",
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "description": "The book's language, BCP 47",
+              "maxLength": 35,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverChoices"
+                }
+              }
+            },
+            "description": "The covers"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "List the covers to choose from",
+        "tags": ["Metadata"]
       }
     },
     "/api/v1/metadata/isbn/{isbn}": {

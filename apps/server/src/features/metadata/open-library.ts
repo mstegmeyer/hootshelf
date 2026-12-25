@@ -113,6 +113,40 @@ export function parseBook(
   });
 }
 
+type EditionRecord = {
+  covers?: (number | null)[];
+  isbn_13?: string[];
+  isbn_10?: string[];
+  languages?: { key: string }[];
+  publish_date?: string;
+};
+
+export type EditionCover = {
+  coverUrl: string;
+  isbns: string[];
+  publishedYear: number | null;
+  language: string | null;
+};
+
+/** The covers of a work's editions, as its `editions.json` lists them. */
+export function parseEditionCovers(
+  json: { entries?: EditionRecord[] },
+  coversUrl: string,
+): EditionCover[] {
+  return (json.entries ?? []).flatMap((edition) =>
+    (edition.covers ?? [])
+      .filter((id) => hasCover(id ?? undefined))
+      .map((id) => ({
+        coverUrl: `${coversUrl}/b/id/${id}-L.jpg`,
+        isbns: [...(edition.isbn_13 ?? []), ...(edition.isbn_10 ?? [])].flatMap(
+          (isbn) => normalizeIsbn(isbn) ?? [],
+        ),
+        publishedYear: yearOf(edition.publish_date),
+        language: languageOf(edition.languages?.[0]?.key.split("/").pop()),
+      })),
+  );
+}
+
 /** Response of the Search API; each work carries its best-matching edition. */
 export function parseSearch(
   json: { docs?: Work[] },
@@ -160,7 +194,10 @@ const searchFields = [
 export function openLibrary(
   baseUrl: string,
   coversUrl: string,
-): Source & { otherEditionCover: (isbn13: string) => Promise<string | null> } {
+): Source & {
+  otherEditionCover: (isbn13: string) => Promise<string | null>;
+  editionCovers: (isbn13: string) => Promise<EditionCover[]>;
+} {
   return {
     name: "openlibrary",
     async byIsbn(isbn13) {
@@ -190,6 +227,20 @@ export function openLibrary(
       const json: { docs?: Work[] } = await (await get(url)).json();
       const id = json.docs?.[0]?.cover_i;
       return hasCover(id) ? `${coversUrl}/b/id/${id}-L.jpg` : null;
+    },
+    /** The covers of all editions of the work the ISBN belongs to. */
+    async editionCovers(isbn13) {
+      const url = new URL(`${baseUrl}/search.json`);
+      url.search = new URLSearchParams({
+        q: `isbn:${isbn13}`,
+        fields: "key",
+        limit: "1",
+      }).toString();
+      const json: { docs?: { key?: string }[] } = await (await get(url)).json();
+      const key = json.docs?.[0]?.key;
+      if (!key) return [];
+      const editions = new URL(`${baseUrl}${key}/editions.json?limit=200`);
+      return parseEditionCovers(await (await get(editions)).json(), coversUrl);
     },
   };
 }

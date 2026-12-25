@@ -78,11 +78,13 @@ export function recordedResponse(url: URL) {
         ]
       : [
           "openlibrary",
-          url.pathname.includes("/api/volumes/brief/isbn/")
-            ? `openlibrary-isbn-${isbn(url.pathname.split("/").at(-1)?.replace(".json", ""))}.json`
-            : params.get("q")?.startsWith("isbn:")
-              ? `openlibrary-work-${isbn(params.get("q")?.slice(5))}.json`
-              : "openlibrary-search.json",
+          url.pathname.endsWith("/editions.json")
+            ? `openlibrary-editions-${/OL\d+W/.exec(url.pathname)?.[0]}.json`
+            : url.pathname.includes("/api/volumes/brief/isbn/")
+              ? `openlibrary-isbn-${isbn(url.pathname.split("/").at(-1)?.replace(".json", ""))}.json`
+              : params.get("q")?.startsWith("isbn:")
+                ? `openlibrary-work-${isbn(params.get("q")?.slice(5))}.json`
+                : "openlibrary-search.json",
           "openlibrary-empty.json",
           "application/json",
         ];

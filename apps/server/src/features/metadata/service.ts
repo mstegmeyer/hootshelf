@@ -55,7 +55,7 @@ export function sourceOf(
   }
 }
 
-const isOn = (id: CatalogueId, catalogues: Catalogues) =>
+export const isOn = (id: CatalogueId, catalogues: Catalogues) =>
   catalogues.enabled?.[id] ?? true;
 
 const enabledSources = (ids: readonly CatalogueId[], catalogues: Catalogues) =>
@@ -63,7 +63,7 @@ const enabledSources = (ids: readonly CatalogueId[], catalogues: Catalogues) =>
     .filter((id) => isOn(id, catalogues))
     .flatMap((id) => sourceOf(id, catalogues) ?? []);
 
-function sourcesForIsbn(catalogues: Catalogues, isbn13: string) {
+export function sourcesForIsbn(catalogues: Catalogues, isbn13: string) {
   const ids = (catalogues.order ?? catalogueIds).filter(
     (id) => !onlyOwnIsbns.includes(id) || isOwnIsbn(id, isbn13),
   );
@@ -77,7 +77,10 @@ function sourcesForIsbn(catalogues: Catalogues, isbn13: string) {
   );
 }
 
-async function askAll<T>(list: Source[], ask: (source: Source) => Promise<T>) {
+export async function askAll<T>(
+  list: Source[],
+  ask: (source: Source) => Promise<T>,
+) {
   const settled = await Promise.allSettled(list.map(ask));
   settled.forEach((result, i) => {
     if (result.status === "rejected") {
@@ -192,17 +195,18 @@ export async function searchBooks(
   return results.slice(0, maxResults);
 }
 
-/**
- * The cover as a browser can show it before the book is added. The DNB's cover
- * service answers browsers with a bot check, so its covers only show once the
- * server has stored them.
- */
+/** The DNB's cover service answers browsers with a bot check. */
+export const needsServer = ({ dnbCovers }: Catalogues, coverUrl: string) =>
+  !!dnbCovers && coverUrl.startsWith(dnbCovers);
+
+/** The cover as a client can show it before the server has stored it. */
 export function previewOf(catalogues: Catalogues, coverUrl: string | null) {
-  const { dnbCovers } = catalogues;
-  return dnbCovers && coverUrl?.startsWith(dnbCovers) ? null : coverUrl;
+  return coverUrl && needsServer(catalogues, coverUrl)
+    ? `/api/v1/metadata/cover?${new URLSearchParams({ url: coverUrl })}`
+    : coverUrl;
 }
 
-function isAllowedCoverUrl(catalogues: Catalogues, url: URL) {
+export function isAllowedCoverUrl(catalogues: Catalogues, url: URL) {
   if (url.protocol !== "https:" && url.protocol !== "http:") return false;
   const { openLibrary, openLibraryCovers, googleBooks, dnb, dnbCovers } =
     catalogues;

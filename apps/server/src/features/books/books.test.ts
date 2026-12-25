@@ -298,6 +298,46 @@ describe("looking up a cover", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("replaces only the cover with the one chosen", async () => {
+    const { call, request, token, addBook } = await setup({
+      DNB_COVERS_URL: "https://portal.dnb.de/opac/mvb/cover",
+    });
+    const book = await addBook({ title: "Mein Titel" });
+    await stubCatalogues();
+    const res = await call(`/books/${book.id}/cover/choose`, "POST", {
+      url: "https://portal.dnb.de/opac/mvb/cover?isbn=9783442492114",
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.title).toBe("Mein Titel");
+    const cover = await request(res.body.coverUrl, { token });
+    expect(cover.headers.get("content-type")).toBe("image/jpeg");
+  });
+
+  it("refuses to load a chosen cover from anywhere else", async () => {
+    const { call, addBook } = await setup();
+    const book = await addBook({ title: "Codex" });
+    const fetch = await stubCatalogues();
+    const res = await call(`/books/${book.id}/cover/choose`, "POST", {
+      url: "http://192.168.0.1/cover.jpg",
+    });
+    expect(res.status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps the cover when the chosen one does not come", async () => {
+    const { app, call, token, addBook } = await setup();
+    const book = await addBook({ title: "Codex" });
+    const before = await (await uploadCover(app, token, book.id)).json();
+    await stubCatalogues();
+    const res = await call(`/books/${book.id}/cover/choose`, "POST", {
+      url: "https://covers.openlibrary.org/b/id/1-L.jpg",
+    });
+    expect(res.status).toBe(502);
+    expect((await call(`/books/${book.id}`)).body.coverUrl).toBe(
+      before.coverUrl,
+    );
+  });
+
   it("returns 404 when the cover file is missing on disk", async () => {
     const { app, token, paths, addBook } = await setup();
     const { rmSync } = await import("node:fs");
