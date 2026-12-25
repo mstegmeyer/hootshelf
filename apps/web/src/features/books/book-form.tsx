@@ -54,8 +54,9 @@ const number = (value: FormDataEntryValue | null) =>
 const otherLanguage = "other";
 
 /**
- * The book's metadata, and the cover of a book entered by hand. It keeps no state of its own beyond the
- * inputs: pass `initialValues` (and a new `key` to start over) to prefill it.
+ * The book's metadata, and the cover of a book entered by hand. It keeps no
+ * state of its own beyond the inputs: pass `initialValues` (and a new `key` to
+ * start over) to prefill it.
  */
 export function BookForm({
   id,
