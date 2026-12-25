@@ -102,6 +102,7 @@ export function BookCover({
   previewUrl,
   size,
   width,
+  onError,
   children,
 }: {
   id: string;
@@ -109,10 +110,15 @@ export function BookCover({
   authors: string[];
   thumbnailUrl: string | null;
   coverUrl?: string | null;
-  /** A full address outside the server, such as a catalogue's cover. */
+  /**
+   * A catalogue's cover or a file of the phone: a full address, or a path on
+   * the server for a cover only it can fetch.
+   */
   previewUrl?: string | null;
   size: keyof typeof sizes;
   width: number;
+  /** The image did not load. */
+  onError?: () => void;
   /** Badges drawn on top of the cover. */
   children?: ReactNode;
 }) {
@@ -142,7 +148,11 @@ export function BookCover({
       : null;
   const file = thumbnailUrl ? thumbnailFile(thumbnailUrl) : null;
   const thumbnail = file ? { uri: file } : fromServer(thumbnailUrl);
-  const preview = previewUrl ? { uri: previewUrl } : null;
+  const preview = previewUrl?.startsWith("/")
+    ? fromServer(previewUrl)
+    : previewUrl
+      ? { uri: previewUrl }
+      : null;
   const source = [preview, fromServer(coverUrl), thumbnail].find(
     (candidate) => candidate?.uri && !failed.includes(candidate.uri),
   );
@@ -167,13 +177,14 @@ export function BookCover({
             setShape({ uri: source.uri as string, fit: coverFit(event.source) })
           }
           style={StyleSheet.absoluteFill}
-          onError={() =>
+          onError={() => {
+            onError?.();
             setFailed((urls) =>
               urls.includes(source.uri as string)
                 ? urls
                 : [...urls.slice(1 - failuresKept), source.uri as string],
-            )
-          }
+            );
+          }}
         />
       ) : (
         <>

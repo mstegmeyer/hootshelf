@@ -4,6 +4,7 @@ import Storage from "expo-sqlite/kv-store";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Alert } from "react-native";
 import { listLocations } from "../../data/locations.ts";
 import { lastingContact } from "../../data/queue.ts";
 import { localDb } from "../../local-db.ts";
@@ -17,6 +18,7 @@ import {
   useErrorMessage,
 } from "../server/call.ts";
 import { refresh } from "../sync/refresh.ts";
+import { type PickedCover, sendCover } from "./cover-choice.ts";
 import { type Ownership, ownershipJson } from "./ownership.tsx";
 
 // Adding a book, shared by the scanner, the Add sheet and the To add list,
@@ -58,7 +60,7 @@ type Contents = NonNullable<
 export type Staged = Extract<Contents, { kind: "ebook" }> & { id: string };
 
 type Save =
-  | { kind: "create"; payload: BookPayload }
+  | { kind: "create"; payload: BookPayload; cover?: PickedCover }
   | { kind: "match"; match: BookMatch; isbn13: string | null };
 
 export const fromCandidate = (candidate: Candidate): BookPayload => ({
@@ -128,6 +130,7 @@ export function useAddBook({
   onAdded: (message: string) => void;
 }) {
   const { t } = useTranslation("books");
+  const bookErrorMessage = useBookErrorMessage();
   const locations = useLocalData(listLocations);
   const [ownership, setOwnership] = useState<Ownership>(
     () =>
@@ -170,14 +173,24 @@ export function useAddBook({
         ? { ...current, person: lastingContact(localDb, current.person) }
         : current;
       if (request.kind === "create") {
+        const { cover } = request;
         const book = await callServer((api) =>
           api.books.$post({
             json: {
               ...request.payload,
+              ...(cover && {
+                coverUrl: "url" in cover ? cover.url : undefined,
+              }),
               ...(ebook ? { upload: ebook.id } : ownershipJson(owned)),
             },
           }),
         );
+        if (cover && "file" in cover) {
+          // The book is added by now: failing would have it added twice.
+          await sendCover(book.id, cover.file).catch((error) =>
+            Alert.alert(bookErrorMessage(error)),
+          );
+        }
         return { title: book.title, statusKept: false };
       }
 
@@ -273,8 +286,8 @@ export function useAddBook({
         format: candidate?.format ?? null,
       })),
     ready,
-    create: (payload: BookPayload) => {
-      if (ready()) save.mutate({ kind: "create", payload });
+    create: (payload: BookPayload, cover?: PickedCover) => {
+      if (ready()) save.mutate({ kind: "create", payload, cover });
     },
     addToMatch: (match: BookMatch, isbn13: string | null) => {
       if (ready()) save.mutate({ kind: "match", match, isbn13 });

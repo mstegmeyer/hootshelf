@@ -1,5 +1,4 @@
 import { useMutation } from "@tanstack/react-query";
-import { File } from "expo-file-system";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,12 +22,10 @@ import {
   ApiError,
   callServer,
   errorCode,
-  sendFile,
   useErrorMessage,
 } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { openBook } from "../shell/chosen-book.ts";
-import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
@@ -36,14 +33,12 @@ import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useBookErrorMessage } from "./add-book-flow.ts";
-import { BookCover } from "./book-cover.tsx";
 import { BookFormFields, useBookForm } from "./book-form.tsx";
-import { useChooseCover } from "./cover-picker.ts";
 
 /**
- * "Edit details", as the web's edit dialog: the book's details, "Sort as",
- * the cover image and "Load details from the catalogue". `from` is the pathname of the Book page it was
- * opened from.
+ * "Edit details", as the web's edit dialog: the book's details, "Sort as" and
+ * "Load details from the catalogue". `from` is the pathname of the Book page
+ * it was opened from.
  */
 export function EditBookSheet() {
   const { bookId, from } = useLocalSearchParams<{
@@ -79,8 +74,6 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
   });
   const audiobookLength =
     book.files.find((file) => file.format === "audio")?.duration ?? undefined;
-  const chooseCover = useChooseCover();
-  const [cover, setCover] = useState<string | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const description = useRef<TextInputInstance>(null);
   // iOS keeps only the line with the cursor above the keyboard; the
@@ -114,13 +107,6 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
           },
         }),
       );
-      if (cover) {
-        await sendFile(
-          (api) => api.books[":id"].cover.$url({ param: { id: book.id } }),
-          new File(cover),
-          "PUT",
-        );
-      }
       await refresh();
     },
     onSuccess: close,
@@ -211,27 +197,6 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
           audiobookLength={audiobookLength}
           descriptionRef={description}
         />
-        <View style={styles.cover}>
-          <BookCover
-            id={book.id}
-            title={form.values.title}
-            authors={[]}
-            thumbnailUrl={book.thumbnailUrl}
-            previewUrl={cover}
-            size="small"
-            width={56}
-          />
-          <View style={styles.coverText}>
-            <Text style={styles.label}>{t("form.cover")}</Text>
-            <RowButton
-              label={t("form.chooseCover")}
-              onPress={async () => {
-                const uri = await chooseCover();
-                if (uri) setCover(uri);
-              }}
-            />
-          </View>
-        </View>
         {/* The catalogues are asked by the saved ISBNs. */}
         {book.isbns.length > 0 && (
           <View style={styles.catalogue}>
@@ -269,14 +234,6 @@ const themedStyles = themed((colors) =>
       fontFamily: fonts.title,
       fontSize: 24,
       lineHeight: 30,
-      color: colors.ink,
-    },
-    cover: { flexDirection: "row", alignItems: "center", gap: 16 },
-    coverText: { flex: 1, gap: 8, alignItems: "flex-start" },
-    label: {
-      fontSize: 13,
-      lineHeight: 18,
-      fontWeight: "600",
       color: colors.ink,
     },
     catalogue: {
