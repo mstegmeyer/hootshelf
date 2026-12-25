@@ -19,6 +19,7 @@ React Native on Expo with Expo Router, for iPhone and Android. Every decided beh
 ### Colours
 
 - The app follows the device's light or dark appearance. Colours and the title font are defined in `src/theme.ts`; components take colours from `useColors()` in `src/use-colors.ts`.
+- A title with a line height takes `titleFont` from `src/features/shell/title-font.ts`, or Android cuts off the tails of its letters.
 - Use `lightColors` and `darkColors` directly only where a colour must not change, as in the reader's themes (`src/features/shell/palette.ts`) and `app.config.ts`.
 - Build styles that use colours with `themed((colors) => StyleSheet.create(...))` at module level and pick them in the component with `useThemed(...)`.
 - Text on an accent or danger fill is `onAccent`, on an ink fill `onInk`. `white` stays white in both appearances (covers, the scanner).

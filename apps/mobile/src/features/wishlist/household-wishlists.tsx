@@ -12,7 +12,6 @@ import {
   View,
 } from "react-native";
 import { listHouseholdWishlists } from "../../data/reading.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
@@ -28,6 +27,7 @@ import { openBook } from "../shell/chosen-book.ts";
 import { RowButton, SecondaryButton } from "../shell/form-controls.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
+import { titleFont } from "../shell/title-font.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import {
   householdWishlistsKey,
@@ -313,7 +313,7 @@ const themedStyles = themed((colors) =>
     initial: { fontSize: 12, fontWeight: "600", color: colors.accentHover },
     memberName: {
       flexShrink: 1,
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 18,
       lineHeight: 24,
       color: colors.ink,
@@ -329,7 +329,7 @@ const themedStyles = themed((colors) =>
     },
     text: { flex: 1, minWidth: 0, gap: 2, alignItems: "flex-start" },
     title: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 17,
       lineHeight: 22,
       color: colors.ink,

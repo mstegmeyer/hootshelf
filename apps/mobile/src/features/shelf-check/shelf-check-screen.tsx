@@ -21,12 +21,12 @@ import { type ShelfLine, shelfLines } from "../../data/shelf-check-list.ts";
 import { isOpen } from "../../data/shelf-check-rules.ts";
 import { keepToAdd } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { readableColumn } from "../shell/layout.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
+import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
@@ -355,10 +355,8 @@ const themedStyles = themed((colors) =>
       backgroundColor: colors.accentTint,
     },
     allHereText: {
-      // Android cuts off the tail of a "g" at the end of the line height.
-      paddingBottom: 6,
+      ...titleFont,
       textAlign: "center",
-      fontFamily: fonts.title,
       fontSize: 22,
       lineHeight: 28,
       color: colors.ink,

@@ -14,10 +14,10 @@ import {
   View,
 } from "react-native";
 import { useFormat } from "../../format.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { AlertText } from "./announce.tsx";
 import { readableColumn } from "./layout.ts";
+import { titleFont } from "./title-font.ts";
 
 /**
  * The content of a sheet that changes something, as the AppProgress and
@@ -241,7 +241,7 @@ const themedStyles = themed((colors) =>
     footer: { gap: 8 },
     heading: { gap: 4 },
     title: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 24,
       lineHeight: 30,
       color: colors.ink,

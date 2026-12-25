@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fileToOpen, isDownloaded } from "../../data/downloads.ts";
 import { listCurrent, type ReadingItem } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
@@ -15,6 +14,7 @@ import { useOpenFile } from "../reader/open-file.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { RowButton } from "../shell/form-controls.tsx";
+import { titleFont } from "../shell/title-font.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { PageReached } from "./book-reading.tsx";
@@ -179,7 +179,7 @@ const themedStyles = themed((colors) =>
     pressed: { opacity: 0.7 },
     text: { flex: 1, gap: 2 },
     title: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 17,
       lineHeight: 22,
       color: colors.ink,

@@ -16,7 +16,6 @@ import {
   statisticsYears,
 } from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
@@ -26,6 +25,7 @@ import { announce } from "../shell/announce.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { titleFont } from "../shell/title-font.ts";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import { useLoadState, usePullToRefresh } from "../sync/refresh.ts";
 import { BarRows } from "./bar-rows.tsx";
@@ -384,7 +384,7 @@ const themedStyles = themed((colors) =>
     },
     tileLabel: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
     tileValue: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 24,
       lineHeight: 30,
       color: colors.ink,

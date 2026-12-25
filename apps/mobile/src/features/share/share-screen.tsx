@@ -12,7 +12,6 @@ import {
 } from "react-native";
 import { bookIdForIsbn } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import {
   type Candidate,
@@ -42,6 +41,7 @@ import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { Problem } from "../shell/problem.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
+import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 
@@ -523,7 +523,7 @@ const themedStyles = themed((colors) =>
     pressed: { opacity: 0.6 },
     resultText: { flex: 1, gap: 2 },
     resultTitle: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 16,
       lineHeight: 21,
       color: colors.ink,

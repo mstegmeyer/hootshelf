@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useFormat } from "../../format.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
+import { titleFont } from "../shell/title-font.ts";
 import type { Candidate } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
 import { sourceNames } from "./source-names.ts";
@@ -121,7 +121,7 @@ const themedStyles = themed((colors) =>
     },
     text: { flex: 1, gap: 2 },
     title: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 18,
       lineHeight: 23,
       color: colors.ink,

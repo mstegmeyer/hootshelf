@@ -16,7 +16,6 @@ import {
   View,
 } from "react-native";
 import { type BookDetail, getBook } from "../../data/library.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import {
@@ -33,6 +32,7 @@ import { readableColumn } from "../shell/layout.ts";
 import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
+import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useBookErrorMessage } from "./add-book-flow.ts";
@@ -266,7 +266,7 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 16 },
     title: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 24,
       lineHeight: 30,
       color: colors.ink,

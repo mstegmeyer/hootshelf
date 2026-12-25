@@ -4,12 +4,12 @@ import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { finishedInMonth } from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
+import { titleFont } from "../shell/title-font.ts";
 
 /**
  * The books behind one month of the books chart: of one user, or of the
@@ -119,7 +119,7 @@ const themedStyles = themed((colors) =>
     sheet: { flex: 1, paddingTop: 20 },
     header: { ...readableColumn, paddingHorizontal: 20, paddingBottom: 8 },
     heading: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 22,
       lineHeight: 28,
       color: colors.ink,

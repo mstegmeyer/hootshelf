@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { nearestRate, rateRange } from "../../data/player-settings.ts";
 import { useFormat } from "../../format.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { appPalettes } from "../shell/palette.ts";
 import { ReaderSlider } from "../shell/slider.tsx";
+import { titleFont } from "../shell/title-font.ts";
 import { IconButton } from "./controls.tsx";
 import { setRate, usePlayerSession } from "./player-session.ts";
 
@@ -94,7 +94,7 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     sheet: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 32 },
     heading: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 20,
       lineHeight: 26,
       color: colors.ink,

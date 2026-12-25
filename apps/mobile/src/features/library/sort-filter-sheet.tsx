@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { readableColumn } from "../shell/layout.ts";
+import { titleFont } from "../shell/title-font.ts";
 import {
   chooseSort,
   currentSort,
@@ -134,7 +134,7 @@ const themedStyles = themed((colors) =>
       gap: 12,
     },
     title: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 24,
       lineHeight: 30,
       color: colors.ink,

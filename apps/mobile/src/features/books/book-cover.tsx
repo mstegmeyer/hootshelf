@@ -2,9 +2,10 @@ import { coverColorIndex, coverFit, coverTitleScale } from "@hootshelf/core";
 import { Image, type ImageSource } from "expo-image";
 import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { coverCloths, fonts } from "../../theme.ts";
+import { coverCloths } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { onSessionReset, useSession } from "../session/session.ts";
+import { titleFont } from "../shell/title-font.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import { thumbnailFile } from "./thumbnails.ts";
 
@@ -292,7 +293,7 @@ const themedStyles = themed((colors) =>
       backgroundColor: "rgba(0,0,0,0.16)",
     },
     title: {
-      fontFamily: fonts.title,
+      ...titleFont,
       color: colors.white,
     },
     author: {

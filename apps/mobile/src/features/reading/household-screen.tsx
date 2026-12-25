@@ -17,7 +17,6 @@ import {
   listHouseholdCurrent,
 } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
@@ -26,6 +25,7 @@ import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { openBook } from "../shell/chosen-book.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { titleFont } from "../shell/title-font.ts";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import {
@@ -529,7 +529,7 @@ const themedStyles = themed((colors) =>
       gap: 3,
     },
     bookTitle: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 16,
       lineHeight: 21,
       fontWeight: "600",

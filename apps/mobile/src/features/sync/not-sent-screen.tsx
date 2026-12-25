@@ -22,13 +22,13 @@ import {
 } from "../../data/queue-list.ts";
 import { isToday, useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox } from "../books/section.tsx";
 import { formatPath } from "../locations/path.ts";
 import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
+import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { refresh } from "./refresh.ts";
 
@@ -435,7 +435,7 @@ const themedStyles = themed((colors) =>
     intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
     heading: {
       marginTop: 8,
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 20,
       lineHeight: 26,
       color: colors.ink,
@@ -451,7 +451,7 @@ const themedStyles = themed((colors) =>
     },
     details: { gap: 2 },
     title: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 17,
       lineHeight: 22,
       color: colors.ink,

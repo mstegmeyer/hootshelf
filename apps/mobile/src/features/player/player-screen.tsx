@@ -14,7 +14,6 @@ import { skipBack, skipForward } from "../../data/player-rules.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
-import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
@@ -32,6 +31,7 @@ import { readableColumn } from "../shell/layout.ts";
 import { appPalettes } from "../shell/palette.ts";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { useScreenReader } from "../shell/snackbar.tsx";
+import { titleFont } from "../shell/title-font.ts";
 import { IconButton, PillButton, skipBackBadge } from "./controls.tsx";
 import {
   openPlayer,
@@ -334,7 +334,7 @@ const themedStyles = themed((colors) =>
     },
     titles: { flex: 1, gap: 2 },
     title: {
-      fontFamily: fonts.title,
+      ...titleFont,
       fontSize: 20,
       lineHeight: 25,
       color: colors.ink,
