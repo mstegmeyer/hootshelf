@@ -125,6 +125,7 @@ function StatisticsPage() {
             label: choice.name,
           }))}
           onChange={setChosen}
+          fitted
         />
         <View style={styles.stepper}>
           <StepButton

@@ -4,6 +4,8 @@ import {
   type LayoutChangeEvent,
   PanResponder,
   Pressable,
+  ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   View,
 } from "react-native";
@@ -36,6 +38,9 @@ const spelledOut = 3;
  * `value` is undefined while none is chosen. `lines` lets labels too long
  * for their share of the row wrap, as the web's four Add tabs do. An option
  * with an `icon` shows its label only while chosen, and is then wider.
+ * `fitted` is for choices whose number is not known, such as a household's
+ * people: each segment is as wide as its label needs, and the row scrolls
+ * sideways when they do not all fit.
  *
  * The chosen segment's background slides to a tapped one at once, on the UI
  * thread, and `onChange` runs a frame later: a change that makes every
@@ -53,6 +58,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   lines = 1,
+  fitted = false,
   dark,
 }: {
   label: string;
@@ -65,6 +71,7 @@ export function SegmentedControl<T extends string>({
   value: T | undefined;
   onChange: (value: T) => void;
   lines?: number;
+  fitted?: boolean;
   /** For a surface whose appearance is not the device's, such as the reader's. */
   dark?: boolean;
 }) {
@@ -80,6 +87,10 @@ export function SegmentedControl<T extends string>({
   const grabbedAt = useRef(0);
   const dragged = useRef<T | null>(null);
   const trackWidth = useRef(0);
+  const contentWidth = useRef(0);
+  const frames = useRef(new Map<T, { x: number; width: number }>());
+  const scroller = useRef<ScrollViewInstance>(null);
+  const [overflows, setOverflows] = useState(false);
   const visible = useRef(false);
   const drawn = useRef(false);
   const x = useSharedValue(0);
@@ -106,11 +117,14 @@ export function SegmentedControl<T extends string>({
   /**
    * Where `option` lies in the track while `chosen` is chosen, worked out from
    * the flex shares rather than measured: the segments' own layout of a new
-   * choice arrives only after the background has set off.
+   * choice arrives only after the background has set off. Fitted segments
+   * have no shares, so theirs is measured.
    */
   const frameOf = (option: T | undefined, chosen: T | undefined) => {
     const all = latest.current.options;
-    if (option === undefined || trackWidth.current === 0) return undefined;
+    if (option === undefined) return undefined;
+    if (fitted) return frames.current.get(option);
+    if (trackWidth.current === 0) return undefined;
     const share = (o: (typeof all)[number]) =>
       o.icon !== undefined && o.value === chosen ? spelledOut : 1;
     const shares = all.reduce((sum, o) => sum + share(o), 0);
@@ -149,11 +163,32 @@ export function SegmentedControl<T extends string>({
 
   const measure = (event: LayoutChangeEvent) => {
     trackWidth.current = event.nativeEvent.layout.width;
+    setOverflows(contentWidth.current > trackWidth.current);
     moveThumb();
+  };
+
+  const measureContent = (width: number) => {
+    contentWidth.current = width;
+    setOverflows(width > trackWidth.current);
+  };
+
+  const measureSegment = (option: T, event: LayoutChangeEvent) => {
+    const { x, width } = event.nativeEvent.layout;
+    frames.current.set(option, { x, width });
+    if (option === shown) moveThumb();
+  };
+
+  const bringIntoView = (option: T) => {
+    const frame = frames.current.get(option);
+    if (!frame) return;
+    scroller.current?.scrollTo({
+      x: frame.x + frame.width / 2 - trackWidth.current / 2,
+    });
   };
 
   const press = (option: T) => {
     setTapped(option);
+    bringIntoView(option);
     requestAnimationFrame(() => {
       setTapped(null);
       latest.current.onChange(option);
@@ -217,8 +252,8 @@ export function SegmentedControl<T extends string>({
     }),
   ).current;
 
-  return (
-    <View accessibilityLabel={label} style={styles.track} onLayout={measure}>
+  const row = (
+    <>
       <Animated.View style={[styles.thumb, thumbStyle]}>
         <Animated.View style={[styles.surface, surfaceStyle]} />
         {glass && (
@@ -244,8 +279,14 @@ export function SegmentedControl<T extends string>({
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
             onPress={() => press(option.value)}
+            onLayout={
+              fitted
+                ? (event) => measureSegment(option.value, event)
+                : undefined
+            }
             style={[
               styles.segment,
+              fitted ? styles.fitted : styles.share,
               option.icon !== undefined && selected && styles.spelledOut,
             ]}
           >
@@ -267,7 +308,7 @@ export function SegmentedControl<T extends string>({
               <Animated.Text
                 entering={option.icon ? reveal : undefined}
                 numberOfLines={lines}
-                adjustsFontSizeToFit
+                adjustsFontSizeToFit={!fitted}
                 minimumFontScale={0.8}
                 style={[
                   styles.label,
@@ -289,19 +330,45 @@ export function SegmentedControl<T extends string>({
           <TouchHold style={StyleSheet.absoluteFill} {...grip.panHandlers} />
         </Animated.View>
       )}
-    </View>
+    </>
+  );
+
+  if (!fitted) {
+    return (
+      <View
+        accessibilityLabel={label}
+        style={[styles.track, styles.row]}
+        onLayout={measure}
+      >
+        {row}
+      </View>
+    );
+  }
+  return (
+    <ScrollView
+      ref={scroller}
+      horizontal
+      // A row that fits must not rubber-band, nor take the drag of the chosen
+      // segment on Android, where nothing holds the touch.
+      scrollEnabled={overflows}
+      showsHorizontalScrollIndicator={false}
+      accessibilityLabel={label}
+      style={[styles.track, styles.scroller]}
+      contentContainerStyle={[styles.row, styles.filling]}
+      onLayout={measure}
+      onContentSizeChange={measureContent}
+    >
+      {row}
+    </ScrollView>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    track: {
-      flexDirection: "row",
-      gap,
-      padding: inset,
-      borderRadius: 11,
-      backgroundColor: colors.segmentTrack,
-    },
+    track: { borderRadius: 11, backgroundColor: colors.segmentTrack },
+    row: { flexDirection: "row", gap, padding: inset },
+    scroller: { flexGrow: 0 },
+    filling: { flexGrow: 1 },
     thumb: { position: "absolute", top: inset, bottom: inset },
     surface: {
       ...StyleSheet.absoluteFill,
@@ -312,7 +379,6 @@ const themedStyles = themed((colors) =>
     lens: { ...StyleSheet.absoluteFill, borderRadius: 8 },
     grip: { position: "absolute", top: 0, bottom: 0 },
     segment: {
-      flex: 1,
       flexDirection: "row",
       gap: 6,
       minHeight: 44,
@@ -322,6 +388,8 @@ const themedStyles = themed((colors) =>
       alignItems: "center",
       justifyContent: "center",
     },
+    share: { flex: 1 },
+    fitted: { flexGrow: 1, paddingHorizontal: 12 },
     spelledOut: { flex: spelledOut },
     label: {
       flexShrink: 1,
