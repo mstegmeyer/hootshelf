@@ -33,8 +33,9 @@ The cover comes from the first source that has one, in the order the sources are
 asked: by default, the DNB first for ISBNs starting with 978-3 and Open Library
 first for all others. The BnF and the BNE give no covers. When no source has a
 cover for the edition, and Open Library is enabled, the cover of another edition
-of the same work on Open Library is taken. A book without a cover offers "Look
-for a cover" on its page, which runs the same lookup for its ISBNs.
+of the same work on Open Library is taken. The pencil on a cover opens "Choose
+cover", which lists the covers of all sources for the book's ISBNs, and up to 30
+of other editions from Open Library.
 
 The DNB has covers for most German books, but the server does not ask for them
 unless you turn on DNB covers on the **Book catalogues** page or set
@@ -42,9 +43,8 @@ unless you turn on DNB covers on the **Book catalogues** page or set
 The DNB [shows these covers](https://www.dnb.de/EN/catalogueimage) in its own
 catalogue through the cover service of the VLB, under an agreement for
 libraries, and refers anyone who wants to re-use them to the VLB. Whether your
-use is covered is for you to decide. When enabled, a lookup shows no preview
-of such a cover, because the service does not answer browsers; the cover
-appears once the book is added.
+use is covered is for you to decide. The service does not answer browsers, so
+your server fetches these covers for the web and phone apps.
 
 | Variable                  | Default                                       | Purpose                                                  |
 | ------------------------- | --------------------------------------------- | -------------------------------------------------------- |
