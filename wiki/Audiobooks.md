@@ -47,12 +47,11 @@ the same title and first author, otherwise add a new book. A book that has an
 audiobook already is skipped. Change any row before starting the import.
 
 The audiobooks are then added one after another. Each leaves the import folder
-once it is stored, with pictures, PDFs and notes from its folder; anything that fails
-stays there, and the page says why. A file the library has already is noticed
-only at this point, because the list reads just the tags. An audiobook whose files
-have changed since, as while they are still being copied, is not added. "Check
-again" lists
-what is left.
+once it is stored, with pictures, PDFs and notes from its folder; anything that
+fails stays there, and the page says why. A file the library has already is
+noticed only at this point, because the list reads just the tags. An audiobook
+whose files have changed since, as while they are still being copied, is not
+added. "Check again" lists what is left.
 
 ## Listening on the phone
 
