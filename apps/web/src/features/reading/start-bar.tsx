@@ -1,17 +1,16 @@
 import { todayIso } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
-import { type CSSProperties, useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
+import { useId, useSyncExternalStore } from "react";
 import { Button } from "../../components/ui/button";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useErrorMessage } from "../../lib/use-error-message";
+import type { ReaderPalette } from "../reader/settings";
 import { myReadingQuery, refreshReading } from "./queries";
 import { lookingKey, lookingState, offersToStart } from "./tracking";
 
-// The player shows the bar twice, so closing one must reach the other.
+// The player shows the bar twice, so answering one must reach the other.
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -20,7 +19,7 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-/** Whether the start bar shows for a book, and what closing it does. */
+/** Whether the start bar shows for a book, and how to answer it with no. */
 export function useStartOffer(bookId: string | undefined) {
   const { data } = useQuery({
     ...myReadingQuery(bookId ?? ""),
@@ -57,54 +56,76 @@ export function useStartReading(bookId: string) {
   });
 }
 
-/** Says that a book opened without a read-through logs nothing, and offers to start one. */
+/** Asks whether a book opened without a read-through is being read, which would start one. */
 export function StartBar({
   bookId,
-  label,
+  question,
+  confirmLabel,
   dismissLabel,
+  palette,
   className,
-  style,
 }: {
   bookId: string;
-  label: string;
-  /** Closing the bar is remembered as "Just looking". */
+  question: string;
+  confirmLabel: string;
+  /** This answer is remembered. */
   dismissLabel: string;
+  /** The reader's theme; elsewhere the card has the app's colours. */
+  palette?: ReaderPalette;
   className?: string;
-  style?: CSSProperties;
 }) {
-  const { t } = useTranslation("reading");
+  const questionId = useId();
   const { shown, dismiss } = useStartOffer(bookId);
   const start = useStartReading(bookId);
   if (!shown) return null;
+  const answer = "h-auto min-h-10 py-2 text-center hover:opacity-90";
   return (
-    <div
+    <fieldset
+      aria-labelledby={questionId}
       className={cn(
-        "flex shrink-0 flex-wrap items-center justify-end gap-x-3 px-4 py-1",
+        "mx-auto flex w-full max-w-[26rem] shrink-0 flex-col gap-2 rounded-2xl border border-border bg-surface p-3 shadow-lg",
         className,
       )}
-      style={style}
+      style={
+        palette && {
+          backgroundColor: palette.surface,
+          borderColor: palette.border,
+          color: palette.ink,
+        }
+      }
     >
-      {/* The text breaks before the buttons drop below it, which they do
-          only where even 6rem of text has no room beside them. */}
-      <p className="min-w-0 flex-[1_1_6rem] text-sm">{t("notLogging")}</p>
-      <div className="flex items-center gap-1">
+      <p id={questionId} className="text-center font-semibold text-sm">
+        {question}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
         <Button
-          className="h-9"
+          variant="secondary"
+          className={answer}
+          style={
+            palette && {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              color: palette.ink,
+            }
+          }
+          onClick={dismiss}
+        >
+          {dismissLabel}
+        </Button>
+        <Button
+          className={answer}
+          style={
+            palette && {
+              backgroundColor: palette.accent,
+              color: palette.page,
+            }
+          }
           disabled={start.isPending}
           onClick={() => start.mutate()}
         >
-          {label}
+          {confirmLabel}
         </Button>
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label={dismissLabel}
-          title={dismissLabel}
-          className="flex size-9 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-75"
-        >
-          <X aria-hidden size={20} />
-        </button>
       </div>
-    </div>
+    </fieldset>
   );
 }

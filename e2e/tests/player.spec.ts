@@ -42,7 +42,7 @@ async function setUp(page: Page, audiobookDir: string) {
   return book;
 }
 
-/** Presses "Listen" and closes the start bar, if it shows, as "Just looking". */
+/** Presses "Listen" and answers the question, if it shows, with "Just looking". */
 async function listen(page: Page) {
   await page
     .getByRole("button", { name: /^(Listen|Continue listening)$/ })
@@ -56,7 +56,7 @@ test("Listen opens the player bar", async ({ page, audiobookDir }) => {
   await setUp(page, audiobookDir);
   await page.getByRole("button", { name: "Listen", exact: true }).click();
   await expect(bar(page)).toContainText(title);
-  await expect(bar(page)).toContainText("Nothing is being logged");
+  await expect(bar(page)).toContainText("Are you listening to this book?");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(shown(bar(page), "One")).toBeVisible();
   await expect(bar(page).getByRole("button", { name: "Pause" })).toBeVisible();
@@ -255,10 +255,13 @@ test("removing another book leaves the player alone", async ({
   await expect(bar(page)).toContainText(title);
 });
 
-test("Start listening sets the status", async ({ page, audiobookDir }) => {
+test("answering that the book is listened to sets the status", async ({
+  page,
+  audiobookDir,
+}) => {
   await setUp(page, audiobookDir);
   await page.getByRole("button", { name: "Listen", exact: true }).click();
-  await page.getByRole("button", { name: "Start listening" }).click();
+  await page.getByRole("button", { name: "Yes, I'm listening to it" }).click();
   await expect(bar(page)).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Reading", pressed: true }),

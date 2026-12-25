@@ -430,7 +430,7 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent title={book.title} layout="sheet">
           <div className="flex flex-col items-center gap-4">
-            <ListeningStartBar className="w-full px-0" />
+            <ListeningStartBar />
             <Cover book={book} size="page" />
             <p className="font-semibold text-base">{now.name}</p>
             <Scrubber marks={marks} className="w-full" />
@@ -471,7 +471,8 @@ function ListeningStartBar({ className }: { className?: string }) {
   return (
     <StartBar
       bookId={book.id}
-      label={t("player.startListening")}
+      question={t("player.askListening")}
+      confirmLabel={t("player.yesListening")}
       dismissLabel={t("player.justLooking")}
       className={className}
     />
@@ -489,7 +490,7 @@ export function PlayerBar() {
       aria-label={t("player.region")}
       className="fixed inset-x-0 bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] z-20 border-border border-t bg-surface md:bottom-0 md:left-[232px]"
     >
-      <ListeningStartBar className="border-border border-b md:px-6" />
+      <ListeningStartBar className="my-2 w-[calc(100%-1.5rem)]" />
       <DesktopBar marks={marks} />
       <CompactBar marks={marks} />
       <NoteDialog

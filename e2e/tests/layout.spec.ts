@@ -158,7 +158,7 @@ test.describe("at tablet width (768 px)", () => {
       const player = page.getByRole("region", {
         name: /^(Audiobook player|Hörbuch-Player)$/,
       });
-      // With the start bar first, then without it.
+      // With the question first, then without it.
       await expect(player).toBeVisible();
       await expect(looking).toBeVisible();
       await expectNoSidewaysScroll(page);

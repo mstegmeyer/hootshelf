@@ -882,22 +882,34 @@ export function ReaderPage() {
             <ChevronRight aria-hidden size={24} />
           </button>
 
-          {back && (
-            <button
-              type="button"
-              onClick={() => void returnToSpot()}
-              className="-translate-x-1/2 absolute bottom-3 left-1/2 z-20 h-9 cursor-pointer whitespace-nowrap rounded-full border px-4 font-medium text-sm shadow-lg"
-              style={{
-                backgroundColor: palette.surface,
-                borderColor: palette.border,
-                color: palette.ink,
-              }}
-            >
-              {pageCount !== null && pageCount > 0
-                ? t("backToPage", { page: pageAt(back.start, pageCount) })
-                : t("backToPercent", { percent: percentAt(back.start) })}
-            </button>
-          )}
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-2">
+            {back && (
+              <button
+                type="button"
+                onClick={() => void returnToSpot()}
+                className="pointer-events-auto h-9 cursor-pointer whitespace-nowrap rounded-full border px-4 font-medium text-sm shadow-lg"
+                style={{
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  color: palette.ink,
+                }}
+              >
+                {pageCount !== null && pageCount > 0
+                  ? t("backToPage", { page: pageAt(back.start, pageCount) })
+                  : t("backToPercent", { percent: percentAt(back.start) })}
+              </button>
+            )}
+            {bookId && (
+              <StartBar
+                bookId={bookId}
+                question={t("askReading")}
+                confirmLabel={t("yesReading")}
+                dismissLabel={t("justLooking")}
+                palette={palette}
+                className="pointer-events-auto"
+              />
+            )}
+          </div>
         </div>
         {searchOpen && (
           <SearchPanel
@@ -911,19 +923,6 @@ export function ReaderPage() {
           />
         )}
       </div>
-
-      {bookId && (
-        <StartBar
-          bookId={bookId}
-          label={t("startReading")}
-          dismissLabel={t("justLooking")}
-          className="border-t md:px-6"
-          style={{
-            backgroundColor: palette.surface,
-            borderColor: palette.border,
-          }}
-        />
-      )}
 
       {/* Footer */}
       <footer
