@@ -68,7 +68,7 @@ export function YourReading({
   /** The header has a Read or Listen button, which stays the only filled one. */
   canOpen: boolean;
 }) {
-  const { t } = useTranslation("reading");
+  const { t } = useTranslation(["reading", "reader"]);
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -189,7 +189,11 @@ export function YourReading({
             label: (
               <>
                 <Icon aria-hidden className="size-[18px] shrink-0" />
-                <span className="min-w-0">{t(`statuses.${status}`)}</span>
+                <span className="min-w-0">
+                  {status === "reading" && current?.status === "read"
+                    ? t("reader:readAgain")
+                    : t(`statuses.${status}`)}
+                </span>
               </>
             ),
             disabled: status === "abandoned" && current?.status === "read",

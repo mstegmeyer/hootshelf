@@ -77,7 +77,7 @@ export function YourReading({
   onLeave: () => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["reading", "common", "sync"]);
+  const { t } = useTranslation(["reading", "common", "sync", "reader"]);
   const refusalMessage = useReadingRefusal();
   const errorMessage = useErrorMessage();
   const reachable = useServerReachable();
@@ -121,7 +121,10 @@ export function YourReading({
       cancel: t("common:form.cancel"),
       actions: [
         ...statuses.map((status) => ({
-          label: t(`statuses.${status}`),
+          label:
+            status === "reading" && current?.status === "read"
+              ? t("reader:readAgain")
+              : t(`statuses.${status}`),
           checked: status === current?.status,
           disabled: status === "abandoned" && current?.status === "read",
           onPress: () => choose(status),
