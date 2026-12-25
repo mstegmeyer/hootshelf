@@ -74,12 +74,12 @@ export function StatisticsPage() {
             : t("subtitleHousehold", { year })
         }
         actions={
-          <div className="flex w-full flex-wrap items-center gap-3 max-md:flex-col-reverse max-md:items-stretch md:w-auto">
+          <div className="flex w-full items-center gap-3 max-md:flex-col-reverse max-md:items-stretch md:w-auto md:flex-wrap">
             <Segmented
               kind="switch"
               label={t("whose")}
-              className="flex md:rounded-[9px]"
-              itemClassName="h-11 flex-1 px-3.5 text-sm md:h-[34px] md:flex-none md:rounded-md md:text-[13px]"
+              className="flex overflow-x-auto [scrollbar-width:none] md:rounded-[9px]"
+              itemClassName="h-11 flex-1 whitespace-nowrap px-3.5 text-sm md:h-[34px] md:flex-none md:rounded-md md:text-[13px]"
               items={choices.map((choice) => ({
                 value: choice.id,
                 label: choice.name,

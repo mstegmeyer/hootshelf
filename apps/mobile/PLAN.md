@@ -53,6 +53,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - Moving a copy from a check works offline and is queued. It wins over a move made elsewhere in the meantime, since the person stood in front of the shelf. "Not sent" names a copy or a place that was deleted meanwhile.
 - A loan can have a due day, set when lending or borrowing and in "Edit loan", offline too. Loans past it are marked overdue and listed first. "Remind me when loans are due" at the bottom of Loans is a switch per phone, off by default, for every loan of the household: a local notification at 9:00 on the due day. The first time a due day is saved on a phone where nobody has decided, the system asks for permission and the answer sets the switch.
 - An open loan's row has a check mark beside its "…", which marks it returned. "Lend" in the heading of the lent books lends one, "Add" in the heading of the borrowed ones adds one (only with the server in reach); the navigation bar has no "+" on Loans.
+- On Statistics, each name in the row of people is as wide as it needs, and the row scrolls sideways once the household no longer fits it; a tapped name moves to the middle.
 
 ## Behaviour I assumed (say if any should differ)
 
