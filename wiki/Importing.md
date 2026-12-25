@@ -1,7 +1,7 @@
 # Importing
 
 Hootshelf can import your reading history from Goodreads or StoryGraph, as well
-as batches of e-books from the server's import folder.
+as batches of e-books and audiobooks from the server's import folder.
 
 ## Reading history from Goodreads and StoryGraph
 
@@ -51,3 +51,9 @@ entries that already exist with the same book, status and finish date.
 
 Admins can also import batches of EPUB and PDF files (including Calibre
 libraries) from the server's `_import` folder; see [E-books](E-books.md).
+
+## Audiobooks
+
+Admins can import many audiobooks at once from the same folder; see
+[Audiobooks](Audiobooks.md#importing-many-audiobooks-at-once), or
+[Moving from Audible](Moving-from-Audible.md) if that is where yours are.
