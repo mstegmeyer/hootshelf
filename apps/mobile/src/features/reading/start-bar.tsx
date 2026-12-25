@@ -101,8 +101,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   answers: { flexDirection: "row", gap: 8 },
+  // The longer answer gets the wider button, so that neither wraps while both fit.
   answer: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     minHeight: 44,
     borderRadius: 22,
     paddingHorizontal: 12,
