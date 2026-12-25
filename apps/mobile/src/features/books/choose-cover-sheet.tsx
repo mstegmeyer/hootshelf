@@ -206,6 +206,7 @@ export function ChooseCoverSheet() {
           }
           size="small"
           width={coverWidth}
+          backgroundColor={option.kind === "found" ? colors.sidebar : undefined}
           onError={
             option.kind === "found"
               ? () => setFailed((urls) => [...urls, option.key])
@@ -283,14 +284,6 @@ export function ChooseCoverSheet() {
               </View>
             </View>
           )}
-          {others.length > 0 && (
-            <View style={styles.group}>
-              <Text style={styles.heading} accessibilityRole="header">
-                {t("covers.otherEditions")}
-              </Text>
-              <View style={styles.grid}>{others.map(cell)}</View>
-            </View>
-          )}
           {noneFound && (
             <Text style={styles.message}>
               {covers.data?.incomplete
@@ -321,6 +314,14 @@ export function ChooseCoverSheet() {
               <Text style={styles.rowLabel}>{t("form.coverFromPhotos")}</Text>
             </Pressable>
           </View>
+          {others.length > 0 && (
+            <View style={styles.group}>
+              <Text style={styles.heading} accessibilityRole="header">
+                {t("covers.otherEditions")}
+              </Text>
+              <View style={styles.grid}>{others.map(cell)}</View>
+            </View>
+          )}
         </View>
       </ModalScroll>
     </>

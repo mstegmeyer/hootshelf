@@ -102,6 +102,7 @@ export function BookCover({
   previewUrl,
   size,
   width,
+  backgroundColor = coverColor(id),
   onError,
   children,
 }: {
@@ -117,6 +118,8 @@ export function BookCover({
   previewUrl?: string | null;
   size: keyof typeof sizes;
   width: number;
+  /** Shown while the image loads. */
+  backgroundColor?: string;
   /** The image did not load. */
   onError?: () => void;
   /** Badges drawn on top of the cover. */
@@ -162,7 +165,7 @@ export function BookCover({
       style={[
         styles.box,
         style.box,
-        { width, height: width * 1.5, backgroundColor: coverColor(id) },
+        { width, height: width * 1.5, backgroundColor },
       ]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
