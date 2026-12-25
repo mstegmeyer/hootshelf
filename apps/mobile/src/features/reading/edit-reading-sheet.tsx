@@ -129,6 +129,7 @@ export function EditReadingSheet() {
       <DateOrUnknown
         label={t("startDate.date")}
         value={startedOn}
+        suggestion={endedOn}
         onChange={setStartedOn}
         disabled={!reachable}
       />
@@ -146,11 +147,14 @@ export function EditReadingSheet() {
 function DateOrUnknown({
   label,
   value,
+  suggestion = null,
   onChange,
   disabled = false,
 }: {
   label: string;
   value: string | null;
+  /** The day to begin with once the date is known; today without one. */
+  suggestion?: string | null;
   onChange: (value: string | null) => void;
   disabled?: boolean;
 }) {
@@ -159,14 +163,15 @@ function DateOrUnknown({
   const { t } = useTranslation("reading");
   const today = toIsoDate(new Date());
   // Kept while the date is unknown, so that turning that off brings it back.
-  const [day, setDay] = useState(value ?? today);
+  const [chosen, setChosen] = useState(value);
+  const day = chosen ?? suggestion ?? today;
   return (
     <View>
       <DateField
         label={label}
         value={day}
         onChange={(next) => {
-          setDay(next);
+          setChosen(next);
           onChange(next);
         }}
         maximumDate={today}
@@ -177,9 +182,13 @@ function DateOrUnknown({
         <Switch
           accessibilityLabel={`${label}: ${t("review.dateUnknown")}`}
           value={value === null}
-          onValueChange={(unknown) => onChange(unknown ? null : day)}
+          onValueChange={(unknown) => {
+            setChosen(day);
+            onChange(unknown ? null : day);
+          }}
           disabled={disabled}
           trackColor={{ true: colors.accent }}
+          style={styles.switch}
         />
       </View>
     </View>
@@ -210,6 +219,8 @@ const themedStyles = themed((colors) =>
       minHeight: 44,
     },
     disabled: { opacity: 0.5 },
+    // React Native puts a switch at the top of its row otherwise.
+    switch: { alignSelf: "center" },
     unknownLabel: {
       flexShrink: 1,
       fontSize: 15,
