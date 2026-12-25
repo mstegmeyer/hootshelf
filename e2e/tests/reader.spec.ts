@@ -410,9 +410,14 @@ test("opening a position saved through the API with a Readium locator", async ({
   await page.getByRole("button", { name: "Contents" }).click();
   const toc = page.getByRole("dialog", { name: "Contents" });
   await expect(toc).toBeVisible();
+  const logged = loggedProgress(page);
   await toc.getByRole("button", { name: /Chapter 1: Arrivals/ }).click();
   await expect(toc).toBeHidden();
   await expect(progress).toHaveText("Page 1 of 100");
+  // Leaving the book sends what is pending.
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/books\//);
+  expect(logged).toEqual([]);
 });
 
 test("the footer names the page's chapter when chapters share a file", async ({

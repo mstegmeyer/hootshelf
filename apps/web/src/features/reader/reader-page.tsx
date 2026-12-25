@@ -366,8 +366,7 @@ export function ReaderPage() {
   const [back, setBack] = useState<Spot | null>(null);
   const landed = useRef<ReaderPlace | null>(null);
   const shownPlace = useRef<ReaderPlace | null>(null);
-  // A jump by a search hit or the slider logs no progress until a page turn.
-  const quiet = useRef(false);
+  // A jump logs no progress until a page turn.
   const jumping = useRef(false);
   const jumps = useRef(0);
   // Where the jumps under way started, so a second one leads back there too.
@@ -399,12 +398,7 @@ export function ReaderPage() {
       clearTimeout(positionTimer.current);
       positionTimer.current = setTimeout(flushPosition, saveDebounceMs);
 
-      if (
-        quiet.current &&
-        (jumping.current || sameScreen(landed.current, next))
-      ) {
-        return;
-      }
+      if (jumping.current || sameScreen(landed.current, next)) return;
 
       const { pageCount: count, readingStatus: status } = latestMeta.current;
       if (status === "reading" && count !== null && count > 0) {
@@ -423,16 +417,12 @@ export function ReaderPage() {
   );
 
   const jump = useCallback(
-    async (
-      go: (engine: FoliateHandle) => Promise<void>,
-      { logsProgress = true } = {},
-    ) => {
+    async (go: (engine: FoliateHandle) => Promise<void>) => {
       const engine = engineRef.current;
       if (!engine || !place) return;
       const from = origin.current ?? back ?? spotOf(place);
       const mine = ++jumps.current;
       origin.current = from;
-      quiet.current = !logsProgress;
       jumping.current = true;
       landed.current = null;
       setAim(null);
@@ -487,15 +477,13 @@ export function ReaderPage() {
     setPopover(null);
     const covering = window.matchMedia(narrow).matches;
     if (covering) closeSearch();
-    void jump((engine) => engine.goToHit(hit), { logsProgress: false });
+    void jump((engine) => engine.goToHit(hit));
     if (covering) setPinned(hit);
   };
 
   const slideTo = (value: number) => {
     const { fractionOf } = sliderScale(pageCount);
-    void jump((engine) => engine.goToFraction(fractionOf(value)), {
-      logsProgress: false,
-    });
+    void jump((engine) => engine.goToFraction(fractionOf(value)));
     setAim(value);
   };
 

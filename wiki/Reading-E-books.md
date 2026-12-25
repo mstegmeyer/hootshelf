@@ -50,7 +50,8 @@ bookmarks with a note.
   Case and accents do not matter.
 - The slider below the page goes to any page of the book.
 - After a contents entry, a hit or the slider, "Back to page" returns you to
-  where you were.
+  where you were. None of these jumps logs
+  progress; the next page turn does.
 - "Text and theme" has the text size, the theme (Light, Sepia, Dark or Auto) and
   the typeface.
 
