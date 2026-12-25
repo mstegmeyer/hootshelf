@@ -25,6 +25,7 @@ import {
   ChevronRight,
   List,
   Minus,
+  MoreHorizontal,
   Plus,
   Search,
   Type,
@@ -34,6 +35,12 @@ import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { Segmented } from "../../components/ui/segmented";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
@@ -46,7 +53,7 @@ import { NoteDialog } from "../marks/note-dialog";
 import { marksQuery } from "../marks/queries";
 import { useMarkActions } from "../marks/use-mark-actions";
 import { myReadingQuery, refreshReading } from "../reading/queries";
-import { StartBar } from "../reading/start-bar";
+import { StartBar, useStartReading } from "../reading/start-bar";
 import {
   entryIdFor,
   ignoreUnlessUnauthorized,
@@ -359,8 +366,7 @@ export function ReaderPage() {
   const [back, setBack] = useState<Spot | null>(null);
   const landed = useRef<ReaderPlace | null>(null);
   const shownPlace = useRef<ReaderPlace | null>(null);
-  // A jump by a search hit or the slider logs no progress until a page turn.
-  const quiet = useRef(false);
+  // A jump logs no progress until a page turn.
   const jumping = useRef(false);
   const jumps = useRef(0);
   // Where the jumps under way started, so a second one leads back there too.
@@ -392,12 +398,7 @@ export function ReaderPage() {
       clearTimeout(positionTimer.current);
       positionTimer.current = setTimeout(flushPosition, saveDebounceMs);
 
-      if (
-        quiet.current &&
-        (jumping.current || sameScreen(landed.current, next))
-      ) {
-        return;
-      }
+      if (jumping.current || sameScreen(landed.current, next)) return;
 
       const { pageCount: count, readingStatus: status } = latestMeta.current;
       if (status === "reading" && count !== null && count > 0) {
@@ -416,16 +417,12 @@ export function ReaderPage() {
   );
 
   const jump = useCallback(
-    async (
-      go: (engine: FoliateHandle) => Promise<void>,
-      { logsProgress = true } = {},
-    ) => {
+    async (go: (engine: FoliateHandle) => Promise<void>) => {
       const engine = engineRef.current;
       if (!engine || !place) return;
       const from = origin.current ?? back ?? spotOf(place);
       const mine = ++jumps.current;
       origin.current = from;
-      quiet.current = !logsProgress;
       jumping.current = true;
       landed.current = null;
       setAim(null);
@@ -475,20 +472,29 @@ export function ReaderPage() {
     }
   };
 
+  // Held here and not in the menu, which is gone before the start has succeeded.
+  const start = useStartReading(bookId ?? "");
+  const startFromMenu = () => {
+    const finished = readingStatus === "read";
+    start.mutate(undefined, {
+      onSuccess: () => {
+        if (finished) void jump((engine) => engine.goToFraction(0));
+      },
+    });
+  };
+
   const chooseHit = (hit: BookHit) => {
     choose(hit);
     setPopover(null);
     const covering = window.matchMedia(narrow).matches;
     if (covering) closeSearch();
-    void jump((engine) => engine.goToHit(hit), { logsProgress: false });
+    void jump((engine) => engine.goToHit(hit));
     if (covering) setPinned(hit);
   };
 
   const slideTo = (value: number) => {
     const { fractionOf } = sliderScale(pageCount);
-    void jump((engine) => engine.goToFraction(fractionOf(value)), {
-      logsProgress: false,
-    });
+    void jump((engine) => engine.goToFraction(fractionOf(value)));
     setAim(value);
   };
 
@@ -812,6 +818,14 @@ export function ReaderPage() {
           >
             <Type aria-hidden size={20} />
           </button>
+          {bookId &&
+            (readingStatus === "read" || readingStatus === "abandoned") && (
+              <StartMenu
+                status={readingStatus}
+                disabled={start.isPending}
+                onStart={startFromMenu}
+              />
+            )}
         </div>
       </header>
 
@@ -1185,5 +1199,33 @@ export function ReaderPage() {
         onSave={(mark) => void markActions.edit(mark)}
       />
     </div>
+  );
+}
+
+function StartMenu({
+  status,
+  disabled,
+  onStart,
+}: {
+  status: "read" | "abandoned";
+  disabled: boolean;
+  onStart: () => void;
+}) {
+  const { t } = useTranslation(["reader", "reading"]);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={t("more")}
+        title={t("more")}
+        className="flex size-9 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-75"
+      >
+        <MoreHorizontal aria-hidden size={20} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem disabled={disabled} onSelect={onStart}>
+          {status === "read" ? t("readAgain") : t("reading:abandoned.pickUp")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

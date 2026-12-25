@@ -249,6 +249,52 @@ test("a finished book opens quietly at its place", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
+test("a finished book is read again from the reader", async ({ page }) => {
+  const { bookId, fileId } = await bookBeingRead(page);
+  await finishBook(page.request, bookId, null);
+  await page.goto(`/read/${fileId}`);
+
+  const more = page.getByRole("button", { name: "More" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Read again" }).click();
+  await expect(more).toBeHidden();
+
+  await page.goto(`/books/${bookId}`);
+  await expect(page.getByText("Read once before")).toBeVisible();
+});
+
+test("reading a finished book again starts at its beginning", async ({
+  page,
+}) => {
+  const { bookId, fileId } = await bookBeingRead(page);
+  await readElsewhere(page, fileId, 0.67);
+  await finishBook(page.request, bookId, null);
+  await page.goto(`/read/${fileId}`);
+  const progress = page.getByTestId("reader-progress");
+  await expect(progress).toHaveText(/^Page [6-9]\d of 100$/);
+
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Read again" }).click();
+
+  await expect(progress).toHaveText("Page 1 of 100");
+  await expect(
+    page.getByRole("button", { name: /^Back to page [6-9]\d$/ }),
+  ).toBeVisible();
+});
+
+test("an abandoned book is picked up again from the reader", async ({
+  page,
+}) => {
+  const { bookId, fileId } = await bookBeingRead(page);
+  await setStatus(page.request, bookId, "abandoned");
+  await page.goto(`/read/${fileId}`);
+
+  const more = page.getByRole("button", { name: "More" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Pick up again" }).click();
+  await expect(more).toBeHidden();
+});
+
 test("a place that cannot be loaded is not replaced by page 1", async ({
   page,
 }) => {
@@ -383,9 +429,14 @@ test("opening a position saved through the API with a Readium locator", async ({
   await page.getByRole("button", { name: "Contents" }).click();
   const toc = page.getByRole("dialog", { name: "Contents" });
   await expect(toc).toBeVisible();
+  const logged = loggedProgress(page);
   await toc.getByRole("button", { name: /Chapter 1: Arrivals/ }).click();
   await expect(toc).toBeHidden();
   await expect(progress).toHaveText("Page 1 of 100");
+  // Leaving the book sends what is pending.
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/books\//);
+  expect(logged).toEqual([]);
 });
 
 test("the footer names the page's chapter when chapters share a file", async ({

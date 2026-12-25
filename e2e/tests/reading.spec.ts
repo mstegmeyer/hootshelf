@@ -404,7 +404,7 @@ test("a re-read keeps the earlier read", async ({ page }) => {
   await finishBook(page.request, book.id, "2019-03-10");
   await page.reload();
 
-  await statusButton(page, "Reading").click();
+  await statusButton(page, "Read again").click();
   const card = yourReading(page);
   await expect(card).toContainText("No progress recorded yet");
   await expect(card).toContainText("Read once before, finished March 2019");
