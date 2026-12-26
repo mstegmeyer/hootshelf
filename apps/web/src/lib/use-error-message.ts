@@ -65,6 +65,8 @@ export const errorHandling = {
   too_many_files: "generic",
   piece_in_progress: "screen",
   offset_mismatch: "screen",
+  invalid_pattern: "screen",
+  files_moving: "screen",
   sync_format_unsupported: "generic",
   invalid_credentials: "screen",
   wrong_password: "screen",
