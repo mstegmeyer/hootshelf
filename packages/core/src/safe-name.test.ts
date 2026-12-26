@@ -15,4 +15,15 @@ describe("file names", () => {
     expect(safeName("???")).toBe("___");
     expect(safeName("Café")).toBe("Café");
   });
+
+  it("leaves room for an ending in the 255 bytes that Linux allows", () => {
+    // Up to four bytes a character: Latin with an accent, Japanese, emoji.
+    expect(safeName("é".repeat(110))).toBe("é".repeat(100));
+    expect(safeName("本".repeat(100))).toBe("本".repeat(80));
+    expect(safeName(`a${"本".repeat(100)}`)).toBe(`a${"本".repeat(79)}`);
+    expect(safeName(`a${"📚".repeat(100)}`)).toBe(`a${"📚".repeat(59)}`);
+    // A mark is a character of its own, as for the cut at 100.
+    const marked = "本\u0302";
+    expect(safeName(`a${marked.repeat(50)}`)).toBe(`a${marked.repeat(47)}本`);
+  });
 });
