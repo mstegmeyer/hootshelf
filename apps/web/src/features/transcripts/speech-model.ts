@@ -29,9 +29,12 @@ const encoderOutputs = ["cross_k", "cross_v", "h_ts", "h_wb"];
 
 export async function loadSpeechModel({
   language,
+  onLost,
   onProgress,
 }: {
   language: string;
+  /** The browser took the graphics chip away; what runs may never end. */
+  onLost(reason: Error): void;
   onProgress(loaded: number, total: number): void;
 }): Promise<Hear> {
   ort.env.wasm.wasmPaths = { wasm: new URL(wasm, self.location.href).href };
@@ -44,7 +47,7 @@ export async function loadSpeechModel({
       .then((response) => response.arrayBuffer())
       .then((data) => new Float32Array(data)),
   ]);
-  const { encoder, decoder, align } = await createSessions(onProgress);
+  const { encoder, decoder, align } = await createSessions(onLost, onProgress);
   const prompt = [
     decoderStart,
     ...[
@@ -160,6 +163,7 @@ export async function loadSpeechModel({
 
 /** Apart from the rest, so that nothing that stays holds the downloaded bytes. */
 async function createSessions(
+  onLost: (reason: Error) => void,
   onProgress: (loaded: number, total: number) => void,
 ) {
   const model = await readModel({
@@ -184,9 +188,13 @@ async function createSessions(
 
   // One after the other: two WebGPU sessions made at once fail.
   const encoder = await session("encoder-fp16.onnx", encoderOutputs);
+  const device = await ort.env.webgpu.device;
+  void device.lost.then(({ message }) =>
+    onLost(new Error(`The graphics chip is gone: ${message}`)),
+  );
   const weights = model["decoder.bin"].buffer;
   const decoder = await GpuDecoder.create(
-    await ort.env.webgpu.device,
+    device,
     JSON.parse(new TextDecoder().decode(model["decoder.json"])),
     weights,
     maxTokens,

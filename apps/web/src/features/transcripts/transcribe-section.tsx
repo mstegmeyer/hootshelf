@@ -13,10 +13,7 @@ import {
 } from "./can-transcribe";
 import type { TranscriptState } from "./queries";
 import type { Ending, TranscriberState } from "./transcriber";
-import { useTranscriber } from "./transcriber-provider";
-
-/** Safari puts a page to sleep soon after it was last seen. */
-const sleepsWhenHidden = navigator.vendor.startsWith("Apple");
+import { sleepsWhenHidden, useTranscriber } from "./transcriber-provider";
 
 const httpsGuide = "https://github.com/mstegmeyer/hootshelf/wiki/Reverse-Proxy";
 

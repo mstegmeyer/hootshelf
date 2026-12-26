@@ -62,6 +62,20 @@ function useStayingAwake(isBusy: boolean) {
   }, [isBusy]);
 }
 
+/** Safari puts a hidden page to sleep and gives it no graphics chip. */
+export const sleepsWhenHidden = navigator.vendor.startsWith("Apple");
+
+const whenAwake = () =>
+  new Promise<void>((resolve) => {
+    const check = () => {
+      if (sleepsWhenHidden && document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", check);
+      resolve();
+    };
+    document.addEventListener("visibilitychange", check);
+    check();
+  });
+
 /** Holds the app's one transcriber, so that it goes on whatever page is open. */
 export function TranscriberProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -85,6 +99,7 @@ export function TranscriberProvider({ children }: { children: ReactNode }) {
         new Worker(new URL("./transcriber.worker.ts", import.meta.url), {
           type: "module",
         }),
+      whenAwake,
       now: () => Date.now(),
       onEnd: (book, ending) => onEnd.current(book, ending),
     }),

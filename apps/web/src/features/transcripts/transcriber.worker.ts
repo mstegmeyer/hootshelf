@@ -10,7 +10,9 @@ const send = (message: FromWorker) => self.postMessage(message);
 // One message starts it; whoever wants it to stop terminates the worker.
 self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   try {
-    await transcribe(data);
+    await new Promise((resolve, reject) => {
+      transcribe(data, reject).then(resolve, reject);
+    });
     send({ type: "finished" });
   } catch (error) {
     const reason =
@@ -23,10 +25,14 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   }
 };
 
-async function transcribe({ language, from, tracks }: ToWorker) {
+async function transcribe(
+  { language, from, tracks }: ToWorker,
+  onLost: (reason: Error) => void,
+) {
   let told = 0;
   const hear = await loadSpeechModel({
     language,
+    onLost,
     onProgress: (loaded, total) => {
       // The download comes in tens of thousands of parts.
       if (loaded < total && loaded - told < total / 200) return;

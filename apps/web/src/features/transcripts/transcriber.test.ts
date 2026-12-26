@@ -61,6 +61,7 @@ function setup() {
   };
   const workers: ReturnType<typeof fakeWorker>[] = [];
   const onEnd = vi.fn<(book: Book, ending: Ending) => void>();
+  const whenAwake = vi.fn(async () => {});
   const transcriber = createTranscriber({
     calls,
     startWorker: () => {
@@ -68,6 +69,7 @@ function setup() {
       workers.push(worker);
       return worker;
     },
+    whenAwake,
     now: () => Date.now(),
     onEnd,
   });
@@ -92,6 +94,7 @@ function setup() {
     calls,
     workers,
     onEnd,
+    whenAwake,
     transcriber,
     say,
     hear,
@@ -101,6 +104,7 @@ function setup() {
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 const wait = () => vi.advanceTimersByTimeAsync(30_000);
+const broken: FromWorker = { type: "failed", reason: "broken", message: "no" };
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -333,7 +337,7 @@ describe("createTranscriber", () => {
     expect(calls.append).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["noModel", "unreadable", "broken"] as const)(
+  it.each(["noModel", "unreadable"] as const)(
     "stores what was heard and ends with the worker's reason: %s",
     async (reason) => {
       const { calls, sent, workers, onEnd, hear, say, start } = setup();
@@ -358,17 +362,104 @@ describe("createTranscriber", () => {
     expect(onEnd).toHaveBeenCalledExactlyOnceWith(book, "noModel");
   });
 
-  it("ends as broken when the worker itself fails, after what was kept", async () => {
-    const { transcriber, calls, sent, workers, onEnd, hear, start } = setup();
+  it.each([
+    [
+      "says so",
+      (worker: ReturnType<typeof fakeWorker>) =>
+        worker.onmessage?.call({} as Worker, { data: broken } as MessageEvent),
+    ],
+    [
+      "fails itself",
+      (worker: ReturnType<typeof fakeWorker>) =>
+        worker.onerror?.call({} as AbstractWorker, {} as ErrorEvent),
+    ],
+  ])("goes on after the last piece when the worker %s", async (_, fail) => {
+    const { transcriber, workers, onEnd, hear, say, start } = setup();
+    await start();
+    await hear(0, hour);
+    await say({ type: "progress", position: hour + 35_000 });
+    fail(workers[0] as ReturnType<typeof fakeWorker>);
+    await settle();
+    expect(workers[0]?.terminate).toHaveBeenCalled();
+    expect(workers).toHaveLength(1);
+    expect(transcriber.get().current).toMatchObject({
+      phase: "model",
+      closing: false,
+    });
+    await wait();
+    expect(workers).toHaveLength(2);
+    expect(workers[1]?.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ from: hour }),
+    );
+    expect(transcriber.get().current?.position).toBe(hour);
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  it("goes on only once the browser lets it", async () => {
+    const { workers, whenAwake, say, start } = setup();
+    let wake = () => {};
+    whenAwake.mockReturnValueOnce(
+      new Promise((resolve) => {
+        wake = resolve;
+      }),
+    );
+    await start();
+    await say(broken);
+    await wait();
+    expect(workers).toHaveLength(1);
+    wake();
+    await settle();
+    expect(workers).toHaveLength(2);
+  });
+
+  it("stores what was heard before it goes on", async () => {
+    const { calls, sent, workers, hear, say, start } = setup();
     await start();
     calls.append.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await hear(0, hour);
-    workers[0]?.onerror?.call({} as AbstractWorker, {} as ErrorEvent);
-    expect(transcriber.get().current).toMatchObject({ closing: true });
-    transcriber.sendNow();
-    await settle();
+    await say(broken);
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(workers).toHaveLength(1);
+    await wait();
     expect(sent).toEqual([`a 0-${hour}`]);
+    expect(workers[1]?.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ from: hour }),
+    );
+  });
+
+  it("gives up after three more tries without a new piece", async () => {
+    const { workers, onEnd, hear, say, start } = setup();
+    await start();
+    for (let i = 0; i < 2; i++) {
+      await say(broken);
+      await vi.advanceTimersByTimeAsync(150_000);
+    }
+    await hear(0, hour);
+    for (let i = 0; i < 3; i++) {
+      await say(broken);
+      await vi.advanceTimersByTimeAsync(150_000);
+    }
+    expect(workers).toHaveLength(6);
+    expect(onEnd).not.toHaveBeenCalled();
+    await say(broken);
     expect(onEnd).toHaveBeenCalledExactlyOnceWith(book, "broken");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not go on after Stop", async () => {
+    const { transcriber, calls, sent, workers, onEnd, hear, say, start } =
+      setup();
+    await start();
+    calls.append.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await hear(0, hour);
+    await say(broken);
+    await vi.advanceTimersByTimeAsync(20_000);
+    transcriber.stop("a");
+    await wait();
+    expect(sent).toEqual([`a 0-${hour}`]);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(book, "stopped");
+    expect(workers).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("still sends what is finished after Stop", async () => {
