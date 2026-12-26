@@ -6,6 +6,7 @@ import type { DownloadTarget } from "../../data/downloads.ts";
 import { needsConnection } from "../../data/track-source.ts";
 import { localDb } from "../../local-db.ts";
 import {
+  jumpToMark,
   openPlayer,
   playerIsOpen,
   togglePlay,
@@ -27,6 +28,27 @@ export async function canPlayNow(fileId: string) {
   if (!needsConnection(localDb, fileId, isConnected !== false)) return true;
   Alert.alert(t("errors.network", { ns: "common" }));
   return false;
+}
+
+/**
+ * Plays an audiobook from a found line, `leadMs` before it, and keeps the way
+ * back. False when it does not play, which the person has been told then.
+ */
+export async function playFrom(
+  file: { fileId: string; bookId: string },
+  at: number,
+  leadMs: number,
+) {
+  if (!(await canPlayNow(file.fileId))) return false;
+  try {
+    await openPlayer(file);
+  } catch {
+    // The system refused the audio engine, for example during a call.
+    Alert.alert(t("errors.generic", { ns: "common" }));
+    return false;
+  }
+  jumpToMark(at, leadMs);
+  return playerIsOpen();
 }
 
 /** Opens an audiobook in the player, which streams it when it is not on the device; the counterpart of `useOpenFile`. */

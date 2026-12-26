@@ -212,6 +212,13 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen name="player-sleep" options={changeSheet} />
+            <Stack.Screen
+              name="search-lines"
+              options={{
+                ...readerSheet,
+                contentStyle: surface,
+              }}
+            />
             <Stack.Screen name="reader-contents" options={readerSheet} />
             <Stack.Screen name="reader-search" options={readerSheet} />
             <Stack.Screen

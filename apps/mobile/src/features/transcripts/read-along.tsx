@@ -1,0 +1,259 @@
+import {
+  clock,
+  linesByChapter,
+  spokenLineAt,
+  spokenLinePlace,
+} from "@hootshelf/core";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
+import { useKeepAwake } from "expo-keep-awake";
+import type { TFunction } from "i18next";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { TranscriptLines } from "../../data/transcripts.ts";
+import { fonts } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
+import {
+  jumpToMark,
+  type PlayerSession,
+  playPlayer,
+} from "../player/player-session.ts";
+import { RowButton } from "../shell/form-controls.tsx";
+import { useScreenReader } from "../shell/snackbar.tsx";
+
+type Row =
+  | { kind: "title"; title: string }
+  | { kind: "line"; index: number; start: number; text: string }
+  | { kind: "end" };
+
+/** Further away than this, the text jumps to the spoken line instead of running there. */
+const scrollsUpToRows = 20;
+
+/** The text's rows, and at which of them each line is. */
+function rowsOf(
+  { lines, until }: TranscriptLines,
+  chapters: PlayerSession["line"]["chapters"],
+  t: TFunction<["transcripts", "audiobooks"]>,
+) {
+  const rows: Row[] = [];
+  const rowOfLine: number[] = [];
+  for (const part of linesByChapter(lines, chapters)) {
+    if (part.chapter !== null) {
+      const title =
+        chapters[part.chapter]?.title ||
+        t("audiobooks:player.chapter", { number: part.chapter + 1 });
+      rows.push({ kind: "title", title });
+    }
+    for (const [i, { start, text }] of part.lines.entries()) {
+      rowOfLine.push(rows.length);
+      rows.push({ kind: "line", index: part.first + i, start, text });
+    }
+  }
+  if (until !== null) rows.push({ kind: "end" });
+  return { rows, rowOfLine };
+}
+
+/**
+ * The transcript of the audiobook in the player. The line being spoken is
+ * marked and kept in view until the person scrolls by hand.
+ */
+export function ReadAlong({
+  session,
+  transcript,
+  height,
+}: {
+  session: PlayerSession;
+  transcript: TranscriptLines;
+  height: number;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation(["transcripts", "audiobooks"]);
+  const { lines, until, inBrowser } = transcript;
+  const { chapters } = session.line;
+  const { rows, rowOfLine } = useMemo(
+    () => rowsOf(transcript, chapters, t),
+    [transcript, chapters, t],
+  );
+  const isPastEnd = until !== null && session.time >= until;
+  const current = isPastEnd ? -1 : spokenLineAt(lines, session.time);
+  const place = isPastEnd
+    ? rows.length - 1
+    : (rowOfLine[Math.max(current, 0)] ?? 0);
+
+  // Text that moves by itself would take the line away that is being read out.
+  const screenReader = useScreenReader();
+  const [isFollowing, setFollowing] = useState(true);
+  const follows = isFollowing && !screenReader;
+  const list = useRef<FlashListRef<Row>>(null);
+  const shownPlace = useRef(place);
+  const showPlace = useCallback((row: number) => {
+    const isFar = Math.abs(row - shownPlace.current) > scrollsUpToRows;
+    shownPlace.current = row;
+    void list.current?.scrollToIndex({
+      index: row,
+      viewPosition: spokenLinePlace,
+      animated: !isFar,
+    });
+  }, []);
+  useEffect(() => {
+    if (follows) showPlace(place);
+  }, [follows, place, showPlace]);
+
+  const playLine = useCallback((start: number) => {
+    setFollowing(true);
+    playPlayer();
+    jumpToMark(start, 0);
+  }, []);
+  const { playing } = session;
+
+  return (
+    <View style={[styles.text, { height }]}>
+      {playing && <ScreenStaysOn />}
+      <Text style={styles.note}>
+        {inBrowser ? t("readAlong.note") : t("readAlong.noteUploaded")}
+      </Text>
+      <View style={styles.lines}>
+        <FlashList
+          ref={list}
+          data={rows}
+          extraData={current}
+          initialScrollIndex={place}
+          keyExtractor={(_, index) => String(index)}
+          getItemType={(row) => row.kind}
+          renderItem={({ item }) =>
+            item.kind === "line" ? (
+              <LineRow
+                text={item.text}
+                start={item.start}
+                isCurrent={item.index === current}
+                onPlay={playLine}
+              />
+            ) : item.kind === "title" ? (
+              <Text accessibilityRole="header" style={styles.chapter}>
+                {item.title}
+              </Text>
+            ) : (
+              <Text style={styles.end}>{t("readAlong.end")}</Text>
+            )
+          }
+          // A line that is added at the end must not move the text.
+          maintainVisibleContentPosition={{ disabled: true }}
+          contentContainerStyle={styles.content}
+          nestedScrollEnabled
+          scrollsToTop={false}
+          onScrollBeginDrag={() => setFollowing(false)}
+        />
+        {!follows && (
+          <View style={styles.back} pointerEvents="box-none">
+            <RowButton
+              primary
+              label={t("readAlong.back")}
+              onPress={() => {
+                setFollowing(true);
+                showPlace(place);
+              }}
+            />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** Nobody touches the phone while reading along. */
+function ScreenStaysOn() {
+  useKeepAwake();
+  return null;
+}
+
+const LineRow = memo(function LineRow({
+  text,
+  start,
+  isCurrent,
+  onPlay,
+}: {
+  text: string;
+  start: number;
+  isCurrent: boolean;
+  onPlay: (start: number) => void;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("transcripts");
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={t("playFrom", { time: clock(start) })}
+      accessibilityState={{ selected: isCurrent }}
+      onPress={() => onPlay(start)}
+      style={({ pressed }) => [
+        styles.line,
+        isCurrent && styles.current,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={[styles.lineText, isCurrent && styles.currentText]}>
+        {text}
+      </Text>
+    </Pressable>
+  );
+});
+
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    text: { alignSelf: "stretch" },
+    note: {
+      fontSize: 13,
+      lineHeight: 18,
+      paddingBottom: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      color: colors.inkMuted,
+    },
+    lines: { flex: 1 },
+    // Room below the last line for "Back to the current line".
+    content: { paddingBottom: 64 },
+    chapter: {
+      fontFamily: fonts.title,
+      fontSize: 17,
+      lineHeight: 23,
+      paddingHorizontal: 15,
+      paddingTop: 16,
+      paddingBottom: 8,
+      color: colors.ink,
+    },
+    line: {
+      minHeight: 44,
+      justifyContent: "center",
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderLeftWidth: 3,
+      borderLeftColor: "transparent",
+      borderRadius: 8,
+    },
+    current: {
+      borderLeftColor: colors.accent,
+      backgroundColor: colors.accentTint,
+    },
+    pressed: { opacity: 0.6 },
+    lineText: { fontSize: 16, lineHeight: 25, color: colors.inkNav },
+    currentText: { color: colors.ink },
+    end: {
+      marginHorizontal: 12,
+      marginTop: 12,
+      paddingTop: 12,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.control,
+      fontSize: 14,
+      lineHeight: 20,
+      textAlign: "center",
+      color: colors.inkMuted,
+    },
+    back: {
+      position: "absolute",
+      bottom: 10,
+      left: 0,
+      right: 0,
+      alignItems: "center",
+    },
+  }),
+);

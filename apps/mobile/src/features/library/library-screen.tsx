@@ -36,6 +36,7 @@ import {
   usePullToRefresh,
   useServerReachable,
 } from "../sync/refresh.ts";
+import { LibraryLines } from "../transcripts/library-lines.tsx";
 import { FilterChip } from "./filter-chip.tsx";
 import { GridBook } from "./grid-book.tsx";
 import {
@@ -283,6 +284,7 @@ function LibraryGrid() {
             )}
           </View>
         }
+        ListFooterComponent={<LibraryLines />}
         contentInsetAdjustmentBehavior="automatic"
         // Otherwise a changed filter scrolls to wherever the first book
         // shown before is now.

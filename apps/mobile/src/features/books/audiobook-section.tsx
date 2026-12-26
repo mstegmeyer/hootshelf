@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Alert, Text } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
@@ -10,6 +12,8 @@ import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
 import { useIsListening } from "../player/open-audiobook.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
+import { useSyncState } from "../sync/refresh.ts";
+import { transcriptQuery } from "../transcripts/queries.ts";
 import { useListenButton } from "./open-actions.tsx";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 
@@ -41,6 +45,7 @@ export function AudiobookRow({
     "common",
     "downloads",
     "sync",
+    "transcripts",
   ]);
   const format = useFormat();
   const listening = useIsListening(file.id);
@@ -55,6 +60,11 @@ export function AudiobookRow({
       format: file.format,
       size: file.size,
     });
+  const offersTranscripts = useSyncState().transcripts;
+  const { data: state } = useQuery({
+    ...transcriptQuery(file.id),
+    enabled: offersTranscripts && reachable,
+  });
   const last = book.copies.length === 0 && book.files.length === 1;
   const confirmRemove = () =>
     Alert.alert(t("remove.title"), last ? t("remove.last") : t("remove.text"), [
@@ -83,6 +93,19 @@ export function AudiobookRow({
               disabled: !reachable || progress !== null,
               onPress: () => void download(),
             },
+        ...(state?.transcript
+          ? [
+              {
+                label: t("transcripts:search"),
+                disabled: !reachable,
+                onPress: () =>
+                  router.push({
+                    pathname: "/search-lines",
+                    params: { fileId: file.id },
+                  }),
+              },
+            ]
+          : []),
         {
           label: t("remove.action"),
           destructive: true,

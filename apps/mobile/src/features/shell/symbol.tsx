@@ -7,6 +7,7 @@ const androidSymbols = {
   xmark: "close",
   "arrow.clockwise": "refresh",
   "list.bullet": "toc",
+  "text.alignleft": "notes",
   magnifyingglass: "search",
   "arrow.up.arrow.down": "swap_vert",
   checkmark: "check",
