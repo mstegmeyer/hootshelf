@@ -62,6 +62,8 @@ export const errorHandling = {
   upload_incomplete: "screen",
   is_audiobook: "generic",
   not_audiobook: "generic",
+  invalid_transcript: "generic",
+  audiobook_replaced: "screen",
   too_many_files: "generic",
   piece_in_progress: "screen",
   offset_mismatch: "screen",

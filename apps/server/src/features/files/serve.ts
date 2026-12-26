@@ -33,7 +33,7 @@ const matches = (header: string | undefined, etag: string) =>
     .some((tag) => tag.trim().replace(/^W\//, "") === etag);
 
 /** `attachment` with the name in ASCII and, for the rest, in UTF-8. */
-const attachment = (name: string) => {
+export const attachment = (name: string) => {
   const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 };

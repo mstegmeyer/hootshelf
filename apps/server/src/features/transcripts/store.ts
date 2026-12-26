@@ -15,7 +15,8 @@ const indexVersionKey = "transcript_index";
 /** One token per transcript, which the index stores with every line. */
 export const fileToken = (transcriptId: number) => `t${transcriptId}`;
 
-const linesOf = (transcriptId: number) =>
+/** The first and the last id a transcript's lines can have. */
+export const linesOf = (transcriptId: number) =>
   [transcriptId * lineRoom, (transcriptId + 1) * lineRoom - 1] as const;
 
 // Each row also holds the next line's words, so that a phrase that runs on

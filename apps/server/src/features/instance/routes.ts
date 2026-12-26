@@ -88,6 +88,10 @@ export function createInstanceRoutes() {
                     description:
                       "Whether the server keeps the player's settings (`/account/player-settings`); absent on older servers",
                   }),
+                  transcripts: z.boolean().openapi({
+                    description:
+                      "Whether the server keeps transcripts of audiobooks (`/files/{fileId}/transcript`); absent on older servers",
+                  }),
                 })
                 .openapi({
                   description: "Features this server supports and has enabled",
@@ -128,6 +132,7 @@ export function createInstanceRoutes() {
               marks: true,
               highlights: true,
               playerSettings: true,
+              transcripts: true,
             },
             ...(c.var.config.demo && {
               demo: {
