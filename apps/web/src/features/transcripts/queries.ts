@@ -62,6 +62,7 @@ export const transcriptLinesQuery = (fileId: string, createdAt: number) =>
     queryKey: queryKeys.files.transcriptLines(fileId, createdAt),
     queryFn: () =>
       unwrap(api.files[":fileId"].transcript.lines.$get({ param: { fileId } })),
+    // An unfinished one may have grown since it was last open.
     staleTime: ({ state }) =>
       state.data?.until === null ? Number.POSITIVE_INFINITY : 0,
   });

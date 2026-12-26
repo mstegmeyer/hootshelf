@@ -105,11 +105,11 @@ test("the text follows the audio at any speed and after a jump", async ({
       speed,
     );
     await line(player, from).click();
-    await expect(line(player, from + 2)).toHaveAttribute(
-      "aria-current",
-      "true",
-    );
-    await expect(line(player, from + 2)).toBeInViewport();
+    // Which line it is by then is up to the machine: at twice the speed one is marked for half a second.
+    await expect
+      .poll(async () => (await marked(page, step)).marked)
+      .toBeGreaterThanOrEqual(from + 2);
+    await expect(player.locator("[aria-current=true]")).toBeInViewport();
     const now = await marked(page, step);
     // The player says where it is about four times a second.
     expect(now.spoken).toBeGreaterThanOrEqual(now.marked);
@@ -131,13 +131,8 @@ test("scrolling by hand stops the following until it is asked for", async ({
   await expect(back(player)).toBeHidden();
 
   const last = line(player, 49);
-  if (isDesktop()) {
-    await line(player, 3).hover();
-    await page.mouse.wheel(0, 5000);
-  } else {
-    await line(player, 3).dispatchEvent("touchmove");
-    await last.scrollIntoViewIfNeeded();
-  }
+  // As the browser's own search does it, which no key or wheel announces.
+  await last.evaluate((element) => element.scrollIntoView());
   await expect(back(player)).toBeVisible();
   await expect(last).toBeInViewport();
   const { marked: before } = await marked(page, 400);
@@ -150,6 +145,31 @@ test("scrolling by hand stops the following until it is asked for", async ({
   await expect(back(player)).toBeHidden();
   await expect(player.locator("[aria-current=true]")).toBeInViewport();
   await expect(last).not.toBeInViewport();
+
+  if (!isDesktop()) return;
+  await line(player, 20).hover();
+  await page.mouse.wheel(0, 300);
+  await expect(back(player)).toBeVisible();
+});
+
+test("Space pauses after a click on a line", async ({ page, audiobookDir }) => {
+  test.skip(!isDesktop(), "a phone has none");
+  const player = await readAlong(page, audiobookDir, ["long.mp3"], {
+    step: 1000,
+  });
+  await line(player, 3).click();
+  await page.keyboard.press("Space");
+  await expect(
+    player.getByRole("button", { name: "Play", exact: true }),
+  ).toBeVisible();
+  await expect(line(player, 3)).toBeVisible();
+
+  await player.getByRole("button", { name: "Close the text" }).click();
+  await page.keyboard.press("Space");
+  await expect(
+    player.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  await expect(line(player, 3)).toBeHidden();
 });
 
 test("the text has the chapters of an M4B", async ({ page, audiobookDir }) => {
@@ -179,12 +199,13 @@ test("a line of the second file plays from there", async ({
   await line(player, 6).click();
   await expect(line(player, 6)).toHaveAttribute("aria-current", "true");
   await pause(player);
-  const inSecond = await page
-    .locator("audio")
-    .evaluate((audio: HTMLAudioElement) => audio.currentTime);
+  const inSecond = () =>
+    page
+      .locator("audio")
+      .evaluate((audio: HTMLAudioElement) => audio.currentTime);
   // 3 s into the book, of which the first file has about 2.
-  expect(inSecond).toBeGreaterThan(0.8);
-  expect(inSecond).toBeLessThan(2);
+  await expect.poll(inSecond).toBeGreaterThan(0.8);
+  expect(await inSecond()).toBeLessThan(2);
 });
 
 test("an unfinished transcript says where it ends", async ({
@@ -225,6 +246,11 @@ test("reading along with the keyboard", async ({ page, audiobookDir }) => {
   await page.keyboard.press("ArrowUp");
   await expect(line(player, from + 2)).toBeFocused();
   await expect(back(player)).toBeVisible();
+  await back(player).press("Enter");
+  await expect(line(player, from)).toBeFocused();
+  await expect(back(player)).toBeHidden();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
 
   await page.keyboard.press("Enter");
   await expect(line(player, from + 2)).toHaveAttribute("aria-current", "true");
@@ -266,9 +292,15 @@ test("the open text grows with its transcript and goes with it", async ({
 
   expect((await page.request.delete(url)).ok()).toBe(true);
   await comeBack();
-  await expect(player.getByRole("button", { name: "Read along" })).toBeHidden();
+  const button = player.getByRole("button", { name: "Read along" });
+  await expect(button).toBeHidden();
   await expect(line(player, 0)).toBeHidden();
-  await expect(
-    player.getByRole("button", { name: "Play", exact: true }),
-  ).toBeVisible();
+
+  const another = await page.request.post(`${url}/lines`, {
+    data: { createdAt, from: 0, to: 5000, lines: linesUntil(5000, 1000) },
+  });
+  expect(another.status()).toBe(200);
+  await comeBack();
+  await expect(button).toBeVisible();
+  await expect(line(player, 0)).toBeHidden();
 });

@@ -56,6 +56,7 @@ const transcripts = {
     action: "Read along",
     close: "Close the text",
     note: "A computer wrote this text. It can contain mistakes.",
+    noteUploaded: "This text can contain mistakes.",
     back: "Back to the current line",
     end: "Transcribed up to here",
   },

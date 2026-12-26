@@ -4,7 +4,7 @@ import {
   spokenLineAt,
 } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
-import type { FocusEvent, KeyboardEvent, MouseEvent } from "react";
+import type { FocusEvent, KeyboardEvent, MouseEvent, UIEvent } from "react";
 import {
   memo,
   useCallback,
@@ -20,16 +20,14 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { useChapterName } from "../audiobooks/chapter-list";
 import { usePlayer, usePlayerTime } from "../audiobooks/player";
-import { transcriptLinesQuery } from "./queries";
+import { transcriptLinesQuery, transcriptQuery } from "./queries";
 
-/** How close to the end of an unfinished transcript new lines are asked for, and how often. */
+/** How close to the end of an unfinished transcript it asks whether there is more, and how often. */
 const nearEndMs = 120_000;
 const askAgainMs = 30_000;
 
 /** Where the followed line stands, as a share of the text's height. */
 const placeOfLine = 0.35;
-
-const scrollKeys = new Set(["PageUp", "PageDown", "Home", "End"]);
 
 type Line = { start: number; end: number; text: string };
 const noLines: Line[] = [];
@@ -43,33 +41,45 @@ const lineIndex = (element: HTMLElement) => Number(element.dataset.line);
 export function ReadAlong({
   fileId,
   createdAt,
+  inBrowser,
   className,
 }: {
   fileId: string;
   /** The transcript's. */
   createdAt: number;
+  /** Whether it was made here and not uploaded. */
+  inBrowser: boolean;
   className?: string;
 }) {
   const { t } = useTranslation("transcripts");
   const { book, line: timeline, openAt } = usePlayer();
   const time = usePlayerTime();
   const chapterName = useChapterName();
-  const { data, error, refetch } = useQuery({
-    ...transcriptLinesQuery(fileId, createdAt),
-    refetchInterval: ({ state }) => {
-      const end = state.data?.until ?? null;
-      return end !== null && time > end - nearEndMs ? askAgainMs : false;
-    },
-  });
+  const { data, error, refetch } = useQuery(
+    transcriptLinesQuery(fileId, createdAt),
+  );
   const lines = data?.lines ?? noLines;
   const until = data?.until ?? null;
+  const isPastEnd = until !== null && time >= until;
+  const isNearEnd = until !== null && time > until - nearEndMs;
+  const { data: latest } = useQuery({
+    ...transcriptQuery(fileId),
+    refetchInterval: isNearEnd && askAgainMs,
+  });
+  const latestEnd = latest?.transcript?.until ?? Number.POSITIVE_INFINITY;
+  const hasMore = isNearEnd && latest?.transcript && latestEnd > until;
+  useEffect(() => {
+    if (!hasMore) return;
+    void refetch();
+    const again = setInterval(() => void refetch(), askAgainMs);
+    return () => clearInterval(again);
+  }, [hasMore, refetch]);
   const chapters = timeline?.chapters;
   const parts = useMemo(
     () => linesByChapter(lines, chapters ?? []),
     [lines, chapters],
   );
 
-  const isPastEnd = until !== null && time >= until;
   const current = isPastEnd ? -1 : spokenLineAt(lines, time);
   const place = isPastEnd ? lines.length - 1 : Math.max(current, 0);
   const [focused, setFocused] = useState<number | null>(null);
@@ -77,16 +87,35 @@ export function ReadAlong({
 
   const scroller = useRef<HTMLDivElement>(null);
   const [isFollowing, setFollowing] = useState(true);
-  const stopFollowing = () => setFollowing(false);
+  /** The way the text still has to scroll by itself. */
+  const way = useRef({ from: 0, to: 0 });
 
   const showPlace = useCallback((isResized = false) => {
     const box = scroller.current;
     if (!box) return;
     const spoken = box.querySelector<HTMLElement>("[aria-current], [data-end]");
-    const top = spoken ? spoken.offsetTop - box.clientHeight * placeOfLine : 0;
+    const wanted = spoken
+      ? spoken.offsetTop - box.clientHeight * placeOfLine
+      : 0;
+    const lowest = box.scrollHeight - box.clientHeight;
+    const top = Math.max(0, Math.min(wanted, lowest));
     const isFar = Math.abs(top - box.scrollTop) > box.clientHeight;
+    way.current = { from: box.scrollTop, to: top };
     box.scrollTo({ top, behavior: isFar || isResized ? "instant" : "auto" });
   }, []);
+
+  /**
+   * Any other scrolling is the person's. Seen by where the text goes, since
+   * the browser's own search and its keys tell nobody what they do.
+   */
+  const onScroll = (event: UIEvent<HTMLElement>) => {
+    const { from, to } = way.current;
+    const top = event.currentTarget.scrollTop;
+    const isOnItsWay =
+      top > Math.min(from, to) - 2 && top < Math.max(from, to) + 2;
+    if (isOnItsWay) way.current.from = top;
+    else setFollowing(false);
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is shown changes with the lines and the place in them
   useLayoutEffect(() => {
@@ -104,10 +133,10 @@ export function ReadAlong({
     return () => observer.disconnect();
   }, [showPlace]);
 
-  const focusLine = useCallback((index: number) => {
+  const focusLine = useCallback((index: number, options?: FocusOptions) => {
     scroller.current
       ?.querySelector<HTMLElement>(`[data-line="${index}"]`)
-      ?.focus();
+      ?.focus(options);
   }, []);
 
   const playLine = useCallback(
@@ -122,17 +151,16 @@ export function ReadAlong({
 
   const onLineFocus = useCallback((event: FocusEvent<HTMLElement>) => {
     setFocused(lineIndex(event.currentTarget));
-    setFollowing(false);
   }, []);
 
   const onLineKeyDown = useCallback(
     (event: KeyboardEvent<HTMLElement>) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (scrollKeys.has(event.key)) setFollowing(false);
       const step =
         event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (step === 0) return;
       event.preventDefault();
+      setFollowing(false);
       focusLine(lineIndex(event.currentTarget) + step);
     },
     [focusLine],
@@ -141,7 +169,7 @@ export function ReadAlong({
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
       <p className="border-border border-b px-[15px] pb-2 text-ink-muted text-xs">
-        {t("readAlong.note")}
+        {inBrowser ? t("readAlong.note") : t("readAlong.noteUploaded")}
       </p>
       {error && !data && (
         <QueryError error={error} onRetry={() => void refetch()} />
@@ -151,12 +179,7 @@ export function ReadAlong({
         <div
           ref={scroller}
           aria-busy={!data && !error}
-          onWheel={stopFollowing}
-          onTouchMove={stopFollowing}
-          onPointerDown={(event) => {
-            // The scrollbar: everything else in here is on top of the box.
-            if (event.target === event.currentTarget) stopFollowing();
-          }}
+          onScroll={onScroll}
           onBlur={(event) => {
             // Still the active element when only the window lost the focus.
             if (document.activeElement !== event.target) setFocused(null);
@@ -197,7 +220,7 @@ export function ReadAlong({
             onClick={(event) => {
               // The button goes away. Only the keyboard needs a new place:
               // after a click, Space should still pause the audio.
-              if (event.detail === 0) focusLine(place);
+              if (event.detail === 0) focusLine(place, { preventScroll: true });
               setFollowing(true);
             }}
             className="absolute bottom-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full shadow-lg"
@@ -208,6 +231,14 @@ export function ReadAlong({
       </div>
     </div>
   );
+}
+
+/** After a click on a line, Space pauses the audio instead of pressing the line or what was clicked before. */
+function freeSpaceKey(event: MouseEvent) {
+  event.preventDefault();
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
 }
 
 const within = (index: number, first: number, lines: Line[]) =>
@@ -251,8 +282,7 @@ const Part = memo(function Part({
             onClick={onPlay}
             onFocus={onFocus}
             onKeyDown={onKeyDown}
-            // A click leaves the focus alone, so that Space still pauses.
-            onMouseDown={(event) => event.preventDefault()}
+            onMouseDown={freeSpaceKey}
             className="block min-h-11 w-full cursor-pointer rounded-lg border-transparent border-l-[3px] px-3 py-2 text-left text-base text-ink-nav leading-relaxed [overflow-wrap:anywhere] hover:bg-sidebar focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 aria-[current]:border-accent aria-[current]:bg-accent-tint aria-[current]:text-ink"
           >
             {text}

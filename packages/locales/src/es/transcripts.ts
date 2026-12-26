@@ -58,6 +58,7 @@ export default {
     action: "Seguir el texto",
     close: "Cerrar el texto",
     note: "Este texto lo ha escrito un ordenador. Puede contener errores.",
+    noteUploaded: "Este texto puede contener errores.",
     back: "Volver a la línea actual",
     end: "Transcrito hasta aquí",
   },
