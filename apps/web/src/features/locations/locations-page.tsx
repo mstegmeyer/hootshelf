@@ -294,7 +294,7 @@ function EditLocationDialog({
             noneLabel={t("topLevel")}
             exclude={node.id}
             value={parentId}
-            onChange={(event) => setParentId(event.target.value)}
+            onChange={setParentId}
           />
           <FormError>{save.error && errorMessage(save.error)}</FormError>
           <DialogFooter>
@@ -327,7 +327,7 @@ function DeleteLocationDialog({
 }) {
   const { t } = useTranslation(["locations", "common"]);
   const [target, setTarget] = useState(node.parentId ?? "");
-  const targetRef = useRef<HTMLSelectElement>(null);
+  const targetRef = useRef<HTMLButtonElement>(null);
   const errorMessage = useLocationErrorMessage();
   const toast = useToast();
   const holds = node.bookCount > 0 || childCount > 0;
@@ -369,7 +369,7 @@ function DeleteLocationDialog({
             noneLabel={t("noLocation")}
             exclude={node.id}
             value={target}
-            onChange={(event) => setTarget(event.target.value)}
+            onChange={setTarget}
           />
         ) : (
           <p className="text-sm">{t("deleteText")}</p>
@@ -405,7 +405,7 @@ function MoveBooksDialog({
 }) {
   const { t } = useTranslation(["locations", "common"]);
   const [target, setTarget] = useState(node.parentId ?? "");
-  const targetRef = useRef<HTMLSelectElement>(null);
+  const targetRef = useRef<HTMLButtonElement>(null);
   const errorMessage = useLocationErrorMessage();
   const toast = useToast();
   const move = useMutation({
@@ -443,7 +443,7 @@ function MoveBooksDialog({
             noneLabel={t("noLocation")}
             exclude={node.id}
             value={target}
-            onChange={(event) => setTarget(event.target.value)}
+            onChange={setTarget}
           />
           {hasChildren && (
             <p className="text-[13px] text-ink-muted leading-5">

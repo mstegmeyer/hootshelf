@@ -1,12 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  type ComponentProps,
-  type FormEvent,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -16,7 +10,7 @@ import {
   DialogFooter,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
-import { SelectField } from "../../components/ui/select";
+import { Pill } from "../../components/ui/pill";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
@@ -30,20 +24,41 @@ const formats = ["paperback", "hardcover", "other"] as const;
 export const copyFormat = (value: string) =>
   formats.find((f) => f === value) ?? null;
 
-/** "Format": not specified, or one of the copy formats. */
-export function CopyFormatSelect(
-  props: Omit<ComponentProps<"select">, "children">,
-) {
+/**
+ * "Format" of a copy; pressing the chosen one again leaves it not specified,
+ * the empty value.
+ */
+export function CopyFormatPills({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (format: string) => void;
+}) {
   const { t } = useTranslation("books");
   return (
-    <SelectField label={t("copies.format")} {...props}>
-      <option value="">{t("copies.unknownFormat")}</option>
-      {formats.map((f) => (
-        <option key={f} value={f}>
-          {t(`copies.formats.${f}`)}
-        </option>
-      ))}
-    </SelectField>
+    <fieldset className="min-w-0">
+      <legend className="mb-2 font-semibold text-[13px] leading-[18px]">
+        {t("copies.format")}
+      </legend>
+      <div className="flex flex-wrap gap-2">
+        {formats.map((f) => (
+          <Pill
+            key={f}
+            pressed={value === f}
+            onClick={(event) => {
+              onChange(value === f ? "" : f);
+              // A choice is input to the form around it.
+              event.currentTarget.dispatchEvent(
+                new Event("input", { bubbles: true }),
+              );
+            }}
+          >
+            {t(`copies.formats.${f}`)}
+          </Pill>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -63,8 +78,8 @@ function CopyLocationField({
         noneLabel={t("copies.noLocation")}
         autoFocus
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="min-w-0 flex-1"
+        onChange={onChange}
+        className="flex-1"
       />
       <NewPlaceButton onCreated={onChange} />
     </div>
@@ -120,10 +135,7 @@ export function AddCopyDialog({
       <DialogContent title={t("copies.addTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <CopyLocationField value={locationId} onChange={setLocationId} />
-          <CopyFormatSelect
-            value={format}
-            onChange={(event) => setFormat(event.target.value)}
-          />
+          <CopyFormatPills value={format} onChange={setFormat} />
           <FormError>
             {add.error ? errorMessage(add.error) : undefined}
           </FormError>

@@ -9,6 +9,7 @@ import {
   stopClock,
   test,
 } from "../fixtures.ts";
+import { choose, pick } from "../pick.ts";
 import { finishBook } from "../reading.ts";
 import { dismissToast } from "../toast.ts";
 
@@ -95,10 +96,28 @@ test("choosing a genre when adding by hand, and changing it", async ({
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Dune");
   const genre = dialog.getByLabel("Genre");
-  await expect(genre).toHaveValue("");
-  await expect(genre.locator("option").first()).toHaveText("No genre");
-  await genre.selectOption({ label: "Science fiction" });
-  await dialog.getByLabel("Format").selectOption({ label: "Hardcover" });
+  await expect(genre).toHaveText("No genre");
+  // A few letters find it.
+  await genre.click();
+  const search = page.getByRole("combobox", { name: "Find a genre" });
+  await search.fill("sci");
+  await expect(page.getByRole("option")).toHaveText([
+    "Science & nature",
+    "Science fiction",
+  ]);
+  await search.fill("science f");
+  await search.press("Enter");
+  await expect(genre).toHaveText("Science fiction");
+
+  const formats = dialog.getByRole("group", { name: "Format" });
+  const paperback = formats.getByRole("button", { name: "Paperback" });
+  const hardcover = formats.getByRole("button", { name: "Hardcover" });
+  await paperback.click();
+  await expect(paperback).toHaveAttribute("aria-pressed", "true");
+  // Pressed again, it is not specified.
+  await paperback.click();
+  await expect(paperback).toHaveAttribute("aria-pressed", "false");
+  await hardcover.click();
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
   await dismissToast(page);
@@ -112,10 +131,8 @@ test("choosing a genre when adding by hand, and changing it", async ({
 
   await editDetails(page);
   const edit = page.getByRole("dialog", { name: "Edit details" });
-  await expect(edit.getByLabel("Genre")).toHaveValue(
-    await genreId(page, "science-fiction"),
-  );
-  await edit.getByLabel("Genre").selectOption({ label: "Fantasy" });
+  await expect(edit.getByLabel("Genre")).toHaveText("Science fiction");
+  await choose(edit.getByLabel("Genre"), "Fantasy");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toBeHidden();
   await expect(details).toContainText("Fantasy");
@@ -133,11 +150,11 @@ test("an ISBN lookup prefills the genre and the format", async ({ page }) => {
   await expect(dialog).toContainText("Cookbook · Hardcover");
   await dialog.getByText("Genre, series and edition").click();
 
-  const genre = dialog.getByLabel("Genre");
-  await expect(genre.locator("option:checked")).toHaveText("Cookbook");
-  await expect(
-    dialog.getByLabel("Format").locator("option:checked"),
-  ).toHaveText("Hardcover");
+  await expect(dialog.getByLabel("Genre")).toHaveText("Cookbook");
+  const hardcover = dialog
+    .getByRole("group", { name: "Format" })
+    .getByRole("button", { name: "Hardcover" });
+  await expect(hardcover).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
   await dismissToast(page);
@@ -160,9 +177,7 @@ test("an ISBN lookup prefills the genre and the format", async ({ page }) => {
   await expect(dialog).toContainText("Kochen mit Bibi Blocksberg");
   await expect(dialog.getByLabel("Genre")).toHaveCount(0);
   await expect(dialog).toContainText("This book is already in your library");
-  await expect(
-    dialog.getByLabel("Format").locator("option:checked"),
-  ).toHaveText("Hardcover");
+  await expect(hardcover).toHaveAttribute("aria-pressed", "true");
 });
 
 test("filtering the library by genre and by no genre", async ({
@@ -187,28 +202,25 @@ test("filtering the library by genre and by no genre", async ({
   const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
   await expect(books).toHaveCount(3);
 
-  const choose = async (label: string) => {
+  const filterBy = async (label: string) => {
     if (isMobile) {
       await page.getByRole("button", { name: "Sort and filter" }).click();
       const sheet = page.getByRole("dialog", { name: "Sort and filter" });
       await sheet.getByRole("button", { name: /^Genre/ }).click();
-      await page.getByRole("radio", { name: label, exact: true }).click();
+      await pick(page, label);
       await page.getByRole("button", { name: "Done" }).click();
     } else {
-      await page.getByRole("button", { name: /^Genre/ }).click();
-      await page
-        .getByRole("menuitemradio", { name: label, exact: true })
-        .click();
+      await choose(page.getByRole("button", { name: /^Genre/ }), label);
     }
   };
 
-  await choose("Crime");
+  await filterBy("Crime");
   await expect(books).toHaveCount(2);
   await expect(books).toContainText(["Sakrileg", "Verblendung"]);
-  await choose("No genre");
+  await filterBy("No genre");
   await expect(books).toHaveCount(1);
   await expect(books).toContainText(["Dune"]);
-  await choose("Any genre");
+  await filterBy("Any genre");
   await expect(books).toHaveCount(3);
 });
 

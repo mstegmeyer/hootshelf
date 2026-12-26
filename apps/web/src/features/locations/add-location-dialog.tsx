@@ -102,7 +102,7 @@ export function AddLocationDialog({
               label={t("inside")}
               noneLabel={t("nowhere")}
               value={parentId}
-              onChange={(event) => setParentId(event.target.value)}
+              onChange={setParentId}
             />
           )}
           <FormError>

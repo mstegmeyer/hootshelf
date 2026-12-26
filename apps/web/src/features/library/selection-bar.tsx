@@ -206,7 +206,7 @@ function MoveDialog({
             noneLabel={t("selection.noLocation")}
             autoFocus
             value={to}
-            onChange={(event) => setTo(event.target.value)}
+            onChange={setTo}
           />
           {from && (
             <p className="text-ink-muted text-sm leading-5">
@@ -278,11 +278,7 @@ function GenreDialog({
     <Dialog open={open} onOpenChange={openChange}>
       <DialogContent title={t("selection.genreTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <GenreSelect
-            autoFocus
-            value={genreId}
-            onChange={(event) => setGenreId(event.target.value)}
-          />
+          <GenreSelect autoFocus value={genreId} onChange={setGenreId} />
           <FormError>
             {change.error ? errorMessage(change.error) : undefined}
           </FormError>

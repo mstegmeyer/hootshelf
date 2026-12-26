@@ -1,4 +1,4 @@
-import { languageOptions, latestPublishedYear } from "@hootshelf/core";
+import { latestPublishedYear } from "@hootshelf/core";
 import {
   type ChangeEvent,
   type FormEvent,
@@ -10,7 +10,6 @@ import {
 import { useTranslation } from "react-i18next";
 import { Field, FormError } from "../../components/ui/field";
 import { FileButton } from "../../components/ui/file-button";
-import { SelectField } from "../../components/ui/select";
 import { TextareaField } from "../../components/ui/textarea-field";
 import { TimeField } from "../../components/ui/time-field";
 import { ApiError } from "../../lib/api";
@@ -21,6 +20,7 @@ import type { SeriesChoice } from "../series/queries";
 import { SeriesField, type SeriesSuggestion } from "../series/series-picker";
 import { BookCover } from "./book-cover";
 import { coverPreview } from "./cover-file";
+import { LanguageSelect, otherLanguage } from "./language-select";
 
 export type BookFormValues = {
   title: string;
@@ -49,9 +49,6 @@ const text = (value: FormDataEntryValue | null) =>
   String(value ?? "").trim() || null;
 const number = (value: FormDataEntryValue | null) =>
   value ? Number(value) : null;
-
-/** The language select's value that reveals the field for any code. */
-const otherLanguage = "other";
 
 /**
  * The book's metadata, and the cover of a book entered by hand. It keeps no
@@ -91,7 +88,7 @@ export function BookForm({
   /** Further fields, errors and the submit buttons. */
   children: ReactNode;
 }) {
-  const { t, i18n } = useTranslation("books");
+  const { t } = useTranslation("books");
   const format = useFormat();
   const [cover, setCover] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -100,18 +97,14 @@ export function BookForm({
   const [duration, setDuration] = useState(initialValues.duration ?? null);
   const [askLength, setAskLength] = useState(initialValues.duration != null);
   const [language, setLanguage] = useState(initialValues.language ?? "");
+  const codeField = useRef<HTMLInputElement>(null);
+  const [genreId, setGenreId] = useState(initialValues.genreId ?? "");
   const [series, setSeries] = useState<SeriesChoice | null>(
     initialValues.series ?? null,
   );
   const [seriesPosition, setSeriesPosition] = useState<number | null>(
     initialValues.seriesPosition ?? null,
   );
-  const languages = languageOptions(
-    initialValues.language ? [initialValues.language] : [],
-    format.language,
-    i18n.resolvedLanguage,
-  );
-
   // Each preview address is freed when the next replaces it, and on closing.
   useEffect(
     () => () => {
@@ -161,8 +154,11 @@ export function BookForm({
             ? number(data.get("duration")) || null
             : undefined,
         publishedYear: number(data.get("publishedYear")),
-        language: text(data.get("language")),
-        genreId: text(data.get("genreId")),
+        language:
+          language === otherLanguage
+            ? text(data.get("language"))
+            : language || null,
+        genreId: genreId || null,
         series,
         seriesPosition: series ? seriesPosition : null,
         isbns: list(data.get("isbns"), /[,;\n]/),
@@ -223,29 +219,21 @@ export function BookForm({
           defaultValue={initialValues.publishedYear ?? ""}
           className="w-full min-w-0"
         />
-        <SelectField
-          label={t("form.language")}
-          name={language === otherLanguage ? undefined : "language"}
+        <LanguageSelect
           value={language}
-          onChange={(event) => setLanguage(event.target.value)}
+          own={initialValues.language}
+          onChange={setLanguage}
+          codeField={codeField}
           className="w-full min-w-0"
-        >
-          <option value="">{t("form.languageNone")}</option>
-          {languages.map((option) => (
-            <option key={option.code} value={option.code}>
-              {option.label}
-            </option>
-          ))}
-          <option value={otherLanguage}>{t("form.languageOther")}</option>
-        </SelectField>
+        />
       </div>
       {language === otherLanguage && (
         <Field
           label={t("form.languageCode")}
           hint={t("form.languageCodeHint")}
+          ref={codeField}
           name="language"
           maxLength={50}
-          autoFocus
         />
       )}
       {audiobookLength !== undefined ? (
@@ -273,7 +261,7 @@ export function BookForm({
           {t("form.addLength")}
         </button>
       )}
-      <GenreSelect name="genreId" defaultValue={initialValues.genreId ?? ""} />
+      <GenreSelect value={genreId} onChange={setGenreId} />
       <SeriesField
         value={series}
         position={seriesPosition}
