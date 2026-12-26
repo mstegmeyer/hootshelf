@@ -315,7 +315,7 @@ const Book = z
   })
   .openapi("Book");
 
-const libraryFilters = {
+export const libraryFilters = {
   q: z.string().optional(),
   locationId: z.string().optional().openapi({
     description:

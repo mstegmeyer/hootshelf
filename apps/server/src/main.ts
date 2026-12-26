@@ -21,6 +21,7 @@ import { recoverReplacements } from "./features/files/replacements.ts";
 import { importCoversStored } from "./features/imports/service.ts";
 import { recordMissingDigests } from "./features/kosync/digests.ts";
 import { recountMarks } from "./features/marks/recount.ts";
+import { endLineSearch } from "./features/transcripts/line-search-thread.ts";
 import {
   deleteStaleUploads,
   removeLegacyUploadsOnce,
@@ -99,6 +100,9 @@ function shutDown(signal: string) {
       Promise.all([importCoversStored(), namesStopped]),
       drained,
     ]);
+    // Before the database: only the last connection to close folds the
+    // write-ahead log into the file.
+    await endLineSearch();
     db.$client.close();
     process.exit(0);
   });

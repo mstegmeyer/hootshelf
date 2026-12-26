@@ -17,7 +17,10 @@ import { seriesRoutes } from "./series/routes.ts";
 import { accountRoutes, sessionRoutes } from "./session/routes.ts";
 import { statisticsRoutes } from "./statistics/routes.ts";
 import { syncRoutes } from "./sync/routes.ts";
-import { transcriptsRoutes } from "./transcripts/routes.ts";
+import {
+  transcriptSearchRoutes,
+  transcriptsRoutes,
+} from "./transcripts/routes.ts";
 import { uploadsRoutes } from "./uploads/routes.ts";
 import { usersRoutes } from "./users/routes.ts";
 import { wishlistRoutes } from "./wishlist/routes.ts";
@@ -37,6 +40,7 @@ export const features = createRouter()
   .route("/uploads", uploadsRoutes)
   .route("/files", filesRoutes)
   .route("/files", transcriptsRoutes)
+  .route("/transcripts", transcriptSearchRoutes)
   .route("/file-patterns", filePatternsRoutes)
   .route("/metadata", metadataRoutes)
   .route("/catalogues", cataloguesRoutes)

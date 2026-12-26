@@ -122,6 +122,7 @@ describe("transcripts", () => {
     expect(((await res.json()) as State).transcript?.lines).toBe(2);
     const file = await download();
     expect(file.headers.get("content-type")).toBe("text/vtt; charset=utf-8");
+    expect(file.headers.get("cache-control")).toBe("private, no-cache");
     expect(file.headers.get("content-disposition")).toContain(
       'attachment; filename="Two Files.vtt"',
     );

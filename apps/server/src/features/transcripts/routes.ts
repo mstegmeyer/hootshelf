@@ -3,10 +3,13 @@ import { limitBody } from "../../api/body-limit.ts";
 import { ApiError } from "../../api/errors.ts";
 import { binary, errors, fileErrors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
+import { libraryFilters } from "../books/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
 import { attachment } from "../files/serve.ts";
+import { maxHits } from "./line-search.ts";
 import {
   deleteTranscript,
+  searchTranscripts,
   transcriptDownload,
   transcriptState,
   uploadTranscript,
@@ -129,6 +132,7 @@ export const transcriptsRoutes = createRouter()
       return c.body(text, 200, {
         "content-type": "text/vtt; charset=utf-8",
         "content-disposition": attachment(`${title}.vtt`),
+        "cache-control": "private, no-cache",
       });
     },
   )
@@ -151,3 +155,63 @@ export const transcriptsRoutes = createRouter()
       return c.body(null, 204);
     },
   );
+
+const TranscriptHit = z
+  .object({
+    bookId: z.string(),
+    fileId: z.string(),
+    title: z.string(),
+    authors: z.array(z.string()),
+    coverUrl: z.string().nullable(),
+    start: z.number().int().openapi({
+      description: "Milliseconds on the whole audiobook's timeline",
+    }),
+    text: z.string().openapi({
+      description:
+        "The line as plain text, with the next one when the hit runs on",
+    }),
+    chapter: z
+      .object({ index: z.number().int(), title: z.string() })
+      .nullable()
+      .openapi({ description: "Null for an audiobook without chapters" }),
+  })
+  .openapi("TranscriptHit");
+
+export const transcriptSearchRoutes = createRouter().openapi(
+  createRoute({
+    method: "get",
+    path: "/search",
+    tags: ["Files"],
+    summary: "Search the transcripts for a line",
+    description:
+      "Lines with the phrase `q` come first, then those with all its words, then those with similar ones; among equals by book title, then time. Empty while `q` has fewer than three letters. Takes the filters of `GET /books`.",
+    request: {
+      query: z.object(libraryFilters).extend({
+        q: z.string().openapi({ description: "The words remembered" }),
+        fileId: z
+          .string()
+          .optional()
+          .openapi({ description: "Only this audiobook" }),
+        limit: z.coerce.number().int().min(1).max(maxHits).default(20),
+      }),
+    },
+    responses: {
+      200: json(
+        z.object({ items: z.array(TranscriptHit) }),
+        "The lines found, the best first",
+      ),
+      ...errors,
+    },
+  }),
+  async (c) =>
+    c.json(
+      {
+        items: await searchTranscripts(
+          c.var.db,
+          c.var.user.id,
+          c.req.valid("query"),
+        ),
+      },
+      200,
+    ),
+);
