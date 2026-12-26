@@ -47,25 +47,24 @@ export function wordsOf(kind: PatternKind): readonly PatternWord[] {
 
 // A pair of braces, or else a brace without its partner.
 const braces = /\{([^{}]*)\}|[{}]/g;
-// An underscore belongs to a word only between letters.
+// An underscore belongs to a run only between letters. A run is a word only as
+// a whole, so that a mistyped one is reported instead of half read.
 const textRun = /\p{L}+(?:_\p{L}+)*/gu;
-// Longest first, so that {track_title} is not read as "track_" before {title}.
-const longestFirst = [...trackWords].sort((a, b) => b.length - a.length);
-const knownWord = new RegExp(
-  `(?<!\\p{L})(?:${longestFirst.join("|")})(?!\\p{L})`,
-  "gu",
-);
-/** The end of a text that may still become a word while it is typed. */
-export const unfinishedWord = /[\p{L}_]*$/u;
-export const restOfWord = /^[\p{L}_]*/u;
+/** A run at the end of a text, also while its next underscore waits for letters. */
+export const unfinishedWord = /(?:\p{L}+_)*\p{L}*$/u;
+/** What is left of a run from a place inside it. */
+export const restOfWord = /^(?:_?\p{L}+)*/u;
 
-export function knownWords(text: string): string[] {
-  return text.match(knownWord) ?? [];
+const runsIn = (text: string): string[] => text.match(textRun) ?? [];
+
+export function knownWords(text: string) {
+  const words: readonly string[] = trackWords;
+  return runsIn(text).filter((run) => words.includes(run));
 }
 
 /** Where the words of `words` stand in a text. All else in it is text. */
 const wordsAmong = (text: string, words: readonly string[]) =>
-  [...text.matchAll(knownWord)].filter(([found]) => words.includes(found));
+  [...text.matchAll(textRun)].filter(([run]) => words.includes(run));
 
 const usedWords = (pattern: string) =>
   [...pattern.matchAll(braces)].flatMap(([, inside = ""]) =>
@@ -115,7 +114,7 @@ function checkBraces(
   const [known, ...more] = wordsAmong(part, words);
   if (more.length > 0) return { code: "severalWords", part };
   if (known) return null;
-  const suggestion = suggestionFor(part.match(textRun) ?? [], words);
+  const suggestion = suggestionFor(runsIn(part), words);
   return { code: "unknownWord", part, ...suggestion };
 }
 

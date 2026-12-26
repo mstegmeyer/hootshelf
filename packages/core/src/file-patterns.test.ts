@@ -72,7 +72,6 @@ describe("filling a pattern", () => {
     ["{Band number - }{title}", plague, ["The White Plague"]],
     ["{numbers: number} {title}", dune, ["numbers_ 02 Dune Messiah"]],
     ["{track - title}", dune, ["track - Dune Messiah"]],
-    ["{Vol_number} {title}", dune, ["Vol_02 Dune Messiah"]],
   ])("fills %s", (pattern, book, parts) =>
     expect(fileParts(pattern, book)).toEqual(parts),
   );
@@ -132,7 +131,59 @@ describe("checking a pattern", () => {
       { code: "unknownWord", part: "{ - }", typed: null, suggestion: null },
     ],
     ["ebook", "{number_}{title}", null],
-    ["ebook", "{Vol_number}{title}", null],
+    [
+      "ebook",
+      "{Vol_number}{title}",
+      {
+        code: "unknownWord",
+        part: "{Vol_number}",
+        typed: null,
+        suggestion: null,
+      },
+    ],
+    [
+      "ebook",
+      "{author_sorte}{title}",
+      {
+        code: "unknownWord",
+        part: "{author_sorte}",
+        typed: "author_sorte",
+        suggestion: "{author_sort}",
+      },
+    ],
+    [
+      "ebook",
+      "{author_sor}{title}",
+      {
+        code: "unknownWord",
+        part: "{author_sor}",
+        typed: "author_sor",
+        suggestion: "{author_sort}",
+      },
+    ],
+    [
+      "ebook",
+      "{author_name}{title}",
+      {
+        code: "unknownWord",
+        part: "{author_name}",
+        typed: null,
+        suggestion: null,
+      },
+    ],
+    [
+      "ebook",
+      "{author_title}{title}",
+      {
+        code: "unknownWord",
+        part: "{author_title}",
+        typed: null,
+        suggestion: null,
+      },
+    ],
+    ["ebook", "{series_}{title}", null],
+    ["ebook", "{_year}{title}", null],
+    ["ebook", "{(year)}{title}", null],
     [
       "ebook",
       "{Vol. numbr}{title}",
@@ -152,11 +203,6 @@ describe("checking a pattern", () => {
         typed: null,
         suggestion: null,
       },
-    ],
-    [
-      "ebook",
-      "{author_title}",
-      { code: "severalWords", part: "{author_title}" },
     ],
     ["ebook", "{Vol. number}{title}", null],
     ["ebook", "{Band number}{title}", null],
@@ -278,7 +324,8 @@ describe("layouts and words", () => {
 
   it.each([
     ["number - ", ["number"]],
-    ["Vol_number", ["number"]],
+    ["Vol_number", []],
+    ["series_, _year and (title)", ["series", "year", "title"]],
     ["track_title or author_sort", ["track_title", "author_sort"]],
     ["numbers, subtitle", []],
   ])("finds the words in %s", (text, words) =>
