@@ -16,6 +16,7 @@ import { removableItem } from "../books/removal";
 import { locationsQuery } from "../locations/queries";
 import { seriesQuery } from "../series/queries";
 import { SeriesHeading } from "../series/series-heading";
+import { LibraryLines } from "../transcripts/library-lines";
 import { BookGrid, BookList } from "./book-views";
 import { GettingStarted } from "./getting-started";
 import { LibraryFilterBar, SortFilterSheet } from "./library-filters";
@@ -241,6 +242,7 @@ export function LibraryPage() {
           <LoadMore list={books}>{t("loadMore")}</LoadMore>
         </div>
       )}
+      {books.isSuccess && !hasNextPage && <LibraryLines filters={filters} />}
       {selecting.active && (
         <>
           {/* Room to scroll the last books out from under the bar. */}
