@@ -13,6 +13,7 @@ import {
 import { basename, dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { safeName } from "@hootshelf/core";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Catalogues, Paths } from "../../config.ts";
@@ -39,7 +40,7 @@ import {
   type Staged as StagedEbook,
   storeEbook,
 } from "../ebooks/store.ts";
-import { assertNotInLibrary, safeName } from "../files/common.ts";
+import { assertNotInLibrary } from "../files/common.ts";
 import { withGuesses } from "../metadata/guesses.ts";
 import { lookupIsbn, merge } from "../metadata/service.ts";
 import type { Candidate } from "../metadata/source.ts";

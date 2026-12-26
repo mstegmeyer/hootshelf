@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
 import { rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { safeName, unknownAuthor } from "@hootshelf/core";
 import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
@@ -124,27 +125,6 @@ export function findFile(db: Db, bookId: string, fileId: string) {
   return file;
 }
 
-// Characters Windows, macOS or Linux do not allow in names, and controls.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: they are what is removed
-const forbidden = /[<>:"/\\|?*\u0000-\u001f\u007f]/g;
-const reserved = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
-const maxNameLength = 100;
-export const unknownAuthorFolder = "Unknown author";
-
-/** A file or folder name that every common file system accepts. */
-export function safeName(text: string) {
-  let name = text
-    .normalize("NFC")
-    .replace(/\s+/g, " ")
-    .replace(forbidden, "_")
-    .trim();
-  name = [...name].slice(0, maxNameLength).join("");
-  // No hidden files, and Windows drops trailing dots and spaces.
-  name = name.replace(/^[.\s]+|[.\s]+$/g, "");
-  if (reserved.test(name)) name = `${name}_`;
-  return name || "_";
-}
-
 /**
  * `<Sort as>/<title><extension>`, with " (2)", " (3)" … when another stored
  * file or folder has the name already, compared without case for
@@ -162,7 +142,7 @@ export function freePath(
   } = {},
 ) {
   const { extension = "", reservedFolders = [], current } = options;
-  let author = target.sortAs ? safeName(target.sortAs) : unknownAuthorFolder;
+  let author = target.sortAs ? safeName(target.sortAs) : unknownAuthor;
   if (reservedFolders.includes(author.toLowerCase())) author += " (2)";
   const base = safeName(target.title);
   for (let n = 1; ; n++) {

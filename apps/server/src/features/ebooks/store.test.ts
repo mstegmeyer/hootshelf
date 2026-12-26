@@ -16,7 +16,6 @@ import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import { stopBeforeCommit } from "../../test/stop.ts";
 import { readEpub } from "../books/epub.ts";
 import { removeBooks } from "../books/remove.ts";
-import { safeName } from "../files/common.ts";
 import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
 import { inTurn } from "../files/turns.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
@@ -125,19 +124,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-});
-
-describe("file names", () => {
-  it("makes names safe for every file system", () => {
-    expect(safeName("Dune: Messiah")).toBe("Dune_ Messiah");
-    expect(safeName('a/b\\c?*"<>|')).toBe("a_b_c______");
-    expect(safeName("...hidden. ")).toBe("hidden");
-    expect(safeName("CON")).toBe("CON_");
-    expect(safeName("  many   spaces\t")).toBe("many spaces");
-    expect(safeName("x".repeat(300))).toHaveLength(100);
-    expect(safeName("???")).toBe("___");
-    expect(safeName("Café")).toBe("Café");
-  });
 });
 
 describe("uploading an EPUB", () => {
