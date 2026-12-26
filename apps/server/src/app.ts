@@ -106,6 +106,16 @@ const securityHeaders = {
 };
 
 /**
+ * For the worker that transcribes, and no other response: a worker has the
+ * policy of its own script. It compiles WebAssembly and loads the model from
+ * Hugging Face, which no page may.
+ */
+const transcriberPolicy =
+  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co";
+const isTranscriberScript = (path: string) =>
+  /^\/assets\/transcriber-[\w-]+\.js$/.test(path);
+
+/**
  * For a shared wishlist's page and routes, which strangers open: kept out of
  * search engines, and its address, which is the key, out of the bookshop's
  * referrer.
@@ -202,6 +212,9 @@ export function createApp(deps: Deps) {
           "cache-control",
           "public, max-age=31536000, immutable",
         );
+        if (isTranscriberScript(c.req.path)) {
+          c.res.headers.set("content-security-policy", transcriberPolicy);
+        }
       }
     });
     app.get("/assets/*", serveStatic({ root, precompressed: true }));
