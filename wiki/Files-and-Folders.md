@@ -41,7 +41,7 @@ An audiobook in one file, such as an M4B, lies directly among the others. If a
 cover, a PDF or other files came with it, it gets a folder of its own, named as
 the file is, and all of them go in:
 `Herbert, Frank/Dune Messiah/Dune Messiah.m4b`.
-Its [transcript](Audiobooks.md#finding-a-line) needs no folder and lies beside
+Its [transcript](Transcripts.md#the-files-beside-the-audio) needs no folder and lies beside
 it, as `Dune Messiah.vtt`.
 
 An audiobook in several files always has its own folder. The tracks are

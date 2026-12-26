@@ -2,7 +2,7 @@
 
 A reverse proxy serves Hootshelf over HTTPS, which the phone apps need outside
 your home network, and browsers for
-[transcribing audiobooks](Audiobooks.md#transcribing-in-the-browser). Whichever
+[transcribing audiobooks](Transcripts.md#transcribing-in-the-browser). Whichever
 you use:
 
 - Set `BASE_URL` to the public address.

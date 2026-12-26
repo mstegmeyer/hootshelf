@@ -7,7 +7,12 @@ import {
   type Page,
 } from "@playwright/test";
 import sharp from "sharp";
-import { startInstance, stopInstance } from "../fixtures.ts";
+import {
+  contentsRow,
+  rowAction,
+  startInstance,
+  stopInstance,
+} from "../fixtures.ts";
 import { signIn } from "../reading.ts";
 
 // Retakes the web app's screenshots in the README and the wiki:
@@ -196,4 +201,45 @@ test("the README's screenshots", async ({ page, browser, baseURL }) => {
   );
   await shoot(mobile, "phone-add", 660);
   await phone.close();
+});
+
+test("the wiki's screenshots of transcripts", async ({ page }) => {
+  const request = page.request;
+  await signIn(request, mara);
+  await waitForCovers(request);
+  const aesop = await bookId(request, "Aesop's Fables");
+
+  await page.goto(`/books/${aesop}`);
+  await rowAction(page, contentsRow(page, "Audiobook"), "Transcript…");
+  const dialog = page.getByRole("dialog", { name: "Transcript" });
+  await dialog
+    .getByRole("button", { name: "Transcribe in this browser" })
+    .waitFor();
+  await shoot(page, "transcript", 1400);
+  await dialog
+    .locator("input[type=file]")
+    .setInputFiles(join(import.meta.dirname, "aesops-fables.vtt"));
+  await dialog.getByRole("button", { name: "Save transcript" }).click();
+  await dialog.getByText(/^Added on/).waitFor();
+
+  await page.goto("/library");
+  await page
+    .getByRole("searchbox", { name: "Search the library" })
+    .fill("kite");
+  await page
+    .getByRole("region", { name: "In audiobooks" })
+    .getByRole("listitem")
+    .first()
+    .waitFor();
+  await shoot(page, "library-lines", 1400);
+
+  await page.goto(`/books/${aesop}`);
+  await page
+    .getByRole("button", { name: /^(Listen|Continue listening)$/ })
+    .first()
+    .click();
+  const player = page.getByRole("region", { name: "Audiobook player" });
+  await player.getByRole("button", { name: "Read along" }).click();
+  await player.locator("[aria-current=true][data-line]").waitFor();
+  await shoot(page, "read-along", 1400);
 });

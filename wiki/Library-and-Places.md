@@ -7,7 +7,7 @@ each; the series and narrator filters appear with your first series and
 narrator.
 
 The search also finds lines from audiobooks that have a
-[transcript](Audiobooks.md#finding-a-line). From three letters on, they are
+[transcript](Transcripts.md). From three letters on, they are
 listed under **In audiobooks**, below the books; choose one to play from there.
 The phone apps ask your server for them, so without a connection they list only
 books.

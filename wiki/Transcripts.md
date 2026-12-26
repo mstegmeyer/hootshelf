@@ -1,0 +1,150 @@
+# Transcripts
+
+A transcript is the text of an audiobook with the time of every line. With one
+you can [search for a line you remember](#searching-for-a-line) and play from
+there, and [read along](#read-along) while you listen, in the browser and in the
+phone apps.
+
+![A book's page with its audiobook playing and the text above the player, the line being spoken marked](images/read-along.webp)
+
+## Adding a transcript
+
+On the book's page in the web app, open the audiobook's "…" menu and choose
+**Transcript…**. There you can
+
+- have your browser [write one](#transcribing-in-the-browser), or
+- [upload one](#uploading-a-transcript) that you have or
+  [made yourself](#making-a-transcript-yourself).
+
+Everyone in the household can add and remove transcripts, and one is there for
+all. The phone apps use them, but cannot add or remove any.
+
+![The transcript dialog, with the button to upload a file and the button to transcribe in this browser](images/transcript.webp)
+
+### Transcribing in the browser
+
+**Transcribe in this browser** listens to the audiobook on your computer and
+writes the transcript. The audio goes to no other service. It needs:
+
+- A current version of Chrome, Safari (26 or later) or Firefox on a computer.
+  Phones and tablets cannot do it.
+- A graphics chip that the speech model runs on; the dialog says so if yours
+  cannot. Have about 4 GB of memory free.
+- Hootshelf at an HTTPS address, see [Reverse proxy](Reverse-Proxy.md).
+- A book in Arabic, Chinese, Dutch, English, French, German, Greek, Italian,
+  Japanese, Korean, Polish, Portuguese, Spanish or Vietnamese.
+
+The first time, the browser downloads a speech model of 1.3 GB from Hugging Face
+and keeps it for the next audiobook.
+
+In Chrome, a Mac with an M4 Pro needs about half an hour for a book of ten hours.
+Safari and Firefox take two to three times as long, other computers can take much
+longer. You can use Hootshelf meanwhile, or another tab, as long as this one stays
+open and the computer awake. Safari also pauses soon after the tab is hidden or
+covered by other windows, and goes on when you return to it.
+
+What is done is saved every few minutes and can be searched at once. After
+**Stop**, a closed tab or a restart, open the dialog again and choose
+**Continue**; any computer in the household can go on. More audiobooks wait in
+line in the same tab.
+
+If it does not start or stops early, see
+[Troubleshooting](Troubleshooting.md#an-audiobook-cannot-be-transcribed).
+
+### Uploading a transcript
+
+Hootshelf takes WebVTT files (.vtt). Upload one for the whole audiobook, or one
+for each of its audio files. Name each like its audio file, such as
+`01 - Chapter 1.vtt`; if the names do not fit, the files are taken in the order
+of their names. A file of a part without speech, such as a music intro, may be
+empty.
+
+An audiobook that is added with a VTT file for every audio file has its
+transcript at once, whether you upload it in the browser (choose the VTT files
+together with the audio), from the import folder or many at once. Name each like
+its audio file, `01.vtt` or `01.mp3.vtt` for `01.mp3`. If one is missing, cannot
+be read or is not UTF-8 text, the audiobook is added without a transcript, and
+the VTT files stay as they are.
+
+Replacing the audiobook removes its transcript, unless the new files bring one.
+
+### Making a transcript yourself
+
+Without such a browser, or for another language, a program can write the file.
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) writes one from the audio
+on your own computer. Download and build it as its page describes under "Quick
+start", then copy the audiobook into its folder and run these there: the first
+downloads a speech model (about 1.6 GB), the others turn `Dune.m4b` into
+`Dune.vtt`. `-l` is the book's language (`de` is German); without it,
+whisper.cpp expects English. M4B and M4A files have to be converted first, here
+with [ffmpeg](https://ffmpeg.org).
+
+```sh
+sh ./models/download-ggml-model.sh large-v3-turbo
+ffmpeg -i Dune.m4b -ar 16000 -ac 1 -c:a pcm_s16le Dune.wav
+./build/bin/whisper-cli -m models/ggml-large-v3-turbo.bin -l de -f Dune.wav -ovtt -of Dune
+```
+
+MP3 files need no conversion (whisper.cpp reads flac, mp3, ogg and wav). For a
+folder of them, run this in that folder, with the path to whisper.cpp in the
+first line:
+
+```sh
+whisper=/path/to/whisper.cpp
+for f in *.mp3; do "$whisper/build/bin/whisper-cli" -m "$whisper/models/ggml-large-v3-turbo.bin" -l de -f "$f" -ovtt -of "${f%.mp3}"; done
+```
+
+## Searching for a line
+
+- **In all audiobooks:** search the [Library](Library-and-Places.md). From three
+  letters on, lines are listed under **In audiobooks**, below the books.
+- **In one audiobook:** choose **Search in audiobook** in the
+  [player](Listening.md). The phone apps also have it in the audiobook's "…" menu
+  on the book's page.
+
+Choose a line, and the audiobook plays from just before it. "Back to where you
+were" takes you back. The phone apps ask your server for the lines, so searching
+needs a connection.
+
+![The Library's search with lines found in an audiobook](images/library-lines.webp)
+
+Names and invented words are often misheard, so search for the ordinary words
+around them. Some limits:
+
+- In Chinese and Japanese, only the beginning of a sentence is found.
+- A transcript with one word per line finds two words at most.
+- If someone else replaces the audiobook while you have a list of lines open,
+  the old lines stay until the list reloads.
+
+## Read along
+
+**Read along** in the player opens the audiobook's text: above the player on a
+computer, in place of the cover on a phone. The line being spoken is marked and
+the text scrolls with it, at any speed.
+
+<img src="images/app-ios-read-along.webp" width="32%" alt="The iPhone app's full player with the text in place of the cover, the line being spoken marked">
+
+Choose a line to play from there. When you scroll by hand, the text stays where
+you put it until you choose **Back to the current line** or move the audiobook to
+another place, such as to a line, a chapter or a search result. With the
+keyboard, the arrow keys go from line to line and Enter plays one.
+
+The text can contain mistakes, above all when a computer wrote it. If the
+transcript is not finished, it ends with "Transcribed up to here".
+
+In the phone apps, the screen stays on while you read along, and a downloaded
+audiobook has its text without a connection too. With VoiceOver or TalkBack on,
+the text does not scroll by itself; **Back to the current line** scrolls to the
+line being spoken.
+
+## The files beside the audio
+
+A finished transcript also lies beside the audio, as one VTT file for each audio
+file with the same name. These are copies: changing one changes nothing in
+Hootshelf until you upload it. They also take the place of the VTT files that an
+audiobook brought from the import folder. Formatting, notes and speaker marks are
+not kept, so save such files elsewhere first if you need those. Uploading or
+removing a transcript leaves alone any VTT file that Hootshelf did not write or
+that was changed since.
+
+The transcripts are in the [backups](Backups-and-Updates.md#backups) too.
