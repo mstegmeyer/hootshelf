@@ -10,6 +10,7 @@ import { darkColors, fonts, lightColors } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useReaderLook } from "../reader/look.ts";
+import { ReaderAppearance } from "../reader/reader-appearance";
 import { useReaderSession } from "../reader/reader-session.ts";
 import { PrimaryButton, TextButton } from "../shell/form-controls.tsx";
 import { SheetContent } from "../shell/sheet.tsx";
@@ -132,15 +133,22 @@ export function HighlightSheet() {
           <Text style={[styles.shareLabel, { color: ink }]}>{t("share")}</Text>
           <Text style={[styles.shareHint, { color: muted }]}>{sharing}</Text>
         </View>
-        <Switch
-          accessibilityLabel={t("share")}
-          accessibilityHint={sharing}
-          value={mark.shared}
-          onValueChange={(shared) => {
-            save({ shared });
-          }}
-          trackColor={{ true: theme?.accent ?? colors.accent }}
-        />
+        <ReaderAppearance
+          dark={theme ? theme.statusBar === "light" : undefined}
+        >
+          <Switch
+            accessibilityLabel={t("share")}
+            accessibilityHint={sharing}
+            value={mark.shared}
+            onValueChange={(shared) => {
+              save({ shared });
+            }}
+            trackColor={{
+              true: theme?.accent ?? colors.accent,
+              false: theme?.track,
+            }}
+          />
+        </ReaderAppearance>
       </View>
     </SheetContent>
   );

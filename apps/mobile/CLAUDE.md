@@ -84,6 +84,7 @@ From 1.0.0 on, every 1.x app works with every 1.x server, because phones update 
 - Page maths is in `src/data/pages.ts` and `src/data/pdf-pages.ts` (a PDF's locator is its page index as text), settings in `src/data/reader-settings.ts`, "Just looking" answers in `src/data/reader-question.ts`.
 - The number of pages side by side is `readerColumns` in `src/features/shell/layout.ts`, which the footer has to agree with.
 - A move that the reader did not announce and that lands more than three screens away is a jump with a way back, not a page turn, and logs no progress (`moves.ts`).
+- A system control such as a switch on a sheet over an open book goes in `ReaderAppearance`, or iOS draws it for the device's appearance instead of the reader's theme.
 - The controls are drawn on `Glass` in `controls.tsx`. Under a screen reader they stay shown, and VoiceOver's two-finger escape closes the reader.
 - `react-native-readium` is patched (`patches/` in the repository's root); what the patch does is told in `engine.tsx`, `pdf-engine.android.tsx` and the patch's own "Hootshelf:" comments. Upgrading the package means redoing the patch with `pnpm patch`. `react-native-screens` is patched too, for the status bar after a sheet over the reader is swiped away.
 
