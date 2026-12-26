@@ -40,8 +40,9 @@ const SCHEME = "hootshelf://";
 /**
  * The audiobook last listened to and the e-book to continue among the files
  * kept on the device and the audiobooks `userId` is listening to now, which
- * stream. Copy-protected EPUBs are ignored. The e-book is the newest-read one of the books `userId` is reading now (status
- * "reading", as the widget's rule); when there is none, the newest-read one.
+ * stream. Copy-protected EPUBs are ignored. The e-book is the newest-read one
+ * of the books `userId` is reading now (status "reading", as the widget's
+ * rule); when there is none, the newest-read one.
  */
 export function quickActionTargets(
   db: LocalDb,
