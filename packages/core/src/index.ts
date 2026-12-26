@@ -216,12 +216,16 @@ export {
   type Totals,
 } from "./share.ts";
 export {
+  nearestSleepMinutes,
   type SleepChoice,
   type SleepTimer,
   sleepAfterMove,
-  sleepChoices,
   sleepDue,
   sleepFor,
+  sleepMinutesLeft,
+  sleepPresets,
+  sleepRange,
+  typedSleepMinutes,
 } from "./sleep-timer.ts";
 export {
   dayIn,
