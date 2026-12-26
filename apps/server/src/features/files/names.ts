@@ -45,6 +45,8 @@ export function bookNames(db: Db, bookId: string): BookNames {
   return { author: authors[0] ?? "", ...names };
 }
 
+export const reservedFolders = [importFolder, uploadsFolder];
+
 /** Whether a file has the name that a folder needs. */
 const isFileAt = (path: string) =>
   statSync(path, { throwIfNoEntry: false })?.isDirectory() === false;
@@ -133,8 +135,8 @@ export const isSameFolder = (a: string, b: string) =>
 /**
  * The place `pattern` gives the e-book, with " (2)", " (3)" … on the file's
  * name when it is taken. When e-books and audiobooks share a folder, one on
- * the way that is an audiobook's own is numbered too: whatever lies in it
- * moves and goes with the audiobook.
+ * the way that is an audiobook's own is numbered too, as whatever lies in it
+ * moves and goes with the audiobook, and so are those for uploads and imports.
  */
 export function freeEbookPath(
   db: Db,
@@ -144,13 +146,13 @@ export function freeEbookPath(
   format: FileFormat,
   current?: Current,
 ) {
-  const audiobooks = isSameFolder(ebookDir, audiobookDir)
-    ? audiobookPaths(db, audiobookDir)
+  const taken = isSameFolder(ebookDir, audiobookDir)
+    ? [...audiobookPaths(db, audiobookDir), ...reservedFolders]
     : [];
   return numberedPath(
     fileParts(pattern, names),
     `.${format}`,
-    (path) => audiobooks.includes(caseless(path)),
+    (path) => taken.includes(caseless(path)),
     (path) => !isFree(db, ebookDir, path, current),
   );
 }
@@ -162,8 +164,6 @@ export type AudiobookPlace = {
   tracks: string[];
   others: string[];
 };
-
-export const reservedFolders = [importFolder, uploadsFolder];
 
 const audioName = (path: string) => withoutAudioEnding(caseless(path));
 

@@ -161,6 +161,22 @@ describe("e-books and audiobooks in one folder", () => {
     expect(free(ebookDir)).toBe("Herbert, Frank/Dune (3)/Dune.epub");
     release();
   });
+
+  it("leads an e-book past the folders for uploads and imports", async () => {
+    const { db, ebookDir, audiobookDir } = await setup();
+    const free = (title: string, audiobooks: string) =>
+      freeEbookPath(
+        db,
+        { ebookDir, audiobookDir: audiobooks },
+        bookNames(db, bareBook(db, { title })),
+        "{title}/{title}",
+        "epub",
+      );
+
+    expect(free("_Import", ebookDir)).toBe("_Import (2)/_Import.epub");
+    expect(free("_uploads", ebookDir)).toBe("_uploads (2)/_uploads.epub");
+    expect(free("_uploads", audiobookDir)).toBe("_uploads/_uploads.epub");
+  });
 });
 
 describe("a free place for an audiobook", () => {
