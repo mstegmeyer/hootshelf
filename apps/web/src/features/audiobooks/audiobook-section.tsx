@@ -185,7 +185,11 @@ export function AudiobookRow({
       )}
       {dialog === "transcript" && (
         <TranscriptDialog
-          fileId={file.id}
+          book={{
+            fileId: file.id,
+            title: book.title,
+            language: book.language,
+          }}
           closeFocus={() => menu.current}
           onClose={close}
         />

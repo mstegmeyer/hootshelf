@@ -1,0 +1,112 @@
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { useToast } from "../../components/ui/toast";
+import {
+  type Book,
+  createTranscriber,
+  type Ending,
+  type TranscriberState,
+} from "./transcriber";
+import { transcriberCalls } from "./transcriber-calls";
+
+const TranscriberContext = createContext<{
+  state: TranscriberState;
+  start(book: Book): void;
+  stop(fileId: string): void;
+} | null>(null);
+
+export function useTranscriber() {
+  const transcriber = useContext(TranscriberContext);
+  if (!transcriber) {
+    throw new Error("useTranscriber needs a TranscriberProvider");
+  }
+  return transcriber;
+}
+
+/** Keeps the tab open and the computer awake while `isBusy`. */
+function useStayingAwake(isBusy: boolean) {
+  useEffect(() => {
+    if (!isBusy) return;
+    let lock: WakeLockSentinel | undefined;
+    let isOver = false;
+    // The browser lets go of the lock while the tab is hidden.
+    const hold = () => {
+      if (document.visibilityState !== "visible") return;
+      navigator.wakeLock?.request("screen").then(
+        (held) => {
+          if (isOver) void held.release();
+          else lock = held;
+        },
+        () => {},
+      );
+    };
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    hold();
+    document.addEventListener("visibilitychange", hold);
+    window.addEventListener("beforeunload", ask);
+    return () => {
+      isOver = true;
+      void lock?.release();
+      document.removeEventListener("visibilitychange", hold);
+      window.removeEventListener("beforeunload", ask);
+    };
+  }, [isBusy]);
+}
+
+/** Holds the app's one transcriber, so that it goes on whatever page is open. */
+export function TranscriberProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const { t } = useTranslation("transcripts");
+  const onEnd = useRef((_book: Book, _ending: Ending) => {});
+  onEnd.current = (book, ending) => {
+    if (ending === "finished") {
+      toast({ message: t("transcribe.done", { title: book.title }) });
+    }
+  };
+  const [transcriber] = useState(() =>
+    createTranscriber({
+      calls: transcriberCalls(queryClient),
+      startWorker: () =>
+        new Worker(new URL("./transcriber.worker.ts", import.meta.url), {
+          type: "module",
+        }),
+      now: () => Date.now(),
+      onEnd: (book, ending) => onEnd.current(book, ending),
+    }),
+  );
+  const state = useSyncExternalStore(transcriber.subscribe, transcriber.get);
+
+  useEffect(() => {
+    window.addEventListener("online", transcriber.sendNow);
+    return () => {
+      window.removeEventListener("online", transcriber.sendNow);
+      transcriber.dispose();
+    };
+  }, [transcriber]);
+
+  useStayingAwake(state.current !== null);
+
+  const start = (book: Book) => {
+    // So that the browser does not throw the model away when space is short.
+    void navigator.storage?.persist();
+    transcriber.start(book);
+  };
+
+  return (
+    <TranscriberContext.Provider
+      value={{ state, start, stop: transcriber.stop }}
+    >
+      {children}
+    </TranscriberContext.Provider>
+  );
+}
