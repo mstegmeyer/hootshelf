@@ -3,19 +3,18 @@ import { describe, expect, it } from "vitest";
 import {
   examplePath,
   lastValid,
-  nestRows,
   previewTree,
-  type TreeRow,
+  type TreeNode,
 } from "./preview-tree";
 import { duneMessiah, whitePlague } from "./samples";
 
 const seriesPatterns = patternLayouts[1]?.patterns ?? defaultPatterns;
 
-const drawn = (rows: TreeRow[]) =>
-  rows.map(
-    (r) =>
-      `${"  ".repeat(r.depth)}${r.name}${r.noSeries ? " *" : ""}${r.more ? ` +${r.more}` : ""}`,
-  );
+const drawn = (nodes: TreeNode[]): string[] =>
+  nodes.flatMap((n) => [
+    `${n.name}${n.noSeries ? " *" : ""}${n.more ? ` +${n.more}` : ""}`,
+    ...drawn(n.children).map((line) => `  ${line}`),
+  ]);
 
 describe("previewTree", () => {
   it("puts the e-books into their folders and marks those without a series", () =>
@@ -43,25 +42,9 @@ describe("previewTree", () => {
     ]));
 
   it("marks nothing for a pattern without the series", () =>
-    expect(previewTree(defaultPatterns, "ebook").some((r) => r.noSeries)).toBe(
-      false,
+    expect(drawn(previewTree(defaultPatterns, "ebook")).join()).not.toContain(
+      "*",
     ));
-});
-
-describe("nestRows", () => {
-  it("puts each row into the folder above it", () => {
-    const row = { folder: true, noSeries: false, more: 0 };
-    const nodes = nestRows([
-      { ...row, name: "a", depth: 0 },
-      { ...row, name: "b", depth: 1 },
-      { ...row, name: "c", depth: 2 },
-      { ...row, name: "d", depth: 1 },
-      { ...row, name: "e", depth: 0 },
-    ]);
-    const names = (list: typeof nodes): unknown[] =>
-      list.map((node) => [node.name, ...names(node.children)]);
-    expect(names(nodes)).toEqual([["a", ["b", ["c"]], ["d"]], ["e"]]);
-  });
 });
 
 describe("examplePath", () => {

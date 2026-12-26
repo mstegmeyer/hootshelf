@@ -16,12 +16,12 @@ import {
   trackedAudiobooks,
 } from "./samples";
 
-export type TreeRow = {
+export type TreeNode = {
   name: string;
-  depth: number;
   folder: boolean;
   noSeries: boolean;
   more: number;
+  children: TreeNode[];
 };
 
 type SampleFile = {
@@ -73,40 +73,31 @@ export function examplePath(
   return file?.parts.join("/") ?? "";
 }
 
-type Node = Omit<TreeRow, "depth"> & { children: Map<string, Node> };
-
-function rowsOf(level: Map<string, Node>, depth: number): TreeRow[] {
-  return [...level.values()]
-    .sort((a, b) => a.name.localeCompare(b.name, "en"))
-    .flatMap(({ children, ...row }) => [
-      { ...row, depth },
-      ...rowsOf(children, depth + 1),
-    ]);
+function sortByName(nodes: TreeNode[]) {
+  nodes.sort((a, b) => a.name.localeCompare(b.name, "en"));
+  for (const { children } of nodes) sortByName(children);
 }
 
 /** The sample books below `/ebook` or `/audiobook`, for checked patterns. */
 export function previewTree(
   patterns: FilePatterns,
   root: "ebook" | "audiobook",
-): TreeRow[] {
+): TreeNode[] {
   const kinds: PatternKind[] =
     root === "ebook" ? ["ebook"] : ["audiobook", "tracks"];
-  const tree = new Map<string, Node>();
+  const tree: TreeNode[] = [];
   for (const kind of kinds) {
     const marksNoSeries = usesSeries(patterns[kind]);
     for (const file of sampleFiles(kind, patterns[kind])) {
       let level = tree;
       file.parts.forEach((name, index) => {
         const folder = index < file.parts.length - 1;
-        const key = folder ? `${name}/` : name;
-        const node = level.get(key) ?? {
-          name,
-          folder,
-          noSeries: false,
-          more: folder ? 0 : file.more,
-          children: new Map<string, Node>(),
-        };
-        level.set(key, node);
+        let node = level.find((n) => n.name === name && n.folder === folder);
+        if (!node) {
+          const more = folder ? 0 : file.more;
+          node = { name, folder, noSeries: false, more, children: [] };
+          level.push(node);
+        }
         if (marksNoSeries && !file.book.series && index === file.own) {
           node.noSeries = true;
         }
@@ -114,22 +105,8 @@ export function previewTree(
       });
     }
   }
-  return rowsOf(tree, 0);
-}
-
-export type TreeNode = TreeRow & { children: TreeNode[] };
-
-/** The rows as folders that hold what is below them. */
-export function nestRows(rows: TreeRow[]) {
-  const roots: TreeNode[] = [];
-  const open: TreeNode[] = [];
-  for (const row of rows) {
-    const node: TreeNode = { ...row, children: [] };
-    open.length = row.depth;
-    (open.at(-1)?.children ?? roots).push(node);
-    open.push(node);
-  }
-  return roots;
+  sortByName(tree);
+  return tree;
 }
 
 /** Each pattern that has no problem, else the one shown before. */

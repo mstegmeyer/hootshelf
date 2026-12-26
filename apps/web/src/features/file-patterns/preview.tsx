@@ -4,12 +4,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
-import {
-  lastValid,
-  nestRows,
-  previewTree,
-  type TreeNode,
-} from "./preview-tree";
+import { lastValid, previewTree, type TreeNode } from "./preview-tree";
 
 function Entries({ nodes }: { nodes: TreeNode[] }) {
   const { t } = useTranslation("file-patterns");
@@ -60,7 +55,7 @@ function Tree({
         /{root}
       </h2>
       <ul aria-labelledby={id} className="text-sm">
-        <Entries nodes={nestRows(previewTree(patterns, root))} />
+        <Entries nodes={previewTree(patterns, root)} />
       </ul>
     </div>
   );
