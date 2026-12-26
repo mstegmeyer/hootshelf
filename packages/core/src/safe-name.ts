@@ -28,11 +28,14 @@ function cut(text: string) {
     .join("");
 }
 
-/** A file or folder name that every common file system accepts. */
-export function safeName(text: string) {
-  let name = cut(
-    text.normalize("NFC").replace(/\s+/g, " ").replace(forbidden, "_").trim(),
-  );
+/** A file or folder name that every common file system accepts, but for its length if `whole`. */
+export function safeName(text: string, { whole = false } = {}) {
+  const allowed = text
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .replace(forbidden, "_")
+    .trim();
+  let name = whole ? allowed : cut(allowed);
   // No hidden files, and Windows drops trailing dots and spaces.
   name = name.replace(/^[.\s]+|[.\s]+$/g, "");
   if (reserved.test(name)) name = `${name}_`;

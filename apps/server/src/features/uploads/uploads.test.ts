@@ -26,6 +26,7 @@ import {
   openUpload,
   removeLegacyUploadsOnce,
   uploadMaxAge,
+  uploadState,
 } from "./service.ts";
 
 const fixture = (name: string) =>
@@ -242,6 +243,61 @@ describe("receiving pieces", () => {
     expect(readFileSync(join(folder(id), "_/_/x.mp3"))).toEqual(audio);
     expect(existsSync(join(audiobookDir, "x.mp3"))).toBe(false);
     expect(existsSync(join(audiobookDir, "_uploads", "x.mp3"))).toBe(false);
+  });
+
+  it("takes an e-book whose name is long", async () => {
+    const { create, state, put } = await setup();
+    const id = await create();
+    const epub = buildEpub({ title: "Long" });
+    const name = `${"A long title ".repeat(12)}end.epub`;
+    expect((await put(id, name, 0, epub.length, epub)).status).toBe(200);
+    expect((await state(id)).body.contents).toMatchObject({
+      kind: "ebook",
+      name,
+    });
+  });
+
+  it("keeps tracks apart whose long names differ only near their end", async () => {
+    const { create, state, put, folder } = await setup();
+    const id = await create();
+    const long = `Album/${"A long title ".repeat(12)}`;
+    const tracks = [
+      { name: `${long}9.mp3`, bytes: fixture("01 one.mp3") },
+      { name: `${long}10.mp3`, bytes: fixture("02 two.mp3") },
+    ];
+    for (const { name, bytes } of tracks) {
+      const sent = await put(id, name, 0, bytes.length, bytes);
+      expect(sent.body).toEqual({ size: bytes.length, complete: true });
+    }
+    for (const { name, bytes } of tracks) {
+      expect(readFileSync(join(folder(id), name))).toEqual(bytes);
+    }
+    expect((await state(id)).body.contents).toMatchObject({ tracks: 2 });
+  });
+
+  it("keeps files and folders apart whose names no disk could hold", async () => {
+    const { create, paths, put, folder } = await setup();
+    const id = await create();
+    const long = "本".repeat(240);
+    const tracks = [
+      { name: `${long} 1.mp3`, bytes: fixture("01 one.mp3") },
+      { name: `${long} 2.mp3`, bytes: fixture("02 two.mp3") },
+      { name: `${long} CD 1/1.mp3`, bytes: Buffer.from("three") },
+      { name: `${long} CD 2/1.mp3`, bytes: Buffer.from("four") },
+    ];
+    for (const { name, bytes } of tracks) {
+      const [start, rest] = [bytes.subarray(0, 2), bytes.subarray(2)];
+      await put(id, name, 0, bytes.length, start);
+      const sent = await put(id, name, 2, bytes.length, rest);
+      expect(sent.body).toEqual({ size: bytes.length, complete: true });
+    }
+    const { files } = await uploadState(paths, id);
+    expect(files.every(({ name }) => name.endsWith(".mp3"))).toBe(true);
+    const held = files.map(({ name }) => readFileSync(join(folder(id), name)));
+    expect(held).toHaveLength(tracks.length);
+    expect(held).toEqual(
+      expect.arrayContaining(tracks.map(({ bytes }) => bytes)),
+    );
   });
 
   it("takes at most 500 files", async () => {

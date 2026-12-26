@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { stillPlayable } from "../../data/open-player.ts";
-import { skipBack, skipForward } from "../../data/player-rules.ts";
+import { playerSettings } from "../../data/player-settings.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
@@ -32,13 +32,14 @@ import { appPalettes } from "../shell/palette.ts";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { useScreenReader } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
-import { IconButton, PillButton, skipBackBadge } from "./controls.tsx";
+import { IconButton, PillButton, SkipButton } from "./controls.tsx";
 import {
   openPlayer,
   type PlayerSession,
   seekTo,
   setSleep,
-  skip,
+  skipBack,
+  skipForward,
   togglePlay,
   usePlayerSession,
 } from "./player-session.ts";
@@ -59,6 +60,7 @@ export function PlayerScreen() {
   const status = useLocalData(
     (db) => getMyReading(db, userId, session?.bookId ?? "")?.current?.status,
   );
+  const settings = useLocalData(playerSettings);
   const [scrub, setScrub] = useState<number | null>(null);
   const [launching, setLaunching] = useState(() =>
     Boolean(bookId && fileId && session?.fileId !== fileId),
@@ -248,12 +250,10 @@ export function PlayerScreen() {
         )}
 
         <View style={styles.transport}>
-          <IconButton
-            symbol="gobackward.15"
-            label={t("player.back", { count: skipBack / 1000 })}
-            badge={skipBackBadge}
-            size={36}
-            onPress={() => skip(-skipBack)}
+          <SkipButton
+            direction="back"
+            seconds={settings.skipBack}
+            onPress={skipBack}
           />
           <IconButton
             symbol={session.playing ? "pause.fill" : "play.fill"}
@@ -261,11 +261,10 @@ export function PlayerScreen() {
             size={52}
             onPress={togglePlay}
           />
-          <IconButton
-            symbol="goforward.30"
-            label={t("player.forward", { count: skipForward / 1000 })}
-            size={36}
-            onPress={() => skip(skipForward)}
+          <SkipButton
+            direction="forward"
+            seconds={settings.skipForward}
+            onPress={skipForward}
           />
         </View>
 

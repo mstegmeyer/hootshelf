@@ -50,8 +50,6 @@ internal class CarPlaybackPlayer(
         .setPlayWhenReady(false, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
         .setPlaylist(emptyList())
         .setCurrentMediaItemIndex(C.INDEX_UNSET)
-        .setSeekBackIncrementMs(SEEK_BACK_MS)
-        .setSeekForwardIncrementMs(SEEK_FORWARD_MS)
         .build()
     }
 
@@ -178,8 +176,8 @@ internal class CarPlaybackPlayer(
       .setPlaylist(playlist)
       .setCurrentMediaItemIndex(currentIndex)
       .setContentPositionMs(positionSupplier)
-      .setSeekBackIncrementMs(SEEK_BACK_MS)
-      .setSeekForwardIncrementMs(SEEK_FORWARD_MS)
+      .setSeekBackIncrementMs(state.skipBack * 1000L)
+      .setSeekForwardIncrementMs(state.skipForward * 1000L)
       .build()
   }
 
@@ -250,9 +248,6 @@ internal class CarPlaybackPlayer(
     if (this > 0L) this * 1000L else C.TIME_UNSET
 
   companion object {
-    const val SEEK_BACK_MS = 15_000L
-    const val SEEK_FORWARD_MS = 30_000L
-
     private val IDLE_COMMANDS = Player.Commands.Builder()
       .add(COMMAND_PLAY_PAUSE)
       .add(COMMAND_PREPARE)

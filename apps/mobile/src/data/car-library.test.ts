@@ -285,6 +285,8 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       waiting: false,
       waitingLabel,
       rate: 1.25,
+      skipBack: 10,
+      skipForward: 60,
       chapterLabel,
     });
     expect(firstNearStart.chapterTitle).toBe("Opening");
@@ -310,6 +312,8 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       waiting: false,
       waitingLabel,
       rate: 1,
+      skipBack: 15,
+      skipForward: 30,
       chapterLabel,
     });
     expect(firstPastThreshold.canPreviousChapter).toBe(true);
@@ -326,6 +330,8 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       waiting: false,
       waitingLabel,
       rate: 1.5,
+      skipBack: 10,
+      skipForward: 60,
       chapterLabel,
     });
     expect(lastChapter.chapterTitle).toBe("Finale");
@@ -349,6 +355,8 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
         waiting,
         waitingLabel,
         rate: 1,
+        skipBack: 15,
+        skipForward: 30,
         chapterLabel,
       });
     expect(stateOf(chapteredLine, true)).toEqual({
@@ -375,6 +383,8 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       waiting: false,
       waitingLabel,
       rate: 1,
+      skipBack: 15,
+      skipForward: 30,
       chapterLabel,
     });
     expect(state).toEqual({
@@ -389,6 +399,8 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       playing: true,
       waiting: false,
       rate: 1,
+      skipBack: 15,
+      skipForward: 30,
       positionMs: 25_000,
       durationMs: 90_000,
       chapterStartMs: 0,
@@ -418,6 +430,8 @@ describe("needsPlaybackPush", () => {
       waiting: false,
       waitingLabel,
       rate: 1,
+      skipBack: 15,
+      skipForward: 30,
       chapterLabel,
       ...overrides,
     });
@@ -483,6 +497,8 @@ describe("needsPlaybackPush", () => {
       { playing: false },
       { waiting: true },
       { rate: 1.25 },
+      { skipBack: 10 },
+      { skipForward: 60 },
       { coverPath: "/cover.jpg" },
       { fileId: "f2" },
       { bookId: "b2" },

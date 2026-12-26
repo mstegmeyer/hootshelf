@@ -617,6 +617,24 @@ describe("going back after a pause", () => {
       110_000,
     ]);
   });
+
+  it("does not hold the place back once the book starts over", async () => {
+    const all = await setupAfterPause(minute, 170_000);
+    await resume(all);
+    all.audio.ended = true;
+    all.audio.emit("pause");
+    all.audio.emit("ended");
+    await settled();
+    all.calls.savePlace.mockClear();
+
+    all.audio.ended = false;
+    await resume(all);
+    all.audio.reaches(20_000);
+    all.player.pause();
+    await settled();
+
+    expect(all.savedPlaces()).toEqual([20_000]);
+  });
 });
 
 describe("player settings", () => {

@@ -150,14 +150,14 @@ class CarAudioService : MediaLibraryService() {
     }
 
     val buttons = listOf(
-      CommandButton.Builder(CommandButton.ICON_SKIP_BACK_15)
-        .setDisplayName(strings?.skipBack?.ifEmpty { null } ?: "Back 15s")
+      skipBackButton(playback?.skipBack)
+        .setDisplayName(strings?.skipBack.orEmpty())
         .setEnabled(true)
         .setSessionCommand(SessionCommand(ACTION_SKIP_BACK, Bundle.EMPTY))
         .setSlots(*backSlots)
         .build(),
-      CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30)
-        .setDisplayName(strings?.skipForward?.ifEmpty { null } ?: "Forward 30s")
+      skipForwardButton(playback?.skipForward)
+        .setDisplayName(strings?.skipForward.orEmpty())
         .setEnabled(true)
         .setSessionCommand(SessionCommand(ACTION_SKIP_FORWARD, Bundle.EMPTY))
         .setSlots(*forwardSlots)
@@ -174,6 +174,29 @@ class CarAudioService : MediaLibraryService() {
 
     librarySession.setCustomLayout(buttons)
     librarySession.setMediaButtonPreferences(buttons)
+  }
+
+  /** Media3 has no icon for 45 and 60 seconds; the plain arrow is what a system falls back to. */
+  private fun skipBackButton(seconds: Int?): CommandButton.Builder = when (seconds) {
+    10 -> CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
+    15 -> CommandButton.Builder(CommandButton.ICON_SKIP_BACK_15)
+    30 -> CommandButton.Builder(CommandButton.ICON_SKIP_BACK_30)
+    45 -> CommandButton.Builder(CommandButton.ICON_SKIP_BACK)
+      .setCustomIconResId(R.drawable.car_skip_back_45)
+    60 -> CommandButton.Builder(CommandButton.ICON_SKIP_BACK)
+      .setCustomIconResId(R.drawable.car_skip_back_60)
+    else -> CommandButton.Builder(CommandButton.ICON_SKIP_BACK)
+  }
+
+  private fun skipForwardButton(seconds: Int?): CommandButton.Builder = when (seconds) {
+    10 -> CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_10)
+    15 -> CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_15)
+    30 -> CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30)
+    45 -> CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD)
+      .setCustomIconResId(R.drawable.car_skip_forward_45)
+    60 -> CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD)
+      .setCustomIconResId(R.drawable.car_skip_forward_60)
+    else -> CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD)
   }
 
   private fun speedIconFor(rate: Double): Int = when {

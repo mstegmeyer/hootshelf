@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
@@ -44,9 +45,33 @@ export function IconButton({
   );
 }
 
-/** The seek buttons' symbols carry their seconds on iOS; Material's skip back has none, so Android draws them on it. */
-export const skipBackBadge =
-  process.env.EXPO_OS === "android" ? "15" : undefined;
+/** SF Symbols has a number for every length, Material only for these: Android writes the others on the arrow. */
+const numberedOnAndroid = [10, 30];
+
+/** Skips the seconds that the person chose for its direction. */
+export function SkipButton({
+  direction,
+  seconds,
+  onPress,
+}: {
+  direction: "back" | "forward";
+  seconds: number;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation("audiobooks");
+  const arrow = direction === "back" ? "gobackward" : "goforward";
+  const badged =
+    process.env.EXPO_OS === "android" && !numberedOnAndroid.includes(seconds);
+  return (
+    <IconButton
+      symbol={`${arrow}.${seconds}` as SymbolName}
+      label={t(`player.${direction}`, { count: seconds })}
+      badge={badged ? String(seconds) : undefined}
+      size={36}
+      onPress={onPress}
+    />
+  );
+}
 
 /** A pill with a label, for the speed and sleep timer menus. */
 export function PillButton({

@@ -26,4 +26,10 @@ describe("file names", () => {
     const marked = "本\u0302";
     expect(safeName(`a${marked.repeat(50)}`)).toBe(`a${marked.repeat(47)}本`);
   });
+
+  it("leaves a name whole when asked to", () => {
+    expect(safeName(`${"本".repeat(100)}?.mp3`, { whole: true })).toBe(
+      `${"本".repeat(100)}_.mp3`,
+    );
+  });
 });

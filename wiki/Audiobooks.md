@@ -13,11 +13,10 @@ An admin can choose other names; see [Files and folders](Files-and-Folders.md).
 ![A book's page with its audiobook playing in the player bar](images/player.webp)
 
 The player in the browser and in the phone apps keeps your place across
-devices and logs your progress as you listen. It goes back 15 seconds and
-forward 30, changes the speed, jumps between chapters and has a sleep timer.
-In the browser, Space or K plays and pauses, the arrow keys or J and L skip
-back and forward, and the lengths and more can be
-[set under Listening](Listening.md#settings).
+devices and logs your progress as you listen. It skips back and forward,
+changes the speed, jumps between chapters and has a sleep timer. How far it
+skips and more can be [set under Listening](Listening.md#settings). In the
+browser, Space or K plays and pauses, and the arrow keys or J and L skip.
 
 ## Importing many audiobooks at once
 
