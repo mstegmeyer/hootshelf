@@ -1,5 +1,5 @@
 import { searchWords, type TranscriptLine } from "@hootshelf/core";
-import { asc, between, eq, sql } from "drizzle-orm";
+import { asc, between, desc, eq, sql } from "drizzle-orm";
 import type { Db, DbOrTx } from "../../db/client.ts";
 import { getMeta, setMeta } from "../../db/meta.ts";
 import { transcript, transcriptLine, transcriptWord } from "../../db/schema.ts";
@@ -26,17 +26,72 @@ function indexLines(
   tx: DbOrTx,
   transcriptId: number,
   lines: { text: string }[],
+  first = 0,
 ) {
   const words = lines.map(({ text }) => searchWords(text));
-  const rows = words.map((own, position) => [
-    transcriptId * lineRoom + position,
-    [...own, ...(words[position + 1] ?? [])].join(" "),
+  const rows = words.map((own, i) => [
+    transcriptId * lineRoom + first + i,
+    [...own, ...(words[i + 1] ?? [])].join(" "),
   ]);
   tx.run(sql`insert into transcript_index (rowid, file, text)
     select value ->> 0, ${fileToken(transcriptId)}, value ->> 1 from json_each(${JSON.stringify(rows)})`);
   tx.run(
     sql`insert or ignore into transcript_word (word) select value from json_each(${JSON.stringify([...new Set(words.flat())])})`,
   );
+}
+
+function insertLines(
+  tx: DbOrTx,
+  transcriptId: number,
+  lines: TranscriptLine[],
+  first = 0,
+) {
+  const rows = lines.map(({ start, end, text }, i) => [
+    transcriptId * lineRoom + first + i,
+    start,
+    end,
+    text,
+  ]);
+  tx.run(sql`insert into transcript_line (id, start, "end", text)
+    select value ->> 0, value ->> 1, value ->> 2, value ->> 3 from json_each(${JSON.stringify(rows)})`);
+}
+
+const lastLineOf = (tx: DbOrTx, transcriptId: number) =>
+  tx
+    .select({ id: transcriptLine.id, text: transcriptLine.text })
+    .from(transcriptLine)
+    .where(between(transcriptLine.id, ...linesOf(transcriptId)))
+    .orderBy(desc(transcriptLine.id))
+    .limit(1)
+    .get();
+
+/** How many more lines the transcript has ids for. */
+export function freeLines(tx: DbOrTx, transcriptId: number) {
+  const last = lastLineOf(tx, transcriptId);
+  return last ? linesOf(transcriptId)[1] - last.id : lineRoom;
+}
+
+/** Adds lines behind the ones that are there; `until` null completes the transcript. */
+export function appendLines(
+  tx: DbOrTx,
+  transcriptId: number,
+  lines: TranscriptLine[],
+  until: number | null,
+) {
+  const last = lastLineOf(tx, transcriptId);
+  const next = last ? last.id - transcriptId * lineRoom + 1 : 0;
+  insertLines(tx, transcriptId, lines, next);
+  // The last line is indexed anew, as it is no longer followed by nothing.
+  if (last) {
+    tx.run(sql`delete from transcript_index where rowid = ${BigInt(last.id)}`);
+    indexLines(tx, transcriptId, [last, ...lines], next - 1);
+  } else {
+    indexLines(tx, transcriptId, lines);
+  }
+  tx.update(transcript)
+    .set({ until })
+    .where(eq(transcript.id, transcriptId))
+    .run();
 }
 
 /** Stores the transcript in place of the file's old one. */
@@ -46,23 +101,23 @@ export function saveTranscript(
     fileId,
     createdAt,
     lines,
-  }: { fileId: string; createdAt: number; lines: TranscriptLine[] },
+    inBrowser,
+  }: {
+    fileId: string;
+    createdAt: number;
+    lines: TranscriptLine[];
+    inBrowser?: boolean;
+  },
 ) {
   removeTranscript(tx, fileId);
   const { id } = tx
     .insert(transcript)
-    .values({ fileId, createdAt })
+    .values({ fileId, createdAt, inBrowser })
     .returning({ id: transcript.id })
     .get();
-  const rows = lines.map(({ start, end, text }, position) => [
-    id * lineRoom + position,
-    start,
-    end,
-    text,
-  ]);
-  tx.run(sql`insert into transcript_line (id, start, "end", text)
-    select value ->> 0, value ->> 1, value ->> 2, value ->> 3 from json_each(${JSON.stringify(rows)})`);
+  insertLines(tx, id, lines);
   indexLines(tx, id, lines);
+  return id;
 }
 
 /** Deletes the file's transcript with its lines, if it has one. */

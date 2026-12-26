@@ -51,11 +51,14 @@ export async function writeCopies(
   let failure: unknown;
   try {
     const found = db
-      .select({ id: transcript.id })
+      .select({ id: transcript.id, until: transcript.until })
       .from(transcript)
       .where(eq(transcript.fileId, fileId))
       .get();
-    if (!found || isUnsettled(db, audiobookDir, fileId)) return;
+    // Half a transcript beside the audio would pass for the whole one at a
+    // later import.
+    if (!found || found.until !== null) return;
+    if (isUnsettled(db, audiobookDir, fileId)) return;
     const tracks = db
       .select()
       .from(audioTrack)

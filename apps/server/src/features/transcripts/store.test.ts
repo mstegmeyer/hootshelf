@@ -7,6 +7,7 @@ import { type Db, openDatabase } from "../../db/client.ts";
 import { setMeta } from "../../db/meta.ts";
 import { book, bookFile } from "../../db/schema.ts";
 import {
+  appendLines,
   indexTranscripts,
   lineRoom,
   removeTranscript,
@@ -79,6 +80,21 @@ describe("transcripts", () => {
     save("f1", "lag tiefer", "Schnee, so weit");
     expect(found('text : "tiefer schnee"')).toEqual([lineRoom]);
     expect(words()).toEqual(["lag", "schnee", "so", "tiefer", "weit"]);
+  });
+
+  it("indexes the seam between two pieces", () => {
+    save("f1", "lag tiefer");
+    const id = 1;
+    db.transaction((tx) =>
+      appendLines(
+        tx,
+        id,
+        [{ start: 1000, end: 1900, text: "Schnee, so weit" }],
+        null,
+      ),
+    );
+    expect(found('text : "tiefer schnee"')).toEqual([lineRoom]);
+    expect(counts()).toEqual([1, 2, 2]);
   });
 
   it("replaces the old transcript", () => {

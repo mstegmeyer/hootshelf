@@ -2,14 +2,25 @@ import { join } from "node:path";
 import { readWebVtt, writeWebVtt } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { audioTrack, bookFile } from "../../db/schema.ts";
+import {
+  audioTrack,
+  bookFile,
+  transcript,
+  transcriptLine,
+} from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
+import { lineRoom } from "./store.ts";
 
 type State = {
   createdAt: number;
   tracks: { name: string; duration: number }[];
-  transcript: { createdAt: number; lines: number } | null;
+  transcript: {
+    createdAt: number;
+    lines: number;
+    until: number | null;
+    inBrowser: boolean;
+  } | null;
 };
 
 const vtt = (...starts: number[]) =>
@@ -63,6 +74,28 @@ async function setup() {
       body: { createdAt: createdAt ?? (await state()).createdAt, files },
     });
   const download = () => app.request(`${url()}.vtt`, { token });
+  const total = async () =>
+    (await state()).tracks.reduce((sum, track) => sum + track.duration, 0);
+  const append = async (
+    from: number,
+    to: number,
+    starts = [from],
+    { createdAt }: { createdAt?: number } = {},
+  ) =>
+    app.request(`${url()}/lines`, {
+      method: "POST",
+      token,
+      body: {
+        createdAt: createdAt ?? (await state()).createdAt,
+        from,
+        to,
+        lines: starts.map((start) => ({
+          start,
+          end: start + 400,
+          text: `at ${start}`,
+        })),
+      },
+    });
   const downloadedStarts = async () =>
     readWebVtt(await (await download()).text())?.map((line) => line.start);
   const replaceAudio = async () =>
@@ -100,6 +133,8 @@ async function setup() {
     download,
     downloadedStarts,
     replaceAudio,
+    total,
+    append,
   };
 }
 
@@ -275,5 +310,126 @@ describe("transcripts", () => {
       });
       expect(unknown.status).toBe(404);
     }
+  });
+
+  it("makes a transcript in two pieces", async () => {
+    const { state, total, append, downloadedStarts } = await setup();
+    const end = await total();
+
+    const first = await append(0, 2500, [500]);
+    expect(first.status).toBe(200);
+    expect(((await first.json()) as State).transcript).toMatchObject({
+      lines: 1,
+      until: 2500,
+      inBrowser: true,
+    });
+    expect(await downloadedStarts()).toEqual([500]);
+
+    expect((await append(2500, end, [3000])).status).toBe(200);
+    expect((await state()).transcript).toMatchObject({
+      lines: 2,
+      until: null,
+      inBrowser: true,
+    });
+    expect(await downloadedStarts()).toEqual([500, 3000]);
+  });
+
+  it.each<
+    [string, (app: Awaited<ReturnType<typeof setup>>) => unknown, number]
+  >([
+    ["twice the same piece", ({ append }) => append(0, 2500), 0],
+    ["a gap", ({ append }) => append(0, 2000), 2500],
+    ["a piece after an upload", ({ put }) => put(perTrack), 2500],
+    [
+      "a piece after the transcript was removed",
+      async ({ append, request, url, token }) => {
+        await append(0, 2500);
+        await request(url(), { method: "DELETE", token });
+      },
+      2500,
+    ],
+  ])("refuses a piece: %s", async (_, before, from) => {
+    const app = await setup();
+    await before(app);
+    const unchanged = await app.state();
+
+    const res = await app.append(from, from + 1000);
+    expect(res.status).toBe(409);
+    expect(await errorCode(res)).toBe("transcript_moved_on");
+    expect(await app.state()).toEqual(unchanged);
+  });
+
+  it("refuses lines for audio that was replaced since", async () => {
+    const { state, append, replaceAudio } = await setup();
+    const { createdAt } = await state();
+    expect((await replaceAudio()).status).toBe(201);
+    const res = await append(0, 1000, [0], { createdAt });
+    expect(res.status).toBe(409);
+    expect(await errorCode(res)).toBe("audiobook_replaced");
+    expect((await state()).transcript).toBeNull();
+  });
+
+  it.each([
+    ["ending past the book", 0, 60_000, [0]],
+    ["ending where it starts", 0, 0, []],
+    ["with a line before it", 1000, 2000, [500]],
+    ["with a line past it", 0, 1000, [700]],
+  ])("refuses a piece %s", async (_, from, to, starts) => {
+    const { state, append } = await setup();
+    const res = await append(from, to, starts);
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe("invalid_transcript");
+    expect((await state()).transcript).toBeNull();
+  });
+
+  it("refuses a line that ends before it starts", async () => {
+    const { request, token, url, state } = await setup();
+    const res = await request(`${url()}/lines`, {
+      method: "POST",
+      token,
+      body: {
+        createdAt: (await state()).createdAt,
+        from: 0,
+        to: 1000,
+        lines: [{ start: 500, end: 400, text: "back" }],
+      },
+    });
+    expect(await errorCode(res)).toBe("invalid_transcript");
+  });
+
+  it("refuses pieces for a track of unknown length", async () => {
+    const { db, append } = await setup();
+    db.update(audioTrack)
+      .set({ duration: 0 })
+      .where(eq(audioTrack.position, 1))
+      .run();
+    const res = await append(0, 1000);
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe("invalid_transcript");
+  });
+
+  it("keeps to its own room", async () => {
+    const { db, state, append } = await setup();
+    await append(0, 1000);
+    const id = db.select().from(transcript).get()?.id ?? 0;
+    db.insert(transcriptLine)
+      .values({ id: (id + 1) * lineRoom - 1, start: 0, end: 1, text: "last" })
+      .run();
+
+    const res = await append(1000, 2000);
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe("invalid_transcript");
+    expect((await state()).transcript).toMatchObject({ until: 1000 });
+  });
+
+  it("replaces an unfinished transcript with an upload", async () => {
+    const { state, append, put } = await setup();
+    await append(0, 1000);
+    expect((await put(perTrack)).status).toBe(200);
+    expect((await state()).transcript).toMatchObject({
+      lines: 2,
+      until: null,
+      inBrowser: false,
+    });
   });
 });

@@ -356,6 +356,11 @@ export const transcript = sqliteTable("transcript", {
     .unique()
     .references(() => bookFile.id, { onDelete: "restrict" }),
   createdAt: integer("created_at").notNull(),
+  // How far a transcript made in the browser reaches, in ms; null when it is complete.
+  until: integer("until"),
+  inBrowser: integer("in_browser", { mode: "boolean" })
+    .notNull()
+    .default(false),
 });
 
 /** `id` is `transcript.id * lineRoom + position`: the full-text index can only
