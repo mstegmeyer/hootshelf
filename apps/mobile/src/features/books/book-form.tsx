@@ -103,7 +103,7 @@ export function BookFormFields({
   const [initialLanguage] = useState(values.language);
   const [other, setOther] = useState(false);
   const languages = languageOptions(
-    initialLanguage,
+    initialLanguage ? [initialLanguage] : [],
     format.language,
     i18n.resolvedLanguage,
   );

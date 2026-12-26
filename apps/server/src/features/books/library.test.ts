@@ -78,6 +78,22 @@ describe("books", () => {
     expect(res.body.items).toHaveLength(5);
   });
 
+  it("lists the languages of all books with their numbers", async () => {
+    const { call, addBook } = await setup();
+    await addBook({ title: "Dune", language: "en" });
+    await addBook({ title: "Effi Briest", language: "de" });
+    await addBook({ title: "Untitled" });
+    await call("/books", "POST", {
+      title: "Der Schwarm",
+      language: "de",
+      wantToRead: true,
+    });
+    expect((await call("/books/languages")).body.items).toEqual([
+      { code: "de", bookCount: 2 },
+      { code: "en", bookCount: 1 },
+    ]);
+  });
+
   it("filters by location including the locations inside", async () => {
     const { call, addBook, titles } = await setup();
     const home = (await call("/locations", "POST", { name: "Home" })).body;

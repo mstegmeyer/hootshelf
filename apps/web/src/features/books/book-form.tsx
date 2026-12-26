@@ -107,7 +107,7 @@ export function BookForm({
     initialValues.seriesPosition ?? null,
   );
   const languages = languageOptions(
-    initialValues.language,
+    initialValues.language ? [initialValues.language] : [],
     format.language,
     i18n.resolvedLanguage,
   );

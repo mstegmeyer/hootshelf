@@ -9,7 +9,7 @@ it("has no duplicate codes in commonLanguages", () => {
 });
 
 it("names the common languages and sorts them by name", () => {
-  const options = languageOptions(null, namesIn("en"), "en");
+  const options = languageOptions([], namesIn("en"), "en");
   expect(options).toHaveLength(commonLanguages.length);
   expect(options.slice(0, 3)).toEqual([
     { code: "ar", label: "Arabic" },
@@ -20,7 +20,7 @@ it("names the common languages and sorts them by name", () => {
 });
 
 it("sorts by the names in the interface language", () => {
-  const options = languageOptions(null, namesIn("de"), "de");
+  const options = languageOptions([], namesIn("de"), "de");
   expect(options.map((option) => option.label).slice(0, 4)).toEqual([
     "Arabisch",
     "Chinesisch",
@@ -29,16 +29,16 @@ it("sorts by the names in the interface language", () => {
   ]);
 });
 
-it("keeps a book's code that is not in the list, under its name", () => {
-  const options = languageOptions("gsw", namesIn("en"), "en");
+it("adds a code that is not in the list, under its name", () => {
+  const options = languageOptions(["gsw"], namesIn("en"), "en");
   expect(options).toHaveLength(commonLanguages.length + 1);
   expect(options).toContainEqual({ code: "gsw", label: "Swiss German" });
-  expect(languageOptions("en", namesIn("en"), "en")).toHaveLength(
+  expect(languageOptions(["en"], namesIn("en"), "en")).toHaveLength(
     commonLanguages.length,
   );
 });
 
 it("shows a code without a name as it is", () => {
-  const options = languageOptions("xx", () => undefined, "en");
+  const options = languageOptions(["xx"], () => undefined, "en");
   expect(options).toContainEqual({ code: "xx", label: "xx" });
 });

@@ -6,6 +6,7 @@ import {
   type LibraryQuery,
   libraryFacets,
   librarySummary,
+  listLanguages,
   listLibrary,
   suggestBooks,
 } from "./library.ts";
@@ -144,6 +145,22 @@ describe("library parity", () => {
       }
     }
   }, 20_000);
+
+  test("the languages equal GET /books/languages", async () => {
+    const { db, admin, books } = await setup();
+    const speak = (id: string, language: string) =>
+      ok(admin.api.books[":id"].$patch({ param: { id }, json: { language } }));
+    await speak(books.dune, "en");
+    await speak(books.hobbit, "en");
+    await speak(books.letters, "de");
+    await pullInto(db, admin.api);
+    const { items } = await ok(admin.api.books.languages.$get());
+    expect(items).toEqual([
+      { code: "de", bookCount: 1 },
+      { code: "en", bookCount: 2 },
+    ]);
+    expect(listLanguages(db)).toEqual(items);
+  });
 
   test("a series lists its books in the Library by number, those without one last", async () => {
     const { db, admin, series, books } = await setup();

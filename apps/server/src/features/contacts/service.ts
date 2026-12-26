@@ -1,5 +1,5 @@
 import { fold } from "@hootshelf/core";
-import { eq, sql } from "drizzle-orm";
+import { eq, max, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { countRows, type Db } from "../../db/client.ts";
 import { contact, loan, type loanDirections } from "../../db/schema.ts";
@@ -16,7 +16,10 @@ const activeLoans = (direction: (typeof loanDirections)[number]) =>
     Number,
   );
 
-/** Everyone, by name, with how many active loans they have in each direction. */
+/**
+ * Everyone, by name, with how many active loans they have in each direction
+ * and the day of their latest loan.
+ */
 export function listContacts(db: Db) {
   return db
     .select({
@@ -24,6 +27,7 @@ export function listContacts(db: Db) {
       name: contact.name,
       lent: activeLoans("lent"),
       borrowed: activeLoans("borrowed"),
+      lastLoanOn: max(loan.startedOn),
     })
     .from(contact)
     .leftJoin(loan, eq(loan.contactId, contact.id))
@@ -48,6 +52,7 @@ function getContact(db: Db, id: string) {
       name: contact.name,
       lent: activeLoans("lent"),
       borrowed: activeLoans("borrowed"),
+      lastLoanOn: max(loan.startedOn),
     })
     .from(contact)
     .leftJoin(loan, eq(loan.contactId, contact.id))
@@ -80,7 +85,13 @@ function assertNameFree(db: Db, name: string, id?: string) {
 export function createContact(db: Db, name: string) {
   assertNameFree(db, name);
   const created = db.insert(contact).values({ name }).returning().get();
-  return { id: created.id, name: created.name, lent: 0, borrowed: 0 };
+  return {
+    id: created.id,
+    name: created.name,
+    lent: 0,
+    borrowed: 0,
+    lastLoanOn: null,
+  };
 }
 
 export function renameContact(db: Db, id: string, name: string) {

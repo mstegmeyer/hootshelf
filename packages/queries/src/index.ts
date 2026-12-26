@@ -1,4 +1,5 @@
 export { copyDetails, getBook } from "./detail.ts";
+export { listLanguages } from "./languages.ts";
 export {
   coverUrls,
   groupBy,

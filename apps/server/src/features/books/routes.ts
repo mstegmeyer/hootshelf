@@ -32,6 +32,7 @@ import { editBook, replaceCover } from "./edit.ts";
 import {
   libraryFacets,
   librarySummary,
+  listLanguages,
   listLibrary,
   maxSuggestions,
   suggestBooks,
@@ -412,6 +413,27 @@ export const booksRoutes = createRouter()
     }),
     (c) =>
       c.json(libraryFacets(c.var.db, c.var.user.id, c.req.valid("query")), 200),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/languages",
+      tags: ["Books"],
+      summary: "List the books' languages",
+      description: "Every language that a book has, by its code.",
+      responses: {
+        200: json(
+          z.object({
+            items: z.array(
+              z.object({ code: z.string(), bookCount: z.number().int() }),
+            ),
+          }),
+          "The languages with their numbers of books",
+        ),
+        ...errors,
+      },
+    }),
+    (c) => c.json({ items: listLanguages(c.var.db) }, 200),
   )
   .openapi(
     createRoute({
