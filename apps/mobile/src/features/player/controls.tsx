@@ -73,7 +73,7 @@ export function SkipButton({
   );
 }
 
-/** A pill with a label, for the speed and sleep timer menus. */
+/** A pill with a label, for the speed, the sleep timer and the chapters. */
 export function PillButton({
   label,
   symbol,

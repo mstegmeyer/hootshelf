@@ -1,9 +1,4 @@
-import {
-  chapterAt,
-  clock,
-  type SleepChoice,
-  sleepChoices,
-} from "@hootshelf/core";
+import { chapterAt, clock, sleepMinutesLeft } from "@hootshelf/core";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,7 +19,6 @@ import {
   useStartReadThrough,
 } from "../reading/start-bar.tsx";
 import { useSession } from "../session/session.ts";
-import { showActionMenu } from "../shell/action-menu";
 import { AlertText } from "../shell/announce.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
@@ -37,7 +31,6 @@ import {
   openPlayer,
   type PlayerSession,
   seekTo,
-  setSleep,
   skipBack,
   skipForward,
   togglePlay,
@@ -47,7 +40,7 @@ import { useSmoothTime } from "./smooth-time.ts";
 
 export function PlayerScreen() {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["audiobooks", "common", "marks"]);
+  const { t } = useTranslation(["audiobooks", "marks"]);
   const format = useFormat();
   const { bookId, fileId } = useLocalSearchParams<{
     bookId?: string;
@@ -105,14 +98,8 @@ export function PlayerScreen() {
       ? t("player.chapter", { number: chapter.index + 1 })
       : "");
 
-  const sleepLabel = (choice: SleepChoice) =>
-    choice === "off"
-      ? t("player.sleepOff")
-      : choice === "chapter"
-        ? t("player.sleepChapter")
-        : t("player.sleepMinutes", { count: choice });
   const timeLeft = (until: number) =>
-    format.length(Math.ceil(Math.max(0, until - Date.now()) / 60_000) * 60_000);
+    format.length(sleepMinutesLeft(until, Date.now()) * 60_000);
   const sleepStatus = () => {
     const { sleep } = session;
     if (!sleep) return null;
@@ -130,16 +117,6 @@ export function PlayerScreen() {
       ? t("player.sleepChapter")
       : timeLeft(sleep.until);
   };
-  const openSleepMenu = () =>
-    showActionMenu({
-      title: t("player.sleep"),
-      message: sleepStatus() ?? undefined,
-      cancel: t("common:form.cancel"),
-      actions: sleepChoices.map((choice) => ({
-        label: sleepLabel(choice),
-        onPress: () => setSleep(choice),
-      })),
-    });
   const chaptersLabel =
     session.line.chapters.length > 0
       ? t("player.chapters")
@@ -279,7 +256,7 @@ export function PlayerScreen() {
             symbol="moon.zzz"
             label={sleepPill()}
             accessibilityLabel={sleepStatus() ?? t("player.sleep")}
-            onPress={openSleepMenu}
+            onPress={() => router.push("/player-sleep")}
           />
           {(session.line.chapters.length > 0 || bookmarks.offered) && (
             <PillButton
