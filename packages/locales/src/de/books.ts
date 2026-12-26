@@ -222,7 +222,6 @@ export default {
       other: "Andere",
     },
     format: "Ausgabe",
-    unknownFormat: "Keine Angabe",
     noLocation: "Kein Ort",
     onShelf: "Im Regal",
     lentTo: "Verliehen an {{name}} seit {{date}}",

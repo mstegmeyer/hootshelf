@@ -28,7 +28,6 @@ const contacts = {
     everyone: "Everyone",
     label: "Person",
     newPerson: "New person",
-    newName: "Name of the new person",
   },
 };
 

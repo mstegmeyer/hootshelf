@@ -225,7 +225,6 @@ export default {
       other: "Altro",
     },
     format: "Formato",
-    unknownFormat: "Non specificato",
     noLocation: "Nessun luogo",
     onShelf: "Sullo scaffale",
     lentTo: "Prestato a {{name}} ({{date}})",

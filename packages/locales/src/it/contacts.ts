@@ -30,6 +30,5 @@ export default {
     everyone: "Tutti",
     label: "Persona",
     newPerson: "Nuova persona",
-    newName: "Nome della nuova persona",
   },
 } satisfies Translation<"contacts">;

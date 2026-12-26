@@ -223,7 +223,6 @@ export default {
       other: "Anders",
     },
     format: "Uitvoering",
-    unknownFormat: "Niet opgegeven",
     noLocation: "Geen locatie",
     onShelf: "Op de plank",
     lentTo: "Uitgeleend aan {{name}} sinds {{date}}",

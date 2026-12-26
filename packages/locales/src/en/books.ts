@@ -218,7 +218,6 @@ const books = {
       other: "Other",
     },
     format: "Format",
-    unknownFormat: "Not specified",
     noLocation: "No location",
     onShelf: "On the shelf",
     lentTo: "Lent to {{name}} since {{date}}",
