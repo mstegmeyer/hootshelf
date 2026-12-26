@@ -4,6 +4,7 @@ import {
   type TranscriptFile,
   type TranscriptTrack,
   trackOfUnknownLength,
+  writeTranscript,
 } from "./transcripts.ts";
 import { writeWebVtt } from "./web-vtt.ts";
 
@@ -191,5 +192,61 @@ describe("trackOfUnknownLength", () => {
         { name: "b.mp3", duration: 0 },
       ]),
     ).toBe("a.mp3");
+  });
+});
+
+describe("writeTranscript", () => {
+  const lengths = [10_000, 5_000, 8_000].map((duration, i) => ({
+    name: `0${i + 1}.mp3`,
+    duration,
+  }));
+  const line = (start: number, end = start + 500, text = `at ${start}`) => ({
+    start,
+    end,
+    text,
+  });
+  const named = (texts: string[]) =>
+    texts.map((text, i) => ({ name: `0${i + 1}.vtt`, text }));
+
+  it("gives each track the lines that start in it", () => {
+    expect(
+      writeTranscript(
+        [0, 9_999, 10_000, 23_000].map((s) => line(s)),
+        lengths,
+      ),
+    ).toEqual([
+      writeWebVtt([line(0), line(9_999, 10_000, "at 9999")]),
+      writeWebVtt([line(0, 500, "at 10000")]),
+      writeWebVtt([line(8_000, 8_000, "at 23000")]),
+    ]);
+  });
+
+  it("writes a track without a line as an empty file", () => {
+    expect(writeTranscript([line(0)], lengths)).toEqual([
+      writeWebVtt([line(0)]),
+      writeWebVtt([]),
+      writeWebVtt([]),
+    ]);
+  });
+
+  it("reads back what it wrote", () => {
+    const lines = [
+      line(100, 900, "Salt & <pepper>\nand more"),
+      line(10_200),
+      line(15_000, 16_000),
+    ];
+    const read = accepted(named(writeTranscript(lines, lengths)), lengths);
+    expect(read.lines).toEqual([
+      { ...lines[0], text: "Salt & <pepper> and more" },
+      lines[1],
+      lines[2],
+    ]);
+  });
+
+  it("ends a line at the end of the track it begins in", () => {
+    const texts = writeTranscript([line(9_500, 11_000)], lengths);
+    expect(accepted(named(texts), lengths).lines).toEqual([
+      line(9_500, 10_000),
+    ]);
   });
 });
