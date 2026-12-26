@@ -15,6 +15,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { downloadThumbnails } from "../books/thumbnails.ts";
 import { downloadAutomatically } from "../downloads/downloads.ts";
 import { prepareDownloads } from "../downloads/files.ts";
+import { keepLinesOfDownloads } from "../downloads/kept-lines.ts";
 import { getSession, sessionExpired } from "../session/session.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 
@@ -167,6 +168,7 @@ async function run({
           current.user !== null
         ) {
           downloadAutomatically(current.user.id);
+          void keepLinesOfDownloads();
         }
       })
       .catch(() => {});

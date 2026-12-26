@@ -508,6 +508,11 @@ test("a jump to a bookmark keeps the way back until the next move", async () => 
     time: 3000,
     backTo: 1500,
   });
+  player.jumpToMark(2000, 0);
+  expect(player.getPlayerSession()).toMatchObject({
+    time: 2000,
+    backTo: 1500,
+  });
   player.seekTo(0);
   expect(player.getPlayerSession()?.backTo).toBeNull();
 });

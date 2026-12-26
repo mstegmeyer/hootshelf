@@ -199,9 +199,12 @@ export {
   skipLengths,
 } from "./player-settings.ts";
 export {
+  askForMoreMs,
   type ChapterLines,
+  isNearTranscriptEnd,
   linesByChapter,
   spokenLineAt,
+  spokenLinePlace,
 } from "./read-along.ts";
 export { startsNewReadThrough } from "./read-through.ts";
 export {

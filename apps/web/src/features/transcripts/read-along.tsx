@@ -1,7 +1,10 @@
 import {
+  askForMoreMs,
   type ChapterLines,
+  isNearTranscriptEnd,
   linesByChapter,
   spokenLineAt,
+  spokenLinePlace,
 } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import type { FocusEvent, KeyboardEvent, MouseEvent, UIEvent } from "react";
@@ -21,13 +24,6 @@ import { cn } from "../../lib/cn";
 import { useChapterName } from "../audiobooks/chapter-list";
 import { usePlayer, usePlayerTime } from "../audiobooks/player";
 import { transcriptLinesQuery, transcriptQuery } from "./queries";
-
-/** How close to the end of an unfinished transcript it asks whether there is more, and how often. */
-const nearEndMs = 120_000;
-const askAgainMs = 30_000;
-
-/** Where the followed line stands, as a share of the text's height. */
-const placeOfLine = 0.35;
 
 type Line = { start: number; end: number; text: string };
 const noLines: Line[] = [];
@@ -61,19 +57,22 @@ export function ReadAlong({
   const lines = data?.lines ?? noLines;
   const until = data?.until ?? null;
   const isPastEnd = until !== null && time >= until;
-  const isNearEnd = until !== null && time > until - nearEndMs;
+  const isNearEnd = isNearTranscriptEnd(until, time);
   const { data: latest } = useQuery({
     ...transcriptQuery(fileId),
-    refetchInterval: isNearEnd && askAgainMs,
+    refetchInterval: isNearEnd && askForMoreMs,
   });
   const latestEnd = latest?.transcript?.until ?? Number.POSITIVE_INFINITY;
   // Someone who listens far ahead of it needs the new lines only once they get there.
   const hasMore =
-    isNearEnd && latest?.transcript && latestEnd > Math.max(until, time);
+    until !== null &&
+    isNearEnd &&
+    latest?.transcript &&
+    latestEnd > Math.max(until, time);
   useEffect(() => {
     if (!hasMore) return;
     void refetch();
-    const again = setInterval(() => void refetch(), askAgainMs);
+    const again = setInterval(() => void refetch(), askForMoreMs);
     return () => clearInterval(again);
   }, [hasMore, refetch]);
   const chapters = timeline?.chapters;
@@ -97,7 +96,7 @@ export function ReadAlong({
     if (!box) return;
     const spoken = box.querySelector<HTMLElement>("[aria-current], [data-end]");
     const wanted = spoken
-      ? spoken.offsetTop - box.clientHeight * placeOfLine
+      ? spoken.offsetTop - box.clientHeight * spokenLinePlace
       : 0;
     const lowest = box.scrollHeight - box.clientHeight;
     const top = Math.max(0, Math.min(wanted, lowest));

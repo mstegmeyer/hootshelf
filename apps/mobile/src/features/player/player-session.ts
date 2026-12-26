@@ -85,7 +85,7 @@ export type PlayerSession = {
   atEnd: boolean;
   /** A track is broken, or neither the device nor the server has it. */
   failed: boolean;
-  /** Where "Back to where you were" leads after a jump to a bookmark, until the next move. */
+  /** Where "Back to where you were" leads after a jump to a bookmark or a line, until the next move. */
   backTo: number | null;
 };
 
@@ -814,11 +814,11 @@ export function seekTo(time: number) {
   flush(s, target);
 }
 
-/** Plays a bookmarked moment from a little before it, keeping the way back. */
-export function jumpToMark(at: number) {
+/** Plays a bookmarked moment or a line from a little before it, keeping the way back. */
+export function jumpToMark(at: number, leadMs = markLeadMs) {
   if (!session) return;
   const from = session.backTo ?? session.time;
-  seekTo(at - markLeadMs);
+  seekTo(at - leadMs);
   update({ backTo: from });
 }
 

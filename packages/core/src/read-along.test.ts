@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { linesByChapter, spokenLineAt } from "./read-along.ts";
+import {
+  isNearTranscriptEnd,
+  linesByChapter,
+  spokenLineAt,
+} from "./read-along.ts";
 
 const line = (start: number, end: number) => ({
   start,
@@ -77,5 +81,14 @@ describe("linesByChapter", () => {
 
   it("is empty without lines", () => {
     expect(linesByChapter([], [{ start: 0 }])).toEqual([]);
+  });
+});
+
+describe("isNearTranscriptEnd", () => {
+  it("only knows an end where a transcript is unfinished", () => {
+    expect(isNearTranscriptEnd(null, 600_000)).toBe(false);
+    expect(isNearTranscriptEnd(600_000, 480_000)).toBe(false);
+    expect(isNearTranscriptEnd(600_000, 480_001)).toBe(true);
+    expect(isNearTranscriptEnd(600_000, 700_000)).toBe(true);
   });
 });

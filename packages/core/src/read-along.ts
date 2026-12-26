@@ -1,3 +1,14 @@
+/** Where the followed line stands, as a share of the text's height. */
+export const spokenLinePlace = 0.35;
+
+const nearEndMs = 120_000;
+/** How often to ask, near the end of an unfinished transcript, whether there is more. */
+export const askForMoreMs = 30_000;
+
+/** Whether `time` comes close to where an unfinished transcript ends; one without `until` is complete. */
+export const isNearTranscriptEnd = (until: number | null, time: number) =>
+  until !== null && time > until - nearEndMs;
+
 /**
  * The index of the line being spoken: the last one that has started, also in
  * the pause after it. -1 before the first.

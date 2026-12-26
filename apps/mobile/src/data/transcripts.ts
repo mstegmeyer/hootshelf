@@ -1,5 +1,7 @@
 import type { InferResponseType } from "hono/client";
 import { createApi } from "./api.ts";
+import { findBookFileSha256, findDownload } from "./downloads.ts";
+import type { LocalDb } from "./schema.ts";
 import { reach, type Server } from "./sync.ts";
 
 type Api = ReturnType<typeof createApi>;
@@ -19,6 +21,10 @@ export function linesFor(text: string, sha256: string) {
     return null;
   }
 }
+
+/** The audio that plays: a download can still be the one from before the audiobook was replaced. */
+export const playedSha256 = (db: LocalDb, fileId: string) =>
+  findDownload(db, fileId)?.sha256 ?? findBookFileSha256(db, fileId);
 
 /** The typed client leaves out the refusals that every route may answer with. */
 const isMissing = (res: { status: number }) => res.status === 404;
