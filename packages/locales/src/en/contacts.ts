@@ -21,6 +21,11 @@ const contacts = {
   inUse: "{{name}} still appears in loans and cannot be deleted.",
   exists: "There is already a person with this name.",
   picker: {
+    find: "Find or add a person",
+    someoneElse: "Someone else…",
+    add: "New person “{{name}}”",
+    recent: "Latest loans",
+    everyone: "Everyone",
     label: "Person",
     newPerson: "New person",
     newName: "Name of the new person",

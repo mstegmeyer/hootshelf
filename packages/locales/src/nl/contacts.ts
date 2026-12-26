@@ -23,6 +23,11 @@ export default {
   inUse: "{{name}} komt nog voor in uitleningen en kan niet worden verwijderd.",
   exists: "Er is al een persoon met deze naam.",
   picker: {
+    find: "Persoon zoeken of toevoegen",
+    someoneElse: "Iemand anders…",
+    add: "Nieuwe persoon “{{name}}”",
+    recent: "Laatste leningen",
+    everyone: "Iedereen",
     label: "Persoon",
     newPerson: "Nieuwe persoon",
     newName: "Naam van de nieuwe persoon",

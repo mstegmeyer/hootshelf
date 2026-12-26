@@ -1,4 +1,5 @@
 const common = {
+  mostUsed: "Used most",
   appName: "Hootshelf",
   documentTitle: "{{page}} · {{appName}}",
   nav: {

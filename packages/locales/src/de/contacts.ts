@@ -23,6 +23,11 @@ export default {
   inUse: "{{name}} kommt noch in Ausleihen vor und kann nicht gelöscht werden.",
   exists: "Es gibt schon eine Person mit diesem Namen.",
   picker: {
+    find: "Person suchen oder hinzufügen",
+    someoneElse: "Jemand anderes…",
+    add: "Neue Person „{{name}}“",
+    recent: "Letzte Ausleihen",
+    everyone: "Alle",
     label: "Person",
     newPerson: "Neue Person",
     newName: "Name der neuen Person",

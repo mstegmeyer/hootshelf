@@ -25,6 +25,9 @@ export default {
   noSelection: "Selecciona un género para cambiarle el nombre o eliminarlo.",
   genre: "Género",
   none: "Sin género",
+  find: "Buscar un género",
+  noneFound: "Ningún género se llama así.",
+  all: "Todos los géneros",
   builtIn: {
     novel: "Novela",
     crime: "Novela negra",

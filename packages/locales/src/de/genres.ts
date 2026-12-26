@@ -24,6 +24,9 @@ export default {
   noSelection: "Wähle ein Genre, um es umzubenennen oder zu löschen.",
   genre: "Genre",
   none: "Kein Genre",
+  find: "Genre suchen",
+  noneFound: "Kein Genre heißt so.",
+  all: "Alle Genres",
   builtIn: {
     novel: "Roman",
     crime: "Krimi",
