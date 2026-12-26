@@ -10,9 +10,9 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hitChapter, pageAt, percentAt } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
-import { useSheetBottom } from "../shell/sheet.tsx";
 import type { Hit } from "./engine-types.ts";
 import { useReaderLook } from "./look.ts";
 import {
@@ -36,7 +36,7 @@ export function SearchSheet() {
   const { t } = useTranslation("reader");
   const { number } = useFormat();
   const { palette, theme } = useReaderLook();
-  const bottom = useSheetBottom();
+  const { bottom } = useSafeAreaInsets();
   const session = useReaderSession();
   const pending = session?.search;
   useEffect(() => {

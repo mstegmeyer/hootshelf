@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Mark } from "../../data/marks.ts";
 import { chapterOnPage, pageAt } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
@@ -18,7 +19,6 @@ import { useNotice } from "../marks/notice.ts";
 import { RemovedLine } from "../marks/removed-line.tsx";
 import { draftOf, saveMark, useMarks } from "../marks/use-marks.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
-import { useSheetBottom } from "../shell/sheet.tsx";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { useReaderLook } from "./look.ts";
 import {
@@ -33,7 +33,7 @@ export function ContentsSheet() {
   const { t } = useTranslation(["reader", "marks"]);
   const { number } = useFormat();
   const { palette } = useReaderLook();
-  const bottom = useSheetBottom();
+  const { bottom } = useSafeAreaInsets();
   const session = useReaderSession();
   const offered = useSyncState().marks;
   const all = useMarks(session?.bookId ?? "");
