@@ -6,6 +6,9 @@ export const instanceQuery = queryOptions({
   queryKey: queryKeys.instance,
   queryFn: () => unwrap(api.instance.$get()),
   staleTime: Number.POSITIVE_INFINITY,
+  // Every page asks for it first. Forgotten, a page opened while the server is
+  // away would take down the whole app, with the player and the transcriber.
+  gcTime: Number.POSITIVE_INFINITY,
 });
 
 export const sessionQuery = queryOptions({
