@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { type FilePatterns, patternLayouts } from "@hootshelf/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { setMeta } from "../../db/meta.ts";
 import { bookFile } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { addEbook } from "../../test/books.ts";
@@ -116,6 +117,22 @@ describe("series", () => {
       "Herbert, Frank/Dune Chronicles/01 - Dune.epub",
     );
     expect(existsSync(join(ebookDir, "Herbert, Frank/Dune"))).toBe(false);
+  });
+
+  it("renames nothing when the files cannot be noted for a move", async () => {
+    const { call, db, allSeries } = await setup();
+    const s = (await call("/series", "POST", { name: "Dune" })).body as Series;
+    setMeta(db, "files.names_checked", "1");
+    db.$client.exec(
+      "CREATE TRIGGER broken BEFORE DELETE ON meta BEGIN SELECT RAISE(ABORT, 'broken'); END",
+    );
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await call(`/series/${s.id}`, "PATCH", { name: "Emma" });
+
+    expect(res.status).toBe(500);
+    expect((await allSeries()).map((found) => found.name)).toEqual(["Dune"]);
+    error.mockRestore();
   });
 
   it("rejects empty names and unknown series", async () => {
