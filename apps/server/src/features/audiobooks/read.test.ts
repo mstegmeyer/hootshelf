@@ -60,6 +60,7 @@ function track(over: Partial<TrackInfo> & { path: string }): TrackInfo {
     chapters: [],
     album: null,
     artists: [],
+    narrators: [],
     year: null,
     ...over,
   };

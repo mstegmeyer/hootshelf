@@ -101,6 +101,12 @@
                 "nullable": true,
                 "type": "string"
               },
+              "narrators": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "publishedYear": {
                 "nullable": true,
                 "type": "integer"
@@ -131,6 +137,7 @@
               "title",
               "subtitle",
               "authors",
+              "narrators",
               "publishedYear",
               "language",
               "series"
@@ -233,6 +240,12 @@
                 },
                 "type": "array"
               },
+              "narrators": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "publishedYear": {
                 "nullable": true,
                 "type": "integer"
@@ -241,7 +254,13 @@
                 "type": "string"
               }
             },
-            "required": ["title", "authors", "publishedYear", "matches"],
+            "required": [
+              "title",
+              "authors",
+              "narrators",
+              "publishedYear",
+              "matches"
+            ],
             "type": "object"
           },
           "chapters": {
@@ -409,6 +428,15 @@
             "maxLength": 50,
             "nullable": true,
             "type": "string"
+          },
+          "narrators": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
           },
           "pageCount": {
             "maximum": 100000,
@@ -695,6 +723,12 @@
             "nullable": true,
             "type": "string"
           },
+          "narrators": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "pageCount": {
             "nullable": true,
             "type": "integer"
@@ -733,6 +767,7 @@
           "title",
           "subtitle",
           "authors",
+          "narrators",
           "sortAs",
           "description",
           "pageCount",
@@ -1993,6 +2028,16 @@
           "location": {
             "$ref": "#/components/schemas/Facet"
           },
+          "narrator": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Facet"
+              },
+              {
+                "description": "Values are narrators' names"
+              }
+            ]
+          },
           "reading": {
             "$ref": "#/components/schemas/Facet"
           },
@@ -2000,7 +2045,14 @@
             "$ref": "#/components/schemas/Facet"
           }
         },
-        "required": ["location", "genre", "format", "reading", "series"],
+        "required": [
+          "location",
+          "genre",
+          "format",
+          "reading",
+          "series",
+          "narrator"
+        ],
         "type": "object"
       },
       "LibraryItem": {
@@ -4203,6 +4255,16 @@
             }
           },
           {
+            "description": "A narrator's name: only books that list it, as written",
+            "in": "query",
+            "name": "narrator",
+            "required": false,
+            "schema": {
+              "description": "A narrator's name: only books that list it, as written",
+              "type": "string"
+            }
+          },
+          {
             "description": "A series's id; books sort by their position in the series unless `sort` is given",
             "in": "query",
             "name": "series",
@@ -4385,6 +4447,15 @@
                     "maxLength": 50,
                     "nullable": true,
                     "type": "string"
+                  },
+                  "narrators": {
+                    "items": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
                   },
                   "pageCount": {
                     "maximum": 100000,
@@ -4591,6 +4662,16 @@
             "required": false,
             "schema": {
               "description": "A genre's id, or `none` for books without a genre",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A narrator's name: only books that list it, as written",
+            "in": "query",
+            "name": "narrator",
+            "required": false,
+            "schema": {
+              "description": "A narrator's name: only books that list it, as written",
               "type": "string"
             }
           },
@@ -5105,7 +5186,7 @@
     },
     "/api/v1/books/suggestions": {
       "get": {
-        "description": "Books the household owns whose title or authors come close to `q`, for a library search with a typo: every word of three or more letters must be near a word of the book's title or authors (exactly for three letters, one edit for four to seven, two for eight or more; the last word may also be the start of one), in any order. Best first, at most 5; books that `GET /books` finds with `q` are left out.",
+        "description": "Books the household owns whose title, authors or narrators come close to `q`, for a library search with a typo: every word of three or more letters must be near a word of the book's title, authors or narrators (exactly for three letters, one edit for four to seven, two for eight or more; the last word may also be the start of one), in any order. Best first, at most 5; books that `GET /books` finds with `q` are left out.",
         "parameters": [
           {
             "description": "The search",
@@ -5502,6 +5583,15 @@
                     "maxLength": 50,
                     "nullable": true,
                     "type": "string"
+                  },
+                  "narrators": {
+                    "items": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
                   },
                   "pageCount": {
                     "maximum": 100000,

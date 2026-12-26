@@ -214,6 +214,33 @@ const format7: Projection = {
   ]),
 };
 
+const format9: Projection = {
+  ...format7,
+  book: exported(book, [
+    "id",
+    "title",
+    "subtitle",
+    "authors",
+    "narrators",
+    "sortAs",
+    "foldedTitle",
+    "foldedSortKey",
+    "foldedSearchText",
+    "description",
+    "pageCount",
+    "duration",
+    "publishedYear",
+    "language",
+    "coverPath",
+    "sources",
+    "genreId",
+    "seriesId",
+    "seriesPosition",
+    "createdAt",
+    "createdBy",
+  ]),
+};
+
 export const formats: Record<number, Projection> = {
   3: format3,
   // Adds the reading's rating and note.
@@ -229,6 +256,8 @@ export const formats: Record<number, Projection> = {
   // them and removes more than the person was asked about, so apps that rely
   // on them ask for 8 and send such a server nothing.
   8: format7,
+  // Adds the book's narrators.
+  9: format9,
 };
 
 const hidden = <T extends SQLiteTable>(

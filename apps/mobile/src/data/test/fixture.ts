@@ -351,6 +351,7 @@ export async function buildLibrary(server: TestApp) {
   const dune = await add({
     title: "Dune",
     authors: ["Frank Herbert", "Brian Herbert"],
+    narrators: ["Anna Thalbach", "Jan Weiler"],
     isbns: ["9780441013593"],
     pageCount: 600,
     genreId: scienceFiction,
@@ -392,6 +393,7 @@ export async function buildLibrary(server: TestApp) {
   const apples = await add({
     title: "Äpfel und Birnen",
     authors: ["Émile Zola"],
+    narrators: ["Jürgen Vögé"],
     copy: { locationId: topBoard },
   });
   const apfel = await add({
@@ -434,6 +436,7 @@ export async function buildLibrary(server: TestApp) {
   const momo = await add({
     title: "Momo",
     authors: ["Michael Ende"],
+    narrators: ["Anna Thalbach"],
     isbns: ["9783522202107"],
     copy: { locationId: shelf, format: "hardcover" },
   });
@@ -625,10 +628,11 @@ export const foldedColumns = (
   title: string,
   authors: string[],
   sortAs: string,
+  narrators: string[] = [],
 ) => ({
   foldedTitle: fold(title),
   foldedSortKey: fold(sortAs),
-  foldedSearchText: [title, ...authors].map(fold).join("\n"),
+  foldedSearchText: [title, ...authors, ...narrators].map(fold).join("\n"),
 });
 
 const tableOf = (records: Row[]) => ({
@@ -678,13 +682,15 @@ export function largeLibrary(size: number): PullResponse {
     const title = `${["The", "A", "my", "Über"][i % 4]} Story ${i}`;
     const authors = [`Author${i % 97} Surname${i % 89}`];
     const sortAs = `Surname${i % 89}, Author${i % 97}`;
+    const narrators = i % 10 === 0 ? [`Narrator${i % 13}`] : [];
     books.push({
       id,
       title,
       subtitle: null,
       authors,
+      narrators,
       sortAs,
-      ...foldedColumns(title, authors, sortAs),
+      ...foldedColumns(title, authors, sortAs, narrators),
       description: "A book",
       pageCount: i % 10 === 0 ? null : 100 + (i % 500),
       publishedYear: 1950 + (i % 70),

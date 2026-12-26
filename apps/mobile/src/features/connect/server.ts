@@ -1,6 +1,6 @@
 import type { InferResponseType } from "hono/client";
 import { createApi } from "../../data/api.ts";
-import { syncFormat } from "../../data/pull.ts";
+import { sharedFormat, syncFormat } from "../../data/pull.ts";
 import {
   addressProblem,
   candidateOrigins,
@@ -115,7 +115,7 @@ async function checkOrigin(
 
   if (!isInstance(body)) return { found: false, problem: "notHootshelf" };
   const formats = body.syncFormats ?? [];
-  if (!formats.includes(syncFormat)) {
+  if (sharedFormat(formats) === undefined) {
     // Servers before sync formats existed send none and need an update too.
     const serverIsOlder = formats.every((format) => format < syncFormat);
     return {

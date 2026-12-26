@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { copyWithToneTags } from "../../test/audio.ts";
+import { copyWithComposer, copyWithToneTags } from "../../test/audio.ts";
+import { readTrack } from "./read.ts";
 import { describeAudiobook, readTags, type Tags } from "./tags.ts";
 
 let folder: string;
@@ -52,10 +53,60 @@ describe("readTags", () => {
   });
 });
 
+describe("narrators", () => {
+  const read = async (file: string) => {
+    const { narrators } = await readTags(file);
+    // The single add reads the tracks with another function.
+    expect((await readTrack(file, file)).narrators).toEqual(narrators);
+    return narrators;
+  };
+
+  const m4b = (common: Record<string, string>, tone = {}) => {
+    const file = join(folder, "book.m4b");
+    copyWithToneTags("book.m4b", file, tone, common);
+    return read(file);
+  };
+
+  it("are an M4B's ©nrt", async () => {
+    await expect(
+      m4b({ "©nrt": "Nora Narrator", "©wrt": "Walt Writer" }),
+    ).resolves.toEqual(["Nora Narrator"]);
+  });
+
+  it("are its ©wrt without one", async () => {
+    await expect(m4b({ "©wrt": "Walt Writer" })).resolves.toEqual([
+      "Walt Writer",
+    ]);
+  });
+
+  it("are an MP3's composer", async () => {
+    const file = join(folder, "one.mp3");
+    copyWithComposer("01 one.mp3", file, "Nora Narrator");
+    await expect(read(file)).resolves.toEqual(["Nora Narrator"]);
+  });
+
+  it("are several where Libation joins them", async () => {
+    await expect(
+      m4b({ "©nrt": "Ann One, Bob Two" }, { AUDIBLE_ASIN: asin }),
+    ).resolves.toEqual(["Ann One", "Bob Two"]);
+  });
+
+  it("are not split at commas by other taggers", async () => {
+    await expect(m4b({ "©nrt": "Davis, Sammy" })).resolves.toEqual([
+      "Davis, Sammy",
+    ]);
+  });
+
+  it("are none without these tags", async () => {
+    await expect(m4b({})).resolves.toEqual([]);
+  });
+});
+
 const tags = (overrides: Partial<Tags>): Tags => ({
   title: null,
   album: null,
   artists: [],
+  narrators: [],
   year: null,
   duration: 0,
   hasPicture: false,

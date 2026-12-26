@@ -80,6 +80,8 @@ export const BookFields = z.object({
   title: z.string().trim().min(1).max(500),
   subtitle: Text(500),
   authors: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
+  // A full cast has far more names than a book has authors.
+  narrators: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
   description: Text(10_000),
   pageCount: z.number().int().min(1).max(maxPages).nullable().optional(),
   duration: z
@@ -284,6 +286,7 @@ const Book = z
     title: z.string(),
     subtitle: z.string().nullable(),
     authors: z.array(z.string()),
+    narrators: z.array(z.string()),
     sortAs: z.string().openapi({
       description: "How the book sorts by author, e.g. `Eco, Umberto`",
     }),
@@ -335,6 +338,9 @@ const libraryFilters = {
   genre: z.string().optional().openapi({
     description: "A genre's id, or `none` for books without a genre",
   }),
+  narrator: z.string().optional().openapi({
+    description: "A narrator's name: only books that list it, as written",
+  }),
   series: z.string().optional().openapi({
     description:
       "A series's id; books sort by their position in the series unless `sort` is given",
@@ -368,6 +374,7 @@ const LibraryFacets = z
     format: Facet,
     reading: Facet,
     series: Facet,
+    narrator: Facet.openapi({ description: "Values are narrators' names" }),
   })
   .openapi("LibraryFacets");
 
@@ -461,7 +468,7 @@ export const booksRoutes = createRouter()
       path: "/suggestions",
       tags: ["Books"],
       summary: "Suggest books close to a search",
-      description: `Books the household owns whose title or authors come close to \`q\`, for a library search with a typo: every word of three or more letters must be near a word of the book's title or authors (exactly for three letters, one edit for four to seven, two for eight or more; the last word may also be the start of one), in any order. Best first, at most ${maxSuggestions}; books that \`GET /books\` finds with \`q\` are left out.`,
+      description: `Books the household owns whose title, authors or narrators come close to \`q\`, for a library search with a typo: every word of three or more letters must be near a word of the book's title, authors or narrators (exactly for three letters, one edit for four to seven, two for eight or more; the last word may also be the start of one), in any order. Best first, at most ${maxSuggestions}; books that \`GET /books\` finds with \`q\` are left out.`,
       request: {
         query: z.object({
           q: z.string().openapi({ description: "The search" }),

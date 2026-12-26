@@ -118,6 +118,7 @@ describe("export", () => {
         seriesPosition: 2.5,
         subtitle: "Ein Rückblick",
         authors: ["Müller, Clara", "Böhm, Lukas"],
+        narrators: ["Anna Thalbach", "Jan Weiler"],
         foldedTitle: "uber die brucke",
         publishedYear: 2021,
         pageCount: 312,
@@ -212,6 +213,7 @@ describe("export", () => {
         "Title",
         "Subtitle",
         "Authors",
+        "Narrators",
         "Series",
         "Series position",
         "ISBNs",
@@ -229,6 +231,7 @@ describe("export", () => {
         "Über die Brücke",
         "Ein Rückblick",
         "Müller, Clara; Böhm, Lukas",
+        "Anna Thalbach; Jan Weiler",
         "Brückenreihe",
         "2.5",
         "9780306406157; 9783161484100",
@@ -246,6 +249,7 @@ describe("export", () => {
         "Über die Brücke",
         "Ein Rückblick",
         "Müller, Clara; Böhm, Lukas",
+        "Anna Thalbach; Jan Weiler",
         "Brückenreihe",
         "2.5",
         "9780306406157; 9783161484100",
@@ -263,6 +267,7 @@ describe("export", () => {
         "Über die Brücke",
         "Ein Rückblick",
         "Müller, Clara; Böhm, Lukas",
+        "Anna Thalbach; Jan Weiler",
         "Brückenreihe",
         "2.5",
         "9780306406157; 9783161484100",
@@ -293,11 +298,11 @@ describe("export", () => {
 
     const res = await request("/api/v1/export/library.csv", { token });
     const row = parseCsv((await readCsvResponse(res)).text)[1];
-    expect(row?.[3]).toBe("");
     expect(row?.[4]).toBe("");
-    expect(row?.[9]).toBe("Novel");
-    expect(row?.[10]).toBe("");
-    expect(row?.[11]).toBe("Paperback");
+    expect(row?.[5]).toBe("");
+    expect(row?.[10]).toBe("Novel");
+    expect(row?.[11]).toBe("");
+    expect(row?.[12]).toBe("Paperback");
   });
 
   it("dates the Added column and the file names in the client's time zone", async () => {
@@ -449,7 +454,7 @@ describe("export", () => {
     expect(rows).toHaveLength(titles.length);
 
     for (const row of rows) {
-      for (const cell of [row[0], row[1], row[2], row[8]]) {
+      for (const cell of [row[0], row[1], row[2], row[9]]) {
         expect(/^[=+\-@\t\r]/.test(cell ?? "")).toBe(false);
       }
     }
@@ -466,15 +471,15 @@ describe("export", () => {
     ]);
     expect(rows[0]?.[1]).toBe("'=sub 0");
     expect(rows[0]?.[2]).toBe("'@author 0");
-    expect(rows[0]?.[8]).toBe("'+de");
+    expect(rows[0]?.[9]).toBe("'+de");
     expect(text).toContain('"\'-x, y"');
 
     rows.forEach((row, index) => {
-      expect(row[5]).toBe(isbns[index]);
-      expect(row[6]).toBe("1999");
-      expect(row[7]).toBe("123");
-      expect(row[11]).toBe("Paperback");
-      expect(row[14]).toBe(`2026-01-0${index + 1}`);
+      expect(row[6]).toBe(isbns[index]);
+      expect(row[7]).toBe("1999");
+      expect(row[8]).toBe("123");
+      expect(row[12]).toBe("Paperback");
+      expect(row[15]).toBe(`2026-01-0${index + 1}`);
     });
   });
 

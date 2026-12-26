@@ -2,10 +2,15 @@ import { createTestApp } from "@hootshelf/server/test";
 import { asc, eq, sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import { listContacts } from "./contacts.ts";
-import { getBook, librarySummary } from "./library.ts";
+import { getBook, libraryFacets, librarySummary } from "./library.ts";
 import { listLoans } from "./loans.ts";
 import { savePosition } from "./positions.ts";
-import { hasLoaded, pullRequest, syncFormat } from "./pull.ts";
+import {
+  hasLoaded,
+  oldestSyncFormat,
+  pullRequest,
+  syncFormat,
+} from "./pull.ts";
 import {
   editLoan,
   finishBook,
@@ -53,6 +58,7 @@ import {
 } from "./sync.ts";
 import {
   addPdf,
+  localCopy,
   ok,
   pullInto,
   queueHousehold,
@@ -1443,7 +1449,7 @@ describe("sync formats", () => {
       status: "unsupported",
       update: "app",
     });
-    expect(await sync(h.db, offering([syncFormat - 1]))).toEqual({
+    expect(await sync(h.db, offering([oldestSyncFormat - 1]))).toEqual({
       status: "unsupported",
       update: "server",
     });
@@ -1468,6 +1474,50 @@ describe("sync formats", () => {
     );
     await expectSynced(h);
   });
+  test("syncs a server that knows no narrators, and loads them once it does", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const h = await setup();
+      let formats = [oldestSyncFormat];
+      const server = {
+        ...h.server,
+        fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+          const request = new Request(input, init);
+          return pathOf(request) === "/api/v1/instance"
+            ? Response.json({
+                setupRequired: false,
+                version: "0.8.4",
+                syncFormats: formats,
+                capabilities: {},
+              })
+            : h.net.fetch(request);
+        },
+      };
+      await ok(
+        h.admin.api.books[":id"].$patch({
+          param: { id: h.books.dune },
+          json: { narrators: ["Anna Thalbach", "Jan Weiler"] },
+        }),
+      );
+      const narrators = () => getBook(h.db, h.books.dune)?.narrators;
+      const other = localCopy();
+
+      expect(await sync(other, server)).toEqual({ status: "synced" });
+      expect(syncState(other).format).toBe(oldestSyncFormat);
+      expect(getBook(other, h.books.dune)?.narrators).toEqual([]);
+      expect(libraryFacets(other, h.admin.id).narrator.options).toEqual([]);
+
+      expect(await sync(h.db, server)).toEqual({ status: "synced" });
+      expect(narrators()).toEqual([]);
+      formats = [oldestSyncFormat, syncFormat];
+      vi.setSystemTime(Date.now() + instanceCacheTtlMs);
+      expect(await sync(h.db, server)).toEqual({ status: "synced" });
+      expect(narrators()).toEqual(["Anna Thalbach", "Jan Weiler"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("keeps the library readable after an app update the server does not speak yet", async () => {
     const h = await setup();
     const titles = () =>
@@ -1495,7 +1545,7 @@ describe("sync formats", () => {
           ? Response.json({
               setupRequired: false,
               version: "1.0.0",
-              syncFormats: [syncFormat - 1],
+              syncFormats: [oldestSyncFormat - 1],
             })
           : h.net.fetch(request);
       },
@@ -1591,6 +1641,7 @@ describe("what the runs found", () => {
       buyLink: false,
       wishlistSharing: false,
       wishlistLinks: false,
+      format: oldestSyncFormat,
       marks: false,
       highlights: false,
     };
@@ -1607,6 +1658,7 @@ describe("what the runs found", () => {
       buyLink: true,
       wishlistSharing: true,
       wishlistLinks: true,
+      format: syncFormat,
       marks: true,
       highlights: true,
     });
@@ -1620,6 +1672,7 @@ describe("what the runs found", () => {
       buyLink: true,
       wishlistSharing: true,
       wishlistLinks: true,
+      format: syncFormat,
       marks: true,
       highlights: true,
     });
@@ -1631,6 +1684,7 @@ describe("what the runs found", () => {
       buyLink: true,
       wishlistSharing: true,
       wishlistLinks: true,
+      format: syncFormat,
       marks: true,
       highlights: true,
     });
@@ -1656,6 +1710,7 @@ describe("what the runs found", () => {
       buyLink: true,
       wishlistSharing: true,
       wishlistLinks: true,
+      format: syncFormat,
       marks: true,
       highlights: true,
     });
@@ -1667,6 +1722,7 @@ describe("what the runs found", () => {
       buyLink: true,
       wishlistSharing: true,
       wishlistLinks: true,
+      format: syncFormat,
       marks: true,
       highlights: true,
     });
@@ -1681,6 +1737,7 @@ describe("what the runs found", () => {
       buyLink: true,
       wishlistSharing: true,
       wishlistLinks: true,
+      format: syncFormat,
       marks: true,
       highlights: true,
     });
@@ -1699,6 +1756,7 @@ describe("what the runs found", () => {
       buyLink: true,
       wishlistSharing: true,
       wishlistLinks: true,
+      format: syncFormat,
       marks: true,
       highlights: true,
     });
@@ -1711,6 +1769,7 @@ describe("what the runs found", () => {
       buyLink: true,
       wishlistSharing: true,
       wishlistLinks: true,
+      format: syncFormat,
       marks: true,
       highlights: true,
     });

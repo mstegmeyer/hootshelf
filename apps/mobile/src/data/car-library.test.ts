@@ -67,6 +67,7 @@ function seedBook(
       title: input.title,
       subtitle: null,
       authors,
+      narrators: [],
       sortAs: input.title,
       ...foldedColumns(input.title, authors, input.title),
       description: null,

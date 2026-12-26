@@ -31,6 +31,7 @@ import {
 } from "../audiobooks/staged.ts";
 import { storeAudiobook } from "../audiobooks/store.ts";
 import { createMatcher } from "../books/matches.ts";
+import { fillNarrators } from "../books/service.ts";
 import { resolveCatalogues } from "../catalogues/service.ts";
 import { demoMaxFileBytes } from "../demo/limits.ts";
 import {
@@ -637,6 +638,9 @@ export async function attachUpload(
     bookId,
     replace,
   );
+  if (opened.kind === "audiobook") {
+    fillNarrators(db, bookId, opened.staged.candidate.narrators);
+  }
 }
 
 const legacyUploadsRemovedKey = "legacy_uploads_removed";

@@ -11,21 +11,28 @@ import { book } from "../../db/schema.ts";
 export const foldVersion = "1";
 const foldVersionKey = "fold_version";
 
-type BookText = { title: string; authors: string[]; sortAs: string };
+type BookText = {
+  title: string;
+  authors: string[];
+  narrators: string[];
+  sortAs: string;
+};
 
 /**
- * A book's title, authors and sort key with their folded copies. Every write
- * of any of the three stores all of this, so the copies cannot fall behind.
+ * A book's title, authors, narrators and sort key with their folded copies.
+ * Every write of any of the four stores all of this, so the copies cannot fall
+ * behind.
  */
-export function withFolded({ title, authors, sortAs }: BookText) {
+export function withFolded({ title, authors, narrators, sortAs }: BookText) {
   return {
     title,
     authors,
+    narrators,
     sortAs,
     foldedTitle: fold(title),
     foldedSortKey: fold(sortAs),
-    // One line each, so that a search cannot match across title and author.
-    foldedSearchText: [title, ...authors].map(fold).join("\n"),
+    // One line each, so that a search cannot match across title and names.
+    foldedSearchText: [title, ...authors, ...narrators].map(fold).join("\n"),
   };
 }
 
@@ -42,6 +49,7 @@ export function refoldBooks(db: Db, version = foldVersion) {
         id: book.id,
         title: book.title,
         authors: book.authors,
+        narrators: book.narrators,
         sortAs: book.sortAs,
         foldedTitle: book.foldedTitle,
         foldedSortKey: book.foldedSortKey,
