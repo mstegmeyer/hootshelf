@@ -20,6 +20,7 @@ import {
   refreshCatalogue,
 } from "../books/queries";
 import { RemoveFileDialog } from "../books/remove-file-dialog";
+import { TranscriptDialog } from "../transcripts/transcript-dialog";
 import type { StagedAudiobook } from "../uploads/queries";
 import { discardUpload, forgetUpload } from "../uploads/upload";
 import { UploadError } from "../uploads/upload-error";
@@ -35,7 +36,7 @@ export function AddAudiobookDialog({
   book: BookDetail;
   onClose: () => void;
 }) {
-  const { t } = useTranslation(["audiobooks", "common"]);
+  const { t } = useTranslation(["audiobooks", "transcripts", "common"]);
   const queryClient = useQueryClient();
   const player = usePlayer();
   const toast = useToast();
@@ -72,7 +73,10 @@ export function AddAudiobookDialog({
         {staged ? (
           <>
             <h3 className="font-semibold text-base">{t("add.replaceTitle")}</h3>
-            <p className="text-sm">{t("add.replaceText")}</p>
+            <div className="flex flex-col gap-1 text-sm">
+              <p>{t("add.replaceText")}</p>
+              <p>{t("transcripts:replaceAudiobook")}</p>
+            </div>
             <UploadError kind="audiobook" error={attach.error} />
             <DialogFooter>
               <Button
@@ -114,10 +118,10 @@ export function AudiobookRow({
   book: BookDetail;
   file: FileDetail;
 }) {
-  const { t } = useTranslation(["audiobooks", "books"]);
+  const { t } = useTranslation(["audiobooks", "books", "transcripts"]);
   const format = useFormat();
   const player = usePlayer();
-  const [dialog, setDialog] = useState<"replace" | "remove">();
+  const [dialog, setDialog] = useState<"transcript" | "replace" | "remove">();
   const close = () => setDialog(undefined);
   const last = book.copies.length === 0 && book.files.length === 1;
   const facts = [
@@ -132,6 +136,9 @@ export function AudiobookRow({
         name={t("books:audiobook.title")}
         menu={
           <>
+            <DropdownMenuItem onSelect={() => setDialog("transcript")}>
+              {t("transcripts:menu")}
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDialog("replace")}>
               {t("books:contents.newVersion")}
             </DropdownMenuItem>
@@ -157,6 +164,9 @@ export function AudiobookRow({
           </span>
         )}
       </ListRow>
+      {dialog === "transcript" && (
+        <TranscriptDialog fileId={file.id} onClose={close} />
+      )}
       {dialog === "replace" && (
         <AddAudiobookDialog book={book} onClose={close} />
       )}

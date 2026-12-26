@@ -43,6 +43,7 @@ export const queryKeys = {
   files: {
     all: ["files"] as const,
     info: (fileId: string) => ["files", "info", fileId] as const,
+    transcript: (fileId: string) => ["files", "transcript", fileId] as const,
   },
 
   marks: {
@@ -145,6 +146,7 @@ export const invalidations = {
   bookAdded: [
     queryKeys.library.all,
     queryKeys.books.all,
+    queryKeys.files.all,
     queryKeys.locations.all,
     queryKeys.genres.all,
     queryKeys.series.all,
@@ -211,6 +213,8 @@ export const invalidations = {
   ],
   /** A contact was added or renamed. */
   contacts: [queryKeys.contacts.all, queryKeys.loans.all],
+  /** A transcript was uploaded or removed. */
+  transcripts: [queryKeys.files.all, queryKeys.library.all],
   /** A yearly reading goal was set, changed or removed. */
   statistics: [queryKeys.statistics.all],
 } as const satisfies Record<string, readonly QueryKey[]>;
