@@ -27,7 +27,7 @@ const shelfCheck = {
   lent: "Lent out",
   here: "Here",
   tick: "{{title}} is here",
-  clearPlace: "Set to “No location”",
+  clearPlace: "Not here",
   moveHere: "Move here",
   moveHereNamed: "Move {{title}} here",
   moveAll: "Move all here",

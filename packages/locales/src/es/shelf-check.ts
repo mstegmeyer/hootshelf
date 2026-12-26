@@ -29,7 +29,7 @@ export default {
   lent: "Prestados",
   here: "Aquí",
   tick: "“{{title}}” está aquí",
-  clearPlace: "Dejar “Sin ubicación”",
+  clearPlace: "No está aquí",
   moveHere: "Mover aquí",
   moveHereNamed: "Mover “{{title}}” aquí",
   moveAll: "Mover todos aquí",
