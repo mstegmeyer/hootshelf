@@ -37,9 +37,7 @@ describe("spokenLineAt", () => {
 describe("linesByChapter", () => {
   it("starts a part where a chapter starts", () => {
     const [a, b, c] = [line(500, 900), line(1000, 1900), line(5000, 5900)];
-    expect(
-      linesByChapter([a, b, c], [{ start: 0 }, { start: 5000 }]),
-    ).toEqual([
+    expect(linesByChapter([a, b, c], [{ start: 0 }, { start: 5000 }])).toEqual([
       { chapter: 0, first: 0, lines: [a, b] },
       { chapter: 1, first: 2, lines: [c] },
     ]);
