@@ -21,8 +21,8 @@ export type FilterOption = {
   count: number;
   /** A format's pictogram before the words. */
   format?: (typeof formats)[number];
-  /** How far inside other places a place is. */
-  depth?: number;
+  /** The place a place is inside of. */
+  parentId?: string | null;
 };
 
 export type Filter = {
@@ -61,7 +61,7 @@ export function useFilters(): Filter[] {
     facet: Facet,
     label: string,
     anyLabel: string,
-    values: { value: string; label: string; depth?: number }[],
+    values: Omit<FilterOption, "count">[],
   ): Filter => {
     const value = query[key];
     return {
@@ -88,7 +88,7 @@ export function useFilters(): Filter[] {
         ...locations.map((node) => ({
           value: node.id,
           label: node.name,
-          depth: node.path.length - 1,
+          parentId: node.parentId,
         })),
         { value: "none", label: t("location.none") },
       ],

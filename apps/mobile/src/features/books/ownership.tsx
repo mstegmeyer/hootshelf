@@ -5,7 +5,7 @@ import type { copy } from "../../data/schema.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { type PersonChoice, PersonPicker } from "../contacts/person-picker.tsx";
 import { LocationRow } from "../locations/location-row.tsx";
-import { ChoiceRow } from "../shell/choice-row.tsx";
+import { ChoicePill } from "../shell/choice-pill.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { OptionalDateField } from "../shell/sheet.tsx";
 
@@ -19,7 +19,7 @@ const copyFormats: CopyFormat[] = ["paperback", "hardcover", "other"];
 export type Ownership = {
   kind: OwnershipKind;
   locationId: string | null;
-  /** The new copy's format; null for "Not specified". */
+  /** The new copy's format; null for none. */
   format: CopyFormat | null;
   person: PersonChoice | null;
   /** The day the loan of a borrowed book starts; today when not given. */
@@ -82,6 +82,7 @@ export function OwnershipFields({
           <LocationRow
             label={t("add.shelf")}
             noneLabel={t("add.noLocation")}
+            allowNew
             value={value.locationId}
             onChange={(locationId) => onChange({ ...value, locationId })}
           />
@@ -119,7 +120,7 @@ export function OwnershipFields({
   );
 }
 
-/** "Format": not specified, or one of the copy formats. */
+/** The copy's format as pills; tapping the chosen one leaves it unspecified. */
 export function FormatRow({
   value,
   onChange,
@@ -127,20 +128,22 @@ export function FormatRow({
   value: CopyFormat | null;
   onChange: (value: CopyFormat | null) => void;
 }) {
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   return (
-    <ChoiceRow
-      label={t("copies.format")}
-      value={value}
-      choices={[
-        { value: null, label: t("copies.unknownFormat") },
-        ...copyFormats.map((format) => ({
-          value: format,
-          label: t(`copies.formats.${format}`),
-        })),
-      ]}
-      onChange={onChange}
-    />
+    <View style={styles.choice}>
+      <Text style={styles.label}>{t("copies.format")}</Text>
+      <View style={styles.pills}>
+        {copyFormats.map((format) => (
+          <ChoicePill
+            key={format}
+            label={t(`copies.formats.${format}`)}
+            selected={format === value}
+            onPress={() => onChange(format === value ? null : format)}
+          />
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -148,6 +151,7 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     fields: { gap: 12 },
     choice: { gap: 8 },
+    pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     label: {
       fontSize: 13,
       lineHeight: 18,

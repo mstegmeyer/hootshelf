@@ -1,4 +1,3 @@
-import { formatPath, placesOutside } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -7,7 +6,6 @@ import { listLocations } from "../../data/locations.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { callServer } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
-import { ChoiceRow } from "../shell/choice-row.tsx";
 import { Field, PrimaryButton, TextButton } from "../shell/form-controls.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
@@ -17,6 +15,7 @@ import {
   cancelLocationRequest,
   completeLocationRequest,
 } from "./location-handover.ts";
+import { LocationRow } from "./location-row.tsx";
 
 /**
  * "Add a location" (choosing where it goes unless a fixed `parentId` is given);
@@ -42,9 +41,6 @@ export function LocationSheet() {
   useEffect(() => {
     return () => cancelLocationRequest(request);
   }, [request]);
-
-  // A place cannot be moved into itself or anything inside it.
-  const targets = placesOutside(locations, id);
 
   const close = useCloseWhileOpen();
   const save = useMutation({
@@ -110,17 +106,13 @@ export function LocationSheet() {
         autoFocus={!id}
       />
       {!parentId && (
-        <ChoiceRow
+        <LocationRow
           label={t("inside")}
+          noneLabel={id ? t("topLevel") : t("nowhere")}
           value={inside}
-          choices={[
-            { value: null, label: id ? t("topLevel") : t("nowhere") },
-            ...targets.map((other) => ({
-              value: other.id,
-              label: formatPath(other.path),
-            })),
-          ]}
           onChange={setInside}
+          // A place cannot be moved into itself or anything inside it.
+          exclude={id}
         />
       )}
     </SheetContent>

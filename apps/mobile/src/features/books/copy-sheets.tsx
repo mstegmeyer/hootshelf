@@ -64,6 +64,7 @@ export function AddCopySheet() {
       <LocationRow
         label={t("copies.location")}
         noneLabel={t("copies.noLocation")}
+        allowNew
         value={locationId}
         onChange={setLocationId}
       />
@@ -127,6 +128,7 @@ export function MoveCopySheet() {
       <LocationRow
         label={t("copies.location")}
         noneLabel={t("copies.noLocation")}
+        allowNew
         value={locationId}
         onChange={setLocationId}
       />
