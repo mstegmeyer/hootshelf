@@ -67,6 +67,10 @@ describe("filling a pattern", () => {
     ["{title}", { ...dune, title: "Either/Or" }, ["Either_Or"]],
     ["{title}", { ...dune, title: "{series}" }, ["{series}"]],
     ["{title}", { ...dune, title: "..." }, ["_"]],
+    ["{Vol. number - }{title}", dune, ["Vol. 02 - Dune Messiah"]],
+    ["{Band number - }{title}", plague, ["The White Plague"]],
+    ["{numbers: number} {title}", dune, ["numbers_ 02 Dune Messiah"]],
+    ["{track - title}", dune, ["track - Dune Messiah"]],
   ])("fills %s", (pattern, book, parts) =>
     expect(fileParts(pattern, book)).toEqual(parts),
   );
@@ -111,6 +115,25 @@ describe("checking a pattern", () => {
       { code: "unknownWord", part: "{ - }", suggestion: null },
     ],
     ["ebook", "{number_}{title}", null],
+    ["ebook", "{Vol. number}{title}", null],
+    ["ebook", "{Band number}{title}", null],
+    ["ebook", "{numbers: number}{title}", null],
+    ["ebook", "{track - title}", null],
+    [
+      "ebook",
+      "{ - autor}{title}",
+      { code: "unknownWord", part: "{ - autor}", suggestion: "{author}" },
+    ],
+    [
+      "ebook",
+      "{Vol. autor}{title}",
+      { code: "unknownWord", part: "{Vol. autor}", suggestion: "{author}" },
+    ],
+    [
+      "ebook",
+      "{title year/}",
+      { code: "slashInBraces", part: "{title year/}" },
+    ],
     ["ebook", "{title year}", { code: "severalWords", part: "{title year}" }],
     ["ebook", "{series/}{title}", { code: "slashInBraces", part: "{series/}" }],
     [

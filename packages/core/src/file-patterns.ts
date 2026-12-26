@@ -65,29 +65,36 @@ export type PatternProblem =
   | { code: "severalWords" | "slashInBraces"; part: string }
   | { code: "unknownWord"; part: string; suggestion: string | null };
 
-function suggestionFor(typed: string, words: readonly PatternWord[]) {
-  const max = typed.length <= 4 ? 1 : 2;
+/** The known word closest to any of the typed ones. */
+function suggestionFor(typed: string[], words: readonly PatternWord[]) {
   let best: PatternWord | null = null;
-  let bestDistance = max + 1;
-  for (const candidate of words) {
-    const distance = editDistance(typed.toLowerCase(), candidate, max);
-    if (distance < bestDistance) {
-      best = candidate;
-      bestDistance = distance;
+  let bestDistance = Infinity;
+  for (const text of typed) {
+    const max = text.length <= 4 ? 1 : 2;
+    for (const candidate of words) {
+      const distance = editDistance(text.toLowerCase(), candidate, max);
+      if (distance <= max && distance < bestDistance) {
+        best = candidate;
+        bestDistance = distance;
+      }
     }
   }
   return best && `{${best}}`;
 }
 
+/** A pair of braces holds one of the kind's words; all else in it is text. */
 function checkBraces(
   part: string,
   words: readonly PatternWord[],
 ): PatternProblem | null {
   if (part.includes("/")) return { code: "slashInBraces", part };
-  const [typed, ...more] = wordsIn(part);
+  const typed = wordsIn(part);
+  const [known, ...more] = typed.filter((w) =>
+    (words as readonly string[]).includes(w),
+  );
   if (more.length > 0) return { code: "severalWords", part };
-  if (typed && (words as readonly string[]).includes(typed)) return null;
-  const suggestion = typed ? suggestionFor(typed, words) : null;
+  if (known) return null;
+  const suggestion = suggestionFor(typed, words);
   return { code: "unknownWord", part, suggestion };
 }
 
@@ -153,9 +160,10 @@ function valuesOf(book: BookNames): Values {
 function fill(part: string, values: Values) {
   // One pass over the pattern, so that braces in a value stay as they are.
   const text = part.replace(braces, (_, inside: string) => {
-    const [name = ""] = wordsIn(inside);
+    const name = wordsIn(inside).find((w) => Object.hasOwn(values, w));
     const value = values[name as PatternWord];
-    return value ? inside.replace(name, () => value) : "";
+    if (!value) return "";
+    return inside.replace(word, (run) => (run === name ? value : run));
   });
   return text.trim() === "" ? null : safeName(text);
 }
