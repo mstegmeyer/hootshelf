@@ -2,6 +2,7 @@ import { chapterAt, clock, sleepMinutesLeft, todayIso } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
+  Captions,
   ChevronDown,
   Moon,
   Pause,
@@ -12,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Popover, Slider } from "radix-ui";
-import { useEffect, useState } from "react";
+import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
@@ -25,6 +26,7 @@ import { myReadingQuery } from "../reading/queries";
 import { StartBar } from "../reading/start-bar";
 import { LineSearchDialog } from "../transcripts/line-search-dialog";
 import { transcriptQuery } from "../transcripts/queries";
+import { ReadAlong } from "../transcripts/read-along";
 import { ChapterList, useChapterName } from "./chapter-list";
 import { usePlayer, usePlayerSettings, usePlayerTime } from "./player";
 import { MarkButton, type PlayerMarks, usePlayerMarks } from "./player-marks";
@@ -297,13 +299,13 @@ function CloseButton({ withText = false }: { withText?: boolean }) {
   );
 }
 
-function useHasTranscript() {
+function useTranscript() {
   const { playing } = usePlayer();
   const { data } = useQuery({
     ...transcriptQuery(playing?.fileId ?? ""),
     enabled: playing !== null,
   });
-  return Boolean(data?.transcript);
+  return data?.transcript ?? null;
 }
 
 /** Only for an audiobook with a transcript. */
@@ -311,8 +313,8 @@ function LineSearchButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const { t } = useTranslation("transcripts");
   const { playing } = usePlayer();
   const [open, setOpen] = useState(false);
-  const hasTranscript = useHasTranscript();
-  if (!playing || !hasTranscript) return null;
+  const transcript = useTranscript();
+  if (!playing || !transcript) return null;
   return (
     <>
       <Button
@@ -384,13 +386,60 @@ function BackToPlace({ className }: { className?: string }) {
   );
 }
 
-function DesktopBar({ marks }: { marks: PlayerMarks }) {
-  const { t } = useTranslation("audiobooks");
-  const now = useNow();
-  const hasTranscript = useHasTranscript();
-  if (!now) return null;
-  const { book } = now;
+/** The text above the computer's controls. */
+function ReadAlongPanel({
+  id,
+  title,
+  onClose,
+  ...transcript
+}: {
+  id: string;
+  title: string;
+  onClose: (byKeyboard: boolean) => void;
+} & Omit<ComponentProps<typeof ReadAlong>, "className">) {
+  const { t } = useTranslation("transcripts");
   return (
+    <section
+      id={id}
+      aria-label={t("readAlong.action")}
+      data-read-along
+      onKeyDown={(event) => event.key === "Escape" && onClose(true)}
+      className="hidden h-read-along border-border border-b px-3 pt-2 md:block"
+    >
+      <div className="mx-auto flex h-full max-w-[720px] flex-col">
+        <div className="flex items-center justify-between gap-3 pl-[15px]">
+          <h2 className="truncate font-semibold font-serif text-[17px]">
+            {title}
+          </h2>
+          <button
+            type="button"
+            aria-label={t("readAlong.close")}
+            onClick={(event) => onClose(event.detail === 0)}
+            className={iconButton}
+          >
+            <X aria-hidden size={20} />
+          </button>
+        </div>
+        <ReadAlong {...transcript} className="flex-1" />
+      </div>
+    </section>
+  );
+}
+
+function DesktopBar({ marks }: { marks: PlayerMarks }) {
+  const { t } = useTranslation(["audiobooks", "transcripts"]);
+  const { playing } = usePlayer();
+  const now = useNow();
+  const transcript = useTranscript();
+  /** The transcript that is open, by its age: one made later does not open by itself. */
+  const [openTranscript, setOpenTranscript] = useState<number | null>(null);
+  const readButton = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  if (!now || !playing) return null;
+  const { book } = now;
+  const isReading =
+    transcript !== null && openTranscript === transcript.createdAt;
+  const bar = (
     <div className="hidden flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3 md:flex">
       <Link
         to="/books/$bookId"
@@ -402,9 +451,9 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
       </Link>
       <div
         className={cn(
-          "flex min-w-40 flex-1 flex-col xl:flex-none",
-          // The search button takes its room from the title, not the scrubber.
-          hasTranscript ? "xl:w-40 2xl:w-56" : "xl:w-56",
+          "flex flex-1 flex-col xl:flex-none",
+          // The transcript's buttons take their room from the title, not the scrubber.
+          transcript ? "min-w-32 xl:w-40 2xl:w-56" : "min-w-40 xl:w-56",
         )}
       >
         <span className="truncate font-semibold text-sm">{book.title}</span>
@@ -421,22 +470,70 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
         <Status className="justify-center" />
         <BackToPlace className="justify-center" />
       </div>
-      <MarkButton marks={marks} />
-      <SpeedMenu />
-      <SleepMenu />
-      <ChapterList marks={marks} />
-      <LineSearchButton iconOnly />
-      <CloseButton />
+      {/* With the transcript's two buttons the row is full. */}
+      <div
+        className={transcript ? "flex shrink-0 items-center gap-1" : "contents"}
+      >
+        <MarkButton marks={marks} />
+        <SpeedMenu />
+        <SleepMenu />
+        <ChapterList marks={marks} />
+        {transcript && (
+          <Button
+            ref={readButton}
+            variant="ghost"
+            aria-label={t("transcripts:readAlong.action")}
+            title={t("transcripts:readAlong.action")}
+            aria-expanded={isReading}
+            aria-controls={isReading ? panelId : undefined}
+            onClick={() =>
+              setOpenTranscript(isReading ? null : transcript.createdAt)
+            }
+            className="gap-1.5 px-2.5 aria-expanded:bg-accent-tint"
+          >
+            <Captions aria-hidden size={18} />
+            <span className="hidden 2xl:inline">
+              {t("transcripts:readAlong.action")}
+            </span>
+          </Button>
+        )}
+        <LineSearchButton iconOnly />
+        <CloseButton />
+      </div>
     </div>
+  );
+  return (
+    <>
+      {isReading && (
+        <ReadAlongPanel
+          id={panelId}
+          title={`${book.title} · ${now.name}`}
+          fileId={playing.fileId}
+          createdAt={transcript.createdAt}
+          inBrowser={transcript.inBrowser}
+          onClose={(byKeyboard) => {
+            setOpenTranscript(null);
+            // After a click, Space would open the text again instead of pausing.
+            if (byKeyboard) readButton.current?.focus();
+          }}
+        />
+      )}
+      {bar}
+    </>
   );
 }
 
 function CompactBar({ marks }: { marks: PlayerMarks }) {
-  const { t } = useTranslation(["audiobooks", "common"]);
+  const { t } = useTranslation(["audiobooks", "common", "transcripts"]);
+  const { playing } = usePlayer();
   const [expanded, setExpanded] = useState(false);
   const now = useNow();
-  if (!now) return null;
+  const transcript = useTranscript();
+  const [openTranscript, setOpenTranscript] = useState<number | null>(null);
+  if (!now || !playing) return null;
   const { book } = now;
+  const isReading =
+    transcript !== null && openTranscript === transcript.createdAt;
   return (
     <div className="flex flex-wrap items-center gap-3 px-3 py-2 md:hidden">
       <button
@@ -454,10 +551,28 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
       <PlayPause />
       {now.ended && <Status className="basis-full" />}
       <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent title={book.title} layout="sheet">
-          <div className="flex flex-col items-center gap-4">
+        <DialogContent
+          title={book.title}
+          layout="sheet"
+          className={isReading ? "h-dvh" : undefined}
+        >
+          <div
+            className={cn(
+              "flex flex-col items-center gap-4",
+              isReading && "grow",
+            )}
+          >
             <ListeningStartBar />
-            <Cover book={book} size="page" />
+            {isReading ? (
+              <ReadAlong
+                fileId={playing.fileId}
+                createdAt={transcript.createdAt}
+                inBrowser={transcript.inBrowser}
+                className="min-h-56 w-full shrink-0 grow basis-0"
+              />
+            ) : (
+              <Cover book={book} size="page" />
+            )}
             <p className="font-semibold text-base">{now.name}</p>
             <Scrubber marks={marks} className="w-full" />
             <Status />
@@ -470,6 +585,19 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
               <SleepMenu />
               <MarkButton marks={marks} />
               <ChapterList marks={marks} />
+              {transcript && (
+                <Button
+                  variant="ghost"
+                  aria-pressed={isReading}
+                  onClick={() =>
+                    setOpenTranscript(isReading ? null : transcript.createdAt)
+                  }
+                  className="gap-1.5 px-2.5 aria-pressed:bg-accent-tint"
+                >
+                  <Captions aria-hidden size={18} />
+                  {t("transcripts:readAlong.action")}
+                </Button>
+              )}
               <LineSearchButton />
             </div>
             <div className="flex w-full flex-wrap items-center justify-between gap-x-4">
@@ -518,8 +646,8 @@ export function PlayerBar() {
       className="fixed inset-x-0 bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] z-20 border-border border-t bg-surface md:bottom-0 md:left-[232px]"
     >
       <ListeningStartBar className="my-2 w-[calc(100%-1.5rem)]" />
-      <DesktopBar marks={marks} />
-      <CompactBar marks={marks} />
+      <DesktopBar key={`bar ${playing.fileId}`} marks={marks} />
+      <CompactBar key={`sheet ${playing.fileId}`} marks={marks} />
       <NoteDialog
         mark={marks.noted}
         onClose={() => marks.setNoted(null)}

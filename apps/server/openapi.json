@@ -3683,6 +3683,37 @@
         ],
         "type": "object"
       },
+      "TranscriptLines": {
+        "properties": {
+          "lines": {
+            "description": "In the order of their starts, in milliseconds on the whole book's timeline",
+            "items": {
+              "properties": {
+                "end": {
+                  "type": "integer"
+                },
+                "start": {
+                  "type": "integer"
+                },
+                "text": {
+                  "description": "Plain text",
+                  "type": "string"
+                }
+              },
+              "required": ["start", "end", "text"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "until": {
+            "description": "How far an unfinished transcript reaches, in milliseconds; null when it is complete",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": ["until", "lines"],
+        "type": "object"
+      },
       "TranscriptState": {
         "properties": {
           "createdAt": {
@@ -9071,6 +9102,83 @@
       }
     },
     "/api/v1/files/{fileId}/transcript/lines": {
+      "get": {
+        "description": "All its lines at once, about 1 MB for a long audiobook. 404 without a transcript; an e-book gives 400 `not_audiobook`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptLines"
+                }
+              }
+            },
+            "description": "The transcript's lines"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Read an audiobook's transcript",
+        "tags": ["Files"]
+      },
       "post": {
         "description": "For a transcript that is made bit by bit. The first piece starts at 0, each further one where the saved lines end, else 409 `transcript_moved_on`. A piece that ends at the audiobook's length completes the transcript. A piece or a line that does not fit the audiobook gives 400 `invalid_transcript`, a `createdAt` of audio that was replaced since 409 `audiobook_replaced`, and an e-book 400 `not_audiobook`.",
         "parameters": [

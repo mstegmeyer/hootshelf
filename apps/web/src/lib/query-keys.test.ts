@@ -128,7 +128,10 @@ describe("invalidations", () => {
       ],
       books: [queryKeys.books.detail("b1")],
       audiobooks: [queryKeys.audiobooks.detail("f1")],
-      files: [queryKeys.files.transcript("f1")],
+      files: [
+        queryKeys.files.transcript("f1"),
+        queryKeys.files.transcriptLines("f1", 1),
+      ],
       reading: [
         queryKeys.reading.book("b1"),
         queryKeys.reading.current(),

@@ -135,7 +135,7 @@ export async function importAudiobook(
   name: string,
   files: string[],
   extra: { attachTo?: string } = {},
-): Promise<SeededBook> {
+): Promise<SeededBook & { files: { id: string }[] }> {
   await placeInImport(audiobookDir, name, files);
   const id = await startUpload(page, { import: name });
   if (extra.attachTo) {

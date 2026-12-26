@@ -198,6 +198,11 @@ export {
   type StampedSettings,
   skipLengths,
 } from "./player-settings.ts";
+export {
+  type ChapterLines,
+  linesByChapter,
+  spokenLineAt,
+} from "./read-along.ts";
 export { startsNewReadThrough } from "./read-through.ts";
 export {
   dateSteps,

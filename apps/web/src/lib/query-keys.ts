@@ -45,6 +45,9 @@ export const queryKeys = {
     all: ["files"] as const,
     info: (fileId: string) => ["files", "info", fileId] as const,
     transcript: (fileId: string) => ["files", "transcript", fileId] as const,
+    /** `createdAt` is the transcript's: another one has other lines. */
+    transcriptLines: (fileId: string, createdAt: number) =>
+      ["files", "transcript", fileId, "lines", createdAt] as const,
   },
 
   marks: {

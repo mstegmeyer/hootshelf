@@ -59,8 +59,9 @@ is not added. "Check again" lists what is left.
 
 ## Finding a line
 
-With a transcript of an audiobook you can search for a line you remember and
-play from there. On the book's page, open the audiobook's "…" menu and choose
+With a transcript of an audiobook you can search for a line you remember, play
+from there, and [read along](Listening.md#read-along) while you listen. On the
+book's page, open the audiobook's "…" menu and choose
 **Transcript…**. There you can have your browser
 [write one](#transcribing-in-the-browser) or upload a WebVTT file (.vtt).
 Everyone in the household can add, search and remove it. Lines are then found in the

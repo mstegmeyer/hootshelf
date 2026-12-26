@@ -2,7 +2,7 @@ const transcripts = {
   menu: "Transcript…",
   title: "Transcript",
   intro:
-    "With a transcript you can search this audiobook for a line and play from there.",
+    "With a transcript you can search this audiobook for a line, play from there, and read along while you listen.",
   format:
     "Upload a WebVTT file (.vtt), as whisper.cpp and most tools write it: one for the whole audiobook, or one for each of its files.",
   upload: "Upload a transcript",
@@ -15,7 +15,7 @@ const transcripts = {
   remove: "Remove",
   removeTitle: "Remove the transcript?",
   removeText:
-    "Nobody can search this audiobook for a line any more. The audiobook stays.",
+    "Nobody can search this audiobook for a line or read along any more. The audiobook stays.",
   chosen: "Is this right?",
   wholeBook: "Whole audiobook",
   lines_one: "{{formatted}} line",
@@ -52,6 +52,14 @@ const transcripts = {
   typeMore: "Type at least three letters.",
   tooMany: "These are the first {{formatted}}. Add a word to see fewer.",
   playFrom: "Play from {{time}}",
+  readAlong: {
+    action: "Read along",
+    close: "Close the text",
+    note: "A computer wrote this text. It can contain mistakes.",
+    noteUploaded: "This text can contain mistakes.",
+    back: "Back to the current line",
+    end: "Transcribed up to here",
+  },
   transcribe: {
     action: "Transcribe in this browser",
     continue: "Continue ({{done}} of {{total}} done)",

@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { compress } from "hono/compress";
 import { limitBody } from "../../api/body-limit.ts";
 import { ApiError } from "../../api/errors.ts";
 import { binary, errors, fileErrors, json } from "../../api/openapi.ts";
@@ -12,6 +13,7 @@ import {
   deleteTranscript,
   searchTranscripts,
   transcriptDownload,
+  transcriptLines,
   transcriptState,
   uploadTranscript,
 } from "./service.ts";
@@ -58,6 +60,27 @@ const TranscriptState = z
       .nullable(),
   })
   .openapi("TranscriptState");
+
+const TranscriptLines = z
+  .object({
+    until: z.number().int().nullable().openapi({
+      description:
+        "How far an unfinished transcript reaches, in milliseconds; null when it is complete",
+    }),
+    lines: z
+      .array(
+        z.object({
+          start: z.number().int(),
+          end: z.number().int(),
+          text: z.string().openapi({ description: "Plain text" }),
+        }),
+      )
+      .openapi({
+        description:
+          "In the order of their starts, in milliseconds on the whole book's timeline",
+      }),
+  })
+  .openapi("TranscriptLines");
 
 const FileParams = z.object({ fileId: z.string() });
 
@@ -122,6 +145,23 @@ export const transcriptsRoutes = createRouter()
         ),
         200,
       ),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/{fileId}/transcript/lines",
+      tags: ["Files"],
+      summary: "Read an audiobook's transcript",
+      description:
+        "All its lines at once, about 1 MB for a long audiobook. 404 without a transcript; an e-book gives 400 `not_audiobook`.",
+      middleware: [compress({ encoding: "gzip" })] as const,
+      request: { params: FileParams },
+      responses: {
+        200: json(TranscriptLines, "The transcript's lines"),
+        ...errors,
+      },
+    }),
+    (c) => c.json(transcriptLines(c.var.db, c.req.valid("param").fileId), 200),
   )
   .openapi(
     createRoute({

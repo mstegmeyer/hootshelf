@@ -123,6 +123,7 @@ function Shell() {
             : startOffered
               ? "pb-72 md:pb-56"
               : "pb-44 md:pb-28",
+          "md:in-[body:has([data-read-along])]:mb-read-along",
         )}
       >
         <TranscriberLine />
@@ -143,6 +144,7 @@ function Shell() {
             : startOffered
               ? "bottom-[calc(223px+max(env(safe-area-inset-bottom),8px))] md:bottom-[182px]"
               : "bottom-[calc(113px+max(env(safe-area-inset-bottom),8px))] md:bottom-[72px]",
+          "md:in-[body:has([data-read-along])]:mb-read-along",
           "max-md:in-[body:has([role=dialog])]:top-[env(safe-area-inset-top)] max-md:in-[body:has([role=dialog])]:bottom-auto",
         )}
       />

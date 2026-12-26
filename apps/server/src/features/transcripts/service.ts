@@ -221,19 +221,30 @@ export function appendTranscript(
   });
 }
 
-/** The whole book's transcript as one WebVTT file, and the book's title. */
-export function transcriptDownload(db: Db, fileId: string) {
-  const { bookId } = findAudiobook(db, fileId);
+/** A transcript's lines in the order of time, and where an unfinished one ends. */
+export function transcriptLines(db: Db, fileId: string) {
+  findAudiobook(db, fileId);
   const found = findTranscript(db, fileId);
   if (!found) {
     throw new ApiError(404, "not_found", "The audiobook has no transcript");
   }
   const lines = db
-    .select()
+    .select({
+      start: transcriptLine.start,
+      end: transcriptLine.end,
+      text: transcriptLine.text,
+    })
     .from(transcriptLine)
     .where(between(transcriptLine.id, ...linesOf(found.id)))
     .orderBy(asc(transcriptLine.id))
     .all();
+  return { until: found.until, lines };
+}
+
+/** The whole book's transcript as one WebVTT file, and the book's title. */
+export function transcriptDownload(db: Db, fileId: string) {
+  const { bookId } = findAudiobook(db, fileId);
+  const { lines } = transcriptLines(db, fileId);
   const title = db
     .select({ title: book.title })
     .from(book)
