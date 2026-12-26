@@ -75,7 +75,9 @@ async function restoreAside(
   }
   await removeEmptyFolders(root, aside.path);
   if (isOnDisk(stored)) {
-    throw new Error(`${aside.from} has other files of the same names`);
+    throw new Error(
+      `${aside.from} has other files of the same names, and ours are kept in ${stored}`,
+    );
   }
 }
 
@@ -147,8 +149,13 @@ function storedSince(
   };
 }
 
-const isTaken = (path: string) =>
-  new Error(`${path} belongs to something else now`);
+const isTaken = (
+  root: string,
+  { path, from }: { path: string; from: string },
+) =>
+  new Error(
+    `${from} belongs to something else now, and what was there is kept as ${join(root, path)}`,
+  );
 
 /** Takes an audiobook's files back; without its aside, nothing has moved yet. */
 async function undoMoves(
@@ -169,7 +176,7 @@ async function undoMoves(
   if (!aside) return;
   // From here on, what has a new name may be an old file that had it before.
   setMeta(db, key, JSON.stringify({ ...entry, moves: [] }));
-  if (isStoredSince(aside.from)) throw isTaken(aside.from);
+  if (isStoredSince(aside.from)) throw isTaken(root, aside);
   await restoreAside(root, aside);
 }
 
@@ -241,7 +248,7 @@ export async function undo(
     (isStoredSince(aside.from) ||
       !(await takeBack(join(root, aside.path), join(root, aside.from))))
   ) {
-    throw isTaken(aside.from);
+    throw isTaken(root, aside);
   }
   for (const path of [target, aside?.path]) {
     if (path !== null && path !== undefined) {

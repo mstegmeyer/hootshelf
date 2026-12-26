@@ -1541,7 +1541,9 @@ describe("recovering at startup", () => {
         "Dune.pdf",
       ]);
       expect(pendingEntries(app.db)).toHaveLength(1);
-      expect(warn).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining(onDisk(`Unknown author/${aside}`)),
+      );
     });
 
     it("puts no file back over one that has its name now", async () => {

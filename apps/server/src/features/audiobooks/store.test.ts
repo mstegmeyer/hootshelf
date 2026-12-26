@@ -1973,7 +1973,9 @@ describe("recovering at startup", () => {
       "_import/2.mp3": "two",
     });
     expect(pendingEntries(app.db)).toHaveLength(1);
-    expect(warn).toHaveBeenCalledOnce();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(app.audioPath(aside)),
+    );
 
     rmSync(app.audioPath("A/Book/notes.txt"));
     await recoverReplacements(app.db, app.paths);
