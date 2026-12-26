@@ -390,6 +390,7 @@ export function createPlayer({
         goTo(index, offset, true);
       } else if (time.get() >= line.duration) {
         pausedAt = null;
+        heardTo = null;
         setTime(0);
         goTo(0, 0, true);
       } else {
