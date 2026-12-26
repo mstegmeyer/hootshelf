@@ -18,6 +18,7 @@ import {
   setReadingStatus,
   setReview,
 } from "../../data/queue.ts";
+import type { ReadingStatus } from "../../data/queue-types.ts";
 import {
   getMyReading,
   householdReading,
@@ -32,18 +33,19 @@ import { StatusLine } from "../books/status-line.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
-import { showActionMenu } from "../shell/action-menu";
 import { Chevron } from "../shell/chevron.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
+import { usePickSheet } from "../shell/use-pick-sheet.ts";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BuyLink } from "./buy-link.tsx";
 import { useReadingRefusal } from "./refusal.ts";
 import { StarPicker, Stars } from "./stars.tsx";
+import { statusIcons } from "./status-icons.ts";
 import { useFinish } from "./use-finish.ts";
 
 type CurrentReading = NonNullable<MyReading["current"]>;
@@ -57,18 +59,8 @@ export function ProgressBar({ value }: { value: number }) {
   );
 }
 
-const statuses = ["want", "reading", "read", "abandoned"] as const;
-type Status = (typeof statuses)[number];
-
-const statusIcons = {
-  want: "bookmark",
-  reading: "book",
-  read: "checkmark.circle",
-  abandoned: "stop.circle",
-} as const;
-
 /**
- * The "Reading" card of the book page: the status, chosen from a menu, and
+ * The "Reading" card of the book page: the status, chosen on a sheet, and
  * what goes with it. `onLeave` is called when clearing the status took the
  * book out of the library.
  */
@@ -83,13 +75,14 @@ export function YourReading({
   onLeave: () => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["reading", "common", "sync", "reader"]);
+  const { t } = useTranslation("reading");
   const refusalMessage = useReadingRefusal();
   const errorMessage = useErrorMessage();
   const reachable = useServerReachable();
   const userId = useSession().user?.id ?? "";
   const data = useLocalData((db) => getMyReading(db, userId, book.id));
   const waiting = useWaitingIds();
+  const pick = usePickSheet();
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
   const finish = useFinish({ onLeave });
   const clear = useMutation({
@@ -107,7 +100,7 @@ export function YourReading({
   if (!data) return null;
   const { current } = data;
 
-  const choose = (status: Status) => {
+  const choose = (status: ReadingStatus) => {
     if (status === current?.status) return;
     if (status === "read") {
       setRefusal(finish(book, current && { status: current.status }));
@@ -121,47 +114,24 @@ export function YourReading({
     );
   };
 
-  const openMenu = () =>
-    showActionMenu({
+  const openStatuses = () =>
+    pick({
+      kind: "status",
       title: t("book.status"),
-      message: current && !reachable ? t("sync:needsServer") : undefined,
-      cancel: t("common:form.cancel"),
-      actions: [
-        ...statuses.map((status) => ({
-          label:
-            status === "reading" && current?.status === "read"
-              ? t("reader:readAgain")
-              : t(`statuses.${status}`),
-          checked: status === current?.status,
-          disabled: status === "abandoned" && current?.status === "read",
-          onPress: () => choose(status),
-        })),
-        ...(current?.status === "read"
-          ? [
-              {
-                label: t("book.notFinished"),
-                separated: true,
-                onPress: () => notFinished(current),
-              },
-            ]
-          : []),
-        ...(current
-          ? [
-              {
-                label: t("book.clear"),
-                separated: current.status !== "read",
-                disabled: !reachable || clear.isPending,
-                onPress: () => clearStatus(current),
-              },
-            ]
-          : []),
-      ],
+      value: current?.status,
+      clearing: clear.isPending,
+      onPick: (choice) => {
+        if (choice !== "clear" && choice !== "notFinished") choose(choice);
+        else if (!current) return;
+        else if (choice === "clear") clearStatus(current);
+        else notFinished(current);
+      },
     });
 
   return (
     <Section title={t("book.title")}>
       <View style={styles.card}>
-        <StatusRow status={current?.status} onPress={openMenu} />
+        <StatusRow status={current?.status} onPress={openStatuses} />
         {current && (
           <View style={styles.body}>
             <StatusBody
@@ -191,7 +161,7 @@ function StatusRow({
   status,
   onPress,
 }: {
-  status: Status | undefined;
+  status: ReadingStatus | undefined;
   onPress: () => void;
 }) {
   const colors = useColors();

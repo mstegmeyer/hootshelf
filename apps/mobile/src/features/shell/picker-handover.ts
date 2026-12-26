@@ -1,7 +1,13 @@
+import type { TreePlace } from "@hootshelf/core";
+import type { ReadingStatus } from "../../data/queue-types.ts";
+
+/** A reading status, or what takes the current one back. */
+export type StatusChoice = ReadingStatus | "notFinished" | "clear";
+
 /** A known person, or the name of a new one, as the queue takes it. */
 export type PersonChoice = { id: string } | { name: string };
 
-/** What the `/pick` sheet is asked for, and where its answer goes. */
+/** What a picker's sheet is asked for, and where its answer goes. */
 export type PickRequest = { title: string } & (
   | {
       kind: "place";
@@ -30,6 +36,19 @@ export type PickRequest = { title: string } & (
       kind: "person";
       chosenId: string | undefined;
       onPick: (person: PersonChoice) => void;
+    }
+  | {
+      kind: "status";
+      value: ReadingStatus | undefined;
+      /** The status is being cleared already. */
+      clearing: boolean;
+      onPick: (choice: StatusChoice) => void;
+    }
+  | {
+      kind: "shelf";
+      subtitle: string;
+      places: readonly TreePlace[];
+      onPick: (id: string) => void;
     }
 );
 

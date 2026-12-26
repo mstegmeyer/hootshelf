@@ -4,7 +4,7 @@ import {
   useFocusEffect,
   useLocalSearchParams,
 } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, FlatList, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,11 +23,11 @@ import { keepToAdd } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { showActionMenu } from "../shell/action-menu";
 import { readableColumn } from "../shell/layout.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
+import { usePickSheet } from "../shell/use-pick-sheet.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds } from "../sync/waiting-mark.tsx";
@@ -47,9 +47,16 @@ export function ShelfCheckScreen() {
   const [finished, setFinished] = useState<OpenCheck>();
   const [opened, setOpened] = useState<CheckRow[]>(() => check?.rows ?? []);
   const [movedTogether, setMovedTogether] = useState<string[]>([]);
+  const askingWhere = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
+      // Back from the question where a book stands, which is no new opening:
+      // the rows stay where they are, and "Undo all" stays on offer.
+      if (askingWhere.current) {
+        askingWhere.current = false;
+        return;
+      }
       setOpened(getCheck(localDb, id)?.rows ?? []);
       setMovedTogether([]);
     }, [id]),
@@ -71,6 +78,9 @@ export function ShelfCheckScreen() {
       opened={opened}
       movedTogether={movedTogether}
       onMovedTogether={setMovedTogether}
+      onAskWhere={() => {
+        askingWhere.current = true;
+      }}
       onFinish={() => {
         setFinished(shown);
         finishCheck(localDb, id);
@@ -86,6 +96,7 @@ function CheckList({
   opened,
   movedTogether,
   onMovedTogether,
+  onAskWhere,
   onFinish,
 }: {
   id: string;
@@ -95,10 +106,13 @@ function CheckList({
   /** The copies "Move all here" moved, taken back together too. */
   movedTogether: string[];
   onMovedTogether: (copyIds: string[]) => void;
+  /** Called before the sheet with the places covers the list. */
+  onAskWhere: () => void;
   onFinish: () => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["shelf-check", "locations", "common"]);
+  const { t } = useTranslation(["shelf-check", "common"]);
+  const pick = usePickSheet();
   const insets = useSafeAreaInsets();
   const reachable = useServerReachable();
   const waiting = useWaitingIds().copies;
@@ -120,22 +134,15 @@ function CheckList({
 
   const askWhere = (
     title: string,
-    message: string,
+    subtitle: string,
     onPlace: (locationId: string) => void,
   ) => {
     if (scope.length === 1) {
       onPlace(id);
       return;
     }
-    showActionMenu({
-      title,
-      message,
-      cancel: t("common:form.cancel"),
-      actions: scope.map((place) => ({
-        label: placeName(place.id),
-        onPress: () => onPlace(place.id),
-      })),
-    });
+    onAskWhere();
+    pick({ kind: "shelf", title, subtitle, places: scope, onPick: onPlace });
   };
   const move = (copyIds: string[], locationId: string | null) =>
     saveChange((db, actor) =>

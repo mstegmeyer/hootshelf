@@ -13,15 +13,20 @@ export function PlaceTree({
   places,
   value,
   search,
+  unfolded = false,
   onChoose,
 }: {
   places: readonly (TreePlace & { detail?: string })[];
   value: string | null | undefined;
   search: string;
+  /** Whether everything is open at first, not only the way to the chosen one. */
+  unfolded?: boolean;
   onChoose: (id: string) => void;
 }) {
   const { t } = useTranslation("locations");
-  const [open, setOpen] = useState(() => openAtFirst(places, value));
+  const [open, setOpen] = useState(() =>
+    unfolded ? new Set(places.map(({ id }) => id)) : openAtFirst(places, value),
+  );
   const toggle = (id: string) => {
     const next = new Set(open);
     if (!next.delete(id)) next.add(id);

@@ -2,14 +2,17 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { type Format, FormatSymbol } from "../books/format-symbol.tsx";
-import { PlatformSymbol } from "./symbol.tsx";
+import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 
 /** One choice in a list, such as a genre or a filter's value. */
 export function ListRow({
   label,
   detail,
   format,
+  icon,
   selected = false,
+  disabled = false,
+  danger = false,
   role = "radio",
   depth = 0,
   strong = false,
@@ -22,7 +25,11 @@ export function ListRow({
   /** Its number of books; without one the chosen row has a check mark. */
   detail?: string;
   format?: Format;
+  icon?: SymbolName;
   selected?: boolean;
+  disabled?: boolean;
+  /** For a "button" that takes something away. */
+  danger?: boolean;
   /** "button" for a row that is not one of the choices. */
   role?: "radio" | "button";
   /** How many places it is inside of, each drawn as a guide line. */
@@ -41,8 +48,9 @@ export function ListRow({
       <Pressable
         accessibilityRole={role}
         accessibilityState={
-          role === "radio" ? { checked: selected } : undefined
+          role === "radio" ? { checked: selected, disabled } : { disabled }
         }
+        disabled={disabled}
         accessibilityLabel={label}
         accessibilityValue={{ text: detail }}
         onPress={onPress}
@@ -60,12 +68,27 @@ export function ListRow({
               color={selected ? colors.accent : colors.ink}
             />
           )}
+          {icon && (
+            <PlatformSymbol
+              name={icon}
+              size={20}
+              color={
+                disabled
+                  ? colors.control
+                  : selected
+                    ? colors.accent
+                    : colors.inkMuted
+              }
+            />
+          )}
           <Text
             style={[
               styles.label,
               strong && styles.strong,
               muted && styles.muted,
               selected && styles.selected,
+              danger && styles.danger,
+              disabled && styles.disabled,
             ]}
           >
             {label}
@@ -126,6 +149,8 @@ const themedStyles = themed((colors) =>
     strong: { fontWeight: "700" },
     muted: { color: colors.inkMuted },
     selected: { fontWeight: "600", color: colors.accent },
+    danger: { color: colors.danger },
+    disabled: { color: colors.control },
     noneFound: { paddingVertical: 16, fontSize: 16, color: colors.inkMuted },
     detail: { flexShrink: 1, fontSize: 16, color: colors.inkMuted },
   }),
