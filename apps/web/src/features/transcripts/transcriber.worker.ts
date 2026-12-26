@@ -24,9 +24,15 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
 };
 
 async function transcribe({ language, from, tracks }: ToWorker) {
+  let told = 0;
   const hear = await loadSpeechModel({
     language,
-    onProgress: (loaded, total) => send({ type: "loading", loaded, total }),
+    onProgress: (loaded, total) => {
+      // The download comes in tens of thousands of parts.
+      if (loaded < total && loaded - told < total / 200) return;
+      told = loaded;
+      send({ type: "loading", loaded, total });
+    },
   });
   const book = {
     duration: tracks.reduce((sum, track) => sum + track.duration, 0),
@@ -47,19 +53,19 @@ async function transcribe({ language, from, tracks }: ToWorker) {
         from: track.position === first.index ? first.offset : 0,
         onProgress: (position) =>
           send({ type: "progress", position: inBook(position) }),
-        onPiece: ({ from, to, lines }) =>
-          send({
-            type: "piece",
-            piece: {
-              from: inBook(from),
-              to: inBook(to ?? track.duration),
-              lines: lines.map(({ start, end, text }) => ({
-                start: inBook(start),
-                end: inBook(end),
-                text,
-              })),
-            },
-          }),
+        onPiece: ({ from, to, lines }) => {
+          const piece = {
+            from: inBook(from),
+            to: inBook(to ?? track.duration),
+            lines: lines.map(({ start, end, text }) => ({
+              start: inBook(start),
+              end: inBook(end),
+              text,
+            })),
+          };
+          // Nothing is left of what lies wholly past the track's duration.
+          if (piece.to > piece.from) send({ type: "piece", piece });
+        },
       });
     } finally {
       audio.close();

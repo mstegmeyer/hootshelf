@@ -15,11 +15,22 @@ const prerollSeconds = 2;
 /** Thrown when the browser cannot decode the file. */
 export class UnreadableAudio extends Error {}
 
+// What throws is tried again, so a proxy's answer for a server that restarts
+// does not end the transcript.
+const fetchAudio: typeof fetch = async (...request) => {
+  const response = await fetch(...request);
+  if ([502, 503, 504].includes(response.status)) {
+    throw new Error(`The server is away: ${response.status}`);
+  }
+  return response;
+};
+
 /** Reads from the server in pieces; holds the last 60 seconds, never the track. */
 export async function openTrack(
   url: string,
 ): Promise<TrackAudio & { close(): void }> {
-  const input = new Input({ formats: ALL_FORMATS, source: new UrlSource(url) });
+  const source = new UrlSource(url, { fetchFn: fetchAudio });
+  const input = new Input({ formats: ALL_FORMATS, source });
   try {
     const track = await decodableTrack(input);
     return {
