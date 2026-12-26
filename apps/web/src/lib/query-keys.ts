@@ -22,6 +22,7 @@ export const queryKeys = {
     languages: () => ["library", "languages"] as const,
     lendable: (query: string) => ["library", "lendable", query] as const,
     suggestions: (query: string) => ["library", "suggestions", query] as const,
+    lines: (search: object) => ["library", "lines", search] as const,
   },
 
   books: {

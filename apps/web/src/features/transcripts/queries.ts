@@ -1,4 +1,6 @@
+import { lineQuery } from "@hootshelf/core";
 import {
+  keepPreviousData,
   queryOptions,
   useMutation,
   useQueryClient,
@@ -7,6 +9,38 @@ import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { invalidate, queryKeys } from "../../lib/query-keys";
+import { apiFilters, type LibraryFilters } from "../library/search";
+
+/** Where lines are looked for: one audiobook, or the books the filters leave. */
+export type LineScope = { fileId?: string; filters?: LibraryFilters };
+
+/** The search's parameters. The Library's own words and order play no part. */
+export function lineParams(
+  q: string,
+  limit: number,
+  { fileId, filters = {} }: LineScope,
+) {
+  const { q: _q, sort: _sort, ...rest } = filters;
+  return {
+    ...apiFilters(rest),
+    fileId,
+    q: q.trim(),
+    limit: String(limit),
+  };
+}
+
+export const linesQuery = (q: string, limit: number, scope: LineScope) => {
+  const query = lineParams(q, limit, scope);
+  return queryOptions({
+    queryKey: queryKeys.library.lines(query),
+    queryFn: ({ signal }) =>
+      unwrap(api.transcripts.search.$get({ query }, { init: { signal } })),
+    enabled: lineQuery(q) !== null,
+    placeholderData: keepPreviousData,
+    // Searches wait in line, so one that ran out of time would hold up others again.
+    retry: false,
+  });
+};
 
 /** An audiobook's tracks and whether it has a transcript. */
 export const transcriptQuery = (fileId: string) =>

@@ -29,9 +29,12 @@ import {
 /** Shows, uploads and removes an audiobook's transcript. */
 export function TranscriptDialog({
   fileId,
+  closeFocus,
   onClose,
 }: {
   fileId: string;
+  /** What opened the dialog is a menu's item, which is gone by then. */
+  closeFocus: () => HTMLElement | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["transcripts", "common"]);
@@ -249,7 +252,7 @@ export function TranscriptDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent title={t("title")} layout="sheet">
+      <DialogContent title={t("title")} layout="sheet" closeFocus={closeFocus}>
         <input
           ref={input}
           type="file"

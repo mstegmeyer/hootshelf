@@ -92,6 +92,12 @@ export const filtersOf = ({
   ...filters
 }: LibrarySearch): LibraryFilters => filters;
 
+/** The filters under the names the API's book queries take them. */
+export const apiFilters = ({ location, ...filters }: LibraryFilters) => ({
+  ...filters,
+  locationId: location,
+});
+
 export const hasFilters = (filters: LibraryFilters) =>
   Object.values(filters).some((value) => value !== undefined);
 

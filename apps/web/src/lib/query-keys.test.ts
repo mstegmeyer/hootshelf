@@ -18,6 +18,7 @@ describe("queryKeys prefixes", () => {
         queryKeys.library.books({ q: "dune" }),
         queryKeys.library.summary(),
         queryKeys.library.lendable("dune"),
+        queryKeys.library.lines({ q: "dune", limit: "3" }),
       ],
     },
     {
@@ -123,6 +124,7 @@ describe("invalidations", () => {
         queryKeys.library.books({}),
         queryKeys.library.summary(),
         queryKeys.library.lendable("a"),
+        queryKeys.library.lines({ q: "a", limit: "3" }),
       ],
       books: [queryKeys.books.detail("b1")],
       audiobooks: [queryKeys.audiobooks.detail("f1")],

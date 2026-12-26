@@ -8,6 +8,7 @@ import {
   Play,
   RotateCcw,
   RotateCw,
+  TextSearch,
   X,
 } from "lucide-react";
 import { Popover, Slider } from "radix-ui";
@@ -22,6 +23,8 @@ import { NoteDialog } from "../marks/note-dialog";
 import { DateDialog } from "../reading/date-dialog";
 import { myReadingQuery } from "../reading/queries";
 import { StartBar } from "../reading/start-bar";
+import { LineSearchDialog } from "../transcripts/line-search-dialog";
+import { transcriptQuery } from "../transcripts/queries";
 import { ChapterList, useChapterName } from "./chapter-list";
 import { usePlayer, usePlayerSettings, usePlayerTime } from "./player";
 import { MarkButton, type PlayerMarks, usePlayerMarks } from "./player-marks";
@@ -294,6 +297,44 @@ function CloseButton({ withText = false }: { withText?: boolean }) {
   );
 }
 
+function useHasTranscript() {
+  const { playing } = usePlayer();
+  const { data } = useQuery({
+    ...transcriptQuery(playing?.fileId ?? ""),
+    enabled: playing !== null,
+  });
+  return Boolean(data?.transcript);
+}
+
+/** Only for an audiobook with a transcript. */
+function LineSearchButton({ iconOnly = false }: { iconOnly?: boolean }) {
+  const { t } = useTranslation("transcripts");
+  const { playing } = usePlayer();
+  const [open, setOpen] = useState(false);
+  const hasTranscript = useHasTranscript();
+  if (!playing || !hasTranscript) return null;
+  return (
+    <>
+      <Button
+        variant="ghost"
+        aria-label={iconOnly ? t("search") : undefined}
+        title={iconOnly ? t("search") : undefined}
+        onClick={() => setOpen(true)}
+        className="gap-1.5 px-2.5"
+      >
+        <TextSearch aria-hidden size={18} />
+        {!iconOnly && t("search")}
+      </Button>
+      {open && (
+        <LineSearchDialog
+          scope={{ fileId: playing.fileId }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 /** What the bar says instead of the scrubber when the audio cannot play or has ended. */
 function Status({ className }: { className?: string }) {
   const { t } = useTranslation("audiobooks");
@@ -346,6 +387,7 @@ function BackToPlace({ className }: { className?: string }) {
 function DesktopBar({ marks }: { marks: PlayerMarks }) {
   const { t } = useTranslation("audiobooks");
   const now = useNow();
+  const hasTranscript = useHasTranscript();
   if (!now) return null;
   const { book } = now;
   return (
@@ -358,7 +400,13 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
       >
         <Cover book={book} size="spine" />
       </Link>
-      <div className="flex min-w-40 flex-1 flex-col xl:w-56 xl:flex-none">
+      <div
+        className={cn(
+          "flex min-w-40 flex-1 flex-col xl:flex-none",
+          // The search button takes its room from the title, not the scrubber.
+          hasTranscript ? "xl:w-40 2xl:w-56" : "xl:w-56",
+        )}
+      >
         <span className="truncate font-semibold text-sm">{book.title}</span>
         <span className="truncate text-ink-muted text-xs">
           <span>{now.name}</span>
@@ -377,6 +425,7 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
       <SpeedMenu />
       <SleepMenu />
       <ChapterList marks={marks} />
+      <LineSearchButton iconOnly />
       <CloseButton />
     </div>
   );
@@ -416,11 +465,12 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
             <div className="relative flex items-center gap-4">
               <Skips />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <SpeedMenu />
               <SleepMenu />
               <MarkButton marks={marks} />
               <ChapterList marks={marks} />
+              <LineSearchButton />
             </div>
             <div className="flex w-full flex-wrap items-center justify-between gap-x-4">
               <Link

@@ -1,25 +1,14 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
-import type { LibraryFilters } from "./search";
+import { apiFilters, type LibraryFilters } from "./search";
 
 const pageSize = 30;
 
 const fetchPage = (filters: LibraryFilters, cursor?: string) =>
   unwrap(
     api.books.$get({
-      query: {
-        q: filters.q,
-        locationId: filters.location,
-        format: filters.format,
-        reading: filters.reading,
-        genre: filters.genre,
-        series: filters.series,
-        narrator: filters.narrator,
-        sort: filters.sort,
-        cursor,
-        limit: String(pageSize),
-      },
+      query: { ...apiFilters(filters), cursor, limit: String(pageSize) },
     }),
   );
 
@@ -52,17 +41,5 @@ export const facetsQuery = ({ sort: _sort, ...filters }: LibraryFilters) =>
   queryOptions({
     queryKey: queryKeys.library.facets(filters),
     queryFn: () =>
-      unwrap(
-        api.books.facets.$get({
-          query: {
-            q: filters.q,
-            locationId: filters.location,
-            format: filters.format,
-            reading: filters.reading,
-            genre: filters.genre,
-            series: filters.series,
-            narrator: filters.narrator,
-          },
-        }),
-      ),
+      unwrap(api.books.facets.$get({ query: apiFilters(filters) })),
   });
