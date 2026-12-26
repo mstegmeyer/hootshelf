@@ -22,6 +22,7 @@ function webApp() {
     "<!doctype html><head><title>Hootshelf</title></head>",
   );
   writeFileSync(join(dir, "assets", "index-abc123.js"), "console.log(1)");
+  writeFileSync(join(dir, "assets", "transcriber-Ab_1-c.js"), "1");
   writeFileSync(
     join(dir, "assets", "index-abc123.js.gz"),
     gzipSync("console.log(1)"),
@@ -82,6 +83,21 @@ describe("security headers", () => {
       expect(res.headers.get("x-frame-options"), path).toBe("DENY");
       expect(res.headers.get("referrer-policy"), path).toBe("same-origin");
       expect(res.headers.get("content-security-policy"), path).toBe(
+        "script-src 'self'; frame-src blob:; object-src blob:; base-uri 'none'",
+      );
+    }
+  });
+
+  it("loosens the policy only for the script that transcribes", async () => {
+    const { app } = production();
+    const policy = async (path: string) =>
+      (await app.request(path)).headers.get("content-security-policy");
+
+    expect(await policy("/assets/transcriber-Ab_1-c.js")).toBe(
+      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co",
+    );
+    for (const path of ["/assets/index-abc123.js", "/"]) {
+      expect(await policy(path), path).toBe(
         "script-src 'self'; frame-src blob:; object-src blob:; base-uri 'none'",
       );
     }

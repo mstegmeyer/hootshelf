@@ -60,9 +60,10 @@ is not added. "Check again" lists what is left.
 ## Finding a line
 
 With a transcript of an audiobook you can search for a line you remember and
-play from there. On the book's page, open the audiobook's "…" menu, choose
-**Transcript…** and upload a WebVTT file (.vtt). Everyone in the household can
-add, search and remove it. Lines are then found in the
+play from there. On the book's page, open the audiobook's "…" menu and choose
+**Transcript…**. There you can have your browser
+[write one](#transcribing-in-the-browser) or upload a WebVTT file (.vtt).
+Everyone in the household can add, search and remove it. Lines are then found in the
 [Library](Library-and-Places.md) and [in the player](Listening.md#search-in-audiobook)
 of the web app.
 
@@ -95,8 +96,33 @@ around them. Some limits:
 - If someone else replaces the audiobook while you have a list of lines open,
   the old lines stay until the list reloads.
 
-### Making a transcript
+### Transcribing in the browser
 
+**Transcribe in this browser** listens to the audiobook on your computer and
+writes the transcript. The audio goes to no other service. It needs:
+
+- Google Chrome on a computer. Other browsers and phones cannot do it yet.
+- A graphics chip that the speech model runs on; the dialog says so if yours
+  cannot. Have about 4 GB of memory free.
+- Hootshelf at an HTTPS address, see [Reverse proxy](Reverse-Proxy.md).
+- A book in Arabic, Chinese, Dutch, English, French, German, Greek, Italian,
+  Japanese, Korean, Polish, Portuguese, Spanish or Vietnamese.
+
+The first time, Chrome downloads a speech model of 1.3 GB from Hugging Face and
+keeps it for the next audiobook.
+
+A Mac with an M4 Pro needs about half an hour for a book of ten hours, other
+computers can take much longer. You can use Hootshelf meanwhile, or another tab,
+as long as this one stays open and the computer awake. What is done is saved
+every few minutes and can be searched at once. After **Stop**, a closed tab or a
+restart, open the dialog again and choose **Continue**; any computer in the
+household can go on. More audiobooks wait in line in the same tab.
+
+An unfinished transcript has no VTT files beside the audio yet.
+
+### Making a transcript yourself
+
+Without Chrome, or for another language, a program can write the file.
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) writes one from the audio
 on your own computer. Download and build it as its page describes under "Quick
 start", then copy the audiobook into its folder and run these there: the first

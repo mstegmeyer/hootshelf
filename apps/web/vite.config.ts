@@ -25,6 +25,13 @@ export default defineConfig({
     tailwindcss(),
     gzipAssets,
   ],
+  worker: {
+    format: "es",
+    rollupOptions: {
+      // A name of its own, so the server can give it its own security policy.
+      output: { entryFileNames: "assets/transcriber-[hash].js" },
+    },
+  },
   server: {
     proxy: {
       // Keeping the Host header lets Better Auth see the dev server's origin.

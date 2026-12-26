@@ -30,6 +30,11 @@ export function useFormat() {
     /** A day and its month, such as "March 3". */
     dayMonth: (value: Date) => formatDayMonth(locale, value),
     number: (value: number) => new Intl.NumberFormat(locale).format(value),
+    /** A share of 1 as a whole percentage, rounded down. */
+    percent: (share: number) =>
+      new Intl.NumberFormat(locale, { style: "percent" }).format(
+        Math.floor(share * 100) / 100,
+      ),
     /** Items joined as "a, b and c". */
     list: (items: string[]) =>
       new Intl.ListFormat(locale, { type: "conjunction" }).format(items),

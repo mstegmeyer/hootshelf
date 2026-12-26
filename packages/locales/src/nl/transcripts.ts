@@ -54,4 +54,52 @@ export default {
   tooMany:
     "Dit zijn de eerste {{formatted}}. Voeg een woord toe om er minder te zien.",
   playFrom: "Afspelen vanaf {{time}}",
+  transcribe: {
+    action: "In deze browser transcriberen",
+    continue: "Doorgaan ({{done}} van {{total}} klaar)",
+    language: "Gesproken taal",
+    chooseLanguage: "Kies een taal",
+    firstTime:
+      "De eerste keer wordt een spraakmodel van 1,3 GB van Hugging Face geladen en in deze browser bewaard. De audio blijft binnen je huishouden.",
+    loadingModel: "Spraakmodel laden: {{loaded}} van {{total}}",
+    running: "Bezig met transcriberen",
+    progress: "{{done}} van {{total}}",
+    left: "nog ongeveer {{time}}",
+    keepOpen:
+      "Houd dit tabblad open en de computer wakker. Je kunt Hootshelf gewoon blijven gebruiken.",
+    stop: "Stoppen",
+    waiting: "Dit luisterboek is als volgende aan de beurt, na “{{title}}”.",
+    leaveLine: "Uit de wachtrij halen",
+    offline:
+      "Geen verbinding met de server. De regels worden bewaard en later verstuurd.",
+    shell: "“{{title}}” wordt getranscribeerd",
+    shellMore_one: "Nog {{formatted}} in de wachtrij",
+    shellMore_other: "Nog {{formatted}} in de wachtrij",
+    done: "“{{title}}” is getranscribeerd",
+    failed: "Het transcriberen van “{{title}}” is afgebroken",
+    upTo: "Getranscribeerd tot {{time}}. In dit deel kun je al zoeken.",
+    made_one: "In de browser gemaakt op {{date}} · {{formatted}} regel",
+    made_other: "In de browser gemaakt op {{date}} · {{formatted}} regels",
+    cannot: {
+      noHttps:
+        "Transcriberen werkt alleen in Chrome op een computer en heeft een HTTPS-verbinding nodig.",
+      howHttps: "Zo stel je dat in",
+      notChrome:
+        "Transcriberen werkt voorlopig alleen in Chrome op een computer.",
+      noGraphics:
+        "De grafische chip van deze computer kan het spraakmodel niet uitvoeren.",
+      language:
+        "Het spraakmodel kent de taal van dit luisterboek niet ({{language}}).",
+    },
+    ended: {
+      movedOn:
+        "Dit transcript is ergens anders gewijzigd, daarom is het transcriberen hier gestopt.",
+      noModel:
+        "Het spraakmodel kon niet worden geladen. Controleer de internetverbinding en probeer het opnieuw.",
+      unreadable:
+        "Deze browser kan de bestanden van dit luisterboek niet lezen.",
+      broken:
+        "Het transcriberen is door een fout gestopt. Wat klaar was, is opgeslagen.",
+    },
+  },
 } satisfies Translation<"transcripts">;

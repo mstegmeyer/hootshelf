@@ -54,4 +54,52 @@ export default {
   tooMany:
     "Questi sono i primi {{formatted}}. Aggiungi una parola per vederne meno.",
   playFrom: "Riproduci da {{time}}",
+  transcribe: {
+    action: "Trascrivi in questo browser",
+    continue: "Continua (fatto: {{done}} di {{total}})",
+    language: "Lingua parlata",
+    chooseLanguage: "Scegli una lingua",
+    firstTime:
+      "La prima volta viene scaricato da Hugging Face un modello vocale di 1,3 GB, che resta in questo browser. L’audio non esce da casa tua.",
+    loadingModel: "Caricamento del modello vocale: {{loaded}} di {{total}}",
+    running: "Trascrizione in corso",
+    progress: "{{done}} di {{total}}",
+    left: "ancora circa {{time}}",
+    keepOpen:
+      "Tieni aperta questa scheda e non lasciare che il computer vada in stop. Puoi continuare a usare Hootshelf.",
+    stop: "Interrompi",
+    waiting: "Questo audiolibro è il prossimo in coda, dopo “{{title}}”.",
+    leaveLine: "Togli dalla coda",
+    offline:
+      "Nessuna connessione al server. Le righe vengono conservate e inviate più tardi.",
+    shell: "Trascrizione di “{{title}}” in corso",
+    shellMore_one: "{{formatted}} altro in coda",
+    shellMore_other: "{{formatted}} altri in coda",
+    done: "“{{title}}” è stato trascritto",
+    failed: "La trascrizione di “{{title}}” si è interrotta",
+    upTo: "Trascritto fino a {{time}}. Puoi già cercare in questa parte.",
+    made_one: "Creata nel browser il {{date}} · {{formatted}} riga",
+    made_other: "Creata nel browser il {{date}} · {{formatted}} righe",
+    cannot: {
+      noHttps:
+        "La trascrizione funziona solo con Chrome su un computer e richiede una connessione HTTPS.",
+      howHttps: "Come configurarla",
+      notChrome:
+        "Per ora la trascrizione funziona solo con Chrome su un computer.",
+      noGraphics:
+        "Il chip grafico di questo computer non riesce a eseguire il modello vocale.",
+      language:
+        "Il modello vocale non conosce la lingua di questo audiolibro ({{language}}).",
+    },
+    ended: {
+      movedOn:
+        "Questa trascrizione è stata modificata altrove, quindi qui si è interrotta.",
+      noModel:
+        "Impossibile caricare il modello vocale. Controlla la connessione a internet e riprova.",
+      unreadable:
+        "Questo browser non riesce a leggere i file di questo audiolibro.",
+      broken:
+        "La trascrizione si è interrotta per un errore. La parte già fatta è salvata.",
+    },
+  },
 } satisfies Translation<"transcripts">;

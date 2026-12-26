@@ -54,4 +54,53 @@ export default {
   tooMany:
     "Voici les {{formatted}} premiers résultats. Ajoutez un mot pour en voir moins.",
   playFrom: "Écouter à partir de {{time}}",
+  transcribe: {
+    action: "Transcrire dans ce navigateur",
+    continue: "Continuer ({{done}} sur {{total}} déjà fait)",
+    language: "Langue parlée",
+    chooseLanguage: "Choisissez une langue",
+    firstTime:
+      "La première fois, un modèle vocal de 1,3 Go est téléchargé depuis Hugging Face et conservé dans ce navigateur. L’audio reste dans votre foyer.",
+    loadingModel: "Chargement du modèle vocal : {{loaded}} sur {{total}}",
+    running: "Transcription en cours",
+    progress: "{{done}} sur {{total}}",
+    left: "encore environ {{time}}",
+    keepOpen:
+      "Gardez cet onglet ouvert et l’ordinateur éveillé. Vous pouvez continuer à utiliser Hootshelf.",
+    stop: "Arrêter",
+    waiting:
+      "Ce livre audio est le prochain dans la file, après « {{title}} ».",
+    leaveLine: "Retirer de la file",
+    offline:
+      "Pas de connexion au serveur. Les lignes sont conservées et envoyées plus tard.",
+    shell: "Transcription de « {{title}} »",
+    shellMore_one: "{{formatted}} autre en attente",
+    shellMore_other: "{{formatted}} autres en attente",
+    done: "« {{title}} » est transcrit",
+    failed: "La transcription de « {{title}} » s’est interrompue",
+    upTo: "Transcrit jusqu’à {{time}}. Vous pouvez déjà chercher dans cette partie.",
+    made_one: "Créée dans le navigateur le {{date}} · {{formatted}} ligne",
+    made_other: "Créée dans le navigateur le {{date}} · {{formatted}} lignes",
+    cannot: {
+      noHttps:
+        "La transcription ne fonctionne que dans Chrome sur un ordinateur et nécessite une connexion HTTPS.",
+      howHttps: "Comment la mettre en place",
+      notChrome:
+        "Pour l’instant, la transcription ne fonctionne que dans Chrome sur un ordinateur.",
+      noGraphics:
+        "La puce graphique de cet ordinateur ne peut pas faire tourner le modèle vocal.",
+      language:
+        "Le modèle vocal ne connaît pas la langue de ce livre audio ({{language}}).",
+    },
+    ended: {
+      movedOn:
+        "Cette transcription a été modifiée ailleurs, elle s’est donc arrêtée ici.",
+      noModel:
+        "Impossible de charger le modèle vocal. Vérifiez la connexion internet et réessayez.",
+      unreadable:
+        "Ce navigateur ne peut pas lire les fichiers de ce livre audio.",
+      broken:
+        "La transcription s’est arrêtée à cause d’une erreur. Ce qui était fait est enregistré.",
+    },
+  },
 } satisfies Translation<"transcripts">;

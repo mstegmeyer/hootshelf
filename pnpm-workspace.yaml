@@ -6,6 +6,8 @@ packages:
 allowBuilds:
   better-sqlite3: true
   esbuild: true
+  # Only prints a version warning; onnxruntime-web pulls it in.
+  protobufjs: false
 
 overrides:
   drizzle-orm>expo-sqlite: "-"

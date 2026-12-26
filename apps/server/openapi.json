@@ -1421,6 +1421,7 @@
                   "not_audiobook",
                   "invalid_transcript",
                   "audiobook_replaced",
+                  "transcript_moved_on",
                   "too_many_files",
                   "piece_in_progress",
                   "offset_mismatch",
@@ -3716,11 +3717,26 @@
                 "description": "Whether a VTT file of it lies beside every audio file",
                 "type": "boolean"
               },
+              "inBrowser": {
+                "description": "Whether it was made in the browser, not uploaded",
+                "type": "boolean"
+              },
               "lines": {
+                "type": "integer"
+              },
+              "until": {
+                "description": "How far a transcript made in the browser reaches, in milliseconds; null when it is complete",
+                "nullable": true,
                 "type": "integer"
               }
             },
-            "required": ["createdAt", "lines", "hasCopies"],
+            "required": [
+              "createdAt",
+              "lines",
+              "hasCopies",
+              "until",
+              "inBrowser"
+            ],
             "type": "object"
           }
         },
@@ -9051,6 +9067,149 @@
           }
         },
         "summary": "Download an audiobook's transcript",
+        "tags": ["Files"]
+      }
+    },
+    "/api/v1/files/{fileId}/transcript/lines": {
+      "post": {
+        "description": "For a transcript that is made bit by bit. The first piece starts at 0, each further one where the saved lines end, else 409 `transcript_moved_on`. A piece that ends at the audiobook's length completes the transcript. A piece or a line that does not fit the audiobook gives 400 `invalid_transcript`, a `createdAt` of audio that was replaced since 409 `audiobook_replaced`, and an e-book 400 `not_audiobook`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "createdAt": {
+                    "type": "integer"
+                  },
+                  "from": {
+                    "description": "Milliseconds on the whole book's timeline",
+                    "type": "integer"
+                  },
+                  "lines": {
+                    "items": {
+                      "properties": {
+                        "end": {
+                          "type": "integer"
+                        },
+                        "start": {
+                          "type": "integer"
+                        },
+                        "text": {
+                          "maxLength": 2000,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": ["start", "end", "text"],
+                      "type": "object"
+                    },
+                    "maxItems": 5000,
+                    "type": "array"
+                  },
+                  "to": {
+                    "type": "integer"
+                  }
+                },
+                "required": ["createdAt", "from", "to", "lines"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptState"
+                }
+              }
+            },
+            "description": "The transcript with the piece"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The file is too large"
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The demo has no room for more files"
+          }
+        },
+        "summary": "Add a piece of an audiobook's transcript",
         "tags": ["Files"]
       }
     },

@@ -8,6 +8,7 @@ import { requireRoom } from "../demo/limits.ts";
 import { attachment } from "../files/serve.ts";
 import { maxHits } from "./line-search.ts";
 import {
+  appendTranscript,
   deleteTranscript,
   searchTranscripts,
   transcriptDownload,
@@ -45,6 +46,13 @@ const TranscriptState = z
         lines: z.number().int(),
         hasCopies: z.boolean().openapi({
           description: "Whether a VTT file of it lies beside every audio file",
+        }),
+        until: z.number().int().nullable().openapi({
+          description:
+            "How far a transcript made in the browser reaches, in milliseconds; null when it is complete",
+        }),
+        inBrowser: z.boolean().openapi({
+          description: "Whether it was made in the browser, not uploaded",
         }),
       })
       .nullable(),
@@ -106,6 +114,59 @@ export const transcriptsRoutes = createRouter()
     async (c) =>
       c.json(
         await uploadTranscript(
+          c.var.db,
+          c.var.paths.audiobookDir,
+          c.var.clock,
+          c.req.valid("param").fileId,
+          c.req.valid("json"),
+        ),
+        200,
+      ),
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{fileId}/transcript/lines",
+      tags: ["Files"],
+      summary: "Add a piece of an audiobook's transcript",
+      description:
+        "For a transcript that is made bit by bit. The first piece starts at 0, each further one where the saved lines end, else 409 `transcript_moved_on`. A piece that ends at the audiobook's length completes the transcript. A piece or a line that does not fit the audiobook gives 400 `invalid_transcript`, a `createdAt` of audio that was replaced since 409 `audiobook_replaced`, and an e-book 400 `not_audiobook`.",
+      middleware: [requireRoom] as const,
+      request: {
+        params: FileParams,
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.object({
+                createdAt: z.number().int(),
+                from: z.number().int().openapi({
+                  description: "Milliseconds on the whole book's timeline",
+                }),
+                to: z.number().int(),
+                lines: z
+                  .array(
+                    z.object({
+                      start: z.number().int(),
+                      end: z.number().int(),
+                      text: z.string().min(1).max(2000),
+                    }),
+                  )
+                  .max(5000),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(TranscriptState, "The transcript with the piece"),
+        ...errors,
+        ...fileErrors,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await appendTranscript(
           c.var.db,
           c.var.paths.audiobookDir,
           c.var.clock,

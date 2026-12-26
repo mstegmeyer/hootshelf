@@ -187,6 +187,50 @@ describe("transcript files beside the audio", () => {
     expect(read("Author, Ada/Two Files/02 - Two.vtt")).toBe(vtt());
   });
 
+  it("writes no files for an unfinished transcript", async () => {
+    const app = await setup();
+    const { bookId, fileId } = await app.addTwo();
+    const append = async (from: number, to: number) => {
+      const res = await app.call(`${app.url(fileId)}/lines`, "POST", {
+        createdAt: (await app.state(fileId)).createdAt,
+        from,
+        to,
+        lines: [line(from)],
+      });
+      expect(res.status).toBe(200);
+    };
+    const tracks = (await app.call(app.url(fileId))).body.tracks as {
+      duration: number;
+    }[];
+    const end = tracks.reduce((sum, track) => sum + track.duration, 0);
+    const isAudioOnly = () =>
+      expect(app.tree().filter((path) => path.endsWith(".vtt"))).toEqual([]);
+
+    await append(0, 1000);
+    isAudioOnly();
+    await app.rename(bookId, "Emma");
+    isAudioOnly();
+
+    // Looked at after it, so its file says when the run below has seen both.
+    const last = await app.addSingle();
+    await app.put(last.fileId, line(500));
+    rmSync(app.at("Author, Ada/Dune.vtt"));
+    startCopies(app);
+    await vi.waitFor(() =>
+      expect(app.tree()).toContain("Author, Ada/Dune.vtt"),
+    );
+    await stopCopies(app.db);
+    expect(app.tree().filter((path) => path.includes("Emma/"))).toEqual(
+      audioOnly(two("Author, Ada/Emma")).filter((path) =>
+        path.includes("Emma/"),
+      ),
+    );
+
+    await append(1000, end);
+    expect(await app.hasCopies(fileId)).toBe(true);
+    expect(app.tree()).toEqual(expect.arrayContaining(two("Author, Ada/Emma")));
+  });
+
   it("writes the new text and removes the files with the transcript", async () => {
     const { addSingle, put, tree, read, call, url } = await setup();
     const { fileId } = await addSingle();

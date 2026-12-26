@@ -5,7 +5,9 @@ import {
   lineQuery,
   readTranscript,
   type TranscriptFile,
+  type TranscriptLine,
   type TranscriptRefusal,
+  trackOfUnknownLength,
   writeWebVtt,
 } from "@hootshelf/core";
 import * as queries from "@hootshelf/queries";
@@ -29,6 +31,8 @@ import { inTurn } from "../files/turns.ts";
 import { hasCopies, removeCopies, writeCopies } from "./copies.ts";
 import { findLines } from "./line-search-thread.ts";
 import {
+  appendLines,
+  freeLines,
   lineRoom,
   linesOf,
   removeTranscript,
@@ -67,6 +71,8 @@ export function transcriptState(db: Db, fileId: string) {
             between(transcriptLine.id, ...linesOf(found.id)),
           ),
           hasCopies: hasCopies(db, fileId),
+          until: found.until,
+          inBrowser: found.inBrowser,
         }
       : null,
   };
@@ -96,6 +102,20 @@ async function inAudiobookTurn<T>(
   return inTurn(audiobookTurn(findAudiobook(db, fileId).bookId), work);
 }
 
+// A replaced audiobook keeps its id.
+function assertSameAudio(db: Db, fileId: string, createdAt: number) {
+  if (findAudiobook(db, fileId).createdAt !== createdAt) {
+    throw new ApiError(
+      409,
+      "audiobook_replaced",
+      "The audiobook was replaced in the meantime",
+    );
+  }
+}
+
+const invalidTranscript = (message: string) =>
+  new ApiError(400, "invalid_transcript", message);
+
 /** Stores the files as the audiobook's transcript, if it is still the audio of `createdAt`. */
 export function uploadTranscript(
   db: Db,
@@ -105,22 +125,12 @@ export function uploadTranscript(
   { createdAt, files }: { createdAt: number; files: TranscriptFile[] },
 ) {
   return inAudiobookTurn(db, fileId, async () => {
-    // A replaced audiobook keeps its id. Checked before the files, which may
-    // only fail to fit because the tracks are others now.
-    if (findAudiobook(db, fileId).createdAt !== createdAt) {
-      throw new ApiError(
-        409,
-        "audiobook_replaced",
-        "The audiobook was replaced in the meantime",
-      );
-    }
+    // Checked before the files, which may only fail to fit because the tracks
+    // are others now.
+    assertSameAudio(db, fileId, createdAt);
     const read = readTranscript(files, transcriptTracks(db, fileId));
     if ("refused" in read) {
-      throw new ApiError(
-        400,
-        "invalid_transcript",
-        refusalMessage(read.refused),
-      );
+      throw invalidTranscript(refusalMessage(read.refused));
     }
     await removeCopies(db, audiobookDir, fileId);
     try {
@@ -134,6 +144,79 @@ export function uploadTranscript(
     } finally {
       await writeCopies(db, audiobookDir, fileId);
     }
+    return transcriptState(db, fileId);
+  });
+}
+
+type Piece = {
+  createdAt: number;
+  from: number;
+  to: number;
+  lines: TranscriptLine[];
+};
+
+/** The book's length, if the piece and its lines lie within it. */
+function assertPieceFits(db: Db, fileId: string, { from, to, lines }: Piece) {
+  const tracks = transcriptTracks(db, fileId);
+  const unknown = trackOfUnknownLength(tracks);
+  if (unknown !== null) {
+    throw invalidTranscript(
+      refusalMessage({ reason: "unknownLength", track: unknown }),
+    );
+  }
+  const total = tracks.reduce((sum, track) => sum + track.duration, 0);
+  if (from >= to || to > total) {
+    throw invalidTranscript(
+      `A piece from ${from} to ${to} ms does not fit into ${total} ms`,
+    );
+  }
+  const outside = lines.find(
+    ({ start, end }) => start < from || end > to || end < start,
+  );
+  if (outside) {
+    throw invalidTranscript(
+      `A line from ${outside.start} to ${outside.end} ms does not fit into the piece`,
+    );
+  }
+  return total;
+}
+
+/** Adds a piece of a transcript made in the browser, where the saved lines end. */
+export function appendTranscript(
+  db: Db,
+  audiobookDir: string,
+  clock: Clock,
+  fileId: string,
+  piece: Piece,
+) {
+  return inAudiobookTurn(db, fileId, async () => {
+    const { createdAt, from, to, lines } = piece;
+    assertSameAudio(db, fileId, createdAt);
+    const total = assertPieceFits(db, fileId, piece);
+    const until = to === total ? null : to;
+    db.transaction((tx) => {
+      const found = findTranscript(db, fileId);
+      if (found ? from !== found.until : from !== 0) {
+        throw new ApiError(
+          409,
+          "transcript_moved_on",
+          "The transcript does not end where this piece starts",
+        );
+      }
+      const id =
+        found?.id ??
+        saveTranscript(tx, {
+          fileId,
+          createdAt: clock.now(),
+          lines: [],
+          inBrowser: true,
+        });
+      if (lines.length > freeLines(tx, id)) {
+        throw invalidTranscript("The transcript has too many lines");
+      }
+      appendLines(tx, id, lines, until);
+    });
+    if (until === null) await writeCopies(db, audiobookDir, fileId);
     return transcriptState(db, fileId);
   });
 }

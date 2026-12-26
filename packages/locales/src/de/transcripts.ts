@@ -54,4 +54,52 @@ export default {
   tooMany:
     "Das sind die ersten {{formatted}}. Füge ein Wort hinzu, um weniger zu sehen.",
   playFrom: "Ab {{time}} abspielen",
+  transcribe: {
+    action: "In diesem Browser transkribieren",
+    continue: "Fortsetzen ({{done}} von {{total}} fertig)",
+    language: "Gesprochene Sprache",
+    chooseLanguage: "Sprache auswählen",
+    firstTime:
+      "Beim ersten Mal wird ein 1,3 GB großes Sprachmodell von Hugging Face geladen und in diesem Browser gespeichert. Die Audiodateien bleiben in deinem Haushalt.",
+    loadingModel: "Sprachmodell wird geladen: {{loaded}} von {{total}}",
+    running: "Wird transkribiert",
+    progress: "{{done}} von {{total}}",
+    left: "noch etwa {{time}}",
+    keepOpen:
+      "Lass diesen Tab offen und den Computer wach. Du kannst Hootshelf weiter benutzen.",
+    stop: "Anhalten",
+    waiting: "Dieses Hörbuch kommt als Nächstes dran, nach „{{title}}“.",
+    leaveLine: "Aus der Warteschlange nehmen",
+    offline:
+      "Keine Verbindung zum Server. Die Zeilen werden aufbewahrt und später gesendet.",
+    shell: "„{{title}}“ wird transkribiert",
+    shellMore_one: "{{formatted}} weiteres in der Warteschlange",
+    shellMore_other: "{{formatted}} weitere in der Warteschlange",
+    done: "„{{title}}“ ist transkribiert",
+    failed: "Das Transkribieren von „{{title}}“ wurde abgebrochen",
+    upTo: "Bis {{time}} transkribiert. Diesen Teil kannst du schon durchsuchen.",
+    made_one: "Im Browser erstellt am {{date}} · {{formatted}} Zeile",
+    made_other: "Im Browser erstellt am {{date}} · {{formatted}} Zeilen",
+    cannot: {
+      noHttps:
+        "Transkribieren geht nur mit Chrome auf einem Computer und braucht eine HTTPS-Verbindung.",
+      howHttps: "So richtest du das ein",
+      notChrome:
+        "Transkribieren geht bisher nur mit Chrome auf einem Computer.",
+      noGraphics:
+        "Der Grafikchip dieses Computers kann das Sprachmodell nicht ausführen.",
+      language:
+        "Das Sprachmodell kennt die Sprache dieses Hörbuchs nicht ({{language}}).",
+    },
+    ended: {
+      movedOn:
+        "Dieses Transkript wurde an anderer Stelle geändert, deshalb wurde das Transkribieren hier beendet.",
+      noModel:
+        "Das Sprachmodell konnte nicht geladen werden. Prüfe die Internetverbindung und versuche es noch einmal.",
+      unreadable:
+        "Dieser Browser kann die Dateien dieses Hörbuchs nicht lesen.",
+      broken:
+        "Das Transkribieren wurde wegen eines Fehlers beendet. Was fertig ist, ist gespeichert.",
+    },
+  },
 } satisfies Translation<"transcripts">;

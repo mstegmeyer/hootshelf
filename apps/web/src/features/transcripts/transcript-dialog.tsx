@@ -25,14 +25,16 @@ import {
   useRemoveTranscript,
   useSaveTranscript,
 } from "./queries";
+import { type TranscribedBook, TranscribeSection } from "./transcribe-section";
+import { useTranscriber } from "./transcriber-provider";
 
-/** Shows, uploads and removes an audiobook's transcript. */
+/** Shows, makes, uploads and removes an audiobook's transcript. */
 export function TranscriptDialog({
-  fileId,
+  book,
   closeFocus,
   onClose,
 }: {
-  fileId: string;
+  book: TranscribedBook;
   /** What opened the dialog is a menu's item, which is gone by then. */
   closeFocus: () => HTMLElement | null;
   onClose: () => void;
@@ -40,6 +42,12 @@ export function TranscriptDialog({
   const { t } = useTranslation(["transcripts", "common"]);
   const format = useFormat();
   const errorMessage = useErrorMessage();
+  const { fileId } = book;
+  const { state: transcriber } = useTranscriber();
+  // Being transcribed or next in line: no other transcript is taken then.
+  const isTaken =
+    transcriber.current?.fileId === fileId ||
+    transcriber.waiting.some((waiting) => waiting.fileId === fileId);
   const { data: state, error, refetch } = useQuery(transcriptQuery(fileId));
   const save = useSaveTranscript(fileId);
   const remove = useRemoveTranscript(fileId);
@@ -197,15 +205,24 @@ export function TranscriptDialog({
       );
     }
 
+    const section = <TranscribeSection file={state} book={book} />;
+
     if (!state.transcript) {
+      if (isTaken) return section;
       return (
         <>
-          <div className="flex flex-col gap-2 text-sm">
-            <p>{t("intro")}</p>
-            <p className="text-ink-muted">{t("format")}</p>
-          </div>
+          <p className="text-sm">{t("intro")}</p>
+          {section}
+          <p className="border-border border-t pt-4 text-ink-muted text-sm">
+            {t("format")}
+          </p>
           <DialogFooter>
-            <Button ref={uploadButton} disabled={read.isPending} onClick={pick}>
+            <Button
+              ref={uploadButton}
+              variant="secondary"
+              disabled={read.isPending}
+              onClick={pick}
+            >
               {t("upload")}
             </Button>
           </DialogFooter>
@@ -213,18 +230,22 @@ export function TranscriptDialog({
       );
     }
 
-    const { createdAt, lines } = state.transcript;
+    const { createdAt, lines, until, inBrowser, hasCopies } = state.transcript;
+    const added = {
+      date: format.date(createdAt),
+      count: lines,
+      formatted: format.number(lines),
+    };
     return (
       <>
-        <p className="text-sm">
-          {t("added", {
-            date: format.date(createdAt),
-            count: lines,
-            formatted: format.number(lines),
-          })}
-        </p>
-        {!state.transcript.hasCopies && (
-          <p className="text-sm">{t("noCopy")}</p>
+        {section}
+        {until === null && (
+          <>
+            <p className="text-sm">
+              {inBrowser ? t("transcribe.made", added) : t("added", added)}
+            </p>
+            {!hasCopies && <p className="text-sm">{t("noCopy")}</p>}
+          </>
         )}
         <DialogFooter>
           <a
@@ -235,19 +256,27 @@ export function TranscriptDialog({
             <Download aria-hidden size={16} />
             {t("download")}
           </a>
-          <Button variant="secondary" disabled={read.isPending} onClick={pick}>
-            {t("uploadAnother")}
-          </Button>
-          <Button
-            ref={removeButton}
-            variant="danger"
-            onClick={() => {
-              remove.reset();
-              setRemoving(true);
-            }}
-          >
-            {t("remove")}
-          </Button>
+          {!isTaken && (
+            <>
+              <Button
+                variant="secondary"
+                disabled={read.isPending}
+                onClick={pick}
+              >
+                {t("uploadAnother")}
+              </Button>
+              <Button
+                ref={removeButton}
+                variant="danger"
+                onClick={() => {
+                  remove.reset();
+                  setRemoving(true);
+                }}
+              >
+                {t("remove")}
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </>
     );
