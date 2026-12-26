@@ -164,7 +164,8 @@ internal class CarPlaybackPlayer(
       .setAvailableCommands(commands)
       .setPlaybackState(STATE_READY)
       // While it waits, the time stands still but Pause has to stay: as "buffering",
-      // Android's media controls show a spinner in its place that takes no taps.
+      // Android's media controls show a spinner in its place that takes no taps, and
+      // every other reason than "scrubbing" shows Play (Util.shouldShowPlayButton).
       .setPlaybackSuppressionReason(
         if (state.playing && state.waiting) {
           PLAYBACK_SUPPRESSION_REASON_SCRUBBING
