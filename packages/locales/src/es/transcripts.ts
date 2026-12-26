@@ -54,4 +54,52 @@ export default {
   tooMany:
     "Estos son los primeros {{formatted}}. Añade una palabra para ver menos.",
   playFrom: "Reproducir desde {{time}}",
+  transcribe: {
+    action: "Transcribir en este navegador",
+    continue: "Continuar (hecho: {{done}} de {{total}})",
+    language: "Idioma hablado",
+    chooseLanguage: "Elige un idioma",
+    firstTime:
+      "La primera vez se descarga de Hugging Face un modelo de voz de 1,3 GB que se guarda en este navegador. El audio no sale de tu hogar.",
+    loadingModel: "Cargando el modelo de voz : {{loaded}} de {{total}}",
+    running: "Transcribiendo",
+    progress: "{{done}} de {{total}}",
+    left: "tiempo restante : unos {{time}}",
+    keepOpen:
+      "Deja esta pestaña abierta y el ordenador encendido, sin suspenderse. Puedes seguir usando Hootshelf.",
+    stop: "Detener",
+    waiting:
+      "Este audiolibro es el siguiente en la cola, después de “{{title}}”.",
+    leaveLine: "Quitar de la cola",
+    offline:
+      "Sin conexión con el servidor. Las líneas se guardan y se envían más tarde.",
+    shell: "Transcribiendo “{{title}}”",
+    shellMore_one: "{{formatted}} más en cola",
+    shellMore_other: "{{formatted}} más en cola",
+    done: "“{{title}}” ya está transcrito",
+    upTo: "Transcrito hasta {{time}}. Ya puedes buscar en esta parte.",
+    made_one: "Creada en el navegador el {{date}} · {{formatted}} línea",
+    made_other: "Creada en el navegador el {{date}} · {{formatted}} líneas",
+    cannot: {
+      noHttps:
+        "La transcripción solo funciona en Chrome en un ordenador y necesita una conexión HTTPS.",
+      howHttps: "Cómo configurarla",
+      notChrome:
+        "Por ahora, la transcripción solo funciona en Chrome en un ordenador.",
+      noGraphics:
+        "El chip gráfico de este ordenador no puede ejecutar el modelo de voz.",
+      language:
+        "El modelo de voz no conoce el idioma de este audiolibro ({{language}}).",
+    },
+    ended: {
+      movedOn:
+        "Esta transcripción se ha modificado en otro sitio, así que aquí se ha detenido.",
+      noModel:
+        "No se pudo cargar el modelo de voz. Comprueba la conexión a internet e inténtalo de nuevo.",
+      unreadable:
+        "Este navegador no puede leer los archivos de este audiolibro.",
+      broken:
+        "La transcripción se ha detenido por un error. Lo que ya estaba hecho se ha guardado.",
+    },
+  },
 } satisfies Translation<"transcripts">;

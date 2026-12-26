@@ -52,6 +52,49 @@ const transcripts = {
   typeMore: "Type at least three letters.",
   tooMany: "These are the first {{formatted}}. Add a word to see fewer.",
   playFrom: "Play from {{time}}",
+  transcribe: {
+    action: "Transcribe in this browser",
+    continue: "Continue ({{done}} of {{total}} done)",
+    language: "Spoken language",
+    chooseLanguage: "Choose a language",
+    firstTime:
+      "The first time, this loads a 1.3 GB speech model from Hugging Face and keeps it in this browser. The audio stays in your household.",
+    loadingModel: "Loading the speech model: {{loaded}} of {{total}}",
+    running: "Transcribing",
+    progress: "{{done}} of {{total}}",
+    left: "about {{time}} left",
+    keepOpen:
+      "Keep this tab open and the computer awake. You can go on using Hootshelf.",
+    stop: "Stop",
+    waiting: "This audiobook is next in line, after “{{title}}”.",
+    leaveLine: "Take it out of the line",
+    offline: "No connection to the server. The lines are kept and sent later.",
+    shell: "Transcribing “{{title}}”",
+    shellMore_one: "{{formatted}} more in line",
+    shellMore_other: "{{formatted}} more in line",
+    done: "“{{title}}” is transcribed",
+    upTo: "Transcribed up to {{time}}. This part can be searched already.",
+    made_one: "Made in the browser on {{date}} · {{formatted}} line",
+    made_other: "Made in the browser on {{date}} · {{formatted}} lines",
+    cannot: {
+      noHttps:
+        "Transcribing works only in Chrome on a computer and needs an HTTPS connection.",
+      howHttps: "How to set it up",
+      notChrome: "Transcribing works only in Chrome on a computer for now.",
+      noGraphics: "This computer's graphics chip cannot run the speech model.",
+      language:
+        "The speech model does not know this audiobook's language ({{language}}).",
+    },
+    ended: {
+      movedOn:
+        "This transcript was changed somewhere else, so transcribing stopped here.",
+      noModel:
+        "The speech model could not be loaded. Check the internet connection and try again.",
+      unreadable: "This browser cannot read this audiobook's files.",
+      broken:
+        "Transcribing stopped because of an error. What was done is saved.",
+    },
+  },
 };
 
 export default transcripts;
