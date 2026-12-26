@@ -153,9 +153,9 @@ export const filesRoutes = createRouter()
     }),
     async (c) => {
       const { fileId, position } = c.req.valid("param");
-      const { track, folder } = findTrack(c.var.db, fileId, position);
+      const track = findTrack(c.var.db, fileId, position);
       return sendFile(c, {
-        path: join(c.var.paths.audiobookDir, folder, track.path),
+        path: join(c.var.paths.audiobookDir, track.path),
         type: audioMediaType(track.path),
         sha256: track.sha256,
       });

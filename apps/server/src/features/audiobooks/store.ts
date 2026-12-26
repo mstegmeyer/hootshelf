@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, rm, rmdir } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { throwConstraintConflict } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import { importFolder, type Paths, uploadsFolder } from "../../config.ts";
@@ -142,7 +142,12 @@ export async function storeAudiobook(
         }
         layout.tracks.forEach((track, position) => {
           tx.insert(audioTrack)
-            .values({ ...track, fileId, position })
+            .values({
+              ...track,
+              path: `${path}/${track.path}`,
+              fileId,
+              position,
+            })
             .run();
         });
         layout.chapters.forEach((chapter, position) => {
@@ -209,6 +214,13 @@ export async function moveAudiobook(
   }
   db.transaction((tx) => {
     tx.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
+    // In SQL, so that both lengths count characters alike.
+    tx.update(audioTrack)
+      .set({
+        path: sql`${path} || substr(${audioTrack.path}, length(${file.path}) + 1)`,
+      })
+      .where(eq(audioTrack.fileId, file.id))
+      .run();
     clearPending(tx, pending);
   });
   await removeEmptyParent(audiobookDir, file.path);
@@ -233,15 +245,10 @@ export async function removeAudiobook(
   return true;
 }
 
-/** The folder or any of its tracks is gone. */
+/** Any of the tracks' files is gone. */
 export function audiobookMissing(
   audiobookDir: string,
-  file: { path: string },
   tracks: { path: string }[],
 ) {
-  const folder = join(audiobookDir, file.path);
-  return (
-    !existsSync(folder) ||
-    tracks.some((track) => !existsSync(join(folder, track.path)))
-  );
+  return tracks.some((track) => !existsSync(join(audiobookDir, track.path)));
 }

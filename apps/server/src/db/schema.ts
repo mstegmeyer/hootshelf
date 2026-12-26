@@ -272,8 +272,8 @@ export const bookFile = sqliteTable(
       .notNull()
       .references(() => book.id, { onDelete: "restrict" }),
     format: text("format", { enum: fileFormats }).notNull(),
-    // Relative to the e-book folder (the audiobook folder for an audiobook),
-    // with "/" separators.
+    // Relative to the e-book folder (the audiobook folder for an audiobook,
+    // where it names its folder or its only file), with "/" separators.
     path: text("path").notNull().unique(),
     size: integer("size").notNull(),
     // Of the file as it is on disk, which differs from the upload once
@@ -308,7 +308,7 @@ export const audioTrack = sqliteTable(
       .notNull()
       .references(() => bookFile.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
-    // Relative to the audiobook's folder, with "/" separators.
+    // Relative to the audiobook folder, with "/" separators.
     path: text("path").notNull(),
     size: integer("size").notNull(),
     // Milliseconds.

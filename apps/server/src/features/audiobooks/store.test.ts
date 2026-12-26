@@ -123,8 +123,8 @@ describe("adding an audiobook", () => {
       .orderBy(audioTrack.position)
       .all();
     expect(tracks.map((t) => [t.position, t.path, t.title])).toEqual([
-      [0, "01 one.mp3", "One"],
-      [1, "02 two.mp3", "Two"],
+      [0, "Author, Ada/Two Files/01 one.mp3", "One"],
+      [1, "Author, Ada/Two Files/02 two.mp3", "Two"],
     ]);
     const chapters = db
       .select()
@@ -477,12 +477,6 @@ describe("an audiobook of a book", () => {
   it("follows the title with its folder", async () => {
     const { db, call, addTwoFiles, audioPath } = await setup();
     const { body } = await addTwoFiles();
-    const before = db
-      .select()
-      .from(audioTrack)
-      .all()
-      .map((t) => t.path)
-      .sort();
     const renamed = await call(`/books/${body.id}`, "PATCH", {
       title: "Renamed",
     });
@@ -494,10 +488,13 @@ describe("an audiobook of a book", () => {
       db
         .select()
         .from(audioTrack)
+        .orderBy(audioTrack.position)
         .all()
-        .map((t) => t.path)
-        .sort(),
-    ).toEqual(before);
+        .map((t) => t.path),
+    ).toEqual([
+      "Author, Ada/Renamed/01 one.mp3",
+      "Author, Ada/Renamed/02 two.mp3",
+    ]);
   });
 
   it("moves the folder although a track file is missing", async () => {
@@ -953,7 +950,8 @@ describe("recovering at startup", () => {
   });
 
   it("moves an audiobook back whose move stopped before the commit", async () => {
-    const { db, paths, call, addTwoFiles, audioPath } = await setup();
+    const { db, paths, call, addTwoFiles, audioPath, request, token } =
+      await setup();
     const { body } = await addTwoFiles();
     const stop = stopBeforeCommit(db, [paths.audiobookDir]);
     const renamed = await call(`/books/${body.id}`, "PATCH", {
@@ -975,6 +973,13 @@ describe("recovering at startup", () => {
       path: "Author, Ada/Two Files",
       missing: false,
     });
+    for (const position of [0, 1]) {
+      const track = await request(
+        `/api/v1/files/${body.files[0]?.id}/tracks/${position}`,
+        { token },
+      );
+      expect(track.status).toBe(200);
+    }
   });
 
   it("leaves no pending entry after a replacement that committed or rolled back", async () => {

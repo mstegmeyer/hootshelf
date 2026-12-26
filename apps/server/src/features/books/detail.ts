@@ -20,7 +20,7 @@ export function getBook(
     userId,
     (file, tracks) =>
       file.format === "audio"
-        ? audiobookMissing(audiobookDir, file, tracks)
+        ? audiobookMissing(audiobookDir, tracks)
         : !existsSync(join(ebookDir, file.path)),
   );
   if (!found) throw bookNotFound();

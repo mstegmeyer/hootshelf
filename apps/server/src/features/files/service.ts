@@ -98,18 +98,16 @@ export function audiobookDetail(db: Db, fileId: string) {
   };
 }
 
-/** A track of an audiobook with the folder its file is in. */
 export function findTrack(db: Db, fileId: string, position: number) {
-  const found = db
-    .select({ track: audioTrack, folder: bookFile.path })
+  const track = db
+    .select()
     .from(audioTrack)
-    .innerJoin(bookFile, eq(bookFile.id, audioTrack.fileId))
     .where(
       and(eq(audioTrack.fileId, fileId), eq(audioTrack.position, position)),
     )
     .get();
-  if (!found) throw new ApiError(404, "not_found", "The track does not exist");
-  return found;
+  if (!track) throw new ApiError(404, "not_found", "The track does not exist");
+  return track;
 }
 
 /**
