@@ -234,17 +234,21 @@ describe("createTranscriber", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it.each([502, 503, 504])("tries again after a %i", async (status) => {
-    const { calls, sent, hear, start } = setup();
-    await start();
-    calls.append.mockRejectedValueOnce(refused(status, "internal"));
-    await hear(0, hour);
-    calls.state.mockRejectedValueOnce(refused(status, "internal"));
-    await wait();
-    expect(sent).toEqual([]);
-    await wait();
-    expect(sent).toEqual([`a 0-${hour}`]);
-  });
+  // Traefik answers 404 while a container restarts, Cloudflare 521 or 530.
+  it.each([404, 502, 503, 504, 521, 530])(
+    "tries again after a proxy's %i",
+    async (status) => {
+      const { calls, sent, hear, start } = setup();
+      await start();
+      calls.append.mockRejectedValueOnce(refused(status, "internal"));
+      await hear(0, hour);
+      calls.state.mockRejectedValueOnce(refused(status, "internal"));
+      await wait();
+      expect(sent).toEqual([]);
+      await wait();
+      expect(sent).toEqual([`a 0-${hour}`]);
+    },
+  );
 
   it.each([
     ["a piece", hour],
@@ -263,6 +267,39 @@ describe("createTranscriber", () => {
     expect(calls.append).toHaveBeenCalledTimes(1);
     expect(onEnd).toHaveBeenCalledWith(book, "finished");
     expect(transcriber.get().current).toBeNull();
+  });
+
+  it("takes a piece as stored that a slow first try has stored by now", async () => {
+    const { calls, store, sent, onEnd, hear, start } = setup();
+    await start();
+    calls.append.mockRejectedValueOnce(refused(504, "internal"));
+    await hear(0, hour);
+    calls.append.mockImplementationOnce(async (fileId, body) => {
+      store(fileId, body);
+      throw refused(409, "transcript_moved_on");
+    });
+    await wait();
+    expect(onEnd).not.toHaveBeenCalled();
+    await hear(hour, 2 * hour);
+    expect(sent).toEqual([`a ${hour}-${2 * hour}`]);
+  });
+
+  it("says that the server is away while the worker cannot read", async () => {
+    const { transcriber, say, start } = setup();
+    await start();
+    await say({ type: "away" });
+    expect(transcriber.get().current?.offline).toBe(true);
+    await say({ type: "progress", position: 35_000 });
+    expect(transcriber.get().current?.offline).toBe(false);
+  });
+
+  it("stays offline while a piece waits, though the worker goes on", async () => {
+    const { transcriber, calls, hear, say, start } = setup();
+    await start();
+    calls.append.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await hear(0, hour);
+    await say({ type: "progress", position: hour + 35_000 });
+    expect(transcriber.get().current?.offline).toBe(true);
   });
 
   it("reads the state of a book again while the server is away", async () => {
@@ -394,6 +431,18 @@ describe("createTranscriber", () => {
       position: 1_440_000,
       secondsLeft: 420,
     });
+  });
+
+  it("does not count the computer's sleep as work", async () => {
+    const { transcriber, say, start } = setup();
+    await start();
+    await say({ type: "progress", position: 0 });
+    await vi.advanceTimersByTimeAsync(8 * hour);
+    await say({ type: "progress", position: 35_000 });
+    expect(transcriber.get().current?.secondsLeft).toBeNull();
+    await vi.advanceTimersByTimeAsync(20_000);
+    await say({ type: "progress", position: 1_235_000 });
+    expect(transcriber.get().current?.secondsLeft).toBe(339);
   });
 
   it("tells its listeners", async () => {

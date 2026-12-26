@@ -5,6 +5,8 @@ import type { FromWorker, Piece, ToWorker } from "./worker-messages";
 const retryMs = 30_000;
 /** The speed of the first moments says nothing about the rest. */
 const speedAfterMs = 20_000;
+/** Longer than any computer needs for one step: it was asleep. */
+const asleepMs = 300_000;
 
 export type Book = { fileId: string; title: string; language: string };
 export type Ending =
@@ -62,16 +64,23 @@ type Run = {
   retry?: ReturnType<typeof setTimeout>;
   /** The first piece may have been stored although its answer was lost. */
   unsure: boolean;
-  hearingSince?: { at: number; position: number };
+  /** Where the speed is measured from, and when the last progress came. */
+  hearing?: { at: number; position: number; last: number };
 };
 
+// An answer without one of the server's codes comes from a proxy in front of
+// it. Which status that has while the server restarts is up to the proxy.
 const isAway = (error: unknown) =>
-  !(error instanceof ApiError) || [502, 503, 504].includes(error.status);
+  !(error instanceof ApiError) ||
+  (error.code === "internal" && error.status !== 500);
+
+const isMovedOn = (error: unknown) =>
+  error instanceof ApiError && error.code === "transcript_moved_on";
 
 function endingOf(error: unknown): Ending {
   if (!(error instanceof ApiError)) return "broken";
   if (error.status === 507) return "demoFull";
-  if (error.code === "transcript_moved_on") return "movedOn";
+  if (isMovedOn(error)) return "movedOn";
   if (error.code === "audiobook_replaced") return "replaced";
   return "broken";
 }
@@ -208,7 +217,6 @@ export function createTranscriber({
 
     const from = transcript?.until ?? 0;
     const total = tracks.reduce((sum, track) => sum + track.duration, 0);
-    of.createdAt = createdAt;
     of.unsure = false;
     show({ position: from, total, offline: false });
 
@@ -222,19 +230,26 @@ export function createTranscriber({
       if (isLive()) close(of, "broken");
     };
     worker.postMessage({ language, from, tracks } satisfies ToWorker);
+    of.createdAt = createdAt;
   }
 
   async function send(of: Run, piece: Piece) {
     const { fileId } = of.book;
     const total = state.current?.total ?? 0;
-    const stored =
-      of.unsure && isStored(await calls.state(fileId), of, piece, total);
+    const isThere = async () =>
+      isStored(await calls.state(fileId), of, piece, total);
+    const stored = of.unsure && (await isThere());
     if (run !== of) return;
     if (!stored) {
-      await calls.append(fileId, {
-        createdAt: of.createdAt as number,
-        ...piece,
-      });
+      try {
+        await calls.append(fileId, {
+          createdAt: of.createdAt as number,
+          ...piece,
+        });
+      } catch (error) {
+        // The first try may have been stored between the two requests.
+        if (!of.unsure || !isMovedOn(error) || !(await isThere())) throw error;
+      }
     }
     if (run !== of) return;
     of.pieces.shift();
@@ -246,6 +261,9 @@ export function createTranscriber({
     switch (message.type) {
       case "loading":
         show({ loaded: message.loaded, toLoad: message.total });
+        break;
+      case "away":
+        show({ offline: true });
         break;
       case "progress":
         showProgress(of, message.position);
@@ -264,13 +282,17 @@ export function createTranscriber({
   }
 
   function showProgress(of: Run, position: number) {
-    of.hearingSince ??= { at: now(), position };
-    const elapsed = now() - of.hearingSince.at;
-    const heard = position - of.hearingSince.position;
+    if (!of.hearing || now() - of.hearing.last > asleepMs) {
+      of.hearing = { at: now(), position, last: now() };
+    }
+    of.hearing.last = now();
+    const elapsed = now() - of.hearing.at;
+    const heard = position - of.hearing.position;
     const total = state.current?.total ?? 0;
     show({
       phase: "hearing",
       position,
+      offline: of.retry !== undefined,
       secondsLeft:
         elapsed >= speedAfterMs && heard > 0
           ? Math.round(((total - position) * elapsed) / heard / 1000)

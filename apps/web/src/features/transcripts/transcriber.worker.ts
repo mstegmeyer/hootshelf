@@ -44,7 +44,7 @@ async function transcribe({ language, from, tracks }: ToWorker) {
     // What is heard past the track's duration would be the next track's time.
     const inBook = (time: number) =>
       timeOf(book, track.position, Math.min(time, track.duration));
-    const audio = await openTrack(track.url);
+    const audio = await openTrack(track.url, () => send({ type: "away" }));
     try {
       await hearTrack({
         audio,

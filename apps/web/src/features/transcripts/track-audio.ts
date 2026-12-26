@@ -15,21 +15,35 @@ const prerollSeconds = 2;
 /** Thrown when the browser cannot decode the file. */
 export class UnreadableAudio extends Error {}
 
-// What throws is tried again, so a proxy's answer for a server that restarts
-// does not end the transcript.
-const fetchAudio: typeof fetch = async (...request) => {
-  const response = await fetch(...request);
-  if ([502, 503, 504].includes(response.status)) {
-    throw new Error(`The server is away: ${response.status}`);
-  }
-  return response;
-};
+/** The server refuses in JSON; anything else is a proxy's page. */
+const isFromProxy = ({ ok, status, headers }: Response) =>
+  !ok && status !== 416 && !headers.get("content-type")?.includes("json");
 
-/** Reads from the server in pieces; holds the last 60 seconds, never the track. */
+/** Throws while the server is away, as Mediabunny tries again after a throw. */
+const audioFetch =
+  (onAway: () => void): typeof fetch =>
+  async (input, init) => {
+    try {
+      const response = await fetch(input, init);
+      if (isFromProxy(response)) {
+        throw new Error(`The server is away: ${response.status}`);
+      }
+      return response;
+    } catch (error) {
+      if (!init?.signal?.aborted) onAway();
+      throw error;
+    }
+  };
+
+/**
+ * Reads from the server in pieces; holds the last 60 seconds, never the track.
+ * Calls `onAway` for every try that found no server.
+ */
 export async function openTrack(
   url: string,
+  onAway: () => void,
 ): Promise<TrackAudio & { close(): void }> {
-  const source = new UrlSource(url, { fetchFn: fetchAudio });
+  const source = new UrlSource(url, { fetchFn: audioFetch(onAway) });
   const input = new Input({ formats: ALL_FORMATS, source });
   try {
     const track = await decodableTrack(input);

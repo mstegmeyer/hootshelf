@@ -12,6 +12,8 @@ export type ToWorker = {
 export type FromWorker =
   /** Bytes of the model. */
   | { type: "loading"; loaded: number; total: number }
+  /** The audio cannot be read right now; the worker keeps trying. */
+  | { type: "away" }
   | { type: "progress"; position: number }
   | { type: "piece"; piece: Piece }
   | { type: "finished" }
